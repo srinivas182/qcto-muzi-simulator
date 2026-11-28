@@ -19,6 +19,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -132,5 +133,64 @@ final class LogbookTest extends AccessTestCase
         $this->place()->assertOk();
         [, $lebone] = $this->person($this->lebone, 'tp_admin');
         $this->fresh()->getJson($this->url("/enrolments/{$this->enrolment->id}/logbook", 'lebone.simuwork.test'), $this->bearer($lebone))->assertNotFound();
+    }
+
+    public function test_the_mentor_confirms_days_by_link_and_phone_code_and_the_statement_lists_them(): void
+    {
+        $this->place()->assertOk();
+        $a = $this->checkIn(['day' => '2027-03-09'])->assertCreated()->json('data.id');
+        $b = $this->checkIn(['day' => '2027-03-10', 'outcomes' => [$this->codes[1]]])->assertCreated()->json('data.id');
+
+        $token = null;
+        Log::listen(function ($m) use (&$token): void {
+            if (preg_match('#/m/([A-Za-z0-9]{40})#', (string) ($m->context['text'] ?? ''), $hit) === 1) {
+                $token = $hit[1];
+            }
+        });
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/workplace/mentor-link"), [], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.channel', 'log');
+        $this->assertAudited('workplace.mentor_link_sent');
+        $this->assertNotNull($token);
+
+        $this->fresh()->getJson($this->url("/mentor/{$token}"))->assertOk()->assertJsonPath('data.employer', 'Khanya IT Repairs')->assertJsonPath('data.phone_hint', '••• 101')->assertJsonMissingPath('data.mentor_phone');
+        $this->fresh()->getJson($this->url("/mentor/{$token}/days"))->assertUnauthorized(); // a forwarded link is not enough
+        $this->fresh()->postJson($this->url("/mentor/{$token}/code"))->assertOk();
+        $code = end($this->sentCodes['+27825550101']);
+        $this->fresh()->postJson($this->url("/mentor/{$token}/verify"), ['code' => $code === '000000' ? '111111' : '000000'])->assertUnprocessable();
+        $session = (string) $this->fresh()->postJson($this->url("/mentor/{$token}/verify"), ['code' => $code])->assertOk()->json('data.session');
+        $h = ['X-Mentor-Session' => $session];
+        $this->fresh()->getJson($this->url("/mentor/{$token}/days"), $h)->assertOk()->assertJsonCount(2, 'data.days')->assertJsonPath('data.days.0.learner', 'Sipho Ndlovu');
+
+        $this->fresh()->postJson($this->url("/mentor/{$token}/days"), ['decisions' => [['id' => $b, 'action' => 'query']]], $h)->assertUnprocessable()->assertJsonValidationErrors('note');
+        $this->fresh()->postJson($this->url("/mentor/{$token}/days"), ['decisions' => [['id' => $a, 'action' => 'confirm'], ['id' => $b, 'action' => 'query', 'note' => 'You left at 12.']]], $h)
+            ->assertOk()->assertJsonPath('data.confirmed', 1)->assertJsonPath('data.queried', 1);
+        $this->assertAudited('workplace.day_confirmed');
+        $this->fresh()->postJson($this->url("/mentor/{$token}/days"), ['decisions' => [['id' => $a, 'action' => 'query', 'note' => 'x']]], $h)->assertOk()->assertJsonPath('data.queried', 0); // decided days stay decided
+
+        // The learner fixes the queried day; a new link replaces the old one.
+        $this->checkIn(['day' => '2027-03-10', 'hours' => 4])->assertCreated()->assertJsonPath('data.status', 'submitted');
+        $old = $token;
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/workplace/mentor-link"), [], $this->bearer($this->admin))->assertOk();
+        $this->assertNotSame($old, $token);
+        $this->fresh()->getJson($this->url("/mentor/{$old}"))->assertNotFound();
+
+        $pdf = $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/work-experience"), $this->bearer($this->learner))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
+        $this->assertAudited('workplace.statement_issued');
+        [$other] = $this->enrolled();
+        $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/work-experience"), $this->bearer($other) + ['Accept' => 'application/json'])->assertNotFound();
+    }
+
+    public function test_a_mentor_with_an_account_confirms_only_their_learners_days(): void
+    {
+        [$mentor, $mentorToken] = $this->person($this->ubuntu, 'assessor');
+        $this->fresh()->putJson($this->url("/enrolments/{$this->enrolment->id}/workplace"), ['employer' => 'Khanya IT Repairs', 'mentor_name' => 'Thabo', 'mentor_phone' => '0825550101', 'confirm_by' => 'account', 'mentor_user_id' => $mentor->id, 'starts_on' => '2027-03-01'], $this->bearer($this->admin))->assertOk();
+        $id = $this->checkIn()->assertCreated()->json('data.id');
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/workplace/mentor-link"), [], $this->bearer($this->admin))->assertUnprocessable(); // account mode: no link
+        [, $otherMentor] = $this->person($this->ubuntu, 'assessor');
+        $this->fresh()->getJson($this->url('/mentor-days'), $this->bearer($otherMentor))->assertOk()->assertJsonCount(0, 'data.days');
+        $this->fresh()->postJson($this->url('/mentor-days'), ['decisions' => [['id' => $id, 'action' => 'confirm']]], $this->bearer($otherMentor))->assertOk()->assertJsonPath('data.confirmed', 0);
+        $this->fresh()->getJson($this->url('/mentor-days'), $this->bearer($mentorToken))->assertOk()->assertJsonCount(1, 'data.days');
+        $this->fresh()->postJson($this->url('/mentor-days'), ['decisions' => [['id' => $id, 'action' => 'confirm']]], $this->bearer($mentorToken))->assertOk()->assertJsonPath('data.confirmed', 1);
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/logbook"), $this->bearer($this->learner))->assertJsonPath('data.entries.0.status', 'confirmed');
     }
 }

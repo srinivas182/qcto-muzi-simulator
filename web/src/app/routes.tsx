@@ -20,6 +20,7 @@ export const routes: RouteObject[] = [
       { path: 'sign-in', lazy: page(() => import('../pages/auth/SignIn')) },
       { path: 'forgot-password', lazy: page(() => import('../pages/auth/ForgotPassword')) },
       { path: 'c/:token', lazy: page(() => import('../pages/public/SharedChecklist')) },
+      { path: 'm/:token', lazy: page(() => import('../pages/public/MentorDays')) },
       {
         element: <RequireSession />,
         children: [
@@ -55,6 +56,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/billing', lazy: page(() => import('../pages/hq/Billing')) },
           { path: 'hq/providers/:id', lazy: page(() => import('../pages/hq/ProviderDetail')) },
           { path: 'assess', lazy: page(() => import('../pages/assess/Queue')) },
+          { path: 'mentor', lazy: page(() => import('../pages/assess/MentorAccount')) },
           { path: 'assess/runs/:id', lazy: page(() => import('../pages/assess/Run')) },
           { path: 'assess/observe/:eid/:tid', lazy: page(() => import('../pages/assess/Observe')) },
           { path: 'assess/sittings/:id', lazy: page(() => import('../pages/assess/Sitting')) },

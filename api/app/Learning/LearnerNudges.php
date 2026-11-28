@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace App\Learning;
 
 use App\Audit\AuditLogger;
-use App\Identity\Messaging\SmsChannel;
+use App\Messaging\TextMessages;
 use App\Models\Enrolment;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\DomainService;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -40,7 +38,7 @@ final class LearnerNudges
     ];
 
     public function __construct(
-        private readonly SmsChannel $sms,
+        private readonly TextMessages $messages,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -76,7 +74,7 @@ final class LearnerNudges
             '{programme}' => $e->programme->title, '{url}' => 'https://'.DomainService::primaryHost($tenant).'/learn',
         ]);
         try {
-            $channel = $this->deliver($learner->phone, $text, $locale);
+            $channel = $this->messages->send($learner->phone, $text, $locale);
         } catch (Throwable $ex) {
             report($ex);
 
@@ -86,29 +84,5 @@ final class LearnerNudges
         $this->audit->record('learning.reminder_sent', $e, null, ['channel' => $channel, 'locale' => $locale, 'by' => $actor === null ? 'schedule' : 'facilitator'], $actor);
 
         return true;
-    }
-
-    private function deliver(string $phone, string $text, string $locale): string
-    {
-        $override = config('identity.messaging.driver_override');
-        $wa = (array) config('identity.messaging.whatsapp');
-        if ($override !== 'log' && filled($wa['token'] ?? null) && filled($wa['phone_number_id'] ?? null) && filled($wa['reminder_template'] ?? null)) {
-            $response = Http::withToken((string) $wa['token'])->timeout(8)->post(sprintf('https://graph.facebook.com/%s/%s/messages', $wa['api_version'], $wa['phone_number_id']), [
-                'messaging_product' => 'whatsapp', 'to' => ltrim($phone, '+'), 'type' => 'template',
-                'template' => ['name' => $wa['reminder_template'], 'language' => ['code' => $locale], 'components' => [['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $text]]]]],
-            ]);
-            if ($response->successful()) {
-                return 'whatsapp';
-            }
-            Log::warning('WhatsApp reminder failed: HTTP '.$response->status());
-        }
-        if ($override !== 'log' && $this->sms->isConfigured()) {
-            $this->sms->sendText($phone, $text);
-
-            return 'sms';
-        }
-        Log::info('Learner reminder (log channel)', ['to' => substr($phone, 0, 5).'…', 'text' => $text]);
-
-        return 'log';
     }
 }

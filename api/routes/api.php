@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
+use App\Http\Controllers\Api\V1\Workplace\MentorController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -111,6 +112,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
         Route::middleware('throttle:auth')->group(function (): void {
             Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
             Route::get('/checklists/{token}', [ShareController::class, 'show'])->name('checklists.show'); // read-only link a learner shared
+            // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
+            Route::get('/mentor/{token}', [MentorController::class, 'open'])->name('mentor.open');
+            Route::post('/mentor/{token}/code', [MentorController::class, 'code'])->name('mentor.code');
+            Route::post('/mentor/{token}/verify', [MentorController::class, 'verify'])->name('mentor.verify');
+            Route::get('/mentor/{token}/days', [MentorController::class, 'linkDays'])->name('mentor.days');
+            Route::post('/mentor/{token}/days', [MentorController::class, 'linkDecide'])->name('mentor.decide');
             Route::post('/invitations/{token}/code', [InvitationController::class, 'sendCode'])->name('invitations.code');
             Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
         });
@@ -143,6 +150,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learners/{learner}', [LearnerController::class, 'show'])->whereUuid('learner')->name('learners.show');
                 Route::get('/enrolments/{enrolment}/logbook', [LogbookController::class, 'show'])->whereUuid('enrolment')->name('enrolments.logbook');
             });
+            Route::get('/mentor-days', [MentorController::class, 'accountDays'])->middleware('permission:attendance.confirm_workplace')->name('mentor-days.index');
+            Route::post('/mentor-days', [MentorController::class, 'accountDecide'])->middleware(['permission:attendance.confirm_workplace', 'throttle:60,1'])->name('mentor-days.decide');
+            Route::get('/enrolments/{enrolment}/work-experience', [LogbookController::class, 'statement'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.work-experience'); // staff, or the learner
             Route::get('/logbook/{entry}/photo', [LogbookController::class, 'showPhoto'])->whereUuid('entry')->name('logbook.photo'); // staff with learners.view, or the learner
             Route::middleware('permission:learners.manage')->group(function (): void {
                 Route::post('/learners', [LearnerController::class, 'store'])->name('learners.store');
@@ -185,6 +195,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/enrolments/{enrolment}/withdraw', [CohortController::class, 'withdraw'])->whereUuid('enrolment')->name('enrolments.withdraw');
                 Route::post('/enrolments/{enrolment}/transfer', [CohortController::class, 'transfer'])->whereUuid('enrolment')->name('enrolments.transfer');
                 Route::put('/enrolments/{enrolment}/workplace', [LogbookController::class, 'place'])->whereUuid('enrolment')->name('enrolments.workplace');
+                Route::post('/enrolments/{enrolment}/workplace/mentor-link', [MentorController::class, 'sendLink'])->whereUuid('enrolment')->middleware('throttle:10,1')->name('enrolments.workplace.mentor-link');
             });
             Route::get('/learners/{learner}/qcto', [QctoController::class, 'show'])->whereUuid('learner')->middleware('permission:learners.view')->name('learners.qcto');
             Route::patch('/learners/{learner}/qcto', [QctoController::class, 'update'])->whereUuid('learner')->middleware('permission:learners.manage')->name('learners.qcto.update');

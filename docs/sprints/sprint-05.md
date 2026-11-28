@@ -327,3 +327,40 @@ None of them produces evidence of practical competence by itself.
 | The mentor has to log in to a portal | WhatsApp/SMS link and one-time code | 5.3b |
 | A missed day isn't noticed | A gentle reminder if no check-in for 3 workplace days | Proposed for later |
 | Outcomes never practised at work go unseen | "Not yet practised" outcome list for the learner and the facilitator | Proposed for later |
+
+## 5.3b notes: mentor confirmation and the Statement of Work Experience (done)
+
+**Built** (both ways from Srini's decision 3; the provider chooses per placement)
+- **Link + one-time code** (default):
+  - Staff press *Send mentor link*. The mentor gets a WhatsApp message (SMS as fallback) with a 30-day link, and only a hash of the link is stored.
+  - Opening the link needs a **one-time code sent to the mentor's registered phone**, so a forwarded link is no use to anyone else. The code is checked by the existing OTP service, which already limits tries.
+  - A correct code gives a 12-hour session for that link only.
+  - A new link stops the old one.
+  - The page shows the learner, the employer and a masked phone number (for example •••101), never the full number.
+- **Mentor account**: an assessor/mentor user (`attendance.confirm_workplace`) signs in to *Workplace days* and sees only the placements that name them.
+- **Confirming**: each submitted day shows its outcomes in plain words and the learner's note.
+  - *Confirm*, *Ask* (a reason is required, and the learner sees it and can fix the day), or *Confirm all*.
+  - Days already decided stay decided.
+  - Every confirm and query is audited with the route used (`via: link | account`) and the mentor's name.
+- **Statement of Work Experience (PDF)**:
+  - provider and accreditation number, learner, programme, employer, mentor, period;
+  - confirmed days against the required days, and hours;
+  - the outcomes practised with day counts;
+  - every confirmed day with who confirmed it, when and how;
+  - a reference hash and the locked MCS footer.
+  - Staff and the learner can download it, and each download is audited.
+- The text-message sending is now one shared service, used by learner reminders and mentor links.
+
+**Tests**: API 283, web 121, mobile 45. Web first load 151.5 KB. Staff language file 13.3 KB (limit 15 KB).
+
+### Gaps we fill and best recommendations (5.3b)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| OneFile and Aptem make employers create an account and remember a password, so many never sign | Link + phone code, no account (an account is still available if the provider prefers) | In this sprint |
+| A signed paper logbook is easy to forge | Each day confirmed from the mentor's own phone, with audit and a reference hash on the statement | In this sprint |
+| Mentors sign a whole month in one go, without reading | Days are shown one by one with outcomes and notes; *Ask* sends a reason back to the learner | In this sprint |
+| Statement of Work Experience typed by hand at the end | Generated from the confirmed days, at any time | In this sprint |
+| WhatsApp template not approved yet | Uses the reminder template as the fallback; a dedicated "mentor link" template is needed (Meta approval) | Open item for Srini |
+| The mentor forgets to confirm | A weekly nudge to the mentor when days are waiting | Proposed for later |
+| No statement download on the phone app | Download and share the PDF from the phone | Proposed for later |
+| Statement format | Check it against the QCTO template of each qualification when samples arrive | Proposed for later |

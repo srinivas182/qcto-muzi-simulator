@@ -27,9 +27,10 @@ interface Options {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
 }
 
-export async function api<T>(path: string, { method = 'GET', body, signal }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = 'GET', body, signal, headers: extra }: Options = {}): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
@@ -37,6 +38,7 @@ export async function api<T>(path: string, { method = 'GET', body, signal }: Opt
   };
   const devTenant = import.meta.env.VITE_DEV_TENANT as string | undefined;
   if (devTenant) headers['X-Tenant'] = devTenant;
+  Object.assign(headers, extra);
   const form = typeof FormData !== 'undefined' && body instanceof FormData; // file uploads: the browser sets the boundary
   if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
 

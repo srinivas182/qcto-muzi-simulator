@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { LogbookView } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -48,5 +48,52 @@ describe('Workplace logbook', () => {
     await waitFor(() => expect(localStorage.getItem('sw.logbook.e1')).toBe('[]'));
     const ids = calls.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST').map(([, i]) => JSON.parse(String((i as RequestInit).body)).client_id);
     expect(new Set(ids)).toEqual(new Set([id]));
+  });
+});
+
+describe('Workplace mentor', () => {
+  const day = { id: 'x1', client_id: 'c1', day: '2027-03-09', hours: 7, outcomes: ['TS-1.1'], note: 'Fixed a printer.', photo: false, status: 'submitted', mentor_note: null, confirmed_at: null, confirmed_name: null,
+    learner: 'Sipho Ndlovu', employer: 'Khanya IT Repairs', outcome_labels: ['Set up a workstation safely'] };
+
+  it('opens the link with a code to the phone, then confirms one day and queries another', async () => {
+    const calls = mockApi({
+      '/mentor/T0K3N': { data: { learner: 'Sipho Ndlovu', employer: 'Khanya IT Repairs', mentor_name: 'Thabo', phone_hint: '••• 101' } },
+      '/mentor/T0K3N/code': { data: { sent: true } },
+      '/mentor/T0K3N/verify': { data: { session: 'S3SS' } },
+      '/mentor/T0K3N/days': (init?: RequestInit) => (init?.method === 'POST' ? { data: { confirmed: 1, queried: 1 } } : { data: { days: [day, { ...day, id: 'x2', day: '2027-03-10' }] } }),
+    });
+    renderAt('/m/T0K3N');
+    expect(await screen.findByText('Workplace days of Sipho Ndlovu')).toBeInTheDocument();
+    expect(screen.getByText(/we send a code to your phone \(••• 101\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Send me a code' }));
+    fireEvent.change(await screen.findByLabelText('Code'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText('2 days to check')).toBeInTheDocument();
+    const days = await screen.findAllByRole('radiogroup');
+    fireEvent.click(within(days[0]!).getByRole('radio', { name: 'Confirm' }));
+    fireEvent.click(within(days[1]!).getByRole('radio', { name: 'Ask' }));
+    expect(screen.getByRole('button', { name: 'Send (2)' })).toBeDisabled(); // say what is wrong
+    fireEvent.change(screen.getByLabelText('What is not right?'), { target: { value: 'You left at 12.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send (2)' }));
+    expect(await screen.findByText('Thank you. 1 confirmed, 1 sent back to the learner.')).toBeInTheDocument();
+    const post = calls.mock.calls.find(([u, i]) => String(u).endsWith('/mentor/T0K3N/days') && (i as RequestInit).method === 'POST')!;
+    expect((post[1] as RequestInit).headers).toMatchObject({ 'X-Mentor-Session': 'S3SS' });
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ decisions: [{ id: 'x1', action: 'confirm', note: null }, { id: 'x2', action: 'query', note: 'You left at 12.' }] });
+  });
+
+  it('an old link says to ask for a new one', async () => {
+    mockApi({});
+    renderAt('/m/OLD');
+    expect(await screen.findByText(/This link has expired or was replaced/)).toBeInTheDocument();
+  });
+
+  it('a mentor with an account confirms all of their learners’ days', async () => {
+    const calls = mockApi({ '/mentor-days': (init?: RequestInit) => (init?.method === 'POST' ? { data: { confirmed: 1, queried: 0 } } : { data: { days: [day] } }) },
+      session({ permissions: ['attendance.confirm_workplace'], navigation: nav('mentor') }));
+    renderAt('/mentor');
+    expect(await screen.findByText('Sipho Ndlovu · Khanya IT Repairs')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send (1)' }));
+    await waitFor(() => expect(calls.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === 'POST')).toBe(true));
   });
 });
