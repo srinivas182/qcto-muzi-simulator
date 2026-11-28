@@ -12,6 +12,7 @@ use App\Programmes\GuideImporter;
 use App\Programmes\ProductionBoard;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Feature\Access\AccessTestCase;
 
 /** Sprint 6.4: the HQ production board — outcomes × content, and the quality gates before publishing. */
@@ -67,5 +68,68 @@ final class ProductionBoardTest extends AccessTestCase
         $this->assertTrue(ProductionBoard::reading('When you have made absolutely sure that the computer is switched off at the wall and that the strap is on your wrist and clipped to the frame you may open it.')['hard']);
         $this->assertTrue(ProductionBoard::reading('Electrostatically compromised componentry necessitates troubleshooting.')['hard']);
         $this->assertSame(['words_per_sentence' => 0.0, 'long_words' => 0.0, 'hard' => false], ProductionBoard::reading(''));
+    }
+
+    public function test_batch_drafting_fills_a_duty_areas_gaps_with_ai_drafts_that_need_an_sme_and_never_duplicates(): void
+    {
+        app(GuideImporter::class)->import(publish: true);
+        app(TenantContext::class)->clear();
+        [, $author] = $this->person(null, 'scenario_designer');
+        $version = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', 'technical-support'))->where('status', 'published')->firstOrFail();
+        $area = DB::table('duty_areas')->where('programme_version_id', $version->id)->orderBy('number')->first();
+        $codes = DB::table('outcomes')->where('duty_area_id', $area->id)->orderBy('position')->pluck('code')->all();
+        $url = $this->url('/platform/programmes/technical-support/production/draft', self::HQ);
+        $board = fn () => $this->fresh()->getJson($this->url('/platform/programmes/technical-support/production', self::HQ), $this->bearer($author))->json('data');
+
+        config(['services.anthropic.key' => '']);
+        $this->fresh()->postJson($url, ['duty_area' => $area->id, 'scene' => 'phone-call'], $this->bearer($author))->assertUnprocessable()->assertJsonValidationErrors('ai');
+        config(['services.anthropic.key' => 'test-key', 'services.anthropic.model' => 'claude-test']);
+        $this->fresh()->postJson($url, ['duty_area' => $area->id, 'scene' => 'moon-base'], $this->bearer($author))->assertUnprocessable()->assertJsonValidationErrors('scene');
+
+        $scenarioOk = true;
+        $reply = fn (array $data) => Http::response(['content' => [['type' => 'text', 'text' => json_encode($data)]]]);
+        Http::fake(['api.anthropic.com/*' => function ($request) use ($reply, $codes, &$scenarioOk) {
+            $body = (string) json_encode($request->data());
+
+            return match (true) {
+                str_contains($body, 'workplace simulator scenarios') => $scenarioOk ? $reply(['job' => ['minutes' => 8, 'customer' => 'A stressed caller.'], 'steps' => [
+                    ['id' => 'greet', 'type' => 'choose', 'line' => '', 'prompt' => 'Answer the call.', 'options' => ['Good morning, service desk.', 'Yes?'], 'answer' => 0, 'moment' => 'greet', 'why' => 'First words set the tone.', 'outcome' => $codes[0]],
+                    ['id' => 'verify', 'type' => 'choose', 'line' => 'Reset my password.', 'prompt' => 'First?', 'options' => ['Check who it is.', 'Reset it.'], 'answer' => 0, 'moment' => 'verify', 'critical' => true, 'why' => 'Stops account takeover.', 'outcome' => $codes[0]],
+                ]]) : $reply(['steps' => []]),
+                str_contains($body, 'summative knowledge questions') => $reply(['questions' => [
+                    ['type' => 'single', 'prompt' => 'What do you log first?', 'options' => ['The caller’s problem', 'The weather'], 'answer' => 0, 'explain' => 'The ticket is about the problem.', 'outcome' => $codes[0], 'marks' => 1],
+                ]]),
+                default => $reply(['blocks' => [['type' => 'text', 'body' => 'Log every call. Keep it short.'], ['type' => 'check', 'prompt' => 'First step?', 'options' => ['Log it', 'Ignore it'], 'answer' => 0, 'explain' => 'Every call is logged.', 'outcome' => $codes[0]]]]),
+            };
+        }]);
+
+        $this->fresh()->postJson($url, ['duty_area' => $area->id, 'scene' => 'phone-call'], $this->bearer($author))->assertStatus(202);
+        $b = $board();
+        $drafting = collect($b['duty_areas'])->firstWhere('id', $area->id)['drafting'];
+        $this->assertSame('done', $drafting['status']);
+        $this->assertCount(count($codes) + 2, $drafting['made']); // a lesson per outcome, one scenario, one test
+        foreach (collect($b['outcomes'])->whereIn('code', $codes) as $row) {
+            $this->assertSame('draft', $row['lesson'], $row['code']);
+            $this->assertSame('draft', $row['simulator'], $row['code']);
+        }
+        $this->assertSame(1, collect($b['outcomes'])->firstWhere('code', $codes[0])['questions']['draft']);
+        $sim = collect($b['items'])->firstWhere('kind', 'scenario');
+        $this->assertTrue($sim['ai']);
+        $this->assertContains('sme', array_column($sim['gates'], 'gate')); // an SME must still sign it off
+        $draft = json_decode((string) DB::table('activities')->where('id', $sim['id'])->value('draft'), true);
+        $this->assertSame(['phone-call', ['greet', 'verify'], ['ai' => true]], [$draft['scene'], array_column($draft['steps'], 'id'), $draft['review']['en']]); // the studio opens it as normal
+        $this->assertSame(0, DB::table('activities')->where('programme_version_id', $version->id)->where('status', 'published')->count()); // nothing reaches learners
+
+        // Running it again makes nothing new: every gap is filled.
+        $this->fresh()->postJson($url, ['duty_area' => $area->id, 'scene' => 'phone-call'], $this->bearer($author))->assertStatus(202);
+        $this->assertSame([], collect($board()['duty_areas'])->firstWhere('id', $area->id)['drafting']['made']);
+
+        // In another duty area a failed part is reported, and the rest is still made.
+        $scenarioOk = false;
+        $other = DB::table('duty_areas')->where('programme_version_id', $version->id)->orderBy('number')->skip(1)->first();
+        $this->fresh()->postJson($url, ['duty_area' => $other->id, 'scene' => 'pc-bench'], $this->bearer($author))->assertStatus(202);
+        $drafting = collect($board()['duty_areas'])->firstWhere('id', $other->id)['drafting'];
+        $this->assertSame(['partial', ['scenario']], [$drafting['status'], $drafting['failed']]);
+        $this->assertNotEmpty($drafting['made']);
     }
 }

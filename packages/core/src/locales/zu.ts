@@ -1726,6 +1726,15 @@ const zu: Messages = {
   'pb.g.outcome': "Akuxhunyiwe nomphumela",
   'pb.g.empty': "Akukho okuqukethwe okwamanje",
   'pb.readingNote': "Ukuhlola ukufundeka: imisho enamagama angu-20 noma ngaphansi, namagama amade kakhulu ambalwa. Kuyisixwayiso se-SME: amagama omsebenzi uqobo alungile.",
+  // Sprint 6.4b: batch AI drafting per duty area (HQ)
+  'pb.d.go': "Bhala izikhala nge-AI",
+  'pb.d.scene': "Isimo se-simulator",
+  'pb.d.noKey': "Ukubhala nge-AI kudinga ukhiye we-AI.",
+  'pb.d.started': "Ukubhala kuqalile. Kuthatha imizuzu embalwa.",
+  'pb.d.running': "Kubhalwa nge-AI… sekwenziwe okungu-{n}.",
+  'pb.d.done': "Izinhlaka ze-AI ezenziwe: {list}. Ngayinye idinga ukubuyekezwa yi-SME.",
+  'pb.d.nothing': "Akukho okwakuntula: azikho izinhlaka ezintsha.",
+  'pb.d.failed': "Akukwazanga ukubhalwa: {list}. Zama futhi.",
 };
 
 export default zu;

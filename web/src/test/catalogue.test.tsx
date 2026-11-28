@@ -105,7 +105,7 @@ describe('HQ coverage and providers', () => {
   it('the production board shows each outcome by duty area, gaps in red, and the gates per item', async () => {
     const board = {
       version: 1, summary: { outcomes: 2, with_lesson: 1, with_simulator: 0, with_questions: 1, ready: 0, items: 1, items_ready: 0 },
-      duty_areas: [{ id: 'd1', number: 1, title: 'Support requests', outcomes: ['TS-1.1', 'TS-1.2'] }],
+      duty_areas: [{ id: 'd1', number: 1, title: 'Support requests', outcomes: ['TS-1.1', 'TS-1.2'], drafting: { status: 'partial', made: ['TS-L02'], failed: ['scenario'], at: '2026-11-28T10:00:00Z' } }], ai_ready: true,
       outcomes: [
         { code: 'TS-1.1', statement: 'Log a request', duty_area: 'd1', lesson: 'published', simulator: null, questions: { published: 3, draft: 1 }, translations: 'some', items: ['a1'] },
         { code: 'TS-1.2', statement: 'Prioritise it', duty_area: 'd1', lesson: null, simulator: null, questions: { published: 0, draft: 0 }, translations: null, items: [] },
@@ -113,9 +113,10 @@ describe('HQ coverage and providers', () => {
       items: [{ id: 'a1', kind: 'lesson', code: 'TS-L01', title: 'Logging a request', status: 'published', reviewed_by: 'Zanele', ai: false, ready: false,
         gates: [{ gate: 'why', steps: ['a', 'b'] }, { gate: 'languages', missing: ['xh', 'af'] }, { gate: 'reading', words_per_sentence: 26 }] }],
     };
-    mockApi({
+    const calls = mockApi({
       '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },
       '/platform/programmes/technical-support/production': { data: board },
+      '/platform/programmes/technical-support/production/draft': { data: { status: 'queued', made: [], failed: [], at: '2026-11-28T10:05:00Z' } },
     }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support');
     fireEvent.click(await screen.findByRole('tab', { name: 'Production' }));
@@ -129,6 +130,17 @@ describe('HQ coverage and providers', () => {
     expect(screen.getByText('Not reviewed: XH, AF')).toBeInTheDocument();
     expect(screen.getByText('Hard to read (26 words a sentence)')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /TS-L01/ })).toHaveAttribute('href', '/hq/programmes/technical-support/lessons/a1');
+
+    // Batch AI drafting: the last run made a lesson and could not make the scenario.
+    expect(screen.getByText(/^AI drafts made:/).closest('p')).toHaveTextContent('AI drafts made: TS-L02. Each needs an SME’s review. Could not draft: scenario. Try again.');
+    const scene = screen.getByLabelText('Scene for the simulator') as HTMLSelectElement;
+    expect(scene.value).toBe('pc-bench'); // a scene made for this programme comes first
+    fireEvent.change(scene, { target: { value: 'phone-call' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Draft the gaps with AI' }));
+    await waitFor(() => {
+      const call = calls.mock.calls.find(([u, init]) => String(u).endsWith('/production/draft') && (init as RequestInit | undefined)?.method === 'POST');
+      expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({ duty_area: 'd1', scene: 'phone-call' });
+    });
   });
 
   it('shows readiness and lets an author set coverage per outcome', async () => {

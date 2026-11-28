@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Check, CircleDashed, Factory, Sparkles } from 'lucide-react';
-import { Badge, Card, cx, EmptyState, Skeleton } from '../../components/ui';
-import { api } from '../../lib/api';
+import { SCENE_INFO } from '@simuwork/core';
+import { Badge, Button, Card, cx, EmptyState, Skeleton, useToast } from '../../components/ui';
+import { api, ApiError } from '../../lib/api';
+import { can, useSession } from '../../lib/session';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { useI18n } from '../../lib/i18n';
 
@@ -13,9 +16,10 @@ type Row = { code: string; statement: string; duty_area: string; lesson: Level; 
 type Board = {
   version: number | null;
   summary: { outcomes: number; with_lesson: number; with_simulator: number; with_questions: number; ready: number; items: number; items_ready: number };
-  duty_areas: { id: string; number: number; title: string; outcomes: string[] }[];
-  outcomes: Row[]; items: Item[];
+  duty_areas: { id: string; number: number; title: string; outcomes: string[]; drafting: Drafting | null }[];
+  outcomes: Row[]; items: Item[]; ai_ready: boolean;
 };
+type Drafting = { status: 'queued' | 'running' | 'done' | 'partial'; made: string[]; failed: string[]; at: string };
 
 const TONE: Record<NonNullable<Level>, string> = { ready: 'bg-[#0B7A5C] text-white', published: 'bg-[#D1FAE5] text-[#065F46]', reviewed: 'bg-[#DBEAFE] text-[#1E3A8A]', draft: 'bg-[#FEF3C7] text-[#7A4B00]' };
 
@@ -25,7 +29,13 @@ const TONE: Record<NonNullable<Level>, string> = { ready: 'bg-[#0B7A5C] text-whi
  */
 export function ProductionTab({ code }: { code: string }) {
   const { t } = useI18n();
-  const q = useQuery({ queryKey: ['production', code], queryFn: () => api<{ data: Board }>(`/platform/programmes/${code}/production`) });
+  const { data: session } = useSession();
+  const author = can(session, 'content.author');
+  // While a duty area is being drafted, the board refreshes every few seconds.
+  const q = useQuery({
+    queryKey: ['production', code], queryFn: () => api<{ data: Board }>(`/platform/programmes/${code}/production`),
+    refetchInterval: (query) => (query.state.data?.data.duty_areas.some((d) => d.drafting && ['queued', 'running'].includes(d.drafting.status)) ? 4000 : false),
+  });
   if (!q.data) return <Skeleton className="h-64 rounded-2xl" />;
   const b = q.data.data;
   if (!b.version) return <Card><EmptyState icon={<Factory className="size-6" />} title={t('pb.empty')} body={t('pb.emptyBody')} /></Card>;
@@ -54,7 +64,11 @@ export function ProductionTab({ code }: { code: string }) {
 
       {b.duty_areas.map((d) => (
         <Card key={d.id} className="overflow-x-auto p-0">
-          <h3 className="border-b border-line px-5 py-3 text-[15px] font-bold text-ink">{t('pb.dutyArea', { n: d.number })} · {d.title}</h3>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
+            <h3 className="text-[15px] font-bold text-ink">{t('pb.dutyArea', { n: d.number })} · {d.title}</h3>
+            {author && <DraftArea code={code} area={d} aiReady={b.ai_ready} />}
+          </div>
+          {d.drafting && <DraftStatus d={d.drafting} />}
           <table className="w-full min-w-[720px] text-left text-[13px]">
             <thead className="text-[12px] text-muted">
               <tr><th className="px-5 py-2 font-semibold">{t('pb.outcome')}</th><th className="px-2 py-2 font-semibold">{t('pb.lesson')}</th><th className="px-2 py-2 font-semibold">{t('pb.simulator')}</th><th className="px-2 py-2 font-semibold">{t('pb.questions')}</th><th className="px-2 py-2 font-semibold">{t('pb.translations')}</th></tr>
@@ -117,4 +131,46 @@ function gateText(t: ReturnType<typeof useI18n>['t'], g: Gate): string {
     case 'outcome': return t('pb.g.outcome');
     default: return t('pb.g.empty');
   }
+}
+
+/** Scenes that suit this programme come first; any scene can be chosen. */
+function scenesFor(code: string): string[] {
+  const all = Object.values(SCENE_INFO);
+  return [...all.filter((s) => s.programmes.includes(code)), ...all.filter((s) => !s.programmes.includes(code))].map((s) => s.id);
+}
+
+/** "Draft the gaps with AI" for one duty area: lessons, a scenario in the chosen scene, and questions. */
+function DraftArea({ code, area, aiReady }: { code: string; area: Board['duty_areas'][number]; aiReady: boolean }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const scenes = scenesFor(code);
+  const [scene, setScene] = useState(scenes[0] ?? '');
+  const busy = !!area.drafting && ['queued', 'running'].includes(area.drafting.status);
+  const go = useMutation({
+    mutationFn: () => api<{ data: Drafting }>(`/platform/programmes/${code}/production/draft`, { method: 'POST', body: { duty_area: area.id, scene: scene || null } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['production', code] }); toast(t('pb.d.started')); },
+    onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
+  });
+  if (!aiReady) return <span className="text-[12px] text-muted">{t('pb.d.noKey')}</span>;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <label className="sr-only" htmlFor={`scene-${area.id}`}>{t('pb.d.scene')}</label>
+      <select id={`scene-${area.id}`} value={scene} onChange={(e) => setScene(e.target.value)} disabled={busy} className="h-9 rounded-lg border border-line bg-surface px-2 text-[13px] text-ink">
+        {scenes.map((id) => <option key={id} value={id}>{SCENE_INFO[id]!.title}</option>)}
+      </select>
+      <Button size="sm" variant="secondary" icon={<Sparkles className="size-4" />} loading={go.isPending || busy} disabled={busy} onClick={() => go.mutate()}>{t('pb.d.go')}</Button>
+    </span>
+  );
+}
+
+function DraftStatus({ d }: { d: Drafting }) {
+  const { t } = useI18n();
+  const running = d.status === 'queued' || d.status === 'running';
+  return (
+    <p role="status" className={cx('border-b border-line px-5 py-2 text-[13px]', d.status === 'partial' ? 'bg-[#FFF4E5] text-[#7A4B00]' : running ? 'bg-brand-soft text-ink' : 'bg-[#ECFDF5] text-[#065F46]')}>
+      {running ? t('pb.d.running', { n: d.made.length }) : d.made.length === 0 && d.failed.length === 0 ? t('pb.d.nothing') : t('pb.d.done', { list: d.made.join(', ') })}
+      {d.failed.length > 0 && <> {t('pb.d.failed', { list: d.failed.join(', ') })}</>}
+    </p>
+  );
 }

@@ -1726,6 +1726,15 @@ const af: Messages = {
   'pb.g.outcome': "Nie aan ’n uitkoms gekoppel nie",
   'pb.g.empty': "Nog geen inhoud nie",
   'pb.readingNote': "Leeskontrole: sinne van 20 woorde of minder, en min baie lang woorde. Dit is ’n waarskuwing vir die SME: die werk se eie terme is reg.",
+  // Sprint 6.4b: batch AI drafting per duty area (HQ)
+  'pb.d.go': "Skryf die gapings met KI",
+  'pb.d.scene': "Toneel vir die simulator",
+  'pb.d.noKey': "KI-skryf het die KI-sleutel nodig.",
+  'pb.d.started': "Skryf het begin. Dit neem ’n paar minute.",
+  'pb.d.running': "Skryf met KI… {n} tot dusver gemaak.",
+  'pb.d.done': "KI-konsepte gemaak: {list}. Elkeen moet deur ’n SME nagegaan word.",
+  'pb.d.nothing': "Niks het ontbreek nie: geen nuwe konsepte nie.",
+  'pb.d.failed': "Kon nie skryf nie: {list}. Probeer weer.",
 };
 
 export default af;

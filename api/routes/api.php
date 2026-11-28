@@ -307,6 +307,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:content.author')->group(function (): void {
                 Route::post('/programmes/{programme}/activities', [LessonStudioController::class, 'store'])->name('programmes.activities.store');
                 Route::patch('/activities/{activity}', [LessonStudioController::class, 'update'])->whereUuid('activity')->name('activities.update');
+                Route::post('/programmes/{programme}/production/draft', [ProductionController::class, 'draft'])->middleware('throttle:10,1')->name('programmes.production.draft');
                 Route::post('/activities/{activity}/ai-draft', [LessonStudioController::class, 'aiDraft'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.ai-draft');
                 Route::post('/activities/{activity}/translate', [LessonStudioController::class, 'translate'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.translate');
                 Route::post('/content-assets', [LessonStudioController::class, 'upload'])->middleware('throttle:60,1')->name('content-assets.store');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Programmes;
 
+use App\Ai\Claude;
 use App\Learning\LessonContent;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
@@ -82,7 +83,9 @@ final class ProductionBoard
         return [
             'version' => $version->number,
             'summary' => $this->summary($rows, $items),
-            'duty_areas' => $areas->map(fn ($d) => ['id' => $d->id, 'number' => $d->number, 'title' => $d->title, 'outcomes' => array_column(array_filter($rows, fn ($r) => $r['duty_area'] === $d->id), 'code')])->all(),
+            'duty_areas' => $areas->map(fn ($d) => ['id' => $d->id, 'number' => $d->number, 'title' => $d->title, 'outcomes' => array_column(array_filter($rows, fn ($r) => $r['duty_area'] === $d->id), 'code'),
+                'drafting' => BatchDrafting::progress($programme->id, (string) $d->id)])->all(),
+            'ai_ready' => app(Claude::class)->configured(),
             'outcomes' => $rows,
             'items' => $items,
         ];
