@@ -1057,15 +1057,6 @@ const af: Messages = {
   // Sprint 4.3: mobile lesson view
   'lv.showPicture': "Wys prent (gebruik data)",
   // Sprint 4.4: simulator runtime (learner)
-  'sim.obj.pc-power': "Rekenaar se aan-knoppie",
-  'sim.obj.wall-switch': "Muurprop-skakelaar",
-  'sim.obj.strap': "Antistatiese polsband",
-  'sim.obj.case-panel': "Sypaneel van die kas",
-  'sim.obj.ram-old': "Foutiewe RAM-stokkie",
-  'sim.obj.ram-new': "Nuwe RAM-stokkie",
-  'sim.obj.slot-a1': "Geheuegleuf A1",
-  'sim.obj.monitor': "Monitor",
-  'sim.obj.screwdriver': "Skroewedraaier",
   'sim.state.on': "Aan",
   'sim.state.off': "Af",
   'sim.state.open': "Oop",
@@ -1118,14 +1109,12 @@ const af: Messages = {
   'sim.at': "om {time}",
   'sim.notFound': "Hierdie simulator is nie beskikbaar nie.",
   // Sprint 4.5: branching scene objects (learner)
-  'sim.obj.psu-cable': "Kragkabel agter",
   'sim.state.loose': "Los",
   'sim.state.dead': "Niks gebeur nie",
   // Sprint 4.5: Scenario Studio (HQ)
   'ss.causesN': "{n} oorsake",
   'ss.markReviewed': "’n Vakkundige het hierdie scenario nagegaan",
   'ss.scene': "Toneel",
-  'ss.scene.pc-bench': "Rekenaar-herstelbank",
   'ss.passMark': "Slaagpunt (%)",
   'ss.jobMinutes': "Tyd vir regte werk (minute)",
   'ss.customer': "Klantopdrag (regte werk)",
@@ -1638,6 +1627,10 @@ const af: Messages = {
   // Sprint 5.6: evidence storage
   'sr.storage.title': "Fotoberging",
   'sr.storage.used': "{used} MB van {quota} MB gebruik ({pct}%). Logboekfoto’s word 5 jaar ná ’n leerder klaar is gehou; kamerakontrolefoto’s 90 dae.",
+  // Sprint 6.1: 3D look switch
+  'sim.look': "3D-voorkoms",
+  'sim.lookSimple': "Eenvoudig",
+  'sim.lookDetailed': "Gedetailleerd ({kb} KB)",
 };
 
 export default af;

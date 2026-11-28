@@ -1,0 +1,68 @@
+{
+  "pc-bench": {
+    "pc-power": "idle",
+    "wall-switch": "on",
+    "strap": "off",
+    "case-panel": "closed",
+    "ram-old": "in",
+    "ram-new": "bench",
+    "slot-a1": "full",
+    "monitor": "off",
+    "screwdriver": "bench",
+    "psu-cable": "in"
+  },
+  "laptop-bench": {
+    "wall-switch": "on",
+    "charger": "in",
+    "strap": "off",
+    "laptop-lid": "open",
+    "laptop-power": "off",
+    "bottom-panel": "closed",
+    "battery": "connected",
+    "ssd-old": "in",
+    "ssd-new": "bench",
+    "m2-slot": "full",
+    "screwdriver": "bench",
+    "multimeter": "bench",
+    "screen": "off"
+  },
+  "phone-bench": {
+    "phone-power": "on",
+    "strap": "off",
+    "heat-pad": "off",
+    "suction-cup": "bench",
+    "spudger": "bench",
+    "screen-old": "in",
+    "screen-new": "bench",
+    "battery-plug": "connected",
+    "usb-meter": "bench",
+    "tray": "empty",
+    "display": "cracked"
+  },
+  "robot-cell": {
+    "estop": "released",
+    "isolator": "on",
+    "padlock": "bench",
+    "tag": "bench",
+    "guard-door": "closed",
+    "pendant": "auto",
+    "arm": "running",
+    "gripper": "worn",
+    "gripper-new": "bench",
+    "tester": "bench",
+    "lamp": "green"
+  },
+  "drone-bench": {
+    "drone-power": "off",
+    "battery": "in",
+    "lipo-bag": "empty",
+    "prop-damaged": "on",
+    "prop-new": "bench",
+    "motor-mount": "empty",
+    "controller": "off",
+    "gimbal-clamp": "on",
+    "checklist": "open",
+    "screwdriver": "bench",
+    "status": "off"
+  }
+}

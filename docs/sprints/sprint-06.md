@@ -89,3 +89,44 @@ for all 12 remaining programmes, ready for expert review.
    - *AI roleplay* (Claude) is an Academy setting the provider turns on. It needs the Anthropic API key (an open item) and a connection. When it is off, unavailable or offline, the scripted conversation runs instead.
    - Both are scored on the same required moments (greet, verify, empathise, resolve, close, compliance).
    - AI turns are kept for the assessor and moderator under the same retention rules as other evidence.
+
+## 6.1 notes: 3D bench kit and the Simple/Detailed switch (done)
+
+**Built**
+- **A scene is data, not code.**
+  - Props are built from shapes (box, cylinder, torus, sphere, cone) with a position, rotation and colour. A prop may name the scenario object it belongs to, and **look rules** change it with the scenario state (for example *when `case-panel` is `open`, move here*; *when `screen-old` is `out`, show the battery connector*).
+  - The rules engine (`web/src/sim/kit.ts`) is pure, so it is tested without WebGL.
+  - One renderer (`web/src/sim/view.ts`) draws any scene, on the web and in the app's offline 3D view. The 224-line hand-written PC bench is gone.
+- **Five scenes:**
+  - **PC bench**, moved onto the kit with the same objects, places and looks, so old runs replay the same;
+  - **laptop bench**: charger, lid, bottom cover, battery connector, M.2 SSD, multimeter;
+  - **phone repair bench**: heat pad, suction cup, spudger, cracked and new screen, battery connector hidden until the screen is off, USB meter, screw tray;
+  - **robot cell**: guard door, robot arm, worn and new gripper, cabinet with isolator, e-stop, status lamp, padlock and danger tag for lock-out/tag-out, teach pendant, voltage tester;
+  - **drone workshop**: quadcopter with a chipped and a new propeller, motor shaft, LiPo battery and fire-safe bag, gimbal clamp, controller, status light, pre-flight checklist.
+- **One scene catalogue** in `@simuwork/core`: objects, start states, *shown-only* objects (screens and lamps are not offered as buttons), and **labels in all four languages**. Labels now live with the scene, not in the app's language files; the PC-bench labels moved over with their reviewed translations.
+- **The server** reads the same objects from `api/resources/scenes.json`, and a test fails if it drifts from the catalogue. The studio and scoring accept the new scenes. A lock-out/tag-out run in the robot cell is scored, and opening the guard before isolating is a critical mistake that fails the real job.
+- **Simple / Detailed** (Srini's decision):
+  - a prop can name a small GLB model; *Detailed* swaps shapes for models, and the shapes stay if a model fails to load;
+  - the switch shows only when a scene has models, along with the download size;
+  - data saver keeps *Simple*;
+  - the choice is remembered;
+  - objects and scoring are the same in both.
+  - The model loader is its own 13 KB chunk, loaded only for *Detailed*.
+- **The app's offline 3D view** picks the scene from the app's message (older apps get the PC bench).
+
+**Budgets**
+- three.js chunk: 137.9 KB of 150 (the model loader no longer counts towards it).
+- The app's offline 3D view: **134.0 KB of 160**, down from about 157 KB.
+- First load: 153.0 KB.
+
+**Tests**: API 295, web 134, mobile 46.
+
+### Gaps we fill and best recommendations (6.1)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| Interplay and Transfr scenes are built by their own studios; providers can't add or change one | Scenes are short data files; a new bench is about 60 lines of props and rules, with no engine code | In this sprint |
+| VR headsets or heavy 3D downloads | Shapes cost nothing to download and run on budget phones; *Detailed* is optional and sized up front | In this sprint |
+| The look decides the result | Same objects and scoring in Simple and Detailed | In this sprint |
+| No models yet for *Detailed* | Source CC0 or commissioned low-poly models per prop, compressed, at most 300 KB per scene | Proposed for later (needs a 3D artist or a model pack) |
+| *Detailed* in the app offline | Ship models in the offline pack and load them in the app's 3D view | Proposed for later |
+| HQ can't move props by hand | A drag-to-place scene editor in the studio, writing the same data | Proposed for later |

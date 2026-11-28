@@ -7,6 +7,7 @@
  */
 
 import type { ContentLocale, StudioActivity } from './attempts';
+import { SCENES, touchableIn } from './scenes';
 
 export type SimMode = 'practice' | 'job';
 export type SimEffect = 'none' | 'spark' | 'static' | 'beep' | 'customer';
@@ -58,13 +59,7 @@ export interface LearnScenario {
 /** `coach` events: value 'help' costs like a hint, 'why' is free. */
 export interface SimEvent { step: string; action: 'tap' | 'choose' | 'place' | 'hint' | 'coach'; value?: string; t: number }
 
-/** Ready-made scenes: the objects a learner can touch and how each starts. Labels are `sim.obj.<id>` strings. */
-export const SCENES: Record<string, Record<string, string>> = {
-  'pc-bench': {
-    'pc-power': 'idle', 'wall-switch': 'on', strap: 'off', 'case-panel': 'closed', 'ram-old': 'in', 'ram-new': 'bench',
-    'slot-a1': 'full', monitor: 'off', screwdriver: 'bench', 'psu-cable': 'in',
-  },
-};
+
 
 export interface SimFeedback { kind: 'right' | 'wrong'; message: string; effect: SimEffect }
 
@@ -195,9 +190,9 @@ export function scoreRun(content: ScenarioContent, events: SimEvent[], mode: Sim
   return { completed, score, passed: completed && score >= content.pass_mark && !(mode === 'job' && critical), critical, steps };
 }
 
-/** The objects a step can involve, for the 2D view: everything in the scene except the monitor (it only shows). */
+/** The objects a step can involve, for the 2D view: everything in the scene a learner can touch. */
 export function touchable(content: ScenarioContent): string[] {
-  return Object.keys(SCENES[content.scene] ?? {}).filter((id) => id !== 'monitor');
+  return touchableIn(content.scene);
 }
 
 /** Scenario translations, per language: the customer brief and each step's words (wrong-move messages in order). */

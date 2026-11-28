@@ -165,7 +165,7 @@ final class LessonStudioController extends Controller
                 'outcome_details' => DB::table('outcomes')->where('programme_version_id', $a->programme_version_id)->whereIn('code', $a->outcomeCodes())
                     ->orderBy('position')->get(['code', 'statement'])->all(),
                 'lessons' => Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::LESSON)->orderBy('position')->get(['code', 'title'])->all(),
-                'scenes' => ScenarioContent::SCENES,
+                'scenes' => ScenarioContent::scenes(),
                 'ai_ready' => (string) config('services.anthropic.key') !== '',
             ];
         }

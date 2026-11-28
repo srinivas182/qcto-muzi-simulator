@@ -1055,15 +1055,6 @@ const en = {
   // Sprint 4.3: mobile lesson view
   'lv.showPicture': "Show picture (uses data)",
   // Sprint 4.4: simulator runtime (learner)
-  'sim.obj.pc-power': "PC power button",
-  'sim.obj.wall-switch': "Wall socket switch",
-  'sim.obj.strap': "Antistatic wrist strap",
-  'sim.obj.case-panel': "Side panel of the case",
-  'sim.obj.ram-old': "Faulty RAM stick",
-  'sim.obj.ram-new': "New RAM stick",
-  'sim.obj.slot-a1': "Memory slot A1",
-  'sim.obj.monitor': "Monitor",
-  'sim.obj.screwdriver': "Screwdriver",
   'sim.state.on': "On",
   'sim.state.off': "Off",
   'sim.state.open': "Open",
@@ -1116,14 +1107,12 @@ const en = {
   'sim.at': "at {time}",
   'sim.notFound': "This simulator is not available.",
   // Sprint 4.5: branching scene objects (learner)
-  'sim.obj.psu-cable': "Power cable at the back",
   'sim.state.loose': "Loose",
   'sim.state.dead': "Nothing happens",
   // Sprint 4.5: Scenario Studio (HQ)
   'ss.causesN': "{n} causes",
   'ss.markReviewed': "A subject expert checked this scenario",
   'ss.scene': "Scene",
-  'ss.scene.pc-bench': "PC repair bench",
   'ss.passMark': "Pass mark (%)",
   'ss.jobMinutes': "Real-job time (minutes)",
   'ss.customer': "Customer brief (real job)",
@@ -1636,6 +1625,10 @@ const en = {
   // Sprint 5.6: evidence storage
   'sr.storage.title': "Photo storage",
   'sr.storage.used': "{used} MB of {quota} MB used ({pct}%). Logbook photos are kept 5 years after a learner finishes; camera-check photos 90 days.",
+  // Sprint 6.1: 3D look switch
+  'sim.look': "3D look",
+  'sim.lookSimple': "Simple",
+  'sim.lookDetailed': "Detailed ({kb} KB)",
 } as const;
 
 export type MessageKey = keyof typeof en;
