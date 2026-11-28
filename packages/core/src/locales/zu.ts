@@ -1629,6 +1629,10 @@ const zu: Messages = {
   'as.sr.issued': "I-Statement of Results yakho isilungile",
   'as.sr.download': "Yilande ({number})",
   'as.sr.details': "Eminye yemininingwane yakho ye-QCTO ayikho. Yiqedele ku-My details.",
+  // Sprint 5.5b: Portfolio of Evidence export
+  'sr.poe': "I-PoE",
+  'sr.poeFor': "I-Portfolio of Evidence ka-{name} (ZIP)",
+  'sr.poeCohort': "Thumela i-PoE (ZIP)",
 };
 
 export default zu;

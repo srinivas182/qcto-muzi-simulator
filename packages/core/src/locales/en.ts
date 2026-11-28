@@ -1627,6 +1627,10 @@ const en = {
   'as.sr.issued': "Your Statement of Results is ready",
   'as.sr.download': "Download it ({number})",
   'as.sr.details': "Some of your QCTO details are missing. Complete them in My details.",
+  // Sprint 5.5b: Portfolio of Evidence export
+  'sr.poe': "PoE",
+  'sr.poeFor': "Portfolio of Evidence for {name} (ZIP)",
+  'sr.poeCohort': "Export PoE (ZIP)",
 } as const;
 
 export type MessageKey = keyof typeof en;

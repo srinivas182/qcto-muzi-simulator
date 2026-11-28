@@ -1629,6 +1629,10 @@ const af: Messages = {
   'as.sr.issued': "Jou Statement of Results is gereed",
   'as.sr.download': "Laai dit af ({number})",
   'as.sr.details': "Sommige van jou QCTO-besonderhede ontbreek. Voltooi dit by My details.",
+  // Sprint 5.5b: Portfolio of Evidence export
+  'sr.poe': "PoE",
+  'sr.poeFor': "Portfolio of Evidence vir {name} (ZIP)",
+  'sr.poeCohort': "Voer PoE uit (ZIP)",
 };
 
 export default af;

@@ -425,3 +425,32 @@ None of them produces evidence of practical competence by itself.
 | QCTO templates differ per AQP | Template variants per Assessment Quality Partner once samples are received | Proposed for later |
 | Signed by hand | Digital signature of the head of the SDP on the PDF | Proposed for later |
 | Bulk issue | Issue for every ready learner in a cohort at once | Proposed for later |
+
+## 5.5b notes: Portfolio of Evidence export (done)
+
+**Built**
+- **PoE ZIP per learner** and **per cohort** (a folder per learner, up to 200 learners), from the EISA readiness page (`eisa.manage`). Each export is audited.
+- **What a learner's folder contains**:
+  - `portfolio.pdf`:
+    - the summary of every task by component;
+    - each knowledge-test attempt (score, result, late, camera-checked);
+    - each practical decision (opportunity, assessor, date, feedback, observation checklist, evidence fingerprint, and whether it was withdrawn after moderation);
+    - all moderation and appeals with verdicts and notes;
+    - accommodations;
+    - the workplace summary.
+  - `statement-of-results.pdf`, if issued (the full ID only for staff with `learners.reveal_id`).
+  - `statement-of-work-experience.pdf`, if the learner has a placement.
+  - `evidence/runs/<id>.json`: every judged simulator run move by move, with its fingerprint at the decision and now, so anyone can check it is unchanged.
+  - `logbook/<day>.jpg`: the workplace photos.
+- **Never exported**: camera-check photos. They stay with the assessor and moderator and are deleted after 90 days (5.1c).
+
+**Tests**: API 290, web 126, mobile 46. First load 152.7 KB.
+
+### Gaps we fill and best recommendations (5.5b)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| Assembling a PoE for a QCTO/AQP visit takes days of printing and scanning | One click per learner or per cohort | In this sprint |
+| Exported evidence can't be checked as unchanged | Run files carry the fingerprint at the decision and now | In this sprint |
+| Exports leak sensitive data (camera photos, full IDs) | Camera photos never exported; full ID only with `learners.reveal_id` | In this sprint |
+| Large cohorts time out | Build the cohort ZIP in the background and email a link (queue job) | 5.6 (performance at 200) |
+| AQP wants evidence in its own upload format | Exports in each AQP's format when their specifications arrive | Proposed for later |

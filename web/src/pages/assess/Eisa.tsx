@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, FileText, Minus } from 'lucide-react';
+import { Archive, Check, Clock, FileText, Minus } from 'lucide-react';
 import type { AssessmentComponent, CohortItem, CohortReadiness, Readiness } from '@simuwork/core';
 import { Badge, Button, Card, cx, EmptyState, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { API_BASE, api } from '../../lib/api';
@@ -19,9 +19,12 @@ export default function Eisa() {
   return (
     <div className="sw-in max-w-6xl">
       <PageHeader title={t('sr.title')} lead={t('sr.lead')} actions={
-        <select aria-label={t('rv.cohort')} className={cx(inputClass, 'h-10 w-60')} value={id} onChange={(e) => setCohort(e.target.value)}>
-          {cohorts.data?.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label={t('rv.cohort')} className={cx(inputClass, 'h-10 w-60')} value={id} onChange={(e) => setCohort(e.target.value)}>
+            {cohorts.data?.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          {id && <a className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-[13px] font-semibold text-ink" href={`${API_BASE}/cohorts/${id}/portfolio`}><Archive className="size-4" />{t('sr.poeCohort')}</a>}
+        </div>
       } />
       {cohorts.data?.data.length === 0 ? <EmptyState icon={<FileText className="size-6" />} title={t('sr.noCohorts')} /> : !r ? <Skeleton className="h-64" /> : (
         <>
@@ -36,7 +39,7 @@ export default function Eisa() {
               <thead><tr className="border-b border-line text-left text-[12px] text-muted">
                 <th className="px-4 py-2 font-semibold">{t('sr.col.learner')}</th>
                 {COMPONENTS.map((c) => <th key={c} className="px-3 py-2 font-semibold">{t(`sr.col.${c}`)}</th>)}
-                <th className="px-3 py-2 font-semibold">{t('sr.col.details')}</th><th className="px-3 py-2 font-semibold">{t('sr.col.sor')}</th>
+                <th className="px-3 py-2 font-semibold">{t('sr.col.details')}</th><th className="px-3 py-2 font-semibold">{t('sr.col.sor')}</th><th className="px-3 py-2 font-semibold"><span className="sr-only">{t('sr.poe')}</span></th>
               </tr></thead>
               <tbody className="divide-y divide-line">{r.learners.map((l) => <Row key={l.enrolment_id} l={l} cohort={id} />)}</tbody>
             </table>
@@ -76,6 +79,7 @@ function Row({ l, cohort }: { l: Readiness; cohort: string }) {
           : l.sor_ready ? <Button size="sm" loading={issue.isPending} onClick={() => { if (window.confirm(t('sr.confirm', { name: l.learner }))) issue.mutate(); }}>{t('sr.issue')}</Button>
           : <span className="text-[12px] text-muted">{t('sr.notYet')}</span>}
       </td>
+      <td className="px-3 py-2"><a className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand hover:underline" href={`${API_BASE}/enrolments/${l.enrolment_id}/portfolio`} aria-label={t('sr.poeFor', { name: l.learner })}><Archive className="size-4" />{t('sr.poe')}</a></td>
     </tr>
   );
 }
