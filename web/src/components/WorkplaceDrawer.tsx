@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LogbookView } from '@simuwork/core';
-import { ApiError, api } from '../lib/api';
+import { API_BASE, ApiError, api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { Button, cx, Drawer, inputClass, Skeleton, useToast } from './ui';
 
-type Form = { employer: string; site: string; mentor_name: string; mentor_phone: string; confirm_by: 'link' | 'account'; starts_on: string; ends_on: string };
+type Form = { employer: string; site: string; mentor_name: string; mentor_phone: string; confirm_by: 'link' | 'account'; mentor_user_id: string; starts_on: string; ends_on: string };
 
 /** Staff: a learner's workplace placement and mentor, and how their logbook stands (Sprint 5.3). */
 export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId: string; learner: string; onClose: () => void }) {
@@ -16,10 +16,16 @@ export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId
   const [edit, setEdit] = useState<Form | null>(null);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const w = q.data?.data.workplace;
-  const f: Form = edit ?? { employer: w?.employer ?? '', site: w?.site ?? '', mentor_name: w?.mentor_name ?? '', mentor_phone: w?.mentor_phone ?? '', confirm_by: 'link', starts_on: w?.starts_on ?? '', ends_on: w?.ends_on ?? '' };
+  const f: Form = edit ?? { employer: w?.employer ?? '', site: w?.site ?? '', mentor_name: w?.mentor_name ?? '', mentor_phone: w?.mentor_phone ?? '', confirm_by: w?.confirm_by ?? 'link', mentor_user_id: w?.mentor_user_id ?? '', starts_on: w?.starts_on ?? '', ends_on: w?.ends_on ?? '' };
+  const mentors = (q.data?.data as (LogbookView & { mentors?: { id: string; name: string }[] }) | undefined)?.mentors ?? [];
+  const link = useMutation({
+    mutationFn: () => api<{ data: { channel: string } }>(`/enrolments/${enrolmentId}/workplace/mentor-link`, { method: 'POST' }),
+    onSuccess: (r) => toast(t('wp.linkSent', { channel: r.data.channel })),
+    onError: () => toast(t('common.error'), 'error'),
+  });
   const set = (k: keyof Form, val: string) => setEdit({ ...f, [k]: val });
   const save = useMutation({
-    mutationFn: () => api(`/enrolments/${enrolmentId}/workplace`, { method: 'PUT', body: { ...f, site: f.site || null, ends_on: f.ends_on || null } }),
+    mutationFn: () => api(`/enrolments/${enrolmentId}/workplace`, { method: 'PUT', body: { ...f, site: f.site || null, ends_on: f.ends_on || null, mentor_user_id: f.confirm_by === 'account' ? f.mentor_user_id || null : null } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['staff-logbook', enrolmentId] }); toast(t('wp.saved')); onClose(); },
     onError: (e) => (e instanceof ApiError ? setErrors(e.errors) : toast(t('common.error'), 'error')),
   });
@@ -41,7 +47,30 @@ export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId
           {field('mentor_name', t('wp.mentorName'))}
           {field('mentor_phone', t('wp.mentorPhone'), 'tel')}
           <div className="grid grid-cols-2 gap-3">{field('starts_on', t('wp.starts'), 'date')}{field('ends_on', t('wp.ends'), 'date')}</div>
-          <p className="text-[12px] text-muted">{t('wp.howConfirm')}</p>
+          <fieldset>
+            <legend className="text-[13px] font-semibold text-ink">{t('wp.confirmBy')}</legend>
+            {(['link', 'account'] as const).map((m) => (
+              <label key={m} className="mt-2 flex items-start gap-2 text-[13px] text-ink">
+                <input type="radio" name="confirm_by" className="mt-0.5 size-4 accent-[var(--brand)]" checked={f.confirm_by === m} onChange={() => setEdit({ ...f, confirm_by: m })} />
+                <span>{t(m === 'link' ? 'wp.byLink' : 'wp.byAccount')}</span>
+              </label>
+            ))}
+          </fieldset>
+          {f.confirm_by === 'account' && (
+            <label className="block text-[13px] font-semibold text-ink">{t('wp.mentorAccount')}
+              <select className={cx(inputClass, 'mt-1 h-10')} value={f.mentor_user_id} onChange={(e) => set('mentor_user_id', e.target.value)}>
+                <option value="">—</option>
+                {mentors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+              {errors.mentor_user_id && <span className="mt-1 block text-[12px] font-medium text-[#C92A2F]">{errors.mentor_user_id[0]}</span>}
+            </label>
+          )}
+          {w && (
+            <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+              {w.confirm_by === 'link' && <Button size="sm" variant="secondary" loading={link.isPending} onClick={() => link.mutate()}>{t('wp.sendLink')}</Button>}
+              {s && s.confirmed_days > 0 && <a className="inline-flex h-9 items-center rounded-xl border border-line px-3 text-[13px] font-semibold text-ink" href={`${API_BASE}/enrolments/${enrolmentId}/work-experience`}>{t('wp.statement')}</a>}
+            </div>
+          )}
         </div>
       )}
     </Drawer>

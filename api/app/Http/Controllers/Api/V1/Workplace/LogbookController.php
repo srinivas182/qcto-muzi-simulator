@@ -9,9 +9,12 @@ use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LogbookEntry;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use App\Workplace\Logbook;
+use App\Workplace\WorkExperienceStatement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -64,7 +67,7 @@ final class LogbookController extends Controller
             'mentor_phone' => ['required', 'string', 'max:20'], 'confirm_by' => ['required', Rule::in(['link', 'account'])], 'mentor_user_id' => ['nullable', 'uuid'],
             'starts_on' => ['required', 'date_format:Y-m-d'], 'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
         ]);
-        if (($data['mentor_user_id'] ?? null) !== null && ! User::query()->whereKey($data['mentor_user_id'])->whereHas('roles', fn ($q) => $q->where('key', 'assessor'))->exists()) {
+        if (($data['mentor_user_id'] ?? null) !== null && ! (User::query()->find($data['mentor_user_id'])?->hasPermission('attendance.confirm_workplace') ?? false)) {
             throw ValidationException::withMessages(['mentor_user_id' => 'Choose a mentor with an assessor/mentor account at this provider.']);
         }
         $w = $this->logbook->place($enrolment, $data, $this->user($request));
@@ -85,6 +88,18 @@ final class LogbookController extends Controller
         return Storage::disk('local')->response($entry->photo_path, null, ['Cache-Control' => 'private, no-store']);
     }
 
+    /** Staff, or the learner for their own: the Statement of Work Experience PDF. */
+    public function statement(Request $request, Enrolment $enrolment, WorkExperienceStatement $statement, TenantContext $context): Response
+    {
+        $user = $this->user($request);
+        if (! $user->hasPermission('learners.view')) {
+            $this->own($request, $enrolment);
+        }
+        $pdf = $statement->render($context->tenant() ?? throw new NotFoundHttpException, $enrolment, $user);
+
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="statement-of-work-experience.pdf"', 'Cache-Control' => 'private, no-store']);
+    }
+
     /** @return array<string, mixed> */
     private function view(Enrolment $e, bool $staff): array
     {
@@ -94,7 +109,8 @@ final class LogbookController extends Controller
             'summary' => Logbook::summary($e),
             'entries' => LogbookEntry::query()->where('enrolment_id', $e->id)->orderByDesc('day')->limit(120)->get()->map(fn (LogbookEntry $x) => Logbook::entryOut($x))->all(),
             'late_days' => Logbook::LATE_DAYS,
-        ];
+        ] + ($staff ? ['mentors' => User::query()->where('status', User::STATUS_ACTIVE)->orderBy('name')->get()->filter(fn (User $u) => $u->hasPermission('attendance.confirm_workplace'))
+            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values()->all()] : []);
     }
 
     private function own(Request $request, Enrolment $e): void
