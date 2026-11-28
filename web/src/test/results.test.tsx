@@ -25,7 +25,7 @@ describe('EISA readiness and the Statement of Results', () => {
     expect(screen.getByLabelText('Waiting for moderation')).toBeInTheDocument();
     expect(screen.getByText('1 missing')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Portfolio of Evidence for Sipho Ndlovu (ZIP)' }).getAttribute('href')).toMatch(/\/enrolments\/e1\/portfolio$/);
-    expect(screen.getByRole('link', { name: 'Export PoE (ZIP)' }).getAttribute('href')).toMatch(/\/cohorts\/c1\/portfolio$/);
+    expect(screen.getByRole('button', { name: 'Export PoE (ZIP)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Issue' }));
     await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/enrolments/e1/statement-of-results') && (i as RequestInit).method === 'POST')).toBe(true));
   });

@@ -34,7 +34,7 @@ final class AssessorWorkspace
         $who = fn (Enrolment $e): array => ['enrolment_id' => $e->id, 'learner' => $e->learner->fullName(), 'cohort' => $e->cohort->name];
         $taskRef = fn (AssessmentTask $t): array => ['id' => $t->id, 'code' => $t->code, 'title' => $t->title];
 
-        $mark = TestSitting::query()->whereIn('enrolment_id', $ids)->where('status', 'submitted')->orderBy('submitted_at')->limit(200)->get()
+        $mark = TestSitting::query()->with('task')->whereIn('enrolment_id', $ids)->where('status', 'submitted')->orderBy('submitted_at')->limit(200)->get()
             ->map(fn (TestSitting $s) => $who($enrolments[$s->enrolment_id]) + ['kind' => 'mark', 'id' => $s->id, 'task' => $taskRef($s->task), 'at' => $s->submitted_at?->toIso8601String(), 'late' => $s->late, 'camera' => $s->camera])
             ->values()->all();
 

@@ -1631,6 +1631,11 @@ const en = {
   'sr.poe': "PoE",
   'sr.poeFor': "Portfolio of Evidence for {name} (ZIP)",
   'sr.poeCohort': "Export PoE (ZIP)",
+  // Sprint 5.6: background PoE export
+  'sr.poeBuilding': "Building the export. It downloads when ready; you can keep working.",
+  // Sprint 5.6: evidence storage
+  'sr.storage.title': "Photo storage",
+  'sr.storage.used': "{used} MB of {quota} MB used ({pct}%). Logbook photos are kept 5 years after a learner finishes; camera-check photos 90 days.",
 } as const;
 
 export type MessageKey = keyof typeof en;

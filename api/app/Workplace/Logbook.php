@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Workplace;
 
+use App\Assessment\EvidenceStore;
 use App\Audit\AuditLogger;
 use App\Identity\PhoneNumber;
 use App\Models\AssessmentTask;
@@ -134,6 +135,7 @@ final class Logbook
         if ($entry->status === 'confirmed') {
             throw ValidationException::withMessages(['photo' => 'This day is already confirmed.']);
         }
+        EvidenceStore::assertRoom((int) $file->getSize() - (int) $entry->photo_bytes);
         $old = $entry->photo_path;
         $path = $file->storeAs("logbook/{$entry->tenant_id}/{$entry->enrolment_id}", $entry->day->format('Y-m-d').'-'.Str::lower(Str::random(8)).($mime === 'image/webp' ? '.webp' : '.jpg'), 'local');
         $entry->update(['photo_path' => $path, 'photo_bytes' => (int) $file->getSize()]);

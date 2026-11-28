@@ -66,6 +66,7 @@ final class CameraChecks
         if (! in_array($mime, ['image/jpeg', 'image/webp'], true) || $file->getSize() > self::MAX_BYTES) {
             throw ValidationException::withMessages(['photo' => 'Send a small JPEG or WebP photo.']);
         }
+        EvidenceStore::assertRoom((int) $file->getSize());
         $path = $file->storeAs("sittings/{$s->tenant_id}/{$s->id}", now()->format('His').'-'.bin2hex(random_bytes(4)).($mime === 'image/webp' ? '.webp' : '.jpg'), 'local');
         $photo = SittingPhoto::query()->create(['test_sitting_id' => $s->id, 'path' => (string) $path, 'bytes' => (int) $file->getSize(), 'taken_at' => now()]);
         $this->audit->record('tests.photo_taken', $s, null, ['bytes' => $photo->bytes], $actor);

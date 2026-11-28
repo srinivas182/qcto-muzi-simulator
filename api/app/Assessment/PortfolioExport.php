@@ -33,6 +33,11 @@ final class PortfolioExport
 {
     public const MAX_LEARNERS = 200;
 
+    /** Cohorts bigger than this are built in the background (Sprint 5.6). */
+    public const BACKGROUND_FROM = 30;
+
+    public const EXPORTS_HOURS = 24;
+
     public function __construct(
         private readonly StatementOfResults $sor,
         private readonly WorkExperienceStatement $sowe,

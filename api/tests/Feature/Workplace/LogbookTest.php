@@ -193,4 +193,33 @@ final class LogbookTest extends AccessTestCase
         $this->fresh()->postJson($this->url('/mentor-days'), ['decisions' => [['id' => $id, 'action' => 'confirm']]], $this->bearer($mentorToken))->assertOk()->assertJsonPath('data.confirmed', 1);
         $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/logbook"), $this->bearer($this->learner))->assertJsonPath('data.entries.0.status', 'confirmed');
     }
+
+    public function test_photo_storage_is_capped_and_old_evidence_is_deleted_on_time(): void
+    {
+        $this->place()->assertOk();
+        $entry = (string) $this->checkIn()->assertCreated()->json('data.id');
+        config(['evidence.quota_mb' => 1]);
+        $other = (string) $this->checkIn(['day' => '2027-03-09'])->assertCreated()->json('data.id');
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => LogbookEntry::query()->whereKey($other)->update(['photo_bytes' => 1024 * 1024 - 10 * 1024])); // another day's photos nearly fill it
+        $this->fresh()->post($this->url("/learn/logbook/{$entry}/photo"), ['photo' => UploadedFile::fake()->image('d.jpg', 640, 480)->size(90)], $this->bearer($this->learner) + ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('errors.photo.0', 'Your training provider’s photo storage is full. Ask them to contact support.');
+        $this->fresh()->getJson($this->url('/academy/assessment'), $this->bearer($this->admin))->assertJsonPath('data.storage.quota_bytes', 1024 * 1024);
+
+        // Five years after the learner finishes, logbook photos go; the days stay.
+        config(['evidence.quota_mb' => 5120]);
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => LogbookEntry::query()->whereKey($other)->update(['photo_bytes' => null]));
+        $this->fresh()->post($this->url("/learn/logbook/{$entry}/photo"), ['photo' => UploadedFile::fake()->image('d.jpg', 640, 480)->size(90)], $this->bearer($this->learner) + ['Accept' => 'application/json'])->assertOk();
+        $path = (string) app(TenantContext::class)->runAs($this->ubuntu, fn () => LogbookEntry::query()->findOrFail($entry)->photo_path);
+        Storage::disk('local')->assertExists($path);
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->enrolment->forceFill(['status' => 'completed', 'ended_at' => '2027-06-30 12:00:00'])->save());
+        Carbon::setTestNow('2031-06-01 09:00:00');
+        $this->artisan('learning:daily')->assertSuccessful();
+        Storage::disk('local')->assertExists($path); // not yet five years
+        Carbon::setTestNow('2032-07-01 09:00:00');
+        $this->artisan('learning:daily')->assertSuccessful();
+        Storage::disk('local')->assertMissing($path);
+        $after = app(TenantContext::class)->runAs($this->ubuntu, fn () => LogbookEntry::query()->findOrFail($entry));
+        $this->assertNull($after->photo_path);
+        $this->assertSame(7.5, $after->hours);
+    }
 }
