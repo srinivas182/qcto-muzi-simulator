@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\Access\SupportSessionController;
 use App\Http\Controllers\Api\V1\Access\UserRoleController;
 use App\Http\Controllers\Api\V1\Assessment\AssessmentSettingsController;
 use App\Http\Controllers\Api\V1\Assessment\AssessorController;
+use App\Http\Controllers\Api\V1\Assessment\ModerationController;
 use App\Http\Controllers\Api\V1\Assessment\TestController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
@@ -169,6 +170,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/cohorts/{cohort}/pilot', [CohortController::class, 'pilot'])->whereUuid('cohort')->name('cohorts.pilot');
                 Route::get('/cohorts/{cohort}/class', [CohortController::class, 'liveClass'])->whereUuid('cohort')->middleware('throttle:120,1')->name('cohorts.class');
                 Route::get('/sittings/{sitting}', [TestController::class, 'review'])->whereUuid('sitting')->middleware('permission:assessments.review')->name('sittings.review');
+                Route::middleware('permission:moderation.perform')->group(function (): void {
+                    Route::get('/moderation', [ModerationController::class, 'index'])->name('moderation.index');
+                    Route::get('/moderation/report', [ModerationController::class, 'report'])->middleware('throttle:30,1')->name('moderation.report');
+                    Route::get('/moderation/{moderation}', [ModerationController::class, 'show'])->whereUuid('moderation')->name('moderation.show');
+                    Route::post('/moderation/{moderation}', [ModerationController::class, 'decide'])->whereUuid('moderation')->name('moderation.decide');
+                });
                 Route::get('/assess/queue', [AssessorController::class, 'queue'])->middleware('permission:assessments.review')->name('assess.queue');
                 Route::get('/assess/attempts/{attempt}', [AssessorController::class, 'attempt'])->whereUuid('attempt')->middleware('permission:assessments.review')->name('assess.attempt');
                 Route::get('/assess/enrolments/{enrolment}/tasks/{task}', [AssessorController::class, 'task'])->whereUuid(['enrolment', 'task'])->middleware('permission:assessments.review')->name('assess.task');
@@ -208,6 +215,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/activities', [LearnController::class, 'activities'])->whereUuid('enrolment')->name('learn.activities');
                 Route::get('/learn/enrolments/{enrolment}/lessons/{activity}', [LearnController::class, 'lesson'])->whereUuid(['enrolment', 'activity'])->name('learn.lesson');
                 Route::get('/learn/enrolments/{enrolment}/assessments', [TestController::class, 'index'])->whereUuid('enrolment')->name('learn.assessments');
+                Route::post('/learn/appeals', [ModerationController::class, 'appeal'])->middleware('throttle:10,1')->name('learn.appeals');
                 Route::get('/learn/enrolments/{enrolment}/logbook', [LogbookController::class, 'mine'])->whereUuid('enrolment')->name('learn.logbook');
                 Route::post('/learn/enrolments/{enrolment}/logbook', [LogbookController::class, 'checkIn'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('learn.logbook.check-in');
                 Route::post('/learn/logbook/{entry}/photo', [LogbookController::class, 'photo'])->whereUuid('entry')->middleware('throttle:30,1')->name('learn.logbook.photo');
@@ -235,6 +243,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::patch('/academy', [AcademyController::class, 'update'])->middleware('permission:academy.manage')->name('academy.update');
             Route::get('/academy/assessment', [AssessmentSettingsController::class, 'show'])->middleware('permission:academy.manage')->name('academy.assessment');
             Route::patch('/academy/assessment', [AssessmentSettingsController::class, 'update'])->middleware('permission:academy.manage')->name('academy.assessment.update');
+            Route::put('/academy/moderation', [ModerationController::class, 'rate'])->middleware('permission:academy.manage')->name('academy.moderation');
 
             Route::middleware('permission:catalogue.view')->group(function (): void {
                 Route::get('/programmes', [CatalogueController::class, 'index'])->name('programmes.index');

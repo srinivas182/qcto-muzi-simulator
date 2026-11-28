@@ -11,10 +11,17 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'jo
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap'] as const;
 
-export type LocalePart = 'learner' | 'staff' | 'hq';
+/**
+ * Quality assurance (Sprint 5.4): the assessor workspace, workplace placements, moderation and results. Loaded
+ * with the staff part (both are for provider staff); kept apart so neither file grows past its 15 KB budget.
+ */
+export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr'] as const;
+
+export type LocalePart = 'learner' | 'staff' | 'qa' | 'hq';
 
 export const partOf = (key: string): LocalePart => {
   const head = key.split('.')[0] ?? '';
   if ((LEARNER_PREFIXES as readonly string[]).includes(head)) return 'learner';
+  if ((QA_PREFIXES as readonly string[]).includes(head)) return 'qa';
   return (HQ_PREFIXES as readonly string[]).includes(head) ? 'hq' : 'staff';
 };

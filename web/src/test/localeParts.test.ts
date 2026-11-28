@@ -12,9 +12,11 @@ describe('language parts', () => {
       const src = readFileSync(`${core}/${lang}.ts`, 'utf8');
       const learner = splitLocale(src, 'learner');
       const staff = splitLocale(src, 'staff');
+      const qa = splitLocale(src, 'qa');
       const hq = splitLocale(src, 'hq');
-      expect(Object.keys(learner).filter((k) => k in staff || k in hq)).toEqual([]);
-      expect([...Object.keys(learner), ...Object.keys(staff), ...Object.keys(hq)].sort()).toEqual(Object.keys(en).sort());
+      expect(Object.keys(learner).filter((k) => k in staff || k in qa || k in hq)).toEqual([]);
+      expect([...Object.keys(learner), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(hq)].sort()).toEqual(Object.keys(en).sort());
+      expect(qa['rv.signOff']).toBeTruthy();
       expect(hq['ss.preview']).toBeTruthy();
       expect(learner['common.cancel']).toBeTruthy();
     });

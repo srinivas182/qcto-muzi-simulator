@@ -364,3 +364,36 @@ None of them produces evidence of practical competence by itself.
 | The mentor forgets to confirm | A weekly nudge to the mentor when days are waiting | Proposed for later |
 | No statement download on the phone app | Download and share the PDF from the phone | Proposed for later |
 | Statement format | Check it against the QCTO template of each qualification when samples arrive | Proposed for later |
+
+## 5.4 notes: internal moderation and appeals (done)
+
+**Built**
+- **Automatic sampling** after every assessor judgement (a practical decision, or a test marked by an assessor):
+  - **every not-yet-competent result**;
+  - **the first five judgements of a new assessor**;
+  - **a share of the rest**, set by the provider (5–100%, 10% by default, on the Academy page). It is chosen by a hash of the judgement, so it can't be gamed.
+  - Tests marked by the computer alone are not sampled.
+- **Moderator workspace** (*Moderation*, `moderation.perform`):
+  - *To moderate*, with appeals first; *Moderated*; *Report*.
+  - Each item shows the reason, the result, the assessor's feedback or checklist, the learner's appeal, and a link to the evidence (the run replay or the marking screen).
+  - **Agree**, or **send back** (a reason is required). Nobody moderates their own judgement. Every verdict is audited.
+- **Sent back** means:
+  - a practical decision is **withdrawn**: it stops counting as an opportunity and the run returns to the assessor's queue;
+  - a test goes back for marking, with the short-answer marks cleared.
+- **Learner appeals** (web and phone): once, **within 14 days** of a not-yet-competent result, with a reason. The appeal goes to the top of the moderator's queue. The learner sees "with a moderator", then *the result stands* or *upheld*, with the moderator's note.
+- **Moderation report**: per assessor, the judgements, not-yet-competent results, moderated, agreed, sent back, open and the **agreement %**, plus the appeal counts, for any period. On screen and as CSV.
+- **Language files**: the assessment, workplace, moderation and results strings now have their own file ("qa", 2.7 KB), loaded with the staff file, so both stay well under 15 KB.
+
+**Tests**: API 287, web 124, mobile 46. First load 152.3 KB.
+
+### Gaps we fill and best recommendations (5.4)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| OneFile and Smart Assessor sample by hand in spreadsheets, so not-yet-competent results and new assessors slip through | Rules-based automatic sample; the rate is set per provider | In this sprint |
+| Sampling can be steered | Chosen by a hash of the judgement | In this sprint |
+| Appeals by email, untracked | In-app appeal with a 14-day window, top of the queue, answer shown to the learner | In this sprint |
+| A sent-back judgement still counts against the learner | Withdrawn decisions don't use up an opportunity | In this sprint |
+| Agreement rates worked out by hand for the QCTO/QP | Report per assessor with the agreement %, plus CSV | In this sprint |
+| No external moderation by the QP | Read-only QP reviewer access to the same moderation view (the `qcto_reviewer` role exists) | Proposed for later |
+| Moderator workload not spread | Assign items to moderators and show their load | Proposed for later |
+| An assessor with low agreement is not flagged | Alert when an assessor's agreement drops below 80% | Proposed for later |

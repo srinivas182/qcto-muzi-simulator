@@ -12,10 +12,10 @@ export { format, isLocale, LOCALES, sectionKey, type Locale } from '@simuwork/co
 type Part = () => Promise<{ default: Record<string, string> }>;
 
 /** Each language loads in two parts (see packages/core/src/locales/parts.ts): learners never download staff text. */
-const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; staff: Part; hq: Part }> = {
-  zu: { learner: () => import('virtual:locale/zu/learner'), staff: () => import('virtual:locale/zu/staff'), hq: () => import('virtual:locale/zu/hq') },
-  af: { learner: () => import('virtual:locale/af/learner'), staff: () => import('virtual:locale/af/staff'), hq: () => import('virtual:locale/af/hq') },
-  xh: { learner: () => import('virtual:locale/xh/learner'), staff: () => import('virtual:locale/xh/staff'), hq: () => import('virtual:locale/xh/hq') },
+const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; staff: Part; qa: Part; hq: Part }> = {
+  zu: { learner: () => import('virtual:locale/zu/learner'), staff: () => import('virtual:locale/zu/staff'), qa: () => import('virtual:locale/zu/qa'), hq: () => import('virtual:locale/zu/hq') },
+  af: { learner: () => import('virtual:locale/af/learner'), staff: () => import('virtual:locale/af/staff'), qa: () => import('virtual:locale/af/qa'), hq: () => import('virtual:locale/af/hq') },
+  xh: { learner: () => import('virtual:locale/xh/learner'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), hq: () => import('virtual:locale/xh/hq') },
 };
 
 const KEY = 'sw-locale';
@@ -52,7 +52,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   const [hq, setHq] = useState(false);
   // Until a part has loaded, English shows (no blank labels).
   const messages = useMemo(
-    () => (locale === 'en' ? en : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/hq`] }) as Messages,
+    () => (locale === 'en' ? en : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`] }) as Messages,
     [locale, loaded],
   );
 
@@ -60,7 +60,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     document.documentElement.lang = locale;
     if (locale === 'en') return;
     let live = true;
-    const wanted: ('learner' | 'staff' | 'hq')[] = ['learner', ...(staff ? ['staff' as const] : []), ...(hq ? ['hq' as const] : [])];
+    const wanted: ('learner' | 'staff' | 'qa' | 'hq')[] = ['learner', ...(staff ? ['staff' as const, 'qa' as const] : []), ...(hq ? ['hq' as const] : [])];
     for (const part of wanted) {
       const key = `${locale}/${part}`;
       if (loaded[key]) continue;

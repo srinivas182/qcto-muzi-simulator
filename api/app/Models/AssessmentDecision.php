@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Tenancy\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $evidence_hash
  * @property string $assessor_id
  * @property Carbon $declared_at
+ * @property Carbon|null $withdrawn_at
  * @property Carbon $created_at
  * @property-read Enrolment $enrolment
  * @property-read AssessmentTask $task
@@ -35,13 +37,19 @@ class AssessmentDecision extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['enrolment_id', 'assessment_task_id', 'round', 'result', 'attempt_id', 'observation', 'feedback', 'links', 'evidence_hash', 'assessor_id', 'declared_at', 'client_id'];
+    protected $fillable = ['enrolment_id', 'assessment_task_id', 'round', 'result', 'attempt_id', 'observation', 'feedback', 'links', 'evidence_hash', 'assessor_id', 'declared_at', 'client_id', 'withdrawn_at'];
 
     protected $attributes = ['links' => '[]'];
 
+    /** A decision a moderator sent back is withdrawn: it no longer counts anywhere (Sprint 5.4). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('active', fn (Builder $q) => $q->whereNull('withdrawn_at'));
+    }
+
     protected function casts(): array
     {
-        return ['round' => 'integer', 'observation' => 'array', 'links' => 'array', 'declared_at' => 'datetime'];
+        return ['round' => 'integer', 'observation' => 'array', 'links' => 'array', 'declared_at' => 'datetime', 'withdrawn_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Enrolment, $this> */

@@ -10,6 +10,7 @@ use App\Models\Enrolment;
 use App\Models\Tenant;
 use App\Models\TestSitting;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -153,6 +154,8 @@ final class TestSittings
         $s->fill(['marks' => $given, 'marked_by' => $assessor->id, 'marked_at' => now()])->save();
         $this->conclude($s);
         $this->audit->record('tests.marked', $s, null, ['score' => $s->score, 'result' => $s->result], $assessor);
+        $tenant = app(TenantContext::class)->tenant();
+        $tenant !== null && app(Moderations::class)->consider($tenant, $s);
 
         return $s;
     }

@@ -46,6 +46,8 @@ export interface LearnAssessmentItem {
   open_sitting: string | null; waiting_for_marking: boolean; camera?: boolean; result: 'competent' | 'not_yet' | null; best_score: number | null;
   /** Practical tasks (Sprint 5.2): the simulator to practise on, and the assessor's latest feedback. */
   simulator_id?: string | null; feedback?: { text: string | null; links: FeedbackLink[]; at: string } | null;
+  /** Sprint 5.4: appeal a not-yet-competent result. */
+  appeal?: AppealInfo | null;
 }
 
 /** The paper a learner's device gets: questions and shuffled options, never answers. */
@@ -95,3 +97,19 @@ export interface SittingReview {
   camera: boolean; photos: { id: string; taken_at: string }[];
   questions: { id: string; type: 'single' | 'multi' | 'short'; prompt: string; marks: number; outcome: string | null; answer: string | string[] | null; key: string | string[]; awarded: number | null }[];
 }
+
+// Sprint 5.4: internal moderation and appeals
+export type ModerationReason = 'not_yet' | 'new_assessor' | 'random' | 'appeal';
+export interface ModerationItem {
+  id: string; reason: ModerationReason; status: 'open' | 'agreed' | 'sent_back'; subject_type: 'decision' | 'sitting'; subject_id: string;
+  learner: string; enrolment_id: string; assessor: string | null; moderator: string | null;
+  task: { id: string; code: string; title: string; kind: AssessmentKind } | null; result: AssessResult | null;
+  note: string | null; appeal_text: string | null; at: string; decided_at: string | null;
+  evidence?: { attempt_id?: string | null; round?: number; feedback?: string | null; observation?: DecisionOut['observation']; hash?: string | null; withdrawn?: boolean; sitting_id?: string; score?: number | null; status?: string };
+}
+export interface ModerationReport {
+  from: string; to: string;
+  assessors: { assessor: string; judgements: number; not_yet: number; sampled: number; agreed: number; sent_back: number; open: number; agreement: number | null }[];
+  appeals: { made: number; upheld: number; sent_back: number; open: number };
+}
+export interface AppealInfo { subject_type: 'decision' | 'sitting'; subject_id: string; status: 'open' | 'agreed' | 'sent_back' | null; note: string | null; can: boolean }
