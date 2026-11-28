@@ -1,6 +1,6 @@
 # Sprint 6 spec: Content for all 13 programmes
 
-*Status: draft for Srini's approval. Nothing is built until approved.*
+*Status: approved by Srini on 28 Nov 2026, with the decisions below.*
 
 ## Goal
 Every Services SETA programme Muzi sells has real content: lessons, real-job simulators and a question bank
@@ -56,9 +56,9 @@ for all 12 remaining programmes, ready for expert review.
 ## Sub-sprints
 | # | What | Done when |
 |---|---|---|
-| **6.1** | **3D bench kit.** A scene is data: a shared library of props built from shapes (bench, socket, screwdriver, phone, battery, laptop, robot arm, e-stop, padlock, drone, propeller…), each with named parts and states (on/off, open/closed, fitted/removed, hot). The PC bench is moved onto the kit with no change for learners. Four new scenes: laptop bench, phone repair bench, robot cell (lock-out/tag-out), drone repair bench. The server's list of scene objects comes from the same files, so scoring and the studio stay in step | Old Technical Support runs replay the same; each new scene renders on web and in the app offline; three.js chunk still ≤ 150 KB |
+| **6.1** | **3D bench kit** with the *Simple/Detailed* switch. A scene is data: a shared library of props built from shapes (bench, socket, screwdriver, phone, battery, laptop, robot arm, e-stop, padlock, drone, propeller…), each with named parts and states (on/off, open/closed, fitted/removed, hot). The PC bench is moved onto the kit with no change for learners. Four new scenes: laptop bench, phone repair bench, robot cell (lock-out/tag-out), drone repair bench. The server's list of scene objects comes from the same files, so scoring and the studio stay in step | Old Technical Support runs replay the same; each new scene renders on web and in the app offline; three.js chunk still ≤ 150 KB |
 | **6.2** | **Desktop kit.** A simulated desktop with apps driven by data: mail, spreadsheet (a safe subset of formulas), ticket queue, terminal (scripted commands), SIEM alert view, CRM, simple IDE with tests, flight planner. New step types: *click* a target, *type* a value (checked on the server, with allowed variants), *drag* to a place. Works with a keyboard, a screen reader and on a phone | Each app has a sample scenario; scored the same on device and server; lazy chunk ≤ 25 KB per app |
-| **6.3** | **Conversation kit.** Call or chat with a customer persona: the learner picks or types replies; branches; the customer's mood changes; scoring on required moments (greet, verify identity, empathise, resolve, close, compliance phrases) and on things not to do. Reuses the debrief and the lesson links | A BPO sample call and a repair-shop counter chat run on web and phone, offline |
+| **6.3** | **Conversation kit** with the provider's *AI roleplay* switch (falls back to scripted). Call or chat with a customer persona: the learner picks or types replies; branches; the customer's mood changes; scoring on required moments (greet, verify identity, empathise, resolve, close, compliance phrases) and on things not to do. Reuses the debrief and the lesson links | A BPO sample call and a repair-shop counter chat run on web and phone, offline |
 | **6.4** | **Production board and quality gates (HQ).** For each programme: outcomes × lesson / simulator step / questions / translations / review, with gaps in red. Batch AI drafting per duty area (lessons, a scenario per duty area using the right kit, questions). Review queue for experts with comments and sign-off. Gates before publish: every outcome covered, every step has a "why", reading level, all four languages reviewed | HQ can take an empty programme to "ready for review" from one screen |
 | **6.5** | **Programmes batch 1** (drafted with the pipeline, marked *draft – needs expert review*): Laptop and PC Repair, Cellphone Repair, Business Process Outsourcing and Contact Centre, Intermediate End User Computing, Cybersecurity Defender, Robotics | For each: lessons per duty area, at least one real-job simulator per duty area, a 40+ question bank, an assessment plan, all mapped to outcomes |
 | **6.6** | **Programmes batch 2**, plus the Sprint 6 report: Systems Support, Systems Development, Data Analytics, Advanced End User Computing, Drone Piloting and Repairs, Technopreneur | As above; Sprint 6 report with gaps and recommendations |
@@ -75,8 +75,17 @@ for all 12 remaining programmes, ready for expert review.
 - AI drafts are **drafts**. They must be reviewed and signed off by a subject-matter expert for each programme before learners see them. I can produce the drafts and the tools; the experts must come from Muzi's side.
 - Free-speech AI roleplay needs the Anthropic API key (an open item). Scripted conversations work without it.
 
-## Decisions for Srini
-1. **Who reviews content?** Muzi's facilitators/SMEs per programme (recommended), an external reviewer, or MCS's team.
-2. **Order of programmes.** Batch 1 above is my proposal, based on hands-on demand and how well the kits fit. Muzi may prefer the programmes with the first paying cohorts.
-3. **The look of the 3D scenes.** Simple shapes only (recommended: no download, runs on budget phones), or add small compressed 3D models later (≤ 300 KB per scene).
-4. **AI customer roleplay.** Scripted only for now (recommended), or switch on Claude roleplay as soon as the key arrives.
+## Decisions (Srini, 28 Nov 2026)
+1. **Reviewers:** Muzi's SMEs per programme review and sign off in the app's review queue. No AI draft reaches learners without their sign-off.
+2. **Batch 1 as proposed:** Laptop and PC Repair, Cellphone Repair, BPO Contact Centre, Intermediate End User Computing, Cybersecurity Defender, Robotics.
+3. **3D look: both, and the learner switches.**
+   - *Simple* is built from shapes: no download, the default on budget phones and with data saver on.
+   - *Detailed* uses small compressed 3D models (GLB) per scene pack, about 300 KB or less, downloaded only when the learner picks it. The download size is shown first.
+   - The same objects and scoring apply in both, so the result never depends on the look.
+   - HQ attaches a model to each prop in the studio, and a prop with no model stays simple.
+   - Note: realistic models need a 3D artist or licensed (for example CC0) model packs. The kit, the switch and the pipeline are built in 6.1. Models are added prop by prop as they are sourced.
+4. **AI customer roleplay: both, and the training provider switches it on.**
+   - *Scripted* branching conversations always work, offline too.
+   - *AI roleplay* (Claude) is an Academy setting the provider turns on. It needs the Anthropic API key (an open item) and a connection. When it is off, unavailable or offline, the scripted conversation runs instead.
+   - Both are scored on the same required moments (greet, verify, empathise, resolve, close, compliance).
+   - AI turns are kept for the assessor and moderator under the same retention rules as other evidence.
