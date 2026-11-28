@@ -7,5 +7,7 @@
   "office-desk": "desk",
   "helpdesk-desk": "desk",
   "soc-desk": "desk",
-  "agent-desk": "desk"
+  "agent-desk": "desk",
+  "phone-call": "talk",
+  "shop-counter": "talk"
 }

@@ -66,6 +66,7 @@ final class ScenarioStudio
                 $row = [];
                 isset($f['prompt']) && $row['prompt'] = $txt($f['prompt'], 300);
                 isset($f['why']) && $row['why'] = $txt($f['why'], 400);
+                isset($f['line'], $st['line']) && $row['line'] = $txt($f['line'], 400);
                 isset($f['hints']) && $row['hints'] = $list($f['hints'], count($st['hints']), 200);
                 isset($f['options'], $st['options']) && $row['options'] = $list($f['options'], count($st['options']), 160);
                 isset($f['wrong']) && $row['wrong'] = $list($f['wrong'], count($st['wrong']), 300);
@@ -119,7 +120,7 @@ final class ScenarioStudio
         $source = ['steps' => []];
         foreach ($draft['scenario']['steps'] as $st) {
             $source['steps'][$st['id']] = array_filter(['prompt' => $st['prompt'], 'why' => $st['why'], 'hints' => $st['hints'], 'options' => $st['options'] ?? null,
-                'wrong' => array_column($st['wrong'], 'message')], fn ($v) => $v !== null && $v !== '' && $v !== []);
+                'line' => $st['line'] ?? null, 'wrong' => array_column($st['wrong'], 'message')], fn ($v) => $v !== null && $v !== '' && $v !== []);
         }
         if ($source['steps'] === []) {
             throw ValidationException::withMessages(['ai' => 'Write the English scenario first.']);
@@ -196,6 +197,6 @@ final class ScenarioStudio
      */
     private function english(array $s): array
     {
-        return ['job' => $s['job']['customer'] ?? null, 'steps' => array_map(fn ($st) => [$st['id'], $st['prompt'], $st['why'], $st['hints'], $st['options'] ?? null, array_column($st['wrong'], 'message')], (array) ($s['steps'] ?? []))];
+        return ['job' => $s['job']['customer'] ?? null, 'steps' => array_map(fn ($st) => [$st['id'], $st['prompt'], $st['why'], $st['hints'], $st['options'] ?? null, array_column($st['wrong'], 'message'), ...(($st['line'] ?? '') !== '' ? [$st['line']] : [])], (array) ($s['steps'] ?? []))];
     }
 }

@@ -1644,6 +1644,32 @@ const af: Messages = {
   'ss.f.answers': "Aanvaarde antwoorde",
   'ss.answersLead': "(hoofletters en ekstra spasies maak nie saak nie; lys elke korrekte manier)",
   'ss.addAnswer': "Voeg ’n antwoord by",
+  // Sprint 6.3: conversation kit (learner)
+  'sim.talk.call': "Oproep",
+  'sim.talk.counter': "Kliënt by die toonbank",
+  'sim.talk.feels': "Die kliënt voel {mood}.",
+  'sim.talk.mood0': "kwaad",
+  'sim.talk.mood1': "geïrriteerd",
+  'sim.talk.mood2': "kalm",
+  'sim.talk.mood3': "tevrede",
+  'sim.talk.mood4': "bly",
+  'sim.talk.transcript': "Wat tot dusver gesê is",
+  'sim.talk.customer': "Kliënt",
+  'sim.talk.you': "Jy",
+  'sim.talk.reply': "Jou antwoord",
+  'sim.talk.how': "Lees wat die kliënt sê en kies dan die beste antwoord. Jou woorde verander hoe hulle voel.",
+  'sim.talk.moments': "Oomblikke van ’n goeie gesprek",
+  'sim.talk.firstTime': "die eerste keer reg",
+  'sim.talk.needsWork': "moet nog werk",
+  'sim.talk.m.greet': "Groet",
+  'sim.talk.m.verify': "Kontroleer wie dit is",
+  'sim.talk.m.empathise': "Wys jy verstaan",
+  'sim.talk.m.resolve': "Los die probleem op",
+  'sim.talk.m.close': "Sluit goed af",
+  'sim.talk.m.comply': "Volg die reëls",
+  // Sprint 6.3: conversation kit (Scenario Studio)
+  'ss.f.line': "Kliënt sê",
+  'ss.f.moment': "Oomblik",
 };
 
 export default af;

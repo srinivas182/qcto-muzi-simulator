@@ -34,6 +34,8 @@ export { default as Briefcase } from 'lucide-react-native/icons/briefcase';
 export { default as Dumbbell } from 'lucide-react-native/icons/dumbbell';
 export { default as Volume2 } from 'lucide-react-native/icons/volume-2';
 export { default as Hand } from 'lucide-react-native/icons/hand';
+export { default as Headset } from 'lucide-react-native/icons/headset';
+export { default as Store } from 'lucide-react-native/icons/store';
 export { default as RotateCcw } from 'lucide-react-native/icons/rotate-ccw';
 export { default as BookOpen } from 'lucide-react-native/icons/book-open';
 export { default as ShieldAlert } from 'lucide-react-native/icons/shield-alert';

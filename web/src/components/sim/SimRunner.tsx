@@ -5,6 +5,7 @@ import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
 import { canWebGL } from '../../lib/webgl';
+import { Talk } from './Talk';
 
 const Scene3D = lazy(() => import('./Scene3D'));
 const Desk = lazy(() => import('../../sim/desk/Desk'));
@@ -92,6 +93,7 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
     dispatch(a);
   };
   const desk = SCENE_INFO[content.scene]?.kit === 'desk';
+  const talk = SCENE_INFO[content.scene]?.kit === 'talk';
   const switchView = (v: '3d' | '2d') => {
     setView(v);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: keep it for this visit only */ }
@@ -136,8 +138,9 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
       )}
       {s.holding && <p className="flex items-center gap-2 rounded-xl bg-brand-soft px-3 py-2 text-[14px] text-ink"><Hand className="size-4 text-brand" />{t('sim.holding', { name: name(s.holding).toLowerCase() })}</p>}
 
+      {talk && <Talk scene={content.scene} state={s} line={step.type === 'choose' ? step.line || null : null} />}
       {step.type === 'choose' ? (
-        <div className="grid gap-2">
+        <div className="grid gap-2" role="group" aria-label={talk ? t('sim.talk.reply') : undefined}>
           {step.options.map((o, i) => (
             <button key={i} type="button" onClick={() => choose(i)} className="min-h-[52px] rounded-xl border-[1.5px] border-line bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand">{o}</button>
           ))}
@@ -169,8 +172,8 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
       )}
 
       <div className="flex items-center justify-between text-[12px] text-muted">
-        <span>{t(desk ? 'sim.desk.how' : 'sim.how')}</span>
-        {desk ? null : canWebGL() ? (
+        <span>{t(talk ? 'sim.talk.how' : desk ? 'sim.desk.how' : 'sim.how')}</span>
+        {desk || talk ? null : canWebGL() ? (
           <span className="flex gap-1">
             {view === '3d' && detailKb > 0 && (
               <span role="group" aria-label={t('sim.look')} className="mr-2 flex gap-1">

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GitBranch, Languages, Plus, RotateCcw, Save, Sparkles, Trash2, Upload } from 'lucide-react';
 import {
-  localiseScenario, type ContentLocale, type ScenarioContent, type ScenarioI18n, type ScenarioStep, type SimEffect, type SimMode, type StudioScenarioDetail, objectLabel, SCENE_INFO } from '@simuwork/core';
+  localiseScenario, type ContentLocale, type ScenarioContent, type ScenarioI18n, type ScenarioStep, type SimEffect, type SimMode, type StudioScenarioDetail, objectLabel, SCENE_INFO, TALK_MOMENTS } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { SimRunner } from '../../components/sim/SimRunner';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
@@ -136,7 +136,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
               {author && (
                 <Card className="flex flex-wrap items-center gap-2 p-4">
                   <span className="mr-1 text-[13px] font-semibold text-ink">{t('ss.addStep')}</span>
-                  {(SCENE_INFO[sc.scene]?.kit === 'desk' ? (['tap', 'choose', 'place', 'type'] as const) : (['tap', 'choose', 'place'] as const)).map((ty) => <Button key={ty} size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setSc({ ...sc, steps: [...sc.steps, blankStep(ty)] })}>{t(`ss.type.${ty}`)}</Button>)}
+                  {(SCENE_INFO[sc.scene]?.kit === 'desk' ? (['tap', 'choose', 'place', 'type'] as const) : SCENE_INFO[sc.scene]?.kit === 'talk' ? (['choose'] as const) : (['tap', 'choose', 'place'] as const)).map((ty) => <Button key={ty} size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setSc({ ...sc, steps: [...sc.steps, blankStep(ty)] })}>{t(`ss.type.${ty}`)}</Button>)}
                 </Card>
               )}
             </>
@@ -154,6 +154,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
                   <Card key={st.id} className="space-y-3 p-4">
                     <p className="text-[12px] font-bold uppercase tracking-wide text-muted">{i + 1}. {t(`ss.type.${st.type}` as MessageKey)}</p>
                     <TrRow label={t('ss.f.prompt')} en={st.prompt} value={x.prompt ?? ''} readOnly={!author} onChange={(v) => setTr(st.id, 'prompt', v)} />
+                    {st.line && <TrRow label={t('ss.f.line')} en={st.line} value={x.line ?? ''} readOnly={!author} onChange={(v) => setTr(st.id, 'line', v)} />}
                     {st.type === 'choose' && list('options', st.options)}
                     {list('hints', st.hints)}
                     {list('wrong', st.wrong.map((w) => w.message))}
@@ -227,6 +228,17 @@ function StepEditor({ st, sc, a, objects, obj, onChange, readOnly, t }: {
   const onOptions = st.type === 'choose' ? st.options.map((_, i) => `option:${i}`) : [];
   return (
     <div className="space-y-3">
+      {SCENE_INFO[sc.scene]?.kit === 'talk' && st.type === 'choose' && (
+        <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+          <Labelled label={t('ss.f.line')}><textarea rows={2} className={inputClass} value={st.line ?? ''} disabled={readOnly} onChange={(e) => onChange({ ...st, line: e.target.value })} /></Labelled>
+          <Labelled label={t('ss.f.moment')}>
+            <select className={inputClass} value={st.moment ?? ''} disabled={readOnly} onChange={(e) => onChange({ ...st, moment: (e.target.value || null) as ScenarioStep['moment'] })}>
+              <option value="">—</option>
+              {TALK_MOMENTS.map((m) => <option key={m} value={m}>{t(`sim.talk.m.${m}`)}</option>)}
+            </select>
+          </Labelled>
+        </div>
+      )}
       <Labelled label={t('ss.f.prompt')}><textarea rows={2} className={inputClass} value={st.prompt} disabled={readOnly} onChange={(e) => onChange({ ...st, prompt: e.target.value })} /></Labelled>
       {st.type !== 'choose' && (
         <div className="grid gap-3 sm:grid-cols-2">

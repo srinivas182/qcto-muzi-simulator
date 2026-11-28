@@ -66,6 +66,9 @@ final class ScenarioContent
 
     public const MAX_ANSWERS = 10;
 
+    /** Conversation kit (Sprint 6.3): the required moments of a customer conversation. Same as TALK_MOMENTS in core. */
+    public const MOMENTS = ['greet', 'verify', 'empathise', 'resolve', 'close', 'comply'];
+
     public const EFFECTS = ['none', 'spark', 'static', 'beep', 'customer'];
 
     public const MAX_STEPS = 40;
@@ -73,7 +76,7 @@ final class ScenarioContent
     public const MAX_VARIANTS = 4;
 
     /** Translatable fields per step. Wrong-move messages are translated as wrong[i]. */
-    public const TEXT_FIELDS = ['prompt', 'hints', 'why', 'options', 'wrong'];
+    public const TEXT_FIELDS = ['prompt', 'hints', 'why', 'options', 'wrong', 'line'];
 
     /**
      * Normalise a scenario and list what is wrong with it.
@@ -89,6 +92,7 @@ final class ScenarioContent
             return [['scene' => '', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []], ['Choose a scene.']];
         }
         $objects = self::scenes()[$scene];
+        $talk = (self::sceneKits()[$scene] ?? 'bench') === 'talk';
         $s = fn (array $a, string $k, int $max) => mb_substr(trim((string) ($a[$k] ?? '')), 0, $max);
         $variants = [];
         foreach (array_slice(is_array($c['variants'] ?? null) ? array_values($c['variants']) : [], 0, self::MAX_VARIANTS) as $i => $v) {
@@ -128,7 +132,16 @@ final class ScenarioContent
                 'wrong' => [],
             ];
             $step['prompt'] === '' && $problems[] = "Step {$n}: write the instruction.";
+            if ($talk && $st['type'] !== 'choose') {
+                $problems[] = "Step {$n}: a conversation is made of replies (choice steps).";
+
+                continue;
+            }
             if ($st['type'] === 'choose') {
+                if ($talk) {
+                    $step['line'] = $s($st, 'line', 400);
+                    $step['moment'] = in_array($st['moment'] ?? null, self::MOMENTS, true) ? (string) $st['moment'] : null;
+                }
                 $step['options'] = array_values(array_filter(array_map(fn ($o) => mb_substr(trim((string) $o), 0, 160), array_slice((array) ($st['options'] ?? []), 0, 5)), fn ($o) => $o !== ''));
                 $step['answer'] = (int) ($st['answer'] ?? 0);
                 (count($step['options']) < 2 || $step['answer'] < 0 || $step['answer'] >= count($step['options'])) && $problems[] = "Step {$n}: give at least two choices and mark the right one.";
@@ -199,6 +212,7 @@ final class ScenarioContent
             foreach (['prompt', 'why'] as $f) {
                 isset($t[$f]) && $st[$f] = (string) $t[$f];
             }
+            isset($t['line'], $st['line']) && $st['line'] = (string) $t['line'];
             foreach (['hints', 'options'] as $f) {
                 isset($t[$f], $st[$f]) && is_array($t[$f]) && count($t[$f]) === count($st[$f]) && $st[$f] = array_values(array_map('strval', $t[$f]));
             }
