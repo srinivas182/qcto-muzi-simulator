@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Access\UserRoleController;
 use App\Http\Controllers\Api\V1\Assessment\AssessmentSettingsController;
 use App\Http\Controllers\Api\V1\Assessment\AssessorController;
 use App\Http\Controllers\Api\V1\Assessment\ModerationController;
+use App\Http\Controllers\Api\V1\Assessment\ResultsController;
 use App\Http\Controllers\Api\V1\Assessment\TestController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
@@ -154,6 +155,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/mentor-days', [MentorController::class, 'accountDays'])->middleware('permission:attendance.confirm_workplace')->name('mentor-days.index');
             Route::post('/mentor-days', [MentorController::class, 'accountDecide'])->middleware(['permission:attendance.confirm_workplace', 'throttle:60,1'])->name('mentor-days.decide');
             Route::get('/enrolments/{enrolment}/work-experience', [LogbookController::class, 'statement'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.work-experience'); // staff, or the learner
+            Route::middleware('permission:eisa.manage')->group(function (): void {
+                Route::get('/cohorts/{cohort}/readiness', [ResultsController::class, 'cohort'])->whereUuid('cohort')->name('cohorts.readiness');
+                Route::get('/enrolments/{enrolment}/readiness', [ResultsController::class, 'show'])->whereUuid('enrolment')->name('enrolments.readiness');
+                Route::post('/enrolments/{enrolment}/statement-of-results', [ResultsController::class, 'issue'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('enrolments.sor.issue');
+            });
+            Route::get('/enrolments/{enrolment}/statement-of-results', [ResultsController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('enrolments.sor'); // eisa.manage, or the learner
             Route::get('/logbook/{entry}/photo', [LogbookController::class, 'showPhoto'])->whereUuid('entry')->name('logbook.photo'); // staff with learners.view, or the learner
             Route::middleware('permission:learners.manage')->group(function (): void {
                 Route::post('/learners', [LearnerController::class, 'store'])->name('learners.store');
@@ -215,6 +222,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/activities', [LearnController::class, 'activities'])->whereUuid('enrolment')->name('learn.activities');
                 Route::get('/learn/enrolments/{enrolment}/lessons/{activity}', [LearnController::class, 'lesson'])->whereUuid(['enrolment', 'activity'])->name('learn.lesson');
                 Route::get('/learn/enrolments/{enrolment}/assessments', [TestController::class, 'index'])->whereUuid('enrolment')->name('learn.assessments');
+                Route::get('/learn/enrolments/{enrolment}/readiness', [ResultsController::class, 'mine'])->whereUuid('enrolment')->name('learn.readiness');
                 Route::post('/learn/appeals', [ModerationController::class, 'appeal'])->middleware('throttle:10,1')->name('learn.appeals');
                 Route::get('/learn/enrolments/{enrolment}/logbook', [LogbookController::class, 'mine'])->whereUuid('enrolment')->name('learn.logbook');
                 Route::post('/learn/enrolments/{enrolment}/logbook', [LogbookController::class, 'checkIn'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('learn.logbook.check-in');

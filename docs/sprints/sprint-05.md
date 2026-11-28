@@ -397,3 +397,31 @@ None of them produces evidence of practical competence by itself.
 | No external moderation by the QP | Read-only QP reviewer access to the same moderation view (the `qcto_reviewer` role exists) | Proposed for later |
 | Moderator workload not spread | Assign items to moderators and show their load | Proposed for later |
 | An assessor with low agreement is not flagged | Alert when an assessor's agreement drops below 80% | Proposed for later |
+
+## 5.5a notes: EISA readiness and the Statement of Results (done)
+
+**Built**
+- **Readiness per learner**: every required task of the three QCTO components (knowledge, practical, workplace) with its status (competent, not yet, pending, in progress, or waiting for moderation) and date.
+  - A task only counts once it is competent **and** not waiting for moderation or an appeal.
+  - Workplace counts as done when the mentor-confirmed days reach the logbook's minimum.
+  - **Blockers** are listed: each unfinished component, open moderation, and missing QCTO learner details.
+- **EISA readiness page** (*Quality assurance → EISA readiness*, `eisa.manage`): per cohort, each learner's three components, their QCTO details and the statement, with counts of learners ready, statements issued and learners ready for the EISA.
+- **Statement of Results**:
+  - It can only be issued when every component is done and nothing waits for moderation. It is issued once, gets a per-provider number (`UBUNTU-SOR-2027-00001`) and is audited.
+  - **The PDF follows the QCTO layout**: SDP name and code, learner and ID, programme and qualification ID, each knowledge, practical skill and work experience result with its date, the boxed sentence **"This Statement of Results is not an Occupational Certificate."**, EISA eligibility, signature lines and the locked MCS footer.
+  - The **full ID number** appears only for the learner themself and for staff with `learners.reveal_id`; everyone else sees it masked. Each download is audited, including whether the full ID was shown.
+  - It marks the enrolment's `sor_issued_on`, so the QCTO learner register (Sprint 3) now reports the statement automatically.
+- **Learner view**: a *Your way to the Statement of Results* card (components done), and a download once issued.
+
+**Tests**: API 289, web 126, mobile 46. First load 152.7 KB.
+
+### Gaps we fill and best recommendations (5.5a)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| Statements of Results are typed in Word from spreadsheets, with errors in results and ID numbers | Generated from the actual judgements, issued once, numbered, audited | In this sprint |
+| A statement is issued while a moderation or appeal is still open | Blocked until moderation and appeals are settled | In this sprint |
+| EISA readiness is a manual checklist per learner | Live per-cohort view with blockers | In this sprint |
+| The learner doesn't know how close they are | Progress card per component, and a download | In this sprint |
+| QCTO templates differ per AQP | Template variants per Assessment Quality Partner once samples are received | Proposed for later |
+| Signed by hand | Digital signature of the head of the SDP on the PDF | Proposed for later |
+| Bulk issue | Issue for every ready learner in a cohort at once | Proposed for later |
