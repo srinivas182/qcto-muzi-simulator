@@ -4,6 +4,7 @@ import { Archive, Check, Clock, FileText, Minus } from 'lucide-react';
 import type { AssessmentComponent, CohortItem, CohortReadiness, Readiness } from '@simuwork/core';
 import { Badge, Button, Card, cx, EmptyState, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { API_BASE, api } from '../../lib/api';
+import { downloadWhenReady } from '../../lib/download';
 import { useI18n } from '../../lib/i18n';
 
 const COMPONENTS: AssessmentComponent[] = ['knowledge', 'practical', 'workplace'];
@@ -16,6 +17,8 @@ export default function Eisa() {
   const id = cohort || cohorts.data?.data[0]?.id || '';
   const q = useQuery({ queryKey: ['readiness', id], enabled: id !== '', queryFn: () => api<{ data: CohortReadiness }>(`/cohorts/${id}/readiness`) });
   const r = q.data?.data;
+  const toast = useToast();
+  const [exporting, setExporting] = useState(false);
   return (
     <div className="sw-in max-w-6xl">
       <PageHeader title={t('sr.title')} lead={t('sr.lead')} actions={
@@ -23,7 +26,10 @@ export default function Eisa() {
           <select aria-label={t('rv.cohort')} className={cx(inputClass, 'h-10 w-60')} value={id} onChange={(e) => setCohort(e.target.value)}>
             {cohorts.data?.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          {id && <a className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-[13px] font-semibold text-ink" href={`${API_BASE}/cohorts/${id}/portfolio`}><Archive className="size-4" />{t('sr.poeCohort')}</a>}
+          {id && <Button variant="secondary" loading={exporting} icon={<Archive className="size-4" />} onClick={() => {
+            setExporting(true);
+            void downloadWhenReady(`/cohorts/${id}/portfolio`, () => toast(t('sr.poeBuilding'))).catch(() => toast(t('common.error'), 'error')).finally(() => setExporting(false));
+          }}>{t('sr.poeCohort')}</Button>}
         </div>
       } />
       {cohorts.data?.data.length === 0 ? <EmptyState icon={<FileText className="size-6" />} title={t('sr.noCohorts')} /> : !r ? <Skeleton className="h-64" /> : (

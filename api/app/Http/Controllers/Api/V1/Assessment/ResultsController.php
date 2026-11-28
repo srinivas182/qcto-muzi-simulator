@@ -8,6 +8,7 @@ use App\Assessment\PortfolioExport;
 use App\Assessment\Readiness;
 use App\Assessment\StatementOfResults;
 use App\Http\Controllers\Controller;
+use App\Jobs\BuildCohortPortfolio;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\Learner;
@@ -17,8 +18,11 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** Statements of Results and EISA readiness (Sprint 5.5). */
@@ -30,7 +34,7 @@ final class ResultsController extends Controller
     public function cohort(Cohort $cohort): JsonResponse
     {
         $enrolments = Enrolment::query()->with('learner')->where('cohort_id', $cohort->id)->whereIn('status', ['enrolled', 'active', 'completed'])->get();
-        $rows = $enrolments->map(fn (Enrolment $e) => Readiness::of($e))->sortBy('learner')->values();
+        $rows = collect(Readiness::many($enrolments))->sortBy('learner')->values();
 
         return response()->json(['data' => [
             'cohort' => ['id' => $cohort->id, 'name' => $cohort->name, 'qualification_id' => $cohort->qcto_qualification_id],
@@ -71,11 +75,33 @@ final class ResultsController extends Controller
     }
 
     /** Portfolio of Evidence (ZIP) for a whole cohort, a folder per learner. */
-    public function cohortPortfolio(Request $request, Cohort $cohort, PortfolioExport $export): BinaryFileResponse
+    public function cohortPortfolio(Request $request, Cohort $cohort, PortfolioExport $export): BinaryFileResponse|JsonResponse
     {
+        if (Enrolment::query()->where('cohort_id', $cohort->id)->whereIn('status', ['enrolled', 'active', 'completed'])->count() > PortfolioExport::BACKGROUND_FROM) {
+            // Big cohorts: build in the background; the page polls the export and downloads it when ready.
+            $id = (string) Str::uuid();
+            Cache::put(BuildCohortPortfolio::key($id), ['status' => 'building', 'user' => $this->user($request)->id, 'tenant' => $this->tenant()->id, 'name' => 'poe-'.Str::slug($cohort->name).'.zip'], now()->addHours(PortfolioExport::EXPORTS_HOURS));
+            BuildCohortPortfolio::dispatch($id, $this->tenant()->id, $cohort->id, $this->user($request)->id);
+
+            return response()->json(['data' => ['export_id' => $id, 'status' => (string) (Cache::get(BuildCohortPortfolio::key($id))['status'] ?? 'building')]], 202);
+        }
         $path = $export->cohort($this->tenant(), $cohort, $this->user($request));
 
         return response()->download($path, 'poe-'.Str::slug($cohort->name).'.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend();
+    }
+
+    /** A background export: its status, or the ZIP once ready (only for the person who asked). */
+    public function export(Request $request, string $id): JsonResponse|StreamedResponse
+    {
+        $state = preg_match('/^[0-9a-f-]{36}$/', $id) === 1 ? Cache::get(BuildCohortPortfolio::key($id)) : null;
+        if (! is_array($state) || ($state['user'] ?? null) !== $this->user($request)->id || ($state['tenant'] ?? null) !== $this->tenant()->id) {
+            throw new NotFoundHttpException;
+        }
+        if (($state['status'] ?? '') !== 'ready') {
+            return response()->json(['data' => ['export_id' => $id, 'status' => $state['status'] ?? 'building']], 202);
+        }
+
+        return Storage::disk('local')->download((string) $state['path'], (string) ($state['name'] ?? 'poe.zip'), ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store']);
     }
 
     /** Staff with eisa.manage, or the learner for their own statement. */

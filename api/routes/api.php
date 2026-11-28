@@ -159,6 +159,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/cohorts/{cohort}/readiness', [ResultsController::class, 'cohort'])->whereUuid('cohort')->name('cohorts.readiness');
                 Route::get('/enrolments/{enrolment}/readiness', [ResultsController::class, 'show'])->whereUuid('enrolment')->name('enrolments.readiness');
                 Route::get('/enrolments/{enrolment}/portfolio', [ResultsController::class, 'portfolio'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.portfolio');
+                Route::get('/exports/{id}', [ResultsController::class, 'export'])->name('exports.show');
                 Route::get('/cohorts/{cohort}/portfolio', [ResultsController::class, 'cohortPortfolio'])->whereUuid('cohort')->middleware('throttle:5,1')->name('cohorts.portfolio');
                 Route::post('/enrolments/{enrolment}/statement-of-results', [ResultsController::class, 'issue'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('enrolments.sor.issue');
             });

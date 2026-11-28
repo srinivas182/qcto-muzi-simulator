@@ -1633,6 +1633,11 @@ const af: Messages = {
   'sr.poe': "PoE",
   'sr.poeFor': "Portfolio of Evidence vir {name} (ZIP)",
   'sr.poeCohort': "Voer PoE uit (ZIP)",
+  // Sprint 5.6: background PoE export
+  'sr.poeBuilding': "Die uitvoer word gebou. Dit laai af wanneer dit gereed is; jy kan aanhou werk.",
+  // Sprint 5.6: evidence storage
+  'sr.storage.title': "Fotoberging",
+  'sr.storage.used': "{used} MB van {quota} MB gebruik ({pct}%). Logboekfoto’s word 5 jaar ná ’n leerder klaar is gehou; kamerakontrolefoto’s 90 dae.",
 };
 
 export default af;

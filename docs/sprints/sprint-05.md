@@ -454,3 +454,34 @@ None of them produces evidence of practical competence by itself.
 | Exports leak sensitive data (camera photos, full IDs) | Camera photos never exported; full ID only with `learners.reveal_id` | In this sprint |
 | Large cohorts time out | Build the cohort ZIP in the background and email a link (queue job) | 5.6 (performance at 200) |
 | AQP wants evidence in its own upload format | Exports in each AQP's format when their specifications arrive | Proposed for later |
+
+## 5.6 notes: pilot hardening (done)
+
+**Built**
+- **Speed at 200 learners** (a test seeds 200 learners with tests, decisions and logbook days):
+  - review queue: **24 queries, about 45–75 ms**; it was 90 before the marking list loaded its tasks in one go;
+  - cohort EISA readiness: **19 queries, about 75 ms**; it was 1,214. It is now worked out for the whole cohort from six queries, not a set per learner;
+  - the test fails if either screen starts running queries per learner again.
+- **Indexes** for readiness, moderation by learner and the marking queue.
+- **Large cohort PoE in the background**:
+  - cohorts over 30 learners get a 202 and an export id, and the page polls and downloads when ready;
+  - only the person who asked can download it;
+  - the ZIP is deleted after 24 hours.
+- **Evidence retention**, run daily (`learning:daily`):
+  - logbook photos are deleted **5 years after the learner finishes** (configurable; the days stay);
+  - camera-check photos after 90 days (5.1c);
+  - expired mentor links after 90 days;
+  - PoE exports after 24 hours.
+- **Storage limit**: photos count against **5 GB per provider** by default. When it is full, new photos are refused with a clear message and everything else keeps working. Usage is shown on the Academy page.
+- **Policy**: [`docs/policies/evidence-retention.md`](../policies/evidence-retention.md) lists what is kept, for how long, who sees it, when it is deleted, storage, and audit.
+
+**Tests**: API 293, web 127, mobile 46. First load 152.9 KB.
+
+### Gaps we fill and best recommendations (5.6)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| E-portfolio tools slow down as cohorts grow (one query per learner) | Bounded queries, with a test that fails if that regresses | In this sprint |
+| Evidence is kept forever "just in case" | Written retention policy, enforced daily | In this sprint |
+| Storage costs surprise providers | Quota per provider, with usage visible | In this sprint |
+| A retention period that doesn't match the AQP's | Per-provider retention setting once AQP periods are confirmed | Proposed for later |
+| Cold storage for old evidence | Move photos older than 1 year to cheaper object storage (S3 Glacier class) | Proposed for later |

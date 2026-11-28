@@ -1633,6 +1633,11 @@ const zu: Messages = {
   'sr.poe': "I-PoE",
   'sr.poeFor': "I-Portfolio of Evidence ka-{name} (ZIP)",
   'sr.poeCohort': "Thumela i-PoE (ZIP)",
+  // Sprint 5.6: background PoE export
+  'sr.poeBuilding': "Kwakhiwa okuthunyelwayo. Kuzolanda uma sekulungile; ungaqhubeka nokusebenza.",
+  // Sprint 5.6: evidence storage
+  'sr.storage.title': "Isitoreji sezithombe",
+  'sr.storage.used': "Kusetshenziswe u-{used} MB ku-{quota} MB ({pct}%). Izithombe zencwadi yasemsebenzini zigcinwa iminyaka emi-5 ngemuva kokuba umfundi eqedile; izithombe zekhamera izinsuku ezingu-90.",
 };
 
 export default zu;

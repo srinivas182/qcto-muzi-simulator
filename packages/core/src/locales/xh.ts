@@ -1633,6 +1633,11 @@ const xh: Messages = {
   'sr.poe': "I-PoE",
   'sr.poeFor': "I-Portfolio of Evidence ka-{name} (ZIP)",
   'sr.poeCohort': "Thumela i-PoE (ZIP)",
+  // Sprint 5.6: background PoE export
+  'sr.poeBuilding': "Kwakhiwa okuthunyelwayo. Kuza kukhuphela xa kulungile; ungaqhubeka usebenza.",
+  // Sprint 5.6: evidence storage
+  'sr.storage.title': "Ugcino lweefoto",
+  'sr.storage.used': "Kusetyenziswe i-{used} MB kwi-{quota} MB ({pct}%). Iifoto zencwadi yasemsebenzini zigcinwa iminyaka emi-5 emva kokuba umfundi egqibile; iifoto zekhamera iintsuku ezingama-90.",
 };
 
 export default xh;
