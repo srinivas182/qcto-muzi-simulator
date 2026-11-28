@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Assessment;
 
+use App\Assessment\PortfolioExport;
 use App\Assessment\Readiness;
 use App\Assessment\StatementOfResults;
 use App\Http\Controllers\Controller;
@@ -16,6 +17,8 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** Statements of Results and EISA readiness (Sprint 5.5). */
@@ -56,6 +59,23 @@ final class ResultsController extends Controller
         $this->sor->issue($this->tenant(), $enrolment, $this->user($request));
 
         return response()->json(['data' => Readiness::of($enrolment->refresh()->load('learner'))], 201);
+    }
+
+    /** Portfolio of Evidence (ZIP) for one learner. */
+    public function portfolio(Request $request, Enrolment $enrolment, PortfolioExport $export): BinaryFileResponse
+    {
+        $path = $export->learner($this->tenant(), $enrolment->load('learner'), $this->user($request));
+        $name = 'poe-'.Str::slug($enrolment->learner->surname.' '.$enrolment->learner->first_names).'.zip';
+
+        return response()->download($path, $name, ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend();
+    }
+
+    /** Portfolio of Evidence (ZIP) for a whole cohort, a folder per learner. */
+    public function cohortPortfolio(Request $request, Cohort $cohort, PortfolioExport $export): BinaryFileResponse
+    {
+        $path = $export->cohort($this->tenant(), $cohort, $this->user($request));
+
+        return response()->download($path, 'poe-'.Str::slug($cohort->name).'.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend();
     }
 
     /** Staff with eisa.manage, or the learner for their own statement. */

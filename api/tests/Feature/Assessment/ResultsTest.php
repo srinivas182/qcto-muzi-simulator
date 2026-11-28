@@ -135,4 +135,36 @@ final class ResultsTest extends AccessTestCase
         $this->assertStringContainsString('This Statement of Results is not an Occupational Certificate.', $view);
         $this->assertStringContainsString('Developed and Maintained by Mayura Consultancy Services', $view);
     }
+
+    public function test_the_portfolio_of_evidence_exports_the_record_but_never_camera_photos(): void
+    {
+        [, $this->qa] = $this->person($this->ubuntu, 'moderator');
+        [, $assessorToken] = $this->person($this->ubuntu, 'assessor');
+        app(TenantContext::class)->runAs($this->ubuntu, function (): void {
+            $w = Workplace::query()->create(['enrolment_id' => $this->enrolment->id, 'employer' => 'Khanya IT', 'mentor_name' => 'Thabo', 'mentor_phone' => '+27825550101', 'starts_on' => '2027-03-01']);
+            Storage::disk('local')->put('logbook/x/day.jpg', 'JPEGDATA');
+            LogbookEntry::query()->create(['enrolment_id' => $this->enrolment->id, 'workplace_id' => $w->id, 'client_id' => (string) Str::uuid(), 'day' => '2027-03-08', 'hours' => 8, 'outcomes' => [], 'status' => 'confirmed',
+                'confirmed_at' => now(), 'confirmed_via' => 'link', 'confirmed_name' => 'Thabo', 'photo_path' => 'logbook/x/day.jpg', 'photo_bytes' => 8]);
+        });
+        $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$this->obs->id}/decisions"), ['result' => 'not_yet', 'feedback' => 'Explain the fix.', 'observation' => [['met' => false]], 'declaration' => true], $this->bearer($assessorToken))->assertCreated();
+
+        $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/portfolio"), $this->bearer($assessorToken) + ['Accept' => 'application/json'])->assertForbidden();
+        $res = $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/portfolio"), $this->bearer($this->qa))->assertOk()->assertHeader('Content-Type', 'application/zip');
+        $file = $res->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($file));
+        $names = array_map(fn (int $i) => (string) $zip->getNameIndex($i), range(0, $zip->numFiles - 1));
+        sort($names);
+        $this->assertSame(['logbook/2027-03-08.jpg', 'portfolio.pdf', 'statement-of-work-experience.pdf'], $names);
+        $this->assertStringStartsWith('%PDF', (string) $zip->getFromName('portfolio.pdf'));
+        $this->assertSame('JPEGDATA', $zip->getFromName('logbook/2027-03-08.jpg'));
+        $zip->close();
+        $this->assertAudited('results.poe_exported');
+
+        $cohort = $this->fresh()->get($this->url("/cohorts/{$this->enrolment->cohort_id}/portfolio"), $this->bearer($this->qa))->assertOk();
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($cohort->baseResponse->getFile()->getPathname()));
+        $this->assertMatchesRegularExpression('#^ndlovu-sipho-[0-9a-f]{6}/portfolio\.pdf$#', (string) collect(range(0, $zip->numFiles - 1))->map(fn ($i) => $zip->getNameIndex($i))->first(fn ($n) => str_ends_with((string) $n, 'portfolio.pdf')));
+        $zip->close();
+    }
 }

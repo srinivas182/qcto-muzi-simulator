@@ -1629,6 +1629,10 @@ const xh: Messages = {
   'as.sr.issued': "I-Statement of Results yakho ilungile",
   'as.sr.download': "Yikhuphele ({number})",
   'as.sr.details': "Ezinye zeenkcukacha zakho ze-QCTO azikho. Zigqibe kwi-My details.",
+  // Sprint 5.5b: Portfolio of Evidence export
+  'sr.poe': "I-PoE",
+  'sr.poeFor': "I-Portfolio of Evidence ka-{name} (ZIP)",
+  'sr.poeCohort': "Thumela i-PoE (ZIP)",
 };
 
 export default xh;
