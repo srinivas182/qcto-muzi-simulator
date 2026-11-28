@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\Learners\LearnerController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
 use App\Http\Controllers\Api\V1\Programmes\CoverageController;
 use App\Http\Controllers\Api\V1\Programmes\PlatformProgrammeController;
+use App\Http\Controllers\Api\V1\Programmes\ProductionController;
 use App\Http\Controllers\Api\V1\Programmes\ProgrammeStudioController;
 use App\Http\Controllers\Api\V1\Programmes\ProviderProgrammeController;
 use App\Http\Controllers\Api\V1\Programmes\ReferencePageController;
@@ -300,6 +301,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:content.author|content.review|content.publish')->group(function (): void {
                 Route::get('/programmes/{programme}/activities', [LessonStudioController::class, 'index'])->name('programmes.activities');
                 Route::get('/activities', [LessonStudioController::class, 'all'])->name('activities.index');
+                Route::get('/programmes/{programme}/production', [ProductionController::class, 'show'])->name('programmes.production');
                 Route::get('/activities/{activity}', [LessonStudioController::class, 'show'])->whereUuid('activity')->name('activities.show');
             });
             Route::middleware('permission:content.author')->group(function (): void {
