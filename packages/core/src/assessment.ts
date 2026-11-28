@@ -83,7 +83,8 @@ export interface PracticalTask {
   id: string; code: string; title: string; kind: 'simulator' | 'observation'; items: string[]; rounds_allowed: number; rounds_used: number; competent: boolean;
   history: DecisionOut[]; link_options: { steps: { id: string; prompt: string }[]; lessons: { code: string; title: string }[] };
 }
-export interface RunMove { action: string; value: string | null; t: number; right: boolean | null }
+/** A move in a run. `typed`: an AI roleplay reply in the learner's own words, with the AI customer's answer (Sprint 6.3b). */
+export interface RunMove { action: string; value: string | null; t: number; right: boolean | null; typed?: boolean; customer_reply?: string }
 export interface RunReplay {
   id: string; enrolment_id: string; learner: string; simulator: { id: string; code: string; title: string; version_now: number }; version_played: number;
   mode: string; device: string | null; started_at: string; finished_at: string | null; duration_seconds: number; score: number | null; pass_mark: number;

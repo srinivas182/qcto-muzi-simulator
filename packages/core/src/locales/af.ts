@@ -1670,6 +1670,23 @@ const af: Messages = {
   // Sprint 6.3: conversation kit (Scenario Studio)
   'ss.f.line': "Kliënt sê",
   'ss.f.moment': "Oomblik",
+  // Sprint 6.3b: AI customer roleplay
+  'sim.talk.say': "Sê dit in jou eie woorde",
+  'sim.talk.sayNote': "’n KI-kliënt antwoord. Moenie persoonlike besonderhede tik nie. Wat jy tik, word vir jou assessor gehou.",
+  'sim.talk.send': "Stuur",
+  'sim.talk.pickInstead': "Kies eerder ’n antwoord",
+  'sim.talk.hideReplies': "Versteek die antwoorde",
+  'sim.talk.aiDown': "Die KI-kliënt is nou nie beskikbaar nie. Kies ’n antwoord hieronder.",
+  'rv.typed': "getik, deur die KI-kliënt beoordeel",
+  'rv.customerSaid': "Kliënt het gesê",
+  'acad.rp.title': "Rolspel met ’n KI-kliënt",
+  'acad.rp.lead': "In gesprek-simulators kan leerders hul eie woorde tik en ’n KI-kliënt antwoord. Dit beoordeel elke antwoord teen dieselfde oomblikke as die geskrewe antwoorde.",
+  'acad.rp.p1': "Geskrewe antwoorde bly altyd, en word vanlyn gebruik of as die KI nie beskikbaar is nie.",
+  'acad.rp.p2': "Slegs die scenario en die leerder se antwoord word na die KI gestuur: nooit ’n naam of ander leerderbesonderhede nie.",
+  'acad.rp.p3': "Elke getikte antwoord en die KI se antwoord word as bewys vir assessors en moderators gehou.",
+  'acad.rp.onBy': "Aangeskakel deur {name} op {date}.",
+  'acad.rp.noKey': "Nog nie beskikbaar nie: SimuWork moet die KI-sleutel opstel.",
+  'acad.rp.saved': "KI-rolspelinstelling gestoor.",
 };
 
 export default af;

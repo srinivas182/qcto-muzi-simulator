@@ -1668,6 +1668,23 @@ const en = {
   // Sprint 6.3: conversation kit (Scenario Studio)
   'ss.f.line': "Customer says",
   'ss.f.moment': "Moment",
+  // Sprint 6.3b: AI customer roleplay
+  'sim.talk.say': "Say it your own way",
+  'sim.talk.sayNote': "An AI customer answers. Don’t type personal details. What you type is kept for your assessor.",
+  'sim.talk.send': "Send",
+  'sim.talk.pickInstead': "Pick a reply instead",
+  'sim.talk.hideReplies': "Hide the replies",
+  'sim.talk.aiDown': "The AI customer isn’t available right now. Pick a reply below.",
+  'rv.typed': "typed, judged by the AI customer",
+  'rv.customerSaid': "Customer said",
+  'acad.rp.title': "AI customer roleplay",
+  'acad.rp.lead': "In conversation simulators, learners may type their own words and an AI customer answers. It judges each reply against the same moments as the scripted replies.",
+  'acad.rp.p1': "Scripted replies always stay, and are used offline or if the AI is unavailable.",
+  'acad.rp.p2': "Only the scenario and the learner’s reply are sent to the AI: never a name or other learner details.",
+  'acad.rp.p3': "Every typed reply and the AI’s answer are kept as evidence for assessors and moderators.",
+  'acad.rp.onBy': "Switched on by {name} on {date}.",
+  'acad.rp.noKey': "Not available yet: SimuWork needs to set up the AI key.",
+  'acad.rp.saved': "AI roleplay setting saved.",
 } as const;
 
 export type MessageKey = keyof typeof en;

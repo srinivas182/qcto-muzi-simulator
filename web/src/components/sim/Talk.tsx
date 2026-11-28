@@ -30,6 +30,7 @@ export function Talk({ scene, state, line }: { scene: string; state: SimState; l
           <li key={x.step} className="contents">
             {x.customer && <Bubble who="customer" label={t('sim.talk.customer')}>{x.customer}</Bubble>}
             <Bubble who="you" label={t('sim.talk.you')}>{x.reply}</Bubble>
+            {x.answer && <Bubble who="customer" label={t('sim.talk.customer')}>{x.answer}</Bubble>}
           </li>
         ))}
         {line && <li className="contents"><Bubble who="customer" label={t('sim.talk.customer')} now>{line}</Bubble></li>}

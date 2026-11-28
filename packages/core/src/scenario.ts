@@ -63,12 +63,18 @@ export interface LearnScenario {
   /** Lesson code → lesson id, so the debrief can send the learner to the lesson that covers a mistake. */
   lessons: Record<string, string>;
   results: Record<SimMode, { best: number; tries: number; passed: boolean } | null>;
+  /** The provider has AI customer roleplay on (conversation scenes only; needs a connection). */
+  roleplay?: boolean;
 }
+
+/** The AI customer's judgement of a typed reply (Sprint 6.3b). */
+export interface RoleplayTurn { turn: string; ok: boolean; reply: string; feedback: string | null }
 
 /** What a learner did, in order. `t` is seconds since the start. */
 /** `coach` events: value 'help' costs like a hint, 'why' is free. */
 /** `type` events: value is `<field>=<what was typed>`. */
-export interface SimEvent { step: string; action: 'tap' | 'choose' | 'place' | 'type' | 'hint' | 'coach'; value?: string; t: number }
+/** `turn`: an AI roleplay reply (Sprint 6.3b). The server decides from the stored turn whether it was right. */
+export interface SimEvent { step: string; action: 'tap' | 'choose' | 'place' | 'type' | 'hint' | 'coach'; value?: string; t: number; turn?: string }
 
 
 
@@ -92,6 +98,8 @@ export interface SimState {
   feedback: SimFeedback | null;
   critical: boolean;
   done: boolean;
+  /** AI roleplay: what the learner typed for a step, and what the AI customer said back. */
+  said?: Record<string, { text: string; reply: string }>;
 }
 
 export type SimAction =
@@ -100,6 +108,8 @@ export type SimAction =
   | { type: 'type'; object: string; text: string; t: number }
   | { type: 'hint'; t: number }
   | { type: 'coach'; ask: 'why' | 'help'; t: number }
+  /** AI roleplay: the learner typed a reply and the AI judged it (`turn` is the stored turn's id). */
+  | { type: 'said'; turn: string; ok: boolean; text: string; reply: string; message: string; t: number }
   | { type: 'dismiss' };
 
 /** The steps of one run: all of them, or those of the chosen cause. */
@@ -157,6 +167,20 @@ export function simReducer(s: SimState, a: SimAction): SimState {
   if (a.type === 'hint') {
     if (s.mode === 'job' || (s.hints[step.id] ?? 0) >= step.hints.length) return s;
     return { ...s, hints: { ...s.hints, [step.id]: (s.hints[step.id] ?? 0) + 1 }, events: [...s.events, { step: step.id, action: 'hint', t: a.t }] };
+  }
+
+  if (a.type === 'said') {
+    if (step.type !== 'choose') return s;
+    const event: SimEvent = { step: step.id, action: 'choose', value: a.ok ? String(step.answer) : 'x', t: a.t, turn: a.turn };
+    const said = { ...s.said, [step.id]: { text: a.text, reply: a.reply } };
+    if (a.ok) {
+      const next = s.step + 1;
+      return { ...s, step: next, events: [...s.events, event], said, scene: { ...s.scene, ...step.sets }, feedback: { kind: 'right', message: '', effect: 'none' }, done: next >= s.steps.length };
+    }
+    return {
+      ...s, events: [...s.events, event], said, mistakes: { ...s.mistakes, [step.id]: (s.mistakes[step.id] ?? 0) + 1 },
+      critical: s.critical || step.critical, feedback: { kind: 'wrong', message: a.message, effect: 'customer' },
+    };
   }
 
   let action: SimEvent['action'];
@@ -282,6 +306,12 @@ export function momentsOf(state: SimState): { moment: TalkMoment; step: string; 
 }
 
 /** What has been said so far: the customer's line and the reply the learner gave, for every finished step. */
-export function transcriptOf(state: SimState): { step: string; customer: string | null; reply: string }[] {
-  return state.steps.slice(0, state.step).flatMap((st) => (st.type === 'choose' ? [{ step: st.id, customer: st.line || null, reply: st.options[st.answer] ?? '' }] : []));
+export function transcriptOf(state: SimState): { step: string; customer: string | null; reply: string; answer: string | null }[] {
+  return state.steps.slice(0, state.step).flatMap((st) => {
+    if (st.type !== 'choose') return [];
+    const own = state.said?.[st.id];
+    // A typed reply that was judged right shows the learner's own words and the AI customer's answer.
+    const typedRight = own && state.events.some((e) => e.step === st.id && e.turn && e.value === String(st.answer));
+    return [{ step: st.id, customer: st.line || null, reply: typedRight ? own.text : st.options[st.answer] ?? '', answer: typedRight ? own.reply : null }];
+  });
 }

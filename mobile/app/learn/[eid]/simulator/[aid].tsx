@@ -3,8 +3,9 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { Pressable, StyleSheet, View, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Speech from 'expo-speech';
+import NetInfo from '@react-native-community/netinfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
+import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO } from '@simuwork/core';
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
@@ -160,8 +161,28 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
       .then((r) => r.data.answer || fallback, () => fallback)
       .then((text) => setAnswer((cur) => (cur?.step === step.id ? { step: step.id, text } : cur)));
   };
+  // AI customer roleplay (Sprint 6.3b) state; hooks stay above the early return.
+  const [said, setSaid] = useState('');
+  const [aiState, setAiState] = useState<'idle' | 'busy' | 'down'>('idle');
+  const [showReplies, setShowReplies] = useState(false);
+  const [online, setOnline] = useState(true);
+  useEffect(() => NetInfo.addEventListener((n) => setOnline(n.isConnected !== false)), []);
   if (!step) return <Screen center>{null}</Screen>;
   const coachAnswer = answer && answer.step === step.id ? answer : null;
+
+  // AI customer roleplay: the provider's switch, online only. On any failure the scripted replies show.
+  const canSay = talk && !!sc.roleplay && online && aiState !== 'down' && step.type === 'choose';
+  const say = () => {
+    const text = said.trim();
+    if (!canSay || text.length < 2 || aiState === 'busy') return;
+    setAiState('busy');
+    api<{ data: RoleplayTurn }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/roleplay`, { method: 'POST', body: { step: step.id, said: text, variant: s.variant, locale } }).then(({ data: r }) => {
+      setAiState('idle');
+      setSaid('');
+      (r.ok ? haptics.success : haptics.warn)();
+      dispatch({ type: 'said', turn: r.turn, ok: r.ok, text, reply: r.reply, message: [`“${r.reply}”`, r.feedback].filter(Boolean).join(' '), t: secondsSince(started.current) });
+    }, () => { setAiState('down'); setShowReplies(true); });
+  };
   const name = (id: string) => objectLabel(content.scene, id, locale);
   const at = () => secondsSince(started.current);
 
@@ -198,7 +219,22 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
       {s.holding ? <View style={[styles.note, { backgroundColor: c.brandSoft }]}><Hand size={16} color={c.brand} /><T style={{ flex: 1 }}>{t('sim.holding', { name: name(s.holding).toLowerCase() })}</T></View> : null}
 
       {talk ? <Talk scene={content.scene} state={s} line={step.type === 'choose' ? step.line || null : null} /> : null}
-      {step.type === 'choose' ? (
+      {canSay ? (
+        <View style={{ gap: space.sm, marginBottom: space.md }}>
+          <T style={{ fontWeight: '700' }}>{t('sim.talk.say')}</T>
+          <TextInput accessibilityLabel={t('sim.talk.say')} value={said} onChangeText={setSaid} maxLength={400} multiline editable={aiState !== 'busy'}
+            style={[styles.typed, { borderColor: c.line, color: c.text, backgroundColor: c.surface, fontFamily: undefined, paddingVertical: space.sm }]} />
+          <T variant="caption" tone="muted">{t('sim.talk.sayNote')}</T>
+          <View style={styles.row}>
+            <Button title={t('sim.talk.send')} loading={aiState === 'busy'} disabled={said.trim().length < 2} onPress={say} />
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: showReplies }} onPress={() => setShowReplies((v) => !v)} style={[styles.toggle, { borderColor: c.line }]}>
+              <T style={{ fontWeight: '700' }}>{t(showReplies ? 'sim.talk.hideReplies' : 'sim.talk.pickInstead')}</T>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+      {talk && sc.roleplay && aiState === 'down' ? <View style={[styles.note, { backgroundColor: c.surface2 }]}><T style={{ flex: 1 }}>{t('sim.talk.aiDown')}</T></View> : null}
+      {step.type === 'choose' && canSay && !showReplies ? null : step.type === 'choose' ? (
         <View style={{ gap: space.sm }}>
           {step.options.map((o, i) => (
             <Pressable key={i} accessibilityRole="button" onPress={() => dispatch({ type: 'choose', index: i, t: at() })} style={[styles.option, { borderColor: c.line, backgroundColor: c.surface }]}><T>{o}</T></Pressable>

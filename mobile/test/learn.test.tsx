@@ -113,6 +113,29 @@ describe('simulator', () => {
     expect(sent).toMatchObject({ activity_id: 's7', completed: true, score: 88 });
   });
 
+  it('with the provider’s AI roleplay on, the learner types to the AI customer; the turn goes with the attempt', async () => {
+    await seed({ signedIn: true });
+    const call = { ...scenario, id: 's8', roleplay: true, content: { scene: 'phone-call', pass_mark: 70, variants: [], job: null, steps: [
+      { ...base, id: 'greet', type: 'choose', moment: 'greet', line: '', prompt: 'Answer the call.', options: ['Good morning, service desk.', 'Yes?'], answer: 0 },
+    ] } };
+    const calls = mockApi({
+      '/session': { data: session() },
+      '/learn/enrolments/e1/scenarios/s8?locale=en': { data: call },
+      '/learn/enrolments/e1/scenarios/s8/roleplay': (() => [201, { data: { turn: '11111111-1111-4111-8111-111111111111', ok: true, reply: 'Hi, it’s Lerato.', feedback: null } }]) as never,
+      '/learn/attempts/sync': ((b: { attempts: { client_id: string }[] }) => [200, { data: { accepted: b.attempts.map((a) => a.client_id), rejected: [], progress: { e1: 60 } } }]) as never,
+    });
+    await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s8' });
+    await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    expect(screen.queryByText('Yes?')).toBeNull();
+    await act(async () => fireEvent.changeText(screen.getByLabelText('Say it your own way'), 'Morning, IT desk here!'));
+    await act(async () => fireEvent.press(screen.getByText('Send')));
+    await settle();
+    expect(JSON.parse(String(calls.find((c) => c.path === '/learn/enrolments/e1/scenarios/s8/roleplay')!.init.body))).toMatchObject({ step: 'greet', said: 'Morning, IT desk here!' });
+    expect(await screen.findByText('Score 100%')).toBeOnTheScreen();
+    const sent = JSON.parse(String(calls.find((c) => c.path === '/learn/attempts/sync')!.init.body)).attempts[0];
+    expect(sent.result.events[0]).toMatchObject({ step: 'greet', action: 'choose', value: '0', turn: '11111111-1111-4111-8111-111111111111' });
+  });
+
   it('a desktop scenario without the desk view on the phone falls back to the list, with a typing box', async () => {
     await seed({ signedIn: true });
     const desk = { ...scenario, id: 's9', content: { scene: 'helpdesk-desk', pass_mark: 70, variants: [], job: null, steps: [

@@ -4,6 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import type { ProviderDetails } from '@simuwork/core';
 import { ProviderDetailsForm } from '../../components/ProviderDetailsForm';
 import { CameraChecksCard } from '../../components/assessment/CameraChecksCard';
+import { RoleplayCard } from '../../components/assessment/RoleplayCard';
 import { ModerationRateCard } from '../../components/assessment/ModerationRateCard';
 import { StorageCard } from '../../components/assessment/StorageCard';
 import { PageHeader, Skeleton, useToast } from '../../components/ui';
@@ -45,6 +46,7 @@ export default function Academy() {
       )}
       {p ? <ProviderDetailsForm key={p.id} provider={p} scope="provider" editable onSave={save} errors={errors} /> : <Skeleton className="h-96" />}
       <CameraChecksCard />
+      <RoleplayCard />
       <ModerationRateCard />
       <StorageCard />
     </div>

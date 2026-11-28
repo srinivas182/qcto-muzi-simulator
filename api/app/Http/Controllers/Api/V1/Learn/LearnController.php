@@ -12,6 +12,7 @@ use App\Learning\ClassMode;
 use App\Learning\CohortProgress;
 use App\Learning\LearnContent;
 use App\Learning\Progress;
+use App\Learning\Roleplay;
 use App\Learning\SimCoach;
 use App\Models\Activity;
 use App\Models\Attempt;
@@ -26,6 +27,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** Learner: their programmes, starting a programme, and their own QCTO details. */
@@ -137,6 +139,25 @@ final class LearnController extends Controller
         $data = $request->validate(['step' => ['required', 'string', 'max:12'], 'kind' => ['required', 'in:why,help'], 'locale' => ['sometimes', 'string'], 'variant' => ['nullable', 'string', 'max:12']]);
 
         return response()->json(['data' => $coach->ask($activity, $data['step'], $data['kind'], LearnContent::locale($data['locale'] ?? 'en'), $data['variant'] ?? null)]);
+    }
+
+    /**
+     * AI customer roleplay (Sprint 6.3b): the learner's own words for a conversation step. 503 means the AI can't
+     * answer now (switched off, no key, or it failed): the app shows the scripted replies instead.
+     */
+    public function roleplay(Request $request, Enrolment $enrolment, Activity $activity, Roleplay $roleplay, TenantContext $context): JsonResponse
+    {
+        $this->mineAndPublished($request, $enrolment, $activity, Activity::SCENARIO);
+        $data = $request->validate(['step' => ['required', 'string', 'max:12'], 'said' => ['required', 'string', 'max:400'], 'locale' => ['sometimes', 'string'], 'variant' => ['nullable', 'string', 'max:12']]);
+        try {
+            $turn = $roleplay->turn($context->tenant() ?? throw new NotFoundHttpException, $enrolment, $activity, $data['step'], $data['said'], LearnContent::locale($data['locale'] ?? 'en'), $data['variant'] ?? null);
+        } catch (RuntimeException $e) {
+            report($e);
+
+            return response()->json(['message' => 'The AI customer is not available right now. Pick a reply instead.'], 503);
+        }
+
+        return response()->json(['data' => ['turn' => $turn->id, 'ok' => $turn->ok, 'reply' => $turn->reply, 'feedback' => $turn->feedback]], 201);
     }
 
     /** The learner's 3-question rating of a simulator they have finished (1–5 each). */

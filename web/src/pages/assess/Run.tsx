@@ -50,7 +50,12 @@ export default function RunReview() {
                             <li key={j} className="flex items-center gap-2 text-[13px] text-ink">
                               <span className="w-10 font-mono text-[11px] text-muted">{secs(m.t)}</span>
                               {m.right === true ? <Check className="size-4 text-[#0E7C66]" aria-label={t('rv.right')} /> : m.right === false ? <X className="size-4 text-[#C92A2F]" aria-label={t('rv.wrong')} /> : <Lightbulb className="size-4 text-muted" aria-label={t('rv.help')} />}
-                              <span className="truncate">{m.right === null ? t(m.action === 'hint' ? 'rv.askedHint' : 'rv.askedCoach') : m.value}</span>
+                              {m.typed ? (
+                                <span className="min-w-0 flex-1">
+                                  <span className="block">“{m.value}” <span className="text-[11px] text-muted">({t('rv.typed')})</span></span>
+                                  {m.customer_reply && <span className="block text-[12px] text-muted">{t('rv.customerSaid')}: {m.customer_reply}</span>}
+                                </span>
+                              ) : <span className="truncate">{m.right === null ? t(m.action === 'hint' ? 'rv.askedHint' : 'rv.askedCoach') : m.value}</span>}
                             </li>
                           ))}
                         </ul>
