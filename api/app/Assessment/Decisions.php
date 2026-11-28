@@ -11,6 +11,7 @@ use App\Models\AssessmentTask;
 use App\Models\Attempt;
 use App\Models\Enrolment;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -28,7 +29,7 @@ final class Decisions
 
     public const MAX_LINKS = 10;
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly Moderations $moderations, private readonly TenantContext $context) {}
 
     /** How many opportunities a learner gets on a practical task. */
     public static function roundsAllowed(AssessmentTask $task): int
@@ -90,6 +91,7 @@ final class Decisions
                 'assessor_id' => $assessor->id, 'declared_at' => isset($input['declared_at']) ? min(now(), Carbon::parse((string) $input['declared_at'])) : now(), 'client_id' => $client,
             ]);
             $this->audit->record('assessments.decided', $decision, null, ['task' => $task->code, 'result' => $result, 'round' => $decision->round, 'hash' => $hash], $assessor);
+            $this->moderations->consider($this->context->tenant() ?? throw ValidationException::withMessages(['task' => 'No provider.']), $decision);
 
             return $decision;
         });

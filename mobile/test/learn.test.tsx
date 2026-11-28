@@ -295,4 +295,18 @@ describe('knowledge tests', () => {
     expect(saved[0]).toMatchObject({ outcomes: ['TS-1.1'], hours: 8 });
     expect(calls.some((c) => c.path === '/learn/enrolments/e1/logbook' && c.init.method === 'POST')).toBe(true);
   });
+
+  it('appeals a not-yet-competent result from the phone', async () => {
+    await seed({ signedIn: true });
+    const item = { id: 't9', code: 'TS-P01', title: 'Fix the slow PC', component: 'practical', kind: 'simulator', outcomes: [], minutes: null, questions: null, pass_mark: null, attempts_allowed: 3, attempts_used: 1,
+      open_sitting: null, waiting_for_marking: false, result: 'not_yet', best_score: null, feedback: null, appeal: { subject_type: 'decision', subject_id: 'd1', status: null, note: null, can: true } };
+    const calls = mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/assessments': { data: [item] }, '/learn/appeals': { data: { id: 'm1', status: 'open' } } });
+    await renderRouter('./app', { initialUrl: '/learn/e1/assessments' });
+    await act(async () => fireEvent.press(await screen.findByText('Appeal this result')));
+    await act(async () => fireEvent.changeText(screen.getByLabelText('Why do you think the result is not right?'), 'I switched off at the wall first.'));
+    await act(async () => fireEvent.press(screen.getByText('Send appeal')));
+    await settle();
+    const post = calls.find((c) => c.path === '/learn/appeals')!;
+    expect(JSON.parse(String(post.init.body))).toEqual({ subject_type: 'decision', subject_id: 'd1', text: 'I switched off at the wall first.' });
+  });
 });

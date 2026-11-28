@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Assessment;
 use App\Assessment\AssessorWorkspace;
 use App\Assessment\CameraChecks;
 use App\Assessment\Decisions;
+use App\Assessment\Moderations;
 use App\Assessment\TestSittings;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
@@ -14,6 +15,7 @@ use App\Models\AssessmentDecision;
 use App\Models\AssessmentTask;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\Moderation;
 use App\Models\SittingPhoto;
 use App\Models\Tenant;
 use App\Models\TestSitting;
@@ -21,6 +23,7 @@ use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -42,9 +45,20 @@ final class TestController extends Controller
         $sittings = TestSitting::query()->where('enrolment_id', $enrolment->id)->orderBy('attempt')->get()->groupBy('assessment_task_id');
         $decisions = AssessmentDecision::query()->where('enrolment_id', $enrolment->id)->orderBy('round')->get()->groupBy('assessment_task_id');
 
+        $appeals = Moderation::query()->where('enrolment_id', $enrolment->id)->where('reason', 'appeal')->get()->keyBy(fn (Moderation $m) => $m->subject_type.'|'.$m->subject_id);
+        // The learner may appeal their latest not-yet-competent result, once, within the appeal window.
+        $appeal = function (string $type, AssessmentDecision|TestSitting|null $s, ?Carbon $at) use ($appeals): ?array {
+            if ($s === null || $s->result !== 'not_yet') {
+                return null;
+            }
+            $m = $appeals->get($type.'|'.$s->id);
+
+            return ['subject_type' => $type, 'subject_id' => $s->id, 'status' => $m?->status, 'note' => $m?->status === 'open' ? null : $m?->note,
+                'can' => $m === null && $at !== null && $at->gte(now()->subDays(Moderations::APPEAL_DAYS))];
+        };
         $lessonIds = Activity::query()->where('programme_version_id', $enrolment->programme_version_id)->where('kind', Activity::LESSON)->pluck('id', 'code');
 
-        return response()->json(['data' => $tasks->map(function (AssessmentTask $t) use ($sittings, $decisions, $lessonIds): array {
+        return response()->json(['data' => $tasks->map(function (AssessmentTask $t) use ($sittings, $decisions, $lessonIds, $appeal): array {
             if (in_array($t->kind, ['simulator', 'observation'], true)) {
                 // Practical tasks: the assessor's latest decision and feedback, linked to the step or lesson.
                 $mine = $decisions->get($t->id, collect());
@@ -58,6 +72,7 @@ final class TestController extends Controller
                     'feedback' => $last === null ? null : ['text' => $last->feedback, 'at' => $last->created_at->toIso8601String(),
                         // where each link opens: the simulator (to practise that step) or the lesson
                         'links' => array_map(fn (array $l) => $l + ['activity_id' => $l['type'] === 'lesson' ? $lessonIds->get($l['ref']) : $t->activity_id], $last->links)],
+                    'appeal' => $appeal('decision', $last, $last?->created_at),
                 ];
             }
             $mine = $sittings->get($t->id, collect());
@@ -71,6 +86,7 @@ final class TestController extends Controller
                 'waiting_for_marking' => $mine->contains('status', 'submitted'),
                 'result' => $mine->contains('result', 'competent') ? 'competent' : ($mine->contains('result', 'not_yet') ? 'not_yet' : null),
                 'best_score' => $mine->max('score'),
+                'appeal' => ($lastMarked = $mine->where('status', 'marked')->sortBy('attempt')->last()) === null ? null : $appeal('sitting', $lastMarked, $lastMarked->marked_at ?? $lastMarked->submitted_at),
             ];
         })->all()]);
     }

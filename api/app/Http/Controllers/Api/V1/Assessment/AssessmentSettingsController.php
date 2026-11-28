@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Assessment;
 
 use App\Assessment\CameraChecks;
+use App\Assessment\Moderations;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -19,7 +20,7 @@ final class AssessmentSettingsController extends Controller
     {
         $tenant = $context->tenant() ?? throw new NotFoundHttpException;
 
-        return response()->json(['data' => ['camera_checks' => $tenant->settings['camera_checks'] ?? ['on' => false]]]);
+        return response()->json(['data' => ['camera_checks' => $tenant->settings['camera_checks'] ?? ['on' => false], 'moderation_rate' => Moderations::rate($tenant)]]);
     }
 
     public function update(Request $request, TenantContext $context, CameraChecks $camera): JsonResponse

@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Briefcase, CircleCheck, ClipboardCheck, Hourglass, MessageSquare, PenLine } from 'lucide-react';
-import type { AssessmentComponent, LearnAssessmentItem } from '@simuwork/core';
-import { Badge, Card, Skeleton } from '../../components/ui';
-import { api } from '../../lib/api';
+import type { AppealInfo, AssessmentComponent, LearnAssessmentItem } from '@simuwork/core';
+import { Badge, Button, Card, cx, inputClass, Skeleton } from '../../components/ui';
+import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 const COMPONENTS: AssessmentComponent[] = ['knowledge', 'practical', 'workplace'];
@@ -68,6 +69,37 @@ function Item({ eid, x }: { eid: string; x: LearnAssessmentItem }) {
           {x.result === 'not_yet' && (x.attempts_allowed ?? 0) > x.attempts_used && <p className="mt-2 text-[12px] text-muted">{t('as.fb.tries', { n: (x.attempts_allowed ?? 0) - x.attempts_used })}</p>}
         </div>
       )}
+      {x.appeal && <Appeal a={x.appeal} eid={eid} />}
     </li>
+  );
+}
+
+/** Appeal a not-yet-competent result (Sprint 5.4): once, within 14 days; a moderator answers. */
+function Appeal({ a, eid }: { a: AppealInfo; eid: string }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const send = useMutation({
+    mutationFn: () => api('/learn/appeals', { method: 'POST', body: { subject_type: a.subject_type, subject_id: a.subject_id, text } }),
+    onSuccess: () => { setOpen(false); void qc.invalidateQueries({ queryKey: ['learn-assessments', eid] }); },
+  });
+  if (a.status === 'open') return <p className="mx-4 mb-3 text-[13px] font-medium text-[#8A5A00]">{t('as.ap.open')}</p>;
+  if (a.status) return <p className="mx-4 mb-3 text-[13px] text-ink">{t(a.status === 'agreed' ? 'as.ap.stands' : 'as.ap.again')}{a.note ? ` ${a.note}` : ''}</p>;
+  if (!a.can) return null;
+  return (
+    <div className="mx-4 mb-3">
+      {!open ? <button type="button" className="text-[13px] font-semibold text-brand hover:underline" onClick={() => setOpen(true)}>{t('as.ap.button')}</button> : (
+        <div className="space-y-2 rounded-xl border border-line p-3">
+          <label className="block text-[13px] font-semibold text-ink">{t('as.ap.why')}
+            <textarea className={cx(inputClass, 'mt-1 min-h-20 py-2')} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+          </label>
+          <p className="text-[12px] text-muted">{t('as.ap.lead')}</p>
+          {send.isError && <p role="alert" className="text-[13px] text-[#C92A2F]">{send.error instanceof ApiError ? Object.values(send.error.errors)[0]?.[0] ?? send.error.message : t('common.error')}</p>}
+          <div className="flex gap-2"><Button size="sm" disabled={text.trim().length < 10} loading={send.isPending} onClick={() => send.mutate()}>{t('as.ap.send')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</Button></div>
+        </div>
+      )}
+    </div>
   );
 }

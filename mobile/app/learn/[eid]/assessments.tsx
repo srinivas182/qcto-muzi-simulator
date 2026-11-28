@@ -1,11 +1,12 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import type { AssessmentComponent, LearnAssessmentItem } from '@simuwork/core';
-import { api } from '../../../src/lib/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AppealInfo, AssessmentComponent, LearnAssessmentItem } from '@simuwork/core';
+import { api, ApiError } from '../../../src/lib/api';
 import { useI18n } from '../../../src/lib/i18n';
 import { ChevronRight, ClipboardCheck } from '../../../src/ui/icons';
-import { Card, radius, Screen, space, T, useTheme } from '../../../src/ui';
+import { Button, Card, radius, Screen, space, T, useTheme } from '../../../src/ui';
 
 const COMPONENTS: AssessmentComponent[] = ['knowledge', 'practical', 'workplace'];
 
@@ -51,6 +52,7 @@ export default function AssessmentsScreen() {
                           {x.result === 'not_yet' && left > 0 ? <T variant="caption" tone="muted">{t('as.fb.tries', { n: left })}</T> : null}
                         </View>
                       ) : null}
+                      {x.appeal ? <Appeal a={x.appeal} eid={eid} /> : null}
                     </View>
                     {canSit || logbook ? <ChevronRight size={18} color={c.muted} /> : null}
                   </Pressable>
@@ -61,6 +63,32 @@ export default function AssessmentsScreen() {
         );
       })}
     </Screen>
+  );
+}
+
+/** Appeal a not-yet-competent result (Sprint 5.4): once, within 14 days; a moderator answers. */
+function Appeal({ a, eid }: { a: AppealInfo; eid: string }) {
+  const { t } = useI18n();
+  const { c } = useTheme();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const send = useMutation({
+    mutationFn: () => api('/learn/appeals', { method: 'POST', body: { subject_type: a.subject_type, subject_id: a.subject_id, text } }),
+    onSuccess: () => { setOpen(false); void qc.invalidateQueries({ queryKey: ['learn-assessments', eid] }); },
+  });
+  if (a.status === 'open') return <T variant="caption" style={{ marginTop: space.sm, color: '#8A5A00', fontWeight: '600' }}>{t('as.ap.open')}</T>;
+  if (a.status) return <T variant="caption" style={{ marginTop: space.sm }}>{`${t(a.status === 'agreed' ? 'as.ap.stands' : 'as.ap.again')}${a.note ? ` ${a.note}` : ''}`}</T>;
+  if (!a.can) return null;
+  if (!open) return <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ marginTop: space.sm }}><T tone="brand" style={{ fontWeight: '700' }}>{t('as.ap.button')}</T></Pressable>;
+  return (
+    <View style={{ marginTop: space.sm, gap: space.sm }}>
+      <TextInput accessibilityLabel={t('as.ap.why')} placeholder={t('as.ap.why')} placeholderTextColor={c.muted} multiline maxLength={1000} value={text} onChangeText={setText}
+        style={{ borderWidth: 1, borderColor: c.line, borderRadius: radius.md, minHeight: 72, padding: space.md, color: c.text, textAlignVertical: 'top' }} />
+      <T variant="caption" tone="muted">{t('as.ap.lead')}</T>
+      {send.isError ? <T tone="danger">{send.error instanceof ApiError ? Object.values(send.error.errors)[0]?.[0] ?? send.error.message : t('common.error')}</T> : null}
+      <Button title={t('as.ap.send')} disabled={text.trim().length < 10} loading={send.isPending} onPress={() => send.mutate()} />
+    </View>
   );
 }
 
