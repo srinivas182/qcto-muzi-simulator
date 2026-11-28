@@ -1735,6 +1735,24 @@ const zu: Messages = {
   'pb.d.done': "Izinhlaka ze-AI ezenziwe: {list}. Ngayinye idinga ukubuyekezwa yi-SME.",
   'pb.d.nothing': "Akukho okwakuntula: azikho izinhlaka ezintsha.",
   'pb.d.failed': "Akukwazanga ukubhalwa: {list}. Zama futhi.",
+  // Sprint 6.4c: SME review queue (HQ)
+  'rq.title': "Uhlu lokubuyekeza",
+  'rq.lead': "Konke okulinde ukusayinwa uchwepheshe, kuzo zonke izinhlelo. Izinhlaka ze-AI ziza kuqala. Sayina ku-studio; xoxani lapha.",
+  'rq.empty': "Akukho okulindile",
+  'rq.emptyBody': "Zonke izifundo, izimo nezivivinyo sezisayiniwe.",
+  'rq.ai': "Uhlaka lwe-AI",
+  'rq.k.lesson': "Isifundo",
+  'rq.k.scenario': "I-simulator",
+  'rq.k.task': "Umsebenzi wokuhlola",
+  'rq.comments': "Imibono ({n} evulekile)",
+  'rq.open': "Buyekeza ku-studio",
+  'rq.noComments': "Ayikho imibono okwamanje.",
+  'rq.add': "Engeza umbono",
+  'rq.ref': "I-id yesinyathelo noma yebhulokhi (akuphoqelekile)",
+  'rq.post': "Thumela umbono",
+  'rq.resolve': "Phawula njengoxazululiwe",
+  'rq.reopen': "Vula futhi",
+  'rq.resolvedBy': "kuxazululwe ngu-{name}",
 };
 
 export default zu;

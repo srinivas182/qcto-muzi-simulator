@@ -1733,6 +1733,24 @@ const en = {
   'pb.d.done': "AI drafts made: {list}. Each needs an SME’s review.",
   'pb.d.nothing': "Nothing was missing: no new drafts.",
   'pb.d.failed': "Could not draft: {list}. Try again.",
+  // Sprint 6.4c: SME review queue (HQ)
+  'rq.title': "Review queue",
+  'rq.lead': "Everything waiting for an expert’s sign-off, across programmes. AI drafts come first. Sign off in the studio; talk here.",
+  'rq.empty': "Nothing is waiting",
+  'rq.emptyBody': "Every lesson, scenario and test has been signed off.",
+  'rq.ai': "AI draft",
+  'rq.k.lesson': "Lesson",
+  'rq.k.scenario': "Simulator",
+  'rq.k.task': "Assessment task",
+  'rq.comments': "Comments ({n} open)",
+  'rq.open': "Review in studio",
+  'rq.noComments': "No comments yet.",
+  'rq.add': "Add a comment",
+  'rq.ref': "Step or block id (optional)",
+  'rq.post': "Post comment",
+  'rq.resolve': "Mark resolved",
+  'rq.reopen': "Reopen",
+  'rq.resolvedBy': "resolved by {name}",
 } as const;
 
 export type MessageKey = keyof typeof en;

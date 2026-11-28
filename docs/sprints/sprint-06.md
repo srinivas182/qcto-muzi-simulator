@@ -342,3 +342,38 @@ The SME review queue with comments moves to **6.4c**, to keep this PR small.
 | SMEs comment by email | Review queue with comments and sign-off | **6.4c (next PR)** |
 | AI cost per batch is not visible | Show the number of AI calls and the estimated cost per batch on the board | Proposed for later |
 | Drafting a whole programme in one click | "Draft all duty areas", queued one after another, once SMEs are happy with one duty area's quality | Proposed for later |
+
+## 6.4c notes: SME review queue with comments (done)
+
+**Built**
+- **HQ → Review queue** (`/hq/review`, for content reviewers). The menu item already existed but had no page; it now:
+  - lists every lesson, scenario and assessment task, across all programmes, that waits for an expert's English sign-off;
+  - puts **AI drafts first**, oldest first;
+  - shows each item's programme, its kind, an *AI draft* badge and its open comments;
+  - links each item to "Review in studio", where sign-off stays, next to the content.
+- **Comment threads per item:**
+  - SMEs and authors post comments, optionally pinned to a step, block or question id;
+  - comments can be resolved and reopened, showing who resolved them;
+  - the open count on the queue updates.
+
+  Comments live in `content_comments`, an HQ table with no tenant, reachable by HQ content staff only. Provider tokens are rejected.
+- **API:**
+  - `GET /platform/review-queue`
+  - `GET /platform/content-comments/{activity|task}/{id}`
+  - `POST /platform/content-comments`
+  - `PATCH /platform/content-comments/{id}`
+
+**Budgets**: first load 155.1 KB of 170.
+
+**Tests**: API 302, web 144, mobile 49.
+
+**Note**: `LearnHomeTest::starting_keeps_the_seat…` failed once in a full local run and passed three times on its own and in the next full run. It looks timing-sensitive. Logged for a follow-up fix; it is not related to this change.
+
+### Gaps we fill and best recommendations (6.4c)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| SMEs review by email, Word comments and spreadsheets | One queue across all 13 programmes, with a thread per item pinned to steps or blocks | In this sprint |
+| AI drafts sit in the same pile as hand-made work | AI drafts come first and are badged | In this sprint |
+| Sign-off is separate from the content | Sign-off stays in the studio, beside the content; the queue links straight there | In this sprint |
+| SMEs aren't told when work is waiting | A daily email digest per SME of new items and replies | Proposed for later |
+| Assigning an item to a named SME per programme | An "assigned to" field and a "mine" filter | Proposed for later (once Muzi names the SMEs per programme) |
