@@ -1,13 +1,13 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, objectLabel } from '@simuwork/core';
+import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
-import { onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
+import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
 import { useI18n } from '../../../../src/lib/i18n';
 import { BookOpen, Briefcase, Check, Clock, Dumbbell, Hand, Lightbulb, MessageCircleQuestion, Radio, ShieldAlert, UserRound, Volume2, Wifi, WifiOff, X } from '../../../../src/ui/icons';
 import { Button, Card, haptics, radius, Screen, space, T, useTheme } from '../../../../src/ui';
@@ -112,17 +112,23 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   const [left, setLeft] = useState((content.job?.minutes ?? 0) * 60);
   const reported = useRef(0);
   // The 3D view comes with the offline pack; without it (or by choice) the step-by-step view is used.
-  const [has3d] = useState(() => runtimeFile().exists);
+  // Desktop scenes (Sprint 6.2) use the offline desk view instead of the 3D one; the step-by-step list is the fallback.
+  const desk = SCENE_INFO[content.scene]?.kit === 'desk';
+  const viewFile = desk ? deskFile() : runtimeFile();
+  const [has3d] = useState(() => viewFile.exists);
   const [view, setView] = useState<'3d' | '2d'>(has3d ? '3d' : '2d');
+  const [typed, setTyped] = useState('');
+  const deskText = { apps: t('sim.desk.apps'), enter: t('sim.desk.enter'), sent: t('sim.desk.sent'), command: t('sim.desk.command'), cellHelp: t('sim.desk.cellHelp') };
   const web = useRef<WebView<object>>(null);
   const post = (msg: object) => web.current?.postMessage?.(JSON.stringify(msg));
-  useEffect(() => { post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding }); }, [content.scene, s.scene, s.holding]);
+  useEffect(() => { post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding, text: deskText }); }, [content.scene, s.scene, s.holding]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (s.feedback?.kind === 'wrong') post({ type: 'flash', kind: s.feedback.effect }); }, [s.feedback]);
   const onWeb = (e: WebViewMessageEvent) => {
     try {
-      const m = JSON.parse(e.nativeEvent.data) as { type: string; id?: string };
-      if (m.type === 'ready') post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding });
+      const m = JSON.parse(e.nativeEvent.data) as { type: string; id?: string; text?: string };
+      if (m.type === 'ready') post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding, text: deskText });
       if (m.type === 'tap' && m.id) dispatch({ type: 'tap', object: m.id, t: secondsSince(started.current) });
+      if (m.type === 'type' && m.id && typeof m.text === 'string') dispatch({ type: 'type', object: m.id, text: m.text, t: secondsSince(started.current) });
     } catch { /* not ours */ }
   };
   const step = s.steps[s.step];
@@ -197,9 +203,19 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
       ) : (
         <>
         {view === '3d' ? (
-          <View style={[styles.scene, { borderColor: c.line }]}>
-            <WebView ref={web} source={{ uri: runtimeFile().uri }} originWhitelist={['*']} allowFileAccess allowingReadAccessToURL={runtimeFile().uri}
+          <View style={[styles.scene, desk && { height: 460 }, { borderColor: c.line }]}>
+            <WebView ref={web} source={{ uri: viewFile.uri }} originWhitelist={['*']} allowFileAccess allowingReadAccessToURL={viewFile.uri}
               onMessage={onWeb} scrollEnabled={false} bounces={false} accessibilityLabel={step.prompt} style={{ backgroundColor: 'transparent' }} />
+          </View>
+        ) : null}
+        {view === '2d' && step.type === 'type' ? (
+          <View style={{ gap: space.sm, marginBottom: space.md }}>
+            <T style={{ fontWeight: '700' }}>{name(step.target)}</T>
+            <TextInput accessibilityLabel={name(step.target)} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false}
+              style={[styles.typed, { borderColor: c.line, color: c.text, backgroundColor: c.surface }]} onSubmitEditing={() => { if (typed.trim()) { dispatch({ type: 'type', object: step.target, text: typed, t: at() }); setTyped(''); } }} />
+            <Pressable accessibilityRole="button" onPress={() => { if (typed.trim()) { dispatch({ type: 'type', object: step.target, text: typed, t: at() }); setTyped(''); } }} style={[styles.toggle, { borderColor: c.brand, alignSelf: 'flex-start' }]}>
+              <T style={{ fontWeight: '700' }}>{t('sim.desk.enter')}</T>
+            </Pressable>
           </View>
         ) : null}
         <View style={styles.grid}>
@@ -213,7 +229,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
         </View>
         </>
       )}
-      <T variant="caption" tone="muted" style={{ marginTop: space.md }}>{t('sim.how')}</T>
+      <T variant="caption" tone="muted" style={{ marginTop: space.md }}>{t(desk ? 'sim.desk.how' : 'sim.how')}</T>
       {has3d ? (
         <View style={[styles.row, { marginTop: space.sm }]}>
           {(['3d', '2d'] as const).map((v) => (
@@ -305,6 +321,7 @@ function Rate({ eid, aid }: { eid: string; aid: string }) {
 }
 
 const styles = StyleSheet.create({
+  typed: { borderWidth: 1.5, borderRadius: radius.md, minHeight: 48, paddingHorizontal: space.md, fontFamily: 'monospace' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   note: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, marginBottom: space.md },
   prompt: { padding: space.lg, borderRadius: radius.lg, marginBottom: space.md },

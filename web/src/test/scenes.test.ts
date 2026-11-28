@@ -4,18 +4,25 @@ import { describe, expect, it } from 'vitest';
 import { SCENE_INFO, SCENES, touchableIn } from '@simuwork/core';
 import { idsIn, look, modelKb } from '../sim/kit';
 import { SCENE_DEFS } from '../sim/scenes';
+import { deskIds } from '../sim/desk/kit';
+import { DESK_SCENES } from '../sim/desk/scenes';
 
 const SERVER = resolve(process.cwd(), '../api/resources/scenes.json'); // vitest runs in web/
+const KITS = resolve(process.cwd(), '../api/resources/scene-kits.json');
 
 describe('3D scene kit', () => {
   it('every scene draws exactly the objects of its catalogue entry, with labels in all four languages', () => {
-    expect(Object.keys(SCENE_DEFS).sort()).toEqual(Object.keys(SCENE_INFO).sort());
+    const bench = Object.keys(SCENE_INFO).filter((k) => SCENE_INFO[k]!.kit !== 'desk');
+    const desk = Object.keys(SCENE_INFO).filter((k) => SCENE_INFO[k]!.kit === 'desk');
+    expect(Object.keys(SCENE_DEFS).sort()).toEqual(bench.sort());
+    expect(Object.keys(DESK_SCENES).sort()).toEqual(desk.sort());
     for (const [id, info] of Object.entries(SCENE_INFO)) {
-      expect([...idsIn(SCENE_DEFS[id]!)].sort(), id).toEqual(Object.keys(info.objects).sort());
+      const drawn = info.kit === 'desk' ? deskIds(DESK_SCENES[id]!) : idsIn(SCENE_DEFS[id]!);
+      expect([...drawn].sort(), id).toEqual(Object.keys(info.objects).sort());
       for (const [obj, o] of Object.entries(info.objects)) {
         expect(Object.values(o.label).every((l) => l.trim() !== ''), `${id}/${obj}`).toBe(true);
       }
-      expect(modelKb(SCENE_DEFS[id]!), id).toBe(info.detail_kb ?? 0); // the Detailed switch shows the real download
+      if (info.kit !== 'desk') expect(modelKb(SCENE_DEFS[id]!), id).toBe(info.detail_kb ?? 0); // the Detailed switch shows the real download
     }
   });
 
@@ -37,7 +44,9 @@ describe('3D scene kit', () => {
 
   it('the server has the same objects and start states (api/resources/scenes.json)', () => {
     const expected = JSON.stringify(SCENES, null, 2) + '\n';
-    if (process.env.UPDATE_SCENES) writeFileSync(SERVER, expected);
+    const kits = JSON.stringify(Object.fromEntries(Object.entries(SCENE_INFO).map(([k, v]) => [k, v.kit ?? 'bench'])), null, 2) + '\n';
+    if (process.env.UPDATE_SCENES) { writeFileSync(SERVER, expected); writeFileSync(KITS, kits); }
     expect(readFileSync(SERVER, 'utf8'), 'Run UPDATE_SCENES=1 npx vitest run scenes in web/ after changing a scene').toBe(expected);
+    expect(readFileSync(KITS, 'utf8')).toBe(kits);
   });
 });

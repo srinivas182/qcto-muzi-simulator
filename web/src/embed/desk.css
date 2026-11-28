@@ -1,0 +1,4 @@
+/* The app's offline desk view: only the classes the desk uses, the theme, and the phone's own font (no web font). */
+@import 'tailwindcss' source('../sim/desk');
+@import '@simuwork/ui/tokens.css';
+@import '../theme.css';

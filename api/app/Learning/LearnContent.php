@@ -79,7 +79,8 @@ final class LearnContent
         $lessonData = $lessons->map(fn (Activity $a) => self::lesson($a, $locale, $scenarios))->keyBy('id')->all();
         $scenarioData = $scenarios->map(fn (Activity $a) => array_diff_key(self::scenario($e, $a, $locale, $lessons), ['results' => 1]))->keyBy('id')->all();
         $assets = collect($lessonData)->flatMap(fn ($l) => array_values($l['assets']))->unique('id')->values()->all();
-        $runtime = ['url' => 'https://'.DomainService::primaryHost($tenant).'/embed/sim-3d.html', 'scenes' => array_keys(ScenarioContent::scenes())];
+        $host = 'https://'.DomainService::primaryHost($tenant);
+        $runtime = ['url' => $host.'/embed/sim-3d.html', 'desk_url' => $host.'/embed/sim-desk.html', 'scenes' => array_keys(ScenarioContent::scenes())];
         $body = ['lessons' => $lessonData, 'scenarios' => $scenarioData, 'assets' => $assets, 'runtime' => $runtime];
 
         return [

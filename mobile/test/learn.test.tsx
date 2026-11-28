@@ -83,6 +83,33 @@ describe('simulator', () => {
     ] },
   };
 
+  it('a desktop scenario without the desk view on the phone falls back to the list, with a typing box', async () => {
+    await seed({ signedIn: true });
+    const desk = { ...scenario, id: 's9', content: { scene: 'helpdesk-desk', pass_mark: 70, variants: [], job: null, steps: [
+      { ...base, id: 'renew', type: 'type', target: 'term', prompt: 'Get the PC a new network address.', answers: ['ipconfig /renew'], wrong: [{ on: 'term', effect: 'none', message: 'That command does not ask for a new address.' }] },
+      { ...base, id: 'close', type: 'tap', target: 'ticket-resolve', prompt: 'Resolve the ticket.' },
+    ] } };
+    const calls = mockApi({
+      '/session': { data: session() },
+      '/learn/enrolments/e1/scenarios/s9?locale=en': { data: desk },
+      '/learn/attempts/sync': ((b: { attempts: { client_id: string }[] }) => [200, { data: { accepted: b.attempts.map((a) => a.client_id), rejected: [], progress: { e1: 60 } } }]) as never,
+    });
+    await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s9' });
+    await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    expect(await screen.findByText('Get the PC a new network address.')).toBeOnTheScreen();
+    const box = screen.getByLabelText('Command prompt');
+    await act(async () => fireEvent.changeText(box, 'ipconfig'));
+    await act(async () => fireEvent(box, 'submitEditing'));
+    expect(screen.getByText(/That command does not ask for a new address\./)).toBeOnTheScreen();
+    await act(async () => fireEvent.changeText(screen.getByLabelText('Command prompt'), '  IPCONFIG /renew '));
+    await act(async () => fireEvent.press(screen.getByText('Enter')));
+    await act(async () => fireEvent.press(await screen.findByText('Resolve ticket')));
+    await settle();
+    expect(await screen.findByText('Score 88%')).toBeOnTheScreen();
+    const sent = JSON.parse(String(calls.find((c) => c.path === '/learn/attempts/sync')!.init.body)).attempts[0];
+    expect(sent).toMatchObject({ activity_id: 's9', completed: true, score: 88 });
+  });
+
   it('plays a practice run step by step, shows consequences and debriefs with the server-matching score', async () => {
     await seed({ signedIn: true });
     const calls = mockApi({

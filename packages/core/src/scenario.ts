@@ -30,7 +30,9 @@ interface StepBase {
 export type ScenarioStep =
   | (StepBase & { type: 'tap'; target: string })
   | (StepBase & { type: 'choose'; options: string[]; answer: number })
-  | (StepBase & { type: 'place'; target: string; slot: string });
+  | (StepBase & { type: 'place'; target: string; slot: string })
+  /** Desktop kit (Sprint 6.2): type into a field, a spreadsheet cell or a terminal; any accepted answer is right. */
+  | (StepBase & { type: 'type'; target: string; answers: string[] });
 
 export interface ScenarioContent {
   scene: string;
@@ -57,7 +59,8 @@ export interface LearnScenario {
 
 /** What a learner did, in order. `t` is seconds since the start. */
 /** `coach` events: value 'help' costs like a hint, 'why' is free. */
-export interface SimEvent { step: string; action: 'tap' | 'choose' | 'place' | 'hint' | 'coach'; value?: string; t: number }
+/** `type` events: value is `<field>=<what was typed>`. */
+export interface SimEvent { step: string; action: 'tap' | 'choose' | 'place' | 'type' | 'hint' | 'coach'; value?: string; t: number }
 
 
 
@@ -86,6 +89,7 @@ export interface SimState {
 export type SimAction =
   | { type: 'tap'; object: string; t: number }
   | { type: 'choose'; index: number; t: number }
+  | { type: 'type'; object: string; text: string; t: number }
   | { type: 'hint'; t: number }
   | { type: 'coach'; ask: 'why' | 'help'; t: number }
   | { type: 'dismiss' };
@@ -107,7 +111,21 @@ export function startRun(content: ScenarioContent, mode: SimMode, variant: strin
   return { mode, variant, steps, step: 0, events: [], hints: {}, mistakes: {}, scene: { ...(SCENES[content.scene] ?? {}), ...start }, holding: null, feedback: null, critical: false, done: steps.length === 0 };
 }
 
+/**
+ * Typed answers are compared without case or extra spaces. In a formula (starting with "=") spaces do not
+ * count at all ("=sum( b2:b5 )" = "=SUM(B2:B5)"); in commands and words they separate ("ls -la" ≠ "ls-la").
+ */
+export function normaliseTyped(text: string): string {
+  const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
+  return (t.startsWith('=') ? t.replace(/ /g, '') : t).slice(0, 200);
+}
+
 function isRight(step: ScenarioStep, action: SimEvent['action'], value: string): boolean {
+  if (step.type === 'type') {
+    if (action !== 'type' || !value.startsWith(`${step.target}=`)) return false;
+    const typed = normaliseTyped(value.slice(step.target.length + 1));
+    return step.answers.some((a) => normaliseTyped(a) === typed);
+  }
   if (step.type === 'tap') return action === 'tap' && value === step.target;
   if (step.type === 'choose') return action === 'choose' && value === String(step.answer);
   return action === 'place' && value === `${step.target}>${step.slot}`;
@@ -138,6 +156,8 @@ export function simReducer(s: SimState, a: SimAction): SimState {
   let on: string;
   if (a.type === 'choose') {
     action = 'choose'; value = String(a.index); on = `option:${a.index}`;
+  } else if (a.type === 'type') {
+    action = 'type'; value = `${a.object}=${a.text.slice(0, 200)}`; on = a.object;
   } else if (step.type === 'place' && a.object === step.target && s.holding === null) {
     return { ...s, holding: a.object, feedback: null }; // picked up; now tap where it goes
   } else if (s.holding !== null) {

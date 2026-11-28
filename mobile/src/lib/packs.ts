@@ -20,7 +20,8 @@ export interface Pack {
   lessons: Record<string, Omit<LearnLesson, 'assets'> & { assets: Record<string, ContentAssetItem> }>;
   scenarios: Record<string, Omit<LearnScenario, 'results'>>;
   assets: ContentAssetItem[];
-  runtime: { url: string; scenes: string[] };
+  /** The offline 3D view, and (Sprint 6.2) the offline desktop view. */
+  runtime: { url: string; desk_url?: string; scenes: string[] };
 }
 export interface PackInfo { version: string; locale: string; bytes: number; saved_at: string; has3d: boolean }
 
@@ -29,6 +30,7 @@ const root = () => new Directory(Paths.document, 'packs');
 const packFile = (eid: string) => new File(root(), `${eid}.json`);
 const assetFile = (a: ContentAssetItem) => new File(root(), `asset-${a.id}`);
 export const runtimeFile = () => new File(root(), 'sim-3d.html');
+export const deskFile = () => new File(root(), 'sim-desk.html');
 
 async function index(): Promise<Record<string, PackInfo>> {
   try { return JSON.parse((await AsyncStorage.getItem(INDEX)) ?? '{}') as Record<string, PackInfo>; } catch { return {}; }
@@ -54,15 +56,16 @@ export async function downloadPack(eid: string, locale: string, onProgress?: (f:
   root().create({ idempotent: true, intermediates: true });
   const files: { url: string; to: File }[] = pack.assets.map((a) => ({ url: a.url, to: assetFile(a) }));
   files.push({ url: pack.runtime.url, to: runtimeFile() });
+  if (pack.runtime.desk_url) files.push({ url: pack.runtime.desk_url, to: deskFile() });
   let done = 0;
   let has3d = true;
   for (const f of files) {
-    const isRuntime = f.to.uri === runtimeFile().uri;
+    const isRuntime = f.to.uri === runtimeFile().uri || f.to.uri === deskFile().uri;
     try {
       // Pictures and audio never change under the same id; the 3D view is refreshed with every pack.
       if (!f.to.exists || isRuntime) await File.downloadFileAsync(f.url, f.to, { idempotent: true });
     } catch {
-      if (isRuntime) has3d = runtimeFile().exists; // keep an older 3D view if the new one failed
+      if (isRuntime) has3d = has3d && f.to.exists; // keep an older view if the new one failed
       else throw new ApiError(0, 'offline');
     }
     onProgress?.(++done / files.length);

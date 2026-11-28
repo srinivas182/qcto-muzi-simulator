@@ -21,6 +21,7 @@ function blankStep(type: ScenarioStep['type']): ScenarioStep {
   const base = { id: newId(), prompt: '', hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] };
   if (type === 'choose') return { ...base, type, options: ['', ''], answer: 0 };
   if (type === 'place') return { ...base, type, target: '', slot: '' };
+  if (type === 'type') return { ...base, type, target: '', answers: [''] };
   return { ...base, type, target: '' };
 }
 
@@ -135,7 +136,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
               {author && (
                 <Card className="flex flex-wrap items-center gap-2 p-4">
                   <span className="mr-1 text-[13px] font-semibold text-ink">{t('ss.addStep')}</span>
-                  {(['tap', 'choose', 'place'] as const).map((ty) => <Button key={ty} size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setSc({ ...sc, steps: [...sc.steps, blankStep(ty)] })}>{t(`ss.type.${ty}`)}</Button>)}
+                  {(SCENE_INFO[sc.scene]?.kit === 'desk' ? (['tap', 'choose', 'place', 'type'] as const) : (['tap', 'choose', 'place'] as const)).map((ty) => <Button key={ty} size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setSc({ ...sc, steps: [...sc.steps, blankStep(ty)] })}>{t(`ss.type.${ty}`)}</Button>)}
                 </Card>
               )}
             </>
@@ -229,9 +230,21 @@ function StepEditor({ st, sc, a, objects, obj, onChange, readOnly, t }: {
       <Labelled label={t('ss.f.prompt')}><textarea rows={2} className={inputClass} value={st.prompt} disabled={readOnly} onChange={(e) => onChange({ ...st, prompt: e.target.value })} /></Labelled>
       {st.type !== 'choose' && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {pick(st.target, (v) => onChange({ ...st, target: v }), t(st.type === 'tap' ? 'ss.f.target' : 'ss.f.moves'))}
+          {pick(st.target, (v) => onChange({ ...st, target: v }), t(st.type === 'tap' ? 'ss.f.target' : st.type === 'type' ? 'ss.f.typeInto' : 'ss.f.moves'))}
           {st.type === 'place' && pick(st.slot, (v) => onChange({ ...st, slot: v }), t('ss.f.slot'))}
         </div>
+      )}
+      {st.type === 'type' && (
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-[13px] font-semibold text-ink">{t('ss.f.answers')} <span className="font-normal text-muted">{t('ss.answersLead')}</span></legend>
+          {st.answers.map((a, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input className={cx(inputClass, 'font-mono')} aria-label={`${t('ss.f.answers')} ${i + 1}`} value={a} disabled={readOnly} onChange={(e) => onChange({ ...st, answers: st.answers.map((x, j) => (j === i ? e.target.value : x)) })} />
+              {!readOnly && st.answers.length > 1 && <IconButton label={t('ls.remove')} onClick={() => onChange({ ...st, answers: st.answers.filter((_, j) => j !== i) })}><Trash2 className="size-4" /></IconButton>}
+            </div>
+          ))}
+          {!readOnly && st.answers.length < 10 && <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => onChange({ ...st, answers: [...st.answers, ''] })}>{t('ss.addAnswer')}</Button>}
+        </fieldset>
       )}
       {st.type === 'choose' && (
         <fieldset className="space-y-2">

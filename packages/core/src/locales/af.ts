@@ -1631,6 +1631,19 @@ const af: Messages = {
   'sim.look': "3D-voorkoms",
   'sim.lookSimple': "Eenvoudig",
   'sim.lookDetailed': "Gedetailleerd ({kb} KB)",
+  // Sprint 6.2: desktop kit
+  'sim.desk.apps': "Toepassings",
+  'sim.desk.enter': "Enter",
+  'sim.desk.sent': "Gestuur",
+  'sim.desk.command': "Opdrag",
+  'sim.desk.cellHelp': "Tik op ’n sel om ’n waarde of formule in te tik, en druk dan Enter.",
+  'sim.desk.how': "Wissel tussen die toepassings bo. Tik op rye en knoppies; tik in velde, selle en die terminaal.",
+  // Sprint 6.2: studio typing steps (HQ)
+  'ss.type.type': "’n Antwoord intik",
+  'ss.f.typeInto': "Waar hulle tik",
+  'ss.f.answers': "Aanvaarde antwoorde",
+  'ss.answersLead': "(hoofletters en ekstra spasies maak nie saak nie; lys elke korrekte manier)",
+  'ss.addAnswer': "Voeg ’n antwoord by",
 };
 
 export default af;
