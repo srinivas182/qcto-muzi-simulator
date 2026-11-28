@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Studio;
 
+use App\Ai\Claude;
 use App\Assessment\AssessmentPlans;
 use App\Assessment\QuestionBank;
 use App\Http\Controllers\Controller;
@@ -92,7 +93,7 @@ final class AssessmentPlanController extends Controller
             'draft' => AssessmentPlans::draftOf($t), 'problems' => AssessmentPlans::problems($t),
             'outcome_details' => DB::table('outcomes')->where('programme_version_id', $t->programme_version_id)->whereIn('code', $t->outcomeCodes())->orderBy('position')->get(['code', 'statement'])->all(),
             'simulators' => Activity::query()->where('programme_version_id', $t->programme_version_id)->where('kind', Activity::SCENARIO)->orderBy('position')->get(['id', 'code', 'title'])->all(),
-            'ai_ready' => (string) config('services.anthropic.key') !== '',
+            'ai_ready' => app(Claude::class)->configured(),
         ];
     }
 

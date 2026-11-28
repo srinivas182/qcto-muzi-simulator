@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ai;
 
+use App\Platform\PlatformSettings;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -13,9 +14,33 @@ use RuntimeException;
  */
 final class Claude
 {
+    /** Platform settings holding the AI key and model (encrypted). */
+    public const SETTING_KEY = 'ai.anthropic_key';
+
+    public const SETTING_MODEL = 'ai.anthropic_model';
+
+    public function __construct(private readonly PlatformSettings $settings) {}
+
+    /** The key HQ saved in Settings (Sprint 6.5a), else the server's ANTHROPIC_API_KEY. */
+    public function key(): string
+    {
+        return $this->settings->get(self::SETTING_KEY) ?? (string) config('services.anthropic.key');
+    }
+
+    public function model(): string
+    {
+        return $this->settings->get(self::SETTING_MODEL) ?? (string) config('services.anthropic.model');
+    }
+
+    /** Where the key comes from: HQ Settings, the server environment, or nowhere. */
+    public function source(): ?string
+    {
+        return $this->settings->get(self::SETTING_KEY) !== null ? 'settings' : ((string) config('services.anthropic.key') !== '' ? 'env' : null);
+    }
+
     public function configured(): bool
     {
-        return (string) config('services.anthropic.key') !== '';
+        return $this->key() !== '';
     }
 
     /**
@@ -29,10 +54,10 @@ final class Claude
             throw new RuntimeException('AI drafting is not set up: add ANTHROPIC_API_KEY.');
         }
         $res = Http::withHeaders([
-            'x-api-key' => (string) config('services.anthropic.key'),
+            'x-api-key' => $this->key(),
             'anthropic-version' => '2023-06-01',
         ])->timeout(120)->retry(2, 2000, throw: false)->post(rtrim((string) config('services.anthropic.url'), '/').'/v1/messages', [
-            'model' => config('services.anthropic.model'),
+            'model' => $this->model(),
             'max_tokens' => $maxTokens,
             'system' => $system."\nAnswer with one JSON object only, no other text.",
             'messages' => [['role' => 'user', 'content' => $prompt]],

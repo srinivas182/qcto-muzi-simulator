@@ -1753,6 +1753,25 @@ const zu: Messages = {
   'rq.resolve': "Phawula njengoxazululiwe",
   'rq.reopen': "Vula futhi",
   'rq.resolvedBy': "kuxazululwe ngu-{name}",
+  // Sprint 6.5a: HQ settings, AI provider key
+  'set.title': "Izilungiselelo",
+  'set.lead': "Izilungiselelo zenkundla yonke ze-SimuWork HQ.",
+  'set.ai.title': "Umhlinzeki we-AI (Anthropic Claude)",
+  'set.ai.on': "Kuxhunyiwe",
+  'set.ai.fromEnv': "Kuxhunyiwe (ukhiye weseva)",
+  'set.ai.off': "Akusethiwe",
+  'set.ai.lead': "Kusebenzisa umqeqeshi we-AI, ukudlala indima nekhasimende le-AI, ukubhala ku-Course Studio nokubhala ngamaqoqo. Kuthunyelwa okuqukethwe kohlelo nezimpendulo ezibhalwe ngabafundi kuphela, hhayi amagama noma ama-ID.",
+  'set.ai.current': "Ukhiye osetshenziswayo uphela ngo-{last4}",
+  'set.ai.savedBy': "kulondolozwe ngu-{name} ngo-{date}",
+  'set.ai.key': "Ukhiye we-API",
+  'set.ai.model': "Imodeli",
+  'set.ai.note': "Ukhiye ugcinwa ubethelwe futhi awusaboniswa. Shiya ukhiye ungenalutho ukuze ushintshe imodeli kuphela.",
+  'set.ai.save': "Londoloza",
+  'set.ai.test': "Hlola ukhiye",
+  'set.ai.remove': "Susa ukhiye",
+  'set.ai.saved': "Izilungiselelo ze-AI zilondoloziwe.",
+  'set.ai.works': "Ukhiye we-AI uyasebenza.",
+  'set.ai.fails': "Ukhiye we-AI awusebenzanga: {message}",
 };
 
 export default zu;

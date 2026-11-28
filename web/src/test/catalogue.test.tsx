@@ -173,6 +173,28 @@ describe('HQ coverage and providers', () => {
     });
   });
 
+  it('HQ settings keep the AI key write-only: save, test, and only the last four characters are shown', async () => {
+    const calls = mockApi({
+      '/platform/settings/ai': (init?: RequestInit) => ({ data: init?.method === 'PUT'
+        ? { configured: true, source: 'settings', last4: 'XyZ9', model: 'claude-chosen', saved: { by: 'Srini', at: '2026-11-29T05:00:00Z' } }
+        : { configured: false, source: null, last4: null, model: 'claude-default', saved: null } }),
+      '/platform/settings/ai/test': { data: { ok: true, message: null } },
+    }, session({ area: 'platform', tenant: null, permissions: ['settings.manage'], navigation: nav('hq', 'hq.settings') }));
+    renderAt('/hq/settings');
+    expect(await screen.findByText('Not set up')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Test the key' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sk-ant-api03-secretsecretXyZ9' } });
+    fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'claude-chosen' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Connected')).toBeInTheDocument();
+    expect(screen.getByText(/Key in use ends in XyZ9/)).toBeInTheDocument();
+    expect((screen.getByLabelText('API key') as HTMLInputElement).value).toBe(''); // cleared after saving, never shown again
+    const put = calls.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')!;
+    expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ key: 'sk-ant-api03-secretsecretXyZ9', model: 'claude-chosen' });
+    fireEvent.click(screen.getByRole('button', { name: 'Test the key' }));
+    expect(await screen.findByText('The AI key works.')).toBeInTheDocument();
+  });
+
   it('shows readiness and lets an author set coverage per outcome', async () => {
     const calls = mockApi({
       '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },

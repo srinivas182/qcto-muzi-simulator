@@ -8,6 +8,7 @@ use App\Authorization\PermissionRegistry;
 use App\Identity\Messaging\CodeDelivery;
 use App\Identity\Messaging\CodeSender;
 use App\Models\User;
+use App\Platform\PlatformSettings;
 use App\Tenancy\Dns\DnsResolver;
 use App\Tenancy\Dns\SystemDnsResolver;
 use App\Tenancy\TenantContext;
@@ -21,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // HQ settings are read once per request (Sprint 6.5a).
+        $this->app->scoped(PlatformSettings::class);
         // Scoped: a fresh context per request / job, including on long-lived Octane workers.
         $this->app->scoped(TenantContext::class);
         $this->app->bind(DnsResolver::class, SystemDnsResolver::class);

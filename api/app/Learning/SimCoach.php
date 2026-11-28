@@ -34,7 +34,7 @@ final class SimCoach
             return ['answer' => '', 'source' => 'author'];
         }
         $fallback = ['answer' => $kind === 'why' ? ($step['why'] !== '' ? $step['why'] : ($step['hints'][0] ?? '')) : implode(' ', $step['hints']), 'source' => 'author'];
-        if ((string) config('services.anthropic.key') === '') {
+        if (! app(Claude::class)->configured()) {
             return $fallback;
         }
         $key = "coach:{$scenario->id}:{$scenario->content_version}:{$stepId}:{$kind}:{$locale}";
