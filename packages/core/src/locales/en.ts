@@ -1751,6 +1751,25 @@ const en = {
   'rq.resolve': "Mark resolved",
   'rq.reopen': "Reopen",
   'rq.resolvedBy': "resolved by {name}",
+  // Sprint 6.5a: HQ settings, AI provider key
+  'set.title': "Settings",
+  'set.lead': "Platform-wide settings for SimuWork HQ.",
+  'set.ai.title': "AI provider (Anthropic Claude)",
+  'set.ai.on': "Connected",
+  'set.ai.fromEnv': "Connected (server key)",
+  'set.ai.off': "Not set up",
+  'set.ai.lead': "Powers the AI coach, AI customer roleplay, Course Studio drafting and batch drafting. Only programme content and learners’ typed replies are sent, never names or IDs.",
+  'set.ai.current': "Key in use ends in {last4}",
+  'set.ai.savedBy': "saved by {name} on {date}",
+  'set.ai.key': "API key",
+  'set.ai.model': "Model",
+  'set.ai.note': "The key is stored encrypted and is never shown again. Leave the key empty to change only the model.",
+  'set.ai.save': "Save",
+  'set.ai.test': "Test the key",
+  'set.ai.remove': "Remove key",
+  'set.ai.saved': "AI settings saved.",
+  'set.ai.works': "The AI key works.",
+  'set.ai.fails': "The AI key did not work: {message}",
 } as const;
 
 export type MessageKey = keyof typeof en;

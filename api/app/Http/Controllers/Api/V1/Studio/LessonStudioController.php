@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Studio;
 
+use App\Ai\Claude;
 use App\Http\Controllers\Controller;
 use App\Learning\ActivityCatalogue;
 use App\Learning\ContentAssets;
@@ -166,7 +167,7 @@ final class LessonStudioController extends Controller
                     ->orderBy('position')->get(['code', 'statement'])->all(),
                 'lessons' => Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::LESSON)->orderBy('position')->get(['code', 'title'])->all(),
                 'scenes' => ScenarioContent::scenes(),
-                'ai_ready' => (string) config('services.anthropic.key') !== '',
+                'ai_ready' => app(Claude::class)->configured(),
             ];
         }
         $draft = LessonStudio::draftOf($a);
@@ -179,7 +180,7 @@ final class LessonStudioController extends Controller
                 ->orderBy('position')->get(['code', 'statement'])->all(),
             'scenarios' => Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::SCENARIO)->orderBy('position')->get(['code', 'title'])->all(),
             'assets' => ContentAsset::query()->whereIn('id', $assetIds->filter(fn ($id) => preg_match('/^[0-9a-f-]{36}$/', (string) $id) === 1))->get()->mapWithKeys(fn (ContentAsset $x) => [$x->id => $x->present()]),
-            'ai_ready' => (string) config('services.anthropic.key') !== '',
+            'ai_ready' => app(Claude::class)->configured(),
         ];
     }
 

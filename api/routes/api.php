@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Learn\LearnController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
+use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
 use App\Http\Controllers\Api\V1\Programmes\CoverageController;
 use App\Http\Controllers\Api\V1\Programmes\PlatformProgrammeController;
@@ -288,6 +289,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
         Route::middleware(['auth:sanctum', 'platform.staff', 'active'])->group(function () use ($accessRoutes): void {
             $accessRoutes(true);
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_all')->name('audit.index');
+            // HQ settings: the AI provider key, stored encrypted (Sprint 6.5a).
+            Route::middleware('permission:settings.manage')->group(function (): void {
+                Route::get('/settings/ai', [AiSettingsController::class, 'show'])->name('settings.ai.show');
+                Route::put('/settings/ai', [AiSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.ai.update');
+                Route::post('/settings/ai/test', [AiSettingsController::class, 'test'])->middleware('throttle:5,1')->name('settings.ai.test');
+            });
 
             Route::middleware('permission:programmes.view')->group(function (): void {
                 Route::get('/programmes', [PlatformProgrammeController::class, 'index'])->name('programmes.index');

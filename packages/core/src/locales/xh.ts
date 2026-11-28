@@ -1753,6 +1753,25 @@ const xh: Messages = {
   'rq.resolve': "Phawula njengesonjululweyo",
   'rq.reopen': "Vula kwakhona",
   'rq.resolvedBy': "kusonjululwe ngu-{name}",
+  // Sprint 6.5a: HQ settings, AI provider key
+  'set.title': "Iisetingi",
+  'set.lead': "Iisetingi zeqonga lonke le-SimuWork HQ.",
+  'set.ai.title': "Umboneleli we-AI (Anthropic Claude)",
+  'set.ai.on': "Kuqhagamshelwe",
+  'set.ai.fromEnv': "Kuqhagamshelwe (isitshixo seseva)",
+  'set.ai.off': "Akusetwanga",
+  'set.ai.lead': "Kuqhuba umqeqeshi we-AI, ukudlala indima nomthengi we-AI, ukubhala kwi-Course Studio nokubhala ngamaqela. Kuthunyelwa umxholo wenkqubo kunye neempendulo ezibhalwe ngabafundi kuphela, hayi amagama okanye ii-ID.",
+  'set.ai.current': "Isitshixo esisetyenziswayo siphela ngo-{last4}",
+  'set.ai.savedBy': "kugcinwe ngu-{name} ngo-{date}",
+  'set.ai.key': "Isitshixo se-API",
+  'set.ai.model': "Imodeli",
+  'set.ai.note': "Isitshixo sigcinwa sifihliwe kwaye asiboniswa kwakhona. Shiya isitshixo singenanto ukuze utshintshe imodeli kuphela.",
+  'set.ai.save': "Gcina",
+  'set.ai.test': "Vavanya isitshixo",
+  'set.ai.remove': "Susa isitshixo",
+  'set.ai.saved': "Iisetingi ze-AI zigciniwe.",
+  'set.ai.works': "Isitshixo se-AI siyasebenza.",
+  'set.ai.fails': "Isitshixo se-AI asisebenzanga: {message}",
 };
 
 export default xh;

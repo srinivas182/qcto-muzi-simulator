@@ -377,3 +377,45 @@ The SME review queue with comments moves to **6.4c**, to keep this PR small.
 | Sign-off is separate from the content | Sign-off stays in the studio, beside the content; the queue links straight there | In this sprint |
 | SMEs aren't told when work is waiting | A daily email digest per SME of new items and replies | Proposed for later |
 | Assigning an item to a named SME per programme | An "assigned to" field and a "mine" filter | Proposed for later (once Muzi names the SMEs per programme) |
+
+## 6.5a notes: AI key in HQ Settings, and drafting a whole batch (done)
+
+Srini chose **A** (29 Nov): batch 1 content is drafted by the AI pipeline and reviewed by Muzi's SMEs, and the AI key is kept in HQ Settings.
+
+**Built**
+- **HQ → Settings → AI provider** (`/hq/settings`, for staff with `settings.manage`). The menu item already existed but had no page.
+  - The Anthropic key and the model are saved here.
+  - The key is **stored encrypted** in `platform_settings`, using the app key.
+  - The key is **write-only**: only its last four characters are ever shown.
+  - Saving and removing are **audited by name only**; the value is never logged.
+  - A **"Test the key"** button sends one tiny request.
+  - Removing the key falls back to the server's `ANTHROPIC_API_KEY`.
+  - Every AI feature now reads the key through the same client: the coach, AI roleplay, Course Studio, translations and batch drafting.
+- **`php artisan content:draft`** drafts every duty area of a batch in one go:
+  - `--batch=1` (default) or a list of programme codes;
+  - `--dry-run` lists the gaps and the number of AI calls, and needs no key;
+  - `--queue` queues one job per duty area;
+  - `--by=email` sets the staff member the drafts are recorded against.
+
+  Only gaps are drafted. Everything waits in the review queue, and nothing is published.
+- **A scene per duty area** comes from `config/content.php`. Customer-facing duty areas get the conversation kit, for example "Customer intake and job cards" uses the counter chat and "Voice customer contact" uses the phone call. The batches follow decision 2.
+
+**Dry run today**: batch 1 is 232 AI calls (42 duty areas: about 148 lessons, 42 simulators, 42 tests). Batch 2 is 261.
+
+**To run batch 1:**
+1. Save the key in HQ → Settings and press "Test the key".
+2. Run `php artisan content:draft --batch=1 --dry-run`.
+3. Run `php artisan content:draft --batch=1 --queue`.
+4. SMEs work through HQ → Review queue.
+
+**Tests**: API 304, web 145, mobile 49. First load 155.4 KB of 170.
+
+### Gaps we fill and best recommendations (6.5a)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| AI keys pasted into server files by developers | HQ manages the key in Settings: encrypted, write-only, audited, testable | In this sprint |
+| Content production is one item at a time | One command drafts a whole batch of programmes, gaps only | In this sprint |
+| AI scenes don't fit the job | Each duty area gets a scene that fits it (bench, desk or conversation) | In this sprint |
+| Cost surprises | The dry run shows the number of AI calls before anything is spent | In this sprint |
+| AI spend control | A monthly AI-call cap in Settings, and a usage count per feature | Proposed for later |
+| Running the batch from the board without a server shell | A "Draft all duty areas" button for HQ on the programme page | Proposed for later |

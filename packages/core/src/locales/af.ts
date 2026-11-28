@@ -1753,6 +1753,25 @@ const af: Messages = {
   'rq.resolve': "Merk as opgelos",
   'rq.reopen': "Heropen",
   'rq.resolvedBy': "opgelos deur {name}",
+  // Sprint 6.5a: HQ settings, AI provider key
+  'set.title': "Instellings",
+  'set.lead': "Platformwye instellings vir SimuWork HQ.",
+  'set.ai.title': "KI-verskaffer (Anthropic Claude)",
+  'set.ai.on': "Gekoppel",
+  'set.ai.fromEnv': "Gekoppel (bedienersleutel)",
+  'set.ai.off': "Nie opgestel nie",
+  'set.ai.lead': "Dryf die KI-afrigter, rolspel met ’n KI-kliënt, Course Studio-skryf en groepskryf. Slegs programinhoud en leerders se getikte antwoorde word gestuur, nooit name of ID’s nie.",
+  'set.ai.current': "Sleutel in gebruik eindig op {last4}",
+  'set.ai.savedBy': "gestoor deur {name} op {date}",
+  'set.ai.key': "API-sleutel",
+  'set.ai.model': "Model",
+  'set.ai.note': "Die sleutel word geënkripteer gestoor en nooit weer gewys nie. Los die sleutel leeg om net die model te verander.",
+  'set.ai.save': "Stoor",
+  'set.ai.test': "Toets die sleutel",
+  'set.ai.remove': "Verwyder sleutel",
+  'set.ai.saved': "KI-instellings gestoor.",
+  'set.ai.works': "Die KI-sleutel werk.",
+  'set.ai.fails': "Die KI-sleutel het nie gewerk nie: {message}",
 };
 
 export default af;

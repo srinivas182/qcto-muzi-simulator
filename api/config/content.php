@@ -11,4 +11,29 @@ return [
         'audio' => [1500, ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/webm']],
         'video' => [25000, ['video/mp4', 'video/webm']],
     ],
+
+    /*
+     * Sprint 6.5: batch AI drafting. Which programmes are in each content batch (decision 2), and which scene
+     * each duty area's simulator uses: the programme's default, or a scene picked by words in the duty area's
+     * title (customer-facing areas get the conversation kit). HQ can change any of them on the board.
+     */
+    'batches' => [
+        1 => ['laptop-pc-repair', 'cellphone-repair', 'business-process-outsourcing', 'end-user-computing-intermediate', 'cybersecurity-defender', 'robotics'],
+        2 => ['technical-support', 'systems-support', 'systems-development', 'data-analytics', 'drone-piloting-repairs', 'technopreneur', 'end-user-computing-advanced'],
+    ],
+    'scenes' => [
+        'laptop-pc-repair' => ['default' => 'laptop-bench', 'by_title' => ['customer' => 'shop-counter', 'build' => 'pc-bench']],
+        'cellphone-repair' => ['default' => 'phone-bench', 'by_title' => ['customer' => 'shop-counter', 'handover' => 'shop-counter']],
+        'business-process-outsourcing' => ['default' => 'agent-desk', 'by_title' => ['voice' => 'phone-call', 'complaint' => 'phone-call']],
+        'end-user-computing-intermediate' => ['default' => 'office-desk'],
+        'end-user-computing-advanced' => ['default' => 'office-desk'],
+        'cybersecurity-defender' => ['default' => 'soc-desk'],
+        'robotics' => ['default' => 'robot-cell'],
+        'technical-support' => ['default' => 'helpdesk-desk', 'by_title' => ['request' => 'phone-call', 'hardware' => 'pc-bench']],
+        'systems-support' => ['default' => 'helpdesk-desk', 'by_title' => ['hardware' => 'pc-bench']],
+        'systems-development' => ['default' => 'office-desk'],
+        'data-analytics' => ['default' => 'office-desk'],
+        'drone-piloting-repairs' => ['default' => 'drone-bench', 'by_title' => ['customer' => 'shop-counter']],
+        'technopreneur' => ['default' => 'shop-counter', 'by_title' => ['finance' => 'office-desk', 'record' => 'office-desk']],
+    ],
 ];

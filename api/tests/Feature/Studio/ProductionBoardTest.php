@@ -8,6 +8,7 @@ use App\Learning\ActivityCatalogue;
 use App\Learning\LessonContent;
 use App\Learning\ScenarioContent;
 use App\Models\ProgrammeVersion;
+use App\Programmes\BatchDrafting;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProductionBoard;
 use App\Tenancy\TenantContext;
@@ -131,5 +132,47 @@ final class ProductionBoardTest extends AccessTestCase
         $drafting = collect($board()['duty_areas'])->firstWhere('id', $other->id)['drafting'];
         $this->assertSame(['partial', ['scenario']], [$drafting['status'], $drafting['failed']]);
         $this->assertNotEmpty($drafting['made']);
+    }
+
+    public function test_the_content_draft_command_plans_and_drafts_whole_batches_with_the_right_scene_per_duty_area(): void
+    {
+        app(GuideImporter::class)->import(publish: true);
+        app(TenantContext::class)->clear();
+        $this->person(null, 'super_admin');
+        $this->assertSame('shop-counter', BatchDrafting::sceneFor('cellphone-repair', 'Customer intake and job cards'));
+        $this->assertSame('phone-bench', BatchDrafting::sceneFor('cellphone-repair', 'Diagnostics'));
+        $this->assertSame('phone-call', BatchDrafting::sceneFor('business-process-outsourcing', 'Complaints and sensitive interactions'));
+
+        config(['services.anthropic.key' => '']);
+        $this->artisan('content:draft', ['--batch' => 1])->expectsOutputToContain('AI is not set up')->assertFailed();
+        // A dry run needs no key and changes nothing: six programmes, 42 duty areas.
+        $this->artisan('content:draft', ['--batch' => 1, '--dry-run' => true])->expectsOutputToContain('Would make')->assertSuccessful();
+        $this->assertSame(0, DB::table('activities')->count());
+
+        config(['services.anthropic.key' => 'test-key']);
+        $reply = fn (array $data) => Http::response(['content' => [['type' => 'text', 'text' => json_encode($data)]]]);
+        Http::fake(['api.anthropic.com/*' => function ($request) use ($reply) {
+            $body = (string) json_encode($request->data());
+
+            return match (true) {
+                str_contains($body, 'workplace simulator scenarios') => $reply(['steps' => [['id' => 'greet', 'type' => 'choose', 'line' => '', 'prompt' => 'Greet the customer.', 'options' => ['Hello, welcome!', 'What?'], 'answer' => 0, 'moment' => 'greet', 'why' => 'First impressions.']]]),
+                str_contains($body, 'summative knowledge questions') => $reply(['questions' => [['type' => 'single', 'prompt' => 'Which is safe?', 'options' => ['Power off first', 'Work live'], 'answer' => 0, 'explain' => 'Safety first.', 'marks' => 1]]]),
+                default => $reply(['blocks' => [['type' => 'text', 'body' => 'Work safely. Check twice.']]]),
+            };
+        }]);
+        $this->artisan('content:draft', ['programmes' => ['cellphone-repair']])->expectsOutputToContain('Every draft waits in HQ')->assertSuccessful();
+        $version = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', 'cellphone-repair'))->where('status', 'published')->firstOrFail();
+        $areas = DB::table('duty_areas')->where('programme_version_id', $version->id)->count();
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $version->id)->count();
+        $this->assertSame($outcomes, DB::table('activities')->where('programme_version_id', $version->id)->where('kind', 'lesson')->count());
+        $this->assertSame($areas, DB::table('activities')->where('programme_version_id', $version->id)->where('kind', 'scenario')->count());
+        $this->assertSame($areas, DB::table('assessment_tasks')->where('programme_version_id', $version->id)->count());
+        $scenes = DB::table('activities')->where('programme_version_id', $version->id)->where('kind', 'scenario')->pluck('draft')->map(fn ($d) => json_decode((string) $d, true)['scene'])->unique()->sort()->values()->all();
+        $this->assertSame(['phone-bench', 'shop-counter'], $scenes);
+        $this->assertSame(0, DB::table('activities')->where('status', 'published')->count());
+
+        // Run again: nothing is missing, so no AI calls.
+        Http::fake();
+        $this->artisan('content:draft', ['programmes' => ['cellphone-repair'], '--dry-run' => true])->expectsOutputToContain('Would make: 0 AI calls')->assertSuccessful();
     }
 }

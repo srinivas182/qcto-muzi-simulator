@@ -57,6 +57,43 @@ final class BatchDrafting
         return Cache::get(self::key($programmeId, $dutyAreaId));
     }
 
+    /** The scene a duty area's simulator should use (config content.scenes), or null if none is set. */
+    public static function sceneFor(string $programmeCode, string $dutyAreaTitle): ?string
+    {
+        $cfg = (array) config("content.scenes.{$programmeCode}", []);
+        foreach ((array) ($cfg['by_title'] ?? []) as $word => $scene) {
+            if (str_contains(mb_strtolower($dutyAreaTitle), (string) $word)) {
+                return (string) $scene;
+            }
+        }
+
+        return isset($cfg['default']) ? (string) $cfg['default'] : null;
+    }
+
+    /**
+     * What a duty area is missing, without calling the AI: the outcomes needing a lesson, and whether it needs a
+     * scenario and a test. AI calls = lessons + scenario + test.
+     *
+     * @return array{lessons: list<string>, scenario: bool, questions: bool}
+     */
+    public function plan(Programme $programme, string $dutyAreaId): array
+    {
+        return $this->context->runAs(null, function () use ($programme, $dutyAreaId): array {
+            $version = $programme->published()->firstOrFail();
+            $codes = DB::table('outcomes')->where('programme_version_id', $version->id)->where('duty_area_id', $dutyAreaId)->orderBy('position')->pluck('code')->all();
+            $linked = DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')
+                ->where('activities.programme_version_id', $version->id)->whereIn('outcome_code', $codes)->get(['activities.kind', 'outcome_code']);
+            $tested = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->get()
+                ->contains(fn (AssessmentTask $t) => array_intersect($t->outcomeCodes(), $codes) !== []);
+
+            return [
+                'lessons' => array_values(array_filter($codes, fn ($c) => $linked->where('kind', Activity::LESSON)->where('outcome_code', $c)->isEmpty())),
+                'scenario' => $codes !== [] && $linked->where('kind', Activity::SCENARIO)->isEmpty(),
+                'questions' => $codes !== [] && ! $tested,
+            ];
+        }, platform: true);
+    }
+
     /** @return array{status: string, made: list<string>, failed: list<string>, at: string} */
     public function run(Programme $programme, string $dutyAreaId, ?string $scene, User $actor): array
     {
