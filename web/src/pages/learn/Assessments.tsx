@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Briefcase, CircleCheck, ClipboardCheck, Hourglass, MessageSquare, PenLine } from 'lucide-react';
-import type { AppealInfo, AssessmentComponent, LearnAssessmentItem } from '@simuwork/core';
+import type { AppealInfo, AssessmentComponent, LearnAssessmentItem, Readiness } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton } from '../../components/ui';
-import { api, ApiError } from '../../lib/api';
+import { API_BASE, api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 const COMPONENTS: AssessmentComponent[] = ['knowledge', 'practical', 'workplace'];
@@ -18,6 +18,7 @@ export default function Assessments() {
     <div className="sw-in mx-auto max-w-2xl space-y-4">
       <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>
       <div><h1 className="text-[24px] font-bold text-ink">{t('as.title')}</h1><p className="mt-1 text-[15px] text-muted">{t('as.lead')}</p></div>
+      <ResultsCard eid={eid} />
       {!q.data ? <Skeleton className="h-64 rounded-2xl" /> : q.data.data.length === 0 ? <Card className="p-6 text-center text-[14px] text-muted">{t('as.none')}</Card> : COMPONENTS.map((c) => {
         const items = q.data!.data.filter((x) => x.component === c);
         if (items.length === 0) return null;
@@ -101,5 +102,31 @@ function Appeal({ a, eid }: { a: AppealInfo; eid: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Learner: my way to the Statement of Results, component by component (Sprint 5.5). */
+function ResultsCard({ eid }: { eid: string }) {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['learn-readiness', eid], queryFn: () => api<{ data: Readiness }>(`/learn/enrolments/${eid}/readiness`) });
+  const r = q.data?.data;
+  if (!r || r.tasks.length === 0) return null;
+  return (
+    <Card className="p-4">
+      <p className="font-semibold text-ink">{t(r.sor ? 'as.sr.issued' : 'as.sr.title')}</p>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {COMPONENTS.map((c) => {
+          const x = r.components[c];
+          return (
+            <div key={c} className={cx('rounded-xl p-2 text-center', x.done ? 'bg-[#E6F4F0]' : 'bg-surface-2')}>
+              <p className="text-[12px] font-semibold text-muted">{t(`as.component.${c}`)}</p>
+              <p className={cx('text-[16px] font-bold', x.done ? 'text-[#0E7C66]' : 'text-ink')}>{x.done ? '✓' : `${x.competent}/${x.tasks}`}</p>
+            </div>
+          );
+        })}
+      </div>
+      {r.sor ? <a className="mt-3 block text-center text-[14px] font-semibold text-brand hover:underline" href={`${API_BASE}/enrolments/${eid}/statement-of-results`}>{t('as.sr.download', { number: r.sor.number })}</a>
+        : r.qcto_missing.length > 0 ? <p className="mt-3 text-[13px] text-[#8A5A00]">{t('as.sr.details')}</p> : null}
+    </Card>
   );
 }

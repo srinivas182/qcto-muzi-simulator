@@ -58,6 +58,7 @@ export const routes: RouteObject[] = [
           { path: 'assess', lazy: page(() => import('../pages/assess/Queue')) },
           { path: 'mentor', lazy: page(() => import('../pages/assess/MentorAccount')) },
           { path: 'moderate', lazy: page(() => import('../pages/assess/Moderate')) },
+          { path: 'qa/eisa', lazy: page(() => import('../pages/assess/Eisa')) },
           { path: 'moderate/:id', lazy: page(() => import('../pages/assess/ModerateItem')) },
           { path: 'assess/runs/:id', lazy: page(() => import('../pages/assess/Run')) },
           { path: 'assess/observe/:eid/:tid', lazy: page(() => import('../pages/assess/Observe')) },

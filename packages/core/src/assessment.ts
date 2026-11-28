@@ -113,3 +113,16 @@ export interface ModerationReport {
   appeals: { made: number; upheld: number; sent_back: number; open: number };
 }
 export interface AppealInfo { subject_type: 'decision' | 'sitting'; subject_id: string; status: 'open' | 'agreed' | 'sent_back' | null; note: string | null; can: boolean }
+
+// Sprint 5.5: EISA readiness and the Statement of Results
+export type ReadinessStatus = 'competent' | 'not_yet' | 'pending' | 'moderation' | 'in_progress';
+export interface Readiness {
+  enrolment_id: string; learner: string;
+  tasks: { id: string; code: string; title: string; component: AssessmentComponent; kind: AssessmentKind; required: boolean; status: ReadinessStatus; date: string | null; detail: { confirmed_days: number; min_days: number | null } | null }[];
+  components: Record<AssessmentComponent, { done: boolean; tasks: number; competent: number; date: string | null }>;
+  qcto_missing: string[]; open_moderation: number; blockers: string[]; sor_ready: boolean; sor: { number: string; issued_on: string } | null; eisa_ready: boolean;
+}
+export interface CohortReadiness {
+  cohort: { id: string; name: string; qualification_id: string | null }; learners: Readiness[];
+  summary: { total: number; sor_ready: number; sor_issued: number; eisa_ready: number };
+}
