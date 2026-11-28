@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Radio, RotateCcw, ShieldAlert, Wifi, WifiOff, X } from 'lucide-react';
-import { momentsOf, scoreRun, type LearnScenario, type SimMode, type SimScore, type SimState } from '@simuwork/core';
+import { momentsOf, scoreRun, type LearnScenario, type RoleplayTurn, type SimMode, type SimScore, type SimState } from '@simuwork/core';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
@@ -63,13 +63,16 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
 
   const coach = useCallback((step: string, kind: 'why' | 'help', variant: string | null) =>
     api<{ data: { answer: string } }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/coach`, { method: 'POST', body: { step, kind, variant, locale } }).then((r) => r.data.answer), [eid, sc.id, locale]);
+  // AI customer roleplay (Sprint 6.3b): only when the provider switched it on and the device is online.
+  const roleplay = useCallback((step: string, said: string, variant: string | null) =>
+    api<{ data: RoleplayTurn }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/roleplay`, { method: 'POST', body: { step, said, variant, locale } }).then((r) => r.data), [eid, sc.id, locale]);
   const back = <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>;
 
   if (run) {
     return (
       <div className="sw-in mx-auto max-w-3xl">
         <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
-        <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} customer={sc.content.job?.customer ?? null} onMove={onMove} onDone={onDone} onQuit={() => setRun(null)} />
+        <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} onMove={onMove} onDone={onDone} onQuit={() => setRun(null)} />
       </div>
     );
   }

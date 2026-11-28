@@ -67,11 +67,13 @@ final class AttemptSync
                 if ($activity->kind === Activity::SCENARIO) {
                     // Simulator results are worked out here from the learner's moves, never taken from the device.
                     $variant = isset($result['variant']) ? (string) $result['variant'] : null;
-                    $scored = ScenarioContent::score($activity->content ?? [], $result['events'] ?? [], (string) $item['mode'], $variant);
+                    // Typed AI roleplay replies are right only if their stored turn says so (Sprint 6.3b).
+                    $result['events'] = Roleplay::resolve($enrolment, $activity, $activity->content ?? [], $result['events'] ?? []);
+                    $scored = ScenarioContent::score($activity->content ?? [], $result['events'], (string) $item['mode'], $variant);
                     $completed = $finished !== null && $scored['completed'];
                     $score = $finished !== null ? $scored['score'] : null;
                     $class = isset($result['class_session']) && preg_match('/^[0-9a-f-]{36}$/', (string) $result['class_session']) === 1 ? (string) $result['class_session'] : null;
-                    $result = ['events' => array_slice(array_values(array_filter((array) ($result['events'] ?? []), 'is_array')), 0, 2000), 'variant' => $variant]
+                    $result = ['events' => array_slice($result['events'], 0, 2000), 'variant' => $variant]
                         + ($class !== null ? ['class_session' => $class] : [])
                         + ($finished !== null ? ['passed' => $scored['passed'], 'critical' => $scored['critical'], 'steps' => $scored['steps']] : []);
                 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { Box, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
-import { simReducer, startRun, touchable, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
+import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
@@ -36,10 +36,12 @@ function speak(text: string, locale: string) {
  * One run of a scenario. Every move goes through the shared reducer and is reported to `onMove`, so the
  * attempt is saved on the device as the learner goes; `onDone` fires once the last step is done.
  */
-export function SimRunner({ content, mode, customer, variant, coach, onMove, onDone, onQuit }: {
+export function SimRunner({ content, mode, customer, variant, coach, roleplay, onMove, onDone, onQuit }: {
   content: ScenarioContent; mode: SimMode; customer: string | null;
   /** The AI coach (practice only). Falls back to the author's hints and "why it matters" when it fails. */
   coach?: (stepId: string, kind: 'why' | 'help', variant: string | null) => Promise<string>;
+  /** AI customer roleplay (conversations, provider switch on, online). Rejects when the AI can't answer. */
+  roleplay?: (stepId: string, said: string, variant: string | null) => Promise<RoleplayTurn>;
   /** Force a cause (Scenario Studio preview); otherwise one is picked at random. */
   variant?: string | null;
   onMove: (s: SimState, seconds: number) => void; onDone: (s: SimState, seconds: number) => void; onQuit: () => void;
@@ -94,6 +96,22 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
   };
   const desk = SCENE_INFO[content.scene]?.kit === 'desk';
   const talk = SCENE_INFO[content.scene]?.kit === 'talk';
+  const [said, setSaid] = useState('');
+  const [aiState, setAiState] = useState<'idle' | 'busy' | 'down'>('idle');
+  const [showReplies, setShowReplies] = useState(false);
+  const canSay = talk && !!roleplay && aiState !== 'down';
+  const say = () => {
+    const text = said.trim();
+    if (!roleplay || !step || text.length < 2 || aiState === 'busy') return;
+    setAiState('busy');
+    roleplay(step.id, text, s.variant).then((r) => {
+      setAiState('idle');
+      setSaid('');
+      const a: SimAction = { type: 'said', turn: r.turn, ok: r.ok, text, reply: r.reply, message: [`“${r.reply}”`, r.feedback].filter(Boolean).join(' '), t: secondsSince(started.current) };
+      if (!r.ok) setEffect({ kind: 'customer', key: now() });
+      dispatch(a);
+    }, () => { setAiState('down'); setShowReplies(true); });
+  };
   const switchView = (v: '3d' | '2d') => {
     setView(v);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: keep it for this visit only */ }
@@ -139,7 +157,21 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
       {s.holding && <p className="flex items-center gap-2 rounded-xl bg-brand-soft px-3 py-2 text-[14px] text-ink"><Hand className="size-4 text-brand" />{t('sim.holding', { name: name(s.holding).toLowerCase() })}</p>}
 
       {talk && <Talk scene={content.scene} state={s} line={step.type === 'choose' ? step.line || null : null} />}
-      {step.type === 'choose' ? (
+      {canSay && step.type === 'choose' && (
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); say(); }}>
+          <label htmlFor="sw-say" className="text-[14px] font-semibold text-ink">{t('sim.talk.say')}</label>
+          <textarea id="sw-say" rows={2} maxLength={400} value={said} onChange={(e) => setSaid(e.target.value)} disabled={aiState === 'busy'}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); say(); } }}
+            className="w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-[15px] text-ink focus:border-brand focus:outline-none" />
+          <p className="text-[12px] text-muted">{t('sim.talk.sayNote')}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" loading={aiState === 'busy'} disabled={said.trim().length < 2}>{t('sim.talk.send')}</Button>
+            <Button type="button" size="sm" variant="ghost" aria-expanded={showReplies} onClick={() => setShowReplies((v) => !v)}>{t(showReplies ? 'sim.talk.hideReplies' : 'sim.talk.pickInstead')}</Button>
+          </div>
+        </form>
+      )}
+      {talk && roleplay && aiState === 'down' && <p role="status" className="rounded-xl bg-surface-2 px-3 py-2 text-[13px] text-ink">{t('sim.talk.aiDown')}</p>}
+      {step.type === 'choose' && canSay && !showReplies ? null : step.type === 'choose' ? (
         <div className="grid gap-2" role="group" aria-label={talk ? t('sim.talk.reply') : undefined}>
           {step.options.map((o, i) => (
             <button key={i} type="button" onClick={() => choose(i)} className="min-h-[52px] rounded-xl border-[1.5px] border-line bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand">{o}</button>

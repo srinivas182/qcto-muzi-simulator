@@ -10,6 +10,7 @@ use App\Models\ContentAsset;
 use App\Models\Enrolment;
 use App\Models\Tenant;
 use App\Tenancy\DomainService;
+use App\Tenancy\TenantContext;
 use Illuminate\Support\Collection;
 
 /**
@@ -62,6 +63,8 @@ final class LearnContent
             'content' => ScenarioContent::localise($a->content ?? [], $locale),
             'lessons' => $lessons->pluck('id', 'code')->all(),
             'results' => ['practice' => $best->get('practice'), 'job' => $best->get('job')],
+            // Sprint 6.3b: the learner may type their own words to an AI customer (conversations only, needs a connection).
+            'roleplay' => (ScenarioContent::sceneKits()[$a->content['scene'] ?? ''] ?? '') === 'talk' && app(Roleplay::class)->available(app(TenantContext::class)->tenant()),
         ];
     }
 

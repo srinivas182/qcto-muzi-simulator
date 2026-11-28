@@ -10,6 +10,7 @@ use App\Models\AssessmentDecision;
 use App\Models\AssessmentTask;
 use App\Models\Attempt;
 use App\Models\Enrolment;
+use App\Models\RoleplayTurn;
 use App\Models\TestSitting;
 use Illuminate\Support\Collection;
 
@@ -99,6 +100,9 @@ final class AssessorWorkspace
         $steps = ScenarioContent::stepsFor($content, isset($a->result['variant']) ? (string) $a->result['variant'] : null);
         $events = collect((array) ($a->result['events'] ?? []))->filter(fn ($ev) => is_array($ev))->groupBy(fn (array $ev) => (string) ($ev['step'] ?? ''));
         $per = (array) ($a->result['steps'] ?? []);
+        // AI roleplay (Sprint 6.3b): a typed reply shows the learner's own words and the AI customer's answer.
+        $turnIds = $events->flatten(1)->pluck('turn')->filter(fn ($id) => is_string($id) && preg_match('/^[0-9a-f-]{36}$/', $id) === 1)->values()->all();
+        $turns = $turnIds === [] ? [] : RoleplayTurn::query()->whereIn('id', $turnIds)->where('enrolment_id', $a->enrolment_id)->get()->keyBy('id')->all();
         $task = AssessmentTask::query()->where('programme_version_id', $e->programme_version_id)->where('activity_id', $a->activity_id)->where('kind', 'simulator')->where('status', 'published')->first();
         $decision = AssessmentDecision::query()->with('assessor')->where('attempt_id', $a->id)->first();
         $hash = Decisions::hashOf($a);
@@ -110,11 +114,15 @@ final class AssessorWorkspace
             'started_at' => $a->started_at->toIso8601String(), 'finished_at' => $a->finished_at?->toIso8601String(), 'duration_seconds' => $a->duration_seconds,
             'score' => $a->score, 'pass_mark' => (int) ($content['pass_mark'] ?? 70), 'passed' => (bool) ($a->result['passed'] ?? false), 'critical' => (bool) ($a->result['critical'] ?? false),
             'variant' => $a->result['variant'] ?? null,
-            'steps' => array_map(function (array $st) use ($events, $per): array {
-                $moves = $events->get($st['id'], collect())->map(fn (array $ev): array => [
-                    'action' => (string) ($ev['action'] ?? ''), 'value' => $this->describe($st, $ev), 't' => (int) ($ev['t'] ?? 0),
-                    'right' => in_array($ev['action'] ?? '', ['tap', 'choose', 'place'], true) ? ScenarioContent::isRight($st, (string) $ev['action'], (string) ($ev['value'] ?? '')) : null,
-                ])->values()->all();
+            'steps' => array_map(function (array $st) use ($events, $per, $turns): array {
+                $moves = $events->get($st['id'], collect())->map(function (array $ev) use ($st, $turns): array {
+                    $turn = is_string($ev['turn'] ?? null) ? ($turns[$ev['turn']] ?? null) : null;
+
+                    return [
+                        'action' => (string) ($ev['action'] ?? ''), 'value' => $turn !== null ? $turn->said : $this->describe($st, $ev), 't' => (int) ($ev['t'] ?? 0),
+                        'right' => in_array($ev['action'] ?? '', ['tap', 'choose', 'place', 'type'], true) ? ScenarioContent::isRight($st, (string) $ev['action'], (string) ($ev['value'] ?? '')) : null,
+                    ] + ($turn !== null ? ['typed' => true, 'customer_reply' => $turn->reply] : []);
+                })->values()->all();
 
                 return ['id' => $st['id'], 'prompt' => $st['prompt'], 'critical' => (bool) ($st['critical'] ?? false), 'outcome' => $st['outcome'] ?? null,
                     'lesson' => $st['lesson']['code'] ?? null, 'done' => (bool) ($per[$st['id']]['done'] ?? false),

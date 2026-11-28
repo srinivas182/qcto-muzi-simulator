@@ -1670,6 +1670,23 @@ const xh: Messages = {
   // Sprint 6.3: conversation kit (Scenario Studio)
   'ss.f.line': "Umthengi uthi",
   'ss.f.moment': "Ixesha",
+  // Sprint 6.3b: AI customer roleplay
+  'sim.talk.say': "Yithethe ngendlela yakho",
+  'sim.talk.sayNote': "Umthengi we-AI uyaphendula. Musa ukubhala iinkcukacha zakho. Oko ukubhalayo kugcinelwa umvavanyi wakho.",
+  'sim.talk.send': "Thumela",
+  'sim.talk.pickInstead': "Khetha impendulo endaweni yoko",
+  'sim.talk.hideReplies': "Fihla iimpendulo",
+  'sim.talk.aiDown': "Umthengi we-AI akafumaneki ngoku. Khetha impendulo engezantsi.",
+  'rv.typed': "kubhaliwe, kwagwetywa ngumthengi we-AI",
+  'rv.customerSaid': "Umthengi uthe",
+  'acad.rp.title': "Ukudlala indima nomthengi we-AI",
+  'acad.rp.lead': "Kwii-simulator zeencoko, abafundi banokubhala amazwi abo kwaye umthengi we-AI aphendule. Ugweba impendulo nganye ngamaxesha afanayo neempendulo ezibhaliweyo.",
+  'acad.rp.p1': "Iimpendulo ezibhaliweyo zihlala zikhona, kwaye zisetyenziswa ngaphandle kwe-intanethi okanye xa i-AI ingafumaneki.",
+  'acad.rp.p2': "Kuthunyelwa kwi-AI kuphela imeko nempendulo yomfundi: akukaze kuthunyelwe igama okanye ezinye iinkcukacha zomfundi.",
+  'acad.rp.p3': "Yonke impendulo ebhaliweyo nempendulo ye-AI zigcinwa njengobungqina babavavanyi nabamodareyitha.",
+  'acad.rp.onBy': "Kuvulwe ngu-{name} ngo-{date}.",
+  'acad.rp.noKey': "Akukafumaneki: i-SimuWork kufuneka iseke isitshixo se-AI.",
+  'acad.rp.saved': "Isicwangciso sokudlala indima nge-AI sigciniwe.",
 };
 
 export default xh;
