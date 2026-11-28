@@ -14,10 +14,11 @@ import type { MessageKey } from '@simuwork/core/locales/en';
 import { AssessmentTab } from './AssessmentTab';
 import { ContentTab } from './ContentTab';
 import { CoverageTab } from './CoverageTab';
+import { ProductionTab } from './ProductionTab';
 import { programmeKey, useStudioMutation } from './programmeApi';
 
 const EVIDENCE: EvidenceType[] = ['document', 'record', 'photo', 'observation', 'sign_off', 'feedback'];
-type Tab = 'outcomes' | 'content' | 'assessment' | 'coverage' | 'overview' | 'history';
+type Tab = 'outcomes' | 'content' | 'assessment' | 'production' | 'coverage' | 'overview' | 'history';
 
 export default function ProgrammeDetail() {
   const { code = '' } = useParams();
@@ -96,7 +97,7 @@ export default function ProgrammeDetail() {
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" className="inline-flex rounded-xl bg-surface-2 p-1">
-          {(['outcomes', 'content', 'assessment', 'coverage', 'overview', 'history'] as Tab[]).map((k) => (
+          {(['outcomes', 'content', 'assessment', 'production', 'coverage', 'overview', 'history'] as Tab[]).map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx('h-9 rounded-lg px-4 text-[13px] font-semibold transition', tab === k ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>
               {t(`prog.tab.${k}` as MessageKey)}
             </button>
@@ -119,6 +120,7 @@ export default function ProgrammeDetail() {
       {tab === 'outcomes' && <OutcomesTab content={shown} editable={editable} run={run} />}
       {tab === 'content' && <ContentTab code={code} published={!!publishedNumber} />}
       {tab === 'assessment' && <AssessmentTab code={code} published={!!publishedNumber} />}
+      {tab === 'production' && <ProductionTab code={code} />}
       {tab === 'coverage' && <CoverageTab code={code} content={current} editable={author} />}
       {tab === 'overview' && <OverviewTab content={shown} editable={editable} run={run} />}
       {tab === 'history' && <HistoryTab code={code} data={data.data} />}

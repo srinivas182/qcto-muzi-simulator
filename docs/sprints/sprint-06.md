@@ -267,3 +267,38 @@ for all 12 remaining programmes, ready for expert review.
 | The AI can be wrong | Assessors see the exact words; Muzi's SMEs should spot-check typed turns in moderation. Proposed: a "disagree with AI" flag in the replay that re-marks the move | Proposed for later |
 | Voice calls (speak instead of type) | Speech-to-text into the same box, and TTS customer voices, once the TTS/STT provider is chosen | Proposed for later (open item) |
 | AI cost visibility for the provider | A monthly count of AI turns per Academy on the HQ billing page | Proposed for later |
+
+## 6.4a notes: production board (done)
+
+6.4 ships as two PRs: **6.4a**, the production board and quality gates (below), and **6.4b**, batch AI drafting per duty area and the SME review queue with comments.
+
+**Built**
+- **A Production tab on every HQ programme page**, worked out from the content itself, so it can never drift from what learners actually get.
+  - **Tiles** show how many outcomes have a lesson, a simulator, questions, and how many are fully ready.
+  - **One table per duty area** has a row for each QCTO outcome, with four columns:
+    - **lesson** and **simulator**: *ready* (published and passing every gate), *published*, *SME reviewed*, *draft*, or **missing in red**;
+    - **questions**: live and draft counts;
+    - **languages**: all four, some, or English only.
+  - A scenario counts for an outcome when it is linked to it or when any of its steps is tagged with it.
+- **Quality gates per lesson and scenario**, each item linking to its studio:
+  - every simulator step has a "why it matters";
+  - **reading level**: sentences average 20 words or fewer, and few very long words. This is a warning for the SME, because the job's own terms are fine;
+  - linked to at least one outcome;
+  - **SME sign-off** in English. AI drafts are flagged until an SME reviews them (decision 1);
+  - **isiZulu, isiXhosa and Afrikaans reviewed**;
+  - not empty.
+- The endpoint is `GET /platform/programmes/{code}/production`, for HQ content staff. Provider tokens are rejected.
+
+**Budgets**: first load 154.6 KB of 170. The board's strings are in the HQ language part.
+
+**Tests**: API 300, web 143, mobile 49.
+
+### Gaps we fill and best recommendations (6.4a)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| Content tools (Articulate, Uptale) show what you built, not what the qualification still needs | The board starts from the QCTO outcomes and shows every gap in red | In this sprint |
+| Quality checks are manual checklists | Gates are computed: "why it matters", reading level, outcome link, SME sign-off, four languages | In this sprint |
+| AI drafts can slip through unreviewed | AI drafts are flagged until an SME signs off; publishing already needs a reviewer | In this sprint |
+| One-by-one drafting is slow for 13 programmes | Batch AI drafting per duty area from the board | **6.4b (next PR)** |
+| SMEs work by email and Word comments | A review queue with comments and sign-off per item | **6.4b (next PR)** |
+| Gates are warnings, not blocks | Proposed: block *publish* when a gate fails, with an HQ override that is recorded | Proposed for later (after SMEs try the warnings) |

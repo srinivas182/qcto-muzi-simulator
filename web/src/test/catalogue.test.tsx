@@ -102,6 +102,35 @@ describe('HQ coverage and providers', () => {
   const hq = (permissions: string[]) => session({ area: 'platform', tenant: null, permissions, navigation: nav('hq', 'hq.programmes', 'hq.providers') });
   const coverage: ProgrammeCoverage = { version: 1, summary: { outcomes: 2, ready: 1, planned: 0, readiness: 50 }, outcomes: { 'TS-1.1': { simulator: { status: 'linked', title: 'Help desk triage' } } } };
 
+  it('the production board shows each outcome by duty area, gaps in red, and the gates per item', async () => {
+    const board = {
+      version: 1, summary: { outcomes: 2, with_lesson: 1, with_simulator: 0, with_questions: 1, ready: 0, items: 1, items_ready: 0 },
+      duty_areas: [{ id: 'd1', number: 1, title: 'Support requests', outcomes: ['TS-1.1', 'TS-1.2'] }],
+      outcomes: [
+        { code: 'TS-1.1', statement: 'Log a request', duty_area: 'd1', lesson: 'published', simulator: null, questions: { published: 3, draft: 1 }, translations: 'some', items: ['a1'] },
+        { code: 'TS-1.2', statement: 'Prioritise it', duty_area: 'd1', lesson: null, simulator: null, questions: { published: 0, draft: 0 }, translations: null, items: [] },
+      ],
+      items: [{ id: 'a1', kind: 'lesson', code: 'TS-L01', title: 'Logging a request', status: 'published', reviewed_by: 'Zanele', ai: false, ready: false,
+        gates: [{ gate: 'why', steps: ['a', 'b'] }, { gate: 'languages', missing: ['xh', 'af'] }, { gate: 'reading', words_per_sentence: 26 }] }],
+    };
+    mockApi({
+      '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },
+      '/platform/programmes/technical-support/production': { data: board },
+    }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Production' }));
+    expect(await screen.findByText('Duty area 1 · Support requests')).toBeInTheDocument();
+    const row = screen.getByText('Prioritise it').closest('tr')!;
+    expect(within(row).getAllByText('Missing')).toHaveLength(2); // no lesson, no simulator
+    expect(within(row).getByText('0 live · 0 draft')).toBeInTheDocument();
+    expect(within(screen.getByText('Log a request').closest('tr')!).getByText('Published')).toBeInTheDocument();
+    expect(screen.getByText('Quality gates: 0 of 1 items pass')).toBeInTheDocument();
+    expect(screen.getByText('2 step(s) without "why it matters"')).toBeInTheDocument();
+    expect(screen.getByText('Not reviewed: XH, AF')).toBeInTheDocument();
+    expect(screen.getByText('Hard to read (26 words a sentence)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /TS-L01/ })).toHaveAttribute('href', '/hq/programmes/technical-support/lessons/a1');
+  });
+
   it('shows readiness and lets an author set coverage per outcome', async () => {
     const calls = mockApi({
       '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },
