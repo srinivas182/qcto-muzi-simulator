@@ -3,8 +3,7 @@ import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GitBranch, Languages, Plus, RotateCcw, Save, Sparkles, Trash2, Upload } from 'lucide-react';
 import {
-  localiseScenario, type ContentLocale, type ScenarioContent, type ScenarioI18n, type ScenarioStep, type SimEffect, type SimMode, type StudioScenarioDetail,
-} from '@simuwork/core';
+  localiseScenario, type ContentLocale, type ScenarioContent, type ScenarioI18n, type ScenarioStep, type SimEffect, type SimMode, type StudioScenarioDetail, objectLabel, SCENE_INFO } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { SimRunner } from '../../components/sim/SimRunner';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
@@ -34,7 +33,7 @@ export default function ScenarioStudio() {
 }
 
 function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
-  const { t, tx } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const { data: session } = useSession();
@@ -47,7 +46,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
   const reviewer = can(session, 'content.review');
   const publisher = can(session, 'content.publish');
   const objects = a.scenes[sc.scene] ?? [];
-  const obj = (id: string) => tx(`sim.obj.${id}`, id);
+  const obj = (id: string) => objectLabel(sc.scene, id, 'en');
 
   const call = useMutation({
     mutationFn: ({ path, body, method = 'POST' }: { path: string; body?: unknown; method?: 'POST' | 'PATCH'; msg?: string }) => api<{ data: StudioScenarioDetail }>(`/platform/activities/${a.id}${path}`, { method, body }),
@@ -112,7 +111,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
           {locale === 'en' ? (
             <>
               <Card className="grid gap-3 p-4 sm:grid-cols-3">
-                <Labelled label={t('ss.scene')}><select className={inputClass} value={sc.scene} disabled={!author} onChange={(e) => setSc({ ...sc, scene: e.target.value })}>{Object.keys(a.scenes).map((s) => <option key={s} value={s}>{tx(`ss.scene.${s}`, s)}</option>)}</select></Labelled>
+                <Labelled label={t('ss.scene')}><select className={inputClass} value={sc.scene} disabled={!author} onChange={(e) => setSc({ ...sc, scene: e.target.value })}>{Object.keys(a.scenes).map((s) => <option key={s} value={s}>{SCENE_INFO[s]?.title ?? s}</option>)}</select></Labelled>
                 <Labelled label={t('ss.passMark')}><input type="number" min={0} max={100} className={inputClass} value={sc.pass_mark} disabled={!author} onChange={(e) => setSc({ ...sc, pass_mark: Number(e.target.value) })} /></Labelled>
                 <Labelled label={t('ss.jobMinutes')}><input type="number" min={1} max={60} className={inputClass} value={sc.job?.minutes ?? 15} disabled={!author} onChange={(e) => setSc({ ...sc, job: { customer: sc.job?.customer ?? '', minutes: Number(e.target.value) } })} /></Labelled>
                 <div className="sm:col-span-3"><Labelled label={t('ss.customer')}><input className={inputClass} value={sc.job?.customer ?? ''} placeholder={t('ss.customerPh')} disabled={!author} onChange={(e) => setSc({ ...sc, job: { minutes: sc.job?.minutes ?? 15, customer: e.target.value } })} /></Labelled></div>

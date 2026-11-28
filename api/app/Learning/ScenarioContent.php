@@ -29,10 +29,25 @@ use Illuminate\Support\Str;
  */
 final class ScenarioContent
 {
-    /** Ready-made scenes and the objects in them. New scenes are added here and in the web scene library. */
-    public const SCENES = [
-        'pc-bench' => ['pc-power', 'wall-switch', 'strap', 'case-panel', 'ram-old', 'ram-new', 'slot-a1', 'monitor', 'screwdriver', 'psu-cable'],
-    ];
+    /** @var array<string, list<string>>|null */
+    private static ?array $scenes = null;
+
+    /**
+     * Ready-made scenes and the objects in them (Sprint 6.1: from the shared scene catalogue in
+     * packages/core/src/scenes, copied to resources/scenes.json and kept in step by a test).
+     *
+     * @return array<string, list<string>>
+     */
+    public static function scenes(): array
+    {
+        if (self::$scenes === null) {
+            /** @var array<string, array<string, string>> $data */
+            $data = json_decode((string) file_get_contents(resource_path('scenes.json')), true, flags: JSON_THROW_ON_ERROR);
+            self::$scenes = array_map(fn (array $objects) => array_keys($objects), $data);
+        }
+
+        return self::$scenes;
+    }
 
     public const TYPES = ['tap', 'choose', 'place'];
 
@@ -55,10 +70,10 @@ final class ScenarioContent
         $c = is_array($content) ? $content : [];
         $problems = [];
         $scene = (string) ($c['scene'] ?? '');
-        if (! isset(self::SCENES[$scene])) {
+        if (! isset(self::scenes()[$scene])) {
             return [['scene' => '', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []], ['Choose a scene.']];
         }
-        $objects = self::SCENES[$scene];
+        $objects = self::scenes()[$scene];
         $s = fn (array $a, string $k, int $max) => mb_substr(trim((string) ($a[$k] ?? '')), 0, $max);
         $variants = [];
         foreach (array_slice(is_array($c['variants'] ?? null) ? array_values($c['variants']) : [], 0, self::MAX_VARIANTS) as $i => $v) {

@@ -1057,15 +1057,6 @@ const xh: Messages = {
   // Sprint 4.3: mobile lesson view
   'lv.showPicture': "Bonisa umfanekiso (kusebenzisa idatha)",
   // Sprint 4.4: simulator runtime (learner)
-  'sim.obj.pc-power': "Iqhosha lokuvula i-PC",
-  'sim.obj.wall-switch': "Iswitshi yesokethi eludongeni",
-  'sim.obj.strap': "Ibhanti lesihlahla elithintela umbane ongashukumiyo",
-  'sim.obj.case-panel': "Icala lekhesi",
-  'sim.obj.ram-old': "I-RAM enempazamo",
-  'sim.obj.ram-new': "I-RAM entsha",
-  'sim.obj.slot-a1': "Indawo yememori A1",
-  'sim.obj.monitor': "Isikrini",
-  'sim.obj.screwdriver': "Isikrufu",
   'sim.state.on': "Ivuliwe",
   'sim.state.off': "Icinyiwe",
   'sim.state.open': "Ivuliwe",
@@ -1118,14 +1109,12 @@ const xh: Messages = {
   'sim.at': "ngo-{time}",
   'sim.notFound': "Le simulator ayifumaneki.",
   // Sprint 4.5: branching scene objects (learner)
-  'sim.obj.psu-cable': "Intambo yombane ngasemva",
   'sim.state.loose': "Ikhululekile",
   'sim.state.dead': "Akwenzeki nto",
   // Sprint 4.5: Scenario Studio (HQ)
   'ss.causesN': "oonobangela abangu-{n}",
   'ss.markReviewed': "Ingcali yesifundo iyihlolile le simulator",
   'ss.scene': "Indawo",
-  'ss.scene.pc-bench': "Itafile yokulungisa i-PC",
   'ss.passMark': "Amanqaku okuphumelela (%)",
   'ss.jobMinutes': "Ixesha lomsebenzi wokwenene (imizuzu)",
   'ss.customer': "Inkcazelo yomthengi (umsebenzi wokwenene)",
@@ -1638,6 +1627,10 @@ const xh: Messages = {
   // Sprint 5.6: evidence storage
   'sr.storage.title': "Ugcino lweefoto",
   'sr.storage.used': "Kusetyenziswe i-{used} MB kwi-{quota} MB ({pct}%). Iifoto zencwadi yasemsebenzini zigcinwa iminyaka emi-5 emva kokuba umfundi egqibile; iifoto zekhamera iintsuku ezingama-90.",
+  // Sprint 6.1: 3D look switch
+  'sim.look': "Inkangeleko ye-3D",
+  'sim.lookSimple': "Elula",
+  'sim.lookDetailed': "Eneenkcukacha ({kb} KB)",
 };
 
 export default xh;

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState } from '@simuwork/core';
+import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, objectLabel } from '@simuwork/core';
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
@@ -116,12 +116,12 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   const [view, setView] = useState<'3d' | '2d'>(has3d ? '3d' : '2d');
   const web = useRef<WebView<object>>(null);
   const post = (msg: object) => web.current?.postMessage?.(JSON.stringify(msg));
-  useEffect(() => { post({ type: 'state', scene: s.scene, holding: s.holding }); }, [s.scene, s.holding]);
+  useEffect(() => { post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding }); }, [content.scene, s.scene, s.holding]);
   useEffect(() => { if (s.feedback?.kind === 'wrong') post({ type: 'flash', kind: s.feedback.effect }); }, [s.feedback]);
   const onWeb = (e: WebViewMessageEvent) => {
     try {
       const m = JSON.parse(e.nativeEvent.data) as { type: string; id?: string };
-      if (m.type === 'ready') post({ type: 'state', scene: s.scene, holding: s.holding });
+      if (m.type === 'ready') post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding });
       if (m.type === 'tap' && m.id) dispatch({ type: 'tap', object: m.id, t: secondsSince(started.current) });
     } catch { /* not ours */ }
   };
@@ -153,7 +153,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   };
   if (!step) return <Screen center>{null}</Screen>;
   const coachAnswer = answer && answer.step === step.id ? answer : null;
-  const name = (id: string) => tx(`sim.obj.${id}`, id);
+  const name = (id: string) => objectLabel(content.scene, id, locale);
   const at = () => secondsSince(started.current);
 
   return (

@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { Box, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
-import { simReducer, startRun, touchable, type ScenarioContent, type SimAction, type SimMode, type SimState } from '@simuwork/core';
+import { simReducer, startRun, touchable, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
 import { Button, cx } from '../ui';
+import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
 import { canWebGL } from '../../lib/webgl';
 
@@ -12,6 +13,9 @@ const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000)
 const clock = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, '0')}`;
 
 const VIEW_KEY = 'sw.sim.view';
+const LOOK_KEY = 'sw.sim.look';
+/** Detailed 3D is a download, so it is never the default with data saver on (Sprint 6.1). */
+const savedLook = (): boolean => { try { return localStorage.getItem(LOOK_KEY) === 'detailed' && !dataSaver.get(); } catch { return false; } };
 const savedView = (): '3d' | '2d' => {
   try { return localStorage.getItem(VIEW_KEY) === '2d' ? '2d' : '3d'; } catch { return '3d'; }
 };
@@ -42,6 +46,9 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
   const started = useRef(now());
   const [s, dispatch] = useReducer((st: SimState, a: SimAction) => simReducer(st, a), content, (c) => (variant === undefined ? startRun(c, mode) : startRun(c, mode, variant)));
   const [view, setView] = useState<'3d' | '2d'>(() => (canWebGL() ? savedView() : '2d'));
+  const detailKb = SCENE_INFO[content.scene]?.detail_kb ?? 0;
+  const [detailed, setDetailed] = useState(() => detailKb > 0 && savedLook());
+  const pickLook = (d: boolean) => { setDetailed(d); try { localStorage.setItem(LOOK_KEY, d ? 'detailed' : 'simple'); } catch { /* ignore */ } };
   const [left, setLeft] = useState(() => (content.job?.minutes ?? 0) * 60);
   const [effect, setEffect] = useState<{ kind: NonNullable<SimState['feedback']>['effect']; key: number } | null>(null);
   const step = s.steps[s.step];
@@ -81,7 +88,7 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
     setView(v);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: keep it for this visit only */ }
   };
-  const name = (id: string) => tx(`sim.obj.${id}`, id);
+  const name = (id: string) => objectLabel(content.scene, id, locale);
   const state = (id: string) => tx(`sim.state.${s.scene[id] ?? 'idle'}`, s.scene[id] ?? '');
   const hintsShown = step ? step.hints.slice(0, s.hints[step.id] ?? 0) : [];
   if (!step) return null;
@@ -132,7 +139,7 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
           {view === '3d' && (
             <div className="relative h-[46vh] min-h-[280px] overflow-hidden rounded-2xl border border-line">
               <Suspense fallback={<div className="grid h-full place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
-                <Scene3D scene={s.scene} holding={s.holding} effect={effect} onTap={act} label={step.prompt} />
+                <Scene3D sceneId={content.scene} scene={s.scene} holding={s.holding} effect={effect} onTap={act} label={step.prompt} detailed={detailed} />
               </Suspense>
             </div>
           )}
@@ -153,6 +160,12 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
         <span>{t('sim.how')}</span>
         {canWebGL() ? (
           <span className="flex gap-1">
+            {view === '3d' && detailKb > 0 && (
+              <span role="group" aria-label={t('sim.look')} className="mr-2 flex gap-1">
+                <button type="button" aria-pressed={!detailed} onClick={() => pickLook(false)} className={cx('h-8 rounded-lg px-2', !detailed && 'bg-surface-2 text-ink')}>{t('sim.lookSimple')}</button>
+                <button type="button" aria-pressed={detailed} onClick={() => pickLook(true)} className={cx('h-8 rounded-lg px-2', detailed && 'bg-surface-2 text-ink')}>{t('sim.lookDetailed', { kb: detailKb })}</button>
+              </span>
+            )}
             <button type="button" aria-pressed={view === '3d'} onClick={() => switchView('3d')} className={cx('flex h-8 items-center gap-1 rounded-lg px-2', view === '3d' && 'bg-surface-2 text-ink')}><Box className="size-3.5" />{t('sim.view3d')}</button>
             <button type="button" aria-pressed={view === '2d'} onClick={() => switchView('2d')} className={cx('flex h-8 items-center gap-1 rounded-lg px-2', view === '2d' && 'bg-surface-2 text-ink')}><Rows3 className="size-3.5" />{t('sim.view2d')}</button>
           </span>
