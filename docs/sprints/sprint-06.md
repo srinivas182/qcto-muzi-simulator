@@ -130,3 +130,48 @@ for all 12 remaining programmes, ready for expert review.
 | No models yet for *Detailed* | Source CC0 or commissioned low-poly models per prop, compressed, at most 300 KB per scene | Proposed for later (needs a 3D artist or a model pack) |
 | *Detailed* in the app offline | Ship models in the offline pack and load them in the app's 3D view | Proposed for later |
 | HQ can't move props by hand | A drag-to-place scene editor in the studio, writing the same data | Proposed for later |
+
+## 6.2 notes: desktop kit (done)
+
+**Built**
+- **A new step type, "type".** The learner types into a field, a spreadsheet cell or a command line.
+  - The author gives up to 10 accepted answers.
+  - Matching ignores case, extra spaces and spaces at either end. Formulas (starting with "=") also ignore spaces inside them, so `=SUM(B2:B4)` and `= sum( b2 : b4 )` both count. Commands keep their spaces, so `ipconfig /renew` is not the same as `ipconfig/renew`.
+  - The device and the server check answers the same way, and tests cover both.
+  - Typing steps are only allowed in desktop scenes. The studio shows the type button only for those scenes, and the server rejects them anywhere else with a clear message.
+- **A desktop kit** (`web/src/sim/desk/`), the screen-based counterpart of the 3D bench.
+  - A scene is a set of apps, and each app is a stack of six generic blocks: list, detail, buttons, field, grid (a small spreadsheet) and console (a command line).
+  - Look rules change blocks with the scenario state, the same way as on the bench.
+  - The grid works out formulas for display with a small, safe evaluator: SUM, AVERAGE, MIN, MAX, COUNT and arithmetic. It never runs code.
+- **Four desktop scenes:**
+  - **office desk**: email, a spreadsheet and a document, for End User Computing;
+  - **helpdesk desk**: a ticket queue, a command prompt and a user directory;
+  - **SOC desk**: an alert queue, a log viewer and a firewall console, for Cybersecurity Defender;
+  - **contact-centre agent desk**: a call queue, a customer record, a script and wrap-up codes, for the BPO contact centre.
+- **The web runner** shows the desk instead of the 3D view for desktop scenes, with app tabs and a short hint, and hides the 3D/2D toggle there. The desk is its own lazy chunk.
+- **In the app:**
+  - offline packs also download a desk view, `sim-desk.html` (78.6 KB);
+  - the simulator screen uses the desk view for desktop scenes;
+  - without the desk view (older packs), the step list stays and gets a typing box with an Enter button;
+  - the desk's labels come from the app, in the learner's language.
+- **The server** reads which scenes are desktop scenes from `api/resources/scene-kits.json`, which a test generates and checks against the catalogue.
+
+**Budgets**
+- First load: 153.4 KB of 170. To keep it there, the main stylesheet was split so the desk view can reuse the theme without the fonts.
+- The app's desk view: **78.6 KB of 100**.
+- three.js: 137.9 KB of 150.
+- The app's 3D view: 134.0 KB of 160.
+
+**Tests**: API 296, web 139, mobile 47. They include:
+- a full office-desk run on the web, scored at 92;
+- a helpdesk run on the phone's fallback, with a wrong command and then the right one.
+
+### Gaps we fill and best recommendations (6.2)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| Screen-skills simulators (EUC, helpdesk, SOC, contact centre) are usually click-only recordings: the learner can't type, and any wording that differs is marked wrong | Typed answers with several accepted forms and forgiving matching, checked the same way on device and server | In this sprint |
+| A separate product per programme for desktop and bench work | One runner, one scoring engine and one studio for both kits | In this sprint |
+| Desktop sims often need a fast connection | The desk is a small offline view in the app (79 KB) with a step-list fallback | In this sprint |
+| Formula answers marked wrong for equivalent forms (`=B2+B3+B4` vs `=SUM(B2:B4)`) | Authors list both today. Proposed: accept any formula that gives the same result on the sheet | Proposed for later |
+| A spreadsheet with no formatting, charts or real file save | Add a "format" block (bold, currency, fill) and an export step if Muzi's SMEs need it for EUC | Proposed for later |
+| Learners can't see what a real command would have shown | A per-step "what you'd see" console line written by the author, already supported by look rules; add an example to each batch-1 scenario | Proposed for 6.5 |

@@ -1631,6 +1631,19 @@ const xh: Messages = {
   'sim.look': "Inkangeleko ye-3D",
   'sim.lookSimple': "Elula",
   'sim.lookDetailed': "Eneenkcukacha ({kb} KB)",
+  // Sprint 6.2: desktop kit
+  'sim.desk.apps': "Ii-app",
+  'sim.desk.enter': "Faka",
+  'sim.desk.sent': "Kuthunyelwe",
+  'sim.desk.command': "Umyalelo",
+  'sim.desk.cellHelp': "Cofa iseli ukuze uchwetheze ixabiso okanye ifomula, emva koko ucofe u-Enter.",
+  'sim.desk.how': "Tshintsha phakathi kwee-app phezulu. Cofa imiqolo namaqhosha; chwetheza kwiindawo, kwiiseli nakwitheminali.",
+  // Sprint 6.2: studio typing steps (HQ)
+  'ss.type.type': "Chwetheza impendulo",
+  'ss.f.typeInto': "Apho bachwetheza khona",
+  'ss.f.answers': "Iimpendulo ezamkelekileyo",
+  'ss.answersLead': "(oonobumba abakhulu nezithuba ezongezelelweyo azibalulekanga; bhala zonke iindlela ezichanekileyo)",
+  'ss.addAnswer': "Yongeza impendulo",
 };
 
 export default xh;

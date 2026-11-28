@@ -7,6 +7,7 @@ import { useI18n } from '../../lib/i18n';
 import { canWebGL } from '../../lib/webgl';
 
 const Scene3D = lazy(() => import('./Scene3D'));
+const Desk = lazy(() => import('../../sim/desk/Desk'));
 
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
@@ -84,6 +85,13 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
     dispatch({ type: 'tap', object, t: secondsSince(started.current) });
   };
   const choose = (index: number) => dispatch({ type: 'choose', index, t: secondsSince(started.current) });
+  const typeIn = (object: string, text: string) => {
+    const a: SimAction = { type: 'type', object, text, t: secondsSince(started.current) };
+    const next = simReducer(s, a);
+    if (next.feedback?.kind === 'wrong') setEffect({ kind: next.feedback.effect, key: now() });
+    dispatch(a);
+  };
+  const desk = SCENE_INFO[content.scene]?.kit === 'desk';
   const switchView = (v: '3d' | '2d') => {
     setView(v);
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: keep it for this visit only */ }
@@ -134,6 +142,10 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
             <button key={i} type="button" onClick={() => choose(i)} className="min-h-[52px] rounded-xl border-[1.5px] border-line bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand">{o}</button>
           ))}
         </div>
+      ) : desk ? (
+        <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
+          <Desk sceneId={content.scene} state={s.scene} holding={s.holding} onTap={act} onType={typeIn} text={{ apps: t('sim.desk.apps'), enter: t('sim.desk.enter'), sent: t('sim.desk.sent'), command: t('sim.desk.command'), cellHelp: t('sim.desk.cellHelp') }} />
+        </Suspense>
       ) : (
         <>
           {view === '3d' && (
@@ -157,8 +169,8 @@ export function SimRunner({ content, mode, customer, variant, coach, onMove, onD
       )}
 
       <div className="flex items-center justify-between text-[12px] text-muted">
-        <span>{t('sim.how')}</span>
-        {canWebGL() ? (
+        <span>{t(desk ? 'sim.desk.how' : 'sim.how')}</span>
+        {desk ? null : canWebGL() ? (
           <span className="flex gap-1">
             {view === '3d' && detailKb > 0 && (
               <span role="group" aria-label={t('sim.look')} className="mr-2 flex gap-1">

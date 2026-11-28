@@ -1,0 +1,11 @@
+{
+  "pc-bench": "bench",
+  "laptop-bench": "bench",
+  "phone-bench": "bench",
+  "robot-cell": "bench",
+  "drone-bench": "bench",
+  "office-desk": "desk",
+  "helpdesk-desk": "desk",
+  "soc-desk": "desk",
+  "agent-desk": "desk"
+}

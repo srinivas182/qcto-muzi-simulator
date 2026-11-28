@@ -32,6 +32,17 @@ final class ScenarioContent
     /** @var array<string, list<string>>|null */
     private static ?array $scenes = null;
 
+    /** @var array<string, string> */
+    private static array $kits = [];
+
+    /** @return array<string, string> scene id → kit (bench · desk) */
+    public static function sceneKits(): array
+    {
+        self::scenes();
+
+        return self::$kits;
+    }
+
     /**
      * Ready-made scenes and the objects in them (Sprint 6.1: from the shared scene catalogue in
      * packages/core/src/scenes, copied to resources/scenes.json and kept in step by a test).
@@ -44,12 +55,16 @@ final class ScenarioContent
             /** @var array<string, array<string, string>> $data */
             $data = json_decode((string) file_get_contents(resource_path('scenes.json')), true, flags: JSON_THROW_ON_ERROR);
             self::$scenes = array_map(fn (array $objects) => array_keys($objects), $data);
+            $kits = json_decode((string) @file_get_contents(resource_path('scene-kits.json')), true);
+            self::$kits = is_array($kits) ? $kits : [];
         }
 
         return self::$scenes;
     }
 
-    public const TYPES = ['tap', 'choose', 'place'];
+    public const TYPES = ['tap', 'choose', 'place', 'type'];
+
+    public const MAX_ANSWERS = 10;
 
     public const EFFECTS = ['none', 'spark', 'static', 'beep', 'customer'];
 
@@ -119,7 +134,13 @@ final class ScenarioContent
                 (count($step['options']) < 2 || $step['answer'] < 0 || $step['answer'] >= count($step['options'])) && $problems[] = "Step {$n}: give at least two choices and mark the right one.";
             } else {
                 $step['target'] = (string) ($st['target'] ?? '');
-                in_array($step['target'], $objects, true) || $problems[] = "Step {$n}: choose the object to ".($st['type'] === 'tap' ? 'touch' : 'move').'.';
+                in_array($step['target'], $objects, true) || $problems[] = "Step {$n}: choose the object to ".($st['type'] === 'tap' ? 'touch' : ($st['type'] === 'type' ? 'type into' : 'move')).'.';
+                if ($st['type'] === 'type') {
+                    // Accepted answers, compared without case or extra spaces (never translated: what you type is the same in any language).
+                    $step['answers'] = array_values(array_unique(array_filter(array_map(fn ($a) => mb_substr(trim((string) $a), 0, 120), array_slice((array) ($st['answers'] ?? []), 0, self::MAX_ANSWERS)), fn ($a) => $a !== '')));
+                    $step['answers'] === [] && $problems[] = "Step {$n}: give at least one accepted answer.";
+                    (self::sceneKits()[$scene] ?? 'bench') === 'desk' || $problems[] = "Step {$n}: typing steps are for desktop scenes.";
+                }
                 if ($st['type'] === 'place') {
                     $step['slot'] = (string) ($st['slot'] ?? '');
                     in_array($step['slot'], $objects, true) && $step['slot'] !== $step['target'] || $problems[] = "Step {$n}: choose where it goes.";
@@ -248,6 +269,15 @@ final class ScenarioContent
         return ['completed' => $completed, 'score' => $score, 'passed' => $passed, 'critical' => $critical, 'steps' => $per];
     }
 
+    /** Trim, lowercase and collapse spaces; formulas (starting with "=") also drop all spaces. */
+    public static function normaliseTyped(string $text): string
+    {
+        // Same as normaliseTyped() in packages/core/src/scenario.ts.
+        $t = (string) preg_replace('/\s+/u', ' ', mb_strtolower(trim($text)));
+
+        return mb_substr(str_starts_with($t, '=') ? str_replace(' ', '', $t) : $t, 0, 200);
+    }
+
     /** @param array<string, mixed> $step */
     public static function isRight(array $step, string $action, string $value): bool
     {
@@ -255,6 +285,8 @@ final class ScenarioContent
             'tap' => $action === 'tap' && $value === $step['target'],
             'choose' => $action === 'choose' && $value === (string) $step['answer'],
             'place' => $action === 'place' && $value === $step['target'].'>'.$step['slot'],
+            'type' => $action === 'type' && str_starts_with($value, $step['target'].'=')
+                && in_array(self::normaliseTyped(substr($value, strlen($step['target']) + 1)), array_map(self::normaliseTyped(...), (array) ($step['answers'] ?? [])), true),
             default => false,
         };
     }

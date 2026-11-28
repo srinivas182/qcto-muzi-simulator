@@ -1631,6 +1631,19 @@ const zu: Messages = {
   'sim.look': "Ukubukeka kwe-3D",
   'sim.lookSimple': "Okulula",
   'sim.lookDetailed': "Okuningiliziwe ({kb} KB)",
+  // Sprint 6.2: desktop kit
+  'sim.desk.apps': "Ama-app",
+  'sim.desk.enter': "Faka",
+  'sim.desk.sent': "Kuthunyelwe",
+  'sim.desk.command': "Umyalo",
+  'sim.desk.cellHelp': "Thepha iseli ukuze uthayiphe inani noma ifomula, bese ucindezela u-Enter.",
+  'sim.desk.how': "Shintsha phakathi kwama-app phezulu. Thepha imigqa nezinkinobho; thayipha emikhakheni, emaselini nakuthemineli.",
+  // Sprint 6.2: studio typing steps (HQ)
+  'ss.type.type': "Thayipha impendulo",
+  'ss.f.typeInto': "Lapho bethayipha khona",
+  'ss.f.answers': "Izimpendulo ezamukelekayo",
+  'ss.answersLead': "(osonhlamvukazi nezikhala ezengeziwe akubalulekile; bhala zonke izindlela ezifanele)",
+  'ss.addAnswer': "Engeza impendulo",
 };
 
 export default zu;

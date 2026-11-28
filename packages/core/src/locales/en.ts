@@ -1629,6 +1629,19 @@ const en = {
   'sim.look': "3D look",
   'sim.lookSimple': "Simple",
   'sim.lookDetailed': "Detailed ({kb} KB)",
+  // Sprint 6.2: desktop kit
+  'sim.desk.apps': "Apps",
+  'sim.desk.enter': "Enter",
+  'sim.desk.sent': "Sent",
+  'sim.desk.command': "Command",
+  'sim.desk.cellHelp': "Tap a cell to type a value or a formula, then press Enter.",
+  'sim.desk.how': "Switch between the apps at the top. Tap rows and buttons; type into fields, cells and the terminal.",
+  // Sprint 6.2: studio typing steps (HQ)
+  'ss.type.type': "Type an answer",
+  'ss.f.typeInto': "Where they type",
+  'ss.f.answers': "Accepted answers",
+  'ss.answersLead': "(case and extra spaces do not matter; list every correct way)",
+  'ss.addAnswer': "Add an answer",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -13,7 +13,7 @@ final class SceneKitTest extends TestCase
     public function test_the_server_knows_all_kit_scenes_and_their_objects(): void
     {
         $scenes = ScenarioContent::scenes();
-        $this->assertSame(['drone-bench', 'laptop-bench', 'pc-bench', 'phone-bench', 'robot-cell'], (function (array $k) {
+        $this->assertSame(['agent-desk', 'drone-bench', 'helpdesk-desk', 'laptop-bench', 'office-desk', 'pc-bench', 'phone-bench', 'robot-cell', 'soc-desk'], (function (array $k) {
             sort($k);
 
             return $k;
@@ -45,5 +45,26 @@ final class SceneKitTest extends TestCase
         $this->assertTrue($score['completed']);
         $this->assertTrue($score['critical']);
         $this->assertFalse($score['passed']); // in a real job, a critical mistake fails the run
+    }
+
+    public function test_typing_steps_on_desktop_scenes_are_checked_without_case_or_spaces(): void
+    {
+        $this->assertSame('desk', ScenarioContent::sceneKits()['soc-desk']);
+        [$content, $problems] = ScenarioContent::clean(['scene' => 'helpdesk-desk', 'steps' => [
+            ['id' => 'renew', 'type' => 'type', 'target' => 'term', 'prompt' => 'Get a new address.', 'answers' => ['ipconfig /renew', '  ', 'ipconfig /renew']],
+            ['id' => 'empty', 'type' => 'type', 'target' => 'term', 'prompt' => 'No answers.', 'answers' => []],
+        ]]);
+        $this->assertSame(['ipconfig /renew'], $content['steps'][0]['answers']);
+        $this->assertContains('Step 2: give at least one accepted answer.', $problems);
+        [, $bench] = ScenarioContent::clean(['scene' => 'pc-bench', 'steps' => [['id' => 'typed', 'type' => 'type', 'target' => 'monitor', 'prompt' => 'x', 'answers' => ['a']]]]);
+        $this->assertContains('Step 1: typing steps are for desktop scenes.', $bench);
+
+        $step = $content['steps'][0];
+        $this->assertTrue(ScenarioContent::isRight($step, 'type', 'term=  IPCONFIG   /Renew '));
+        $this->assertFalse(ScenarioContent::isRight($step, 'type', 'term=ipconfig/renew')); // spaces separate commands
+        $this->assertFalse(ScenarioContent::isRight($step, 'type', 'ticket-note=ipconfig /renew')); // right words, wrong place
+        $formula = ['type' => 'type', 'target' => 'cell-b6', 'answers' => ['=SUM(B2:B5)']];
+        $this->assertTrue(ScenarioContent::isRight($formula, 'type', 'cell-b6= = sum( b2 : b5 )'));
+        $this->assertFalse(ScenarioContent::isRight($formula, 'type', 'cell-b6=124000')); // the number alone is not a formula
     }
 }

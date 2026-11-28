@@ -64,5 +64,52 @@
     "checklist": "open",
     "screwdriver": "bench",
     "status": "off"
+  },
+  "office-desk": {
+    "mail-boss": "unread",
+    "mail-phish": "unread",
+    "mail-invoice": "unread",
+    "mail-report": "ready",
+    "mail-reply": "ready",
+    "mail-body": "empty",
+    "cell-b6": "empty",
+    "sheet-save": "ready",
+    "share-internal": "ready",
+    "share-public": "ready"
+  },
+  "helpdesk-desk": {
+    "ticket-101": "new",
+    "ticket-102": "new",
+    "prio-high": "ready",
+    "prio-low": "ready",
+    "ticket-note": "empty",
+    "ticket-escalate": "ready",
+    "ticket-resolve": "ready",
+    "term": "ready",
+    "user-unlock": "locked",
+    "user-reset": "ready"
+  },
+  "soc-desk": {
+    "alert-bruteforce": "new",
+    "alert-fp": "new",
+    "alert-malware": "new",
+    "host-isolate": "ready",
+    "ip-block": "ready",
+    "alert-close": "ready",
+    "alert-escalate": "ready",
+    "incident-note": "empty",
+    "term": "ready"
+  },
+  "agent-desk": {
+    "crm-search": "empty",
+    "crm-record": "hidden",
+    "verify-dob": "open",
+    "verify-address": "open",
+    "kb-refund": "closed",
+    "refund-log": "ready",
+    "case-escalate": "ready",
+    "wrap-note": "empty",
+    "wrap-billing": "ready",
+    "wrap-other": "ready"
   }
 }

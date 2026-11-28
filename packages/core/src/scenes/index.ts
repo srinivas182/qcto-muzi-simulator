@@ -8,7 +8,8 @@
 export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; detail_kb?: number; objects: Record<string, SceneObject> }
+/** `kit`: bench (3D, the default) or desk (simulated desktop apps, Sprint 6.2). */
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -78,6 +79,54 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     checklist: o('open', 'Pre-flight checklist', 'Uhlu lokuhlola ngaphambi kokundiza', 'Uluhlu lokujonga phambi kokubhabha', 'Voorvlug-kontrolelys'),
     screwdriver: o('bench', 'Hex driver', 'Isikulufo se-hex', 'Isikrufu se-hex', 'Seskantsleutel'),
     status: o('off', 'Drone status light', 'Isibani sesimo se-drone', 'Isibane semeko se-drone', 'Hommeltuig-statuslig', true),
+  } },
+  // Desktop kit (Sprint 6.2): simulated workplace software. Objects are the buttons, rows and fields a learner uses.
+  'office-desk': { id: 'office-desk', title: 'Office desktop (mail, spreadsheet, files)', kit: 'desk', programmes: ['end-user-computing-intermediate', 'end-user-computing-advanced'], objects: {
+    'mail-boss': o('unread', 'Email from the manager', 'I-imeyili evela kumphathi', 'I-imeyile evela kumphathi', 'E-pos van die bestuurder'),
+    'mail-phish': o('unread', 'Suspicious email', 'I-imeyili esolisayo', 'I-imeyile ekrokrisayo', 'Verdagte e-pos'),
+    'mail-invoice': o('unread', 'Email with an invoice', 'I-imeyili ene-invoyisi', 'I-imeyile ene-invoyisi', 'E-pos met ’n faktuur'),
+    'mail-report': o('ready', 'Report phishing', 'Bika ubugebengu bokweba imininingwane', 'Xela ubuqhetseba', 'Rapporteer uitvissing'),
+    'mail-reply': o('ready', 'Reply', 'Phendula', 'Phendula', 'Antwoord'),
+    'mail-body': o('empty', 'Reply text', 'Umbhalo wempendulo', 'Umbhalo wempendulo', 'Antwoordteks'),
+    'cell-b6': o('empty', 'Spreadsheet cell B6 (total)', 'Iseli B6 (isamba)', 'Iseli B6 (itotali)', 'Sel B6 (totaal)'),
+    'sheet-save': o('ready', 'Save the spreadsheet', 'Gcina i-spreadsheet', 'Gcina i-spreadsheet', 'Stoor die sigblad'),
+    'share-internal': o('ready', 'Share with colleagues only', 'Yabelana nozakwethu kuphela', 'Yabelana noogxa kuphela', 'Deel net met kollegas'),
+    'share-public': o('ready', 'Share with anyone with the link', 'Yabelana nanoma ubani onesixhumanisi', 'Yabelana nabani na onekhonkco', 'Deel met enigiemand met die skakel'),
+  } },
+  'helpdesk-desk': { id: 'helpdesk-desk', title: 'Service desk (tickets, terminal, directory)', kit: 'desk', programmes: ['technical-support', 'systems-support'], objects: {
+    'ticket-101': o('new', 'Ticket 101: cannot print', 'Ithikithi 101: akakwazi ukuphrinta', 'Itikiti 101: akakwazi ukuprinta', 'Kaartjie 101: kan nie druk nie'),
+    'ticket-102': o('new', 'Ticket 102: VPN down for a branch', 'Ithikithi 102: i-VPN ayisebenzi egatsheni', 'Itikiti 102: i-VPN ayisebenzi kwisebe', 'Kaartjie 102: VPN af vir ’n tak'),
+    'prio-high': o('ready', 'Set priority: high', 'Beka ukubaluleka: okuphezulu', 'Misela ukubaluleka: okuphezulu', 'Stel prioriteit: hoog'),
+    'prio-low': o('ready', 'Set priority: low', 'Beka ukubaluleka: okuphansi', 'Misela ukubaluleka: okuphantsi', 'Stel prioriteit: laag'),
+    'ticket-note': o('empty', 'Ticket work note', 'Inothi lomsebenzi lethikithi', 'Inqaku lomsebenzi letikiti', 'Werknota op die kaartjie'),
+    'ticket-escalate': o('ready', 'Escalate to network team', 'Dlulisela eqenjini lenethiwekhi', 'Dlulisela kwiqela lenethiwekhi', 'Eskaleer na netwerkspan'),
+    'ticket-resolve': o('ready', 'Resolve ticket', 'Xazulula ithikithi', 'Sombulula itikiti', 'Los kaartjie op'),
+    term: o('ready', 'Command prompt', 'Umyalo', 'Umyalelo', 'Opdragprompt'),
+    'user-unlock': o('locked', 'Unlock user account', 'Vula i-akhawunti yomsebenzisi', 'Vula iakhawunti yomsebenzisi', 'Ontsluit gebruikersrekening'),
+    'user-reset': o('ready', 'Reset user password', 'Setha kabusha iphasiwedi', 'Seta kwakhona igama lokugqitha', 'Herstel gebruikerswagwoord'),
+  } },
+  'soc-desk': { id: 'soc-desk', title: 'Security operations desk (alerts, response, notes)', kit: 'desk', programmes: ['cybersecurity-defender'], objects: {
+    'alert-bruteforce': o('new', 'Alert: many failed sign-ins', 'Isexwayiso: ukungena okuningi okuhlulekile', 'Isilumkiso: ukungena okuninzi okungaphumelelanga', 'Waarskuwing: baie mislukte aanmeldings'),
+    'alert-fp': o('new', 'Alert: scheduled backup task', 'Isexwayiso: umsebenzi wokulondoloza ohleliwe', 'Isilumkiso: umsebenzi wogcino ocwangcisiweyo', 'Waarskuwing: geskeduleerde rugsteuntaak'),
+    'alert-malware': o('new', 'Alert: files being encrypted', 'Isexwayiso: amafayela ayabethelwa', 'Isilumkiso: iifayile ziyabethelwa', 'Waarskuwing: lêers word geïnkripteer'),
+    'host-isolate': o('ready', 'Isolate the computer', 'Hlukanisa ikhompyutha', 'Yahlula ikhompyutha', 'Isoleer die rekenaar'),
+    'ip-block': o('ready', 'Block the source address', 'Vimba ikheli lomthombo', 'Vala idilesi yomthombo', 'Blokkeer die bronadres'),
+    'alert-close': o('ready', 'Close as false positive', 'Vala njengesexwayiso esingesilo', 'Vala njengesilumkiso esingeyiso', 'Sluit as vals positief'),
+    'alert-escalate': o('ready', 'Escalate to incident response', 'Dlulisela ekuphenduleni izehlakalo', 'Dlulisela ekuphenduleni iziganeko', 'Eskaleer na insidentreaksie'),
+    'incident-note': o('empty', 'Incident note', 'Inothi lesehlakalo', 'Inqaku lesiganeko', 'Insidentnota'),
+    term: o('ready', 'Investigation console', 'Ikhonsoli yophenyo', 'Ikhonsoli yophando', 'Ondersoekkonsole'),
+  } },
+  'agent-desk': { id: 'agent-desk', title: 'Contact centre desk (CRM, knowledge base, wrap-up)', kit: 'desk', programmes: ['business-process-outsourcing'], objects: {
+    'crm-search': o('empty', 'Customer search (account number)', 'Ukusesha ikhasimende (inombolo ye-akhawunti)', 'Ukukhangela umthengi (inombolo yeakhawunti)', 'Kliëntsoektog (rekeningnommer)'),
+    'crm-record': o('hidden', 'Customer record', 'Irekhodi lekhasimende', 'Irekhodi lomthengi', 'Kliëntrekord'),
+    'verify-dob': o('open', 'Verify date of birth', 'Qinisekisa usuku lokuzalwa', 'Qinisekisa umhla wokuzalwa', 'Verifieer geboortedatum'),
+    'verify-address': o('open', 'Verify address', 'Qinisekisa ikheli', 'Qinisekisa idilesi', 'Verifieer adres'),
+    'kb-refund': o('closed', 'Knowledge base: refunds', 'Isisekelo solwazi: ukubuyiselwa kwemali', 'Isiseko solwazi: ukubuyiselwa kwemali', 'Kennisbasis: terugbetalings'),
+    'refund-log': o('ready', 'Log a refund request', 'Bhalisa isicelo sokubuyiselwa kwemali', 'Bhalisa isicelo sokubuyiselwa kwemali', 'Teken ’n terugbetalingsversoek aan'),
+    'case-escalate': o('ready', 'Escalate to team leader', 'Dlulisela kumholi weqembu', 'Dlulisela kwinkokeli yeqela', 'Eskaleer na spanleier'),
+    'wrap-note': o('empty', 'Wrap-up note', 'Inothi lokuqeda', 'Inqaku lokugqiba', 'Afsluitnota'),
+    'wrap-billing': o('ready', 'Wrap-up code: billing', 'Ikhodi yokuqeda: ukukhokha', 'Ikhowudi yokugqiba: intlawulo', 'Afsluitkode: fakturering'),
+    'wrap-other': o('ready', 'Wrap-up code: other', 'Ikhodi yokuqeda: okunye', 'Ikhowudi yokugqiba: okunye', 'Afsluitkode: ander'),
   } },
 };
 

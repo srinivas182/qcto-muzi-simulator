@@ -14,3 +14,15 @@ writeFileSync(new URL('../dist/embed/sim-3d.html', import.meta.url), html);
 const kb = gzipSync(html).length / 1024;
 console.log(`${kb.toFixed(1).padStart(7)} KB  embed/sim-3d.html (app 3D view, limit 160 KB)`);
 if (kb > 160) { console.error('The app 3D view is over its 160 KB budget.'); process.exit(1); }
+
+// The app's offline desktop simulator (Sprint 6.2): React plus the desk kit and its styles. Budget: 100 KB gzip.
+execSync('npx vite build --config vite.embed-desk.config.ts --logLevel warn', { stdio: 'inherit' });
+const djs = readFileSync(new URL('../dist-embed-desk/desk.js', import.meta.url), 'utf8');
+const dcss = readFileSync(new URL('../dist-embed-desk/desk.css', import.meta.url), 'utf8');
+const desk = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimuWork desk</title><style>${dcss}</style><style>body{margin:0;padding:8px;background:var(--surface,#fff)}</style></head>
+<body><div id="root"></div><script>${djs.replace(/<\/script/gi, '<\\/script')}</script></body></html>`;
+writeFileSync(new URL('../dist/embed/sim-desk.html', import.meta.url), desk);
+const dkb = gzipSync(desk).length / 1024;
+console.log(`${dkb.toFixed(1).padStart(7)} KB  embed/sim-desk.html (app desktop view, limit 100 KB)`);
+if (dkb > 100) { console.error('The app desktop view is over its 100 KB budget.'); process.exit(1); }
