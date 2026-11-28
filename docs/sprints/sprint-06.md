@@ -175,3 +175,51 @@ for all 12 remaining programmes, ready for expert review.
 | Formula answers marked wrong for equivalent forms (`=B2+B3+B4` vs `=SUM(B2:B4)`) | Authors list both today. Proposed: accept any formula that gives the same result on the sheet | Proposed for later |
 | A spreadsheet with no formatting, charts or real file save | Add a "format" block (bold, currency, fill) and an export step if Muzi's SMEs need it for EUC | Proposed for later |
 | Learners can't see what a real command would have shown | A per-step "what you'd see" console line written by the author, already supported by look rules; add an example to each batch-1 scenario | Proposed for 6.5 |
+
+## 6.3a notes: conversation kit, scripted (done)
+
+6.3 ships as two PRs to keep each small: **6.3a**, the scripted conversation kit (below), and **6.3b**, the provider's AI roleplay switch with its evidence trail.
+
+**Built**
+- **A conversation is a scenario in a conversation scene.** Each step is the customer saying something and the learner choosing a reply. A step carries:
+  - **what the customer says** (`line`);
+  - the **moment** it covers: greet, check who it is, show you understand, solve the problem, close well, or follow the rules.
+
+  A wrong reply can carry a consequence message, and an identity check or a compliance rule can be marked critical, so getting it wrong fails a real job. Because a reply is a choice step, scoring, server replay, hints, the coach, translations, review and offline packs all work unchanged.
+- **Two conversation scenes:**
+  - a **phone call** for the contact centre and service desks;
+  - a **customer at the counter or on chat** for repair shops, drones and Technopreneur.
+- **The learner sees:**
+  - the transcript;
+  - the customer's line;
+  - a drawn face whose expression follows the customer's mood, which rises with good replies and falls with bad ones, and is also written out for screen readers;
+  - the replies as large buttons.
+
+  The debrief adds **"Moments of a good conversation"**: each moment, marked *right first time* or *needs work*.
+- **The app draws conversations natively**, without a web view, so they work offline from the first install with nothing extra to download.
+- **Scenario Studio:**
+  - a conversation scene offers only reply steps;
+  - each reply step has "Customer says" and "Moment" fields;
+  - the customer's words are translated and reviewed with the rest of the step.
+- **The server** accepts only reply steps in conversation scenes, keeps the line and the moment, and drops unknown moments. Adding the line to the English fingerprint does not mark existing scenarios' translations out of date.
+- **Two samples in the demo Academy** (Technical Support):
+  - **TS-S02 "A caller can't print"**, a service-desk call where resetting a password before checking identity is a critical fail;
+  - **TS-S03 "Handing back a repaired PC"**, at the counter, where handing over without a job card and selling without a receipt are critical fails.
+
+  The full BPO call scenarios come with the batch 1 content in 6.5.
+
+**Budgets**: first load 153.7 KB of 170. No other change.
+
+**Tests**: API 297, web 141, mobile 48. They include:
+- a call played on the web and on the phone, with the mood changing and the moments shown in the debrief;
+- a server test where skipping the identity check fails the real job.
+
+### Gaps we fill and best recommendations (6.3a)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| Zenarate-style call simulators are contact-centre only, enterprise-priced and English-first | One conversation kit for every programme with customers, in four languages, offline, on budget phones | In this sprint |
+| Roleplay scores a feeling (tone), not the moments an assessor checks | Each reply is tied to a required moment and a QCTO outcome, and compliance mistakes can be critical | In this sprint |
+| Branching dialogue trees take long to author | A conversation is a short list of replies; different customers use the existing "causes" | In this sprint |
+| Free speech: learners type their own words | AI roleplay behind the provider's switch, judged against the same moments, with every turn kept as evidence | **6.3b (next PR)** |
+| Calls are read, not heard | Customer voice by TTS in four languages once the provider is chosen; the read-aloud button already reads each prompt | Proposed for later (open item: TTS provider) |
+| Hold, transfer and call-timer pressure | A "hold" and "transfer" reply type and the call clock in real-job mode | Proposed for later |

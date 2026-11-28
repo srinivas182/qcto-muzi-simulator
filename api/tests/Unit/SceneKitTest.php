@@ -13,7 +13,7 @@ final class SceneKitTest extends TestCase
     public function test_the_server_knows_all_kit_scenes_and_their_objects(): void
     {
         $scenes = ScenarioContent::scenes();
-        $this->assertSame(['agent-desk', 'drone-bench', 'helpdesk-desk', 'laptop-bench', 'office-desk', 'pc-bench', 'phone-bench', 'robot-cell', 'soc-desk'], (function (array $k) {
+        $this->assertSame(['agent-desk', 'drone-bench', 'helpdesk-desk', 'laptop-bench', 'office-desk', 'pc-bench', 'phone-bench', 'phone-call', 'robot-cell', 'shop-counter', 'soc-desk'], (function (array $k) {
             sort($k);
 
             return $k;
@@ -66,5 +66,37 @@ final class SceneKitTest extends TestCase
         $formula = ['type' => 'type', 'target' => 'cell-b6', 'answers' => ['=SUM(B2:B5)']];
         $this->assertTrue(ScenarioContent::isRight($formula, 'type', 'cell-b6= = sum( b2 : b5 )'));
         $this->assertFalse(ScenarioContent::isRight($formula, 'type', 'cell-b6=124000')); // the number alone is not a formula
+    }
+
+    public function test_conversations_are_made_of_replies_with_a_customer_line_and_a_moment(): void
+    {
+        $this->assertSame('talk', ScenarioContent::sceneKits()['phone-call']);
+        [$content, $problems] = ScenarioContent::clean(['scene' => 'phone-call', 'steps' => [
+            ['id' => 'greet', 'type' => 'choose', 'prompt' => 'Answer.', 'options' => ['Good morning, service desk.', 'Yes?'], 'answer' => 0, 'line' => '', 'moment' => 'greet'],
+            ['id' => 'verify', 'type' => 'choose', 'prompt' => 'Reset?', 'options' => ['Check who she is first.', 'Reset now.'], 'answer' => 0, 'critical' => true,
+                'line' => 'Reset my password, please.', 'moment' => 'verify'],
+            ['id' => 'oddone', 'type' => 'choose', 'prompt' => 'x', 'options' => ['a', 'b'], 'answer' => 1, 'moment' => 'shout'],
+            ['id' => 'tapit', 'type' => 'tap', 'target' => 'phone', 'prompt' => 'Tap.'],
+        ]]);
+        $this->assertSame(['Step 4: a conversation is made of replies (choice steps).'], $problems);
+        $this->assertSame('Reset my password, please.', $content['steps'][1]['line']);
+        $this->assertSame('verify', $content['steps'][1]['moment']);
+        $this->assertNull($content['steps'][2]['moment']); // unknown moments are dropped
+        // Bench scenes keep their shape: no line or moment.
+        [$bench] = ScenarioContent::clean(['scene' => 'pc-bench', 'steps' => [['id' => 'pick', 'type' => 'choose', 'prompt' => 'x', 'options' => ['a', 'b'], 'answer' => 0, 'line' => 'hi', 'moment' => 'greet']]]);
+        $this->assertArrayNotHasKey('line', $bench['steps'][0]);
+
+        // Skipping the identity check is a critical mistake: it fails the real job even with everything else right.
+        $score = ScenarioContent::score($content, [
+            ['step' => 'greet', 'action' => 'choose', 'value' => '0'],
+            ['step' => 'verify', 'action' => 'choose', 'value' => '1'],
+            ['step' => 'verify', 'action' => 'choose', 'value' => '0'],
+            ['step' => 'oddone', 'action' => 'choose', 'value' => '1'],
+        ], 'job');
+        $this->assertSame(['completed' => true, 'passed' => false, 'critical' => true], array_intersect_key($score, ['completed' => 1, 'critical' => 1, 'passed' => 1]));
+
+        // The customer's words are translated with the rest of the step (learners see reviewed translations only).
+        $zu = ScenarioContent::localise($content + ['review' => ['zu' => ['by' => 'SME']], 'i18n' => ['zu' => ['steps' => ['verify' => ['line' => 'Ngicela usethe kabusha iphasiwedi yami.']]]]], 'zu');
+        $this->assertSame('Ngicela usethe kabusha iphasiwedi yami.', $zu['steps'][1]['line']);
     }
 }

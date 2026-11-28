@@ -1642,6 +1642,32 @@ const en = {
   'ss.f.answers': "Accepted answers",
   'ss.answersLead': "(case and extra spaces do not matter; list every correct way)",
   'ss.addAnswer': "Add an answer",
+  // Sprint 6.3: conversation kit (learner)
+  'sim.talk.call': "Phone call",
+  'sim.talk.counter': "Customer at the counter",
+  'sim.talk.feels': "The customer feels {mood}.",
+  'sim.talk.mood0': "angry",
+  'sim.talk.mood1': "annoyed",
+  'sim.talk.mood2': "calm",
+  'sim.talk.mood3': "pleased",
+  'sim.talk.mood4': "happy",
+  'sim.talk.transcript': "What has been said",
+  'sim.talk.customer': "Customer",
+  'sim.talk.you': "You",
+  'sim.talk.reply': "Your reply",
+  'sim.talk.how': "Read what the customer says, then pick the best reply. Your words change how they feel.",
+  'sim.talk.moments': "Moments of a good conversation",
+  'sim.talk.firstTime': "right first time",
+  'sim.talk.needsWork': "needs work",
+  'sim.talk.m.greet': "Greet",
+  'sim.talk.m.verify': "Check who it is",
+  'sim.talk.m.empathise': "Show you understand",
+  'sim.talk.m.resolve': "Solve the problem",
+  'sim.talk.m.close': "Close well",
+  'sim.talk.m.comply': "Follow the rules",
+  // Sprint 6.3: conversation kit (Scenario Studio)
+  'ss.f.line': "Customer says",
+  'ss.f.moment': "Moment",
 } as const;
 
 export type MessageKey = keyof typeof en;

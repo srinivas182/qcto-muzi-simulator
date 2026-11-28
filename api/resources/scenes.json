@@ -111,5 +111,7 @@
     "wrap-note": "empty",
     "wrap-billing": "ready",
     "wrap-other": "ready"
-  }
+  },
+  "phone-call": {},
+  "shop-counter": {}
 }

@@ -12,11 +12,11 @@ const KITS = resolve(process.cwd(), '../api/resources/scene-kits.json');
 
 describe('3D scene kit', () => {
   it('every scene draws exactly the objects of its catalogue entry, with labels in all four languages', () => {
-    const bench = Object.keys(SCENE_INFO).filter((k) => SCENE_INFO[k]!.kit !== 'desk');
+    const bench = Object.keys(SCENE_INFO).filter((k) => !SCENE_INFO[k]!.kit || SCENE_INFO[k]!.kit === 'bench');
     const desk = Object.keys(SCENE_INFO).filter((k) => SCENE_INFO[k]!.kit === 'desk');
     expect(Object.keys(SCENE_DEFS).sort()).toEqual(bench.sort());
     expect(Object.keys(DESK_SCENES).sort()).toEqual(desk.sort());
-    for (const [id, info] of Object.entries(SCENE_INFO)) {
+    for (const [id, info] of Object.entries(SCENE_INFO).filter(([, v]) => v.kit !== 'talk')) {
       const drawn = info.kit === 'desk' ? deskIds(DESK_SCENES[id]!) : idsIn(SCENE_DEFS[id]!);
       expect([...drawn].sort(), id).toEqual(Object.keys(info.objects).sort());
       for (const [obj, o] of Object.entries(info.objects)) {

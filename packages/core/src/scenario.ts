@@ -26,7 +26,15 @@ interface StepBase {
   only: string[];
   sets: Record<string, string>;
   wrong: SimWrong[];
+  /** Conversation kit (Sprint 6.3): what the customer says before the learner replies (choose steps only). */
+  line?: string;
+  /** The required moment this reply covers, scored and shown in the debrief. */
+  moment?: TalkMoment | null;
 }
+
+/** The moments a good customer conversation must have (the order they usually come in). */
+export const TALK_MOMENTS = ['greet', 'verify', 'empathise', 'resolve', 'close', 'comply'] as const;
+export type TalkMoment = (typeof TALK_MOMENTS)[number];
 export type ScenarioStep =
   | (StepBase & { type: 'tap'; target: string })
   | (StepBase & { type: 'choose'; options: string[]; answer: number })
@@ -218,7 +226,7 @@ export function touchable(content: ScenarioContent): string[] {
 /** Scenario translations, per language: the customer brief and each step's words (wrong-move messages in order). */
 export type ScenarioI18n = Partial<Record<'zu' | 'xh' | 'af', {
   job?: { customer?: string };
-  steps?: Record<string, { prompt?: string; why?: string; hints?: string[]; options?: string[]; wrong?: string[] }>;
+  steps?: Record<string, { prompt?: string; why?: string; hints?: string[]; options?: string[]; wrong?: string[]; line?: string }>;
 }>>;
 
 /** HQ Scenario Studio: a scenario's draft with everything the editor needs. */
@@ -247,7 +255,33 @@ export function localiseScenario(content: ScenarioContent, i18n: ScenarioI18n, l
         ...st, prompt: x.prompt || st.prompt, why: x.why || st.why, hints: same(x.hints, st.hints),
         wrong: st.wrong.map((w, i) => ({ ...w, message: x.wrong?.[i] || w.message })),
         ...(st.type === 'choose' ? { options: same(x.options, st.options) } : {}),
+        ...(st.line ? { line: x.line || st.line } : {}),
       } as ScenarioStep;
     }),
   };
+}
+
+/**
+ * The customer's mood in a conversation, from -2 (angry) to 2 (happy). It starts neutral, a right reply lifts it
+ * and a wrong one drops it. It is only shown to the learner; the score comes from the steps, as everywhere else.
+ */
+export function moodOf(state: SimState): number {
+  let mood = 0;
+  for (const e of state.events) {
+    if (e.action !== 'choose') continue;
+    const st = state.steps.find((x) => x.id === e.step);
+    if (st?.type !== 'choose') continue;
+    mood = Math.max(-2, Math.min(2, mood + (e.value === String(st.answer) ? 1 : -1)));
+  }
+  return mood;
+}
+
+/** Each required moment in this run, and whether the learner got it right first time. */
+export function momentsOf(state: SimState): { moment: TalkMoment; step: string; ok: boolean }[] {
+  return state.steps.flatMap((st, i) => (st.moment ? [{ moment: st.moment, step: st.id, ok: i < state.step && !(state.mistakes[st.id] ?? 0) }] : []));
+}
+
+/** What has been said so far: the customer's line and the reply the learner gave, for every finished step. */
+export function transcriptOf(state: SimState): { step: string; customer: string | null; reply: string }[] {
+  return state.steps.slice(0, state.step).flatMap((st) => (st.type === 'choose' ? [{ step: st.id, customer: st.line || null, reply: st.options[st.answer] ?? '' }] : []));
 }

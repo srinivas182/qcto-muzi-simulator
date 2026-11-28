@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Radio, RotateCcw, ShieldAlert, Wifi, WifiOff, X } from 'lucide-react';
-import { scoreRun, type LearnScenario, type SimMode, type SimScore, type SimState } from '@simuwork/core';
+import { momentsOf, scoreRun, type LearnScenario, type SimMode, type SimScore, type SimState } from '@simuwork/core';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
@@ -138,6 +138,7 @@ function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario
         </div>
       </Card>
 
+      <Moments state={f.state} />
       <RateCard eid={eid} aid={sc.id} />
       <Card className="p-0">
         <h2 className="border-b border-line px-5 py-3 text-[15px] font-bold text-ink">{t('sim.replay')}</h2>
@@ -165,5 +166,26 @@ function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario
         </ol>
       </Card>
     </div>
+  );
+}
+
+/** Conversation kit: the required moments of the call or chat, and which ones went right first time. */
+function Moments({ state }: { state: SimState }) {
+  const { t } = useI18n();
+  const moments = momentsOf(state);
+  if (!moments.length) return null;
+  return (
+    <Card className="p-0">
+      <h2 className="border-b border-line px-5 py-3 text-[15px] font-bold text-ink">{t('sim.talk.moments')}</h2>
+      <ul className="grid gap-2 p-4 sm:grid-cols-2">
+        {moments.map((m) => (
+          <li key={m.step} className="flex items-center gap-2 text-[14px] text-ink">
+            <span className={cx('grid size-6 shrink-0 place-items-center rounded-full text-white', m.ok ? 'bg-[#0B7A5C]' : 'bg-[#B45309]')}>{m.ok ? <Check className="size-3.5" /> : <X className="size-3.5" />}</span>
+            <span className="font-semibold">{t(`sim.talk.m.${m.moment}`)}</span>
+            <span className="text-muted">{t(m.ok ? 'sim.talk.firstTime' : 'sim.talk.needsWork')}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

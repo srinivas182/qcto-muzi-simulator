@@ -1644,6 +1644,32 @@ const zu: Messages = {
   'ss.f.answers': "Izimpendulo ezamukelekayo",
   'ss.answersLead': "(osonhlamvukazi nezikhala ezengeziwe akubalulekile; bhala zonke izindlela ezifanele)",
   'ss.addAnswer': "Engeza impendulo",
+  // Sprint 6.3: conversation kit (learner)
+  'sim.talk.call': "Ucingo",
+  'sim.talk.counter': "Ikhasimende ekhawuntareni",
+  'sim.talk.feels': "Ikhasimende lizizwa {mood}.",
+  'sim.talk.mood0': "lithukuthele",
+  'sim.talk.mood1': "licasukile",
+  'sim.talk.mood2': "lizolile",
+  'sim.talk.mood3': "lineliseka",
+  'sim.talk.mood4': "lijabule",
+  'sim.talk.transcript': "Okushiwo kuze kube manje",
+  'sim.talk.customer': "Ikhasimende",
+  'sim.talk.you': "Wena",
+  'sim.talk.reply': "Impendulo yakho",
+  'sim.talk.how': "Funda okushiwo yikhasimende, bese ukhetha impendulo engcono kakhulu. Amagama akho ashintsha indlela elizizwa ngayo.",
+  'sim.talk.moments': "Izikhathi zengxoxo enhle",
+  'sim.talk.firstTime': "kulungile ngokokuqala",
+  'sim.talk.needsWork': "kudinga ukuthuthukiswa",
+  'sim.talk.m.greet': "Bingelela",
+  'sim.talk.m.verify': "Qinisekisa ukuthi ngubani",
+  'sim.talk.m.empathise': "Khombisa ukuthi uyaqonda",
+  'sim.talk.m.resolve': "Xazulula inkinga",
+  'sim.talk.m.close': "Qeda kahle",
+  'sim.talk.m.comply': "Landela imithetho",
+  // Sprint 6.3: conversation kit (Scenario Studio)
+  'ss.f.line': "Ikhasimende lithi",
+  'ss.f.moment': "Isikhathi",
 };
 
 export default zu;

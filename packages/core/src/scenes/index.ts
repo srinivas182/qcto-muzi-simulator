@@ -9,7 +9,7 @@ export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
 /** `kit`: bench (3D, the default) or desk (simulated desktop apps, Sprint 6.2). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk'; detail_kb?: number; objects: Record<string, SceneObject> }
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -128,6 +128,9 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     'wrap-billing': o('ready', 'Wrap-up code: billing', 'Ikhodi yokuqeda: ukukhokha', 'Ikhowudi yokugqiba: intlawulo', 'Afsluitkode: fakturering'),
     'wrap-other': o('ready', 'Wrap-up code: other', 'Ikhodi yokuqeda: okunye', 'Ikhowudi yokugqiba: okunye', 'Afsluitkode: ander'),
   } },
+  // Conversation kit (Sprint 6.3): no objects; every step is a reply to what the customer says.
+  'phone-call': { id: 'phone-call', title: 'Customer phone call (contact centre)', kit: 'talk', programmes: ['business-process-outsourcing', 'technical-support', 'systems-support'], objects: {} },
+  'shop-counter': { id: 'shop-counter', title: 'Customer at the counter or on chat (repair shop)', kit: 'talk', programmes: ['laptop-pc-repair', 'cellphone-repair', 'technopreneur', 'drone-piloting-repairs'], objects: {} },
 };
 
 /** Object id → start state, per scene (what the scenario engine needs). */

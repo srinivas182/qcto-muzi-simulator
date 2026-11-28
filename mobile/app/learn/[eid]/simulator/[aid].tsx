@@ -8,6 +8,7 @@ import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type Sim
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
+import { Talk } from '../../../../src/sim/Talk';
 import { useI18n } from '../../../../src/lib/i18n';
 import { BookOpen, Briefcase, Check, Clock, Dumbbell, Hand, Lightbulb, MessageCircleQuestion, Radio, ShieldAlert, UserRound, Volume2, Wifi, WifiOff, X } from '../../../../src/ui/icons';
 import { Button, Card, haptics, radius, Screen, space, T, useTheme } from '../../../../src/ui';
@@ -114,8 +115,10 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   // The 3D view comes with the offline pack; without it (or by choice) the step-by-step view is used.
   // Desktop scenes (Sprint 6.2) use the offline desk view instead of the 3D one; the step-by-step list is the fallback.
   const desk = SCENE_INFO[content.scene]?.kit === 'desk';
+  // Conversations (Sprint 6.3) are drawn natively: no web view, so they work offline from the first install.
+  const talk = SCENE_INFO[content.scene]?.kit === 'talk';
   const viewFile = desk ? deskFile() : runtimeFile();
-  const [has3d] = useState(() => viewFile.exists);
+  const [has3d] = useState(() => !talk && viewFile.exists);
   const [view, setView] = useState<'3d' | '2d'>(has3d ? '3d' : '2d');
   const [typed, setTyped] = useState('');
   const deskText = { apps: t('sim.desk.apps'), enter: t('sim.desk.enter'), sent: t('sim.desk.sent'), command: t('sim.desk.command'), cellHelp: t('sim.desk.cellHelp') };
@@ -194,6 +197,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
       ) : null}
       {s.holding ? <View style={[styles.note, { backgroundColor: c.brandSoft }]}><Hand size={16} color={c.brand} /><T style={{ flex: 1 }}>{t('sim.holding', { name: name(s.holding).toLowerCase() })}</T></View> : null}
 
+      {talk ? <Talk scene={content.scene} state={s} line={step.type === 'choose' ? step.line || null : null} /> : null}
       {step.type === 'choose' ? (
         <View style={{ gap: space.sm }}>
           {step.options.map((o, i) => (
@@ -229,7 +233,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
         </View>
         </>
       )}
-      <T variant="caption" tone="muted" style={{ marginTop: space.md }}>{t(desk ? 'sim.desk.how' : 'sim.how')}</T>
+      <T variant="caption" tone="muted" style={{ marginTop: space.md }}>{t(talk ? 'sim.talk.how' : desk ? 'sim.desk.how' : 'sim.how')}</T>
       {has3d ? (
         <View style={[styles.row, { marginTop: space.sm }]}>
           {(['3d', '2d'] as const).map((v) => (
@@ -259,6 +263,23 @@ function Debrief({ eid, sc, f, onAgain }: { eid: string; sc: LearnScenario; f: F
         {score.passed && f.mode === 'practice' ? <Button title={t('sim.asJob')} onPress={() => onAgain('job')} /> : null}
         <Button variant={score.passed && f.mode === 'practice' ? 'secondary' : 'primary'} title={t('sim.again')} onPress={() => onAgain(f.mode)} />
       </View>
+      {f.steps.some((st) => st.moment) ? (
+        <Card style={{ marginBottom: space.lg, gap: space.sm }}>
+          <T style={{ fontWeight: '700' }}>{t('sim.talk.moments')}</T>
+          {f.steps.flatMap((st) => {
+            if (!st.moment) return [];
+            const r = score.steps[st.id];
+            const ok = !!r?.done && !r.mistakes;
+            return [
+              <View key={st.id} style={styles.row} accessible accessibilityLabel={`${t(`sim.talk.m.${st.moment}`)}: ${t(ok ? 'sim.talk.firstTime' : 'sim.talk.needsWork')}`}>
+                <View style={[styles.mark, { backgroundColor: ok ? c.success : '#B45309' }]}>{ok ? <Check size={14} color="#FFFFFF" /> : <X size={14} color="#FFFFFF" />}</View>
+                <T style={{ fontWeight: '700' }}>{t(`sim.talk.m.${st.moment}`)}</T>
+                <T tone="muted">{t(ok ? 'sim.talk.firstTime' : 'sim.talk.needsWork')}</T>
+              </View>,
+            ];
+          })}
+        </Card>
+      ) : null}
       <Rate eid={eid} aid={sc.id} />
       <T style={{ fontWeight: '700', marginBottom: space.sm }}>{t('sim.replay')}</T>
       <Card style={{ padding: 0 }}>

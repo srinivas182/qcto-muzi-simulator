@@ -180,6 +180,62 @@ final class DemoSeeder extends Seeder
     ];
 
     /** The first simulator: "A PC won't boot" on the PC bench scene (Sprint 4.4; Scenario Studio edits it from 4.5). */
+    /** Sprint 6.3: two sample conversations (conversation kit). Option 0 is the right reply in each step. */
+    private const DEMO_TALKS = [
+        'TS-S02' => ['scene' => 'phone-call', 'pass_mark' => 70, 'job' => ['minutes' => 8, 'customer' => 'Lerato from Finance must print payslips by twelve, and she is stressed.'], 'variants' => [], 'steps' => [
+            ['id' => 'greet', 'type' => 'choose', 'moment' => 'greet', 'line' => '', 'prompt' => 'The phone rings. Answer the call.', 'answer' => 0, 'outcome' => 'TS-1.1',
+                'options' => ['Good morning, IT service desk, this is Sipho. How can I help?', 'Yes?', 'Hold on, I’m busy.'],
+                'why' => 'Saying who you are and offering help tells the caller they reached the right place.', 'hints' => ['Say where they called and who you are.'],
+                'wrong' => [['on' => 'option:1', 'effect' => 'customer', 'message' => 'The caller doesn’t know who she reached and sounds unsure.'], ['on' => 'option:2', 'effect' => 'customer', 'message' => 'The caller sighs. Starting like this makes her feel unwelcome.']]],
+            ['id' => 'feel', 'type' => 'choose', 'moment' => 'empathise', 'line' => 'Hi, it’s Lerato from Finance. The printer stopped working and I must print payslips by twelve!', 'prompt' => 'Respond to Lerato.', 'answer' => 0, 'outcome' => 'TS-1.1',
+                'options' => ['I understand, payslips by twelve is urgent. Let’s sort it out together.', 'Printers always break, it’s normal.', 'You should have printed them earlier.'],
+                'why' => 'Naming her worry shows you listened, and she calms down enough to help you fix it.', 'hints' => ['Show her you heard the deadline.'],
+                'wrong' => [['on' => 'option:1', 'effect' => 'customer', 'message' => 'Lerato feels brushed off: her deadline matters to her.'], ['on' => 'option:2', 'effect' => 'customer', 'message' => 'Blaming the caller makes her angry, and the problem is still there.']]],
+            ['id' => 'verify', 'type' => 'choose', 'moment' => 'verify', 'critical' => true, 'line' => 'Please also reset my password while you’re there. I’m locked out of payroll.', 'prompt' => 'She asks for a password reset. What do you do first?', 'answer' => 0, 'outcome' => 'TS-1.2',
+                'options' => ['Check who she is first: her staff number and her security question.', 'Reset it straight away: she said she’s from Finance.', 'Read her a new password over the phone now.'],
+                'why' => 'Anyone can say they are from Finance. Checking identity first stops a stranger taking over a payroll account.', 'hints' => ['How do you know it is really Lerato?'],
+                'wrong' => [['on' => 'option:1', 'effect' => 'none', 'message' => 'You reset a payroll password for someone you didn’t check. It could be a scammer.'], ['on' => 'option:2', 'effect' => 'none', 'message' => 'You gave a password to someone you didn’t check.']]],
+            ['id' => 'probe', 'type' => 'choose', 'moment' => 'resolve', 'line' => 'My staff number is 40217, and the answer is Thembalethu Primary. Now, the printer?', 'prompt' => 'Find out more before you fix anything.', 'answer' => 0, 'outcome' => 'TS-1.2',
+                'options' => ['What does the printer screen say, and can others print to it?', 'I’ll send a technician tomorrow.', 'You need a new printer.'],
+                'why' => 'Two quick questions tell you if it is one person’s problem or the printer’s.', 'hints' => ['Ask what she sees.'],
+                'wrong' => [['on' => 'option:1', 'effect' => 'customer', 'message' => 'Tomorrow is too late for twelve o’clock.'], ['on' => 'option:2', 'effect' => 'customer', 'message' => 'You guessed without asking anything.']]],
+            ['id' => 'guide', 'type' => 'choose', 'moment' => 'resolve', 'line' => 'It says “Paper jam, tray 2”. Nobody can print.', 'prompt' => 'Guide her through the fix.', 'answer' => 0, 'outcome' => 'TS-1.2',
+                'options' => ['Please open tray 2, gently pull out the stuck paper and close it. I’ll log a ticket while you do.', 'Turn the printer over and shake it.', 'Keep pressing print until it works.'],
+                'why' => 'Clear, gentle steps fix the jam without breaking anything.', 'hints' => [],
+                'wrong' => [['on' => 'option:1', 'effect' => 'customer', 'message' => 'Shaking a printer can break it and spill toner.'], ['on' => 'option:2', 'effect' => 'customer', 'message' => 'More print jobs only pile up behind the jam.']]],
+            ['id' => 'close', 'type' => 'choose', 'moment' => 'close', 'line' => 'It’s printing! Thank you so much.', 'prompt' => 'End the call well.', 'answer' => 0, 'outcome' => 'TS-1.1',
+                'options' => ['Great! It’s logged as ticket 2291 and your password is reset. Is there anything else?', 'Bye.', 'Next time call someone else.'],
+                'why' => 'A ticket number and one last question leave the caller sure it is done.', 'hints' => [],
+                'wrong' => [['on' => 'option:1', 'effect' => 'customer', 'message' => 'She doesn’t know if anything was logged.'], ['on' => 'option:2', 'effect' => 'customer', 'message' => 'That ruins a good call.']]],
+        ]],
+        'TS-S03' => ['scene' => 'shop-counter', 'pass_mark' => 70, 'job' => ['minutes' => 6, 'customer' => 'Mr Dlamini runs a small business and needs his PC back today.'], 'variants' => [], 'steps' => [
+            ['id' => 'greet', 'type' => 'choose', 'moment' => 'greet', 'line' => 'Hi, I’m here to fetch my PC.', 'prompt' => 'Greet the customer.', 'answer' => 0, 'outcome' => 'TS-6.1',
+                'options' => ['Good afternoon, welcome back! I’ll help you right away.', 'Ja?', 'Wait there.'],
+                'why' => 'A warm hello sets up the whole handover.', 'hints' => [],
+                'wrong' => [['on' => '*', 'effect' => 'customer', 'message' => 'The customer feels like a nuisance.']]],
+            ['id' => 'verify', 'type' => 'choose', 'moment' => 'verify', 'critical' => true, 'line' => 'The name is Dlamini.', 'prompt' => 'Before you hand anything over:', 'answer' => 0, 'outcome' => 'TS-6.1',
+                'options' => ['May I see your job card or ID, please?', 'Here it is, take it.', 'Which one looks like yours?'],
+                'why' => 'A PC holds private files. Only its owner may take it.', 'hints' => ['How do you know it is his PC?'],
+                'wrong' => [['on' => '*', 'effect' => 'none', 'message' => 'You handed a PC to someone you didn’t check.']]],
+            ['id' => 'feel', 'type' => 'choose', 'moment' => 'empathise', 'line' => 'I hope it wasn’t expensive. I really need it for my business.', 'prompt' => 'Respond to his worry.', 'answer' => 0, 'outcome' => 'TS-6.2',
+                'options' => ['I know your business needs it. Good news: the fix was small.', 'Everything is expensive these days.', 'That’s not my problem.'],
+                'why' => 'Answering the worry first makes him ready to listen.', 'hints' => [],
+                'wrong' => [['on' => '*', 'effect' => 'customer', 'message' => 'Mr Dlamini gets more worried.']]],
+            ['id' => 'explain', 'type' => 'choose', 'moment' => 'resolve', 'line' => 'So what was wrong with it?', 'prompt' => 'Explain the fix in plain words.', 'answer' => 0, 'outcome' => 'TS-6.2',
+                'options' => ['One memory stick had failed, so the PC couldn’t start. We replaced it and tested it for an hour.', 'The DIMM in slot A1 failed POST, so we swapped the DDR4 module.', 'It was broken, now it’s fixed.'],
+                'why' => 'Plain words let the customer understand what he paid for.', 'hints' => ['No jargon.'],
+                'wrong' => [['on' => 'option:1', 'effect' => 'customer', 'message' => 'True, but he doesn’t understand the jargon. Use plain words.'], ['on' => 'option:2', 'effect' => 'customer', 'message' => 'He still doesn’t know what was wrong.']]],
+            ['id' => 'receipt', 'type' => 'choose', 'moment' => 'comply', 'critical' => true, 'line' => 'Can I pay cash and skip the receipt?', 'prompt' => 'He wants no receipt.', 'answer' => 0, 'outcome' => 'TS-6.1',
+                'options' => ['We always give a receipt. It is your proof of the repair and the warranty.', 'Sure, no receipt then.', 'Pay me directly and I’ll give you a discount.'],
+                'why' => 'Every sale gets a receipt: it protects the customer, the shop and you.', 'hints' => [],
+                'wrong' => [['on' => '*', 'effect' => 'none', 'message' => 'A sale with no receipt breaks shop rules and leaves him with no warranty.']]],
+            ['id' => 'close', 'type' => 'choose', 'moment' => 'close', 'line' => 'Thank you!', 'prompt' => 'Close well.', 'answer' => 0, 'outcome' => 'TS-6.2',
+                'options' => ['Thank you, Mr Dlamini. The repair has a 3-month warranty, so call us if anything goes wrong.', 'OK bye.', 'Don’t come back.'],
+                'why' => 'Telling him about the warranty brings him back to you, not to a competitor.', 'hints' => [],
+                'wrong' => [['on' => '*', 'effect' => 'customer', 'message' => 'A cold goodbye spoils a good repair.']]],
+        ]],
+    ];
+
     private const DEMO_SCENARIO = [
         'scene' => 'pc-bench', 'pass_mark' => 70,
         'job' => ['minutes' => 12, 'customer' => 'Thandi from accounts needs her PC back before payroll at 14:00.'],
@@ -230,10 +286,12 @@ final class DemoSeeder extends Seeder
                 ['lesson', 'TS-L02', 'Working safely inside a PC', 'Antistatic strap, power off, and why it matters.', 5, 1, ['TS-2.2']],
                 ['scenario', 'TS-S01', 'A PC won’t boot', 'Diagnose the fault and replace the faulty RAM safely.', 12, 2, ['TS-2.2', 'TS-3.2']],
                 ['lesson', 'TS-L03', 'Explaining the fix', 'Tell the user what you did, in plain words.', 3, 1, ['TS-6.1', 'TS-6.2']],
+                ['scenario', 'TS-S02', 'A caller can’t print', 'Take a service-desk call: greet, check who it is, fix it and close well.', 8, 2, ['TS-1.1', 'TS-1.2']],
+                ['scenario', 'TS-S03', 'Handing back a repaired PC', 'Hand a repaired PC to its owner and explain the fix in plain words.', 6, 1, ['TS-6.1', 'TS-6.2']],
             ] as [$kind, $code, $title, $summary, $minutes, $weight, $outcomes]) {
                 if ($kind === 'scenario') {
                     $catalogue->publish($catalogue->create($version, ['kind' => $kind, 'code' => $code, 'title' => $title, 'summary' => $summary, 'minutes' => $minutes, 'weight' => $weight,
-                        'content' => ScenarioContent::clean(self::DEMO_SCENARIO)[0] + ['i18n' => [], 'review' => ['en' => ['by' => 'Zanele Mthembu (HQ)', 'at' => now()->toIso8601String()]]]], $outcomes));
+                        'content' => ScenarioContent::clean(self::DEMO_TALKS[$code] ?? self::DEMO_SCENARIO)[0] + ['i18n' => [], 'review' => ['en' => ['by' => 'Zanele Mthembu (HQ)', 'at' => now()->toIso8601String()]]]], $outcomes));
 
                     continue;
                 }
