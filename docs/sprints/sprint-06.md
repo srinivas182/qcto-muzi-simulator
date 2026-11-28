@@ -1,0 +1,82 @@
+# Sprint 6 spec: Content for all 13 programmes
+
+*Status: draft for Srini's approval. Nothing is built until approved.*
+
+## Goal
+Every Services SETA programme Muzi sells has real content: lessons, real-job simulators and a question bank
+mapped to its workplace outcomes. Today only Technical Support has a simulator, and its 3D scene (the PC bench)
+is hand-written code. We cannot hand-code 12 more programmes and keep them up to date. Sprint 6 builds
+**reusable simulation kits** and a **content production pipeline**, and uses them to produce draft content
+for all 12 remaining programmes, ready for expert review.
+
+## Where we start
+- 13 programmes, 6–7 duty areas each, 23–27 workplace outcomes each (about 320 in total), plus each
+  programme's tools list (from the Workplace Practical Expectations guide).
+- From Sprints 1–5:
+  - lessons with AI draft and translation;
+  - scenario format (tap, choose, place; variants; real-job mode; server scoring);
+  - one 3D scene in three.js;
+  - question bank with AI draft and review;
+  - assessment plan per programme;
+  - offline packs.
+
+## What the 12 programmes need
+| Kind of practical work | Programmes | Simulator kit |
+|---|---|---|
+| Hands-on bench (tools, parts, safety) | Laptop and PC Repair, Cellphone Repair, Robotics (cell, lock-out), Drone repairs; Technical Support (exists) | **3D bench kit** |
+| Work on a screen (apps, consoles, data) | Intermediate and Advanced End User Computing, Data Analytics, Systems Development, Systems Support, Cybersecurity Defender; ticketing in Technical Support | **Desktop kit** |
+| Customer conversations (call, chat) | Business Process Outsourcing and Contact Centre; customer moments in the repair programmes, Technical Support and Technopreneur | **Conversation kit** |
+| Field and business decisions | Drone piloting (pre-flight, airspace), Technopreneur (canvas, pricing, pitch) | Desktop kit (map/planner and canvas apps) + Conversation kit |
+
+## What market leaders do, and where they fall short
+| Leader | What they do well | Weakness for our learners and providers |
+|---|---|---|
+| **Interplay Learning** (skilled trades) | Realistic 3D simulations built with experts, in small pieces | Built by their own studio, so providers can't author or change content; US trades only; needs good devices |
+| **Transfr** (VR career training) | 330+ VR simulations in 16 career clusters | Runs on a managed VR headset (one licence per headset, headset sold separately), can't be reached through an LMS; a headset per 5–10 learners is out of reach for most SA providers |
+| **Uptale / CenarioVR / ThingLink** (no-code 360°) | Anyone can author from 360° photos and video with quizzes and branching; AI roleplay and translation | Content quality depends on the designer; media production takes time; 360° video is heavy on data; no QCTO outcome mapping or server scoring |
+| **Zenarate** (contact-centre AI simulation) | Lifelike AI conversation and screen simulations, coaching on tone and compliance | Contact centres only, enterprise pricing, US/English-first; not tied to QCTO assessment |
+| **Software-simulation tools** (Captivate, Assima-style) | Click-through simulations of real software | Fragile recordings that break when the software changes; no consequences or real-job pressure |
+
+**Common gap:** no leader gives a South African provider QCTO-mapped simulations across *all* its occupational programmes that run on a budget phone, offline, in four languages, scored on the server, and feeding straight into assessment (Sprint 5).
+
+## Gaps we fill and best recommendations
+| Gap | Our answer | When |
+|---|---|---|
+| Hand-built scenes don't scale; providers can't change them | Data-driven **kits**: a scene is a short JSON file (props, positions, states), not code; HQ edits it in the studio | In this sprint |
+| VR headsets and 360° video are out of reach | Phone-first 3D built from simple shapes (no download for the scene itself), 2D fallback, offline | In this sprint |
+| Screen simulations break when software changes | Our own lightweight look-alike apps (mail, spreadsheet, ticket queue, terminal, SIEM, CRM, IDE, planner) driven by data; no recordings | In this sprint |
+| Contact-centre sims only in big enterprises | Branching call/chat with a customer persona, scored on steps that matter (greeting, verification, empathy, resolution, compliance) | In this sprint |
+| Content mapped to outcomes by hand | Production board per programme: every outcome shows its lesson, simulator step and questions, with gaps highlighted | In this sprint |
+| AI drafts published without checks | Every AI draft goes through expert review and quality gates (coverage, reading level, every step has a "why", translations reviewed) before it can be published | In this sprint |
+| Months to produce a programme | Batch AI drafting per duty area from the guide's outcomes and tools, then review | In this sprint |
+| AI customer roleplay (free speech) | Behind a switch, using Claude once the API key is in place; the scripted branches work without it | Proposed for later (needs the key) |
+| Photo-real props | Optional small 3D models (GLB, compressed) per scene pack, within a 300 KB budget | Proposed for later |
+| Voice for calls in isiZulu/isiXhosa | Recorded or TTS customer voices once the TTS provider is chosen | Proposed for later (open item) |
+
+## Sub-sprints
+| # | What | Done when |
+|---|---|---|
+| **6.1** | **3D bench kit.** A scene is data: a shared library of props built from shapes (bench, socket, screwdriver, phone, battery, laptop, robot arm, e-stop, padlock, drone, propeller…), each with named parts and states (on/off, open/closed, fitted/removed, hot). The PC bench is moved onto the kit with no change for learners. Four new scenes: laptop bench, phone repair bench, robot cell (lock-out/tag-out), drone repair bench. The server's list of scene objects comes from the same files, so scoring and the studio stay in step | Old Technical Support runs replay the same; each new scene renders on web and in the app offline; three.js chunk still ≤ 150 KB |
+| **6.2** | **Desktop kit.** A simulated desktop with apps driven by data: mail, spreadsheet (a safe subset of formulas), ticket queue, terminal (scripted commands), SIEM alert view, CRM, simple IDE with tests, flight planner. New step types: *click* a target, *type* a value (checked on the server, with allowed variants), *drag* to a place. Works with a keyboard, a screen reader and on a phone | Each app has a sample scenario; scored the same on device and server; lazy chunk ≤ 25 KB per app |
+| **6.3** | **Conversation kit.** Call or chat with a customer persona: the learner picks or types replies; branches; the customer's mood changes; scoring on required moments (greet, verify identity, empathise, resolve, close, compliance phrases) and on things not to do. Reuses the debrief and the lesson links | A BPO sample call and a repair-shop counter chat run on web and phone, offline |
+| **6.4** | **Production board and quality gates (HQ).** For each programme: outcomes × lesson / simulator step / questions / translations / review, with gaps in red. Batch AI drafting per duty area (lessons, a scenario per duty area using the right kit, questions). Review queue for experts with comments and sign-off. Gates before publish: every outcome covered, every step has a "why", reading level, all four languages reviewed | HQ can take an empty programme to "ready for review" from one screen |
+| **6.5** | **Programmes batch 1** (drafted with the pipeline, marked *draft – needs expert review*): Laptop and PC Repair, Cellphone Repair, Business Process Outsourcing and Contact Centre, Intermediate End User Computing, Cybersecurity Defender, Robotics | For each: lessons per duty area, at least one real-job simulator per duty area, a 40+ question bank, an assessment plan, all mapped to outcomes |
+| **6.6** | **Programmes batch 2**, plus the Sprint 6 report: Systems Support, Systems Development, Data Analytics, Advanced End User Computing, Drone Piloting and Repairs, Technopreneur | As above; Sprint 6 report with gaps and recommendations |
+
+## Budgets
+- Web shell ≤ 170 KB, unchanged.
+- three.js chunk ≤ 150 KB.
+- Each kit or app chunk ≤ 25 KB.
+- Each language file ≤ 15 KB. Content strings live in the content itself, not the app's language files.
+- Offline pack per programme ≤ 5 MB without optional audio.
+- Mobile bundle ≤ 3.5 MB.
+
+## Honest limits
+- AI drafts are **drafts**. They must be reviewed and signed off by a subject-matter expert for each programme before learners see them. I can produce the drafts and the tools; the experts must come from Muzi's side.
+- Free-speech AI roleplay needs the Anthropic API key (an open item). Scripted conversations work without it.
+
+## Decisions for Srini
+1. **Who reviews content?** Muzi's facilitators/SMEs per programme (recommended), an external reviewer, or MCS's team.
+2. **Order of programmes.** Batch 1 above is my proposal, based on hands-on demand and how well the kits fit. Muzi may prefer the programmes with the first paying cohorts.
+3. **The look of the 3D scenes.** Simple shapes only (recommended: no download, runs on budget phones), or add small compressed 3D models later (≤ 300 KB per scene).
+4. **AI customer roleplay.** Scripted only for now (recommended), or switch on Claude roleplay as soon as the key arrives.
