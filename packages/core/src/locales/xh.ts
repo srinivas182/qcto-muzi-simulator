@@ -1735,6 +1735,24 @@ const xh: Messages = {
   'pb.d.done': "Uyilo lwe-AI olwenziweyo: {list}. Nganye ifuna ukuphononongwa yi-SME.",
   'pb.d.nothing': "Akukho nto yayingekho: akukho luyilo lutsha.",
   'pb.d.failed': "Akukwazekanga ukubhala: {list}. Zama kwakhona.",
+  // Sprint 6.4c: SME review queue (HQ)
+  'rq.title': "Uluhlu lokuphonononga",
+  'rq.lead': "Yonke into elinde ukusayinwa yingcali, kuzo zonke iinkqubo. Uyilo lwe-AI luza kuqala. Sayina kwi-studio; thethani apha.",
+  'rq.empty': "Akukho nto ilindileyo",
+  'rq.emptyBody': "Zonke izifundo, iimeko neemvavanyo sele zisayiniwe.",
+  'rq.ai': "Uyilo lwe-AI",
+  'rq.k.lesson': "Isifundo",
+  'rq.k.scenario': "I-simulator",
+  'rq.k.task': "Umsebenzi wovavanyo",
+  'rq.comments': "Izimvo ({n} ezivulekileyo)",
+  'rq.open': "Phonononga kwi-studio",
+  'rq.noComments': "Akukabikho zimvo.",
+  'rq.add': "Yongeza uluvo",
+  'rq.ref': "I-id yenyathelo okanye yebhloko (akunyanzelekanga)",
+  'rq.post': "Thumela uluvo",
+  'rq.resolve': "Phawula njengesonjululweyo",
+  'rq.reopen': "Vula kwakhona",
+  'rq.resolvedBy': "kusonjululwe ngu-{name}",
 };
 
 export default xh;

@@ -143,6 +143,36 @@ describe('HQ coverage and providers', () => {
     });
   });
 
+  it('the review queue lists what waits for an SME, AI drafts first, with a comment thread per item', async () => {
+    const items = [
+      { type: 'activity', kind: 'scenario', id: 's1', code: 'TS-S02', title: 'A caller can’t print', programme: { code: 'technical-support', title: 'Technical Support' }, ai: true, open_comments: 1, updated_at: null },
+      { type: 'task', kind: 'test', id: 't1', code: 'TS-K01', title: 'Duty area 1 test', programme: { code: 'technical-support', title: 'Technical Support' }, ai: false, open_comments: 0, updated_at: null },
+    ];
+    const calls = mockApi({
+      '/platform/review-queue': { data: items },
+      '/platform/content-comments/activity/s1': { data: [{ id: 'c1', ref: 'verify', body: 'Make this step critical.', author: 'Zanele', at: '2026-11-28T10:00:00Z', resolved: false, resolved_by: null }] },
+      '/platform/content-comments': { data: { id: 'c2' } },
+      '/platform/content-comments/c1': { data: { id: 'c1', resolved: true } },
+    }, session({ area: 'platform', tenant: null, permissions: ['content.review'], navigation: nav('hq', 'hq.review') }));
+    renderAt('/hq/review');
+    expect(await screen.findByText('A caller can’t print')).toBeInTheDocument();
+    expect(screen.getByText('AI draft')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Review in studio' }).map((a) => a.getAttribute('href'))).toEqual(['/hq/programmes/technical-support/scenarios/s1', '/hq/programmes/technical-support/assessment/t1']);
+    fireEvent.click(screen.getByRole('button', { name: 'Comments (1 open)' }));
+    expect(await screen.findByText('Make this step critical.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Add a comment'), { target: { value: 'Agreed, and add a receipt step.' } });
+    fireEvent.change(screen.getByLabelText('Step or block id (optional)'), { target: { value: 'receipt' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark resolved' }));
+    await waitFor(() => {
+      const sent = calls.mock.calls.filter(([, init]) => ['POST', 'PATCH'].includes(String((init as RequestInit | undefined)?.method))).map(([u, init]) => [String(u).replace(/^.*\/api\/v1/, ''), JSON.parse(String((init as RequestInit).body))]);
+      expect(sent).toEqual([
+        ['/platform/content-comments', { subject_type: 'activity', subject_id: 's1', ref: 'receipt', body: 'Agreed, and add a receipt step.' }],
+        ['/platform/content-comments/c1', { resolved: true }],
+      ]);
+    });
+  });
+
   it('shows readiness and lets an author set coverage per outcome', async () => {
     const calls = mockApi({
       '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },

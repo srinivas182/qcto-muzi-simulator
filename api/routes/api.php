@@ -40,6 +40,7 @@ use App\Http\Controllers\Api\V1\Programmes\ProductionController;
 use App\Http\Controllers\Api\V1\Programmes\ProgrammeStudioController;
 use App\Http\Controllers\Api\V1\Programmes\ProviderProgrammeController;
 use App\Http\Controllers\Api\V1\Programmes\ReferencePageController;
+use App\Http\Controllers\Api\V1\Programmes\ReviewQueueController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
@@ -47,6 +48,7 @@ use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
 use App\Http\Controllers\Api\V1\Workplace\MentorController;
+use App\Models\ContentComment;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -302,6 +304,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/programmes/{programme}/activities', [LessonStudioController::class, 'index'])->name('programmes.activities');
                 Route::get('/activities', [LessonStudioController::class, 'all'])->name('activities.index');
                 Route::get('/programmes/{programme}/production', [ProductionController::class, 'show'])->name('programmes.production');
+                // SME review queue and comments (Sprint 6.4c).
+                Route::get('/review-queue', [ReviewQueueController::class, 'index'])->name('review-queue');
+                Route::get('/content-comments/{type}/{id}', [ReviewQueueController::class, 'comments'])->whereIn('type', ContentComment::SUBJECTS)->whereUuid('id')->name('content-comments.index');
+                Route::post('/content-comments', [ReviewQueueController::class, 'store'])->middleware('throttle:60,1')->name('content-comments.store');
+                Route::patch('/content-comments/{comment}', [ReviewQueueController::class, 'resolve'])->whereUuid('comment')->name('content-comments.resolve');
                 Route::get('/activities/{activity}', [LessonStudioController::class, 'show'])->whereUuid('activity')->name('activities.show');
             });
             Route::middleware('permission:content.author')->group(function (): void {

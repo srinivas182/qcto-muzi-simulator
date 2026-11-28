@@ -1735,6 +1735,24 @@ const af: Messages = {
   'pb.d.done': "KI-konsepte gemaak: {list}. Elkeen moet deur ’n SME nagegaan word.",
   'pb.d.nothing': "Niks het ontbreek nie: geen nuwe konsepte nie.",
   'pb.d.failed': "Kon nie skryf nie: {list}. Probeer weer.",
+  // Sprint 6.4c: SME review queue (HQ)
+  'rq.title': "Hersieningsry",
+  'rq.lead': "Alles wat op ’n kenner se goedkeuring wag, oor alle programme. KI-konsepte kom eerste. Keur in die ateljee goed; praat hier.",
+  'rq.empty': "Niks wag nie",
+  'rq.emptyBody': "Elke les, scenario en toets is goedgekeur.",
+  'rq.ai': "KI-konsep",
+  'rq.k.lesson': "Les",
+  'rq.k.scenario': "Simulator",
+  'rq.k.task': "Assesseringstaak",
+  'rq.comments': "Kommentaar ({n} oop)",
+  'rq.open': "Hersien in ateljee",
+  'rq.noComments': "Nog geen kommentaar nie.",
+  'rq.add': "Voeg kommentaar by",
+  'rq.ref': "Stap- of blok-id (opsioneel)",
+  'rq.post': "Plaas kommentaar",
+  'rq.resolve': "Merk as opgelos",
+  'rq.reopen': "Heropen",
+  'rq.resolvedBy': "opgelos deur {name}",
 };
 
 export default af;
