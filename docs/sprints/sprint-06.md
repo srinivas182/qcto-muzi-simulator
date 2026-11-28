@@ -302,3 +302,43 @@ for all 12 remaining programmes, ready for expert review.
 | One-by-one drafting is slow for 13 programmes | Batch AI drafting per duty area from the board | **6.4b (next PR)** |
 | SMEs work by email and Word comments | A review queue with comments and sign-off per item | **6.4b (next PR)** |
 | Gates are warnings, not blocks | Proposed: block *publish* when a gate fails, with an HQ override that is recorded | Proposed for later (after SMEs try the warnings) |
+
+## 6.4b notes: batch AI drafting per duty area (done)
+
+The SME review queue with comments moves to **6.4c**, to keep this PR small.
+
+**Built**
+- **"Draft the gaps with AI"** on each duty area of the production board, for HQ authors. It drafts only what is missing:
+  - a **lesson** for each outcome that has none, using the existing lesson drafter;
+  - one **scenario** for the duty area, in the scene the author picks, if none practises its outcomes. Scenes made for the programme are listed first;
+  - a **knowledge test** with about four questions per outcome (40 at most), if none tests them.
+- **Scenario AI drafting is new** (`ScenarioStudio::aiDraft`):
+  - it uses only the chosen scene's own objects;
+  - it uses the step shapes that fit the kit: tap, place and choose on a bench; typing on a desk; customer turns with moments on a call;
+  - the draft goes through the same cleaning as hand-made content.
+- **Drafts are safe:**
+  - nothing that exists is changed, and running it again makes nothing new;
+  - every draft is marked *AI draft* and fails the SME gate until an SME reviews it (decision 1);
+  - nothing is published;
+  - each part is tried on its own, so a failed AI call is reported ("Could not draft: scenario") while the rest is kept.
+- **It runs in the background** as a queued job. The board shows progress and refreshes every few seconds while drafting. Without the AI key the button is replaced by a note.
+- **Bug caught by the test:** the first version of the scenario drafter stored the draft in the wrong shape, so the studio would have opened it empty. The test now checks that the studio opens it normally.
+
+**Budgets**: first load 154.8 KB of 170.
+
+**Tests**: API 301, web 143, mobile 49. They cover:
+- a full duty area drafted (a lesson per outcome, a scenario and a test), all flagged for the SME and none published;
+- a re-run making nothing new;
+- a partial failure;
+- no AI key;
+- an unknown scene.
+
+### Gaps we fill and best recommendations (6.4b)
+| Gap against leaders | What we did / recommend | When |
+|---|---|---|
+| AI course tools draft one lesson at a time and know nothing of the qualification | Drafts start from the QCTO outcomes of a duty area and fill only the gaps the board shows | In this sprint |
+| AI scenario tools invent free-form scenes that need a 3D team | Scenario drafts are limited to the scene's real objects and the kit's step types, so they run straight away | In this sprint |
+| AI drafts published without expert eyes | Every draft fails the SME gate until reviewed; nothing is published | In this sprint |
+| SMEs comment by email | Review queue with comments and sign-off | **6.4c (next PR)** |
+| AI cost per batch is not visible | Show the number of AI calls and the estimated cost per batch on the board | Proposed for later |
+| Drafting a whole programme in one click | "Draft all duty areas", queued one after another, once SMEs are happy with one duty area's quality | Proposed for later |

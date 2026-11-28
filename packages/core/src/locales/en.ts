@@ -1724,6 +1724,15 @@ const en = {
   'pb.g.outcome': "Not linked to an outcome",
   'pb.g.empty': "No content yet",
   'pb.readingNote': "Reading check: sentences of 20 words or fewer, and few very long words. It is a warning for the SME: the job’s own terms are fine.",
+  // Sprint 6.4b: batch AI drafting per duty area (HQ)
+  'pb.d.go': "Draft the gaps with AI",
+  'pb.d.scene': "Scene for the simulator",
+  'pb.d.noKey': "AI drafting needs the AI key.",
+  'pb.d.started': "Drafting started. It takes a few minutes.",
+  'pb.d.running': "Drafting with AI… {n} made so far.",
+  'pb.d.done': "AI drafts made: {list}. Each needs an SME’s review.",
+  'pb.d.nothing': "Nothing was missing: no new drafts.",
+  'pb.d.failed': "Could not draft: {list}. Try again.",
 } as const;
 
 export type MessageKey = keyof typeof en;

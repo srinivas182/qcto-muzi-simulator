@@ -8,6 +8,7 @@ use App\Ai\Claude;
 use App\Audit\AuditLogger;
 use App\Models\Activity;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -25,6 +26,47 @@ final class ScenarioStudio
         private readonly ActivityCatalogue $catalogue,
         private readonly AuditLogger $audit,
     ) {}
+
+    /**
+     * Sprint 6.4: an AI first draft of a scenario in a chosen scene, for the activity's outcomes. Only the scene's
+     * own objects may be used, and the step types fit the kit (3D bench, desktop, conversation). The draft is
+     * cleaned like any other and marked as an AI draft: an SME must review it before it can be published.
+     */
+    public function aiDraft(Activity $a, string $scene, User $actor): Activity
+    {
+        $objects = ScenarioContent::scenes()[$scene] ?? null;
+        if ($objects === null) {
+            throw ValidationException::withMessages(['scene' => 'Choose a scene.']);
+        }
+        if (! $this->ai->configured()) {
+            throw ValidationException::withMessages(['ai' => 'AI drafting is not set up: add ANTHROPIC_API_KEY.']);
+        }
+        $kit = ScenarioContent::sceneKits()[$scene] ?? 'bench';
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $a->programme_version_id)->whereIn('code', $a->outcomeCodes())->orderBy('position')->get(['code', 'statement']);
+        $shapes = match ($kit) {
+            'talk' => 'Every step is a customer turn: {"id":"greet","type":"choose","line":"what the customer says (empty for the opening)","prompt":"short instruction","options":["best reply","wrong reply","wrong reply"],"answer":0,"moment":"greet|verify|empathise|resolve|close|comply","why":"why it matters","outcome":"code","critical":false,"wrong":[{"on":"option:1","effect":"customer","message":"what happens"}]}. Mark identity checks and rules (receipts, privacy) as critical.',
+            'desk' => 'Step shapes: {"id":"open","type":"tap","target":"object","prompt":"...","why":"...","outcome":"code"}, {"id":"total","type":"type","target":"object","answers":["accepted answer","another accepted form"],"prompt":"...","why":"...","outcome":"code"}, {"id":"cause","type":"choose","prompt":"...","options":["..."],"answer":0,"why":"...","outcome":"code"}.',
+            default => 'Step shapes: {"id":"unplug","type":"tap","target":"object","prompt":"...","why":"...","outcome":"code","critical":true}, {"id":"fitram","type":"place","target":"object to move","slot":"where it goes","prompt":"...","why":"...","outcome":"code"}, {"id":"cause","type":"choose","prompt":"...","options":["..."],"answer":0,"why":"...","outcome":"code"}. Mark safety steps as critical.',
+        };
+        $data = $this->ask(
+            'You design short, realistic workplace simulator scenarios for South African learners on QCTO occupational programmes. Plain words, short sentences, '
+            .'real South African workplaces and customers. Every step has a "why" that explains why it matters on the job. Wrong moves have a realistic consequence. Never invent laws or standards.',
+            "Programme: {$a->version->programme->title}\nScenario: {$a->title}\nAim: ".($a->summary ?? '')."\nScene: {$scene} ({$kit})\nObjects you may use (ids): ".implode(', ', $objects)
+            ."\nOutcomes it must practise:\n".$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
+            ."\n\nReturn {\"job\":{\"minutes\":10,\"customer\":\"one sentence about the customer\"},\"steps\":[...]} with 5 to 9 steps in order. Step ids: 4 to 12 lowercase letters or digits. "
+            .$shapes,
+        );
+        [$scenario, $problems] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => 70, 'job' => $data['job'] ?? null, 'variants' => [], 'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))]);
+        if ($scenario['steps'] === []) {
+            throw ValidationException::withMessages(['ai' => 'The AI draft had no usable steps. Try again.']);
+        }
+        $a = $this->save($a, ['scenario' => $scenario], $actor);
+        $draft = self::draftOf($a);
+        $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => ['en' => ['ai' => true]] + $draft['review']]]);
+        $this->audit->record('activities.ai_drafted', $a, null, ['steps' => count($scenario['steps']), 'scene' => $scene, 'problems' => count($problems)], $actor);
+
+        return $a->refresh();
+    }
 
     /** @return array{scenario: array<string, mixed>, i18n: array<string, mixed>, review: array<string, mixed>} */
     public static function draftOf(Activity $a): array
@@ -198,5 +240,15 @@ final class ScenarioStudio
     private function english(array $s): array
     {
         return ['job' => $s['job']['customer'] ?? null, 'steps' => array_map(fn ($st) => [$st['id'], $st['prompt'], $st['why'], $st['hints'], $st['options'] ?? null, array_column($st['wrong'], 'message'), ...(($st['line'] ?? '') !== '' ? [$st['line']] : [])], (array) ($s['steps'] ?? []))];
+    }
+
+    /** @return array<string, mixed> */
+    private function ask(string $system, string $prompt): array
+    {
+        try {
+            return $this->ai->json($system, $prompt, 6000);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['ai' => $e->getMessage()]);
+        }
     }
 }

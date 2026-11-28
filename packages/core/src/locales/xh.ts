@@ -1726,6 +1726,15 @@ const xh: Messages = {
   'pb.g.outcome': "Akudityaniswanga nesiphumo",
   'pb.g.empty': "Akukabikho mxholo",
   'pb.readingNote': "Ukuhlolwa kokufundeka: izivakalisi ezinamagama angama-20 okanye ngaphantsi, namagama amade kakhulu ambalwa. Sisilumkiso se-SME: amagama omsebenzi ngokwawo alungile.",
+  // Sprint 6.4b: batch AI drafting per duty area (HQ)
+  'pb.d.go': "Bhala izikhewu nge-AI",
+  'pb.d.scene': "Imeko ye-simulator",
+  'pb.d.noKey': "Ukubhala nge-AI kufuna isitshixo se-AI.",
+  'pb.d.started': "Ukubhala kuqalile. Kuthatha imizuzu embalwa.",
+  'pb.d.running': "Kubhalwa nge-AI… sele kwenziwe ezi-{n}.",
+  'pb.d.done': "Uyilo lwe-AI olwenziweyo: {list}. Nganye ifuna ukuphononongwa yi-SME.",
+  'pb.d.nothing': "Akukho nto yayingekho: akukho luyilo lutsha.",
+  'pb.d.failed': "Akukwazekanga ukubhala: {list}. Zama kwakhona.",
 };
 
 export default xh;
