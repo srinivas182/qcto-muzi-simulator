@@ -5,6 +5,9 @@
 #   ./deploy.sh update             pull the latest code, build, back up, migrate, restart, check; rolls back on failure
 #   ./deploy.sh update --tag TAG   deploy an image that is already built (for example after a manual build)
 #   ./deploy.sh rollback           go back to the previous release
+#   ./deploy.sh backup             encrypted database + files backup (nightly by cron); off-site copy if set
+#   ./deploy.sh restore FILE       put a database backup back (asks to confirm; --yes to skip)
+#   ./deploy.sh monitor            containers, disk, backups, queue: emails ALERT_EMAIL about problems (cron, every 5 min)
 #   ./deploy.sh status | logs [service] | artisan <command…> | check
 #
 # Non-interactive install (CI or scripted): ./deploy.sh install --domain example.co.za --email you@example.co.za
@@ -52,6 +55,70 @@ backup_db() { # backup_db LABEL: an encrypted dump before risky steps (full back
   ok "Database backed up to $file"
 }
 
+cmd_backup() {
+  [ -f "$ENV_FILE" ] || fail "Not installed yet"
+  local stamp pass; stamp="$(date +%Y%m%d-%H%M%S)"; pass="$(getenv BACKUP_PASSPHRASE)"
+  backup_db nightly
+  compose_tag "$(current_tag)" exec -T app tar czf - -C /app/api/storage app \
+    | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$pass" > "backups/$stamp-files.tar.gz.enc"
+  ok "Files backed up to backups/$stamp-files.tar.gz.enc"
+  find backups -name '*.enc' -mtime +7 -delete
+  # Off-site copy to any S3-compatible storage (set BACKUP_S3_BUCKET, _ENDPOINT, _KEY, _SECRET). Keep it in South Africa.
+  local bucket; bucket="$(getenv BACKUP_S3_BUCKET || true)"
+  if [ -n "$bucket" ]; then
+    docker run --rm -v "$PWD/backups:/backups:ro" -e AWS_ACCESS_KEY_ID="$(getenv BACKUP_S3_KEY)" -e AWS_SECRET_ACCESS_KEY="$(getenv BACKUP_S3_SECRET)" \
+      amazon/aws-cli s3 sync /backups "s3://$bucket/simuwork/" --endpoint-url "$(getenv BACKUP_S3_ENDPOINT)" --exclude '*' --include "$stamp-*" --include "*-nightly.sql.gz.enc" >/dev/null
+    ok "Copied off-site to $bucket"
+  fi
+  date +%s > "$STATE/last-backup"
+}
+
+cmd_restore() {
+  local file="${1:-}" yes="${2:-}"
+  [ -f "$file" ] || fail "Backup file not found: $file"
+  [[ "$file" == *.sql.gz.enc ]] || fail "Choose a database backup (*.sql.gz.enc)"
+  if [ "$yes" != "--yes" ]; then
+    read -rp "This REPLACES the current database with $file. Type RESTORE to continue: " a; [ "$a" = RESTORE ] || fail "Cancelled"
+  fi
+  local tag db user; tag="$(current_tag)"; db="$(getenv DB_DATABASE)"; user="$(getenv DB_USERNAME)"
+  say "Stopping the app, worker and scheduler…"
+  compose_tag "$tag" stop app worker scheduler >/dev/null
+  compose_tag "$tag" exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)" -c "CREATE DATABASE \"$db\" OWNER \"$user\"" >/dev/null
+  # Restored as the app's own role, so it owns the tables again and row-level security still applies.
+  openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$(getenv BACKUP_PASSPHRASE)" -in "$file" | gunzip \
+    | compose_tag "$tag" exec -T postgres psql -q -v ON_ERROR_STOP=1 -U "$user" -d "$db" >/dev/null
+  compose_tag "$tag" start app worker scheduler >/dev/null
+  healthy "$tag" || fail "The app did not come back. Check: ./deploy.sh logs app"
+  artisan migrate --force
+  artisan ops:check
+  ok "Restored $file."
+}
+
+cmd_monitor() {
+  [ -f "$ENV_FILE" ] || exit 0
+  local tag problems=(); tag="$(current_tag)"
+  local running; running="$(compose_tag "$tag" ps --status running --services 2>/dev/null | tr '\n' ' ')"
+  for s in app worker scheduler postgres redis; do
+    [[ " $running " == *" $s "* ]] || problems+=("The $s service is not running.")
+  done
+  local used; used="$(df -P / | awk 'NR==2 {gsub("%","",$5); print $5}')"
+  [ "$used" -ge 85 ] && problems+=("The server disk is ${used}% full.")
+  if [ -f "$STATE/last-backup" ]; then
+    local age=$(( ($(date +%s) - $(cat "$STATE/last-backup")) / 3600 ))
+    [ "$age" -ge 26 ] && problems+=("The last backup is ${age} hours old.")
+  elif [ -f "$STATE/installed" ] && [ $(( $(date +%s) - $(cat "$STATE/installed") )) -ge 93600 ]; then
+    problems+=("No backup has been made since installing.")
+  fi
+  if [[ " $running " == *" app "* ]] && ! compose_tag "$tag" exec -T app curl -fsS http://127.0.0.1:9180/up >/dev/null 2>&1; then
+    problems+=("The app is running but not answering its health check.")
+  fi
+  local args=(); for p in "${problems[@]}"; do args+=("--extra=$p"); done
+  # A one-off container sends the email, so alerts still go out when the app itself is down.
+  if compose_tag "$tag" run --rm --no-deps -T worker php artisan ops:monitor --quiet-ok "${args[@]}"; then return 0; fi
+  [ ${#problems[@]} -gt 0 ] && printf '%s\n' "${problems[@]}" >&2
+  return 1
+}
+
 cmd_install() {
   local domain="" email="" demo="" tls="acme" yes="" tag=""
   while [ $# -gt 0 ]; do case "$1" in
@@ -97,6 +164,14 @@ cmd_install() {
   artisan config:cache >/dev/null; artisan route:cache >/dev/null; artisan event:cache >/dev/null
   compose_tag "$tag" restart worker scheduler >/dev/null
   artisan ops:check
+  date +%s > "$STATE/installed"
+  if command -v crontab >/dev/null 2>&1; then
+    local dir; dir="$(pwd)"
+    ( crontab -l 2>/dev/null | grep -v '# simuwork-deploy' || true
+      echo "30 1 * * * cd $dir && ./deploy.sh backup >> $dir/backups/backup.log 2>&1 # simuwork-deploy"
+      echo "*/5 * * * * cd $dir && ./deploy.sh monitor >> $dir/backups/monitor.log 2>&1 # simuwork-deploy" ) | crontab -
+    ok "Nightly backups (01:30) and monitoring (every 5 minutes) are scheduled."
+  fi
 
   ok "SimuWork is running."
   cat <<MSG
@@ -160,6 +235,9 @@ cmd_rollback() {
 case "${1:-}" in
   install)  shift; cmd_install "$@";;
   update)   shift; cmd_update "$@";;
+  backup)   cmd_backup;;
+  restore)  shift; cmd_restore "$@";;
+  monitor)  cmd_monitor;;
   rollback) cmd_rollback;;
   status)   compose_tag "$(current_tag)" ps; echo "Release: $(current_tag)   Previous: $(previous_tag)";;
   logs)     shift; compose_tag "$(current_tag)" logs --tail=200 -f "$@";;

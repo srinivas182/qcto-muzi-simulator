@@ -17,6 +17,9 @@ return [
 
     'name' => env('APP_NAME', 'SimuWork'),
 
+    // Sprint 7.3: where server alerts go (ops:monitor).
+    'alert_email' => env('ALERT_EMAIL'),
+
     /*
     | Application version, reported by /api/v1/health.
     */
