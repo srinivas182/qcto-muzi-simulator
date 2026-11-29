@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
+use Throwable;
+
+/**
+ * Sprint 7.1: refuse to run production with unsafe settings. deploy.sh runs this before switching traffic.
+ *
+ * The most important check is the database role: row-level security keeps providers apart, and a superuser or
+ * a role with BYPASSRLS would ignore it.
+ */
+final class OpsCheck extends Command
+{
+    protected $signature = 'ops:check';
+
+    protected $description = 'Check production safety: database role, app key, debug off, queue, cache, HTTPS';
+
+    public function handle(): int
+    {
+        $failed = false;
+        $check = function (string $what, bool $ok, string $fix = '') use (&$failed): void {
+            $this->line(($ok ? '  <info>ok</info>   ' : '  <error>FAIL</error> ').$what.($ok || $fix === '' ? '' : " — {$fix}"));
+            $failed = $failed || ! $ok;
+        };
+
+        try {
+            $role = DB::selectOne('select rolsuper, rolbypassrls from pg_roles where rolname = current_user');
+            $check('Database reachable', true);
+            $check('App database role is not a superuser', ! $role->rolsuper, 'connect as the simuwork role, never postgres');
+            $check('App database role cannot bypass row-level security', ! $role->rolbypassrls, 'ALTER ROLE ... NOBYPASSRLS');
+            $forced = (int) DB::selectOne("select count(*) as n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relrowsecurity and not c.relforcerowsecurity")->n;
+            $check('Row-level security is forced on every protected table', $forced === 0, "{$forced} table(s) not forced");
+        } catch (Throwable $e) {
+            $check('Database reachable', false, $e->getMessage());
+        }
+        $check('APP_KEY is set', (string) config('app.key') !== '', 'php artisan key:generate (once, and keep it safe)');
+        if (app()->environment('production')) {
+            $check('Debug is off', ! config('app.debug'), 'APP_DEBUG=false');
+            $check('APP_URL uses https', str_starts_with((string) config('app.url'), 'https://'));
+        }
+        $check('Queue uses Redis', config('queue.default') === 'redis', 'QUEUE_CONNECTION=redis');
+        try {
+            Redis::connection()->ping();
+            $check('Redis reachable', true);
+        } catch (Throwable $e) {
+            $check('Redis reachable', false, $e->getMessage());
+        }
+        $check('PLATFORM_DOMAIN is set', (string) config('tenancy.platform_domain') !== 'simuwork.test' || ! app()->environment('production'), 'PLATFORM_DOMAIN=your domain');
+
+        $this->line($failed ? '<error>Not safe to run in production.</error>' : '<info>All checks passed.</info>');
+
+        return $failed ? self::FAILURE : self::SUCCESS;
+    }
+}

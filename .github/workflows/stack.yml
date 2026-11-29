@@ -1,0 +1,106 @@
+name: Production stack
+
+# Sprint 7.1: build the production image and boot the whole stack (app with HTTPS, worker, scheduler,
+# PostgreSQL, Redis) exactly as a server would, then check it from outside over HTTPS.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'Dockerfile'
+      - 'compose.prod.yml'
+      - 'deploy/**'
+      - 'api/**'
+      - 'web/**'
+      - 'packages/**'
+      - 'package-lock.json'
+      - '.github/workflows/stack.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: stack-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SIMUWORK_IMAGE: simuwork
+      SIMUWORK_TAG: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: simuwork:ci
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Production settings for the test
+        run: |
+          cp deploy/env.production.example .env.production
+          sed -i \
+            -e "s#^APP_KEY=.*#APP_KEY=base64:$(openssl rand -base64 32)#" \
+            -e "s#^APP_URL=.*#APP_URL=https://admin.simuwork.test#" \
+            -e "s#^PLATFORM_DOMAIN=.*#PLATFORM_DOMAIN=simuwork.test#" \
+            -e "s#^TLS_MODE=.*#TLS_MODE=internal#" \
+            -e "s#^DB_PASSWORD=.*#DB_PASSWORD=$(openssl rand -hex 16)#" \
+            -e "s#^POSTGRES_ADMIN_PASSWORD=.*#POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 16)#" \
+            -e "s#^REDIS_PASSWORD=.*#REDIS_PASSWORD=$(openssl rand -hex 16)#" \
+            .env.production
+          set -a; . ./.env.production; set +a
+          env | grep -E '^(DB_PASSWORD|POSTGRES_ADMIN_PASSWORD|REDIS_PASSWORD)=' >> "$GITHUB_ENV"
+
+      - name: Start the stack
+        run: |
+          docker compose -f compose.prod.yml --env-file .env.production up -d
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' simuwork-app-1 2>/dev/null)" = healthy ] && break
+            sleep 3
+          done
+          docker compose -f compose.prod.yml --env-file .env.production ps
+
+      - name: Migrate, load the programmes and the demo, and run the safety checks
+        run: |
+          run() { docker compose -f compose.prod.yml --env-file .env.production exec -T app "$@"; }
+          run php artisan migrate --force
+          run php artisan programmes:import --publish
+          run php artisan db:seed --class=DemoSeeder --force
+          run php artisan config:cache
+          run php artisan ops:check
+
+      - name: Check it from outside over HTTPS
+        run: |
+          hq() { curl -fsS -k --resolve admin.simuwork.test:443:127.0.0.1 "https://admin.simuwork.test$1"; }
+          tp() { curl -fsS -k --resolve ubuntu.simuwork.test:443:127.0.0.1 "https://ubuntu.simuwork.test$1"; }
+          hq /up > /dev/null
+          hq /api/v1/health | tee /dev/stderr | grep -q '"status"'
+          hq / | grep -q '<div id="root">'
+          hq /embed/sim-3d.html | grep -q 'id="scene"'
+          tp /api/v1/tenant | tee /dev/stderr | grep -q 'Ubuntu Skills Academy'
+          tp /hq-or-any-page/deep/link | grep -q '<div id="root">'   # the web app handles its own routes
+          # The certificate check answers the server only, never the public.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -k --resolve admin.simuwork.test:443:127.0.0.1 "https://admin.simuwork.test/api/v1/internal/domain-allowed?domain=ubuntu.simuwork.test")
+          [ "$code" = 404 ] || { echo "certificate check is public: $code"; exit 1; }
+          # Plain HTTP goes to HTTPS.
+          curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' --resolve admin.simuwork.test:80:127.0.0.1 http://admin.simuwork.test/ | grep -q '^308 https://'
+          # Security headers.
+          curl -sS -k -I --resolve admin.simuwork.test:443:127.0.0.1 https://admin.simuwork.test/ | tee /dev/stderr | grep -qi 'strict-transport-security'
+
+      - name: Worker and scheduler are running
+        run: |
+          docker compose -f compose.prod.yml --env-file .env.production ps --status running --services | sort | tee /dev/stderr | tr '\n' ' ' | grep -q 'app postgres redis scheduler worker'
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f compose.prod.yml --env-file .env.production logs --tail=200
