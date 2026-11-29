@@ -13,7 +13,7 @@ export type Shape = ['box', number, number, number] | ['cyl', number, number, nu
 export interface Look { p?: Vec; r?: Vec; c?: number; v?: boolean; /** glow colour, for screens and lamps */ glow?: number }
 /** When object `o` is in one of the states `is`, use these looks. Later rules win. */
 export interface Rule extends Look { o: string; is: string | string[] }
-export interface PropNode extends Look { s?: Shape; id?: string; kids?: PropNode[]; when?: Rule[]; /** model file under /scenes/models/ */ model?: string; /** approximate size of the model in KB */ kb?: number }
+export interface PropNode extends Look { s?: Shape; id?: string; kids?: PropNode[]; when?: Rule[]; /** see-through (0–1), for perspex guards and glass */ see?: number; /** model file under /scenes/models/ */ model?: string; /** approximate size of the model in KB */ kb?: number }
 export interface SceneDef {
   id: string;
   camera: { at: Vec; height: number; dist: number; /** step back this far on narrow screens */ narrow: number };

@@ -86,7 +86,7 @@ export class SceneView {
     let obj: Object3D;
     let mesh: Mesh | null = null;
     if (node.s) {
-      mesh = new Mesh(geometry(node.s), new MeshLambertMaterial({ color: node.c ?? 0x9aa5b1 }));
+      mesh = new Mesh(geometry(node.s), new MeshLambertMaterial({ color: node.c ?? 0x9aa5b1, ...(node.see ? { transparent: true, opacity: 1 - node.see, depthWrite: false } : {}) }));
       obj = mesh;
     } else {
       obj = new Group();
