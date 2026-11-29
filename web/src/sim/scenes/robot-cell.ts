@@ -7,7 +7,7 @@ export const robotCell: SceneDef = {
   light: [0, 1.6, 0],
   background: 0xe5e9ee,
   props: [
-    { s: ['box', 5, 0.02, 4], c: 0x9ca3af, p: [0, 0, -0.5] },
+    { s: ['box', 5, 0.02, 4], c: 0x9ca3af, m: 'paint', p: [0, 0, -0.5] },
     { s: ['box', 5, 0.006, 0.08], c: 0xfacc15, p: [0, 0.012, 0.55] },
     // Fence with its guard door.
     { s: ['box', 0.05, 1.6, 0.05], c: 0xf59e0b, p: [-1.2, 0.8, 0.5] },
@@ -31,10 +31,10 @@ export const robotCell: SceneDef = {
     // Control cabinet outside the fence: isolator, e-stop and status lamp.
     {
       p: [-1.7, 0, 0.9], kids: [
-        { s: ['box', 0.5, 1.2, 0.3], c: 0xd1d5db, p: [0, 0.6, 0] },
+        { s: ['box', 0.5, 1.2, 0.3], c: 0xd1d5db, m: 'metal', p: [0, 0.6, 0] },
         { s: ['box', 0.12, 0.12, 0.04], c: 0xfacc15, p: [0, 0.9, 0.17] },
         { s: ['box', 0.04, 0.12, 0.05], id: 'isolator', c: 0xdc2626, p: [0, 0.9, 0.2], when: [{ o: 'isolator', is: 'off', r: [0, 0, Math.PI / 2] }] },
-        { s: ['torus', 0.03, 0.008], id: 'padlock', c: 0x2563eb, p: [0.05, 0.84, 0.22], v: false, when: [{ o: 'padlock', is: 'on', v: true }] },
+        { s: ['torus', 0.03, 0.008], id: 'padlock', c: 0x2563eb, m: 'chrome', p: [0.05, 0.84, 0.22], v: false, when: [{ o: 'padlock', is: 'on', v: true }] },
         { s: ['box', 0.06, 0.1, 0.005], id: 'tag', c: 0xdc2626, p: [0.1, 0.76, 0.22], v: false, when: [{ o: 'tag', is: 'on', v: true }] },
         { s: ['cyl', 0.05, 0.05, 0.04], id: 'estop', c: 0xdc2626, p: [0, 0.6, 0.19], r: [Math.PI / 2, 0, 0], when: [{ o: 'estop', is: 'pressed', p: [0, 0.6, 0.165], c: 0x7f1d1d }] },
         {
@@ -44,14 +44,14 @@ export const robotCell: SceneDef = {
       ],
     },
     // Work table outside the fence with the lock-out kit, spare fingers and the pendant.
-    { s: ['box', 1.1, 0.06, 0.55], c: 0x94a3b8, p: [0.2, 0.75, 1.15] },
-    { s: ['torus', 0.03, 0.008], id: 'padlock', c: 0x2563eb, p: [-0.1, 0.8, 1.1], r: [Math.PI / 2, 0, 0], when: [{ o: 'padlock', is: 'on', v: false }] },
+    { s: ['box', 1.1, 0.06, 0.55], c: 0x94a3b8, m: 'metal', p: [0.2, 0.75, 1.15] },
+    { s: ['torus', 0.03, 0.008], id: 'padlock', c: 0x2563eb, m: 'chrome', p: [-0.1, 0.8, 1.1], r: [Math.PI / 2, 0, 0], when: [{ o: 'padlock', is: 'on', v: false }] },
     { s: ['box', 0.06, 0.1, 0.005], id: 'tag', c: 0xdc2626, p: [0.0, 0.785, 1.2], r: [-Math.PI / 2, 0, 0], when: [{ o: 'tag', is: 'on', v: false }] },
     { s: ['box', 0.1, 0.03, 0.06], id: 'gripper-new', c: 0x475569, p: [0.25, 0.795, 1.1], when: [{ o: 'gripper-new', is: 'in', v: false }] },
     { s: ['box', 0.06, 0.03, 0.12], id: 'tester', c: 0xf2c200, p: [0.45, 0.795, 1.25] },
     {
       s: ['box', 0.16, 0.04, 0.22], id: 'pendant', c: 0x1f2937, p: [0.6, 0.8, 1.05], kids: [
-        { s: ['box', 0.12, 0.004, 0.09], id: 'pendant', c: 0x1d6fe0, glow: 0x0a2550, p: [0, 0.022, -0.04], when: [{ o: 'pendant', is: 'manual', c: 0xf59e0b, glow: 0x3a2a00 }] },
+        { s: ['box', 0.12, 0.004, 0.09], id: 'pendant', c: 0x1d6fe0, m: 'screen', glow: 0x0a2550, p: [0, 0.022, -0.04], when: [{ o: 'pendant', is: 'manual', c: 0xf59e0b, glow: 0x3a2a00 }] },
       ],
     },
   ],

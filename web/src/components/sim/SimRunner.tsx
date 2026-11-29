@@ -4,7 +4,8 @@ import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioConten
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
-import { canWebGL } from '../../lib/webgl';
+import { canWebGL, canWebGL2 } from '../../lib/webgl';
+import { isSlow, parseChoice, startQuality, stepDown, type Quality, type QualityChoice } from '../../sim/quality';
 import { Talk } from './Talk';
 
 const Scene3D = lazy(() => import('./Scene3D'));
@@ -16,8 +17,8 @@ const clock = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(
 
 const VIEW_KEY = 'sw.sim.view';
 const LOOK_KEY = 'sw.sim.look';
-/** Detailed 3D is a download, so it is never the default with data saver on (Sprint 6.1). */
-const savedLook = (): boolean => { try { return localStorage.getItem(LOOK_KEY) === 'detailed' && !dataSaver.get(); } catch { return false; } };
+/** The learner's 3D look: auto unless they picked one (Sprint W1.1). Detailed is a download, so data saver blocks it. */
+const savedLook = (): QualityChoice => { try { return parseChoice(localStorage.getItem(LOOK_KEY)); } catch { return 'auto'; } };
 const savedView = (): '3d' | '2d' => {
   try { return localStorage.getItem(VIEW_KEY) === '2d' ? '2d' : '3d'; } catch { return '3d'; }
 };
@@ -51,8 +52,13 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
   const [s, dispatch] = useReducer((st: SimState, a: SimAction) => simReducer(st, a), content, (c) => (variant === undefined ? startRun(c, mode) : startRun(c, mode, variant)));
   const [view, setView] = useState<'3d' | '2d'>(() => (canWebGL() ? savedView() : '2d'));
   const detailKb = SCENE_INFO[content.scene]?.detail_kb ?? 0;
-  const [detailed, setDetailed] = useState(() => detailKb > 0 && savedLook());
-  const pickLook = (d: boolean) => { setDetailed(d); try { localStorage.setItem(LOOK_KEY, d ? 'detailed' : 'simple'); } catch { /* ignore */ } };
+  const lookFor = (c: QualityChoice): Quality => startQuality(c, { dataSaver: dataSaver.get(), hasModels: detailKb > 0, webgl2: canWebGL2() });
+  const [choice, setChoice] = useState(savedLook);
+  const [quality, setQuality] = useState(() => lookFor(choice));
+  const [stepped, setStepped] = useState(false);
+  const pickLook = (q: Quality) => { setChoice(q); setQuality(lookFor(q)); setStepped(false); try { localStorage.setItem(LOOK_KEY, q); } catch { /* ignore */ } };
+  // On auto, a phone that can't keep up with the opening move gets the next simpler look, once per step down.
+  const onFrames = (ms: number[]) => { if (choice === 'auto' && quality !== 'simple' && isSlow(ms)) { setQuality(stepDown(quality)); setStepped(true); } };
   const [left, setLeft] = useState(() => (content.job?.minutes ?? 0) * 60);
   const [effect, setEffect] = useState<{ kind: NonNullable<SimState['feedback']>['effect']; key: number } | null>(null);
   const step = s.steps[s.step];
@@ -186,10 +192,11 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
           {view === '3d' && (
             <div className="relative h-[46vh] min-h-[280px] overflow-hidden rounded-2xl border border-line">
               <Suspense fallback={<div className="grid h-full place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
-                <Scene3D sceneId={content.scene} scene={s.scene} holding={s.holding} effect={effect} onTap={act} label={step.prompt} detailed={detailed} />
+                <Scene3D sceneId={content.scene} scene={s.scene} holding={s.holding} effect={effect} onTap={act} label={step.prompt} quality={quality} onFrames={onFrames} />
               </Suspense>
             </div>
           )}
+          {view === '3d' && stepped && <p role="status" className="text-[12px] text-muted">{t('sim.lookStepped')}</p>}
           {/* Every object as a big button: the 2D view, and in 3D an alternative to precise tapping. */}
           <div className={cx('grid gap-2', view === '3d' ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3')}>
             {touchable(content).map((id) => (
@@ -207,10 +214,13 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
         <span>{t(talk ? 'sim.talk.how' : desk ? 'sim.desk.how' : 'sim.how')}</span>
         {desk || talk ? null : canWebGL() ? (
           <span className="flex gap-1">
-            {view === '3d' && detailKb > 0 && (
+            {view === '3d' && canWebGL2() && (
               <span role="group" aria-label={t('sim.look')} className="mr-2 flex gap-1">
-                <button type="button" aria-pressed={!detailed} onClick={() => pickLook(false)} className={cx('h-8 rounded-lg px-2', !detailed && 'bg-surface-2 text-ink')}>{t('sim.lookSimple')}</button>
-                <button type="button" aria-pressed={detailed} onClick={() => pickLook(true)} className={cx('h-8 rounded-lg px-2', detailed && 'bg-surface-2 text-ink')}>{t('sim.lookDetailed', { kb: detailKb })}</button>
+                {(['simple', 'standard', ...(detailKb > 0 ? ['detailed' as const] : [])] as Quality[]).map((q) => (
+                  <button key={q} type="button" aria-pressed={quality === q} onClick={() => pickLook(q)} className={cx('h-8 rounded-lg px-2', quality === q && 'bg-surface-2 text-ink')}>
+                    {q === 'simple' ? t('sim.lookSimple') : q === 'standard' ? t('sim.lookStandard') : t('sim.lookDetailed', { kb: detailKb })}
+                  </button>
+                ))}
               </span>
             )}
             <button type="button" aria-pressed={view === '3d'} onClick={() => switchView('3d')} className={cx('flex h-8 items-center gap-1 rounded-lg px-2', view === '3d' && 'bg-surface-2 text-ink')}><Box className="size-3.5" />{t('sim.view3d')}</button>
