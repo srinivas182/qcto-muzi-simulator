@@ -28,9 +28,6 @@ jobs:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      SIMUWORK_IMAGE: simuwork
-      SIMUWORK_TAG: ci
     steps:
       - uses: actions/checkout@v4
 
@@ -46,40 +43,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Production settings for the test
-        run: |
-          cp deploy/env.production.example .env.production
-          sed -i \
-            -e "s#^APP_KEY=.*#APP_KEY=base64:$(openssl rand -base64 32)#" \
-            -e "s#^APP_URL=.*#APP_URL=https://admin.simuwork.test#" \
-            -e "s#^PLATFORM_DOMAIN=.*#PLATFORM_DOMAIN=simuwork.test#" \
-            -e "s#^TLS_MODE=.*#TLS_MODE=internal#" \
-            -e "s#^ACME_EMAIL=.*#ACME_EMAIL=ci@simuwork.test#" \
-            -e "s#^APP_ENV=.*#APP_ENV=staging#" \
-            -e "s#^DB_PASSWORD=.*#DB_PASSWORD=$(openssl rand -hex 16)#" \
-            -e "s#^POSTGRES_ADMIN_PASSWORD=.*#POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 16)#" \
-            -e "s#^REDIS_PASSWORD=.*#REDIS_PASSWORD=$(openssl rand -hex 16)#" \
-            .env.production
-          set -a; . ./.env.production; set +a
-          env | grep -E '^(DB_PASSWORD|POSTGRES_ADMIN_PASSWORD|REDIS_PASSWORD)=' >> "$GITHUB_ENV"
-
-      - name: Start the stack
-        run: |
-          docker compose -f compose.prod.yml --env-file .env.production up -d
-          for i in $(seq 1 60); do
-            [ "$(docker inspect -f '{{.State.Health.Status}}' simuwork-app-1 2>/dev/null)" = healthy ] && break
-            sleep 3
-          done
-          docker compose -f compose.prod.yml --env-file .env.production ps
-
-      - name: Migrate, load the programmes and the demo, and run the safety checks
-        run: |
-          run() { docker compose -f compose.prod.yml --env-file .env.production exec -T app "$@"; }
-          run php artisan migrate --force
-          run php artisan programmes:import --publish
-          run php artisan db:seed --class=DemoSeeder --force
-          run php artisan config:cache
-          run php artisan ops:check
+      - name: Install with deploy.sh, exactly as on a server
+        run: ./deploy.sh install --domain simuwork.test --email ci@simuwork.test --demo --tls internal --tag ci --yes
 
       - name: Check it from outside over HTTPS
         run: |
@@ -100,8 +65,8 @@ jobs:
           # The certificate check answers the server only, never the public.
           expect admin.simuwork.test '/api/v1/internal/domain-allowed?domain=ubuntu.simuwork.test' 404 ''
           # ...and inside, it allows real providers and refuses strangers.
-          docker compose -f compose.prod.yml --env-file .env.production exec -T app curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:9180/api/v1/internal/domain-allowed?domain=ubuntu.simuwork.test' | grep -qx 200
-          docker compose -f compose.prod.yml --env-file .env.production exec -T app curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:9180/api/v1/internal/domain-allowed?domain=evil.example.com' | grep -qx 404
+          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production exec -T app curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:9180/api/v1/internal/domain-allowed?domain=ubuntu.simuwork.test' | grep -qx 200
+          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production exec -T app curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:9180/api/v1/internal/domain-allowed?domain=evil.example.com' | grep -qx 404
           # Plain HTTP goes to HTTPS.
           code=$(curl -s -o /dev/null -w '%{http_code}' --resolve admin.simuwork.test:80:127.0.0.1 http://admin.simuwork.test/); echo "http -> $code"; [ "$code" = 301 ] || [ "$code" = 308 ]
           # Security headers.
@@ -110,8 +75,19 @@ jobs:
 
       - name: Worker and scheduler are running
         run: |
-          docker compose -f compose.prod.yml --env-file .env.production ps --status running --services | sort | tee /dev/stderr | tr '\n' ' ' | grep -q 'app postgres redis scheduler worker'
+          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production ps --status running --services | sort | tee /dev/stderr | tr '\n' ' ' | grep -q 'app postgres redis scheduler worker'
+
+      - name: A broken update rolls itself back, after backing up the database
+        run: |
+          printf 'FROM simuwork:ci\nCMD ["sleep", "infinity"]\n' | docker build -q -t simuwork:broken -
+          if ./deploy.sh update --tag broken; then echo "a broken release was accepted"; exit 1; fi
+          [ "$(cat .deploy/current)" = ci ] || { echo "not rolled back"; exit 1; }
+          ./deploy.sh check
+          ls backups/*-before-broken.sql.gz.enc
+          # The backup is encrypted, and decrypts to a real dump with the passphrase.
+          f=$(ls backups/*-before-broken.sql.gz.enc); ! zcat "$f" >/dev/null 2>&1
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$(grep ^BACKUP_PASSPHRASE= .env.production | cut -d= -f2)" -in "$f" | gunzip | grep -q 'CREATE TABLE public.tenants'
 
       - name: Logs on failure
         if: failure()
-        run: docker compose -f compose.prod.yml --env-file .env.production logs --tail=200
+        run: SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production logs --tail=200

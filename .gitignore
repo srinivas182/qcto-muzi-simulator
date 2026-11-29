@@ -11,3 +11,8 @@ mobile/.expo/
 mobile/ios/
 mobile/android/
 .lighthouseci/
+
+# Production server (deploy.sh): secrets, release state, backups
+.env.production
+.deploy/
+backups/
