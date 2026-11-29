@@ -35,7 +35,7 @@ COPY deploy/Caddyfile /etc/simuwork/Caddyfile
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION} XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config
 # Run as www-data; only the server binary may bind ports 80 and 443.
-RUN rm -f .env && php artisan package:discover --ansi && php artisan storage:link --relative && mkdir -p storage/app/public storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache /data /config \
+RUN rm -f .env && php artisan package:discover --ansi && php artisan storage:link && mkdir -p storage/app/public storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache /data /config \
  && chown -R www-data:www-data storage bootstrap/cache /data /config \
  && setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp
 USER www-data
