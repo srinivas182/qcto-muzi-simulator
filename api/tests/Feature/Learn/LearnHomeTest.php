@@ -80,8 +80,9 @@ final class LearnHomeTest extends AccessTestCase
 
     public function test_starting_keeps_the_seat_and_only_the_owner_can_start(): void
     {
-        [, $other] = $this->person($this->ubuntu, 'learner');
-        app(TenantContext::class)->runAs($this->ubuntu, fn () => Learner::query()->create(['user_id' => User::query()->latest('created_at')->value('id'), 'first_names' => 'Other', 'surname' => 'Learner',
+        [$otherUser, $other] = $this->person($this->ubuntu, 'learner');
+        // Use the user just made: "latest created" was flaky when two users shared a timestamp.
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => Learner::query()->create(['user_id' => $otherUser->id, 'first_names' => 'Other', 'surname' => 'Learner',
             'id_type' => 'passport', 'phone' => '+27825550109', 'status' => 'active'] + IdNumbers::protect('passport', 'A9999999')));
         $this->fresh()->postJson($this->url("/learn/enrolments/{$this->enrolment->id}/start"), [], $this->bearer($other))->assertNotFound();
 
