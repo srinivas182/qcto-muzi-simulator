@@ -4,7 +4,8 @@
 name: simuwork
 
 x-app: &app
-  image: ${SIMUWORK_IMAGE:-ghcr.io/srinivas182/simuwork}:${SIMUWORK_TAG:-latest}
+  image: ${SIMUWORK_IMAGE:-simuwork}:${SIMUWORK_TAG:-latest}
+  pull_policy: never # built on the server by deploy.sh
   env_file: .env.production
   environment:
     DB_HOST: postgres
