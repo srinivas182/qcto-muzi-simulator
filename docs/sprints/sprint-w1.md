@@ -1,6 +1,6 @@
 # Sprint W1: Detailed 3D, with Cellphone Repair as the flagship
 
-Status: **draft for approval, 29 Nov 2026** · Owner: Mayura Consultancy Services
+Status: **approved 29 Nov 2026** (reference phone: Samsung Galaxy A05s / A15 class) · Owner: Mayura Consultancy Services
 
 ## Goal
 When Muzi opens a simulator, the first reaction should be "wow, that looks real", **on a budget Android phone**, not only on a laptop.
@@ -78,7 +78,7 @@ Most SA learners have a budget Android phone and pay for data, so a leader's rea
 - **Content:** the five scenarios are written by MCS from the programme's duty areas. **They stay marked "awaiting SME review"** until Muzi's Cellphone Repair SME signs them off, the same gate as the AI drafts.
 
 ## What Srini needs to provide
-1. **The reference budget phone** we tune for. My suggestion is a Samsung Galaxy A05s or A15 class phone (common in SA and cheap). Someone with that phone needs to open the test link and send the readout, about 10 minutes in W1.5.
+1. **The reference budget phone:** agreed, a Samsung Galaxy A05s or A15 class phone. Someone with that phone needs to open the test link and send the readout, about 10 minutes in W1.5.
 2. **The 3D artist** (optional for W1): a brief for the hero phone model comes in W1.4, and their model can replace the code-built one later without changing anything else.
 3. **Muzi's Cellphone Repair SME** to review the five scenarios: names and email.
 4. **Optional:** Meshy or Tripo accounts if you want AI-generated props. CC0 libraries cover W1 without them.
