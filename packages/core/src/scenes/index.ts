@@ -41,7 +41,7 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     multimeter: o('bench', 'Multimeter', 'I-multimeter', 'I-multimeter', 'Multimeter'),
     screen: o('off', 'Laptop screen', 'Isikrini se-laptop', 'Isikrini se-laptop', 'Skootrekenaarskerm', true),
   } },
-  'phone-bench': { id: 'phone-bench', title: 'Cellphone repair bench', programmes: ['cellphone-repair'], objects: {
+  'phone-bench': { id: 'phone-bench', title: 'Cellphone repair bench', programmes: ['cellphone-repair'], detail_kb: 44, objects: {
     'phone-power': o('on', 'Phone power button', 'Inkinobho yamandla yefoni', 'Iqhosha lombane lefowuni', 'Foon-kragknoppie'),
     strap: o('off', 'Antistatic wrist strap', 'Ibhande lesihlakala elivimbela ugesi omile', 'Ibhanti lesihlahla elithintela umbane ongashukumiyo', 'Antistatiese polsband'),
     'heat-pad': o('off', 'Heat pad', 'Iphedi yokushisa', 'Iphedi yobushushu', 'Hittepad'),

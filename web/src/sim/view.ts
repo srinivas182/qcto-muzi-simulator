@@ -334,6 +334,8 @@ export class SceneView {
       await Promise.all(withModels.map(async (b) => {
         const model = await loadModel(`/scenes/models/${b.node.model}`);
         (b.mesh!.material as Material).visible = false;
+        // The model replaces the prop's fixed decoration too (a handle, a screen); parts that change with the state stay.
+        for (const k of b.node.kids ?? []) if (!k.when?.length) for (const x of this.built) if (x.node === k && x.mesh) (x.mesh.material as Material).visible = false;
         model.traverse((o) => { o.userData.id = b.obj.userData.id; if (o instanceof Mesh) { o.castShadow = true; o.receiveShadow = true; } });
         b.obj.add(model);
       }));
