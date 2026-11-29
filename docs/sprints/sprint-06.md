@@ -419,3 +419,10 @@ Srini chose **A** (29 Nov): batch 1 content is drafted by the AI pipeline and re
 | Cost surprises | The dry run shows the number of AI calls before anything is spent | In this sprint |
 | AI spend control | A monthly AI-call cap in Settings, and a usage count per feature | Proposed for later |
 | Running the batch from the board without a server shell | A "Draft all duty areas" button for HQ on the programme page | Proposed for later |
+
+## 6.6 notes: report, deploy guide and demo script (done)
+- [Sprint 6 report](sprint-06-report.md), with gaps and recommendations.
+- [Deploy guide](../deploy.md): server, environment, migrations, demo data, build, queue worker (needed for batch drafting), cron, checks after deploying, and how to run batch 1 and 2.
+- [Demo script for Muzi](../demo-muzi.md): learner, assessor, provider and HQ content production.
+- Fixed the flaky `LearnHomeTest` "starting keeps the seat". It picked the "latest created" user, which was ambiguous when two users shared a timestamp; it now uses the user it just made.
+- Batch 2 content uses the same pipeline: `php artisan content:draft --batch=2`, 261 AI calls. It runs after the key is saved and the SMEs have checked batch 1.
