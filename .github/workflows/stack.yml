@@ -88,6 +88,27 @@ jobs:
           f=$(ls backups/*-before-broken.sql.gz.enc); ! zcat "$f" >/dev/null 2>&1
           openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$(grep ^BACKUP_PASSPHRASE= .env.production | cut -d= -f2)" -in "$f" | gunzip | grep -q 'CREATE TABLE public.tenants'
 
+      - name: Backup and restore round trip
+        run: |
+          ./deploy.sh backup
+          ls backups/*-nightly.sql.gz.enc backups/*-files.tar.gz.enc
+          before=$(SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production exec -T postgres psql -U postgres -d simuwork -tAc 'select count(*) from programmes')
+          ./deploy.sh artisan tinker --execute="DB::statement('SET app.platform_access = on'); DB::table('programmes')->update(['title' => 'BROKEN']);"
+          ./deploy.sh restore "$(ls backups/*-nightly.sql.gz.enc | tail -1)" --yes
+          after=$(SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production exec -T postgres psql -U postgres -d simuwork -tAc "select count(*) from programmes where title <> 'BROKEN'")
+          echo "programmes before: $before, intact after restore: $after"; [ "$before" = "$after" ] && [ "$after" -gt 0 ]
+          # Still owned by the app role, so row-level security still applies.
+          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production exec -T postgres psql -U postgres -d simuwork -tAc "select tableowner from pg_tables where tablename='learners'" | grep -qx simuwork
+
+      - name: Monitoring raises the alarm when the worker stops
+        run: |
+          ./deploy.sh monitor
+          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production stop worker
+          if ./deploy.sh monitor 2> /tmp/monitor.err; then echo "monitor missed a stopped worker"; exit 1; fi
+          grep -q 'The worker service is not running.' /tmp/monitor.err
+          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production start worker
+          crontab -l | grep -c simuwork-deploy | grep -qx 2
+
       - name: Logs on failure
         if: failure()
         run: SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production logs --tail=200

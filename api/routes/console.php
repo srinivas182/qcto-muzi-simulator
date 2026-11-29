@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Jobs\QueueHeartbeat;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,3 +16,6 @@ Schedule::command('billing:daily')->dailyAt('02:15')->withoutOverlapping();
 
 // Learning (Sprint 4.6b): gentle reminders to quiet learners, in the morning (not on the hour: shared runners are busy then).
 Schedule::command('learning:daily')->dailyAt('09:12')->timezone('Africa/Johannesburg')->withoutOverlapping();
+
+// Operations (Sprint 7.3): a heartbeat through the queue, so the monitor can tell the worker is alive.
+Schedule::job(new QueueHeartbeat)->everyFiveMinutes();
