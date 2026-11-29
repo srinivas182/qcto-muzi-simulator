@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SCENE_INFO, SCENES, touchableIn } from '@simuwork/core';
-import { idsIn, look, modelKb } from '../sim/kit';
+import { idsIn, look } from '../sim/kit';
 import { SCENE_DEFS } from '../sim/scenes';
 import { deskIds } from '../sim/desk/kit';
 import { DESK_SCENES } from '../sim/desk/scenes';
@@ -22,7 +22,7 @@ describe('3D scene kit', () => {
       for (const [obj, o] of Object.entries(info.objects)) {
         expect(Object.values(o.label).every((l) => l.trim() !== ''), `${id}/${obj}`).toBe(true);
       }
-      if (info.kit !== 'desk') expect(modelKb(SCENE_DEFS[id]!), id).toBe(info.detail_kb ?? 0); // the Detailed switch shows the real download
+      // The Detailed download size is checked against the real files in models.test.ts.
     }
   });
 

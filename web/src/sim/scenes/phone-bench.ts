@@ -24,11 +24,11 @@ export const phoneBench: SceneDef = {
       ],
     },
     { s: ['box', 0.152, 0.003, 0.302], id: 'screen-new', c: 0x0f172a, m: 'glass', p: [0.35, 0.8, 0.15], when: [{ o: 'screen-new', is: 'in', v: false }] },
-    { s: ['cyl', 0.035, 0.04, 0.03], id: 'suction-cup', c: 0x3b82f6, m: 'rubber', p: [0.32, 0.81, -0.12], kids: [{ s: ['cyl', 0.008, 0.008, 0.06], c: 0x1e3a8a, p: [0, 0.04, 0] }] },
-    { s: ['box', 0.012, 0.004, 0.14], id: 'spudger', c: 0x111827, p: [0.45, 0.8, -0.05] },
-    { s: ['box', 0.05, 0.02, 0.08], id: 'usb-meter', c: 0xe5e7eb, p: [-0.45, 0.805, 0.2], kids: [{ s: ['box', 0.035, 0.002, 0.025], c: 0x0b3d2c, p: [0, 0.011, -0.015] }] },
+    { s: ['cyl', 0.035, 0.04, 0.03], id: 'suction-cup', c: 0x3b82f6, m: 'rubber', model: 'suction-cup.glb', p: [0.32, 0.81, -0.12], kids: [{ s: ['cyl', 0.008, 0.008, 0.06], c: 0x1e3a8a, p: [0, 0.04, 0] }] },
+    { s: ['box', 0.012, 0.004, 0.14], id: 'spudger', c: 0x111827, model: 'spudger.glb', p: [0.45, 0.8, -0.05] },
+    { s: ['box', 0.05, 0.02, 0.08], id: 'usb-meter', c: 0xe5e7eb, model: 'usb-meter.glb', p: [-0.45, 0.805, 0.2], kids: [{ s: ['box', 0.035, 0.002, 0.025], c: 0x0b3d2c, p: [0, 0.011, -0.015] }] },
     {
-      s: ['box', 0.14, 0.015, 0.1], id: 'tray', c: 0xd1d5db, m: 'metal', p: [-0.45, 0.805, -0.12], kids: [
+      s: ['box', 0.14, 0.015, 0.1], id: 'tray', c: 0xd1d5db, m: 'metal', model: 'screw-tray.glb', p: [-0.45, 0.805, -0.12], kids: [
         { s: ['sphere', 0.006], c: 0x6b7280, m: 'chrome', p: [-0.03, 0.01, 0], v: false, when: [{ o: 'tray', is: 'full', v: true }] },
         { s: ['sphere', 0.006], c: 0x6b7280, m: 'chrome', p: [0.02, 0.01, 0.02], v: false, when: [{ o: 'tray', is: 'full', v: true }] },
       ],

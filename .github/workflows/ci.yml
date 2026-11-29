@@ -124,6 +124,10 @@ jobs:
       - name: Build
         if: github.event.pull_request.draft != true
         run: npm run build
+      - name: 3D models match their sources (npm run models is reproducible)
+        run: |
+          npm run models
+          git diff --exit-code -- public/scenes/models
       - name: Performance budget (bundle size)
         if: github.event.pull_request.draft != true
         run: npm run size

@@ -1,0 +1,9 @@
+{
+  "about": "Every model the Detailed look serves, with where it came from and its licence. CI rejects a model without an entry. Licences: CC0-1.0 (no attribution needed), CC-BY-4.0 (author and url required, shown in the credits), own (made by Mayura Consultancy Services), commissioned (bought with full rights; contract reference required).",
+  "models": {
+    "suction-cup.glb": { "licence": "own", "author": "Mayura Consultancy Services", "source": "Built in code: models-src/make.mjs" },
+    "spudger.glb": { "licence": "own", "author": "Mayura Consultancy Services", "source": "Built in code: models-src/make.mjs" },
+    "usb-meter.glb": { "licence": "own", "author": "Mayura Consultancy Services", "source": "Built in code: models-src/make.mjs" },
+    "screw-tray.glb": { "licence": "own", "author": "Mayura Consultancy Services", "source": "Built in code: models-src/make.mjs" }
+  }
+}
