@@ -1,123 +1,149 @@
-# Deploying SimuWork (staging or production)
+# Deploying SimuWork
 
-This checklist covers everything Sprints 1–6 need. Run it in order on a fresh server, and repeat steps 3–6 on every update.
+One server, Docker, and one command: `./deploy.sh`. The same steps run in CI on every change ("Production stack" workflow), so what you install here is what was tested.
 
-## 1. Server
+The examples use the demo domain **`muzhi.co.za`**. Use your own domain later; nothing else changes.
 
-| Need | Version | Why |
-|---|---|---|
-| PHP | 8.3, with `pgsql`, `redis`, `intl`, `gd`, `zip`, `bcmath` | API |
-| PostgreSQL | 16 | Data; row-level security keeps providers apart |
-| Redis | 7 | Cache, sessions, queues |
-| Node | 22 (build only) | Builds the web app and the offline 3D, desk and lesson views |
-| A queue worker | Always running | Batch AI drafting, WhatsApp and email, PDFs |
-| Cron | Every minute | Daily billing run (02:15) and learner reminders (09:12 SAST) |
+| Name | What it is |
+|---|---|
+| `admin.muzhi.co.za` | HQ (Mayura): programmes, content, providers, packages, billing |
+| `<provider>.muzhi.co.za` | Each training provider, for example `ubuntu.muzhi.co.za` for the demo academy |
 
-**DNS**: a wildcard record `*.<PLATFORM_DOMAIN>` pointing at the server, so that:
-- **HQ** is at `admin.<PLATFORM_DOMAIN>`;
-- each training provider gets its own subdomain, for example `ubuntu.<PLATFORM_DOMAIN>`.
+## 1. What you need
 
-TLS must cover the wildcard.
+- **A VPS** with Ubuntu 22.04 or newer: 2 vCPU and 4 GB RAM for the demo and a pilot; 4 vCPU and 8 GB for a few hundred active learners. Use 40 GB of disk or more, and a data centre in South Africa (POPIA).
+- **Docker Engine with the Compose plugin**, plus `git`, `openssl` and `cron` (`sudo apt install git openssl cron`). Install Docker from https://docs.docker.com/engine/install/ubuntu/.
+- **Ports 80 and 443 open** to the internet. HTTPS certificates are issued automatically.
+- **DNS at your domain host.** Point two A records at the server's IP address, before you install:
 
-## 2. Environment (`api/.env`)
+  | Type | Name | Value |
+  |---|---|---|
+  | A | `admin.muzhi.co.za` | server IP |
+  | A | `*.muzhi.co.za` | server IP |
 
-Copy `api/.env.example` and set at least:
+  Check with `dig +short admin.muzhi.co.za` and `dig +short ubuntu.muzhi.co.za`. Both must show the server IP.
 
-- `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL`.
-- `APP_KEY`. Run `php artisan key:generate` once.
-  > **Keep `APP_KEY` safe and never change it.** It encrypts learner ID numbers, personal details and the AI key saved in HQ Settings. If you change it, they can no longer be read.
-- `PLATFORM_DOMAIN`, for example `simuwork.co.za`.
-- `DB_*`, `REDIS_*`, `QUEUE_CONNECTION=redis`, `CACHE_STORE=redis` and `SESSION_DRIVER=redis`.
-- `MAIL_*`, for sign-in codes and receipts.
-- `OTP_CHANNELS` and `MESSAGING_DRIVER`, plus the WhatsApp or Clickatell keys once Meta approves the templates. Until then, use `MESSAGING_DRIVER=log`.
-- **The AI key does not need to be here.** Save it in HQ → Settings → AI provider instead. `ANTHROPIC_API_KEY` still works as a fallback.
-
-## 3. Install and migrate
+## 2. Install (about 10 minutes)
 
 ```bash
-cd api
-composer install --no-dev --optimize-autoloader
-php artisan migrate --force
-php artisan storage:link
-php artisan config:cache && php artisan route:cache && php artisan event:cache
+git clone https://github.com/srinivas182/qcto-muzi-simulator.git simuwork
+cd simuwork
+./deploy.sh install
 ```
 
-## 4. First time only: programmes and demo data
+The repository is private, so give the server read access first: a GitHub deploy key (read-only) is the safest option.
 
-```bash
-php artisan programmes:import --publish     # the 13 Services SETA programmes, with outcomes
-php artisan db:seed --class=DemoSeeder      # the demo provider, staff of each role and sample content
-```
+It asks three things:
+1. **The domain:** `muzhi.co.za`.
+2. **An email address** for HTTPS certificates and alerts.
+3. **Whether this is a demo server.** Answer **y** to show Muzi.
 
-The demo seeder makes one provider, Ubuntu Skills Academy, and a person for each role. Every demo account's password is `demo-password-2026`.
+Then `deploy.sh` does the rest:
+- writes `.env.production` with new random secrets;
+- builds the image and starts the app, worker, scheduler, PostgreSQL and Redis;
+- runs the migrations and loads the 13 programmes;
+- on a demo server, adds the demo academy;
+- runs the safety checks;
+- schedules the nightly backup and the 5-minute monitoring.
+
+At the end it prints the addresses, and on a demo server, **the private demo password**.
+
+> **Do these two things straight away**
+> 1. Copy `APP_KEY` and `BACKUP_PASSPHRASE` from `.env.production` to a password manager, **off the server**. Without them, encrypted learner details, the saved AI key and the backups can't be read.
+> 2. Sign in at `https://admin.muzhi.co.za`, then go to **Settings → AI provider**, save the Anthropic key and press **Test the key**. The key is stored encrypted, and no screen can show it again.
+
+The first visit to each address takes a few seconds while its certificate is issued.
+
+## 3. The demo academy
+
+A demo server has one provider, **Ubuntu Skills Academy**, with a person for each role. Every demo account uses the **demo password printed at install**. It is also `DEMO_PASSWORD` in `.env.production`. Share it privately: the HQ demo account can spend your AI credits.
 
 | Where | Sign in as | To show |
 |---|---|---|
-| `admin.<domain>` (HQ) | `srini@hq.demo` | Everything at HQ: programmes, production board, review queue, Settings |
-| `admin.<domain>` | `content@hq.demo` | Content manager: studios, AI drafting |
-| `ubuntu.<domain>` | `admin@ubuntu.demo` | Provider admin: learners, seats, Academy settings, AI roleplay switch |
-| `ubuntu.<domain>` | `facilitator@ubuntu.demo`, `assessor@ubuntu.demo`, `moderator@ubuntu.demo` | Facilitation, assessment and moderation |
-| `ubuntu.<domain>` | `learner@ubuntu.demo` | The learner: lessons and simulators (bench, desk, call) |
+| `admin.muzhi.co.za` | `srini@hq.demo` | HQ: programmes, production board, review queue, Settings |
+| `admin.muzhi.co.za` | `content@hq.demo` | Content manager: studios, AI drafting |
+| `ubuntu.muzhi.co.za` | `admin@ubuntu.demo` | Provider admin: learners, seats, Academy settings, AI roleplay switch |
+| `ubuntu.muzhi.co.za` | `facilitator@`, `assessor@`, `moderator@ubuntu.demo` | Facilitation, assessment and moderation |
+| `ubuntu.muzhi.co.za` | `learner@ubuntu.demo` | The learner: lessons and simulators (bench, call, counter) |
 
-Don't run the demo seeder on a production database that has real providers.
+The demo also has two practical tasks played as a real job: "Take a service-desk call" and "Fix a PC that won’t boot". A learner's real-job run then shows up in the assessor's **To review** list.
 
-The demo also has two practical tasks played as a real job ("Take a service-desk call" and "Fix a PC that won’t boot"), so a learner's real-job run shows up in the assessor's **To review** list.
-
-To start a demo clean, put the demo provider back to fresh. This works on a staging server only and never touches HQ or other providers:
+**Start each demo clean.** This puts the demo academy back to fresh and never touches HQ or other providers:
 
 ```bash
-./deploy.sh artisan demo:reset --force    # on a server installed with deploy.sh
-php artisan demo:reset                     # anywhere else
+./deploy.sh artisan demo:reset --force
 ```
 
-Set `DEMO_NIGHTLY_RESET=true` in `.env.production` to do this every night at 03:40 (Johannesburg time).
+To reset automatically every night at 03:40 (Johannesburg time), set `DEMO_NIGHTLY_RESET=true` in `.env.production` and run `./deploy.sh update`.
 
-## 5. Build the web app
+**Your own HQ account.** Make a personal one instead of using the demo account; it prints a one-time password:
 
 ```bash
-cd web
-npm ci
-npm run build      # the app, plus dist/embed/sim-3d.html and sim-desk.html for the phone app's offline packs
+./deploy.sh artisan platform:staff-create "Srini" srini@mayuraconsultancy.com --role=super_admin
 ```
 
-Serve `web/dist` for every host, falling back to `index.html`, and send `/api/*` to Laravel (`api/public`). The two embed files must be at `https://<host>/embed/…`, because phones download them into offline packs.
+A **production** server (answer **n** at install) has no demo data and refuses `demo:reset`. Create the first HQ account the same way.
 
-## 6. Keep things running
+## 4. Everyday commands
 
-**Queue worker** (Supervisor example):
+| Command | What it does |
+|---|---|
+| `./deploy.sh update` | Gets the latest code, builds, backs up the database, migrates, restarts and checks. **If anything fails, it rolls back by itself.** |
+| `./deploy.sh rollback` | Goes back to the previous release. |
+| `./deploy.sh status` | Shows the containers and the current release. |
+| `./deploy.sh logs [app\|worker\|scheduler]` | Follows the logs. Sign-in codes appear here while `MESSAGING_DRIVER=log`. |
+| `./deploy.sh check` | Runs the safety checks: database role, row-level security, HTTPS, debug off, demo password. |
+| `./deploy.sh backup` | Makes an encrypted backup now. It also runs nightly at 01:30. |
+| `./deploy.sh artisan <command>` | Any Laravel command, for example `content:draft --batch=1 --dry-run`. |
 
-```ini
-[program:simuwork-worker]
-command=php /var/www/simuwork/api/artisan queue:work redis --sleep=3 --tries=1 --timeout=900
-autostart=true
-autorestart=true
-stopwaitsecs=900
-numprocs=2
-```
+## 5. Settings to add when you are ready (`.env.production`, then `./deploy.sh update`)
 
-`--timeout=900` matters: one duty area of batch AI drafting makes several AI calls. After every deploy, run `php artisan queue:restart`.
+- **Email (SMTP).** Until it's set (`MAIL_MAILER=smtp` and `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`), emails go to the server log. **This includes monitoring alerts**, so set it before real learners arrive.
+- **WhatsApp and SMS sign-in codes.** Set `MESSAGING_DRIVER` and the WhatsApp or Clickatell keys once Meta approves the templates. Until then codes go to the log, and staff sign in with email and password.
+- **Off-site backups.** Set `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_KEY` and `BACKUP_S3_SECRET`. Any S3-compatible storage works; keep it in South Africa.
 
-**Cron**:
+Never paste these values into chat or email, and never commit `.env.production`.
 
-```cron
-* * * * * cd /var/www/simuwork/api && php artisan schedule:run >> /dev/null 2>&1
-```
+## 6. Backups and restore
 
-## 7. Check after deploying
-
-1. `https://admin.<domain>/up` returns 200.
-2. Open any provider page and check the footer reads **"Developed and Maintained by Mayura Consultancy Services"** and links to mayuraconsultancy.com.
-3. HQ → Settings → AI provider: save the Anthropic key, then press **Test the key**.
-4. Sign in as the demo learner and run *A caller can't print* (TS-S02). The call, the drawn face and the moments in the debrief should all work.
-5. Optional AI checks:
-   - On the provider, turn on Academy → **AI customer roleplay**, then type a reply in TS-S02.
-   - On HQ, open a programme → **Production** and press "Draft the gaps with AI" for one duty area. It should appear in **Review queue** within a few minutes.
-
-## 8. Draft the batch 1 content (option A)
+- **Backups:** nightly at 01:30, before every update, and on demand. They are encrypted with `BACKUP_PASSPHRASE` and kept in `backups/`.
+- **Restore:** this asks to confirm, then replaces the database:
 
 ```bash
-php artisan content:draft --batch=1 --dry-run   # lists the gaps: 232 AI calls today; no key needed
-php artisan content:draft --batch=1 --queue     # one job per duty area; watch HQ → programme → Production
+ls -t backups/*.sql.gz.enc | head          # pick one; after a failed update, the newest *-before-<release>
+./deploy.sh restore backups/<file>.sql.gz.enc
 ```
 
-Everything made is an **AI draft**. It waits in HQ → Review queue for Muzi's SMEs and nothing is published until they sign it off. Batch 2 works the same way: `--batch=2`, 261 calls.
+To restore on a new server, install it first, put the old `APP_KEY` and `BACKUP_PASSPHRASE` into `.env.production`, run `./deploy.sh update`, then restore.
+
+## 7. Monitoring
+
+Every 5 minutes, `./deploy.sh monitor` checks:
+- the containers;
+- the disk;
+- the age of the last backup;
+- the queue, which a heartbeat job proves is moving;
+- failed jobs.
+
+Problems are emailed to `ALERT_EMAIL`, at most once an hour per problem. Without SMTP, alerts only reach `backups/monitor.log`.
+
+## 8. Check after deploying
+
+1. `https://admin.muzhi.co.za/up` returns 200, and `./deploy.sh check` says **All checks passed**.
+2. Every provider page shows the footer **"Developed and Maintained by Mayura Consultancy Services"**, linking to mayuraconsultancy.com.
+3. HQ → Settings → AI provider → **Test the key** succeeds.
+4. As the demo learner, play *A caller can't print* as a **Real job**. As the demo assessor, find it in **To review**. CI runs this same journey in a browser on every change.
+5. **Speed, from South Africa.** Run this from your laptop or the server; it only reads. Every line should say `ok` (p95 under 150 ms):
+
+   ```bash
+   python3 deploy/speed-check.py --host ubuntu.muzhi.co.za --password '<the demo password>'
+   ```
+
+## 9. Draft the batch 1 content (option A)
+
+```bash
+./deploy.sh artisan content:draft --batch=1 --dry-run   # lists the gaps and the number of AI calls; no key needed
+./deploy.sh artisan content:draft --batch=1 --queue     # one job per duty area; watch HQ → programme → Production
+```
+
+Everything made is an **AI draft**. It waits in HQ → Review queue for Muzi's SMEs, and nothing is published until they sign it off. Batch 2 works the same way with `--batch=2`.

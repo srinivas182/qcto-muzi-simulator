@@ -145,6 +145,8 @@ cmd_install() {
   setenv TLS_MODE "$tls"
   setenv APP_ENV "$([ -n "$demo" ] && echo staging || echo production)"
   for k in DB_PASSWORD POSTGRES_ADMIN_PASSWORD REDIS_PASSWORD BACKUP_PASSPHRASE; do setenv "$k" "$(openssl rand -hex 24)"; done
+  # A demo server is on the internet: its demo accounts (HQ included) get a private password, never the one in the docs.
+  [ -n "$demo" ] && setenv DEMO_PASSWORD "demo-$(openssl rand -hex 6)"
 
   if [ -n "$tag" ]; then
     docker image inspect "simuwork:$tag" >/dev/null 2>&1 || fail "Image simuwork:$tag not found"
@@ -177,7 +179,8 @@ cmd_install() {
   cat <<MSG
 
   HQ:        https://admin.$domain
-  Providers: https://<provider>.$domain$([ -n "$demo" ] && echo "   (demo: https://ubuntu.$domain, password demo-password-2026)")
+  Providers: https://<provider>.$domain$([ -n "$demo" ] && echo "   (demo: https://ubuntu.$domain)")
+$([ -n "$demo" ] && printf '  Demo password for every demo account: %s   (also DEMO_PASSWORD in %s; share it privately)\n' "$(getenv DEMO_PASSWORD)" "$ENV_FILE")
 
   DNS (at your domain host), both pointing to this server's IP address:
     A  admin.$domain

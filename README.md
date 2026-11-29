@@ -38,7 +38,7 @@ php artisan serve                      # API on :8000
 npm run dev:web                        # web on :5173 (from the repo root)
 ```
 
-| Portal | Address | Sign in as (password `demo-password-2026`) |
+| Portal | Address | Sign in as (password `demo-password-2026` on your laptop; a demo server has its own private one, see docs/deploy.md) |
 |---|---|---|
 | Training provider | <http://ubuntu.localhost:5173> | `admin@ubuntu.demo`, `centre@`, `facilitator@`, `assessor@`, `moderator@`, `learner@`, `qcto@ubuntu.demo` |
 | HQ (Super Admin) | <http://admin.localhost:5173> | `srini@hq.demo`, `support@hq.demo`, `content@hq.demo` |

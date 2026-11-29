@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use Database\Seeders\DemoSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -43,6 +44,10 @@ final class OpsCheck extends Command
         if (! app()->environment('local', 'testing')) { // production and staging (the demo server) alike
             $check('Debug is off', ! config('app.debug'), 'APP_DEBUG=false');
             $check('APP_URL uses https', str_starts_with((string) config('app.url'), 'https://'));
+            $check('Demo accounts use a private password', config('app.demo_password') !== DemoSeeder::PUBLIC_PASSWORD, 'set DEMO_PASSWORD (deploy.sh install --demo does this)');
+            if (config('mail.default') === 'log') {
+                $this->line('  <comment>note</comment> Emails, including monitoring alerts, go to the server log until SMTP is set (MAIL_MAILER=smtp).');
+            }
         }
         $check('Queue uses Redis', config('queue.default') === 'redis', 'QUEUE_CONNECTION=redis');
         try {

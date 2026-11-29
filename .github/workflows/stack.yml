@@ -86,6 +86,8 @@ jobs:
           # The runner's own Google Chrome: Playwright's Chromium download lags new Ubuntu releases.
           export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
           test -x "$CHROME_PATH" && "$CHROME_PATH" --version
+          export E2E_PASSWORD="$(grep -m1 '^DEMO_PASSWORD=' ../.env.production | cut -d= -f2-)"
+          test -n "$E2E_PASSWORD" && [ "$E2E_PASSWORD" != demo-password-2026 ]   # install gave the demo a private password
           npx playwright test
 
       - name: The demo resets to fresh, under the app's own database role
