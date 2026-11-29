@@ -3,7 +3,7 @@ import { type SceneDef } from '../kit';
 /** Robotics: a fenced robot cell with its isolator, e-stop and teach pendant, set up for lock-out/tag-out. */
 export const robotCell: SceneDef = {
   id: 'robot-cell',
-  camera: { at: [0, 0.9, -0.2], height: 2.2, dist: 3.2, narrow: 3.8 },
+  camera: { at: [0, 0.8, -0.1], height: 2.6, dist: 3.4, narrow: 4.0 },
   light: [0, 1.6, 0],
   background: 0xe5e9ee,
   props: [
@@ -12,8 +12,8 @@ export const robotCell: SceneDef = {
     // Fence with its guard door.
     { s: ['box', 0.05, 1.6, 0.05], c: 0xf59e0b, p: [-1.2, 0.8, 0.5] },
     { s: ['box', 0.05, 1.6, 0.05], c: 0xf59e0b, p: [1.2, 0.8, 0.5] },
-    { s: ['box', 1.4, 1.5, 0.02], c: 0xcbd5e1, p: [-0.45, 0.8, 0.5] },
-    { s: ['box', 0.8, 1.5, 0.03], id: 'guard-door', c: 0xfde68a, p: [0.75, 0.8, 0.5], when: [{ o: 'guard-door', is: 'open', p: [1.35, 0.8, 0.9], r: [0, 1.2, 0] }] },
+    { s: ['box', 1.4, 1.5, 0.02], c: 0xcbd5e1, see: 0.7, p: [-0.45, 0.8, 0.5] }, // clear polycarbonate guard
+    { s: ['box', 0.8, 1.5, 0.03], id: 'guard-door', c: 0xfde68a, see: 0.55, p: [0.75, 0.8, 0.5], when: [{ o: 'guard-door', is: 'open', p: [1.35, 0.8, 0.9], r: [0, 1.2, 0] }] },
     // The robot: base, shoulder, forearm and gripper. It swings while running.
     {
       p: [0, 0, -0.5], r: [0, 0.7, 0], when: [{ o: 'arm', is: ['stopped'], r: [0, 0, 0] }], kids: [
