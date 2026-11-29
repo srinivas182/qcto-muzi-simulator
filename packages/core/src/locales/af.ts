@@ -1631,6 +1631,8 @@ const af: Messages = {
   'sim.look': "3D-voorkoms",
   'sim.lookSimple': "Eenvoudig",
   'sim.lookDetailed': "Gedetailleerd ({kb} KB)",
+  'sim.lookStandard': "Standaard",
+  'sim.lookStepped': "Oorgeskakel na ’n eenvoudiger voorkoms sodat dit glad op hierdie foon loop.",
   // Sprint 6.2: desktop kit
   'sim.desk.apps': "Toepassings",
   'sim.desk.enter': "Enter",

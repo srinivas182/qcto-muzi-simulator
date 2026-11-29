@@ -8,6 +8,7 @@
  */
 import type { SimEffect } from '@simuwork/core';
 import { SCENE_DEFS } from '../sim/scenes';
+import { isSlow, type Quality } from '../sim/quality';
 import { SceneView } from '../sim/view';
 
 type Incoming = { type: 'state'; sceneId?: string; scene: Record<string, string>; holding: string | null } | { type: 'flash'; kind: SimEffect };
@@ -18,13 +19,27 @@ const send = (msg: object) => (window as unknown as { ReactNativeWebView?: Bridg
 // The scene is chosen by the first state message (older apps send none: the PC bench).
 let view: SceneView | null = null;
 let current = '';
+let last: { scene: Record<string, string>; holding: string | null } = { scene: {}, holding: null };
+// Standard needs no download; a phone that can't keep up with the opening move drops to Simple (Sprint W1.1).
+let quality: Quality = document.createElement('canvas').getContext('webgl2') ? 'standard' : 'simple';
+
+const open = (id: string) => {
+  view?.dispose();
+  view = new SceneView(canvas, SCENE_DEFS[id]!, (tap) => send({ type: 'tap', id: tap }), {
+    quality,
+    onFrames: (ms) => { if (quality !== 'simple' && isSlow(ms)) { quality = 'simple'; open(id); } },
+  });
+  view.apply(last.scene, last.holding);
+  current = id;
+};
 
 const receive = (raw: unknown) => {
   try {
     const m = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Incoming;
     if (m.type === 'state') {
       const id = m.sceneId && SCENE_DEFS[m.sceneId] ? m.sceneId : 'pc-bench';
-      if (id !== current) { view?.dispose(); view = new SceneView(canvas, SCENE_DEFS[id]!, (tap) => send({ type: 'tap', id: tap })); current = id; }
+      last = { scene: m.scene, holding: m.holding };
+      if (id !== current) open(id);
       view?.apply(m.scene, m.holding);
     }
     if (m.type === 'flash') view?.flash(m.kind);

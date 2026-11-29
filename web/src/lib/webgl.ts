@@ -11,3 +11,12 @@ export function canWebGL(): boolean {
   }
   return webgl;
 }
+
+/** WebGL 2, needed for the realistic looks (Standard and Detailed). Older phones keep Simple. */
+let webgl2: boolean | undefined;
+export function canWebGL2(): boolean {
+  if (webgl2 === undefined) {
+    try { webgl2 = !!document.createElement('canvas').getContext('webgl2'); } catch { webgl2 = false; }
+  }
+  return webgl2;
+}

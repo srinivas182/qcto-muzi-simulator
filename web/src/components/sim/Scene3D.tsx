@@ -1,32 +1,57 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SimEffect } from '@simuwork/core';
 import { SCENE_DEFS } from '../../sim/scenes';
+import { medianFrameMs, type Quality } from '../../sim/quality';
 import { SceneView } from '../../sim/view';
 
-/** The 3D view of a simulator on the web (loaded only when a simulator opens; budget 150 KB gzip). */
-export default function Scene3D({ sceneId, scene, holding, effect, onTap, label, detailed = false }: {
+/** `?fps` in the address shows the measured frame rate and level, for checking on a real phone (Sprint W1.5). */
+const showFps = (): boolean => { try { return new URLSearchParams(window.location.search).has('fps'); } catch { return false; } };
+
+/** The 3D view of a simulator on the web (loaded only when a simulator opens). */
+export default function Scene3D({ sceneId, scene, holding, effect, onTap, label, quality = 'simple', onFrames }: {
   sceneId: string; scene: Record<string, string>; holding: string | null; effect: { kind: SimEffect; key: number } | null;
-  onTap: (id: string) => void; label: string; detailed?: boolean;
+  onTap: (id: string) => void; label: string; quality?: Quality;
+  /** Frame times of the opening move, to step down on a slow phone. */
+  onFrames?: (frameMs: number[]) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<SceneView | null>(null);
   const tap = useRef(onTap);
+  const frames = useRef(onFrames);
   const first = useRef({ scene, holding });
-  useEffect(() => { tap.current = onTap; }, [onTap]);
+  const [fps, setFps] = useState<number | null>(null);
+  useEffect(() => { tap.current = onTap; frames.current = onFrames; }, [onTap, onFrames]);
 
   useEffect(() => {
     const def = SCENE_DEFS[sceneId];
     if (!def || !canvas.current) return;
-    const loadModel = detailed
-      ? async (url: string) => { const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js'); return (await new GLTFLoader().loadAsync(url)).scene; }
+    const loadModel = quality === 'detailed'
+      ? async (url: string) => {
+        const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+          import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+        ]);
+        return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene;
+      }
       : undefined;
-    const view = new SceneView(canvas.current, def, (id) => tap.current(id), loadModel);
+    const view = new SceneView(canvas.current, def, (id) => tap.current(id), {
+      quality, loadModel,
+      onFrames: (ms) => { const m = medianFrameMs(ms); setFps(m > 0 ? Math.round(1000 / m) : null); frames.current?.(ms); },
+    });
     view.apply(first.current.scene, first.current.holding);
     world.current = view;
     return () => { view.dispose(); world.current = null; };
-  }, [sceneId, detailed]);
+  }, [sceneId, quality]);
   useEffect(() => { first.current = { scene, holding }; world.current?.apply(scene, holding); }, [scene, holding]);
   useEffect(() => { if (effect) world.current?.flash(effect.kind); }, [effect]);
 
-  return <canvas ref={canvas} role="img" aria-label={label} className="block h-full w-full touch-none select-none" />;
+  return (
+    <>
+      <canvas ref={canvas} role="img" aria-label={label} className="block h-full w-full touch-none select-none" />
+      {showFps() && (
+        <output className="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 font-mono text-[12px] text-white">
+          {quality}{quality === 'simple' ? '' : ` · ${fps === null ? '…' : `${fps} fps`}`}
+        </output>
+      )}
+    </>
+  );
 }
