@@ -19,3 +19,8 @@ Schedule::command('learning:daily')->dailyAt('09:12')->timezone('Africa/Johannes
 
 // Operations (Sprint 7.3): a heartbeat through the queue, so the monitor can tell the worker is alive.
 Schedule::job(new QueueHeartbeat)->everyFiveMinutes();
+
+// Demo server only (Sprint 7.4): a fresh demo provider every night, if DEMO_NIGHTLY_RESET=true. Never in production.
+if (config('app.demo_nightly_reset') && ! app()->isProduction()) {
+    Schedule::command('demo:reset --force')->dailyAt('03:40')->timezone('Africa/Johannesburg')->withoutOverlapping();
+}

@@ -1,0 +1,74 @@
+// Sprint 7.4: the journey Muzi will see, end to end in a real browser, against the stack under test.
+// Run locally: E2E_SCHEME=http E2E_PORT=5173 npx playwright test (API on :8000, Vite on :5173, freshly seeded demo).
+import { expect, test, type Page } from '@playwright/test';
+import { hq, provider } from './playwright.config';
+
+const PASSWORD = 'demo-password-2026';
+const FOOTER = 'Developed and Maintained by Mayura Consultancy Services';
+
+// TS-S02 "A caller can’t print": the expert answer at each step (see DemoSeeder::DEMO_TALKS).
+const EXPERT_CALL = [
+  /^Good morning, IT service desk/,
+  /^I understand, payslips by twelve/,
+  /^Check who she is first/,
+  /^What does the printer screen say/,
+  /^Please open tray 2/,
+  /^Great! It’s logged as ticket 2291/,
+];
+
+async function signIn(page: Page, base: string, email: string) {
+  await page.goto(`${base}/sign-in`);
+  await expect(page.getByRole('button', { name: /^(Sign in|Send code)$/ })).toBeVisible();
+  const emailTab = page.getByRole('tab', { name: 'Email' });
+  if (await emailTab.count()) await emailTab.click(); // providers offer phone or email; HQ is email only
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).not.toHaveURL(/sign-in/);
+}
+
+async function footerIsLocked(page: Page) {
+  const link = page.getByRole('link', { name: 'Mayura Consultancy Services' });
+  await expect(page.getByText(FOOTER, { exact: false }).first()).toBeVisible();
+  await expect(link.first()).toHaveAttribute('href', /mayuraconsultancy\.com/);
+}
+
+test('the whole journey: HQ, the provider, a learner in the simulators, and the assessor', async ({ browser }) => {
+  // HQ: the programme catalogue and the production board.
+  const hqPage = await (await browser.newContext()).newPage();
+  await signIn(hqPage, hq, 'srini@hq.demo');
+  await hqPage.goto(`${hq}/hq/programmes/technical-support`);
+  await hqPage.getByRole('tab', { name: 'Production' }).click();
+  await expect(hqPage.getByText(/Duty area 1/).first()).toBeVisible();
+
+  // The provider admin sees the demo learner.
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, provider, 'admin@ubuntu.demo');
+  await footerIsLocked(admin);
+
+  // The learner signs in by email and plays the service-desk call as a real job, answering like an expert.
+  const learner = await (await browser.newContext()).newPage();
+  await signIn(learner, provider, 'learner@ubuntu.demo');
+  await footerIsLocked(learner);
+  await learner.goto(`${provider}/learn`);
+  await learner.getByRole('link', { name: 'See all lessons and simulators' }).click();
+  await learner.getByRole('link', { name: /A caller can’t print/ }).click();
+  const start = learner.getByRole('button', { name: 'Start' });
+  const job = learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last();
+  await job.getByRole('button', { name: 'Start' }).click();
+  for (const answer of EXPERT_CALL) {
+    await learner.getByRole('button', { name: answer }).click();
+  }
+  await expect(learner.getByText('How it went')).toBeVisible();
+  await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
+
+  // The assessor finds that run waiting for review and replays it step by step.
+  const assessor = await (await browser.newContext()).newPage();
+  await signIn(assessor, provider, 'assessor@ubuntu.demo');
+  await assessor.goto(`${provider}/assess`);
+  await expect(assessor.getByRole('heading', { name: 'To review' })).toBeVisible();
+  await assessor.getByRole('link', { name: /Take a service-desk call/ }).first().click();
+  await expect(assessor).toHaveURL(/\/assess\/runs\//);
+  await expect(assessor.getByText(/Good morning, IT service desk/).first()).toBeVisible();
+  await footerIsLocked(assessor);
+});

@@ -20,6 +20,9 @@ return [
     // Sprint 7.3: where server alerts go (ops:monitor).
     'alert_email' => env('ALERT_EMAIL'),
 
+    // Sprint 7.4: reset the demo provider every night (demo servers only).
+    'demo_nightly_reset' => (bool) env('DEMO_NIGHTLY_RESET', false),
+
     /*
     | Application version, reported by /api/v1/health.
     */

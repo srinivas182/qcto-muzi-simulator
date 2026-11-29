@@ -15,6 +15,7 @@ use App\Learning\ActivityCatalogue;
 use App\Learning\LessonContent;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
+use App\Models\AssessmentTask;
 use App\Models\BillingSetting;
 use App\Models\Centre;
 use App\Models\Cohort;
@@ -100,6 +101,7 @@ final class DemoSeeder extends Seeder
         $this->demoPackages();
         $this->demoBilling($context);
         $this->demoActivities($context);
+        $this->demoAssessment($context);
         $this->demoLearners($context);
         $this->demoCohort($context);
 
@@ -299,6 +301,28 @@ final class DemoSeeder extends Seeder
                 $blocks = array_map(fn (array $b, int $i) => ['id' => strtolower($code).'b'.$i] + $b, $content, array_keys($content));
                 $catalogue->publish($catalogue->create($version, ['kind' => $kind, 'code' => $code, 'title' => $title, 'summary' => $summary, 'minutes' => $minutes, 'weight' => $weight,
                     'content' => $blocks === [] ? [] : ['blocks' => LessonContent::clean($blocks)[0], 'i18n' => [], 'review' => ['en' => ['by' => 'Zanele Mthembu (HQ)', 'at' => now()->toIso8601String()]]]], $outcomes));
+            }
+        }, platform: true);
+    }
+
+    /**
+     * Two practical tasks played as a real job, so a learner's run lands in the assessor's "To review" list.
+     * Without them the assessor screens are empty in a demo.
+     */
+    private function demoAssessment(TenantContext $context): void
+    {
+        $context->runAs(null, function (): void {
+            $version = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', 'technical-support'))->where('status', 'published')->first();
+            if ($version === null || AssessmentTask::query()->where('programme_version_id', $version->id)->exists()) {
+                return;
+            }
+            $activity = fn (string $code) => Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->value('id');
+            foreach ([['TS-P01', 'Take a service-desk call', 'TS-S02'], ['TS-P02', 'Fix a PC that won’t boot', 'TS-S01']] as $i => [$code, $title, $scenario]) {
+                AssessmentTask::query()->create([
+                    'programme_version_id' => $version->id, 'code' => $code, 'title' => $title, 'component' => 'practical', 'kind' => 'simulator',
+                    'activity_id' => $activity($scenario), 'position' => $i + 1, 'required' => true, 'settings' => ['mode' => 'job', 'attempts' => 2],
+                    'status' => 'published', 'content' => [], 'content_version' => 1, 'published_at' => now(),
+                ]);
             }
         }, platform: true);
     }

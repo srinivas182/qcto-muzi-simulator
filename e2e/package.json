@@ -1,0 +1,14 @@
+{
+  "name": "simuwork-e2e",
+  "private": true,
+  "description": "Sprint 7.4: the end-to-end journey test (HQ → provider → learner → assessor) in a real browser.",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.52.0",
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

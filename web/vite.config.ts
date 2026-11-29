@@ -11,7 +11,7 @@ export default defineConfig({
     port: 5173,
     // Keep the Host header so the API can tell which academy is asking (ubuntu.localhost, admin.localhost).
     proxy: { '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false } },
-    allowedHosts: ['.localhost'],
+    allowedHosts: ['.localhost', '.simuwork.test'],
   },
   build: {
     target: 'es2022',
