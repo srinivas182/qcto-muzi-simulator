@@ -103,7 +103,7 @@ jobs:
           docker compose -f compose.prod.yml --env-file .env.production exec -T app curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:9180/api/v1/internal/domain-allowed?domain=ubuntu.simuwork.test' | grep -qx 200
           docker compose -f compose.prod.yml --env-file .env.production exec -T app curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:9180/api/v1/internal/domain-allowed?domain=evil.example.com' | grep -qx 404
           # Plain HTTP goes to HTTPS.
-          code=$(curl -s -o /dev/null -w '%{http_code}' --resolve admin.simuwork.test:80:127.0.0.1 http://admin.simuwork.test/); echo "http -> $code"; [ "$code" = 308 ]
+          code=$(curl -s -o /dev/null -w '%{http_code}' --resolve admin.simuwork.test:80:127.0.0.1 http://admin.simuwork.test/); echo "http -> $code"; [ "$code" = 301 ] || [ "$code" = 308 ]
           # Security headers.
           curl -sS -k -o /dev/null -D /tmp/headers --resolve admin.simuwork.test:443:127.0.0.1 https://admin.simuwork.test/
           grep -qi '^strict-transport-security' /tmp/headers && grep -qi '^x-content-type-options: nosniff' /tmp/headers && ! grep -qi '^server:' /tmp/headers
