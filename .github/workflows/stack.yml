@@ -54,6 +54,7 @@ jobs:
             -e "s#^APP_URL=.*#APP_URL=https://admin.simuwork.test#" \
             -e "s#^PLATFORM_DOMAIN=.*#PLATFORM_DOMAIN=simuwork.test#" \
             -e "s#^TLS_MODE=.*#TLS_MODE=internal#" \
+            -e "s#^ACME_EMAIL=.*#ACME_EMAIL=ci@simuwork.test#" \
             -e "s#^DB_PASSWORD=.*#DB_PASSWORD=$(openssl rand -hex 16)#" \
             -e "s#^POSTGRES_ADMIN_PASSWORD=.*#POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 16)#" \
             -e "s#^REDIS_PASSWORD=.*#REDIS_PASSWORD=$(openssl rand -hex 16)#" \
