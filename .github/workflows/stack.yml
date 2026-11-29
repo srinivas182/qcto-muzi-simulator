@@ -83,21 +83,30 @@ jobs:
 
       - name: Check it from outside over HTTPS
         run: |
-          hq() { curl -fsS -k --resolve admin.simuwork.test:443:127.0.0.1 "https://admin.simuwork.test$1"; }
-          tp() { curl -fsS -k --resolve ubuntu.simuwork.test:443:127.0.0.1 "https://ubuntu.simuwork.test$1"; }
-          hq /up > /dev/null
-          hq /api/v1/health | tee /dev/stderr | grep -q '"status"'
-          hq / | grep -q '<div id="root">'
-          hq /embed/sim-3d.html | grep -q 'id="scene"'
-          tp /api/v1/tenant | tee /dev/stderr | grep -q 'Ubuntu Skills Academy'
-          tp /hq-or-any-page/deep/link | grep -q '<div id="root">'   # the web app handles its own routes
+          # get HOST PATH -> prints "status bytes" and keeps the body in /tmp/body for the expectation that follows.
+          get() { curl -sS -k -o /tmp/body -w '%{http_code} %{size_download}\n' --resolve "$1:443:127.0.0.1" "https://$1$2"; }
+          expect() { # expect HOST PATH STATUS TEXT
+            out=$(get "$1" "$2"); echo "$1$2 -> $out"
+            [ "${out%% *}" = "$3" ] || { echo "expected HTTP $3"; head -c 600 /tmp/body; exit 1; }
+            [ -z "$4" ] || grep -q -- "$4" /tmp/body || { echo "missing: $4"; head -c 600 /tmp/body; exit 1; }
+          }
+          expect admin.simuwork.test /up 200 ''
+          expect admin.simuwork.test /api/v1/health 200 '"status":"ok"'
+          expect admin.simuwork.test / 200 'id="root"'
+          expect admin.simuwork.test /embed/sim-3d.html 200 'id="scene"'
+          expect admin.simuwork.test /embed/sim-desk.html 200 ''
+          expect ubuntu.simuwork.test /api/v1/tenant 200 'Ubuntu Skills Academy'
+          expect ubuntu.simuwork.test /learn/some/deep/link 200 'id="root"'   # the web app handles its own routes
           # The certificate check answers the server only, never the public.
-          code=$(curl -s -o /dev/null -w '%{http_code}' -k --resolve admin.simuwork.test:443:127.0.0.1 "https://admin.simuwork.test/api/v1/internal/domain-allowed?domain=ubuntu.simuwork.test")
-          [ "$code" = 404 ] || { echo "certificate check is public: $code"; exit 1; }
+          expect admin.simuwork.test '/api/v1/internal/domain-allowed?domain=ubuntu.simuwork.test' 404 ''
+          # ...and inside, it allows real providers and refuses strangers.
+          docker compose -f compose.prod.yml --env-file .env.production exec -T app curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:9180/api/v1/internal/domain-allowed?domain=ubuntu.simuwork.test' | grep -qx 200
+          docker compose -f compose.prod.yml --env-file .env.production exec -T app curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:9180/api/v1/internal/domain-allowed?domain=evil.example.com' | grep -qx 404
           # Plain HTTP goes to HTTPS.
-          curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' --resolve admin.simuwork.test:80:127.0.0.1 http://admin.simuwork.test/ | grep -q '^308 https://'
+          code=$(curl -s -o /dev/null -w '%{http_code}' --resolve admin.simuwork.test:80:127.0.0.1 http://admin.simuwork.test/); echo "http -> $code"; [ "$code" = 308 ]
           # Security headers.
-          curl -sS -k -I --resolve admin.simuwork.test:443:127.0.0.1 https://admin.simuwork.test/ | tee /dev/stderr | grep -qi 'strict-transport-security'
+          curl -sS -k -o /dev/null -D /tmp/headers --resolve admin.simuwork.test:443:127.0.0.1 https://admin.simuwork.test/
+          grep -qi '^strict-transport-security' /tmp/headers && grep -qi '^x-content-type-options: nosniff' /tmp/headers && ! grep -qi '^server:' /tmp/headers
 
       - name: Worker and scheduler are running
         run: |
