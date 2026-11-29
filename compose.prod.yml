@@ -1,0 +1,80 @@
+# SimuWork production stack (Sprint 7.1). Run with ./deploy.sh (Sprint 7.2), or:
+#   docker compose -f compose.prod.yml --env-file .env.production up -d
+# One image runs the app (HTTPS + web + API), the queue worker and the scheduler.
+name: simuwork
+
+x-app: &app
+  image: ${SIMUWORK_IMAGE:-ghcr.io/srinivas182/simuwork}:${SIMUWORK_TAG:-latest}
+  env_file: .env.production
+  environment:
+    DB_HOST: postgres
+    REDIS_HOST: redis
+  volumes:
+    - storage:/app/api/storage/app
+    - logs:/app/api/storage/logs
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *app
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - storage:/app/api/storage/app
+      - logs:/app/api/storage/logs
+      - caddy_data:/data
+      - caddy_config:/config
+
+  worker:
+    <<: *app
+    command: ['php', 'artisan', 'queue:work', 'redis', '--sleep=3', '--tries=1', '--timeout=900', '--max-time=3600']
+    healthcheck: { disable: true }
+    stop_grace_period: 15m
+
+  scheduler:
+    <<: *app
+    command: ['php', 'artisan', 'schedule:work']
+    healthcheck: { disable: true }
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD in .env.production}
+      APP_DB: ${DB_DATABASE:-simuwork}
+      APP_DB_USER: ${DB_USERNAME:-simuwork}
+      APP_DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.production}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/10-simuwork.sh:ro
+      - ./backups:/backups
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      retries: 20
+    shm_size: 256mb
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?set REDIS_PASSWORD in .env.production}']
+    volumes: [redis:/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']
+      interval: 5s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redis:
+  storage:
+  logs:
+  caddy_data:
+  caddy_config:
