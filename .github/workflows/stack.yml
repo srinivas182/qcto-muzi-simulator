@@ -13,6 +13,7 @@ on:
       - 'web/**'
       - 'packages/**'
       - 'package-lock.json'
+      - 'e2e/**'
       - '.github/workflows/stack.yml'
   workflow_dispatch:
 
@@ -76,6 +77,32 @@ jobs:
       - name: Worker and scheduler are running
         run: |
           SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production ps --status running --services | sort | tee /dev/stderr | tr '\n' ' ' | grep -q 'app postgres redis scheduler worker'
+
+      - name: The whole journey in a real browser (HQ, provider, learner, assessor)
+        working-directory: e2e
+        run: |
+          npm ci
+          npm run typecheck
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: The demo resets to fresh, under the app's own database role
+        run: |
+          sql() { SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production exec -T postgres psql -U postgres -d simuwork -tAc "$1"; }
+          test "$(sql 'select count(*) from attempts')" -gt 0   # the journey left a run behind
+          ./deploy.sh artisan demo:reset --force
+          test "$(sql 'select count(*) from attempts')" -eq 0
+          test "$(sql "select count(*) from users where email = 'learner@ubuntu.demo'")" -eq 1   # seeded again
+          curl -fsS --resolve ubuntu.simuwork.test:443:127.0.0.1 -k https://ubuntu.simuwork.test/api/v1/tenant >/dev/null
+
+      - name: Keep the browser trace on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journey-trace
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: A broken update rolls itself back, after backing up the database
         run: |

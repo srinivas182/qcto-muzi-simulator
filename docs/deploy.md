@@ -61,6 +61,17 @@ The demo seeder makes one provider, Ubuntu Skills Academy, and a person for each
 
 Don't run the demo seeder on a production database that has real providers.
 
+The demo also has two practical tasks played as a real job ("Take a service-desk call" and "Fix a PC that won’t boot"), so a learner's real-job run shows up in the assessor's **To review** list.
+
+To start a demo clean, put the demo provider back to fresh. This works on a staging server only and never touches HQ or other providers:
+
+```bash
+./deploy.sh artisan demo:reset --force    # on a server installed with deploy.sh
+php artisan demo:reset                     # anywhere else
+```
+
+Set `DEMO_NIGHTLY_RESET=true` in `.env.production` to do this every night at 03:40 (Johannesburg time).
+
 ## 5. Build the web app
 
 ```bash
