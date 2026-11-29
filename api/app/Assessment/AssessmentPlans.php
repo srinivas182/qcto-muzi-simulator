@@ -156,6 +156,7 @@ final class AssessmentPlans
             ."\n\nReturn {\"questions\": [...]} with {$count} questions spread across the outcomes: mostly single-choice "
             .'{"type":"single","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code","marks":1}, a few multi-choice '
             .'{"type":"multi",...,"answer":[0,2]}, and one or two short answers {"type":"short","prompt":"...","model_answer":"...","outcome":"code","marks":3}.',
+            self::questionTokens($count),
         );
         $existing = self::draftOf($t)['questions'];
         $t = $this->save($t, ['questions' => [...$existing, ...array_values(array_filter((array) ($data['questions'] ?? []), 'is_array'))]], $actor);
@@ -182,7 +183,8 @@ final class AssessmentPlans
             $data = $this->ask(
                 'You translate test questions for South African learners. Use everyday, natural '.self::LANGUAGE_NAMES[$loc]
                 .' as spoken today. Keep technical terms workers use in English (RAM, PC, Wi-Fi). Keep the same meaning, the same number of options, in the same order.',
-                'Translate every value into '.self::LANGUAGE_NAMES[$loc].". Keep the keys and structure exactly.\n".json_encode(['questions' => $source], JSON_UNESCAPED_UNICODE),
+                'Translate every value into '.self::LANGUAGE_NAMES[$loc].". Keep the keys and structure exactly.\n".($json = (string) json_encode(['questions' => $source], JSON_UNESCAPED_UNICODE)),
+                min(16000, max(4000, 1500 + intdiv(mb_strlen($json), 2))), // translations run longer than English
             );
             $d['i18n'][$loc] = (array) ($data['questions'] ?? []);
             $d['i18n'] = QuestionBank::cleanI18n($d['i18n'], $d['questions']);
@@ -272,11 +274,17 @@ final class AssessmentPlans
         return $n;
     }
 
+    /** Room for the answer: about 220 tokens a question, so a 40-question bank is not cut off. */
+    public static function questionTokens(int $count): int
+    {
+        return min(16000, 1200 + 220 * $count);
+    }
+
     /** @return array<string, mixed> */
-    private function ask(string $system, string $prompt): array
+    private function ask(string $system, string $prompt, int $maxTokens = 4000): array
     {
         try {
-            return $this->ai->json($system, $prompt);
+            return $this->ai->json($system, $prompt, $maxTokens);
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['ai' => $e->getMessage()]);
         }

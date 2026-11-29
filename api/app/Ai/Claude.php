@@ -56,7 +56,7 @@ final class Claude
         $res = Http::withHeaders([
             'x-api-key' => $this->key(),
             'anthropic-version' => '2023-06-01',
-        ])->timeout(120)->retry(2, 2000, throw: false)->post(rtrim((string) config('services.anthropic.url'), '/').'/v1/messages', [
+        ])->timeout(max(120, intdiv($maxTokens, 40)))->retry(2, 2000, throw: false)->post(rtrim((string) config('services.anthropic.url'), '/').'/v1/messages', [
             'model' => $this->model(),
             'max_tokens' => $maxTokens,
             'system' => $system."\nAnswer with one JSON object only, no other text.",
@@ -64,6 +64,9 @@ final class Claude
         ]);
         if (! $res->successful()) {
             throw new RuntimeException('The AI service did not answer (HTTP '.$res->status().'). Try again.');
+        }
+        if ($res->json('stop_reason') === 'max_tokens') {
+            throw new RuntimeException('The AI draft was too long and was cut off. Try a smaller batch (for example fewer questions).');
         }
         $text = collect((array) $res->json('content'))->where('type', 'text')->pluck('text')->implode('');
         $start = strpos($text, '{');
