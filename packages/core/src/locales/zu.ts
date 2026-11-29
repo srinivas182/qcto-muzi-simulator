@@ -1633,6 +1633,9 @@ const zu: Messages = {
   'sim.lookDetailed': "Okuningiliziwe ({kb} KB)",
   'sim.lookStandard': "Okujwayelekile",
   'sim.lookStepped': "Kushintshelwe ekubukekeni okulula ukuze kusebenze kahle kule foni.",
+  'sim.lookCloser': "Buka eduze",
+  'sim.lookCloserHint': "Thepha ingxenye ukuze usondeze.",
+  'sim.backToBench': "Buyela ebhentshini",
   // Sprint 6.2: desktop kit
   'sim.desk.apps': "Ama-app",
   'sim.desk.enter': "Faka",

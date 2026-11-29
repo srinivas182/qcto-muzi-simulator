@@ -58,6 +58,13 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
   const [stepped, setStepped] = useState(false);
   const pickLook = (q: Quality) => { setChoice(q); setQuality(lookFor(q)); setStepped(false); try { localStorage.setItem(LOOK_KEY, q); } catch { /* ignore */ } };
   // On auto, a phone that can't keep up with the opening move gets the next simpler look, once per step down.
+  // "Look closer" (W1.2): the next tap in 3D zooms to a part; "Back to the bench" returns.
+  const [closer, setCloser] = useState(false);
+  const [zoomedTo, setZoomedTo] = useState<string | null>(null);
+  const [backKey, setBackKey] = useState(0);
+  const onFocus = (id: string | null) => { setZoomedTo(id); setCloser(false); };
+  // A new look draws a new view, which starts at the whole bench.
+  useEffect(() => { setZoomedTo(null); setCloser(false); }, [quality]);
   const onFrames = (ms: number[]) => { if (choice === 'auto' && quality !== 'simple' && isSlow(ms)) { setQuality(stepDown(quality)); setStepped(true); } };
   const [left, setLeft] = useState(() => (content.job?.minutes ?? 0) * 60);
   const [effect, setEffect] = useState<{ kind: NonNullable<SimState['feedback']>['effect']; key: number } | null>(null);
@@ -192,8 +199,24 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
           {view === '3d' && (
             <div className="relative h-[46vh] min-h-[280px] overflow-hidden rounded-2xl border border-line">
               <Suspense fallback={<div className="grid h-full place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
-                <Scene3D sceneId={content.scene} scene={s.scene} holding={s.holding} effect={effect} onTap={act} label={step.prompt} quality={quality} onFrames={onFrames} />
+                <Scene3D sceneId={content.scene} scene={s.scene} holding={s.holding} effect={effect} onTap={act} label={step.prompt} quality={quality} onFrames={onFrames}
+              closer={closer} focusBack={backKey} onFocus={onFocus} />
               </Suspense>
+            </div>
+          )}
+          {view === '3d' && (
+            <div className="flex flex-wrap items-center gap-2 text-[13px]">
+              {zoomedTo === null ? (
+                <button type="button" aria-pressed={closer} onClick={() => setCloser(!closer)}
+                  className={cx('h-9 rounded-lg border border-line px-3', closer && 'border-brand bg-brand/10 text-ink')}>
+                  {t('sim.lookCloser')}
+                </button>
+              ) : (
+                <button type="button" onClick={() => setBackKey((k) => k + 1)} className="h-9 rounded-lg border border-line px-3">
+                  {t('sim.backToBench')}
+                </button>
+              )}
+              {closer && <span className="text-muted">{t('sim.lookCloserHint')}</span>}
             </div>
           )}
           {view === '3d' && stepped && <p role="status" className="text-[12px] text-muted">{t('sim.lookStepped')}</p>}

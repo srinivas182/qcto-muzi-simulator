@@ -1631,6 +1631,9 @@ const en = {
   'sim.lookDetailed': "Detailed ({kb} KB)",
   'sim.lookStandard': "Standard",
   'sim.lookStepped': "Switched to a simpler look so it runs smoothly on this phone.",
+  'sim.lookCloser': "Look closer",
+  'sim.lookCloserHint': "Tap a part to zoom in.",
+  'sim.backToBench': "Back to the bench",
   // Sprint 6.2: desktop kit
   'sim.desk.apps': "Apps",
   'sim.desk.enter': "Enter",

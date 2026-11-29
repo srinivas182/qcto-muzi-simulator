@@ -1633,6 +1633,9 @@ const af: Messages = {
   'sim.lookDetailed': "Gedetailleerd ({kb} KB)",
   'sim.lookStandard': "Standaard",
   'sim.lookStepped': "Oorgeskakel na ’n eenvoudiger voorkoms sodat dit glad op hierdie foon loop.",
+  'sim.lookCloser': "Kyk van nader",
+  'sim.lookCloserHint': "Tik op ’n onderdeel om in te zoem.",
+  'sim.backToBench': "Terug na die werkbank",
   // Sprint 6.2: desktop kit
   'sim.desk.apps': "Toepassings",
   'sim.desk.enter': "Enter",

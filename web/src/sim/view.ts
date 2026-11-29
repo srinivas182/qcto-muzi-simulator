@@ -1,10 +1,12 @@
 import {
-  BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshLambertMaterial,
-  MeshStandardMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Raycaster, Scene, SphereGeometry, TorusGeometry, Vector2, WebGLRenderer,
+  AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshLambertMaterial,
+  MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Points, PointsMaterial,
+  Quaternion, Raycaster, Euler, Scene, SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { SimEffect } from '@simuwork/core';
 import { FINISHES, finishOf, look, type PropNode, type SceneDef, type Shape } from './kit';
+import { closeUp, cameraPosition, easeInOut, easeOut, easeOutBack, FLY_IN_SCALE, lerpHex, MOVE_MS, prefersReducedMotion, type Vec3 } from './motion';
 import type { Quality } from './quality';
 
 export interface ViewOptions {
@@ -14,7 +16,14 @@ export interface ViewOptions {
   loadModel?: (url: string) => Promise<Object3D>;
   /** Frame times of the opening camera move, so the page can step down a level on a slow phone. */
   onFrames?: (frameMs: number[]) => void;
+  /** Smooth movement (W1.2). Off when the device asks to reduce motion: then every change is instant. */
+  motion?: boolean;
+  /** Told when the camera zooms to a part ("Look closer") and when it goes back to the bench (null). */
+  onFocus?: (id: string | null) => void;
 }
+
+/** A running animation: called every frame with the time; returns false when it has finished. */
+type Animation = (now: number) => boolean;
 
 type Material = MeshLambertMaterial | MeshStandardMaterial;
 /** The opening move: the camera swings in to the bench. Its frames are timed to judge the phone. */
@@ -33,7 +42,9 @@ const geometry = (s: Shape, smooth: boolean): BufferGeometry => {
   }
 };
 
-type Built = { node: PropNode; obj: Object3D; mesh: Mesh | null };
+type Built = { node: PropNode; obj: Object3D; mesh: Mesh | null; hull?: Mesh; move?: number };
+/** The outline of the tool in your hand: a slightly larger copy, inside out, in bright green. */
+const HULL = new MeshBasicMaterial({ color: 0x84cc16, side: BackSide });
 
 /**
  * Draws any kit scene in real-time 3D (three.js), for the web simulator and the app's offline 3D view.
@@ -48,9 +59,18 @@ export class SceneView {
   private readonly quality: Quality;
   private yaw = 0;
   private zoom = 1;
-  private frame = 0;
   private settleFrame = 0;
-  private flashUntil = 0;
+  private pumpFrame = 0;
+  private readonly animations = new Set<Animation>();
+  private readonly motion: boolean;
+  private readonly onFocus?: (id: string | null) => void;
+  /** Where the camera looks, and how far in (1 = the whole bench). Both move smoothly. */
+  private camAt: Vec3;
+  private camScale = 1;
+  private focusMode = false;
+  private focused: string | null = null;
+  private applied = false;
+  private moves = 0;
   private state: Record<string, string> = {};
   private holding: string | null = null;
   private resize: ResizeObserver;
@@ -66,6 +86,9 @@ export class SceneView {
     this.def = def;
     this.onTap = onTap;
     this.quality = options.quality ?? 'simple';
+    this.motion = options.motion ?? !prefersReducedMotion();
+    this.onFocus = options.onFocus;
+    this.camAt = [...def.camera.at];
     const real = this.quality !== 'simple';
     // Mobile GPUs draw tiles, so antialiasing is close to free there; Simple keeps the old, lightest setup.
     this.renderer = new WebGLRenderer({ canvas, antialias: real, powerPreference: real ? 'default' : 'low-power' });
@@ -99,7 +122,66 @@ export class SceneView {
       canvas.removeEventListener('wheel', onWheel);
     };
     this.fit();
-    if (real) this.settle(options.onFrames); else options.onFrames?.([]);
+    this.settle(options.onFrames);
+  }
+
+  /** One loop draws every running animation, and stops when none is left (so an idle bench costs nothing). */
+  private animate(a: Animation) {
+    this.animations.add(a);
+    if (this.pumpFrame) return;
+    const pump = () => {
+      const now = performance.now();
+      for (const x of [...this.animations]) if (!x(now)) this.animations.delete(x);
+      this.render();
+      this.pumpFrame = this.animations.size ? requestAnimationFrame(pump) : 0;
+    };
+    this.pumpFrame = requestAnimationFrame(pump);
+  }
+
+  /** Runs `step` from 0 to 1 over `ms` (instantly without motion). */
+  private tween(ms: number, step: (t: number) => void, done?: () => void) {
+    if (!this.motion || ms <= 0) { step(1); done?.(); this.render(); return; }
+    const start = performance.now();
+    this.animate((now) => {
+      const t = Math.min(1, (now - start) / ms);
+      step(t);
+      if (t >= 1) done?.();
+      return t < 1;
+    });
+  }
+
+  /** Moves the camera to aim at `at`, `scale` of the bench distance away. */
+  private flyTo(at: Vec3, scale: number, ms = 600) {
+    const fromAt = this.camAt;
+    const fromScale = this.camScale;
+    this.tween(ms, (t) => {
+      const k = easeInOut(t);
+      this.camAt = [0, 1, 2].map((i) => fromAt[i]! + (at[i]! - fromAt[i]!) * k) as Vec3;
+      this.camScale = fromScale + (scale - fromScale) * k;
+    });
+  }
+
+  /** "Look closer": while on, the next tap zooms to that part instead of using it. */
+  setFocusMode(on: boolean) { this.focusMode = on; }
+
+  /** Zooms to every visible piece of a prop, or back to the whole bench (null). */
+  focus(id: string | null) {
+    this.focusMode = false;
+    if (id === null) {
+      if (this.focused === null) return;
+      this.focused = null;
+      this.flyTo([...this.def.camera.at], 1);
+      this.onFocus?.(null);
+      return;
+    }
+    const box = new Box3();
+    this.scene.traverse((o) => { if (o.userData.id === id && o instanceof Mesh && o.visible) box.expandByObject(o); });
+    if (box.isEmpty()) return;
+    const c = this.def.camera;
+    const { at, scale } = closeUp(box.min.toArray() as Vec3, box.max.toArray() as Vec3, Math.hypot(c.dist, c.height - c.at[1]));
+    this.focused = id;
+    this.flyTo(at, scale);
+    this.onFocus?.(id);
   }
 
   /** Simple: the light setup from before W1 (flat colours, no shadows). */
@@ -140,19 +222,25 @@ export class SceneView {
     this.scene.add(key, key.target, fill);
   }
 
-  /** The opening camera move, timed frame by frame. Drawing only on change keeps phones cool the rest of the time. */
+  /**
+   * The opening fly-in: the camera swings and comes in to the bench. Its frames are timed, so a slow phone can step
+   * down a look. Without motion the camera stays put while the frames are timed. Drawing only on change (and during
+   * animations) keeps phones cool the rest of the time.
+   */
   private settle(onFrames?: (frameMs: number[]) => void) {
     const frames: number[] = [];
     let last = performance.now();
     let n = 0;
-    this.yaw = SETTLE_YAW;
     const tick = () => {
       const now = performance.now();
       if (n > 0) frames.push(now - last);
       last = now;
       n += 1;
-      const t = Math.min(1, n / SETTLE_FRAMES);
-      this.yaw = SETTLE_YAW * (1 - t) * (1 - t) * (1 - t); // ease out
+      if (this.motion) {
+        const k = 1 - easeOut(Math.min(1, n / SETTLE_FRAMES));
+        this.yaw = SETTLE_YAW * k;
+        this.camScale = 1 + (FLY_IN_SCALE - 1) * k;
+      }
       this.render();
       if (n <= SETTLE_FRAMES) this.settleFrame = requestAnimationFrame(tick);
       else onFrames?.(frames);
@@ -183,19 +271,59 @@ export class SceneView {
     return obj;
   }
 
-  private place(b: Built) {
+  /** Puts a prop in its look for the state: at once, or (after the first time) moving there smoothly. */
+  private place(b: Built, smooth = false) {
     const l = look(b.node, this.state);
-    b.obj.position.set(...l.p);
-    b.obj.rotation.set(...l.r);
-    b.obj.visible = l.v;
-    if (b.mesh) {
-      const m = b.mesh.material as Material;
-      if (l.c !== undefined) m.color.setHex(l.c);
-      const held = this.holding !== null && b.obj.userData.id === this.holding;
+    const held = this.holding !== null && b.obj.userData.id === this.holding;
+    const m = b.mesh ? (b.mesh.material as Material) : null;
+    if (m) {
       m.emissive.setHex(held ? 0x335500 : l.glow);
       // Screens and lamps glow brighter in the realistic looks, so they still read as lit.
       if (m instanceof MeshStandardMaterial) m.emissiveIntensity = held ? 0.8 : l.glow ? 2.2 : 1;
     }
+    this.outline(b, held);
+
+    const o = b.obj;
+    const toQ = new Quaternion().setFromEuler(new Euler(...l.r));
+    const fromP = o.position.clone();
+    const fromQ = o.quaternion.clone();
+    const fromC = m && l.c !== undefined ? m.color.getHex() : null;
+    const moving = !fromP.equals(new Vector3(...l.p)) || !fromQ.equals(toQ);
+    const appearing = l.v && !o.visible;
+    const leaving = !l.v && o.visible;
+    if (!smooth || !this.motion || (!moving && !appearing && !leaving && (fromC === null || fromC === l.c))) {
+      o.position.set(...l.p);
+      o.quaternion.copy(toQ);
+      o.visible = l.v;
+      o.scale.setScalar(1);
+      if (m && l.c !== undefined) m.color.setHex(l.c);
+      return;
+    }
+    const token = (b.move = ++this.moves); // a newer change to the same prop takes over
+    const toP = new Vector3(...l.p);
+    if (appearing) { o.visible = true; o.scale.setScalar(0.001); }
+    this.tween(b.node.t ?? MOVE_MS, (t) => {
+      if (b.move !== token) return;
+      const k = easeInOut(t);
+      o.position.lerpVectors(fromP, toP, k);
+      o.quaternion.slerpQuaternions(fromQ, toQ, k);
+      if (appearing) o.scale.setScalar(Math.max(0.001, easeOutBack(t)));
+      if (leaving) o.scale.setScalar(Math.max(0.001, 1 - easeInOut(t)));
+      if (m && fromC !== null && l.c !== undefined) m.color.setHex(lerpHex(fromC, l.c, k));
+    }, () => { if (b.move === token && leaving) { o.visible = false; o.scale.setScalar(1); } });
+  }
+
+  /** The bright outline on the tool in your hand (made the first time it is held). */
+  private outline(b: Built, on: boolean) {
+    if (!b.mesh) return;
+    if (on && !b.hull) {
+      b.hull = new Mesh(b.mesh.geometry, HULL);
+      b.hull.scale.setScalar(1.12);
+      b.hull.userData.id = b.obj.userData.id;
+      b.hull.raycast = () => undefined; // the outline is never what you tap
+      b.mesh.add(b.hull);
+    }
+    if (b.hull) b.hull.visible = on;
   }
 
   /** The Detailed look: swap shapes for small models where the scene has them (shapes stay if a model fails). */
@@ -217,23 +345,56 @@ export class SceneView {
   apply(state: Record<string, string>, holding: string | null) {
     this.state = state;
     this.holding = holding;
-    for (const b of this.built) this.place(b);
+    for (const b of this.built) this.place(b, this.applied);
+    this.applied = true;
     this.render();
   }
 
-  /** A consequence you can see: sparks, a blue static crackle, a red flash for beeps and alarms. */
+  /** A consequence you can see: a shower of sparks, a blue static crackle, a red flash for beeps and alarms. */
   flash(kind: SimEffect) {
     if (kind === 'none' || kind === 'customer') return;
-    this.flashLight.color.setHex(kind === 'static' ? 0x60a5fa : kind === 'beep' ? 0xff3030 : 0xffa040);
-    this.flashUntil = performance.now() + 700;
-    const tick = () => {
-      const left = this.flashUntil - performance.now();
-      this.flashLight.intensity = left > 0 ? 6 * (0.5 + 0.5 * Math.sin(left / 30)) : 0;
-      this.render();
-      if (left > 0) this.frame = requestAnimationFrame(tick);
-    };
-    cancelAnimationFrame(this.frame);
-    tick();
+    const color = kind === 'static' ? 0x60a5fa : kind === 'beep' ? 0xff3030 : 0xffb347;
+    this.flashLight.color.setHex(color);
+    const until = performance.now() + 700;
+    this.animate((now) => {
+      const left = until - now;
+      // Without motion: one steady flash instead of flicker.
+      this.flashLight.intensity = left > 0 ? (this.motion ? 6 * (0.5 + 0.5 * Math.sin(left / 30)) : 4) : 0;
+      return left > 0;
+    });
+    if (kind !== 'beep' && this.motion) this.burst(color, kind === 'spark' ? 40 : 24, kind === 'spark');
+  }
+
+  /** Particles flying out from where the trouble is: sparks fall, static crackles. */
+  private burst(color: number, count: number, falling: boolean) {
+    const at = this.def.light;
+    const pos = new Float32Array(count * 3);
+    const vel = Array.from({ length: count }, () => [(Math.random() - 0.5) * 0.9, Math.random() * (falling ? 0.9 : 0.4), (Math.random() - 0.5) * 0.9]);
+    for (let i = 0; i < count; i++) pos.set(at, i * 3);
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(pos, 3));
+    const mat = new PointsMaterial({ color, size: falling ? 0.024 : 0.016, transparent: true, blending: AdditiveBlending, depthWrite: false });
+    const points = new Points(geo, mat);
+    points.raycast = () => undefined;
+    this.scene.add(points);
+    const start = performance.now();
+    let last = start;
+    this.animate((now) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      for (let i = 0; i < count; i++) {
+        const v = vel[i]!;
+        if (falling) v[1]! -= 2.4 * dt;
+        else { v[0]! += (Math.random() - 0.5) * 0.6; v[2]! += (Math.random() - 0.5) * 0.6; }
+        pos[i * 3]! += v[0]! * dt; pos[i * 3 + 1]! += v[1]! * dt; pos[i * 3 + 2]! += v[2]! * dt;
+      }
+      geo.attributes.position!.needsUpdate = true;
+      const t = (now - start) / 800;
+      mat.opacity = Math.max(0, 1 - t);
+      if (t < 1) return true;
+      this.scene.remove(points); geo.dispose(); mat.dispose();
+      return false;
+    });
   }
 
   private pick(e: PointerEvent) {
@@ -244,7 +405,8 @@ export class SceneView {
     const shown = (o: Object3D | null): boolean => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
     const hit = ray.intersectObjects(this.scene.children, true).find((h) => shown(h.object) && (h.object as Mesh).material && ((h.object as Mesh).material as Material).visible !== false);
     const id = hit?.object.userData.id;
-    if (id) this.onTap(String(id));
+    if (!id) return;
+    if (this.focusMode) this.focus(String(id)); else this.onTap(String(id));
   }
 
   private fit() {
@@ -258,15 +420,17 @@ export class SceneView {
   private render() {
     const c = this.def.camera;
     const dist = Math.max(c.dist, c.narrow / this.camera.aspect) * this.zoom;
-    this.camera.position.set(Math.sin(this.yaw) * dist, c.height, Math.cos(this.yaw) * dist);
-    this.camera.lookAt(...c.at);
+    const bench: Vec3 = [Math.sin(this.yaw) * dist, c.height, Math.cos(this.yaw) * dist];
+    this.camera.position.set(...cameraPosition(bench, c.at, this.camAt, this.camScale));
+    this.camera.lookAt(...this.camAt);
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
-    cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.pumpFrame);
     cancelAnimationFrame(this.settleFrame);
+    this.animations.clear();
     this.resize.disconnect();
     this.cleanup();
     this.scene.environment?.dispose();
