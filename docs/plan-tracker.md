@@ -62,14 +62,24 @@ The estimate assumed **Unity**. In Sprint 4 we chose a **web 3D engine (three.js
 
 **Content is now mainly people's time, not code:** SME review, 3D art for Detailed, and voices.
 
-## Remaining build, in order (agreed 29 Nov 2026: deploy first)
-1. **Sprint 7: go live for the demo.** In progress.
-2. Cellphone Repair flagship, end to end. AI drafts, SME review and detailed phone-bench models, so there is one complete programme to show providers and QCTO.
-3. Attendance (selfie and GPS) and staff tools in the mobile app.
-4. Consolidated learner performance report, strengths and weak areas, recap.
-5. Courses: flashcards, recaps, narration and video, once the voice and avatar providers are chosen.
-6. Scenario levels, and replay against the expert.
-7. Provider websites and online enrolment.
-8. Content for the other 12 programmes, finished as the SMEs sign it off.
-9. Launch: iPhone, first-language review, real budget-phone tests, load and security tests.
-10. Optional: AR and physics, if Muzi wants them after seeing the flagship.
+## Remaining build, in order (agreed 29 Nov 2026)
+Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 29 Nov 2026:
+- **Voice:** Azure Speech for English, Afrikaans and isiZulu; ReadSpeaker for isiXhosa (or for all four). The audio is made once when content is published, so it goes into offline packs. Muzi's SMEs pick the voices by ear.
+- **Avatar:** HeyGen or Synthesia, for short intros per duty area only. The aim is a custom avatar of a real South African presenter.
+- **3D models:** CC0 libraries (Poly Haven, Kenney, Quaternius) for generic props; AI generators (Meshy, Tripo) for specific items; a 3D artist for the flagship's hero models. All models are compressed to about 300 KB per scene.
+
+| # | Sprint | Status |
+|---|---|---|
+| 7 | Go live for the demo: Docker, deploy.sh, backups, monitoring, journey test, demo reset | **In progress** (7.1 done) |
+| W1 | Detailed 3D: lighting and shadows, detailed models, animations, effects, camera fly-in; Cellphone Repair flagship in full detail | Pending (needs models) |
+| W2 | Sound and voice: lessons read aloud in four languages, customer voices in calls, sound effects | Pending (needs voice accounts) |
+| W3 | Learner delight: job-ready meter, strengths and weak-areas chart, scenario levels, replay against the expert, badges, streaks, shareable certificate | Pending |
+| 8 | Attendance (selfie and GPS) and staff tools in the mobile app | Pending |
+| 9 | Consolidated performance reports for providers and HQ | Pending |
+| W4 | Avatar intros, animated explainers, flashcards and recaps | Pending (needs avatar provider) |
+| 10 | Provider websites and online enrolment | Pending |
+| 11 | Desk apps for batch 2: code editor with tests (Systems Development), flight planner (Drones) | Pending |
+| W5 | Talk and AR: speak replies in calls (speech-to-text), place the bench on a real table (Android) | Pending |
+| W6 | Polish with 5–10 real learners: onboarding tour, micro-animations, fixes | Pending (needs learners) |
+| 12 | Launch: iPhone, first-language review, real budget-phone tests, load and security tests, AI monthly cap | Pending |
+| — | Content for all 13 programmes: AI drafting, SME review, publishing | Runs alongside, driven by SME time |
