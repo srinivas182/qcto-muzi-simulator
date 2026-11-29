@@ -8,19 +8,26 @@ import { SceneView } from '../../sim/view';
 const showFps = (): boolean => { try { return new URLSearchParams(window.location.search).has('fps'); } catch { return false; } };
 
 /** The 3D view of a simulator on the web (loaded only when a simulator opens). */
-export default function Scene3D({ sceneId, scene, holding, effect, onTap, label, quality = 'simple', onFrames }: {
+export default function Scene3D({ sceneId, scene, holding, effect, onTap, label, quality = 'simple', onFrames, closer = false, focusBack = 0, onFocus }: {
   sceneId: string; scene: Record<string, string>; holding: string | null; effect: { kind: SimEffect; key: number } | null;
   onTap: (id: string) => void; label: string; quality?: Quality;
   /** Frame times of the opening move, to step down on a slow phone. */
   onFrames?: (frameMs: number[]) => void;
+  /** "Look closer" is on: the next tap zooms to that part instead of using it. */
+  closer?: boolean;
+  /** Bump to fly back to the whole bench. */
+  focusBack?: number;
+  /** The part the camera zoomed to, or null when back at the bench. */
+  onFocus?: (id: string | null) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<SceneView | null>(null);
   const tap = useRef(onTap);
   const frames = useRef(onFrames);
+  const focused = useRef(onFocus);
   const first = useRef({ scene, holding });
   const [fps, setFps] = useState<number | null>(null);
-  useEffect(() => { tap.current = onTap; frames.current = onFrames; }, [onTap, onFrames]);
+  useEffect(() => { tap.current = onTap; frames.current = onFrames; focused.current = onFocus; }, [onTap, onFrames, onFocus]);
 
   useEffect(() => {
     const def = SCENE_DEFS[sceneId];
@@ -36,6 +43,7 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
     const view = new SceneView(canvas.current, def, (id) => tap.current(id), {
       quality, loadModel,
       onFrames: (ms) => { const m = medianFrameMs(ms); setFps(m > 0 ? Math.round(1000 / m) : null); frames.current?.(ms); },
+      onFocus: (id) => focused.current?.(id),
     });
     view.apply(first.current.scene, first.current.holding);
     world.current = view;
@@ -43,6 +51,8 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
   }, [sceneId, quality]);
   useEffect(() => { first.current = { scene, holding }; world.current?.apply(scene, holding); }, [scene, holding]);
   useEffect(() => { if (effect) world.current?.flash(effect.kind); }, [effect]);
+  useEffect(() => { world.current?.setFocusMode(closer); }, [closer, sceneId, quality]);
+  useEffect(() => { if (focusBack) world.current?.focus(null); }, [focusBack]);
 
   return (
     <>

@@ -1633,6 +1633,9 @@ const xh: Messages = {
   'sim.lookDetailed': "Eneenkcukacha ({kb} KB)",
   'sim.lookStandard': "Esiqhelekileyo",
   'sim.lookStepped': "Kutshintshelwe kwinkangeleko elula ukuze isebenze kakuhle kule fowuni.",
+  'sim.lookCloser': "Jonga kufutshane",
+  'sim.lookCloserHint': "Cofa inxalenye ukuze usondeze.",
+  'sim.backToBench': "Buyela ebhentshini",
   // Sprint 6.2: desktop kit
   'sim.desk.apps': "Ii-app",
   'sim.desk.enter': "Faka",

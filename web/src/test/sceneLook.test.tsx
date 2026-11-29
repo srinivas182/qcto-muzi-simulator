@@ -4,7 +4,7 @@ import { SCENE_INFO, type ScenarioContent } from '@simuwork/core';
 import { I18nProvider } from '../lib/i18n';
 
 vi.mock('../lib/webgl', () => ({ canWebGL: () => true, canWebGL2: () => true }));
-type Seen = { sceneId: string; quality: string; onFrames?: (ms: number[]) => void };
+type Seen = { sceneId: string; quality: string; onFrames?: (ms: number[]) => void; closer?: boolean; focusBack?: number; onFocus?: (id: string | null) => void };
 const seen: Seen[] = [];
 vi.mock('../components/sim/Scene3D', () => ({ default: (p: Seen) => { seen.push(p); return <div>3D {p.sceneId} {p.quality}</div>; } }));
 
@@ -62,5 +62,20 @@ describe('3D look (Simple / Standard / Detailed, W1.1)', () => {
     act(() => seen.at(-1)!.onFrames!(Array(24).fill(80)));
     expect(screen.getByText('3D robot-cell standard')).toBeInTheDocument();
     expect(localStorage.getItem('sw.sim.look')).toBe('standard');
+  });
+
+  it('Look closer: the next tap zooms instead of acting; Back to the bench returns', async () => {
+    await run();
+    await screen.findByText('3D robot-cell standard');
+    fireEvent.click(screen.getByRole('button', { name: 'Look closer' }));
+    expect(seen.at(-1)?.closer).toBe(true);
+    expect(screen.getByText('Tap a part to zoom in.')).toBeInTheDocument();
+    act(() => seen.at(-1)!.onFocus!('pendant'));
+    expect(seen.at(-1)?.closer).toBe(false);
+    const before = seen.at(-1)?.focusBack ?? 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the bench' }));
+    expect(seen.at(-1)?.focusBack).toBe(before + 1);
+    act(() => seen.at(-1)!.onFocus!(null));
+    expect(screen.getByRole('button', { name: 'Look closer' })).toHaveAttribute('aria-pressed', 'false');
   });
 });
