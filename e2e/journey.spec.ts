@@ -3,7 +3,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { hq, provider } from './playwright.config';
 
-const PASSWORD = 'demo-password-2026';
+// A demo server has a private demo password (DEMO_PASSWORD); a laptop uses the public one.
+const PASSWORD = process.env.E2E_PASSWORD || 'demo-password-2026';
 const FOOTER = 'Developed and Maintained by Mayura Consultancy Services';
 
 // TS-S02 "A caller can’t print": the expert answer at each step (see DemoSeeder::DEMO_TALKS).

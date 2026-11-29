@@ -39,11 +39,13 @@ use RuntimeException;
  * Demo data for local development and prospect demos (never production):
  *   php artisan db:seed --class=DemoSeeder
  * One provider (ubuntu.<platform domain>) with a person for each role, and HQ staff.
- * Every account's password is "demo-password-2026".
+ * Every account's password is config('app.demo_password'): "demo-password-2026" locally; on a demo server,
+ * the private DEMO_PASSWORD that deploy.sh install --demo generated.
  */
 final class DemoSeeder extends Seeder
 {
-    public const PASSWORD = 'demo-password-2026';
+    /** The password published in the docs: fine on a laptop, never on a server on the internet. */
+    public const PUBLIC_PASSWORD = 'demo-password-2026';
 
     public function run(TenantContext $context, DomainService $domains, ConsentService $consents): void
     {
@@ -75,7 +77,7 @@ final class DemoSeeder extends Seeder
 
             $context->runAs($tenant, function () use ($tenant, $people, $consents): void {
                 foreach ($people as $roleKey => [$name, $email]) {
-                    $user = User::query()->firstOrCreate(['email' => $email], ['name' => $name, 'password' => self::PASSWORD, 'email_verified_at' => now()]);
+                    $user = User::query()->firstOrCreate(['email' => $email], ['name' => $name, 'password' => (string) config('app.demo_password'), 'email_verified_at' => now()]);
                     $role = Role::query()->where('key', $roleKey)->firstOrFail();
                     $user->roles()->syncWithoutDetaching([$role->id => ['tenant_id' => $tenant->id]]);
                     foreach (array_keys($consents->current()) as $purpose) {
@@ -90,7 +92,7 @@ final class DemoSeeder extends Seeder
                 'content_manager' => ['Zanele Mthembu', 'content@hq.demo'],
             ];
             foreach ($hq as $roleKey => [$name, $email]) {
-                $user = User::query()->whereNull('tenant_id')->firstOrCreate(['email' => $email, 'tenant_id' => null], ['name' => $name, 'password' => self::PASSWORD, 'email_verified_at' => now()]);
+                $user = User::query()->whereNull('tenant_id')->firstOrCreate(['email' => $email, 'tenant_id' => null], ['name' => $name, 'password' => (string) config('app.demo_password'), 'email_verified_at' => now()]);
                 $role = Role::query()->whereNull('tenant_id')->where('key', $roleKey)->firstOrFail();
                 $user->roles()->syncWithoutDetaching([$role->id => ['tenant_id' => null]]);
             }
@@ -105,7 +107,9 @@ final class DemoSeeder extends Seeder
         $this->demoLearners($context);
         $this->demoCohort($context);
 
-        $this->command?->info('Demo ready. Password for every account: '.self::PASSWORD);
+        $this->command?->info(config('app.demo_password') === self::PUBLIC_PASSWORD
+            ? 'Demo ready. Password for every account: '.self::PUBLIC_PASSWORD
+            : 'Demo ready. Password for every account: DEMO_PASSWORD in .env.production.');
     }
 
     /** Placeholder seller details, a paid 60-seat licence and an unpaid monthly order for Ubuntu. */

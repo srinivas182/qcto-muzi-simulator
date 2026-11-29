@@ -21,6 +21,9 @@ return [
     'alert_email' => env('ALERT_EMAIL'),
 
     // Sprint 7.4: reset the demo provider every night (demo servers only).
+    // The demo accounts' password. Local: the public one in the docs. A demo server gets a private one from deploy.sh.
+    'demo_password' => env('DEMO_PASSWORD') ?: 'demo-password-2026',
+
     'demo_nightly_reset' => (bool) env('DEMO_NIGHTLY_RESET', false),
 
     /*

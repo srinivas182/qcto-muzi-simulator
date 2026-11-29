@@ -26,7 +26,7 @@ Status: ✅ built and merged · ⚠️ partly built · ❌ not built · 🧑 nee
 | **QCTO review portal** (feedback item) | ✅ (QCTO reviewer role and access) | Sprint 5 |
 | Results, statement of results, evidence retention | ✅ | Sprint 5 |
 | HQ production board, quality gates, review queue, AI key in Settings | ✅ | Sprint 6 |
-| Deployment, backups, monitoring, end-to-end journey test | ⚠️ in progress | **Sprint 7** |
+| Deployment, backups, monitoring, end-to-end journey test | ✅ done (deploy on the VPS pending) | **Sprint 7** |
 | **Selfie and GPS attendance registers** (feedback item) | ❌ | Planned |
 | **Consolidated learner performance report, strengths and weak areas** (feedback item) | ❌ | Planned |
 | Staff tools in the mobile app (facilitator, mentor, assessor, moderator, manager), commitment C1 | ❌ (web works on phones) | Planned |
@@ -70,7 +70,7 @@ Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 2
 
 | # | Sprint | Status |
 |---|---|---|
-| 7 | Go live for the demo: Docker, deploy.sh, backups, monitoring, journey test, demo reset | **In progress** (7.1 done) |
+| 7 | Go live for the demo: Docker, deploy.sh, backups, monitoring, journey test, demo reset | **Done** (report: `docs/sprints/sprint-07-report.md`) |
 | W1 | Detailed 3D: lighting and shadows, detailed models, animations, effects, camera fly-in; Cellphone Repair flagship in full detail | Pending (needs models) |
 | W2 | Sound and voice: lessons read aloud in four languages, customer voices in calls, sound effects | Pending (needs voice accounts) |
 | W3 | Learner delight: job-ready meter, strengths and weak-areas chart, scenario levels, replay against the expert, badges, streaks, shareable certificate | Pending |
