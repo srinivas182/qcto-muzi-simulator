@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Studio;
 
+use App\Assessment\AssessmentPlans;
 use App\Assessment\QuestionBank;
 use App\Learning\ActivityCatalogue;
 use App\Models\ProgrammeVersion;
@@ -91,7 +92,11 @@ final class AssessmentPlanTest extends AccessTestCase
     public function test_ai_drafts_questions_and_translations_from_programme_content_only(): void
     {
         $id = $this->test();
-        Http::fake(function (HttpRequest $r) {
+        $cut = false;
+        Http::fake(function (HttpRequest $r) use (&$cut) {
+            if ($cut) {
+                return Http::response(['stop_reason' => 'max_tokens', 'content' => [['type' => 'text', 'text' => '{"questions": [{"type":"single"']]]);
+            }
             $prompt = (string) ($r['messages'][0]['content'] ?? '');
             if (! str_contains($prompt, 'Translate')) {
                 return Http::response(['content' => [['type' => 'text', 'text' => json_encode(['questions' => self::QUESTIONS])]]]);
@@ -103,6 +108,14 @@ final class AssessmentPlanTest extends AccessTestCase
         });
         $draft = $this->hq('POST', "/assessment-tasks/{$id}/ai-draft", ['count' => 3])->assertOk()->assertJsonPath('data.questions', 3)->assertJsonPath('data.review.en', 'ai');
         Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), 'TS-2.2') && ! str_contains((string) json_encode($r->data()), '@'));
+        Http::assertSent(fn (HttpRequest $r) => $r['max_tokens'] === AssessmentPlans::questionTokens(3)); // room grows with the number of questions
+        $this->assertSame(16000, AssessmentPlans::questionTokens(100));
+        $this->assertGreaterThanOrEqual(9000, AssessmentPlans::questionTokens(40)); // a full 40-question bank is not cut off
+
+        // An answer the AI had to cut short is reported plainly, and nothing is saved from it.
+        $cut = true;
+        $this->hq('POST', "/assessment-tasks/{$id}/ai-draft", ['count' => 3])->assertUnprocessable()->assertJsonPath('errors.ai.0', fn ($m) => str_contains($m, 'too long'));
+        $cut = false;
 
         $first = (string) $draft->json('data.draft.questions.0.id');
         $this->hq('POST', "/assessment-tasks/{$id}/translate", ['locales' => ['zu']])->assertOk()
