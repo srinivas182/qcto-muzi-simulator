@@ -40,7 +40,7 @@ final class OpsCheck extends Command
             $check('Database reachable', false, $e->getMessage());
         }
         $check('APP_KEY is set', (string) config('app.key') !== '', 'php artisan key:generate (once, and keep it safe)');
-        if (app()->environment('production')) {
+        if (! app()->environment('local', 'testing')) { // production and staging (the demo server) alike
             $check('Debug is off', ! config('app.debug'), 'APP_DEBUG=false');
             $check('APP_URL uses https', str_starts_with((string) config('app.url'), 'https://'));
         }
@@ -51,7 +51,7 @@ final class OpsCheck extends Command
         } catch (Throwable $e) {
             $check('Redis reachable', false, $e->getMessage());
         }
-        $check('PLATFORM_DOMAIN is set', (string) config('tenancy.platform_domain') !== 'simuwork.test' || ! app()->environment('production'), 'PLATFORM_DOMAIN=your domain');
+        $check('PLATFORM_DOMAIN is set', (string) config('tenancy.platform_domain') !== 'simuwork.test' || app()->environment('local', 'testing', 'staging'), 'PLATFORM_DOMAIN=your domain');
 
         $this->line($failed ? '<error>Not safe to run in production.</error>' : '<info>All checks passed.</info>');
 

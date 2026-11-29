@@ -2,6 +2,7 @@
 # Certificates are issued on demand, only for names the API confirms belong to the platform or a provider.
 {
 	frankenphp
+	skip_install_trust
 	email {$ACME_EMAIL:admin@example.com}
 	on_demand_tls {
 		ask http://127.0.0.1:9180/api/v1/internal/domain-allowed
