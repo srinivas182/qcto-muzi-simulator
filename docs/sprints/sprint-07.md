@@ -1,6 +1,6 @@
 # Sprint 7: Go live for the demo
 
-Status: **proposed 29 Nov 2026, awaiting approval** · Owner: Mayura Consultancy Services
+Status: **approved 29 Nov 2026** · Owner: Mayura Consultancy Services
 
 ## Goal
 Run SimuWork on a real server in South Africa, so Srini can show Muzi the **whole journey end to end**:
