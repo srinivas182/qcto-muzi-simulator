@@ -83,7 +83,9 @@ jobs:
         run: |
           npm ci
           npm run typecheck
-          npx playwright install --with-deps chromium
+          # The runner's own Google Chrome: Playwright's Chromium download lags new Ubuntu releases.
+          export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
+          test -x "$CHROME_PATH" && "$CHROME_PATH" --version
           npx playwright test
 
       - name: The demo resets to fresh, under the app's own database role
