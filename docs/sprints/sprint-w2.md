@@ -1,6 +1,6 @@
 # Sprint W2: Sound and voice
 
-Status: **draft for approval, 30 Nov 2026** · Owner: Mayura Consultancy Services
+Status: **approved 30 Nov 2026** (Srini will set up Azure Speech and ReadSpeaker and save the keys in HQ Settings) · Owner: Mayura Consultancy Services
 
 ## Goal
 The simulators should **sound** like real work, and every learner should hear their own language spoken naturally, in a South African voice, on any phone.
