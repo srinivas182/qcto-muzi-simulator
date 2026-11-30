@@ -30,10 +30,21 @@ describe('3D scene kit', () => {
     const pc = SCENE_DEFS['pc-bench']!.props.find((n) => n.kids?.some((k) => k.id === 'case-panel'))!.kids!.find((k) => k.id === 'case-panel')!;
     expect(look(pc, SCENES['pc-bench']!)).toMatchObject({ p: [0.215, 0, 0], v: true });
     expect(look(pc, { ...SCENES['pc-bench'], 'case-panel': 'open' }).p).toEqual([0.5, -0.25, 0.1]);
-    const phone = SCENE_DEFS['phone-bench']!.props.find((n) => n.kids?.some((k) => k.id === 'battery-plug'))!.kids!.find((k) => k.id === 'battery-plug')!;
-    expect(look(phone, SCENES['phone-bench']!).v).toBe(false); // hidden under the screen
-    expect(look(phone, { ...SCENES['phone-bench'], 'screen-old': 'out' }).v).toBe(true);
-    expect(look(phone, { ...SCENES['phone-bench'], 'screen-old': 'out', 'battery-plug': 'disconnected' }).p).toEqual([0.03, 0.02, 0.08]);
+    // The phone (W1.4): parts move as you work, and mistakes leave marks.
+    const kids = SCENE_DEFS['phone-bench']!.props.find((n) => n.kids?.some((k) => k.id === 'battery-plug'))!.kids!;
+    const part = (id: string) => kids.find((k) => k.id === id)!;
+    const start = SCENES['phone-bench']!;
+    expect(look(part('battery-plug'), start).r).toEqual([0, 0, 0]);
+    expect(look(part('battery-plug'), { ...start, 'battery-plug': 'disconnected' }).r[0]).toBeLessThan(0); // flipped up
+    expect(look(part('screen-old'), { ...start, 'screen-old': 'lifted' }).r[2]).toBeGreaterThan(2); // hinged open
+    expect(look(part('screen-old'), { ...start, 'screen-old': 'out' }).v).toBe(false);
+    const short = part('screw-short');
+    expect(look(short, { ...start, shield: 'off' }).v).toBe(false); // gone with the shield...
+    expect(look(short, { ...start, shield: 'off', 'screw-short': 'tray' }).v).toBe(true); // ...unless it is on the mat
+    expect(look(short, { ...start, shield: 'off', 'screw-short': 'tray' }).p).not.toEqual(look(short, start).p);
+    const mark = part('board').kids!.find((k) => k.when?.some((r) => r.is === 'marked'))!;
+    expect(look(mark, start).v).toBe(false);
+    expect(look(mark, { ...start, board: 'marked' }).v).toBe(true);
   });
 
   it('shown-only objects (screens, lamps) are not offered as buttons', () => {

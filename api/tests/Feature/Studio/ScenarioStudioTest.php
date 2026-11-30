@@ -111,6 +111,22 @@ final class ScenarioStudioTest extends AccessTestCase
         Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), 'Live PC!') && ! str_contains((string) json_encode($r->data()), 'Faulty RAM'));
     }
 
+    public function test_a_mistake_can_leave_a_mark_and_smoke_is_an_effect(): void
+    {
+        [$clean, $problems] = ScenarioContent::clean(['scene' => 'phone-bench', 'pass_mark' => 70, 'steps' => [[
+            'id' => 'screw', 'type' => 'place', 'target' => 'screw-short', 'slot' => 'hole-board', 'prompt' => 'Short screw over the board.', 'outcome' => null,
+            'wrong' => [
+                ['on' => 'screw-long', 'effect' => 'spark', 'message' => 'Through the board.', 'sets' => ['board' => 'marked', 'not-in-scene' => 'x', 'battery' => 'NOT OK']],
+                ['on' => 'tweezers', 'effect' => 'smoke', 'message' => 'Punctured.'],
+            ],
+        ]]]);
+
+        $this->assertSame([], $problems);
+        $this->assertSame(['board' => 'marked'], $clean['steps'][0]['wrong'][0]['sets']); // only real objects, valid states
+        $this->assertSame('smoke', $clean['steps'][0]['wrong'][1]['effect']);
+        $this->assertArrayNotHasKey('sets', $clean['steps'][0]['wrong'][1]);
+    }
+
     public function test_branching_runs_are_scored_against_the_cause_that_was_played(): void
     {
         [$content] = ScenarioContent::clean(self::SCENARIO);
