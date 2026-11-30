@@ -17,6 +17,19 @@ const EXPERT_CALL = [
   /^Great! It’s logged as ticket 2291/,
 ];
 
+// CPR-S03 "Replacing a cracked screen": the expert's moves, as the learner taps them (place steps: the part, then where it goes).
+const SCREEN_REPAIR = [
+  'Phone power button', 'Antistatic wrist strap', 'Heat pad', 'Plastic spudger', 'Short screw', 'Connector shield', 'Battery connector', 'Display connector',
+  'New screen', 'Display connector', 'Battery connector', 'Connector shield', 'Short screw', 'Screw hole over the board', 'Long screw', 'Screw hole in the frame',
+  'Phone power button', 'New screen',
+];
+
+/** On the learner's home, opens one programme's lessons and simulators (the learner may be in several classes). */
+async function openProgramme(page: Page, programme: string) {
+  const all = page.getByRole('link', { name: 'See all lessons and simulators' });
+  await page.locator('div').filter({ has: page.getByRole('heading', { name: programme, exact: true }) }).filter({ has: all }).last().getByRole('link', { name: 'See all lessons and simulators' }).click();
+}
+
 async function signIn(page: Page, base: string, email: string) {
   await page.goto(`${base}/sign-in`);
   await expect(page.getByRole('button', { name: /^(Sign in|Send code)$/ })).toBeVisible();
@@ -52,7 +65,8 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await signIn(learner, provider, 'learner@ubuntu.demo');
   await footerIsLocked(learner);
   await learner.goto(`${provider}/learn`);
-  await learner.getByRole('link', { name: 'See all lessons and simulators' }).click();
+  // Thandiwe is in two classes: open the one by its programme name.
+  await openProgramme(learner, 'Technical Support');
   await learner.getByRole('link', { name: /A caller can’t print/ }).click();
   const start = learner.getByRole('button', { name: 'Start' });
   const job = learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last();
@@ -63,6 +77,14 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await expect(learner.getByText('How it went')).toBeVisible();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
 
+  // The Cellphone Repair flagship (W1.4): the screen replacement in 3D, as a real job, through the object buttons.
+  await learner.goto(`${provider}/learn`);
+  await openProgramme(learner, 'Cellphone Repair');
+  await learner.getByRole('link', { name: /Replacing a cracked screen/ }).click();
+  await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
+  for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click();
+  await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
+
   // The assessor finds that run waiting for review and replays it step by step.
   const assessor = await (await browser.newContext()).newPage();
   await signIn(assessor, provider, 'assessor@ubuntu.demo');
@@ -71,5 +93,7 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await assessor.getByRole('link', { name: /Take a service-desk call/ }).first().click();
   await expect(assessor).toHaveURL(/\/assess\/runs\//);
   await expect(assessor.getByText(/Good morning, IT service desk/).first()).toBeVisible();
+  await assessor.goto(`${provider}/assess`);
+  await expect(assessor.getByRole('link', { name: /Replace a cracked screen/ }).first()).toBeVisible();
   await footerIsLocked(assessor);
 });

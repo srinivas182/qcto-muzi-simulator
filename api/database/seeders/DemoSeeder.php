@@ -32,6 +32,7 @@ use App\Models\User;
 use App\Programmes\GuideImporter;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
+use Database\Seeders\Demo\CellphoneRepairScenarios;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -104,6 +105,7 @@ final class DemoSeeder extends Seeder
         $this->demoBilling($context);
         $this->demoActivities($context);
         $this->demoAssessment($context);
+        $this->demoCellphoneRepair($context);
         $this->demoLearners($context);
         $this->demoCohort($context);
 
@@ -131,6 +133,9 @@ final class DemoSeeder extends Seeder
             $paid = $orders->buy($tenant, Package::query()->where('code', 'technical-support-12-months')->firstOrFail(), 60, $admin);
             app(Payments::class)->recordEft($paid['invoice'], $paid['invoice']->total_cents, 'DEMO EFT 0001', today(), $hq);
             $orders->buy($tenant, Package::query()->where('code', 'data-analytics-courses-monthly')->firstOrFail(), 10, $admin);
+            // The Cellphone Repair flagship (W1.4), paid, so its class can be enrolled.
+            $cpr = $orders->buy($tenant, Package::query()->where('code', 'cellphone-repair-12-months')->firstOrFail(), 20, $admin);
+            app(Payments::class)->recordEft($cpr['invoice'], $cpr['invoice']->total_cents, 'DEMO EFT 0002', today(), $hq);
         });
     }
 
@@ -331,6 +336,35 @@ final class DemoSeeder extends Seeder
         }, platform: true);
     }
 
+    /**
+     * The Cellphone Repair flagship (W1.4): five scenarios across a full repair day, published for the demo with no
+     * expert review on record (they wait for Muzi's subject expert), and two of them as practical tasks.
+     */
+    private function demoCellphoneRepair(TenantContext $context): void
+    {
+        $context->runAs(null, function (): void {
+            $version = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', 'cellphone-repair'))->where('status', 'published')->first();
+            if ($version === null || Activity::query()->where('programme_version_id', $version->id)->exists()) {
+                return;
+            }
+            $catalogue = app(ActivityCatalogue::class);
+            $ids = [];
+            foreach (CellphoneRepairScenarios::ALL as $s) {
+                $activity = $catalogue->create($version, ['kind' => 'scenario', 'code' => $s['code'], 'title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'], 'weight' => $s['weight'],
+                    'content' => ScenarioContent::clean($s['content'])[0] + ['i18n' => [], 'review' => []]], $s['outcomes']);
+                $catalogue->publish($activity);
+                $ids[$s['code']] = $activity->id;
+            }
+            foreach ([['CPR-P01', 'Replace a cracked screen', 'CPR-S03'], ['CPR-P02', 'Remove a swollen battery safely', 'CPR-S04']] as $i => [$code, $title, $scenario]) {
+                AssessmentTask::query()->create([
+                    'programme_version_id' => $version->id, 'code' => $code, 'title' => $title, 'component' => 'practical', 'kind' => 'simulator',
+                    'activity_id' => $ids[$scenario], 'position' => $i + 1, 'required' => true, 'settings' => ['mode' => 'job', 'attempts' => 2],
+                    'status' => 'published', 'content' => [], 'content_version' => 1, 'published_at' => now(),
+                ]);
+            }
+        }, platform: true);
+    }
+
     private function demoCohort(TenantContext $context): void
     {
         $tenant = Tenant::query()->where('slug', 'ubuntu')->firstOrFail();
@@ -361,6 +395,14 @@ final class DemoSeeder extends Seeder
                 ])->save();
             }
             Enrolment::query()->where('learner_id', $ids[0])->update(['started_at' => now(), 'status' => Enrolment::ACTIVE, 'progress' => 12]);
+
+            // A Cellphone Repair class too (W1.4), with the demo learner in it, so the flagship is one tap away.
+            $cpr = app(Cohorts::class)->create([
+                'name' => 'Cellphone Repair — February 2027', 'centre_id' => Centre::query()->firstOrCreate(['name' => 'Durban campus'])->id,
+                'programme_id' => Programme::query()->where('code', 'cellphone-repair')->value('id'), 'starts_on' => today()->toDateString(),
+                'ends_on' => today()->addMonths(12)->toDateString(),
+            ], $admin);
+            app(Enrolments::class)->enrol($tenant, $cpr, [end($ids), $ids[1], $ids[2]], $admin);
         });
     }
 
@@ -383,6 +425,8 @@ final class DemoSeeder extends Seeder
         $packages = [
             ['code' => 'technical-support-12-months', 'name' => 'Technical Support — simulators and courses, 12 months', 'programme' => 'technical-support', 'sim' => true, 'course' => true, 'billing' => 'term', 'term' => 12, 'min' => 10,
                 'prices' => [10 => 250000, 50 => 210000, 200 => 180000], 'description' => 'Everything a cohort needs for a full year: every simulator scenario and every course.'],
+            ['code' => 'cellphone-repair-12-months', 'name' => 'Cellphone Repair — simulators and courses, 12 months', 'programme' => 'cellphone-repair', 'sim' => true, 'course' => true, 'billing' => 'term', 'term' => 12, 'min' => 10,
+                'prices' => [10 => 260000, 50 => 220000], 'description' => 'The full repair day in 3D: booking in, diagnosis, screens, batteries and handover.'],
             ['code' => 'data-analytics-courses-monthly', 'name' => 'Data Analytics — courses, monthly', 'programme' => 'data-analytics', 'sim' => false, 'course' => true, 'billing' => 'monthly', 'term' => null, 'min' => 5,
                 'prices' => [5 => 19900, 50 => 16900], 'description' => 'Animated courses with quizzes and recaps, billed per learner per month.'],
             ['code' => 'cybersecurity-defender-simulators-6-months', 'name' => 'Cybersecurity Defender — simulators, 6 months', 'programme' => 'cybersecurity-defender', 'sim' => true, 'course' => false, 'billing' => 'term', 'term' => 6, 'min' => 10,

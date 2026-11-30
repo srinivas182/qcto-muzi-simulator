@@ -1,4 +1,4 @@
-# Demo script for Muzi (about 25 minutes)
+# Demo script for Muzi (about 30 minutes)
 
 This uses the demo academy on a demo server (see the [deploy guide](deploy.md), section 3). Every demo account uses the **private demo password** that `./deploy.sh install` printed; it is also `DEMO_PASSWORD` in `.env.production`. Use a phone for the learner part if you can: it shows the platform working on a budget device.
 
@@ -24,8 +24,20 @@ This uses the demo academy on a demo server (see the [deploy guide](deploy.md), 
 
 **Message for Muzi:** this is real-job practice on a phone, offline, in four languages, with QCTO outcomes behind every step.
 
+## 1b. The flagship: Cellphone Repair in 3D (6 minutes), same learner
+Open **Cellphone Repair** on the learner's home. It's a full repair day in five simulators: booking in, diagnosis, the screen, a swollen battery, and the handover.
+
+1. **"Replacing a cracked screen" (CPR-S03), Real job.** Let Muzi watch the phone:
+   - the screen **hinges open like a book** on the heat pad, showing the board, the shield and the battery;
+   - each screw goes to **its own well** on the screw mat;
+   - after the repair, the new screen boots to a **home screen**.
+2. **Show a mistake on purpose, in Practice mode** (in Real job it is a critical mistake and fails the job, as it should). When it asks for the short screw over the board, tap the **long screw** first. It sparks and **leaves a scorch mark on the board**, and the mark stays: that is evidence for the assessor.
+3. **"Look closer"** zooms right into the connectors. **Standard / Detailed** at the top switches to the realistic look, with real tool models in Detailed.
+4. **"A swollen battery" (CPR-S04).** Try the heat pad: the battery **smokes**. That is the lesson a learner never forgets, learned without a fire.
+5. Say plainly that these five were written by MCS from the programme's duty areas, and that they **wait for his Cellphone Repair expert's sign-off** before real learners are assessed on them.
+
 ## 2. The assessor (4 minutes): `assessor@ubuntu.demo`
-1. **Assess → To review → Simulator runs.** Open the learner's real-job run of "Take a service-desk call" (TS-S02), from part 1.
+1. **Assess → To review → Simulator runs.** Open the learner's real-job run of "Take a service-desk call" (TS-S02), from part 1, then "Replace a cracked screen" (CPR-S03) from part 1b.
 2. Show every move with its time, right or wrong. For typed replies, show **the learner's own words and what the AI customer said**: that is evidence a moderator can trust.
 3. Mention that the portfolio of evidence export takes all of it.
 
