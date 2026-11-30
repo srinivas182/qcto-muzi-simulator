@@ -71,7 +71,7 @@ Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 2
 | # | Sprint | Status |
 |---|---|---|
 | 7 | Go live for the demo: Docker, deploy.sh, backups, monitoring, journey test, demo reset | **Done** (report: `docs/sprints/sprint-07-report.md`) |
-| W1 | Detailed 3D: lighting and shadows, detailed models, animations, effects, camera fly-in; Cellphone Repair flagship in full detail | Pending (needs models) |
+| W1 | Detailed 3D: lighting and shadows, detailed models, animations, effects, camera fly-in; Cellphone Repair flagship in full detail | **Done** (report: `docs/sprints/sprint-w1-report.md`; real-phone numbers pending) |
 | W2 | Sound and voice: lessons read aloud in four languages, customer voices in calls, sound effects | Pending (needs voice accounts) |
 | W3 | Learner delight: job-ready meter, strengths and weak-areas chart, scenario levels, replay against the expert, badges, streaks, shareable certificate | Pending |
 | 8 | Attendance (selfie and GPS) and staff tools in the mobile app | Pending |
