@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshLambertMaterial,
-  MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Points, PointsMaterial,
+  CanvasTexture, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Points, PointsMaterial,
   Quaternion, Raycaster, Euler, Scene, SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -43,6 +43,23 @@ const geometry = (s: Shape, smooth: boolean): BufferGeometry => {
 };
 
 type Built = { node: PropNode; obj: Object3D; mesh: Mesh | null; hull?: Mesh; move?: number };
+/** A soft round dot, drawn once at runtime, so particles look like smoke and sparks rather than squares. */
+let dot: CanvasTexture | null = null;
+function softDot(): CanvasTexture {
+  if (dot) return dot;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.4, 'rgba(255,255,255,0.6)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 32, 32);
+  dot = new CanvasTexture(c);
+  return dot;
+}
+
 /** The outline of the tool in your hand: a slightly larger copy, inside out, in bright green. */
 const HULL = new MeshBasicMaterial({ color: 0x84cc16, side: BackSide });
 
@@ -355,27 +372,36 @@ export class SceneView {
   /** A consequence you can see: a shower of sparks, a blue static crackle, a red flash for beeps and alarms. */
   flash(kind: SimEffect) {
     if (kind === 'none' || kind === 'customer') return;
-    const color = kind === 'static' ? 0x60a5fa : kind === 'beep' ? 0xff3030 : 0xffb347;
+    const color = kind === 'static' ? 0x60a5fa : kind === 'beep' ? 0xff3030 : kind === 'smoke' ? 0xff7a1a : 0xffb347;
     this.flashLight.color.setHex(color);
-    const until = performance.now() + 700;
+    const until = performance.now() + (kind === 'smoke' ? 2000 : 700);
     this.animate((now) => {
       const left = until - now;
       // Without motion: one steady flash instead of flicker.
-      this.flashLight.intensity = left > 0 ? (this.motion ? 6 * (0.5 + 0.5 * Math.sin(left / 30)) : 4) : 0;
+      const peak = kind === 'smoke' ? 1.6 : 6; // a smouldering glow, not a flash
+      this.flashLight.intensity = left > 0 ? (this.motion ? peak * (0.5 + 0.5 * Math.sin(left / 30)) : peak * 0.7) : 0;
       return left > 0;
     });
-    if (kind !== 'beep' && this.motion) this.burst(color, kind === 'spark' ? 40 : 24, kind === 'spark');
+    if (kind === 'beep' || !this.motion) return;
+    if (kind === 'smoke') this.burst(0x9ca3af, 60, 'rise');
+    else this.burst(color, kind === 'spark' ? 40 : 24, kind === 'spark' ? 'fall' : 'crackle');
   }
 
-  /** Particles flying out from where the trouble is: sparks fall, static crackles. */
-  private burst(color: number, count: number, falling: boolean) {
-    const at = this.def.light;
+  /** Particles from where the trouble is: sparks fall, static crackles, smoke rises and spreads. */
+  private burst(color: number, count: number, how: 'fall' | 'crackle' | 'rise') {
+    const falling = how === 'fall';
+    const rising = how === 'rise';
+    // Smoke starts low, from the part itself; sparks and static start where the effect light is.
+    const at: Vec3 = rising ? [this.def.light[0], this.def.light[1] - 0.04, this.def.light[2]] : [...this.def.light];
     const pos = new Float32Array(count * 3);
-    const vel = Array.from({ length: count }, () => [(Math.random() - 0.5) * 0.9, Math.random() * (falling ? 0.9 : 0.4), (Math.random() - 0.5) * 0.9]);
+    const spread = rising ? 0.12 : 0.9;
+    const vel = Array.from({ length: count }, () => [(Math.random() - 0.5) * spread, rising ? 0.12 + Math.random() * 0.18 : Math.random() * (falling ? 0.9 : 0.4), (Math.random() - 0.5) * spread]);
     for (let i = 0; i < count; i++) pos.set(at, i * 3);
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(pos, 3));
-    const mat = new PointsMaterial({ color, size: falling ? 0.024 : 0.016, transparent: true, blending: AdditiveBlending, depthWrite: false });
+    const mat = rising
+      ? new PointsMaterial({ color, size: 0.05, map: softDot(), transparent: true, opacity: 0.7, depthWrite: false })
+      : new PointsMaterial({ color, size: falling ? 0.024 : 0.016, map: softDot(), transparent: true, blending: AdditiveBlending, depthWrite: false });
     const points = new Points(geo, mat);
     points.raycast = () => undefined;
     this.scene.add(points);
@@ -387,12 +413,15 @@ export class SceneView {
       for (let i = 0; i < count; i++) {
         const v = vel[i]!;
         if (falling) v[1]! -= 2.4 * dt;
+        else if (rising) { v[0]! *= 1.02; v[2]! *= 1.02; } // smoke slows its climb and spreads
         else { v[0]! += (Math.random() - 0.5) * 0.6; v[2]! += (Math.random() - 0.5) * 0.6; }
         pos[i * 3]! += v[0]! * dt; pos[i * 3 + 1]! += v[1]! * dt; pos[i * 3 + 2]! += v[2]! * dt;
       }
       geo.attributes.position!.needsUpdate = true;
-      const t = (now - start) / 800;
-      mat.opacity = Math.max(0, 1 - t);
+      const life = rising ? 2200 : 800;
+      const t = (now - start) / life;
+      mat.opacity = Math.max(0, (rising ? 0.7 : 1) * (1 - t));
+      if (rising) mat.size = 0.05 + t * 0.08;
       if (t < 1) return true;
       this.scene.remove(points); geo.dispose(); mat.dispose();
       return false;

@@ -69,11 +69,30 @@ final class ScenarioContent
     /** Conversation kit (Sprint 6.3): the required moments of a customer conversation. Same as TALK_MOMENTS in core. */
     public const MOMENTS = ['greet', 'verify', 'empathise', 'resolve', 'close', 'comply'];
 
-    public const EFFECTS = ['none', 'spark', 'static', 'beep', 'customer'];
+    public const EFFECTS = ['none', 'spark', 'static', 'beep', 'smoke', 'customer'];
 
     public const MAX_STEPS = 40;
 
     public const MAX_VARIANTS = 4;
+
+    /**
+     * Object states a step (or a mistake) changes: only objects in the scene, states as short lowercase words.
+     *
+     * @param  array<array-key, mixed>  $sets
+     * @param  list<string>  $objects
+     * @return array<string, string>
+     */
+    private static function sceneChanges(array $sets, array $objects): array
+    {
+        $out = [];
+        foreach ($sets as $obj => $state) {
+            if (in_array($obj, $objects, true) && preg_match('/^[a-z-]{1,16}$/', (string) $state) === 1) {
+                $out[(string) $obj] = (string) $state;
+            }
+        }
+
+        return $out;
+    }
 
     /** Translatable fields per step. Wrong-move messages are translated as wrong[i]. */
     public const TEXT_FIELDS = ['prompt', 'hints', 'why', 'options', 'wrong', 'line'];
@@ -159,15 +178,15 @@ final class ScenarioContent
                     in_array($step['slot'], $objects, true) && $step['slot'] !== $step['target'] || $problems[] = "Step {$n}: choose where it goes.";
                 }
             }
-            foreach ((array) ($st['sets'] ?? []) as $obj => $state) {
-                if (in_array($obj, $objects, true) && preg_match('/^[a-z-]{1,16}$/', (string) $state) === 1) {
-                    $step['sets'][$obj] = (string) $state;
-                }
-            }
+            $step['sets'] = self::sceneChanges((array) ($st['sets'] ?? []), $objects);
             foreach (array_slice((array) ($st['wrong'] ?? []), 0, 6) as $w) {
                 $on = (string) ($w['on'] ?? '*');
                 if ($on === '*' || in_array($on, $objects, true) || preg_match('/^option:\d$/', $on) === 1) {
-                    $step['wrong'][] = ['on' => $on, 'effect' => in_array($w['effect'] ?? 'none', self::EFFECTS, true) ? (string) $w['effect'] : 'none', 'message' => $s((array) $w, 'message', 300)];
+                    $wrong = ['on' => $on, 'effect' => in_array($w['effect'] ?? 'none', self::EFFECTS, true) ? (string) $w['effect'] : 'none', 'message' => $s((array) $w, 'message', 300)];
+                    // What the mistake leaves behind in the scene (W1.4), checked like a step's own changes.
+                    $marks = self::sceneChanges((array) ($w['sets'] ?? []), $objects);
+                    $marks === [] || $wrong['sets'] = $marks;
+                    $step['wrong'][] = $wrong;
                 }
             }
             $steps[] = $step;

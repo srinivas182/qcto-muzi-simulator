@@ -32,6 +32,22 @@ describe('simulator runtime', () => {
     expect(s.critical).toBe(true);
   });
 
+  it('a mistake can leave a mark in the scene (W1.4) without changing the score rules', () => {
+    const marked: ScenarioContent = { ...content, scene: 'phone-bench', steps: [
+      { ...base, id: 'screw', type: 'place', target: 'screw-short', slot: 'hole-board', prompt: 'Short screw over the board.', sets: { 'screw-short': 'in' },
+        wrong: [{ on: 'screw-long', effect: 'spark', message: 'The long screw went through the board.', sets: { board: 'marked' } }] },
+    ] };
+    let s = startRun(marked, 'job');
+    s = simReducer(s, { type: 'tap', object: 'screw-long', t: 1 });
+    expect(s.feedback).toMatchObject({ kind: 'wrong', effect: 'spark' });
+    expect(s.scene.board).toBe('marked');
+    s = simReducer(s, { type: 'tap', object: 'screw-short', t: 2 });
+    s = simReducer(s, { type: 'tap', object: 'hole-board', t: 3 });
+    expect(s.done).toBe(true);
+    expect(s.scene).toMatchObject({ board: 'marked', 'screw-short': 'in' }); // the mark stays: it is evidence
+    expect(scoreRun(marked, s.events, 'job').score).toBeLessThan(100);
+  });
+
   it('gives hints in practice only, one more each time, and they cost a little', () => {
     const practice = play('practice', [{ type: 'hint', t: 0 }, { type: 'hint', t: 0 }]);
     expect(practice.hints).toEqual({ unplug: 1 }); // only one hint written for this step

@@ -10,9 +10,13 @@ import type { ContentLocale, StudioActivity } from './attempts';
 import { SCENES, touchableIn } from './scenes';
 
 export type SimMode = 'practice' | 'job';
-export type SimEffect = 'none' | 'spark' | 'static' | 'beep' | 'customer';
+export type SimEffect = 'none' | 'spark' | 'static' | 'beep' | 'customer' | 'smoke';
 
-export interface SimWrong { on: string; effect: SimEffect; message: string }
+export interface SimWrong {
+  on: string; effect: SimEffect; message: string;
+  /** What the mistake leaves behind in the scene (W1.4): a mark on the board, a smoking battery. Scoring is unchanged. */
+  sets?: Record<string, string>;
+}
 
 interface StepBase {
   id: string;
@@ -209,6 +213,7 @@ export function simReducer(s: SimState, a: SimAction): SimState {
   const w = wrongFor(step, on);
   return {
     ...s, events: [...s.events, event], mistakes: { ...s.mistakes, [step.id]: (s.mistakes[step.id] ?? 0) + 1 }, holding: null,
+    scene: w?.sets ? { ...s.scene, ...w.sets } : s.scene,
     critical: s.critical || step.critical, feedback: { kind: 'wrong', message: w?.message ?? '', effect: w?.effect ?? 'none' },
   };
 }

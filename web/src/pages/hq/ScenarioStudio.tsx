@@ -12,7 +12,7 @@ import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 
 const LOCALES: ContentLocale[] = ['en', 'zu', 'xh', 'af'];
-const EFFECTS: SimEffect[] = ['none', 'spark', 'static', 'beep', 'customer'];
+const EFFECTS: SimEffect[] = ['none', 'spark', 'static', 'beep', 'smoke', 'customer'];
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? Object.values(e.errors).flat().join(' ') || e.message : fallback);
 type T = ReturnType<typeof useI18n>['t'];
