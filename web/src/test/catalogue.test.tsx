@@ -195,6 +195,33 @@ describe('HQ coverage and providers', () => {
     expect(await screen.findByText('The AI key works.')).toBeInTheDocument();
   });
 
+  it('HQ voices: keys write-only, a voice per language to test, a pronunciation list, usage this month (W2.2)', async () => {
+    const lang = (provider: string, female: string, ready: boolean) => ({ provider, female, male: 'm', ready, lexicon: '' });
+    const before = { azure: { configured: false, last4: null, region: 'southafricanorth', saved: null }, readspeaker: { configured: false, last4: null, saved: null },
+      voices: { en: lang('azure', 'en-ZA-LeahNeural', false), af: lang('azure', 'af-ZA-AdriNeural', false), zu: lang('azure', 'zu-ZA-ThandoNeural', false), xh: lang('readspeaker', 'Zoleka', false) },
+      usage: { azure: { chars: 0, clips: 0 }, readspeaker: { chars: 0, clips: 0 } } };
+    const after = { ...before, azure: { ...before.azure, configured: true, last4: 'WXYZ' }, voices: { ...before.voices, zu: { ...before.voices.zu, ready: true, lexicon: 'Nomsa = Nom-sa' } }, usage: { ...before.usage, azure: { chars: 1234, clips: 9 } } };
+    const calls = mockApi({
+      '/platform/settings/ai': { data: { configured: true, source: 'settings', last4: 'XyZ9', model: 'm', saved: null } },
+      '/platform/settings/voices': (init?: RequestInit) => ({ data: init?.method === 'PUT' ? after : before }),
+      '/platform/settings/voices/test': { data: { ok: true, url: '/storage/speech/zu/ab/clip.mp3', message: null } },
+    }, session({ area: 'platform', tenant: null, permissions: ['settings.manage'], navigation: nav('hq', 'hq.settings') }));
+    renderAt('/hq/settings');
+    expect(await screen.findByText('Voices (Azure Speech and ReadSpeaker)')).toBeInTheDocument();
+    expect(screen.getByText(/Zoleka/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Azure Speech key/), { target: { value: 'azureKEY0123456789abcdefWXYZ' } });
+    fireEvent.change(screen.getAllByLabelText('Say it like this (one per line)')[2]!, { target: { value: 'Nomsa = Nom-sa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save voices' }));
+    expect(await screen.findByText(/Azure 1,234/)).toBeInTheDocument();
+    const put = calls.mock.calls.find(([url, init]) => String(url).includes('/settings/voices') && (init as RequestInit | undefined)?.method === 'PUT')!;
+    expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ azure_key: 'azureKEY0123456789abcdefWXYZ', lexicon: { zu: 'Nomsa = Nom-sa' } });
+    expect((screen.getByLabelText(/Azure Speech key/) as HTMLInputElement).value).toBe(''); // never shown again
+    const tests = screen.getAllByRole('button', { name: 'Test' });
+    expect(tests[0]).toBeDisabled(); // English not ready in this answer
+    fireEvent.click(tests[2]!);
+    await waitFor(() => expect(document.querySelector('audio')?.getAttribute('src')).toBe('/storage/speech/zu/ab/clip.mp3'));
+  });
+
   it('shows readiness and lets an author set coverage per outcome', async () => {
     const calls = mockApi({
       '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },

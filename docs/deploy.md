@@ -100,6 +100,11 @@ A **production** server (answer **n** at install) has no demo data and refuses `
 
 - **Email (SMTP).** Until it's set (`MAIL_MAILER=smtp` and `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`), emails go to the server log. **This includes monitoring alerts**, so set it before real learners arrive.
 - **WhatsApp and SMS sign-in codes.** Set `MESSAGING_DRIVER` and the WhatsApp or Clickatell keys once Meta approves the templates. Until then codes go to the log, and staff sign in with email and password.
+- **Voices (Azure Speech and ReadSpeaker).** These go in HQ → Settings → **Voices**, not in `.env.production`:
+  - the Azure Speech key and region (South Africa North if possible);
+  - the ReadSpeaker key.
+
+  Press **Test** for each language, then **Make voices for published simulators**. From then on, new content gets its voices when it is published. Without keys, the app reads with the phone's own voice.
 - **Off-site backups.** Set `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_KEY` and `BACKUP_S3_SECRET`. Any S3-compatible storage works; keep it in South Africa.
 
 Never paste these values into chat or email, and never commit `.env.production`.

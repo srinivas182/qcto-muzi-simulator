@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Learning;
 
 use App\Audit\AuditLogger;
+use App\Jobs\MakeSpeech;
 use App\Models\Activity;
 use App\Models\OutcomeCoverage;
 use App\Models\ProgrammeVersion;
@@ -58,6 +59,8 @@ final class ActivityCatalogue
             }
             $this->audit->record('activities.published', $activity, null, ['code' => $activity->code], $actor);
         });
+        // Voices for its instructions and customer lines (W2.2), made in the background once it is published.
+        $activity->kind === Activity::SCENARIO && MakeSpeech::dispatch((string) $activity->id)->afterCommit();
 
         return $activity;
     }
