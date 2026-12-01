@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
-import { Box, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
+import { Bell, BellOff, Box, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
 import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
 import { canWebGL, canWebGL2 } from '../../lib/webgl';
+import { buzz, play } from '../../sim/audio';
+import { buzzFor, soundsFor } from '../../sim/sounds';
 import { isSlow, parseChoice, startQuality, stepDown, type Quality, type QualityChoice } from '../../sim/quality';
 import { Talk } from './Talk';
 
@@ -17,6 +19,9 @@ const clock = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(
 
 const VIEW_KEY = 'sw.sim.view';
 const LOOK_KEY = 'sw.sim.look';
+const SOUND_KEY = 'sw.sim.sound';
+/** Workshop sounds (W2.1): on unless the learner switched them off. */
+const savedSound = (): boolean => { try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; } };
 /** The learner's 3D look: auto unless they picked one (Sprint W1.1). Detailed is a download, so data saver blocks it. */
 const savedLook = (): QualityChoice => { try { return parseChoice(localStorage.getItem(LOOK_KEY)); } catch { return 'auto'; } };
 const savedView = (): '3d' | '2d' => {
@@ -70,6 +75,18 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
   const [effect, setEffect] = useState<{ kind: NonNullable<SimState['feedback']>['effect']; key: number } | null>(null);
   const step = s.steps[s.step];
   const reported = useRef(0);
+  // Workshop sounds (W2.1): what each move sounds like, from what it changed. A buzz on mistakes (Android).
+  const [sound, setSound] = useState(savedSound);
+  const last = useRef(s);
+  useEffect(() => {
+    const prev = last.current;
+    last.current = s;
+    if (!sound || prev === s) return;
+    play(soundsFor(prev, s));
+    const b = buzzFor(prev, s);
+    if (b) buzz(b === 'long');
+  }, [s, sound]);
+  const switchSound = () => { const on = !sound; setSound(on); try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* this visit only */ } };
   const [answer, setAnswer] = useState<{ step: string; text: string | null } | null>(null);
   const ask = (kind: 'why' | 'help') => {
     if (!step) return;
@@ -130,7 +147,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode: keep it for this visit only */ }
   };
   const name = (id: string) => objectLabel(content.scene, id, locale);
-  const state = (id: string) => tx(`sim.state.${s.scene[id] ?? 'idle'}`, s.scene[id] ?? '');
+  // An object's own wording for a state first (a phone display that is "Working", not "Windows is starting"), then the general word.
+  const state = (id: string) => { const st = s.scene[id] ?? 'idle'; return tx(`sim.state.${id}.${st}`, tx(`sim.state.${st}`, st)); };
   const hintsShown = step ? step.hints.slice(0, s.hints[step.id] ?? 0) : [];
   if (!step) return null;
 
@@ -140,6 +158,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
         <span className="font-semibold text-ink">{t('sim.step', { n: s.step + 1, total: s.steps.length })}</span>
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full bg-brand transition-[width]" style={{ width: `${(100 * s.step) / s.steps.length}%` }} /></span>
         {mode === 'job' && <span className={cx('flex items-center gap-1 font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span>}
+        <button type="button" aria-pressed={sound} aria-label={sound ? t('sim.soundOn') : t('sim.soundOff')} title={sound ? t('sim.soundOn') : t('sim.soundOff')} onClick={switchSound}
+          className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2">{sound ? <Bell className="size-4" /> : <BellOff className="size-4" />}</button>
         <Button size="sm" variant="ghost" icon={<X className="size-4" />} onClick={onQuit}>{t('sim.quit')}</Button>
       </div>
 

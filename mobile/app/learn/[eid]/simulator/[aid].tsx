@@ -263,7 +263,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
             <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: s.holding === id }} onPress={() => dispatch({ type: 'tap', object: id, t: at() })}
               style={[styles.tile, { borderColor: s.holding === id ? c.brand : c.line, backgroundColor: s.holding === id ? c.brandSoft : c.surface }]}>
               <T style={{ fontWeight: '700' }}>{name(id)}</T>
-              <T variant="caption" tone="muted">{tx(`sim.state.${s.scene[id] ?? 'idle'}`, s.scene[id] ?? '')}</T>
+              <T variant="caption" tone="muted">{tx(`sim.state.${id}.${s.scene[id] ?? 'idle'}`, tx(`sim.state.${s.scene[id] ?? 'idle'}`, s.scene[id] ?? ''))}</T>
             </Pressable>
           ))}
         </View>
