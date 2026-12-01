@@ -4,6 +4,7 @@ import { KeyRound, PlugZap } from 'lucide-react';
 import { Badge, Button, Card, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { VoicesCard } from './VoicesCard';
 
 type Ai = { configured: boolean; source: 'settings' | 'env' | null; last4: string | null; model: string; saved: { by: string | null; at: string | null } | null };
 
@@ -68,6 +69,7 @@ export default function Settings() {
           </form>
         </Card>
       )}
+      <VoicesCard />
     </div>
   );
 }

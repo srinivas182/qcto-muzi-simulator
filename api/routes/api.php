@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\V1\Learn\LearnController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
+use App\Http\Controllers\Api\V1\Platform\SpeechSettingsController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
 use App\Http\Controllers\Api\V1\Programmes\CoverageController;
 use App\Http\Controllers\Api\V1\Programmes\PlatformProgrammeController;
@@ -294,6 +295,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/settings/ai', [AiSettingsController::class, 'show'])->name('settings.ai.show');
                 Route::put('/settings/ai', [AiSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.ai.update');
                 Route::post('/settings/ai/test', [AiSettingsController::class, 'test'])->middleware('throttle:5,1')->name('settings.ai.test');
+                Route::get('/settings/voices', [SpeechSettingsController::class, 'show'])->name('settings.voices.show');
+                Route::put('/settings/voices', [SpeechSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.voices.update');
+                Route::post('/settings/voices/test', [SpeechSettingsController::class, 'test'])->middleware('throttle:10,1')->name('settings.voices.test');
+                Route::post('/settings/voices/make', [SpeechSettingsController::class, 'makeAll'])->middleware('throttle:3,1')->name('settings.voices.make');
             });
 
             Route::middleware('permission:programmes.view')->group(function (): void {
