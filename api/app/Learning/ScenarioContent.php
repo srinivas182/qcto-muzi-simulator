@@ -197,7 +197,11 @@ final class ScenarioContent
         }
         $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(60, (int) ($c['job']['minutes'] ?? 15))), 'customer' => $s($c['job'], 'customer', 300)] : null;
 
-        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps], $problems];
+        $out = ['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps];
+        // The customer's voice in a conversation (W2.3): a woman's or a man's.
+        in_array($c['voice'] ?? null, ['female', 'male'], true) && $out['voice'] = (string) $c['voice'];
+
+        return [$out, $problems];
     }
 
     /**
@@ -220,7 +224,7 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice']));
         // Learners never see what each cause is called: that would give the answer away.
         $out['variants'] = array_map(fn (array $v) => ['id' => $v['id'], 'start' => $v['start']], (array) ($out['variants'] ?? []));
         if (isset($tr['job']['customer'], $out['job'])) {

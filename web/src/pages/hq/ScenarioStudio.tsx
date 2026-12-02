@@ -116,6 +116,11 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
                 <Labelled label={t('ss.passMark')}><input type="number" min={0} max={100} className={inputClass} value={sc.pass_mark} disabled={!author} onChange={(e) => setSc({ ...sc, pass_mark: Number(e.target.value) })} /></Labelled>
                 <Labelled label={t('ss.jobMinutes')}><input type="number" min={1} max={60} className={inputClass} value={sc.job?.minutes ?? 15} disabled={!author} onChange={(e) => setSc({ ...sc, job: { customer: sc.job?.customer ?? '', minutes: Number(e.target.value) } })} /></Labelled>
                 <div className="sm:col-span-3"><Labelled label={t('ss.customer')}><input className={inputClass} value={sc.job?.customer ?? ''} placeholder={t('ss.customerPh')} disabled={!author} onChange={(e) => setSc({ ...sc, job: { minutes: sc.job?.minutes ?? 15, customer: e.target.value } })} /></Labelled></div>
+                {SCENE_INFO[sc.scene]?.kit === 'talk' && (
+                  <Labelled label={t('ss.voice')}><select className={inputClass} value={sc.voice ?? 'female'} disabled={!author} onChange={(e) => setSc({ ...sc, voice: e.target.value as 'female' | 'male' })}>
+                    <option value="female">{t('ss.voiceFemale')}</option><option value="male">{t('ss.voiceMale')}</option>
+                  </select></Labelled>
+                )}
               </Card>
               <Causes sc={sc} setSc={setSc} objects={objects} obj={obj} readOnly={!author} t={t} />
               {sc.steps.map((st, i) => (

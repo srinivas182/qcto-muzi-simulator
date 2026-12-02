@@ -50,7 +50,7 @@ final class Speech
     {
         $path = $this->clipPath($text, $lang, $gender, make: true);
 
-        return $path === null ? null : Storage::disk((string) config('content.disk'))->url($path);
+        return $path === null ? null : $this->url($path);
     }
 
     /** The URL of a clip that was already made, without making one (for serving content to learners). */
@@ -58,7 +58,28 @@ final class Speech
     {
         $path = $this->clipPath($text, $lang, $gender, make: false);
 
-        return $path === null ? null : Storage::disk((string) config('content.disk'))->url($path);
+        return $path === null ? null : $this->url($path);
+    }
+
+    /**
+     * The clips already made for many sentences at once, in one query (for serving a whole simulator to a learner).
+     *
+     * @param  array<string, array{text: string, lang: string, gender: string}>  $wanted  any keys
+     * @return array<string, string|null> the same keys, a URL or null
+     */
+    public function existingMany(array $wanted): array
+    {
+        $hashes = [];
+        foreach ($wanted as $k => $w) {
+            $text = trim(preg_replace('/\s+/u', ' ', $w['text']) ?? '');
+            if ($text !== '' && in_array($w['lang'], self::LANGS, true)) {
+                [$provider, $voice] = $this->voiceFor($w['lang'], $w['gender']);
+                $hashes[$k] = hash('sha256', implode('|', [$provider, $voice, $this->pronounce($text, $w['lang'])]));
+            }
+        }
+        $paths = $hashes === [] ? [] : DB::table('speech_clips')->whereIn('hash', array_values(array_unique($hashes)))->pluck('path', 'hash')->all();
+
+        return array_map(fn ($k) => isset($hashes[$k], $paths[$hashes[$k]]) ? $this->url((string) $paths[$hashes[$k]]) : null, array_combine(array_keys($wanted), array_keys($wanted)));
     }
 
     /**
@@ -75,7 +96,19 @@ final class Speech
         $sample = ['en' => 'Hello, welcome to the workshop.', 'af' => 'Hallo, welkom in die werkswinkel.', 'zu' => 'Sawubona, wamukelekile emsebenzini.', 'xh' => 'Molo, wamkelekile emsebenzini.'][$lang] ?? 'Hello.';
         $path = $this->clipPath($sample, $lang, 'female', make: true, throw: true);
 
-        return Storage::disk((string) config('content.disk'))->url((string) $path);
+        return $this->url((string) $path);
+    }
+
+    /**
+     * A clip's URL. On our own server it is a path ("/storage/speech/…"), so it is same-site on every provider's
+     * address: the browser can then route it through the phone-line filter. Elsewhere (cloud storage), as given.
+     */
+    private function url(string $path): string
+    {
+        $url = Storage::disk((string) config('content.disk'))->url($path);
+        $own = rtrim((string) config('app.url'), '/');
+
+        return $own !== '' && str_starts_with($url, $own.'/') ? substr($url, strlen($own)) : $url;
     }
 
     private function clipPath(string $text, string $lang, string $gender, bool $make, bool $throw = false): ?string

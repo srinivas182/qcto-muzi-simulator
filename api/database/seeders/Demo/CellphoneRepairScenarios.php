@@ -20,7 +20,7 @@ final class CellphoneRepairScenarios
         [
             'code' => 'CPR-S01', 'title' => 'Booking in a cracked phone', 'minutes' => 7, 'weight' => 1, 'outcomes' => ['CPR-1.1', 'CPR-1.2', 'CPR-1.3', 'CPR-1.4', 'CPR-7.1'],
             'summary' => 'Take in a customer’s phone: record it, check it with her, explain the data risk, agree the quote and give her a job card.',
-            'content' => ['scene' => 'shop-counter', 'pass_mark' => 70, 'variants' => [], 'job' => ['minutes' => 7, 'customer' => 'Nomsa dropped her phone at a taxi rank. The screen is cracked and she needs it for work.'], 'steps' => [
+            'content' => ['scene' => 'shop-counter', 'voice' => 'female', 'pass_mark' => 70, 'variants' => [], 'job' => ['minutes' => 7, 'customer' => 'Nomsa dropped her phone at a taxi rank. The screen is cracked and she needs it for work.'], 'steps' => [
                 ['id' => 'greet', 'type' => 'choose', 'moment' => 'greet', 'line' => 'Hi… I dropped my phone and now the screen is all broken.', 'prompt' => 'Greet Nomsa.', 'answer' => 0, 'outcome' => 'CPR-1.1',
                     'options' => ['Good morning, welcome! I’m sorry that happened. Let’s have a look together.', 'Put it on the counter.', 'Phones break all the time.'],
                     'why' => 'A calm, friendly start tells her the phone is in good hands.', 'hints' => ['She is upset. Welcome her first.'],
@@ -167,7 +167,7 @@ final class CellphoneRepairScenarios
         [
             'code' => 'CPR-S05', 'title' => 'Handing back a repaired phone', 'minutes' => 6, 'weight' => 1, 'outcomes' => ['CPR-6.1', 'CPR-6.2', 'CPR-6.3'],
             'summary' => 'Check it is the owner, test every function with her, explain the warranty and take payment with a receipt.',
-            'content' => ['scene' => 'shop-counter', 'pass_mark' => 70, 'variants' => [], 'job' => ['minutes' => 6, 'customer' => 'Nomsa is back to collect her phone with its new screen.'], 'steps' => [
+            'content' => ['scene' => 'shop-counter', 'voice' => 'female', 'pass_mark' => 70, 'variants' => [], 'job' => ['minutes' => 6, 'customer' => 'Nomsa is back to collect her phone with its new screen.'], 'steps' => [
                 ['id' => 'greet', 'type' => 'choose', 'moment' => 'greet', 'line' => 'Hi! I’m here for my phone.', 'prompt' => 'Greet Nomsa.', 'answer' => 0, 'outcome' => 'CPR-6.2',
                     'options' => ['Welcome back, Nomsa! It’s ready and looks great.', 'Name?', 'Wait, I’m busy.'],
                     'why' => 'A warm welcome starts a good handover.', 'hints' => [],

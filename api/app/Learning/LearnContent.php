@@ -9,6 +9,7 @@ use App\Models\Attempt;
 use App\Models\ContentAsset;
 use App\Models\Enrolment;
 use App\Models\Tenant;
+use App\Speech\Speech;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Collection;
@@ -57,15 +58,45 @@ final class LearnContent
             ->map(fn ($list) => ['best' => (int) $list->max('score'), 'tries' => $list->count(), 'passed' => $list->contains(fn (Attempt $x) => (bool) ($x->result['passed'] ?? false))]);
         $lessons ??= self::published($a->programme_version_id, Activity::LESSON);
 
+        $served = $locale === 'en' || isset($a->content['review'][$locale]['by']) ? $locale : 'en';
+        $content = ScenarioContent::localise($a->content ?? [], $locale);
+
         return [
             'id' => $a->id, 'code' => $a->code, 'title' => $a->title, 'summary' => $a->summary, 'minutes' => $a->minutes, 'content_version' => $a->content_version,
-            'locale' => $locale === 'en' || isset($a->content['review'][$locale]['by']) ? $locale : 'en',
-            'content' => ScenarioContent::localise($a->content ?? [], $locale),
+            'locale' => $served,
+            'content' => $content,
+            // Natural voices (W2.3): the clip for each instruction and customer line, where one was made.
+            'audio' => self::audio($content, $served),
             'lessons' => $lessons->pluck('id', 'code')->all(),
             'results' => ['practice' => $best->get('practice'), 'job' => $best->get('job')],
             // Sprint 6.3b: the learner may type their own words to an AI customer (conversations only, needs a connection).
             'roleplay' => (ScenarioContent::sceneKits()[$a->content['scene'] ?? ''] ?? '') === 'talk' && app(Roleplay::class)->available(app(TenantContext::class)->tenant()),
         ];
+    }
+
+    /**
+     * Voice clips for a simulator: per step, the instruction (narrator) and the customer's line (customer's voice).
+     * Only clips already made; none are made while a learner waits.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array<string, array{prompt: string|null, line: string|null}>
+     */
+    public static function audio(array $content, string $lang): array
+    {
+        $customer = ($content['voice'] ?? 'female') === 'male' ? 'male' : 'female';
+        $wanted = [];
+        foreach ((array) ($content['steps'] ?? []) as $step) {
+            $id = (string) ($step['id'] ?? '');
+            $wanted["{$id}\0prompt"] = ['text' => (string) ($step['prompt'] ?? ''), 'lang' => $lang, 'gender' => 'female'];
+            $wanted["{$id}\0line"] = ['text' => (string) ($step['line'] ?? ''), 'lang' => $lang, 'gender' => $customer];
+        }
+        $out = [];
+        foreach (app(Speech::class)->existingMany($wanted) as $key => $url) {
+            [$id, $field] = explode("\0", $key);
+            $out[$id][$field] = $url;
+        }
+
+        return array_filter($out, fn (array $a) => ($a['prompt'] ?? null) !== null || ($a['line'] ?? null) !== null);
     }
 
     /**

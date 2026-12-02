@@ -53,7 +53,12 @@ export interface ScenarioContent {
   /** Different causes of the same symptom; each run plays one. Learners see only ids, never the labels. */
   variants: { id: string; label?: string; start: Record<string, string> }[];
   steps: ScenarioStep[];
+  /** The customer's voice in a conversation (W2.3). */
+  voice?: 'female' | 'male';
 }
+
+/** Natural voice clips for a simulator (W2.3), per step: the instruction and the customer's line, where made. */
+export type ScenarioAudio = Record<string, { prompt?: string | null; line?: string | null }>;
 
 export interface LearnScenario {
   id: string;
@@ -67,6 +72,8 @@ export interface LearnScenario {
   /** Lesson code → lesson id, so the debrief can send the learner to the lesson that covers a mistake. */
   lessons: Record<string, string>;
   results: Record<SimMode, { best: number; tries: number; passed: boolean } | null>;
+  /** Voice clips (W2.3); empty until the voices are made. */
+  audio?: ScenarioAudio | [];
   /** The provider has AI customer roleplay on (conversation scenes only; needs a connection). */
   roleplay?: boolean;
 }

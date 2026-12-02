@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
-import { Bell, BellOff, Box, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
-import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
+import { Bell, BellOff, Box, MicOff, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
+import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
 import { canWebGL, canWebGL2 } from '../../lib/webgl';
-import { buzz, play } from '../../sim/audio';
+import { buzz, play, playClip, stopClip } from '../../sim/audio';
 import { buzzFor, soundsFor } from '../../sim/sounds';
 import { isSlow, parseChoice, startQuality, stepDown, type Quality, type QualityChoice } from '../../sim/quality';
 import { Talk } from './Talk';
@@ -20,6 +20,9 @@ const clock = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(
 const VIEW_KEY = 'sw.sim.view';
 const LOOK_KEY = 'sw.sim.look';
 const SOUND_KEY = 'sw.sim.sound';
+const VOICE_KEY = 'sw.sim.voice';
+/** Natural voices (W2.3): customers speak their lines, unless the learner switched voices off. */
+const savedVoice = (): boolean => { try { return localStorage.getItem(VOICE_KEY) !== 'off'; } catch { return true; } };
 /** Workshop sounds (W2.1): on unless the learner switched them off. */
 const savedSound = (): boolean => { try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; } };
 /** The learner's 3D look: auto unless they picked one (Sprint W1.1). Detailed is a download, so data saver blocks it. */
@@ -42,8 +45,10 @@ function speak(text: string, locale: string) {
  * One run of a scenario. Every move goes through the shared reducer and is reported to `onMove`, so the
  * attempt is saved on the device as the learner goes; `onDone` fires once the last step is done.
  */
-export function SimRunner({ content, mode, customer, variant, coach, roleplay, onMove, onDone, onQuit }: {
+export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, onMove, onDone, onQuit }: {
   content: ScenarioContent; mode: SimMode; customer: string | null;
+  /** Natural voice clips per step (W2.3); without them the read-aloud uses the device voice. */
+  audio?: ScenarioAudio | [];
   /** The AI coach (practice only). Falls back to the author's hints and "why it matters" when it fails. */
   coach?: (stepId: string, kind: 'why' | 'help', variant: string | null) => Promise<string>;
   /** AI customer roleplay (conversations, provider switch on, online). Rejects when the AI can't answer. */
@@ -86,6 +91,22 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
     const b = buzzFor(prev, s);
     if (b) buzz(b === 'long');
   }, [s, sound]);
+  // Natural voices (W2.3): the customer says each line as it appears; a phone call rings first and sounds like a line.
+  const [voice, setVoice] = useState(savedVoice);
+  const clips = (Array.isArray(audio) ? {} : audio) as ScenarioAudio;
+  const phone = content.scene === 'phone-call';
+  const lineClip = step?.type === 'choose' && step.line ? clips[step.id]?.line ?? null : null;
+  useEffect(() => {
+    if (!voice || !lineClip || s.done) return;
+    const first = s.step === 0 && s.events.length === 0;
+    if (first && phone && sound) play(['ring']);
+    const wait = setTimeout(() => void playClip(lineClip, { phone }), first && phone ? 1400 : 250);
+    return () => { clearTimeout(wait); stopClip(); };
+  }, [lineClip, voice, phone, sound, s.done, s.step, s.events.length]);
+  useEffect(() => () => stopClip(), []);
+  const switchVoice = () => { const on = !voice; setVoice(on); if (!on) stopClip(); try { localStorage.setItem(VOICE_KEY, on ? 'on' : 'off'); } catch { /* this visit only */ } };
+  /** The read-aloud button: the natural clip when there is one, else the device's voice. */
+  const readAloud = () => { const url = step ? clips[step.id]?.prompt : null; if (url) void playClip(url); else if (step) speak(step.prompt, locale); };
   const switchSound = () => { const on = !sound; setSound(on); try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* this visit only */ } };
   const [answer, setAnswer] = useState<{ step: string; text: string | null } | null>(null);
   const ask = (kind: 'why' | 'help') => {
@@ -158,6 +179,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
         <span className="font-semibold text-ink">{t('sim.step', { n: s.step + 1, total: s.steps.length })}</span>
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full bg-brand transition-[width]" style={{ width: `${(100 * s.step) / s.steps.length}%` }} /></span>
         {mode === 'job' && <span className={cx('flex items-center gap-1 font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span>}
+        <button type="button" aria-pressed={voice} aria-label={voice ? t('sim.voiceOn') : t('sim.voiceOff')} title={voice ? t('sim.voiceOn') : t('sim.voiceOff')} onClick={switchVoice}
+          className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2">{voice ? <Speech className="size-4" /> : <MicOff className="size-4" />}</button>
         <button type="button" aria-pressed={sound} aria-label={sound ? t('sim.soundOn') : t('sim.soundOff')} title={sound ? t('sim.soundOn') : t('sim.soundOff')} onClick={switchSound}
           className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2">{sound ? <Bell className="size-4" /> : <BellOff className="size-4" />}</button>
         <Button size="sm" variant="ghost" icon={<X className="size-4" />} onClick={onQuit}>{t('sim.quit')}</Button>
@@ -168,7 +191,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, o
       <div className="rounded-2xl bg-nav p-4 text-white">
         <div className="flex items-start gap-3">
           <p className="flex-1 text-[17px] font-semibold leading-snug" aria-live="polite">{step.prompt}</p>
-          <button type="button" aria-label={t('sim.readAloud')} title={t('sim.readAloud')} onClick={() => speak(step.prompt, locale)} className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><Volume2 className="size-5" /></button>
+          <button type="button" aria-label={t('sim.readAloud')} title={t('sim.readAloud')} onClick={readAloud} className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><Volume2 className="size-5" /></button>
         </div>
         {hintsShown.map((h, i) => <p key={i} className="mt-2 flex gap-2 text-[14px] text-white/85"><Lightbulb className="mt-0.5 size-4 shrink-0 text-[#FCD34D]" />{h}</p>)}
         {coachAnswer && <p aria-live="polite" className="mt-3 flex gap-2 rounded-xl bg-white/10 px-3 py-2 text-[14px]"><MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-[#93C5FD]" /><span>{coachAnswer.text ?? t('sim.coachThinking')}</span></p>}
