@@ -193,7 +193,7 @@ final class DemoSeeder extends Seeder
     /** The first simulator: "A PC won't boot" on the PC bench scene (Sprint 4.4; Scenario Studio edits it from 4.5). */
     /** Sprint 6.3: two sample conversations (conversation kit). Option 0 is the right reply in each step. */
     private const DEMO_TALKS = [
-        'TS-S02' => ['scene' => 'phone-call', 'pass_mark' => 70, 'job' => ['minutes' => 8, 'customer' => 'Lerato from Finance must print payslips by twelve, and she is stressed.'], 'variants' => [], 'steps' => [
+        'TS-S02' => ['scene' => 'phone-call', 'voice' => 'female', 'pass_mark' => 70, 'job' => ['minutes' => 8, 'customer' => 'Lerato from Finance must print payslips by twelve, and she is stressed.'], 'variants' => [], 'steps' => [
             ['id' => 'greet', 'type' => 'choose', 'moment' => 'greet', 'line' => '', 'prompt' => 'The phone rings. Answer the call.', 'answer' => 0, 'outcome' => 'TS-1.1',
                 'options' => ['Good morning, IT service desk, this is Sipho. How can I help?', 'Yes?', 'Hold on, I’m busy.'],
                 'why' => 'Saying who you are and offering help tells the caller they reached the right place.', 'hints' => ['Say where they called and who you are.'],
@@ -219,7 +219,7 @@ final class DemoSeeder extends Seeder
                 'why' => 'A ticket number and one last question leave the caller sure it is done.', 'hints' => [],
                 'wrong' => [['on' => 'option:1', 'effect' => 'customer', 'message' => 'She doesn’t know if anything was logged.'], ['on' => 'option:2', 'effect' => 'customer', 'message' => 'That ruins a good call.']]],
         ]],
-        'TS-S03' => ['scene' => 'shop-counter', 'pass_mark' => 70, 'job' => ['minutes' => 6, 'customer' => 'Mr Dlamini runs a small business and needs his PC back today.'], 'variants' => [], 'steps' => [
+        'TS-S03' => ['scene' => 'shop-counter', 'voice' => 'male', 'pass_mark' => 70, 'job' => ['minutes' => 6, 'customer' => 'Mr Dlamini runs a small business and needs his PC back today.'], 'variants' => [], 'steps' => [
             ['id' => 'greet', 'type' => 'choose', 'moment' => 'greet', 'line' => 'Hi, I’m here to fetch my PC.', 'prompt' => 'Greet the customer.', 'answer' => 0, 'outcome' => 'TS-6.1',
                 'options' => ['Good afternoon, welcome back! I’ll help you right away.', 'Ja?', 'Wait there.'],
                 'why' => 'A warm hello sets up the whole handover.', 'hints' => [],

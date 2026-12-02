@@ -6,7 +6,7 @@
  */
 export type SoundName =
   | 'tick' | 'click' | 'snap' | 'pick' | 'place' | 'ratchet' | 'hum' | 'whoosh'
-  | 'crackle' | 'static' | 'hiss' | 'beep' | 'thud' | 'chime' | 'fail' | 'boot';
+  | 'crackle' | 'static' | 'hiss' | 'beep' | 'thud' | 'chime' | 'fail' | 'boot' | 'ring';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -74,6 +74,8 @@ const RECIPES: Record<SoundName, (ac: AudioContext, out: AudioNode, t: number) =
   chime: (ac, out, t) => { tone(ac, out, t, 660, 0.35, { gain: 0.3 }); tone(ac, out, t + 0.14, 990, 0.5, { gain: 0.3 }); },
   fail: (ac, out, t) => tone(ac, out, t, 330, 0.45, { type: 'triangle', to: 150, gain: 0.35 }),
   boot: (ac, out, t) => { [523, 659, 784].forEach((f, i) => tone(ac, out, t + i * 0.09, f, 0.22, { gain: 0.22 })); },
+  // A South African phone ring: two short bursts of 400 + 450 Hz.
+  ring: (ac, out, t) => { for (const s of [0, 0.6]) { tone(ac, out, t + s, 400, 0.4, { gain: 0.18 }); tone(ac, out, t + s, 450, 0.4, { gain: 0.18 }); } },
 };
 
 /** Plays sounds now, a little apart so two at once stay clear. Silent where Web Audio isn't available. */
@@ -86,4 +88,42 @@ export function play(names: SoundName[]) {
 /** A short buzz on phones that support it (Android): longer for a safety mistake. */
 export function buzz(serious: boolean) {
   try { navigator.vibrate?.(serious ? [70, 50, 70] : 60); } catch { /* not supported */ }
+}
+
+let clip: HTMLAudioElement | null = null;
+
+/**
+ * Plays a voice clip (W2.3), stopping any clip already playing. On a phone call the voice goes through a
+ * phone-line filter (300–3,400 Hz), so it sounds like the line, not the room. Resolves when it ends or stops.
+ */
+export function playClip(url: string, o: { phone?: boolean } = {}): Promise<void> {
+  stopClip();
+  const el = new Audio(url);
+  clip = el;
+  // The phone-line filter needs the clip from our own site (Web Audio can't read another site's audio without CORS).
+  const sameSite = url.startsWith('/') || url.startsWith(window.location.origin);
+  if (o.phone && sameSite) {
+    const a = audio();
+    if (a) {
+      const low = a.ac.createBiquadFilter();
+      low.type = 'highpass';
+      low.frequency.value = 300;
+      const high = a.ac.createBiquadFilter();
+      high.type = 'lowpass';
+      high.frequency.value = 3400;
+      const gain = a.ac.createGain();
+      gain.gain.value = 2.4; // the master volume is set for effects; voices need to be clearly louder
+      a.ac.createMediaElementSource(el).connect(low).connect(high).connect(gain).connect(a.ac.destination);
+    }
+  }
+  return new Promise((resolve) => {
+    el.onended = () => resolve();
+    el.onerror = () => resolve();
+    el.onpause = () => resolve();
+    void el.play().catch(() => resolve());
+  });
+}
+
+export function stopClip() {
+  if (clip) { clip.pause(); clip = null; }
 }

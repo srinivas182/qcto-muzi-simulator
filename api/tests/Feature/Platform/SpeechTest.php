@@ -6,6 +6,7 @@ namespace Tests\Feature\Platform;
 
 use App\Jobs\MakeSpeech;
 use App\Learning\ActivityCatalogue;
+use App\Learning\LearnContent;
 use App\Learning\ScenarioContent;
 use App\Models\ProgrammeVersion;
 use App\Programmes\GuideImporter;
@@ -115,5 +116,28 @@ final class SpeechTest extends AccessTestCase
         // Running it again makes nothing new.
         (new MakeSpeech((string) $activity->id))->handle(app(Speech::class), app(TenantContext::class));
         Http::assertSentCount(12);
+    }
+
+    public function test_learners_get_the_clips_that_exist_for_each_instruction_and_line_in_the_customers_voice(): void
+    {
+        config(['speech.azure.key' => self::AZURE_KEY]);
+        Http::fake(['*.tts.speech.microsoft.com/*' => Http::response('ID3-mp3', 200, ['Content-Type' => 'audio/mpeg'])]);
+        [$content] = ScenarioContent::clean(['scene' => 'phone-call', 'voice' => 'male', 'pass_mark' => 70, 'steps' => [
+            ['id' => 'greet', 'type' => 'choose', 'moment' => 'greet', 'line' => 'Hello, my printer is broken.', 'prompt' => 'Greet him.', 'answer' => 0, 'options' => ['Good morning!', 'What?']],
+            ['id' => 'close', 'type' => 'choose', 'moment' => 'close', 'line' => 'Thanks.', 'prompt' => 'Close the call.', 'answer' => 0, 'options' => ['Pleasure!', 'Bye.']],
+        ]]);
+        $this->assertSame('male', $content['voice']);
+        $this->assertSame('male', ScenarioContent::localise($content, 'zu')['voice']);
+        $speech = app(Speech::class);
+        $speech->clip('Hello, my printer is broken.', 'en', 'male');
+        $speech->clip('Greet him.', 'en');
+
+        $audio = LearnContent::audio($content, 'en');
+        $this->assertStringStartsWith('/storage/speech/en/', (string) $audio['greet']['line']); // same-site on every provider address
+        $this->assertStringEndsWith('.mp3', (string) $audio['greet']['line']);
+        $this->assertStringEndsWith('.mp3', (string) $audio['greet']['prompt']);
+        $this->assertArrayNotHasKey('close', $audio); // nothing made for it yet: the device voice reads it
+        // A woman's clip of the same line is not the customer's voice, so it is not served.
+        $this->assertNull(LearnContent::audio(['voice' => 'female'] + $content, 'en')['greet']['line'] ?? null);
     }
 }
