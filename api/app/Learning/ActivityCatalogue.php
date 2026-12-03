@@ -60,7 +60,7 @@ final class ActivityCatalogue
             $this->audit->record('activities.published', $activity, null, ['code' => $activity->code], $actor);
         });
         // Voices for its instructions and customer lines (W2.2), made in the background once it is published.
-        $activity->kind === Activity::SCENARIO && MakeSpeech::dispatch((string) $activity->id)->afterCommit();
+        in_array($activity->kind, [Activity::SCENARIO, Activity::LESSON], true) && MakeSpeech::dispatch((string) $activity->id)->afterCommit();
 
         return $activity;
     }

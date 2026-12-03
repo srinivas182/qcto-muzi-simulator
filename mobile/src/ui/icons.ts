@@ -33,6 +33,8 @@ export { default as Clock } from 'lucide-react-native/icons/clock';
 export { default as Briefcase } from 'lucide-react-native/icons/briefcase';
 export { default as Dumbbell } from 'lucide-react-native/icons/dumbbell';
 export { default as Volume2 } from 'lucide-react-native/icons/volume-2';
+export { default as Headphones } from 'lucide-react-native/icons/headphones';
+export { default as Square } from 'lucide-react-native/icons/square';
 export { default as Hand } from 'lucide-react-native/icons/hand';
 export { default as Headset } from 'lucide-react-native/icons/headset';
 export { default as Store } from 'lucide-react-native/icons/store';

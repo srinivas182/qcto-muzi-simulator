@@ -10,6 +10,8 @@ use App\Models\Enrolment;
 use App\Models\Tenant;
 use App\Models\TestSitting;
 use App\Models\User;
+use App\Speech\Speech;
+use App\Speech\SpeechTexts;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -80,6 +82,8 @@ final class TestSittings
             'attempt' => $s->attempt, 'locale' => $s->locale, 'status' => $s->status, 'started_at' => $s->started_at->toIso8601String(),
             'deadline_at' => $s->deadline_at->toIso8601String(), 'seconds_left' => max(0, (int) now()->diffInSeconds($s->deadline_at, false)),
             'answers' => $s->answers, 'read_aloud' => (bool) ($s->accommodations['read_aloud'] ?? false), 'extra_time' => (int) ($s->accommodations['extra_time'] ?? 0), 'camera' => $s->camera, 'photos_max' => $s->camera ? CameraChecks::MAX_PHOTOS : 0,
+            // Natural voices for read-aloud (W2.4): the question and each choice, in the order this learner sees them.
+            'audio' => ($s->accommodations['read_aloud'] ?? false) ? self::audioFor($s) : [],
             'questions' => array_map(function (array $p) use ($bank, $tr): array {
                 $q = (array) $bank->get($p['id']);
                 $t = (array) ($tr[$p['id']] ?? []);
@@ -89,6 +93,33 @@ final class TestSittings
                     'options' => array_map(fn (int $i) => (string) ($options[$i] ?? ''), $p['options'])];
             }, $s->paper),
         ];
+    }
+
+    /**
+     * @return array<string, array{prompt: string|null, options: list<string|null>}>
+     */
+    private static function audioFor(TestSitting $s): array
+    {
+        $lang = isset($s->task->content['review'][$s->locale]['by']) || $s->locale === 'en' ? $s->locale : 'en';
+        $questions = collect(SpeechTexts::question((array) $s->task->content, $lang))->keyBy('id');
+        $wanted = [];
+        foreach ($s->paper as $p) {
+            $q = $questions->get($p['id']);
+            if ($q === null) {
+                continue;
+            }
+            $wanted[$p['id']."\0p"] = ['text' => $q['prompt'], 'lang' => $lang, 'gender' => 'female'];
+            foreach ($p['options'] as $k => $i) {
+                $wanted[$p['id']."\0".$k] = ['text' => (string) ($q['options'][$i] ?? ''), 'lang' => $lang, 'gender' => 'female'];
+            }
+        }
+        $out = [];
+        foreach (app(Speech::class)->existingMany($wanted) as $key => $url) {
+            [$id, $part] = explode("\0", $key);
+            $part === 'p' ? $out[$id]['prompt'] = $url : $out[$id]['options'][(int) $part] = $url;
+        }
+
+        return array_map(fn (array $a) => ['prompt' => $a['prompt'] ?? null, 'options' => array_values($a['options'] ?? [])], $out);
     }
 
     /** Save answers (progress or final). Late answers within the grace period are kept and flagged. */

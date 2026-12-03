@@ -2,13 +2,13 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { Pressable, StyleSheet, View, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Speech from 'expo-speech';
 import NetInfo from '@react-native-community/netinfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO } from '@simuwork/core';
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
+import { readParts, stopReading } from '../../../../src/lib/reader';
 import { Talk } from '../../../../src/sim/Talk';
 import { useI18n } from '../../../../src/lib/i18n';
 import { BookOpen, Briefcase, Check, Clock, Dumbbell, Hand, Lightbulb, MessageCircleQuestion, Radio, ShieldAlert, UserRound, Volume2, Wifi, WifiOff, X } from '../../../../src/ui/icons';
@@ -17,7 +17,6 @@ import { Button, Card, haptics, radius, Screen, space, T, useTheme } from '../..
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
 const clock = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, '0')}`;
-const VOICES: Record<string, string> = { en: 'en-ZA', zu: 'zu-ZA', xh: 'xh-ZA', af: 'af-ZA' };
 
 /**
  * Learner: a workplace simulator on the phone, step by step (the same runtime and scoring as the web 3D view).
@@ -136,6 +135,13 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
     } catch { /* not ours */ }
   };
   const step = s.steps[s.step];
+  // Natural voices (W2.3/W2.4): clips saved with the offline pack play from the phone.
+  const clips = (Array.isArray(sc.audio) ? {} : sc.audio ?? {}) as Record<string, { prompt?: string | null; line?: string | null }>;
+  const readAloud = () => { if (step) readParts([{ clips: clips[step.id]?.prompt ? [clips[step.id]!.prompt!] : [], text: step.prompt }], locale); };
+  // A customer speaks their line in their own voice when the step starts.
+  const lineClip = step?.type === 'choose' ? clips[step.id]?.line ?? null : null;
+  useEffect(() => { if (lineClip) readParts([{ clips: [lineClip], text: '' }], locale); }, [lineClip, locale]);
+  useEffect(() => stopReading, []);
 
   useEffect(() => {
     if (s.events.length === reported.current) return;
@@ -197,7 +203,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
       <View style={[styles.prompt, { backgroundColor: c.nav }]}>
         <View style={styles.row}>
           <T tone="inverse" accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 18, fontWeight: '700', lineHeight: 24 }}>{step.prompt}</T>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('sim.readAloud')} onPress={() => { Speech.stop(); Speech.speak(step.prompt, { language: VOICES[locale] ?? 'en-ZA' }); }} style={styles.iconBtn}><Volume2 size={22} color="#FFFFFF" /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('sim.readAloud')} onPress={readAloud} style={styles.iconBtn}><Volume2 size={22} color="#FFFFFF" /></Pressable>
         </View>
         {step.hints.slice(0, s.hints[step.id] ?? 0).map((h, i) => <View key={i} style={[styles.row, { marginTop: space.sm }]}><Lightbulb size={16} color="#FCD34D" /><T tone="inverse" style={{ flex: 1, opacity: 0.9 }}>{h}</T></View>)}
         {coachAnswer ? <View accessibilityLiveRegion="polite" style={[styles.row, styles.coach]}><MessageCircleQuestion size={16} color="#93C5FD" /><T tone="inverse" style={{ flex: 1 }}>{coachAnswer.text ?? t('sim.coachThinking')}</T></View> : null}
