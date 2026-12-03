@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\V1\Programmes\SimulatorGalleryController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
+use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
@@ -138,6 +139,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(false);
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
+            Route::middleware('permission:reports.view|review_pack.view')->group(function (): void {
+                Route::get('/enrolments/{enrolment}/report', [PerformanceController::class, 'learner'])->whereUuid('enrolment')->name('reports.learner');
+                Route::get('/cohorts/{cohort}/report', [PerformanceController::class, 'cohort'])->whereUuid('cohort')->name('reports.cohort');
+            });
+            Route::get('/enrolments/{enrolment}/report.pdf', [PerformanceController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('reports.learner.pdf');
             Route::patch('/branding', [BrandingController::class, 'update'])->middleware('permission:branding.manage')->name('branding.update');
             Route::middleware('permission:licences.manage')->group(function (): void {
                 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
@@ -255,6 +261,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::put('/learn/sittings/{sitting}', [TestController::class, 'save'])->whereUuid('sitting')->middleware('throttle:120,1')->name('learn.sittings.save');
                 Route::get('/learn/enrolments/{enrolment}/pack', [LearnController::class, 'pack'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('learn.pack');
                 Route::post('/learn/attendance/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:20,1')->name('learn.attendance.check-in');
+                Route::get('/learn/enrolments/{enrolment}/report', [PerformanceController::class, 'mine'])->whereUuid('enrolment')->name('learn.report');
                 Route::get('/learn/enrolments/{enrolment}/attendance', [AttendanceController::class, 'mine'])->whereUuid('enrolment')->name('learn.attendance');
                 Route::get('/learn/enrolments/{enrolment}/league', [LearnController::class, 'league'])->whereUuid('enrolment')->name('learn.league');
                 Route::put('/learn/me/league', [LearnController::class, 'joinLeague'])->middleware('throttle:20,1')->name('learn.league.join');

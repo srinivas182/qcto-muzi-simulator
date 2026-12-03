@@ -113,6 +113,13 @@ final class PilotScaleTest extends AccessTestCase
         fwrite(STDERR, sprintf("\n  queue: %d queries, %.0f ms · readiness: %d queries, %.0f ms\n", $q1, $ms1, $q2, $ms2));
         $this->assertLessThan(60, $q1, 'The review queue must not run queries per learner.');
         $this->assertLessThan(60, $q2, 'Cohort readiness must not run queries per learner.');
+
+        // Sprint 9: the class report and the class progress (with attendance) stay bounded too.
+        [$q3, $ms3] = $this->measure(fn () => $this->fresh()->getJson($this->url("/cohorts/{$cohort->id}/report"), $this->bearer($qa))->assertOk()->assertJsonCount(200, 'data.learners'));
+        [$q4, $ms4] = $this->measure(fn () => $this->fresh()->getJson($this->url("/cohorts/{$cohort->id}/progress"), $this->bearer($qa))->assertOk());
+        fwrite(STDERR, sprintf("  class report: %d queries, %.0f ms · progress: %d queries, %.0f ms\n", $q3, $ms3, $q4, $ms4));
+        $this->assertLessThan(60, $q3, 'The class report must not run queries per learner.');
+        $this->assertLessThan(60, $q4, 'Class progress must not run queries per learner.');
     }
 
     public function test_a_large_cohorts_portfolio_is_built_in_the_background_for_the_person_who_asked(): void
