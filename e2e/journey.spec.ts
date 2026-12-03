@@ -139,7 +139,7 @@ test('attendance: a facilitator opens a register and a learner checks in with th
   const facilitator = await (await browser.newContext()).newPage();
   await signIn(facilitator, provider, 'facilitator@ubuntu.demo');
   await facilitator.goto(`${provider}/teach/attendance`);
-  await expect(facilitator.getByRole('heading', { name: 'Attendance' })).toBeVisible();
+  await expect(facilitator.getByRole('heading', { name: 'Attendance', exact: true })).toBeVisible();
   await facilitator.getByLabel('Class').first().selectOption({ label: 'Technical Support — February 2027' });
   await facilitator.getByLabel('Topic (optional)').fill('Browser check');
   await facilitator.getByRole('button', { name: 'Open register' }).click();
