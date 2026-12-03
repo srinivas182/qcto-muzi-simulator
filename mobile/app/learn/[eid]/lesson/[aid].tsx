@@ -87,7 +87,7 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
         </View>
       }>
       <Card style={{ padding: 0, backgroundColor: 'transparent', borderWidth: 0 }}>
-        <LessonView blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={dataSaver}
+        <LessonView blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={dataSaver} audio={l.audio} locale={l.locale}
           onAnswer={answer} onTry={(code) => { const sc = l.scenarios[code]; if (sc) router.push(`/learn/${eid}/simulator/${sc.id}`); }} />
       </Card>
     </Screen>

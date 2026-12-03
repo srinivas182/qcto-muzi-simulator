@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { Box, CheckCircle2, Lightbulb, Volume2, XCircle } from 'lucide-react';
-import type { ContentAssetItem, LessonBlock } from '@simuwork/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Box, CheckCircle2, Headphones, Lightbulb, Square, Volume2, XCircle } from 'lucide-react';
+import { lessonReading, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
+import { hasDeviceVoice, readParts } from '../../sim/audio';
+import { prefersReducedMotion } from '../../sim/motion';
 import { Markdown } from '../Markdown';
 import { cx } from '../ui';
 import { useI18n } from '../../lib/i18n';
@@ -9,15 +11,66 @@ import { useI18n } from '../../lib/i18n';
  * Renders a lesson's blocks. Used by Course Studio's live preview and by the learner's course player.
  * Built for small screens and little data: on data saver, video becomes its text and narration stays text.
  */
-export function LessonView({ blocks, assets, scenarios, dataSaver = false, onAnswer, onTry }: {
+export function LessonView({ blocks, assets, scenarios, dataSaver = false, onAnswer, onTry, audio, locale, readAloud = false }: {
   blocks: LessonBlock[];
   assets: Record<string, ContentAssetItem>;
   scenarios?: Record<string, string>;
   dataSaver?: boolean;
   onAnswer?: (blockId: string, correct: boolean) => void;
   onTry?: (code: string) => void;
+  /** Natural voice clips per block (W2.4); blocks without clips are read by the device voice. */
+  audio?: Record<string, string[]>;
+  locale?: string;
+  /** Show "Read to me" (the learner's player; not the studio preview). */
+  readAloud?: boolean;
 }) {
-  return <div className="space-y-4">{blocks.map((b) => <Block key={b.id} b={b} assets={assets} scenarios={scenarios ?? {}} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} />)}</div>;
+  const { t, locale: appLocale } = useI18n();
+  // On data saver the device's own voice reads (costs no data), unless the device has no voice for the language:
+  // then the natural clips are worth their few kilobytes, or the learner would hear nothing.
+  const lang = locale ?? appLocale;
+  const parts = useMemo(() => lessonReading(blocks, dataSaver && hasDeviceVoice(lang) ? {} : audio), [blocks, audio, dataSaver, lang]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const stop = useRef<(() => void) | null>(null);
+  const refs = useRef<Record<string, HTMLDivElement | null>>({});
+  useEffect(() => () => stop.current?.(), []);
+
+  const readFrom = (blockId: string) => {
+    stop.current?.();
+    const from = Math.max(0, parts.findIndex((p) => p.blockId === blockId));
+    const list = parts.slice(from);
+    stop.current = readParts(list, lang, (i) => {
+      const id = i < 0 ? null : list[i]!.blockId;
+      setCurrent(id);
+      if (id) refs.current[id]?.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    });
+  };
+  const readable = new Set(parts.map((p) => p.blockId));
+
+  return (
+    <div className="space-y-4">
+      {readAloud && parts.length > 0 && (
+        <div className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-2.5">
+          <Headphones className="size-5 shrink-0 text-brand" />
+          <span className="flex-1 text-[14px] text-ink">{t(current ? 'lv.reading' : 'lv.readHint')}</span>
+          {current
+            ? <button type="button" onClick={() => stop.current?.()} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-[13px] font-semibold text-surface"><Square className="size-3.5" />{t('lv.stopReading')}</button>
+            : <button type="button" onClick={() => readFrom(parts[0]!.blockId)} className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-semibold text-white"><Volume2 className="size-4" />{t('lv.readToMe')}</button>}
+        </div>
+      )}
+      {blocks.map((b) => (
+        <div key={b.id} ref={(el) => { refs.current[b.id] = el; }} data-reading={current === b.id || undefined}
+          className={cx('relative rounded-2xl transition', current === b.id && 'bg-brand/5 ring-2 ring-brand/40 ring-offset-4 ring-offset-surface')}>
+          {readAloud && readable.has(b.id) && current !== b.id && (
+            <button type="button" onClick={() => readFrom(b.id)} aria-label={t('lv.readFromHere')} title={t('lv.readFromHere')}
+              className="absolute -right-1 -top-1 z-10 flex size-8 items-center justify-center rounded-full bg-surface text-muted shadow-sm ring-1 ring-line hover:text-brand">
+              <Volume2 className="size-4" />
+            </button>
+          )}
+          <Block b={b} assets={assets} scenarios={scenarios ?? {}} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry }: {

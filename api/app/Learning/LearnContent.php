@@ -10,6 +10,7 @@ use App\Models\ContentAsset;
 use App\Models\Enrolment;
 use App\Models\Tenant;
 use App\Speech\Speech;
+use App\Speech\SpeechTexts;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Collection;
@@ -38,10 +39,13 @@ final class LearnContent
         $assetIds = collect($blocks)->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null])
             ->filter(fn ($id) => preg_match('/^[0-9a-f-]{36}$/', (string) $id) === 1)->unique();
         $scenarios ??= self::published($a->programme_version_id, Activity::SCENARIO);
+        $served = $locale === 'en' || isset($a->content['review'][$locale]['by']) ? $locale : 'en';
 
         return [
             'id' => $a->id, 'code' => $a->code, 'title' => $a->title, 'minutes' => $a->minutes, 'content_version' => $a->content_version,
-            'locale' => $locale === 'en' || isset($a->content['review'][$locale]['by']) ? $locale : 'en', 'blocks' => $blocks,
+            'locale' => $served, 'blocks' => $blocks,
+            // Natural voices (W2.4): per block, its clips in reading order, only when every piece was made.
+            'audio' => self::lessonAudio($blocks, $served),
             'assets' => ContentAsset::query()->whereIn('id', $assetIds)->get()->mapWithKeys(fn (ContentAsset $x) => [$x->id => $x->present()])->all(),
             'scenarios' => $scenarios->map(fn (Activity $s) => ['id' => $s->id, 'code' => $s->code, 'title' => $s->title])->keyBy('code')->all(),
         ];
@@ -97,6 +101,31 @@ final class LearnContent
         }
 
         return array_filter($out, fn (array $a) => ($a['prompt'] ?? null) !== null || ($a['line'] ?? null) !== null);
+    }
+
+    /**
+     * Voice clips for a lesson: per block, the clips for its pieces in order. A block is left out unless all of
+     * its pieces have a clip, so the app never reads half a paragraph in one voice and the rest in another.
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     * @return array<string, list<string>>
+     */
+    public static function lessonAudio(array $blocks, string $lang): array
+    {
+        $wanted = [];
+        foreach ($blocks as $b) {
+            foreach (SpeechTexts::blockPieces($b) as $i => $piece) {
+                $wanted[$b['id']."\0".$i] = ['text' => $piece, 'lang' => $lang, 'gender' => 'female'];
+            }
+        }
+        $out = [];
+        $missing = [];
+        foreach (app(Speech::class)->existingMany($wanted) as $key => $url) {
+            [$id] = explode("\0", $key);
+            $url === null ? $missing[$id] = true : $out[$id][] = $url;
+        }
+
+        return array_diff_key($out, $missing);
     }
 
     /**

@@ -7,6 +7,7 @@ import { startCameraCheck } from '../../lib/cameraCheck';
 import { Button, Card, cx, inputClass } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { readParts, stopReading } from '../../sim/audio';
 
 type Answers = TestPaper['answers'];
 const store = (sid: string) => `sw.test.${sid}`;
@@ -62,14 +63,17 @@ export default function Test() {
   );
 }
 
-/** Read a question and its choices aloud in the test's language (accommodation, Sprint 5.2b). */
-function speak(text: string, locale: string) {
-  if (typeof speechSynthesis === 'undefined') return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = `${locale}-ZA`;
-  u.rate = 0.9;
-  speechSynthesis.speak(u);
+/**
+ * Read a question and its choices aloud in the test's language (accommodation, Sprint 5.2b): a natural voice for
+ * each part where one was made (W2.4), the device's own voice otherwise.
+ */
+function readQuestion(p: TestPaper, q: TestPaper['questions'][number], n: number) {
+  const a = p.audio?.[q.id];
+  const clip = (u: string | null | undefined) => (u ? [u] : []);
+  readParts([
+    { clips: clip(a?.prompt), text: `${n}. ${q.prompt}` },
+    ...q.options.map((o, k) => ({ clips: clip(a?.options[k]), text: `${k + 1}. ${o}` })),
+  ], p.locale);
 }
 
 function Sitting({ p, onDone }: { p: TestPaper; onDone: (r: TestResult) => void }) {
@@ -104,6 +108,8 @@ function Sitting({ p, onDone }: { p: TestPaper; onDone: (r: TestResult) => void 
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void send(false), 1500);
   };
+
+  useEffect(() => stopReading, []); // leaving the test stops any reading
 
   useEffect(() => {
     if (!p.camera) return;
@@ -142,7 +148,7 @@ function Sitting({ p, onDone }: { p: TestPaper; onDone: (r: TestResult) => void 
           <fieldset>
             <legend className="text-[16px] font-semibold text-ink">{`${i + 1}. ${q.prompt}`} <span className="text-[12px] font-normal text-muted">{t('as.marks', { n: q.marks })}</span></legend>
             {p.read_aloud && (
-              <button type="button" onClick={() => speak([q.prompt, ...q.options.map((o, k) => `${k + 1}. ${o}`)].join('. '), p.locale)}
+              <button type="button" onClick={() => readQuestion(p, q, i + 1)}
                 className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-[13px] font-semibold text-brand" aria-label={t('as.acc.readQ', { n: i + 1 })}>
                 <Volume2 className="size-4" />{t('as.acc.read')}
               </button>

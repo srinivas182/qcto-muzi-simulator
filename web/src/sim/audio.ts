@@ -127,3 +127,54 @@ export function playClip(url: string, o: { phone?: boolean } = {}): Promise<void
 export function stopClip() {
   if (clip) { clip.pause(); clip = null; }
 }
+
+/**
+ * Reads a list of parts in order (Sprint W2.4): each part's clips one after another, or the device's own voice for
+ * its words when it has no clips. `onPart` reports the part being read (-1 when finished or stopped). Returns a
+ * stop function; starting another reading stops this one.
+ */
+let reading = 0;
+export function readParts(parts: { clips: string[]; text: string }[], locale: string, onPart?: (i: number) => void): () => void {
+  const me = ++reading;
+  stopVoice();
+  const live = () => me === reading;
+  void (async () => {
+    for (let i = 0; i < parts.length && live(); i++) {
+      onPart?.(i);
+      const p = parts[i]!;
+      if (p.clips.length > 0) {
+        for (const url of p.clips) { if (!live()) break; await playClip(url); }
+      } else {
+        await deviceVoice(p.text, locale);
+      }
+    }
+    if (live()) onPart?.(-1);
+  })();
+  return () => { if (live()) { reading++; stopVoice(); onPart?.(-1); } };
+}
+
+/** Stops any clip, device voice or reading. */
+export function stopReading() { reading++; stopVoice(); }
+
+function stopVoice() {
+  stopClip();
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+}
+
+function deviceVoice(text: string, locale: string): Promise<void> {
+  if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return Promise.resolve();
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = `${locale}-ZA`;
+    u.rate = 0.95;
+    u.onend = () => resolve();
+    u.onerror = () => resolve();
+    speechSynthesis.speak(u);
+  });
+}
+
+/** Whether this device has its own voice for a language (most phones have English, few have isiZulu or isiXhosa). */
+export function hasDeviceVoice(locale: string): boolean {
+  if (typeof speechSynthesis === 'undefined' || typeof speechSynthesis.getVoices !== 'function') return false;
+  return speechSynthesis.getVoices().some((v) => v.lang.toLowerCase().startsWith(locale.toLowerCase()));
+}
