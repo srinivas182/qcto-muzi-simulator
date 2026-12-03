@@ -107,7 +107,13 @@
     "gimbal-clamp": "on",
     "checklist": "open",
     "screwdriver": "bench",
-    "status": "off"
+    "status": "off",
+    "cells": "ok",
+    "battery-new": "bench",
+    "bay": "full",
+    "map": "closed",
+    "wind": "bench",
+    "logbook": "open"
   },
   "office-desk": {
     "mail-boss": "unread",
@@ -155,6 +161,47 @@
     "wrap-note": "empty",
     "wrap-billing": "ready",
     "wrap-other": "ready"
+  },
+  "analyst-desk": {
+    "mail-request": "unread",
+    "ask-clarify": "ready",
+    "row-dup": "dup",
+    "row-blank": "blank",
+    "btn-dedupe": "ready",
+    "btn-flag": "ready",
+    "btn-delete-blank": "ready",
+    "check-total": "ready",
+    "cell-total": "empty",
+    "cell-lookup": "empty",
+    "chart-bar": "ready",
+    "chart-pie": "ready",
+    "chart-line": "ready",
+    "note-add": "ready",
+    "share-summary": "ready",
+    "share-raw": "ready"
+  },
+  "dev-desk": {
+    "story": "new",
+    "code-line": "bug",
+    "tests": "idle",
+    "term": "ready",
+    "pr-open": "ready",
+    "line-secret": "ok",
+    "line-sql": "ok",
+    "line-data": "ok",
+    "line-ok": "ok",
+    "review-send": "ready",
+    "review-approve": "ready"
+  },
+  "founder-desk": {
+    "note-1": "ok",
+    "note-2": "ok",
+    "note-3": "ok",
+    "problem": "empty",
+    "cell-breakeven": "empty",
+    "lead-dube": "new",
+    "lead-khumalo": "new",
+    "pilot-offer": "ready"
   },
   "phone-call": {},
   "shop-counter": {}

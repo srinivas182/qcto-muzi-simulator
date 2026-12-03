@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Box, CalendarClock, ClipboardList, Download, MapPin, Monitor, PlayCircle, QrCode, Radio, Sparkles, Users, Wifi } from '../../src/ui/icons';
+import { Box, CalendarClock, ClipboardList, Download, MapPin, Monitor, PlayCircle, QrCode, Radio, Sparkles, Users, Wifi, Flame, Star, Trophy } from '../../src/ui/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LearnEnrolment, LearnHomeData } from '@simuwork/core';
 import { api, ApiError } from '../../src/lib/api';
@@ -98,6 +98,14 @@ function ProgrammeCard({ e }: { e: LearnEnrolment }) {
             </View>
             <T style={{ fontWeight: '700', color: '#14532D' }}>{t('sim.joinClass')}</T>
           </Pressable>
+        ) : null}
+        {e.rewards && e.started ? (
+          // Rewards (W3.3): level, XP, streak and stars, the same numbers as on the web.
+          <View style={[styles.rewards, { borderColor: c.line }]} accessible accessibilityLabel={`${t(`rw.level.${e.rewards.level.id}`)}, ${t('rw.streak', { n: e.rewards.streak.days })}, ${t('rw.starsCount', { n: e.rewards.stars.earned, max: e.rewards.stars.max })}`}>
+            <View style={styles.rewardItem}><Trophy size={18} color="#F5B301" /><T style={{ fontWeight: '700' }}>{t(`rw.level.${e.rewards.level.id}`)}</T><T variant="caption" tone="muted">{`${e.rewards.xp} XP`}</T></View>
+            <View style={styles.rewardItem}><Flame size={18} color={e.rewards.streak.days > 0 ? '#FF7A1A' : c.muted} /><T variant="caption" style={{ fontWeight: '700' }}>{t('rw.streak', { n: e.rewards.streak.days })}</T></View>
+            <View style={styles.rewardItem}><Star size={18} color="#F5B301" fill="#F5B301" /><T variant="caption" style={{ fontWeight: '700' }}>{t('rw.starsCount', { n: e.rewards.stars.earned, max: e.rewards.stars.max })}</T></View>
+          </View>
         ) : null}
         {e.next ? (
           <Pressable accessibilityRole="button" onPress={() => router.push(`/learn/${e.id}/${e.next!.kind === 'lesson' ? 'lesson' : 'simulator'}/${e.next!.id}`)} style={[styles.continue, { backgroundColor: c.brand }]}>
@@ -210,6 +218,8 @@ function StaffHome() {
 }
 
 const styles = StyleSheet.create({
+  rewards: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 14, padding: 12, borderWidth: 1, borderRadius: 14 },
+  rewardItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   heroInner: { width: '100%', maxWidth: 600, alignSelf: 'center' },
   hero: { paddingHorizontal: space.xl, paddingTop: space.xxxl + 16, paddingBottom: space.xxxl, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, marginBottom: space.sm },
   art: { height: 140, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },

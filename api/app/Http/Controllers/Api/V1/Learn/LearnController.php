@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Learn;
 
+use App\Audit\AuditLogger;
 use App\Cohorts\Enrolments;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Controller;
@@ -12,6 +13,7 @@ use App\Learning\ClassMode;
 use App\Learning\CohortProgress;
 use App\Learning\LearnContent;
 use App\Learning\Progress;
+use App\Learning\Rewards;
 use App\Learning\Roleplay;
 use App\Learning\SimCoach;
 use App\Models\Activity;
@@ -23,9 +25,11 @@ use App\Models\LearnerRating;
 use App\Models\User;
 use App\Qcto\QctoDetails;
 use App\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -61,6 +65,11 @@ final class LearnController extends Controller
                     'days_left' => $end === null ? null : max(0, (int) today()->diffInDays($end, false)),
                     'seat_returns_on' => $e->started_at === null && $e->status === Enrolment::ENROLLED ? $e->noShowDate($c)->toDateString() : null,
                     'next' => Progress::next($e), // the "Continue" card: the first required activity not done yet
+                    'rewards' => (function () use ($e): array {
+                        $r = app(Rewards::class)->of($e);
+
+                        return ['xp' => $r['xp'], 'level' => $r['level'], 'streak' => $r['streak'], 'week' => $r['week'], 'stars' => $r['stars']];
+                    })(),
                     'class' => ($live = ClassSession::liveFor($e->cohort_id)) === null ? null : ClassMode::present($live), // "Your class is doing this now"
                 ];
             })->all(),
@@ -178,6 +187,59 @@ final class LearnController extends Controller
         if ($e->learner_id !== $this->learner($request)->id || $a->programme_version_id !== $e->programme_version_id || $a->status !== Activity::PUBLISHED || $a->kind !== $kind) {
             throw new NotFoundHttpException;
         }
+    }
+
+    /** My stars, XP, level, streak, weekly goal and badges in this programme (Sprint W3.2). */
+    public function rewards(Request $request, Enrolment $enrolment, Rewards $rewards): JsonResponse
+    {
+        if ($enrolment->learner_id !== $this->learner($request)->id) {
+            throw new NotFoundHttpException;
+        }
+
+        $data = $rewards->of($enrolment);
+        // The outcome statements in plain words, for the strengths map.
+        $words = DB::table('outcomes')->where('programme_version_id', $enrolment->programme_version_id)->get(['code', 'statement', 'plain_words'])->keyBy('code');
+        $data['strengths'] = array_map(fn ($s) => $s + ['text' => (string) ($words[$s['outcome']]->plain_words ?? $words[$s['outcome']]->statement ?? '')], $data['strengths']);
+
+        return response()->json(['data' => $data]);
+    }
+
+    /**
+     * My class's league this week (Sprint W3.5): XP since Monday, for the learners in my class who joined the
+     * league (first name and initial only), and my own place even if I have not joined (visible to me alone).
+     */
+    public function league(Request $request, Enrolment $enrolment, Rewards $rewards): JsonResponse
+    {
+        $me = $this->learner($request);
+        if ($enrolment->learner_id !== $me->id) {
+            throw new NotFoundHttpException;
+        }
+        $class = Enrolment::query()->where('cohort_id', $enrolment->cohort_id)->whereIn('status', [Enrolment::ENROLLED, Enrolment::ACTIVE])
+            ->with('learner:id,first_names,surname,league_joined_at')->get();
+        $xp = $rewards->weekly($enrolment->programme_version_id, $class->pluck('id')->all());
+        $rows = $class->filter(fn (Enrolment $e) => $e->learner->league_joined_at !== null || $e->id === $enrolment->id)
+            ->map(fn (Enrolment $e) => ['you' => $e->id === $enrolment->id, 'xp' => $xp[$e->id] ?? 0,
+                'name' => $e->learner->league_joined_at !== null ? trim(strtok($e->learner->first_names, ' ').' '.mb_substr($e->learner->surname, 0, 1).'.') : null])
+            ->sortByDesc('xp')->values();
+
+        return response()->json(['data' => [
+            'joined' => $me->league_joined_at !== null,
+            'rows' => $rows->map(fn ($r, $i) => $r + ['rank' => $i + 1])->all(),
+            'resets' => CarbonImmutable::now(Rewards::TZ)->startOfWeek()->addWeek()->toIso8601String(),
+        ]]);
+    }
+
+    /** I join or leave my class league (consent is recorded; leaving removes my name at once). */
+    public function joinLeague(Request $request, AuditLogger $audit): JsonResponse
+    {
+        $on = (bool) $request->validate(['on' => ['required', 'boolean']])['on'];
+        $me = $this->learner($request);
+        $me->update(['league_joined_at' => $on ? now() : null]);
+        /** @var User $user */
+        $user = $request->user();
+        $audit->record($on ? 'learner.league_joined' : 'learner.league_left', $me, null, [], $user);
+
+        return response()->json(['data' => ['joined' => $on]]);
     }
 
     /** My job-ready checklist: each QCTO outcome, shown / practised / not yet. */

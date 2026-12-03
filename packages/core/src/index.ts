@@ -16,3 +16,4 @@ export * from './scenes';
 export * from './assessment';
 export * from './logbook';
 export * from './readAloud';
+export * from './rewards';

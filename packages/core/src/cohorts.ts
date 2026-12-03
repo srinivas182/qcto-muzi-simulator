@@ -92,6 +92,8 @@ export interface LearnEnrolment {
   seat_returns_on: string | null;
   /** The "Continue" card: the first required activity not done yet; null when everything is done. */
   next: { id: string; kind: 'lesson' | 'scenario'; title: string; minutes: number; started: boolean } | null;
+  /** Stars, XP, level, streak and weekly goal in this programme (Sprint W3.2). */
+  rewards?: import('./rewards').RewardSummary;
   /** The class is running this simulator together right now (class mode). */
   class?: ClassSessionItem | null;
 }

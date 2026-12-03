@@ -23,6 +23,13 @@ final class DemoSimulatorsTest extends TestCase
     /** The moments that must fail a real job if done wrong, per programme. */
     private const CRITICAL = [
         'systems-support' => ['SS-S01/backup', 'SS-S01/pull', 'SS-S02/priority'],
+        'data-analytics' => ['DA-S01/blank', 'DA-S01/share'],
+        'systems-development' => ['SD-S02/secret', 'SD-S02/inject'],
+        'cybersecurity-defender' => ['CYD-S01/isolate', 'CYD-S02/contain'],
+        'business-process-outsourcing' => ['BPO-S01/verdob', 'BPO-S01/veraddr'],
+        'end-user-computing-intermediate' => ['EUC-I-S01/phish', 'EUC-I-S01/share', 'EUC-I-S02/request'],
+        'end-user-computing-advanced' => ['EUC-A-S01/share'],
+        'drone-piloting-repairs' => ['DRN-S01/puffy', 'DRN-S01/chip'],
         'robotics' => ['ROB-S01/isolate', 'ROB-S01/lock', 'ROB-S01/test', 'ROB-S01/unlock', 'ROB-S02/safe'],
         'laptop-pc-repair' => ['LPR-S01/unplug', 'LPR-S01/battery', 'LPR-S02/copy', 'LPR-S02/battery', 'LPR-S03/poweroff'],
     ];
@@ -45,7 +52,7 @@ final class DemoSimulatorsTest extends TestCase
                         $events[] = ['step' => $step['id'], ...match ($step['type']) {
                             'choose' => ['action' => 'choose', 'value' => (string) $step['answer']],
                             'place' => ['action' => 'place', 'value' => $step['target'].'>'.$step['slot']],
-                            'type' => ['action' => 'type', 'value' => $step['answers'][0]],
+                            'type' => ['action' => 'type', 'value' => $step['target'].'='.$step['answers'][0]],
                             default => ['action' => 'tap', 'value' => $step['target']],
                         }];
                     }
@@ -73,6 +80,23 @@ final class DemoSimulatorsTest extends TestCase
             foreach ($set['tasks'] as [, , $scenario]) {
                 $this->assertContains($scenario, $codes, "{$programme}: a practical task must point at one of its scenarios");
             }
+        }
+    }
+
+    public function test_every_programme_has_a_hands_on_simulator_and_a_conversation(): void
+    {
+        app(GuideImporter::class)->import(publish: true);
+        $kits = ScenarioContent::sceneKits();
+        $codes = Programme::query()->pluck('code')->all();
+        foreach ($codes as $code) {
+            if ($code === 'technical-support') {
+                continue; // its demo content lives in DemoSeeder (Sprint 4)
+            }
+            $set = Simulators::all()[$code] ?? null;
+            $this->assertNotNull($set, "{$code} has no demo simulators");
+            $used = array_map(fn ($s) => $kits[$s['content']['scene']] ?? 'bench', $set['scenarios']);
+            $this->assertNotEmpty(array_diff($used, ['talk']), "{$code}: needs a hands-on simulator");
+            $this->assertContains('talk', $used, "{$code}: needs a conversation");
         }
     }
 

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Box, CalendarClock, ClipboardList, MapPin, PlayCircle, QrCode, Radio, Sparkles, Users, Wifi } from 'lucide-react';
 import type { LearnEnrolment, LearnHomeData } from '@simuwork/core';
 import { useSignedIn } from '../../app/access';
+import { RewardStrip } from '../../components/rewards/Rewards';
 import { Button, Card, inputClass, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -71,6 +72,7 @@ function ProgrammeCard({ e }: { e: LearnEnrolment }) {
           <div className="flex justify-between text-[13px]"><span className="font-semibold text-ink">{t('lh.progress')}</span><span className="text-muted">{e.progress}%</span></div>
           <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand transition-all" style={{ width: `${e.progress}%` }} /></div>
         </div>
+        {e.rewards && e.started && <RewardStrip r={e.rewards} eid={e.id} />}
         {e.class && (
           <Link to={`/learn/enrolments/${e.id}/simulators/${e.class.activity_id}?class=${e.class.id}&mode=${e.class.mode}`} className="mt-4 flex items-center gap-3 rounded-2xl border-2 border-[#16A34A] bg-[#ECFDF3] px-4 py-3 text-[#14532D] hover:brightness-95">
             <Radio className="size-6 shrink-0 animate-pulse" />

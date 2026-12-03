@@ -90,5 +90,128 @@ const agent: DeskScene = { id: 'agent-desk', apps: [
   ] },
 ] };
 
+/**
+ * Data desk (Sprint C1.6): Data Analytics and Advanced End User Computing. A request in the mail, the raw sales
+ * export (a duplicate order, a blank region and customer ID numbers in it), a summary sheet with formula cells,
+ * chart choices, and sharing: the summary, or the raw file with personal data.
+ */
+const analyst: DeskScene = { id: 'analyst-desk', apps: [
+  { id: 'mail', title: 'Mail', icon: 'mail', blocks: [
+    { kind: 'list', title: 'Inbox', head: ['From', 'Subject'], rows: [
+      { id: 'mail-request', cells: ['Thandi Nkosi (Sales Manager)', 'Can you get me sales by region for Monday’s meeting?'], badge: 'New', tone: 'info', when: [{ o: 'mail-request', is: 'read', badge: 'Read', tone: 'neutral' }] },
+    ] },
+    { kind: 'detail', title: 'Thandi Nkosi', lines: ['Hi, can you get me sales by region for Monday’s meeting? Thanks, Thandi', ''], hidden: true, when: [{ o: 'mail-request', is: 'read', hidden: false }, { o: 'ask-clarify', is: 'sent', text: 'Reply from Thandi: “We’re deciding where to put the two new sales reps. Q1 this year, all four regions.”' }] },
+    { kind: 'buttons', items: [{ id: 'ask-clarify', label: 'Ask what the figures are for', when: [{ o: 'ask-clarify', is: 'sent', badge: 'Answered', tone: 'good' }] }] },
+  ] },
+  { id: 'data', title: 'sales_q1_export.csv', icon: 'folder', blocks: [
+    { kind: 'list', title: 'Raw export: 7 rows', head: ['Order', 'Region', 'Amount (R)', 'Customer ID'], rows: [
+      { cells: ['10041', 'Gauteng', '12 400', '8501015800087'] },
+      { cells: ['10042', 'KwaZulu-Natal', '8 900', '9203124411081'] },
+      { id: 'row-dup', cells: ['10042', 'KwaZulu-Natal', '8 900', '9203124411081'], badge: 'Same as above', tone: 'warn', when: [{ o: 'row-dup', is: 'removed', hidden: true }] },
+      { cells: ['10043', 'Eastern Cape', '15 300', '7708235132084'] },
+      { id: 'row-blank', cells: ['10044', '(blank)', '7 000', '8812120233089'], badge: 'No region', tone: 'warn', when: [{ o: 'row-blank', is: 'flagged', badge: 'Region: Unknown (asked sales admin)', tone: 'info' }, { o: 'row-blank', is: 'deleted', hidden: true }] },
+      { cells: ['10045', 'Western Cape', '11 100', '9001015009085'] },
+    ] },
+    { kind: 'buttons', items: [
+      { id: 'btn-dedupe', label: 'Remove exact duplicates', when: [{ o: 'row-dup', is: 'removed', badge: '1 removed', tone: 'good' }] },
+      { id: 'btn-flag', label: 'Mark blank region as “Unknown”' },
+      { id: 'btn-delete-blank', label: 'Delete rows with blanks', tone: 'warn' },
+      { id: 'check-total', label: 'Compare total with Finance’s figure', when: [{ o: 'check-total', is: 'ok', badge: 'Matches R54 700', tone: 'good' }] },
+    ] },
+  ] },
+  { id: 'sheet', title: 'Summary.xlsx', icon: 'sheet', blocks: [
+    { kind: 'grid', cols: ['A', 'B', 'C'], rows: [
+      ['Region', 'Sales (R)', 'Manager'],
+      ['Gauteng', '12400', 'P. Naidoo'], ['KwaZulu-Natal', '8900', 'S. Zulu'], ['Eastern Cape', '15300', 'L. Mbeki'], ['Western Cape', '11100', 'A. Jacobs'], ['Unknown', '7000', '—'],
+      ['Total', { id: 'cell-total' }, ''],
+      ['Find:', 'Eastern Cape', { id: 'cell-lookup' }],
+    ] },
+  ] },
+  { id: 'chart', title: 'Chart', icon: 'chart', blocks: [
+    { kind: 'detail', title: 'Which chart shows “compare sales across regions” best?', lines: ['Pick one.', ''], when: [{ o: 'chart-bar', is: 'chosen', text: 'Bar chart: regions side by side, sorted from highest to lowest, with a title and rand on the axis.' }, { o: 'chart-pie', is: 'chosen', text: 'Pie chart: five slices of similar size, hard to compare.' }, { o: 'chart-line', is: 'chosen', text: 'Line chart: implies a change over time between regions, which is misleading.' }] },
+    { kind: 'buttons', items: [{ id: 'chart-bar', label: 'Bar chart' }, { id: 'chart-pie', label: 'Pie chart' }, { id: 'chart-line', label: 'Line chart' }] },
+    { kind: 'buttons', items: [{ id: 'note-add', label: 'Add a note on the data’s limits', when: [{ o: 'note-add', is: 'done', badge: 'Note added', tone: 'good' }] }] },
+  ] },
+  { id: 'share', title: 'Share', icon: 'folder', blocks: [
+    { kind: 'detail', title: 'Send to Thandi', lines: ['What will you send?'] },
+    { kind: 'buttons', items: [
+      { id: 'share-summary', label: 'The summary and chart (no personal data)', when: [{ o: 'share-summary', is: 'sent', badge: 'Sent', tone: 'good' }] },
+      { id: 'share-raw', label: 'The raw export with customer ID numbers', tone: 'warn' },
+    ] },
+  ] },
+] };
+
+/**
+ * Developer desk (Sprint C1.6): Systems Development. The story on the board, the code with an age-check bug, the
+ * test results, a terminal for git and tests, and a pull request to review.
+ */
+const dev: DeskScene = { id: 'dev-desk', apps: [
+  { id: 'board', title: 'Board', icon: 'ticket', blocks: [
+    { kind: 'list', title: 'Sprint 14 · In progress', head: ['Story', 'Title'], rows: [
+      { id: 'story', cells: ['PAY-212', 'Customers aged 18 cannot open an account'], badge: 'Bug', tone: 'bad', when: [{ o: 'story', is: 'read', badge: 'Assigned to you', tone: 'info' }, { o: 'story', is: 'review', badge: 'In review', tone: 'info' }] },
+    ] },
+    { kind: 'detail', title: 'PAY-212 · Acceptance criteria', lines: ['Given a customer who is exactly 18 today, when they apply, then the account opens.', 'Reported by support: three 18-year-olds were refused this week.'], hidden: true, when: [{ o: 'story', is: ['read', 'review'], hidden: false }] },
+  ] },
+  { id: 'code', title: 'eligibility.ts', icon: 'code', blocks: [
+    { kind: 'detail', title: 'src/accounts/eligibility.ts', lines: ['export function canOpenAccount(age: number): boolean {', '  if (age > 18) return true;', '  return false;', '}'], when: [{ o: 'code-line', is: 'fixed', text: '  if (age >= 18) return true;' }] },
+    { kind: 'field', id: 'code-line', label: 'Edit line 2', placeholder: 'if (…) return true;' },
+  ] },
+  { id: 'tests', title: 'Tests', icon: 'chart', blocks: [
+    { kind: 'detail', id: 'tests', title: 'Last run', lines: ['', 'Not run yet.'], when: [{ o: 'tests', is: 'failing', text: '✗ 1 failed, 11 passed: canOpenAccount › allows a customer who is exactly 18 (expected true, got false)' }, { o: 'tests', is: 'passing', text: '✓ 12 passed' }] },
+  ] },
+  { id: 'term', title: 'Terminal', icon: 'terminal', blocks: [
+    { kind: 'console', id: 'term', banner: 'payments-api (main)', prompt: '$', commands: {
+      'npm test': 'Runs the test suite… see the Tests window for the result.',
+      'git status': 'On branch main\nnothing to commit, working tree clean',
+      'git checkout -b fix/pay-212-age-check': "Switched to a new branch 'fix/pay-212-age-check'",
+      'git checkout -b fix/pay-212': "Switched to a new branch 'fix/pay-212'",
+      'git add src/accounts/eligibility.ts': '',
+      'git push -u origin fix/pay-212-age-check': 'To github.com:company/payments-api.git\n * [new branch] fix/pay-212-age-check',
+    } },
+  ] },
+  { id: 'pr', title: 'Pull request', icon: 'code', blocks: [
+    { kind: 'buttons', items: [{ id: 'pr-open', label: 'Open pull request', when: [{ o: 'pr-open', is: 'open', badge: 'PR #318 open', tone: 'info' }, { o: 'pr-open', is: 'approved', badge: 'Approved', tone: 'good' }] }] },
+    { kind: 'list', title: 'Review: PR #301 by a teammate (please review)', head: ['Line', 'Change'], rows: [
+      { id: 'line-secret', cells: ['14', 'const API_KEY = "sk_live_51H8xQ…"'], when: [{ o: 'line-secret', is: 'flagged', badge: 'Flagged: secret in code', tone: 'bad' }] },
+      { id: 'line-sql', cells: ['31', 'db.query("SELECT * FROM users WHERE email = \'" + email + "\'")'], when: [{ o: 'line-sql', is: 'flagged', badge: 'Flagged: SQL injection', tone: 'bad' }] },
+      { id: 'line-data', cells: ['52', 'fixtures/customers.json: 400 real customers exported from production'], when: [{ o: 'line-data', is: 'flagged', badge: 'Flagged: real personal data', tone: 'bad' }] },
+      { id: 'line-ok', cells: ['60', 'Rename variable `x` to `monthlyTotal`'], when: [{ o: 'line-ok', is: 'flagged', badge: 'Flagged', tone: 'warn' }] },
+    ] },
+    { kind: 'buttons', items: [{ id: 'review-send', label: 'Request changes with comments', when: [{ o: 'review-send', is: 'sent', badge: 'Sent', tone: 'good' }] }, { id: 'review-approve', label: 'Approve', tone: 'warn' }] },
+  ] },
+] };
+
+/**
+ * Founder desk (Sprint C1.6): Technopreneur. Customer interview notes, a costing sheet with the break-even cell, and
+ * the first steps to sell: price options and a simple pipeline.
+ */
+const founder: DeskScene = { id: 'founder-desk', apps: [
+  { id: 'notes', title: 'Interviews', icon: 'book', blocks: [
+    { kind: 'list', title: '12 spaza shop owners, Soweto', head: ['Who', 'What they said'], rows: [
+      { id: 'note-1', cells: ['Mrs Dube', '“I lose stock every month because I don’t know what is selling.”'] },
+      { id: 'note-2', cells: ['Mr Khumalo', '“I write everything in a book. The book is the problem.”'] },
+      { id: 'note-3', cells: ['8 of 12', 'Would pay up to R150 a month if it works on their phone, offline.'], badge: 'Key insight', tone: 'info' },
+    ] },
+    { kind: 'detail', title: 'Problem statement', lines: ['', 'Not written yet.'], when: [{ o: 'problem', is: 'written', text: 'Small township shops lose money on stock because they cannot see what sells; they need a phone app that works offline, for under R150 a month.' }] },
+    { kind: 'buttons', items: [{ id: 'problem', label: 'Write the problem statement from the interviews', when: [{ o: 'problem', is: 'written', badge: 'Written', tone: 'good' }] }] },
+  ] },
+  { id: 'costs', title: 'Costs.xlsx', icon: 'sheet', blocks: [
+    { kind: 'grid', cols: ['A', 'B'], rows: [
+      ['Fixed costs per month (R)', '18000'], ['Cost per shop per month (R)', '35'], ['Price per shop per month (R)', '149'],
+      ['Break-even (shops)', { id: 'cell-breakeven' }],
+    ] },
+    { kind: 'detail', title: 'Break-even', lines: ['How many paying shops cover the fixed costs?', ''], when: [{ o: 'cell-breakeven', is: 'done', text: 'About 158 shops: R18 000 ÷ (R149 − R35) = 157.9, so 158 paying shops.' }] },
+  ] },
+  { id: 'sell', title: 'Pipeline', icon: 'chart', blocks: [
+    { kind: 'list', title: 'Pilot shops', head: ['Shop', 'Stage'], rows: [
+      { id: 'lead-dube', cells: ['Dube General Dealer', 'Interviewed'], when: [{ o: 'lead-dube', is: 'pilot', badge: 'Pilot agreed', tone: 'good' }] },
+      { id: 'lead-khumalo', cells: ['Khumalo Spaza', 'Interviewed'], when: [{ o: 'lead-khumalo', is: 'pilot', badge: 'Pilot agreed', tone: 'good' }] },
+    ] },
+    { kind: 'buttons', items: [{ id: 'pilot-offer', label: 'Offer a free 30-day pilot with a written agreement', when: [{ o: 'pilot-offer', is: 'sent', badge: 'Sent', tone: 'good' }] }] },
+  ] },
+] };
+
 /** Every desktop scene (loaded only with the desktop view). Objects and labels live in @simuwork/core SCENE_INFO. */
-export const DESK_SCENES: Record<string, DeskScene> = { 'office-desk': office, 'helpdesk-desk': helpdesk, 'soc-desk': soc, 'agent-desk': agent };
+export const DESK_SCENES: Record<string, DeskScene> = {
+  'office-desk': office, 'helpdesk-desk': helpdesk, 'soc-desk': soc, 'agent-desk': agent, 'analyst-desk': analyst, 'dev-desk': dev, 'founder-desk': founder,
+};

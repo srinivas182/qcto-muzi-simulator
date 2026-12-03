@@ -82,6 +82,9 @@ body {
   to { transform: none; opacity: 1; }
 }
 @keyframes sw-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Rewards (Sprint W3.3): a star popping in, and confetti falling once. */
+@keyframes sw-pop { 0% { transform: scale(0.2); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes sw-fall { from { transform: translateY(-20px) rotate(0); opacity: 1; } to { transform: translateY(100vh) rotate(540deg); opacity: 0.9; } }
 
 .sw-skeleton {
   background: linear-gradient(90deg, var(--sw-surface-2) 25%, var(--sw-line) 37%, var(--sw-surface-2) 63%);

@@ -7,6 +7,7 @@ namespace Tests\Feature\Learning;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
 use App\Learning\LearnerNudges;
+use App\Learning\Rewards;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
 use App\Models\Attempt;
@@ -20,6 +21,7 @@ use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -522,5 +524,94 @@ final class AttemptSyncTest extends AccessTestCase
             ->assertJsonPath('data.help.per_run', 1)->assertJsonPath('data.help.top_steps.0.prompt', 'Make it safe.')->assertJsonPath('data.help.top_steps.0.asks', 2)
             ->assertJsonPath('data.data.learners_offline', 1)
             ->assertJsonPath('data.rating.count', 1)->assertJsonPath('data.rating.easy', 4)->assertJsonPath('data.rating.ready', 3);
+    }
+
+    public function test_rewards_stars_capped_xp_first_time_fix_badges_and_privacy(): void
+    {
+        // Each step trains an outcome (for the strengths map).
+        $codes = DB::table('outcomes')->where('programme_version_id', $this->version->id)->orderBy('position')->limit(3)->pluck('code')->all();
+        app(TenantContext::class)->runAs(null, function () use ($codes): void {
+            $content = $this->a['S1']->content;
+            foreach ($content['steps'] as $i => $st) {
+                $content['steps'][$i]['outcome'] = $codes[$i];
+            }
+            $this->a['S1']->update(['content' => $content]);
+        }, platform: true);
+        $runs = [];
+        foreach (['practice', 'practice', 'practice', 'job'] as $i => $mode) {
+            $runs[] = $this->item('S1', ['mode' => $mode, 'started_at' => "2027-02-10T07:0{$i}:00Z", 'finished_at' => "2027-02-10T07:0{$i}:30Z"]);
+        }
+        $runs[] = $this->item('L1');
+        $runs[] = $this->item('L1', ['client_id' => (string) Str::uuid()]);
+        $this->sync($runs)->assertOk();
+
+        $r = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/rewards", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->json('data');
+        // First run: 10 + 10 (score 100) + 30 (three stars) + 15 (first-time fix); second: 20; third practice that day: 0;
+        // the real job: 20 + 10; the lesson once: 10.
+        $this->assertSame(65 + 20 + 0 + 30 + 10, $r['xp']);
+        $this->assertSame(['id' => 'trainee', 'number' => 1, 'xp' => 0, 'next' => 150], $r['level']);
+        $this->assertSame(['earned' => 3, 'max' => 3], $r['stars']);
+        $this->assertSame(['stars' => 3, 'best' => 100, 'runs' => 4], $r['simulators'][$this->a['S1']->id]);
+        $this->assertSame(['days' => 1, 'today' => true], $r['streak']);
+        $this->assertSame(['done' => 6, 'goal' => 5], $r['week']);
+        $earned = collect($r['badges'])->where('earned', true)->pluck('id')->all();
+        $this->assertSame(['first_run', 'three_stars', 'first_time_fix', 'real_job', 'job_ready'], $earned);
+
+        // Strengths: the scenario's three outcomes, each step clean in every run.
+        $this->assertCount(3, $r['strengths']);
+        $this->assertSame(['strong'], array_values(array_unique(array_column($r['strengths'], 'status'))));
+        $this->assertSame($this->a['S1']->id, $r['strengths'][0]['practise']);
+        $this->assertNotSame('', $r['strengths'][0]['text']);
+
+        $home = $this->fresh()->getJson($this->url('/learn/home', 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->json('data.enrolments.0.rewards');
+        $this->assertSame(125, $home['xp']);
+
+        [, $other] = $this->fresh()->person($this->ubuntu, 'learner');
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/rewards", 'ubuntu.simuwork.test'), $this->bearer($other))->assertNotFound();
+    }
+
+    public function test_a_streak_survives_one_rest_day_a_week_but_not_two(): void
+    {
+        $now = CarbonImmutable::parse('2027-02-12 10:00', Rewards::TZ); // a Friday
+        $this->assertSame(3, Rewards::streak(['2027-02-08', '2027-02-10', '2027-02-11'], $now)); // Tuesday was the rest day; today not done yet
+        $this->assertSame(1, Rewards::streak(['2027-02-08', '2027-02-11'], $now)); // two quiet days in one week
+        // Thursday rests; Monday is a second quiet day in the same week, so the streak stops there.
+        $this->assertSame(3, Rewards::streak(['2027-02-06', '2027-02-07', '2027-02-09', '2027-02-10', '2027-02-12'], $now));
+        // One rest in each week: Thursday this week, Saturday last week.
+        $this->assertSame(7, Rewards::streak(['2027-02-04', '2027-02-05', '2027-02-07', '2027-02-08', '2027-02-09', '2027-02-10', '2027-02-12'], $now));
+        $this->assertSame(0, Rewards::streak([], $now));
+        $this->assertSame(3, Rewards::stars(true, true, 95, false));
+        $this->assertSame(2, Rewards::stars(true, true, 95, true));
+        $this->assertSame(1, Rewards::stars(true, false, 40, false));
+        $this->assertSame('technician', Rewards::level(400)['id']);
+    }
+
+    public function test_the_class_league_shows_only_learners_who_joined_and_ranks_this_weeks_xp(): void
+    {
+        // A classmate in the same class, with a better week.
+        [$user, $token] = $this->person($this->ubuntu, 'learner');
+        $mate = app(TenantContext::class)->runAs($this->ubuntu, function () use ($user): Enrolment {
+            $learner = Learner::query()->create(['user_id' => $user->id, 'first_names' => 'Thandiwe Grace', 'surname' => 'Mokoena', 'id_type' => 'passport', 'phone' => '+2783'.random_int(1000000, 9999999), 'status' => 'active'] + IdNumbers::protect('passport', 'P'.random_int(1000000, 9999999)));
+
+            return Enrolment::query()->create(['learner_id' => $learner->id, 'cohort_id' => $this->enrolment->cohort_id, 'programme_id' => $this->version->programme_id, 'programme_version_id' => $this->version->id, 'licence_pool_id' => $this->enrolment->licence_pool_id, 'seat_taken_at' => '2027-02-01 08:00:00']);
+        });
+        $this->sync([$this->item('L1')])->assertOk();
+        $this->sync([$this->item('S1', ['enrolment_id' => $mate->id]), $this->item('L1', ['enrolment_id' => $mate->id])], $token)->assertOk();
+        $league = fn () => $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/league", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->json('data');
+
+        // Nobody joined: I see only myself, and my name is not shown even to me in the table.
+        $this->assertSame([['you' => true, 'xp' => 10, 'name' => null, 'rank' => 1]], $league()['rows']);
+        $this->fresh()->putJson($this->url('/learn/me/league', 'ubuntu.simuwork.test'), ['on' => true], $this->bearer($token))->assertOk();
+        $rows = $league()['rows'];
+        $this->assertSame('Thandiwe M.', $rows[0]['name']);
+        $this->assertSame(1, $rows[0]['rank']);
+        $this->assertFalse($rows[0]['you']);
+        $this->assertTrue($rows[1]['you']);
+        $this->assertTrue(app(TenantContext::class)->runAs($this->ubuntu, fn () => DB::table('audit_logs')->where('action', 'learner.league_joined')->exists()));
+        // Leaving takes the name off straight away.
+        $this->fresh()->putJson($this->url('/learn/me/league', 'ubuntu.simuwork.test'), ['on' => false], $this->bearer($token))->assertOk();
+        $this->assertCount(1, $league()['rows']);
+        // Not my class: not found.
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$mate->id}/league", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertNotFound();
     }
 }

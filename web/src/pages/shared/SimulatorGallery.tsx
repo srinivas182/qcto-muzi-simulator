@@ -27,6 +27,8 @@ export default function SimulatorGallery() {
 }
 
 const KIT_ICON = { bench: Box, desk: Monitor, talk: MessagesSquare } as const;
+// Photographs of the 3D benches in the Cinematic look (made with `npm run shots`, a few KB each, loaded lazily).
+const THUMBS = new Set(['phone-bench', 'pc-bench', 'laptop-bench', 'server-room', 'robot-cell', 'drone-bench']);
 // A colour per programme, so the gallery reads at a glance; drawn in CSS, nothing to download.
 const HUES = [222, 262, 190, 28, 340, 160, 12, 205, 95, 300, 45, 175, 245];
 
@@ -69,9 +71,10 @@ function Gallery() {
                   const Icon = KIT_ICON[s.kit];
                   return (
                     <Link key={s.id} to={`${base.page}/${s.id}`} className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand hover:shadow-md">
-                      <div className="relative flex h-24 items-end p-3" style={{ background: `radial-gradient(circle at 75% 20%, hsl(${hue} 80% 70% / .55), transparent 60%), linear-gradient(135deg, hsl(${hue} 55% 22%), hsl(${hue + 25} 60% 12%))` }}>
-                        <Icon aria-hidden className="absolute right-3 top-3 size-9 text-white/80 transition group-hover:scale-110" />
-                        <span className="rounded-md bg-black/35 px-2 py-0.5 font-mono text-[12px] text-white">{s.code}</span>
+                      <div className="relative flex h-32 items-end overflow-hidden p-3" style={{ background: `radial-gradient(circle at 75% 20%, hsl(${hue} 80% 70% / .55), transparent 60%), linear-gradient(135deg, hsl(${hue} 55% 22%), hsl(${hue + 25} 60% 12%))` }}>
+                        {THUMBS.has(s.scene) && <img src={`/scenes/thumbs/${s.scene}.webp`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105" />}
+                        <Icon aria-hidden className={cx('absolute right-3 top-3 size-9 text-white/80 transition group-hover:scale-110', THUMBS.has(s.scene) && 'rounded-lg bg-black/40 p-1.5')} />
+                        <span className="relative rounded-md bg-black/55 px-2 py-0.5 font-mono text-[12px] text-white">{s.code}</span>
                       </div>
                       <div className="flex flex-1 flex-col gap-1.5 p-3.5">
                         <span className="text-[15px] font-semibold text-ink">{s.title}</span>

@@ -84,6 +84,15 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
+  // W3: an expert run earns three stars and XP, and the progress page shows the level and badges.
+  await expect(learner.getByRole('img', { name: '3 of 3 stars' })).toBeVisible();
+  await expect(learner.getByText(/^\+\d+ XP$/)).toBeVisible();
+  await learner.goto(`${provider}/learn`);
+  await openProgramme(learner, 'Cellphone Repair');
+  await learner.getByRole('link', { name: 'Job-ready checklist' }).waitFor();
+  await learner.goto(learner.url().replace(/\/?$/, '/rewards'));
+  await expect(learner.getByRole('heading', { name: 'My progress' })).toBeVisible();
+  await expect(learner.getByText('First-time fix')).toBeVisible();
 
   // The assessor finds that run waiting for review and replays it step by step.
   const assessor = await (await browser.newContext()).newPage();
@@ -96,4 +105,30 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await assessor.goto(`${provider}/assess`);
   await expect(assessor.getByRole('link', { name: /Replace a cracked screen/ }).first()).toBeVisible();
   await footerIsLocked(assessor);
+});
+
+// Sprint C1.7: the Simulator gallery Muzi will browse. Every programme has simulators, and each programme's
+// simulators open and start in practice (the first step shows), as a provider admin, with nothing saved.
+test('the Simulator gallery: all 13 programmes have simulators that open and start', async ({ browser }) => {
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, provider, 'admin@ubuntu.demo');
+  await admin.goto(`${provider}/admin/simulators`);
+  await expect(admin.getByRole('heading', { name: 'Simulator gallery' })).toBeVisible();
+  await expect(admin.getByText(/across 13 programmes/)).toBeVisible();
+  const sections = admin.locator('section[aria-labelledby^="p-"]');
+  await expect(sections).toHaveCount(13);
+  for (let i = 0; i < 13; i++) {
+    const section = sections.nth(i);
+    await expect(section.getByText('No simulators published yet.')).toHaveCount(0);
+    const links = section.getByRole('link');
+    expect(await links.count()).toBeGreaterThanOrEqual(2);
+  }
+  // Open one of every kind: a 3D bench, a desktop and a conversation, and see each start.
+  for (const title of ['A failed disk in the file server', 'Three alerts at once', 'Planning a survey with a farmer']) {
+    await admin.goto(`${provider}/admin/simulators`);
+    await admin.getByRole('link', { name: new RegExp(title) }).click();
+    await admin.getByRole('button', { name: 'Practice' }).click();
+    await expect(admin.getByText(/^Step 1 of \d+$/)).toBeVisible();
+    await footerIsLocked(admin);
+  }
 });

@@ -51,3 +51,6 @@ export { default as Share2 } from 'lucide-react-native/icons/share-2';
 export { default as MessageCircleQuestion } from 'lucide-react-native/icons/message-circle-question';
 export { default as Radio } from 'lucide-react-native/icons/radio';
 export { default as ClipboardCheck } from 'lucide-react-native/icons/clipboard-check';
+export { default as Star } from 'lucide-react-native/icons/star';
+export { default as Flame } from 'lucide-react-native/icons/flame';
+export { default as Trophy } from 'lucide-react-native/icons/trophy';

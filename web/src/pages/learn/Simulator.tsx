@@ -1,10 +1,12 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Radio, RotateCcw, ShieldAlert, Wifi, WifiOff, X } from 'lucide-react';
-import { momentsOf, scoreRun, type LearnScenario, type RoleplayTurn, type SimMode, type SimScore, type SimState } from '@simuwork/core';
+import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Wifi, WifiOff, X } from 'lucide-react';
+import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, type RoleplayTurn, type SimMode, type SimScore, type SimState } from '@simuwork/core';
+import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
+import { ExpertReplay } from '../../components/sim/ExpertReplay';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { attempts, syncAttempts } from '../../lib/attempts';
@@ -21,7 +23,7 @@ export default function Simulator() {
 }
 
 type Run = { mode: SimMode; n: number };
-type Finished = { mode: SimMode; state: SimState; score: SimScore; seconds: number; synced: boolean };
+type Finished = { mode: SimMode; state: SimState; score: SimScore; seconds: number; synced: boolean; before: LearnRewards | null; best: number | null };
 
 function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const { t, locale } = useI18n();
@@ -35,6 +37,8 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const lastSync = useRef(0);
   const [finished, setFinished] = useState<Finished | null>(null);
   const attempt = useRef<Promise<string> | null>(null);
+  // Rewards before the run, to show XP gained, a new best and a level-up afterwards (W3.3).
+  const rewards = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`) });
 
   const start = (mode: SimMode) => {
     attempt.current = attempts.start({ enrolment_id: eid, activity_id: sc.id, mode, content_version: sc.content_version, device: 'web' });
@@ -52,14 +56,18 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     void (async () => {
       const id = await attempt.current!;
       await attempts.finish(id, { completed: score.completed, score: score.score, duration_seconds: seconds, result: { events: s.events, variant: s.variant, ...(classId ? { class_session: classId } : {}) } });
+      const before = qc.getQueryData<{ data: LearnRewards }>(['learn-rewards', eid])?.data ?? null;
+      const prev = before && !Array.isArray(before.simulators) ? before.simulators[sc.id]?.best ?? null : null;
       const progress = await syncAttempts();
-      setFinished({ mode: s.mode, state: s, score, seconds, synced: eid in progress });
+      setFinished({ mode: s.mode, state: s, score, seconds, synced: eid in progress, before, best: prev });
+      void qc.invalidateQueries({ queryKey: ['learn-rewards', eid] });
       setRun(null);
       void qc.invalidateQueries({ queryKey: ['learn-home'] });
       void qc.invalidateQueries({ queryKey: ['learn-activities', eid] });
       void qc.invalidateQueries({ queryKey: ['learn-scenario', sc.id] });
     })();
   }, [eid, qc, sc.content, sc.id, classId]);
+  void rewards;
 
   const coach = useCallback((step: string, kind: 'why' | 'help', variant: string | null) =>
     api<{ data: { answer: string } }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/coach`, { method: 'POST', body: { step, kind, variant, locale } }).then((r) => r.data.answer), [eid, sc.id, locale]);
@@ -127,14 +135,24 @@ function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario
   const verdict = score.passed ? (f.mode === 'job' ? 'sim.passedJob' : 'sim.passedPractice') : f.mode === 'job' && score.critical ? 'sim.criticalFail' : 'sim.notPassed';
   const firstAt: Record<string, number> = {};
   for (const e of f.state.events) firstAt[e.step] ??= e.t;
+  const stars = starsFor(score.completed, score.passed, score.score, score.critical);
+  const newBest = score.completed && (f.best === null || score.score > f.best);
+  const after = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`), enabled: f.synced }).data?.data;
+  const levelledUp = f.before && after && after.level.number > f.before.level.number;
+  const [watch, setWatch] = useState(!score.passed);
   return (
     <div className="sw-in mx-auto max-w-2xl space-y-4">
       {back}
       <Card className="p-6 text-center">
+        {(stars === 3 || (newBest && f.best !== null) || levelledUp) && <Confetti />}
         <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">{t('sim.debrief')}</p>
+        <div className="mt-2 flex justify-center"><Stars n={stars} size="lg" pop /></div>
+        {newBest && f.best !== null && <p className="mt-2 text-[15px] font-bold text-[#8A5A00]">{t('rw.newBest', { old: f.best })}</p>}
         <p className={cx('mt-1 text-[40px] font-bold tabular-nums', score.passed ? 'text-[#0B7A5C]' : 'text-ink')}>{t('sim.score', { score: score.score })}</p>
         <p className="mt-1 flex items-center justify-center gap-1.5 text-[15px] font-semibold text-ink">{score.passed ? <Check className="size-5 text-[#0B7A5C]" /> : score.critical ? <ShieldAlert className="size-5 text-[#C92A2F]" /> : <CircleAlert className="size-5 text-[#B45309]" />}{t(verdict)}</p>
         <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-muted">{f.synced ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}{t(f.synced ? 'lp.synced' : 'lp.savedOffline')}</p>
+        {f.before && after && after.xp > f.before.xp && <div className="mt-3 flex justify-center"><XpGain from={f.before.xp} to={after.xp} /></div>}
+        {levelledUp && after && <div className="mx-auto mt-3 max-w-xs"><LevelUp level={after.level} /></div>}
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Button icon={<RotateCcw className="size-4" />} variant={score.passed && f.mode === 'practice' ? 'secondary' : 'primary'} onClick={() => onAgain(f.mode)}>{t('sim.again')}</Button>
           {score.passed && f.mode === 'practice' && <Button icon={<Briefcase className="size-4" />} onClick={() => onAgain('job')}>{t('sim.asJob')}</Button>}
@@ -142,6 +160,15 @@ function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario
       </Card>
 
       <Moments state={f.state} />
+      {/* W3.4: the expert does the same job, in the same scene and fault, beside your moves. */}
+      <Card className="p-5">
+        {watch ? <ExpertReplay content={sc.content} run={f.state} /> : (
+          <button type="button" onClick={() => setWatch(true)} className="flex w-full items-center gap-3 text-left">
+            <span className="grid size-10 place-items-center rounded-full bg-brand text-white"><PlayIcon className="size-5" /></span>
+            <span><span className="block text-[15px] font-bold text-ink">{t('rp.watch')}</span><span className="block text-[13px] text-muted">{t('rp.watchLead')}</span></span>
+          </button>
+        )}
+      </Card>
       <RateCard eid={eid} aid={sc.id} />
       <Card className="p-0">
         <h2 className="border-b border-line px-5 py-3 text-[15px] font-bold text-ink">{t('sim.replay')}</h2>
