@@ -16,7 +16,7 @@ const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) 
  */
 export default function DecideScreen() {
   const { run: raw } = useLocalSearchParams<{ run: string }>();
-  const run = JSON.parse(raw ?? '{}') as QueueRun;
+  const run = raw ? (JSON.parse(raw) as QueueRun) : null;
   const { t } = useI18n();
   const { c } = useTheme();
   const qc = useQueryClient();
@@ -25,9 +25,10 @@ export default function DecideScreen() {
   const [declared, setDeclared] = useState(false);
   const [client] = useState(uuid);
   const decide = useMutation({
-    mutationFn: () => api(`/assess/enrolments/${run.enrolment_id}/tasks/${run.task.id}/decisions`, { method: 'POST', body: { result, feedback: feedback.trim() || null, attempt_id: run.id, declaration: true, client_id: client } }),
+    mutationFn: () => api(`/assess/enrolments/${run!.enrolment_id}/tasks/${run!.task.id}/decisions`, { method: 'POST', body: { result, feedback: feedback.trim() || null, attempt_id: run!.id, declaration: true, client_id: client } }),
     onSuccess: () => { haptics.success(); void qc.invalidateQueries({ queryKey: ['staff-today'] }); router.back(); },
   });
+  if (!run) return <Screen title={t('sa.assessTitle')}><T tone="muted">{t('sa.assessNone')}</T></Screen>;
   return (
     <Screen title={run.learner} subtitle={`${run.task.code} · ${run.task.title}`}>
       <Card style={{ gap: space.xs }}>
