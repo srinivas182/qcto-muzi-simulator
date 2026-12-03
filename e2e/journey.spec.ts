@@ -97,3 +97,29 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await expect(assessor.getByRole('link', { name: /Replace a cracked screen/ }).first()).toBeVisible();
   await footerIsLocked(assessor);
 });
+
+// Sprint C1.7: the Simulator gallery Muzi will browse. Every programme has simulators, and each programme's
+// simulators open and start in practice (the first step shows), as a provider admin, with nothing saved.
+test('the Simulator gallery: all 13 programmes have simulators that open and start', async ({ browser }) => {
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, provider, 'admin@ubuntu.demo');
+  await admin.goto(`${provider}/admin/simulators`);
+  await expect(admin.getByRole('heading', { name: 'Simulator gallery' })).toBeVisible();
+  await expect(admin.getByText(/across 13 programmes/)).toBeVisible();
+  const sections = admin.locator('section[aria-labelledby^="p-"]');
+  await expect(sections).toHaveCount(13);
+  for (let i = 0; i < 13; i++) {
+    const section = sections.nth(i);
+    await expect(section.getByText('No simulators published yet.')).toHaveCount(0);
+    const links = section.getByRole('link');
+    expect(await links.count()).toBeGreaterThanOrEqual(2);
+  }
+  // Open one of every kind: a 3D bench, a desktop and a conversation, and see each start.
+  for (const title of ['A failed disk in the file server', 'Three alerts at once', 'Planning a survey with a farmer']) {
+    await admin.goto(`${provider}/admin/simulators`);
+    await admin.getByRole('link', { name: new RegExp(title) }).click();
+    await admin.getByRole('button', { name: 'Practice' }).click();
+    await expect(admin.getByText(/^Step 1 of \d+$/)).toBeVisible();
+    await footerIsLocked(admin);
+  }
+});

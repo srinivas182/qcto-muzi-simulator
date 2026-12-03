@@ -72,8 +72,9 @@ Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 2
 |---|---|---|
 | 7 | Go live for the demo: Docker, deploy.sh, backups, monitoring, journey test, demo reset | **Done** (report: `docs/sprints/sprint-07-report.md`) |
 | W1 | Detailed 3D: lighting and shadows, detailed models, animations, effects, camera fly-in; Cellphone Repair flagship in full detail | **Done** (report: `docs/sprints/sprint-w1-report.md`; real-phone numbers pending) |
-| W2 | Sound and voice: lessons read aloud in four languages, customer voices in calls, sound effects | Pending (needs voice accounts) |
-| W3 | Learner delight: job-ready meter, strengths and weak-areas chart, scenario levels, replay against the expert, badges, streaks, shareable certificate | Pending |
+| W2 | Sound and voice: lessons read aloud in four languages, customer voices in calls, sound effects | **Done** (report: `docs/sprints/sprint-w2-report.md`; listening check needs the voice keys) |
+| C1 | A "wow" simulator for every programme: 33 simulators across all 13, Simulator gallery, five looks with previews | **Done** (report: `docs/sprints/sprint-c1-report.md`; SME sign-off pending) |
+| W3 | Learner delight: PC bench rebuilt, XP, streaks and levels, star ratings and best scores, replay against the expert, strengths map, badges, shareable certificate | Next |
 | 8 | Attendance (selfie and GPS) and staff tools in the mobile app | Pending |
 | 9 | Consolidated performance reports for providers and HQ | Pending |
 | W4 | Avatar intros, animated explainers, flashcards and recaps | Pending (needs avatar provider) |
@@ -81,5 +82,5 @@ Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 2
 | 11 | Desk apps for batch 2: code editor with tests (Systems Development), flight planner (Drones) | Pending |
 | W5 | Talk and AR: speak replies in calls (speech-to-text), place the bench on a real table (Android) | Pending |
 | W6 | Polish with 5–10 real learners: onboarding tour, micro-animations, fixes | Pending (needs learners) |
-| 12 | Launch: iPhone, first-language review, real budget-phone tests, load and security tests, AI monthly cap | Pending |
+| 12 | Launch (iPhone last): iPhone, first-language review, real budget-phone tests, load and security tests, AI monthly cap | Pending |
 | — | Content for all 13 programmes: AI drafting, SME review, publishing | Runs alongside, driven by SME time |
