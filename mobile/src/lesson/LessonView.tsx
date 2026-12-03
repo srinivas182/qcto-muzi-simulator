@@ -1,20 +1,59 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import type { ContentAssetItem, LessonBlock } from '@simuwork/core';
+import { lessonReading, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
+import { clipsFor, phoneLanguages, readParts } from '../lib/reader';
 import { useI18n } from '../lib/i18n';
-import { Box, Check, PlayCircle, Sparkles, X } from '../ui/icons';
+import { Box, Check, Headphones, PlayCircle, Sparkles, Square, Volume2, X } from '../ui/icons';
 import { haptics, radius, space, T, useTheme } from '../ui';
 
 /**
  * A lesson's blocks on the phone. Data saver (on by default) keeps narration as text, shows a picture only
  * when tapped, and replaces video with its text, so a lesson costs a few kilobytes.
  */
-export function LessonView({ blocks, assets, scenarios, dataSaver, onAnswer, onTry }: {
+export function LessonView({ blocks, assets, scenarios, dataSaver, onAnswer, onTry, audio, locale = 'en' }: {
   blocks: LessonBlock[]; assets: Record<string, ContentAssetItem>; scenarios: Record<string, string>; dataSaver: boolean;
   onAnswer: (blockId: string, correct: boolean) => void; onTry: (code: string) => void;
+  /** Natural voice clips per block (W2.4); saved on the phone with an offline pack. */
+  audio?: Record<string, string[]>; locale?: string;
 }) {
-  return <View style={{ gap: space.lg }}>{blocks.map((b) => <Block key={b.id} b={b} assets={assets} scenarios={scenarios} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} />)}</View>;
+  const { t } = useI18n();
+  const { c } = useTheme();
+  const [phoneVoice, setPhoneVoice] = useState(true);
+  const [current, setCurrent] = useState<string | null>(null);
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => { void phoneLanguages().then((l) => setPhoneVoice(l.some((x) => x.startsWith(locale)))); }, [locale]);
+  useEffect(() => () => stop.current?.(), []);
+  const parts = useMemo(() => lessonReading(blocks, audio).map((p) => ({ ...p, clips: clipsFor(p.clips, dataSaver, phoneVoice) })), [blocks, audio, dataSaver, phoneVoice]);
+  const readable = new Set(parts.map((p) => p.blockId));
+  const readFrom = (blockId: string) => {
+    stop.current?.();
+    const list = parts.slice(Math.max(0, parts.findIndex((p) => p.blockId === blockId)));
+    stop.current = readParts(list, locale, (i) => setCurrent(i < 0 ? null : list[i]!.blockId));
+  };
+  return (
+    <View style={{ gap: space.lg }}>
+      {parts.length > 0 && (
+        <View style={[styles.readBar, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <Headphones size={20} color={c.brand} />
+          <T variant="caption" style={{ flex: 1 }}>{t(current ? 'lv.reading' : 'lv.readHint')}</T>
+          <Pressable accessibilityRole="button" accessibilityLabel={t(current ? 'lv.stopReading' : 'lv.readToMe')} onPress={() => { haptics.tap(); if (current) stop.current?.(); else readFrom(parts[0]!.blockId); }}
+            style={[styles.readBtn, { backgroundColor: current ? c.text : c.brand }]}>
+            {current ? <Square size={14} color="#FFFFFF" /> : <Volume2 size={16} color="#FFFFFF" />}
+            <T tone="inverse" style={{ fontWeight: '700', fontSize: 14 }}>{t(current ? 'lv.stopReading' : 'lv.readToMe')}</T>
+          </Pressable>
+        </View>
+      )}
+      {blocks.map((b) => (
+        <View key={b.id} style={current === b.id ? [styles.reading, { borderColor: c.brand, backgroundColor: c.brandSoft }] : undefined}>
+          {readable.has(b.id) && current !== b.id
+            ? <Pressable accessibilityRole="button" accessibilityLabel={t('lv.readFromHere')} hitSlop={10} onPress={() => readFrom(b.id)} style={[styles.readHere, { backgroundColor: c.surface, borderColor: c.line }]}><Volume2 size={15} color={c.muted} /></Pressable>
+            : null}
+          <Block b={b} assets={assets} scenarios={scenarios} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} />
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /** Light Markdown: **bold** only, and line breaks. */
@@ -113,6 +152,10 @@ function CheckBlock({ b, onAnswer }: { b: Extract<LessonBlock, { type: 'check' }
 }
 
 const styles = StyleSheet.create({
+  readBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, borderWidth: 1 },
+  readBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+  readHere: { position: 'absolute', right: -4, top: -4, zIndex: 2, width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  reading: { borderWidth: 2, borderRadius: radius.lg, padding: space.sm, margin: -space.sm - 2 },
   point: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', padding: space.md, borderRadius: radius.md, borderWidth: 1 },
   narration: { padding: space.lg, borderRadius: radius.lg, gap: space.md },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: space.md, minHeight: 44, borderRadius: radius.md, borderWidth: 1.5 },

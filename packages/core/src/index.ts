@@ -15,3 +15,4 @@ export * from './scenario';
 export * from './scenes';
 export * from './assessment';
 export * from './logbook';
+export * from './readAloud';

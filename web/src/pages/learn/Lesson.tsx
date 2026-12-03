@@ -86,7 +86,7 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
         <span>{t('lp.minutes', { n: l.minutes })}{appLocale !== 'en' && l.locale === 'en' ? ` · ${t('lp.inEnglish')}` : ''}</span>
         <label className="flex items-center gap-2 font-medium text-ink">{t('lp.dataSaver')}<Switch checked={saver} onChange={(v) => { setSaver(v); dataSaver.set(v); }} label={t('lp.dataSaver')} /></label>
       </div>
-      <div className="mt-5"><LessonView blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={saver} onAnswer={answer}
+      <div className="mt-5"><LessonView blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={saver} onAnswer={answer} audio={l.audio} locale={l.locale} readAloud
         onTry={(code) => { const sc = l.scenarios[code]; if (sc) void navigate(`/learn/enrolments/${eid}/simulators/${sc.id}`); }} /></div>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md">

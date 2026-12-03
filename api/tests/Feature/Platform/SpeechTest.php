@@ -12,6 +12,7 @@ use App\Models\ProgrammeVersion;
 use App\Programmes\GuideImporter;
 use App\Speech\AzureSpeech;
 use App\Speech\Speech;
+use App\Speech\SpeechTexts;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Demo\CellphoneRepairScenarios;
 use Illuminate\Support\Facades\DB;
@@ -139,5 +140,31 @@ final class SpeechTest extends AccessTestCase
         $this->assertArrayNotHasKey('close', $audio); // nothing made for it yet: the device voice reads it
         // A woman's clip of the same line is not the customer's voice, so it is not served.
         $this->assertNull(LearnContent::audio(['voice' => 'female'] + $content, 'en')['greet']['line'] ?? null);
+    }
+
+    public function test_lessons_are_read_in_pieces_without_markdown_and_served_only_when_every_piece_exists(): void
+    {
+        config(['speech.azure.key' => self::AZURE_KEY]);
+        Http::fake(['*.tts.speech.microsoft.com/*' => Http::response('ID3-mp3', 200, ['Content-Type' => 'audio/mpeg'])]);
+        $this->assertSame('Switch it off first. See the guide.', SpeechTexts::plain("## Switch it **off** first.\n- See the [guide](https://x.test)."));
+        $this->assertSame(['Which tool? Spudger. Hammer.'], SpeechTexts::blockPieces(['type' => 'check', 'prompt' => 'Which tool?', 'options' => ['Spudger', 'Hammer']]));
+        $this->assertSame([], SpeechTexts::blockPieces(['type' => 'narration', 'script' => 'Recorded.', 'audio_asset_id' => 'abc']));
+        $long = str_repeat('This sentence is about forty characters. ', 40); // about 1,640 characters
+        $pieces = SpeechTexts::pieces($long);
+        $this->assertGreaterThan(2, count($pieces));
+        $this->assertTrue(collect($pieces)->every(fn (string $p) => mb_strlen($p) <= SpeechTexts::PIECE && str_ends_with($p, '.')));
+        $this->assertSame(trim(preg_replace('/\s+/', ' ', $long)), implode(' ', $pieces));
+
+        $blocks = [['id' => 'a', 'type' => 'text', 'body' => 'Short **one**.'], ['id' => 'b', 'type' => 'text', 'body' => $long], ['id' => 'c', 'type' => 'image', 'asset_id' => 'x', 'alt' => 'A bench']];
+        $speech = app(Speech::class);
+        $speech->clip('Short one.', 'en');
+        $speech->clip($pieces[0], 'en');
+        $this->assertSame(['a'], array_keys(LearnContent::lessonAudio($blocks, 'en'))); // b is half made: device voice
+        foreach ($pieces as $p) {
+            $speech->clip($p, 'en');
+        }
+        $audio = LearnContent::lessonAudio($blocks, 'en');
+        $this->assertSame(['a', 'b'], array_keys($audio));
+        $this->assertCount(count($pieces), $audio['b']);
     }
 }

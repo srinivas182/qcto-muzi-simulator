@@ -67,7 +67,9 @@ final class GuideImportTest extends TestCase
     public function test_legacy_and_current_qcto_qualifications_are_both_recorded(): void
     {
         app(GuideImporter::class)->import(publish: true);
-        $refs = QualificationRef::query()->whereIn('saqa_id', ['78964', '101408'])->get()->keyBy('saqa_id');
+        // Other programmes list the same SAQA ids (as "related"), so look at Technical Support's own entries.
+        $ts = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', 'technical-support'))->value('id');
+        $refs = QualificationRef::query()->where('programme_version_id', $ts)->whereIn('saqa_id', ['78964', '101408'])->get()->keyBy('saqa_id');
 
         $this->assertSame('legacy', $refs['78964']->kind);
         $this->assertSame(4, $refs['78964']->nqf_level);
