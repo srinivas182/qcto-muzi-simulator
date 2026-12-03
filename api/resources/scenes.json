@@ -52,6 +52,25 @@
     "board": "ok",
     "meter-reading": "off"
   },
+  "server-room": {
+    "change": "pending",
+    "console": "closed",
+    "raid": "degraded",
+    "locate": "off",
+    "strap": "off",
+    "rack-door": "closed",
+    "disk-2": "in",
+    "disk-failed": "in",
+    "bay-3": "full",
+    "disk-new": "bench",
+    "asset": "open",
+    "ups": "online",
+    "tester": "bench",
+    "port-14": "empty",
+    "patch-cable": "bench",
+    "switch-port": "down",
+    "label": "bench"
+  },
   "robot-cell": {
     "estop": "released",
     "isolator": "on",

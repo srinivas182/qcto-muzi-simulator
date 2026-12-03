@@ -2,6 +2,7 @@
   "pc-bench": "bench",
   "laptop-bench": "bench",
   "phone-bench": "bench",
+  "server-room": "bench",
   "robot-cell": "bench",
   "drone-bench": "bench",
   "office-desk": "desk",
