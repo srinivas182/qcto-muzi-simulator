@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Box, CalendarClock, ClipboardList, Download, MapPin, Monitor, PlayCircle, QrCode, Radio, Sparkles, Users, Wifi, Flame, Star, Trophy } from '../../src/ui/icons';
+import { Box, CalendarClock, ClipboardList, Download, MapPin, PlayCircle, QrCode, Radio, Sparkles, Users, Flame, Star, Trophy } from '../../src/ui/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LearnEnrolment, LearnHomeData } from '@simuwork/core';
 import { api, ApiError } from '../../src/lib/api';
@@ -11,6 +11,7 @@ import { useAcademy } from '../../src/lib/academy';
 import { useAuth } from '../../src/lib/auth';
 import { useI18n } from '../../src/lib/i18n';
 import { isLearner } from '../../src/lib/roles';
+import { StaffHome } from '../../src/staff/StaffHome';
 import { greetingKey } from '../../src/lib/time';
 import { Button, Card, Field, haptics, radius, Screen, space, T, useTheme } from '../../src/ui';
 
@@ -197,22 +198,6 @@ function JoinByCode() {
           <Button style={{ marginTop: space.md }} variant="secondary" title={t('join.button')} disabled={code.trim().length < 6} loading={join.isPending} onPress={() => join.mutate()} />
         </>
       )}
-    </Card>
-  );
-}
-
-function StaffHome() {
-  const { t } = useI18n();
-  const { c } = useTheme();
-  const { academy } = useAcademy();
-  const domain = (Constants.expoConfig?.extra?.webPortalDomain as string | undefined) ?? 'simuwork.co.za';
-  const host = `${academy?.slug ?? ''}.${domain}`;
-  return (
-    <Card>
-      <View style={[styles.staffIcon, { backgroundColor: c.brandSoft }]}><Monitor size={26} color={c.brand} /></View>
-      <T variant="headline">{t('m.staff.title')}</T>
-      <T tone="muted" style={{ marginTop: 6, marginBottom: space.lg }}>{t('m.staff.body', { host })}</T>
-      <Button variant="secondary" title={t('m.staff.open')} icon={<Wifi size={18} color={c.text} />} onPress={() => void Linking.openURL(`https://${host}`)} />
     </Card>
   );
 }

@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\V1\Programmes\SimulatorGalleryController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
+use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
@@ -136,6 +137,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
         Route::middleware(['auth:sanctum', 'active', 'consented', 'provider.open'])->group(function () use ($accessRoutes): void {
             $accessRoutes(false);
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
+            Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
             Route::patch('/branding', [BrandingController::class, 'update'])->middleware('permission:branding.manage')->name('branding.update');
             Route::middleware('permission:licences.manage')->group(function (): void {
                 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');

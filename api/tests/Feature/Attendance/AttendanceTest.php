@@ -212,4 +212,19 @@ final class AttendanceTest extends AccessTestCase
         [, $lebone] = $this->person($this->lebone, 'tp_admin');
         $this->fresh()->getJson($this->url("/attendance-sessions/{$id}", 'lebone.simuwork.test'), $this->bearer($lebone))->assertNotFound();
     }
+
+    public function test_the_staff_app_home_shows_only_what_each_role_uses(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/close"), [], $this->bearer($this->facilitator))->assertOk();
+
+        $f = $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->facilitator))->assertOk();
+        $this->assertSame([$id], array_column($f->json('data.registers'), 'id'));
+        $f->assertJsonMissingPath('data.registers.0.rows')->assertJsonMissingPath('data.numbers')->assertJsonPath('data.classes.0.name', 'TS March');
+
+        $m = $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->admin))->assertOk();
+        $m->assertJsonPath('data.numbers.learners', 1)->assertJsonPath('data.numbers.attendance_week', 0)->assertJsonPath('data.numbers.at_risk', 1);
+
+        $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->sipho[0]))->assertOk()->assertExactJson(['data' => []]);
+    }
 }

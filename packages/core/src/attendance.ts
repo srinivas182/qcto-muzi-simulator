@@ -48,3 +48,12 @@ export function attendanceStreak(sessions: MyAttendance['sessions']): number {
 
 /** Below this attendance (%), a learner is at risk (most SETA funding agreements require 80%). */
 export const ATTENDANCE_AT_RISK = 80;
+
+/** The staff app's home (GET /staff/today, Sprint 8.4): only the parts this person's role can use. */
+export interface StaffTodayData {
+  registers?: Omit<AttendanceRegister, 'rows'>[];
+  classes?: { id: string; name: string }[];
+  mentor_days?: number;
+  assess?: { runs: number; observe: number; mark: number; next: import('./assessment').QueueRun[] };
+  numbers?: { learners: number; attendance_week: number | null; at_risk: number; runs_week: number };
+}
