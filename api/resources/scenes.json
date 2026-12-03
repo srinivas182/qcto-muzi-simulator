@@ -24,7 +24,16 @@
     "m2-slot": "full",
     "screwdriver": "bench",
     "multimeter": "bench",
-    "screen": "off"
+    "screen": "off",
+    "temp": "hot",
+    "fan": "dusty",
+    "fan-new": "bench",
+    "heatsink": "on",
+    "paste": "old",
+    "air-can": "bench",
+    "iso": "bench",
+    "paste-tube": "bench",
+    "backup": "bench"
   },
   "phone-bench": {
     "phone-power": "on",
