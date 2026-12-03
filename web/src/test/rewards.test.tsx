@@ -57,7 +57,7 @@ describe('Rewards', () => {
     run = simReducer(simReducer(run, { type: 'dismiss' }), { type: 'tap', object: 'wall-switch', t: 2 });
     run = simReducer(simReducer(run, { type: 'dismiss' }), { type: 'choose', index: 1, t: 3 });
     render(<I18nProvider><ExpertReplay content={content} run={run} /></I18nProvider>);
-    const [first, second] = screen.getAllByRole('listitem');
+    const [first, second] = screen.getAllByRole('listitem') as [HTMLElement, HTMLElement];
     expect(first).toHaveTextContent('PC power button'); // your first move (wrong)
     expect(first).toHaveTextContent('Wall socket switch'); // the expert's
     expect(second).toHaveTextContent('RAM');
