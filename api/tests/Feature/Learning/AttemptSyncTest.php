@@ -676,4 +676,41 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame(['2027-02-10', 1, 1, 1, 1], [(string) $row[0]->day, (int) $row[0]->active_learners, (int) $row[0]->runs, (int) $row[0]->passes, (int) $row[0]->lessons]);
         $this->assertSame(0, app(TenantContext::class)->runAs($this->lebone, fn () => DB::table('daily_stats')->where('runs', '>', 0)->count()));
     }
+
+    public function test_provider_reports_show_trends_classes_seats_and_programmes_and_hq_sees_counts_only(): void
+    {
+        $this->sync([$this->item('S1', ['mode' => 'job']), $this->item('L1')])->assertOk();
+        Carbon::setTestNow('2027-02-11 06:00:00');
+        $this->artisan('reports:daily')->assertSuccessful();
+        [, $admin] = $this->person($this->ubuntu, 'tp_admin');
+        [, $facilitator] = $this->person($this->ubuntu, 'facilitator');
+
+        $r = $this->fresh()->getJson($this->url('/reports/provider', 'ubuntu.simuwork.test'), $this->bearer($admin))->assertOk();
+        $this->assertCount(8, $r->json('data.trends'));
+        $this->assertSame(['active' => 1, 'runs' => 1, 'passes' => 1, 'lessons' => 1], array_intersect_key($r->json('data.trends.7'), array_flip(['active', 'runs', 'passes', 'lessons'])));
+        $this->assertSame(['name' => 'TS', 'learners' => 1], array_intersect_key($r->json('data.classes.0'), array_flip(['name', 'learners'])));
+        $this->assertSame(['seats' => 5, 'used' => 1], array_intersect_key($r->json('data.seats.0'), array_flip(['seats', 'used'])));
+        $this->assertSame(['code' => 'technical-support', 'job_runs' => 1, 'job_pass_rate' => 100], array_intersect_key($r->json('data.programmes.0'), array_flip(['code', 'job_runs', 'job_pass_rate'])));
+        // CSV: export permission only (facilitators can view, not export), audited.
+        $csv = (string) $this->fresh()->get($this->url('/reports/provider.csv?table=classes', 'ubuntu.simuwork.test'), $this->bearer($admin))->assertOk()->getContent();
+        $this->assertStringStartsWith('id,name,programme,learners,progress,attendance,below_80,quiet', $csv);
+        $this->assertAudited('reports.exported');
+        $this->fresh()->getJson($this->url('/reports/provider', 'ubuntu.simuwork.test'), $this->bearer($facilitator))->assertOk();
+        $this->fresh()->get($this->url('/reports/provider.csv?table=classes', 'ubuntu.simuwork.test'), $this->bearer($facilitator) + ['Accept' => 'application/json'])->assertForbidden();
+        $this->fresh()->getJson($this->url('/reports/provider', 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertForbidden();
+        // Another provider sees only its own (empty) numbers.
+        [, $lebone] = $this->person($this->lebone, 'tp_admin');
+        $this->assertSame(0, $this->fresh()->getJson($this->url('/reports/provider', 'lebone.simuwork.test'), $this->bearer($lebone))->assertOk()->json('data.trends.7.runs'));
+
+        // HQ: counts per provider and content analytics, never a learner's name.
+        [, $hq] = $this->person(null, 'support_finance', ['email' => 'thabo@hq.test']);
+        $h = $this->fresh()->getJson($this->url('/platform/reports', self::HQ), $this->bearer($hq))->assertOk();
+        $ubuntu = collect($h->json('data.providers'))->firstWhere('id', $this->ubuntu->id);
+        $this->assertSame(['seats' => 5, 'used' => 1, 'active_week' => 1, 'quiet' => false], array_intersect_key($ubuntu, array_flip(['seats', 'used', 'active_week', 'quiet'])));
+        $this->assertSame(['runs' => 1, 'providers' => 1, 'pass_rate' => 100], array_intersect_key(collect($h->json('data.programmes'))->firstWhere('code', 'technical-support'), array_flip(['runs', 'pass_rate', 'providers'])));
+        $this->assertStringNotContainsString('Sipho', (string) $h->getContent());
+        $sims = $this->fresh()->getJson($this->url('/platform/reports/programmes/technical-support', self::HQ), $this->bearer($hq))->assertOk();
+        $this->assertSame(['code' => 'TS-S1', 'runs' => 1, 'pass_rate' => 100], array_intersect_key($sims->json('data.simulators.0'), array_flip(['code', 'runs', 'pass_rate'])));
+        $this->fresh()->get($this->url('/platform/reports.csv?table=providers', self::HQ), $this->bearer($hq))->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8');
+    }
 }

@@ -33,3 +33,20 @@ export interface ClassReport {
   at_risk: { enrolment_id: string; name: string; risks: Risk[] }[];
   attendance: { average: number | null };
 }
+
+/** Sprint 9.3: the provider's reports page. */
+export interface ProviderReport {
+  trends: { week: string; active: number; runs: number; passes: number; lessons: number; attendance: number | null; decisions: number; competent: number }[];
+  classes: { id: string; name: string; programme: string; learners: number; progress: number; attendance: number | null; below_80: number; quiet: number }[];
+  seats: { id: string; package: string; seats: number; used: number; ends_on: string | null; billing: string }[];
+  programmes: { code: string; title: string; job_runs: number; job_pass_rate: number | null; decisions: number; competent_rate: number | null }[];
+}
+/** Sprint 9.3: HQ's reports (counts only). */
+export interface HqReport {
+  providers: { id: string; name: string; status: string; seats: number; used: number; active_week: number; last_activity: string | null; quiet: boolean }[];
+  programmes: { code: string; title: string; simulators: number; runs: number; providers: number; pass_rate: number | null }[];
+}
+export interface HqSimulators {
+  programme: { code: string; title: string };
+  simulators: { id: string; code: string; title: string; runs: number; providers: number; pass_rate: number | null; average: number | null; hardest: HardStep | null }[];
+}

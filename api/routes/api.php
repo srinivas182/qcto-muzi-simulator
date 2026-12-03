@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
+use App\Http\Controllers\Api\V1\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
@@ -139,6 +140,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(false);
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
+            Route::get('/reports/provider', [ReportsController::class, 'provider'])->middleware('permission:reports.view')->name('reports.provider');
+            Route::get('/reports/provider.csv', [ReportsController::class, 'providerCsv'])->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.provider.csv');
             Route::middleware('permission:reports.view|review_pack.view')->group(function (): void {
                 Route::get('/enrolments/{enrolment}/report', [PerformanceController::class, 'learner'])->whereUuid('enrolment')->name('reports.learner');
                 Route::get('/cohorts/{cohort}/report', [PerformanceController::class, 'cohort'])->whereUuid('cohort')->name('reports.cohort');
@@ -320,6 +323,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
         Route::middleware(['auth:sanctum', 'platform.staff', 'active'])->group(function () use ($accessRoutes): void {
             $accessRoutes(true);
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_all')->name('audit.index');
+            // HQ reports (Sprint 9.3): counts across providers and content analytics, never learner names.
+            Route::middleware('permission:providers.view')->group(function (): void {
+                Route::get('/reports', [ReportsController::class, 'hq'])->name('reports.index');
+                Route::get('/reports.csv', [ReportsController::class, 'hqCsv'])->middleware('throttle:20,1')->name('reports.csv');
+                Route::get('/reports/programmes/{programme}', [ReportsController::class, 'hqSimulators'])->name('reports.programme');
+            });
             // HQ settings: the AI provider key, stored encrypted (Sprint 6.5a).
             Route::middleware('permission:settings.manage')->group(function (): void {
                 Route::get('/settings/ai', [AiSettingsController::class, 'show'])->name('settings.ai.show');

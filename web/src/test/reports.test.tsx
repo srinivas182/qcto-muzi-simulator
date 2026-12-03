@@ -60,3 +60,32 @@ describe('Performance reports', () => {
     expect(screen.getByTitle('TS-1.2: Practise this')).toBeInTheDocument();
   });
 });
+
+describe('Provider and HQ reports', () => {
+  const weeks = Array.from({ length: 8 }, (_, i) => ({ week: `2027-01-${String(4 + 7 * i).padStart(2, '0')}`, active: i, runs: 10 * i, passes: 5 * i, lessons: i, attendance: i ? 80 + i : null, decisions: i, competent: i }));
+  it('shows eight weeks of trends, classes with what needs attention, seats and CSV links', async () => {
+    mockApi({ '/reports/provider': { data: { trends: weeks, classes: [{ id: 'c1', name: 'TS March', programme: 'Technical Support', learners: 12, progress: 40, attendance: 78, below_80: 3, quiet: 2 }],
+      seats: [{ id: 'p1', package: 'TS 12 months', seats: 20, used: 12, ends_on: '2027-12-31', billing: 'term' }], programmes: [{ code: 'technical-support', title: 'Technical Support', job_runs: 30, job_pass_rate: 70, decisions: 10, competent_rate: 80 }] } } },
+    session({ permissions: ['reports.view', 'reports.export'], navigation: nav('admin', 'admin.reports') }));
+    renderAt('/admin/reports');
+    expect(await screen.findByText('TS March')).toBeInTheDocument();
+    expect(screen.getByText('3 below 80%')).toBeInTheDocument();
+    expect(screen.getByText('12 of 20 used')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Simulator runs: / })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'CSV' })[0]).toHaveAttribute('href', expect.stringContaining('/reports/provider.csv?table=trends'));
+  });
+
+  it('gives HQ provider counts and a programme’s hardest steps', async () => {
+    mockApi({ '/platform/reports': { data: { providers: [{ id: 't1', name: 'Ubuntu Skills', status: 'active', seats: 50, used: 32, active_week: 20, last_activity: '2027-03-01T08:00:00Z', quiet: true }],
+      programmes: [{ code: 'technical-support', title: 'Technical Support', simulators: 4, runs: 300, providers: 3, pass_rate: 62 }] } },
+    '/platform/reports/programmes/technical-support': { data: { programme: { code: 'technical-support', title: 'Technical Support' }, simulators: [{ id: 's1', code: 'TS-S02', title: 'A caller can’t print', runs: 120, providers: 3, pass_rate: 55, average: 68,
+      hardest: { activity_id: 's1', code: 'TS-S02', title: 'x', step: 'verify', prompt: 'Check who she is first', outcome: null, reached: 120, wrong: 70, rate: 58, common_wrong: 'Reset her password' } }] } } },
+    session({ area: 'platform', permissions: ['providers.view'], navigation: nav('hq', 'hq.reports') }));
+    renderAt('/hq/reports');
+    expect(await screen.findByText('Ubuntu Skills')).toBeInTheDocument();
+    expect(screen.getByText('Going quiet')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Technical Support/ }));
+    expect(await screen.findByText('Check who she is first')).toBeInTheDocument();
+    expect(screen.getByText('Most chosen wrong answer: Reset her password')).toBeInTheDocument();
+  });
+});
