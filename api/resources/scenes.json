@@ -107,7 +107,13 @@
     "gimbal-clamp": "on",
     "checklist": "open",
     "screwdriver": "bench",
-    "status": "off"
+    "status": "off",
+    "cells": "ok",
+    "battery-new": "bench",
+    "bay": "full",
+    "map": "closed",
+    "wind": "bench",
+    "logbook": "open"
   },
   "office-desk": {
     "mail-boss": "unread",

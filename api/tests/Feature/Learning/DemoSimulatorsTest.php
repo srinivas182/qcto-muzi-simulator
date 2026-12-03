@@ -23,6 +23,7 @@ final class DemoSimulatorsTest extends TestCase
     /** The moments that must fail a real job if done wrong, per programme. */
     private const CRITICAL = [
         'systems-support' => ['SS-S01/backup', 'SS-S01/pull', 'SS-S02/priority'],
+        'drone-piloting-repairs' => ['DRN-S01/puffy', 'DRN-S01/chip'],
         'robotics' => ['ROB-S01/isolate', 'ROB-S01/lock', 'ROB-S01/test', 'ROB-S01/unlock', 'ROB-S02/safe'],
         'laptop-pc-repair' => ['LPR-S01/unplug', 'LPR-S01/battery', 'LPR-S02/copy', 'LPR-S02/battery', 'LPR-S03/poweroff'],
     ];

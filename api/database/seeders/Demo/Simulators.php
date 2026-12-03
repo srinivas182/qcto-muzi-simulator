@@ -20,6 +20,7 @@ final class Simulators
             'systems-support' => ['scenarios' => SystemsSupportScenarios::ALL, 'tasks' => SystemsSupportScenarios::TASKS],
             'laptop-pc-repair' => ['scenarios' => LaptopRepairScenarios::ALL, 'tasks' => LaptopRepairScenarios::TASKS],
             'robotics' => ['scenarios' => RoboticsScenarios::ALL, 'tasks' => RoboticsScenarios::TASKS],
+            'drone-piloting-repairs' => ['scenarios' => DroneScenarios::ALL, 'tasks' => DroneScenarios::TASKS],
         ];
     }
 }

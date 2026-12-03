@@ -123,6 +123,12 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     checklist: o('open', 'Pre-flight checklist', 'Uhlu lokuhlola ngaphambi kokundiza', 'Uluhlu lokujonga phambi kokubhabha', 'Voorvlug-kontrolelys'),
     screwdriver: o('bench', 'Hex driver', 'Isikulufo se-hex', 'Isikrufu se-hex', 'Seskantsleutel'),
     status: o('off', 'Drone status light', 'Isibani sesimo se-drone', 'Isibane semeko se-drone', 'Hommeltuig-statuslig', true),
+    cells: o('ok', 'Battery cells', 'Amaseli ebhethri', 'Iiseli zebhetri', 'Batteryselle', true),
+    'battery-new': o('bench', 'Spare flight battery', 'Ibhethri lokundiza elisele', 'Ibhetri yokubhabha eyongezelelweyo', 'Spaar-vlugbattery'),
+    bay: o('full', 'Battery bay', 'Indawo yebhethri', 'Indawo yebhetri', 'Batteryvak'),
+    map: o('closed', 'Airspace map on the tablet', 'Imephu yomkhathi kuthebhulethi', 'Imaphu yesibhakabhaka kwithebhulethi', 'Lugruimkaart op die tablet'),
+    wind: o('bench', 'Wind meter', 'Isikali somoya', 'Isixhobo somoya', 'Windmeter'),
+    logbook: o('open', 'Flight log', 'Ilogi yokundiza', 'Ilogi yokubhabha', 'Vluglogboek'),
   } },
   // Desktop kit (Sprint 6.2): simulated workplace software. Objects are the buttons, rows and fields a learner uses.
   'office-desk': { id: 'office-desk', title: 'Office desktop (mail, spreadsheet, files)', kit: 'desk', programmes: ['end-user-computing-intermediate', 'end-user-computing-advanced'], objects: {
