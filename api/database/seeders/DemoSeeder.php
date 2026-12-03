@@ -16,6 +16,8 @@ use App\Learning\LessonContent;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
+use App\Models\AttendanceMark;
+use App\Models\AttendanceSession;
 use App\Models\BillingSetting;
 use App\Models\Centre;
 use App\Models\Cohort;
@@ -108,6 +110,7 @@ final class DemoSeeder extends Seeder
         $this->demoSimulators($context);
         $this->demoLearners($context);
         $this->demoCohort($context);
+        $this->demoAttendance($context);
 
         $this->command?->info(config('app.demo_password') === self::PUBLIC_PASSWORD
             ? 'Demo ready. Password for every account: '.self::PUBLIC_PASSWORD
@@ -405,6 +408,51 @@ final class DemoSeeder extends Seeder
                 'ends_on' => today()->addMonths(12)->toDateString(),
             ], $admin);
             app(Enrolments::class)->enrol($tenant, $cpr, [end($ids), $ids[1], $ids[2]], $admin);
+        });
+    }
+
+    /**
+     * Sprint 8: Lerato facilitates both classes, the Durban campus has its location, and the Technical Support class
+     * has two weeks of registers (one learner below 80%), so attendance, streaks and the at-risk flag show at once.
+     */
+    private function demoAttendance(TenantContext $context): void
+    {
+        $tenant = Tenant::query()->where('slug', 'ubuntu')->firstOrFail();
+        $context->runAs($tenant, function () use ($tenant): void {
+            if (AttendanceSession::query()->exists()) {
+                return;
+            }
+            $lerato = User::query()->where('email', 'facilitator@ubuntu.demo')->firstOrFail();
+            Centre::query()->where('name', 'Durban campus')->update(['latitude' => -29.8587, 'longitude' => 31.0218, 'geofence_radius_m' => 150]);
+            $cohorts = Cohort::query()->get();
+            foreach ($cohorts as $c) {
+                $c->facilitators()->syncWithoutDetaching([$lerato->id => ['tenant_id' => $tenant->id]]);
+            }
+            $ts = $cohorts->first(fn (Cohort $c) => str_starts_with($c->name, 'Technical Support'));
+            if ($ts === null) {
+                return;
+            }
+            $roll = Enrolment::query()->where('cohort_id', $ts->id)->orderBy('id')->pluck('id')->all();
+            $day = now('Africa/Johannesburg')->startOfDay();
+            $held = 0;
+            for ($back = 13; $back >= 1; $back--) {
+                $d = $day->copy()->subDays($back);
+                if ($d->isWeekend()) {
+                    continue;
+                }
+                $start = $d->copy()->setTime(9, 0)->utc();
+                $s = AttendanceSession::query()->create(['cohort_id' => $ts->id, 'centre_id' => $ts->centre_id, 'place' => 'centre', 'title' => ['Customer service basics', 'Hardware fault finding', 'Networks', 'Printers and peripherals', 'Logging tickets'][$held % 5],
+                    'starts_at' => $start, 'ends_at' => $start->copy()->addHours(3), 'grace_minutes' => 15, 'secret' => bin2hex(random_bytes(32)), 'opened_by' => $lerato->id, 'closed_at' => $start->copy()->addHours(3)]);
+                foreach ($roll as $i => $eid) {
+                    // The second learner misses every third class (below 80%); the third is late now and then.
+                    $absent = $i === 1 && $held % 3 === 0;
+                    $late = $i === 2 && $held % 4 === 1;
+                    AttendanceMark::query()->create(['session_id' => $s->id, 'enrolment_id' => $eid, 'status' => $absent ? 'absent' : ($late ? 'late' : 'present'), 'flags' => [],
+                        'source' => $absent ? 'manual' : 'learner', 'reason' => $absent ? 'Did not check in' : null, 'marked_by' => $absent ? $lerato->id : null,
+                        'checked_in_at' => $absent ? null : $start->copy()->addMinutes($late ? 22 : 3 + $i), 'latitude' => $absent ? null : -29.8587, 'longitude' => $absent ? null : 31.0218, 'accuracy_m' => $absent ? null : 18, 'distance_m' => $absent ? null : 6]);
+                }
+                $held++;
+            }
         });
     }
 

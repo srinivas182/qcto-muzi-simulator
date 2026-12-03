@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarCheck, Camera, CircleCheck, Clock, Lock, MapPinOff, Maximize2, MapPin, UserX, WifiOff } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, Camera, CircleCheck, Clock, FileDown, Lock, MapPinOff, Maximize2, MapPin, UserX, WifiOff } from 'lucide-react';
 import { attendanceLink, type AttendanceRegister, type AttendanceRow, type AttendanceStatus, type AttendanceToday } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { QrCode } from '../../components/cohorts/QrCode';
@@ -77,9 +77,30 @@ function Today() {
               <Button size="lg" className="w-full" icon={<CalendarCheck className="size-5" />} loading={open.isPending} onClick={() => open.mutate()}>{t('at.start')}</Button>
             </Card>
           )}
+          {d.cohorts.length > 0 && <Export cohorts={d.cohorts} />}
         </>
       )}
     </div>
+  );
+}
+
+/** Download a class's registers over a period as CSV (for SETA claims and the provider's records). */
+function Export({ cohorts }: { cohorts: { id: string; name: string }[] }) {
+  const { t } = useI18n();
+  const today = new Date().toLocaleDateString('en-CA');
+  const [cohort, setCohort] = useState(cohorts[0]!.id);
+  const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
+  const [to, setTo] = useState(today);
+  return (
+    <Card className="space-y-3 p-5">
+      <h2 className="text-[16px] font-semibold text-ink">{t('at.export')}</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="text-[13px] font-semibold text-ink">{t('at.class')}<select className={cx(inputClass, 'mt-1')} value={cohort} onChange={(e) => setCohort(e.target.value)}>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="text-[13px] font-semibold text-ink">{t('at.from')}<input type="date" className={cx(inputClass, 'mt-1')} value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="text-[13px] font-semibold text-ink">{t('at.to')}<input type="date" className={cx(inputClass, 'mt-1')} value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+      </div>
+      <a href={`${API_BASE}/cohorts/${cohort}/attendance.csv?from=${from}&to=${to}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-surface-2"><FileDown className="size-4" />{t('at.csv')}</a>
+    </Card>
   );
 }
 
@@ -118,6 +139,7 @@ function LiveRegister({ id }: { id: string }) {
           <h1 className="text-[24px] font-bold tracking-tight text-ink">{r.cohort.name}{r.title ? ` · ${r.title}` : ''}</h1>
           <p className="text-[14px] text-muted">{`${time(r.starts_at)}–${time(r.ends_at)}`} · {t(r.place === 'online' ? 'at.placeOnline' : 'at.placeCentre')} · {t('at.grace', { n: r.grace_minutes })}</p>
         </div>
+        <a href={`${API_BASE}/attendance-sessions/${r.id}/register.pdf`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-surface-2"><FileDown className="size-4" />{t('at.pdf')}</a>
         {!r.closed && <Button variant="secondary" icon={<Lock className="size-4" />} loading={close.isPending} onClick={() => (window.confirm(t('at.closeConfirm', { n: r.counts.waiting })) ? close.mutate() : undefined)}>{t('at.close')}</Button>}
       </div>
 

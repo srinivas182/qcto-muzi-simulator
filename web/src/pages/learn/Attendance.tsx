@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Camera, CircleCheck, Flame, MapPin, WifiOff } from 'lucide-react';
-import { ATTENDANCE_AT_RISK, attendanceStreak, type AttendanceCheckIn, type AttendanceFlag, type AttendanceStatus, type MyAttendance } from '@simuwork/core';
+import { newId, ATTENDANCE_AT_RISK, attendanceStreak, type AttendanceCheckIn, type AttendanceFlag, type AttendanceStatus, type MyAttendance } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { Confetti } from '../../components/rewards/Rewards';
 import { api, ApiError } from '../../lib/api';
@@ -41,7 +41,8 @@ export async function sendWaitingCheckIns(): Promise<number> {
 /** Where the phone is, if it will say within 8 seconds (never required: indoors GPS often fails). */
 const where = () => new Promise<GeolocationPosition | null>((ok) => {
   if (!('geolocation' in navigator)) { ok(null); return; }
-  navigator.geolocation.getCurrentPosition(ok, () => ok(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 });
+  const giveUp = window.setTimeout(() => ok(null), 8000); // an unanswered permission prompt never calls back
+  navigator.geolocation.getCurrentPosition((p) => { window.clearTimeout(giveUp); ok(p); }, () => { window.clearTimeout(giveUp); ok(null); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 });
 });
 
 /**
@@ -54,7 +55,10 @@ export default function Attendance() {
   const { t, locale } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
-  const mine = useQuery({ queryKey: ['my-attendance', eid], enabled: !!eid, queryFn: () => api<{ data: MyAttendance }>(`/learn/enrolments/${eid}/attendance`) });
+  const [done, setDone] = useState<Result | 'queued' | null>(null);
+  // Opened from the class screen's QR code, the class is known only after checking in.
+  const target = eid ?? (done && done !== 'queued' ? done.enrolment_id : undefined);
+  const mine = useQuery({ queryKey: ['my-attendance', target], enabled: !!target, queryFn: () => api<{ data: MyAttendance }>(`/learn/enrolments/${target}/attendance`) });
   const [code, setCode] = useState(params.get('c') ?? '');
   const session = params.get('s');
   const [selfie, setSelfie] = useState<Blob | null>(null);
@@ -62,7 +66,6 @@ export default function Attendance() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<Result | 'queued' | null>(null);
   const [queued, setQueued] = useState(waiting().length);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -77,7 +80,7 @@ export default function Attendance() {
     setBusy(true); setError(null);
     const pos = await where();
     const body: AttendanceCheckIn = {
-      client_id: crypto.randomUUID(), ...(eid ? { enrolment_id: eid } : {}), session_id: session, code: code.replace(/\D/g, ''),
+      client_id: newId(), ...(eid ? { enrolment_id: eid } : {}), session_id: session, code: code.replace(/\D/g, ''),
       latitude: pos?.coords.latitude ?? null, longitude: pos?.coords.longitude ?? null, accuracy_m: pos ? Math.round(pos.coords.accuracy) : null,
       consent: selfie ? consent : undefined,
     };
@@ -110,7 +113,7 @@ export default function Attendance() {
           <p className="mt-3 text-[20px] font-bold text-ink">{t(done === 'queued' ? 'ck.queued' : done.status === 'late' ? 'ck.inLate' : 'ck.in')}</p>
           {done !== 'queued' && streak > 0 && <p className="mt-2 inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#C2410C]"><Flame className="size-5" />{t('ck.streak', { n: streak })}</p>}
           {done !== 'queued' && done.flags.includes('outside') && <p className="mt-2 text-[13px] text-muted">{t('ck.outside')}</p>}
-          <Link to={eid ? `/learn/enrolments/${eid}` : '/learn'} className="mt-5 block"><Button className="w-full" size="lg">{t('ck.toClass')}</Button></Link>
+          <Link to={target ? `/learn/enrolments/${target}` : '/learn'} className="mt-5 block"><Button className="w-full" size="lg">{t('ck.toClass')}</Button></Link>
         </Card>
       ) : (
         <Card className="space-y-4 p-5">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AssessResult, DecisionOut, PracticalTask } from '@simuwork/core';
+import { newId, type AssessResult, type DecisionOut, type PracticalTask } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, useToast } from '../ui';
 import { api, ApiError } from '../../lib/api';
 import { enqueue, isOffline } from '../../lib/decisionOutbox';
@@ -39,7 +39,7 @@ export function DecisionForm({ task, enrolmentId, learner, attemptId, onDone }: 
   const url = `/assess/enrolments/${enrolmentId}/tasks/${task.id}/decisions`;
   const body = () => ({
     result: d.result, feedback: d.feedback || null, attempt_id: attemptId ?? null, declaration: true,
-    client_id: d.client_id ?? crypto.randomUUID(), declared_at: new Date().toISOString(),
+    client_id: d.client_id ?? newId(), declared_at: new Date().toISOString(),
     links: d.links.map((ref) => (ref.startsWith('lesson:') ? { type: 'lesson', ref: ref.slice(7) } : { type: 'step', ref: ref.slice(5) })),
     observation: observe ? d.rows.map((r) => ({ met: r.met === true, note: r.note || null })) : null,
   });

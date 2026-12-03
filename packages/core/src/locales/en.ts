@@ -2030,6 +2030,13 @@ const en = {
   'sa.feedback': "Feedback for the learner",
   'sa.declare': "I declare this decision is my own, based on the learner's evidence, and free of any conflict of interest.",
   'sa.signOff': "Sign off",
+  'at.pdf': "Print register (PDF)",
+  'at.export': "Export attendance",
+  'at.from': "From",
+  'at.to': "To",
+  'at.csv': "Download CSV",
+  'pg.attendance': "Attendance {n}%",
+  'pg.attendanceRisk': "Attendance below 80%",
 } as const;
 
 export type MessageKey = keyof typeof en;

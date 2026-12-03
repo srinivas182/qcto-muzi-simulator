@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, BellRing, BookOpen, Box, Check, Clock, ListChecks } from 'lucide-react';
+import { ArrowLeft, BellRing, BookOpen, Box, Check, Clock, ListChecks, CalendarX } from 'lucide-react';
 import type { ChecklistArea, CohortBoard } from '@simuwork/core';
 import { Checklist } from '../../components/progress/Checklist';
 import { Badge, Card, cx, Drawer, Skeleton, useToast } from '../../components/ui';
@@ -35,9 +35,9 @@ export default function CohortProgress() {
       <h1 className="text-[26px] font-bold tracking-tight text-ink">{t('pg.title')}</h1>
       {!b ? <Skeleton className="mt-4 h-80 rounded-2xl" /> : (
         <>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {([['pg.learners', b.summary.learners], ['pg.average', `${b.summary.average}%`], ['pg.atRisk', b.summary.at_risk], ['pg.jobReady', b.summary.job_ready]] as const).map(([k, v]) => (
-              <Card key={k} className={cx('p-4', k === 'pg.atRisk' && b.summary.at_risk > 0 && 'border-[#F5C26B] bg-[#FFF7E6]')}><p className="text-[12px] font-semibold text-muted">{t(k)}</p><p className="mt-1 text-[24px] font-bold tabular-nums text-ink">{v}</p></Card>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {([['pg.learners', b.summary.learners], ['pg.average', `${b.summary.average}%`], ['pg.atRisk', b.summary.at_risk], ['pg.jobReady', b.summary.job_ready], ['pg.attendanceRisk', b.summary.attendance_risk ?? 0]] as const).map(([k, v]) => (
+              <Card key={k} className={cx('p-4', ((k === 'pg.atRisk' && b.summary.at_risk > 0) || (k === 'pg.attendanceRisk' && (b.summary.attendance_risk ?? 0) > 0)) && 'border-[#F5C26B] bg-[#FFF7E6]')}><p className="text-[12px] font-semibold text-muted">{t(k)}</p><p className="mt-1 text-[24px] font-bold tabular-nums text-ink">{v}</p></Card>
             ))}
           </div>
           <Card className="mt-4 overflow-x-auto p-0">
@@ -62,6 +62,7 @@ export default function CohortProgress() {
                       <p className="flex items-center gap-1 text-[12px] text-muted">
                         {l.at_risk && <Badge tone="warning"><Clock className="size-3" />{t('pg.quiet')}</Badge>}
                         {l.at_risk && can(session, 'classes.manage') && <button type="button" onClick={() => nudge.mutate(l.id)} className="inline-flex items-center gap-1 rounded-md px-1.5 font-semibold text-brand hover:bg-surface-2"><BellRing className="size-3" />{t('pg.nudge')}</button>}
+                        {l.attendance_risk && <Badge tone="danger"><CalendarX className="size-3" />{t('pg.attendance', { n: l.attendance ?? 0 })}</Badge>}
                         {l.last_activity_at ? t('pg.lastActive', { n: daysSince(l.last_activity_at, now) }) : t('pg.neverActive')}
                       </p>
                     </td>

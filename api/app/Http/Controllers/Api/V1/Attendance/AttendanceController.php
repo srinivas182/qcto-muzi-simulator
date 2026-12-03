@@ -5,17 +5,21 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Attendance\Attendance;
+use App\Attendance\AttendanceExport;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\Tenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -74,6 +78,29 @@ final class AttendanceController extends Controller
         $this->attendance->close($session, $this->actor($request));
 
         return response()->json(['data' => Attendance::register($session->refresh()->load('cohort'))]);
+    }
+
+    /** A class's registers over a period as CSV (Sprint 8.5). */
+    public function csv(Request $request, Cohort $cohort, AttendanceExport $export): Response
+    {
+        $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after_or_equal:from']]);
+        $from = CarbonImmutable::parse($data['from'], 'Africa/Johannesburg');
+        $to = CarbonImmutable::parse($data['to'], 'Africa/Johannesburg');
+        if ($from->diffInDays($to) > 366) {
+            throw ValidationException::withMessages(['to' => 'Export at most a year at a time.']);
+        }
+        $name = 'attendance-'.Str::slug($cohort->name).'-'.$from->toDateString().'-'.$to->toDateString().'.csv';
+
+        return response($export->csv($cohort, $from, $to, $this->actor($request)), 200, ['Content-Type' => 'text/csv; charset=utf-8', 'Content-Disposition' => 'attachment; filename="'.$name.'"', 'Cache-Control' => 'private, no-store']);
+    }
+
+    /** One register as a PDF to print and sign (Sprint 8.5). */
+    public function pdf(Request $request, AttendanceSession $session, AttendanceExport $export): Response
+    {
+        /** @var Tenant $tenant */
+        $tenant = Tenant::query()->findOrFail($session->tenant_id);
+
+        return response($export->pdf($tenant, $session, $this->actor($request)), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="register-'.$session->starts_at->setTimezone('Africa/Johannesburg')->format('Y-m-d-Hi').'.pdf"', 'Cache-Control' => 'private, no-store']);
     }
 
     /** Staff only: a check-in selfie, never cached, never public. */

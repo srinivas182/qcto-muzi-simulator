@@ -8,6 +8,7 @@ use App\Models\Activity;
 use App\Models\Attempt;
 use App\Models\Cohort;
 use App\Models\Enrolment;
+use App\Staff\AttendanceRisk;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -50,14 +51,16 @@ final class CohortProgress
             ->whereIn('status', [Enrolment::ENROLLED, Enrolment::ACTIVE, Enrolment::COMPLETED])->get();
         $cells = $this->cells($enrolments->pluck('id')->all());
         $outcomes = $this->outcomeCount($cohort->programme_version_id);
+        $attendance = AttendanceRisk::rates($enrolments->pluck('id')->all());
 
-        $rows = $enrolments->map(function (Enrolment $e) use ($activities, $cells, $outcomes): array {
+        $rows = $enrolments->map(function (Enrolment $e) use ($activities, $cells, $outcomes, $attendance): array {
             $mine = $cells->get($e->id, collect());
             $shown = count(array_filter($this->checklistFor($e, $mine), fn ($s) => $s === 'shown'));
 
             return [
                 'id' => $e->id, 'name' => $e->learner->fullName(), 'status' => $e->status, 'progress' => $e->progress,
                 'last_activity_at' => $e->last_activity_at?->toIso8601String(), 'at_risk' => self::atRisk($e),
+                'attendance' => $attendance[$e->id] ?? null, 'attendance_risk' => ($attendance[$e->id] ?? 100) < AttendanceRisk::THRESHOLD,
                 'job_ready' => ['shown' => $shown, 'of' => $outcomes],
                 'cells' => $activities->mapWithKeys(function (Activity $a) use ($mine): array {
                     $c = $mine->get($a->id);
@@ -73,6 +76,7 @@ final class CohortProgress
             'summary' => [
                 'learners' => $rows->count(), 'average' => (int) round((float) $rows->avg('progress')),
                 'at_risk' => $rows->where('at_risk', true)->count(),
+                'attendance_risk' => $rows->where('attendance_risk', true)->count(),
                 'job_ready' => $rows->filter(fn ($r) => $r['job_ready']['of'] > 0 && $r['job_ready']['shown'] === $r['job_ready']['of'])->count(),
             ],
         ];

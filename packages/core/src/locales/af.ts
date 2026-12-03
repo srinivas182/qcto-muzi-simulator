@@ -2032,6 +2032,13 @@ const af: Messages = {
   'sa.feedback': "Terugvoer vir die leerder",
   'sa.declare': "Ek verklaar dat hierdie besluit my eie is, gebaseer op die leerder se bewyse, en vry van enige botsende belange.",
   'sa.signOff': "Teken af",
+  'at.pdf': "Druk register (PDF)",
+  'at.export': "Voer bywoning uit",
+  'at.from': "Van",
+  'at.to': "Tot",
+  'at.csv': "Laai CSV af",
+  'pg.attendance': "Bywoning {n}%",
+  'pg.attendanceRisk': "Bywoning onder 80%",
 };
 
 export default af;

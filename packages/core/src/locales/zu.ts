@@ -2032,6 +2032,13 @@ const zu: Messages = {
   'sa.feedback': "Impendulo kumfundi",
   'sa.declare': "Ngiyamemezela ukuthi lesi sinqumo ngesami, sisekelwe ebufakazini bomfundi, futhi asinakho ukungqubuzana kwezithakazelo.",
   'sa.signOff': "Sayina",
+  'at.pdf': "Phrinta irejista (PDF)",
+  'at.export': "Khipha ukuba khona",
+  'at.from': "Kusukela",
+  'at.to': "Kuze kube",
+  'at.csv': "Landa i-CSV",
+  'pg.attendance': "Ukuba khona {n}%",
+  'pg.attendanceRisk': "Ukuba khona ngaphansi kuka-80%",
 };
 
 export default zu;

@@ -227,4 +227,35 @@ final class AttendanceTest extends AccessTestCase
 
         $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->sipho[0]))->assertOk()->assertExactJson(['data' => []]);
     }
+
+    public function test_the_register_exports_as_csv_and_pdf_and_shows_on_class_progress(): void
+    {
+        $id = (string) $this->open(['title' => '=HYPERLINK("x")'])->json('data.id');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $thandi = $this->enrolled('Thandi');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/close"), [], $this->bearer($this->facilitator))->assertOk();
+
+        $csv = $this->fresh()->get($this->url("/cohorts/{$this->cohort->id}/attendance.csv?from=2027-03-01&to=2027-03-31"), $this->bearer($this->facilitator))->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=utf-8')->getContent();
+        $lines = array_values(array_filter(explode("\n", (string) $csv)));
+        $this->assertCount(3, $lines);
+        $this->assertStringContainsString('2027-03-10,09:00,12:00,"\'=HYPERLINK(""x"")",centre,"Sipho Ndlovu",present,08:55', $lines[1]);
+        $this->assertStringContainsString('"Thandi Ndlovu",absent', $lines[2]);
+        $this->assertAudited('attendance.exported');
+        $this->fresh()->get($this->url("/cohorts/{$this->cohort->id}/attendance.csv?from=2026-01-01&to=2027-03-31"), $this->bearer($this->facilitator) + ['Accept' => 'application/json'])->assertUnprocessable();
+
+        $pdf = $this->fresh()->get($this->url("/attendance-sessions/{$id}/register.pdf"), $this->bearer($this->facilitator))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
+        $this->assertAudited('attendance.register_printed');
+        $this->fresh()->get($this->url("/attendance-sessions/{$id}/register.pdf"), $this->bearer($this->sipho[0]) + ['Accept' => 'application/json'])->assertForbidden();
+
+        $board = $this->fresh()->getJson($this->url("/cohorts/{$this->cohort->id}/progress"), $this->bearer($this->admin))->assertOk();
+        $rows = collect($board->json('data.learners'))->keyBy('name');
+        $this->assertSame(100, $rows['Sipho Ndlovu']['attendance']);
+        $this->assertSame(0, $rows['Thandi Ndlovu']['attendance']);
+        $this->assertTrue($rows['Thandi Ndlovu']['attendance_risk']);
+        $board->assertJsonPath('data.summary.attendance_risk', 1);
+        $this->fresh()->getJson($this->url("/learners/{$thandi[1]->learner_id}"), $this->bearer($this->admin))->assertOk()
+            ->assertJsonPath('data.attendance.0.rate', 0)->assertJsonPath('data.attendance.0.at_risk', true)->assertJsonPath('data.attendance.0.cohort', 'TS March');
+    }
 }

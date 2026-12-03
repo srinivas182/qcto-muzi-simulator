@@ -2032,6 +2032,13 @@ const xh: Messages = {
   'sa.feedback': "Ingxelo kumfundi",
   'sa.declare': "Ndiyavakalisa ukuba esi sigqibo sesam, sisekelwe kubungqina bomfundi, kwaye asinamdla ungqubanayo.",
   'sa.signOff': "Tyikitya",
+  'at.pdf': "Printa irejista (PDF)",
+  'at.export': "Thumela ubukho",
+  'at.from': "Ukusuka",
+  'at.to': "Ukuya",
+  'at.csv': "Khuphela i-CSV",
+  'pg.attendance': "Ubukho {n}%",
+  'pg.attendanceRisk': "Ubukho ngaphantsi kwe-80%",
 };
 
 export default xh;

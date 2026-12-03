@@ -211,6 +211,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/attendance-sessions/{session}', [AttendanceController::class, 'show'])->whereUuid('session')->name('attendance.show');
                 Route::post('/attendance-sessions/{session}/marks', [AttendanceController::class, 'mark'])->whereUuid('session')->middleware('throttle:120,1')->name('attendance.mark');
                 Route::post('/attendance-sessions/{session}/close', [AttendanceController::class, 'close'])->whereUuid('session')->name('attendance.close');
+                Route::get('/cohorts/{cohort}/attendance.csv', [AttendanceController::class, 'csv'])->whereUuid('cohort')->middleware('throttle:20,1')->name('attendance.csv');
+                Route::get('/attendance-sessions/{session}/register.pdf', [AttendanceController::class, 'pdf'])->whereUuid('session')->middleware('throttle:20,1')->name('attendance.pdf');
                 Route::get('/attendance-marks/{mark}/selfie', [AttendanceController::class, 'selfie'])->whereUuid('mark')->name('attendance.selfie');
             });
             Route::middleware('permission:live_classroom.run')->group(function (): void {
