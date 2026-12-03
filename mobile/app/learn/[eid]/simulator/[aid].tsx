@@ -4,14 +4,14 @@ import { Pressable, StyleSheet, View, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import NetInfo from '@react-native-community/netinfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { scoreRun, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO } from '@simuwork/core';
+import { scoreRun, starsFor, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO } from '@simuwork/core';
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
 import { readParts, stopReading } from '../../../../src/lib/reader';
 import { Talk } from '../../../../src/sim/Talk';
 import { useI18n } from '../../../../src/lib/i18n';
-import { BookOpen, Briefcase, Check, Clock, Dumbbell, Hand, Lightbulb, MessageCircleQuestion, Radio, ShieldAlert, UserRound, Volume2, Wifi, WifiOff, X } from '../../../../src/ui/icons';
+import { BookOpen, Briefcase, Check, Clock, Dumbbell, Hand, Lightbulb, MessageCircleQuestion, Radio, ShieldAlert, UserRound, Volume2, Wifi, WifiOff, X, Star } from '../../../../src/ui/icons';
 import { Button, Card, haptics, radius, Screen, space, T, useTheme } from '../../../../src/ui';
 
 const now = () => Date.now();
@@ -297,6 +297,10 @@ function Debrief({ eid, sc, f, onAgain }: { eid: string; sc: LearnScenario; f: F
   return (
     <Screen title={t('sim.debrief')}>
       <Card style={{ alignItems: 'center', gap: space.sm }}>
+        {/* Stars for this run (W3.3), the same rule as the server. */}
+        <View accessible accessibilityLabel={t('rw.starsOf', { n: starsFor(score.completed, score.passed, score.score, score.critical) })} style={{ flexDirection: 'row', gap: 6 }}>
+          {[1, 2, 3].map((i) => <Star key={i} size={40} color={i <= starsFor(score.completed, score.passed, score.score, score.critical) ? '#F5B301' : c.line} fill={i <= starsFor(score.completed, score.passed, score.score, score.critical) ? '#F5B301' : 'transparent'} />)}
+        </View>
         <T style={{ fontSize: 34, fontWeight: '800', color: score.passed ? c.success : c.text }}>{t('sim.score', { score: score.score })}</T>
         <View style={styles.row}>{score.passed ? <Check size={18} color={c.success} /> : <ShieldAlert size={18} color={score.critical ? c.danger : c.muted} />}<T style={{ fontWeight: '700', flexShrink: 1 }}>{t(verdict)}</T></View>
         <View style={styles.row}>{f.synced ? <Wifi size={14} color={c.muted} /> : <WifiOff size={14} color={c.muted} />}<T variant="caption" tone="muted">{t(f.synced ? 'lp.synced' : 'lp.savedOffline')}</T></View>

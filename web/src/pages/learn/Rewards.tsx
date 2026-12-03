@@ -1,0 +1,50 @@
+import { Link, useParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, Flame, Star, Target } from 'lucide-react';
+import { levelProgress, type LearnRewards } from '@simuwork/core';
+import { BadgeTile, LevelRing } from '../../components/rewards/Rewards';
+import { Card, Skeleton } from '../../components/ui';
+import { api } from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
+
+/** Learner: my level, XP, streak, weekly goal, stars and badges in one programme (Sprint W3.3). */
+export default function Rewards() {
+  const { eid = '' } = useParams();
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`) });
+  const r = q.data?.data;
+  return (
+    <div className="sw-in mx-auto max-w-2xl space-y-4">
+      <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>
+      <h1 className="text-[26px] font-bold tracking-tight text-ink">{t('rw.title')}</h1>
+      {!r ? <Skeleton className="h-72 rounded-2xl" /> : (
+        <>
+          <Card className="relative overflow-hidden bg-nav p-6 text-white">
+            <div aria-hidden className="absolute -right-10 -top-10 size-48 rounded-full bg-[#F5B301] opacity-30 blur-[60px]" />
+            <div className="relative flex items-center gap-5">
+              <LevelRing xp={r.xp} level={r.level} size={88} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-semibold uppercase tracking-wide text-white/70">{t('rw.levelN', { n: r.level.number })}</p>
+                <p className="text-[24px] font-extrabold">{t(`rw.level.${r.level.id}`)}</p>
+                <p className="text-[14px] text-white/80">{r.level.next === null ? t('rw.xpTop', { xp: r.xp }) : t('rw.toNext', { n: r.level.next - r.xp })}</p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#F5B301]" style={{ width: `${Math.round(100 * levelProgress(r.xp, r.level))}%` }} /></div>
+              </div>
+            </div>
+          </Card>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Card className="p-4"><Flame aria-hidden className={r.streak.days > 0 ? 'size-7 fill-[#FF7A1A] text-[#FF7A1A]' : 'size-7 text-muted'} /><p className="mt-1 text-[20px] font-bold text-ink">{t('rw.streak', { n: r.streak.days })}</p><p className="text-[13px] text-muted">{t(r.streak.today ? 'rw.streakToday' : 'rw.streakKeep')}</p></Card>
+            <Card className="p-4"><Target aria-hidden className="size-7 text-brand" /><p className="mt-1 text-[20px] font-bold text-ink">{t('rw.week', { done: Math.min(r.week.done, r.week.goal), goal: r.week.goal })}</p><p className="text-[13px] text-muted">{t(r.week.done >= r.week.goal ? 'rw.weekDone' : 'rw.weekLead')}</p></Card>
+            <Card className="p-4"><Star aria-hidden className="size-7 fill-[#F5B301] text-[#F5B301]" /><p className="mt-1 text-[20px] font-bold text-ink">{t('rw.starsCount', { n: r.stars.earned, max: r.stars.max })}</p><p className="text-[13px] text-muted">{t('rw.starsLead')}</p></Card>
+          </div>
+          <Card className="p-5">
+            <h2 className="text-[17px] font-bold text-ink">{t('rw.badges', { n: r.badges.filter((b) => b.earned).length, max: r.badges.length })}</h2>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {r.badges.map((b) => <BadgeTile key={b.id} id={b.id} earned={b.earned} />)}
+            </div>
+          </Card>
+          <p className="text-center text-[13px] text-muted">{t('rw.fair')}</p>
+        </>
+      )}
+    </div>
+  );
+}

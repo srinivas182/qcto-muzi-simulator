@@ -1,7 +1,8 @@
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, Box, CheckCircle2, CircleDot, Circle, ClipboardCheck, ListChecks } from 'lucide-react';
-import type { LearnActivity } from '@simuwork/core';
+import type { LearnActivity, LearnRewards } from '@simuwork/core';
+import { Stars } from '../../components/rewards/Rewards';
 import { Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -12,6 +13,10 @@ export default function Programme() {
   const { t } = useI18n();
   const data = useQuery({ queryKey: ['learn-activities', eid], queryFn: () => api<{ data: { progress: number; activities: LearnActivity[] } }>(`/learn/enrolments/${eid}/activities`) });
   const d = data.data?.data;
+  // Stars per simulator (W3.3); the list still works if rewards are not loaded (offline).
+  const rewards = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`) });
+  const sims = rewards.data?.data.simulators;
+  const stars = (id: string) => (sims && !Array.isArray(sims) ? sims[id]?.stars : undefined);
 
   return (
     <div className="sw-in mx-auto max-w-2xl">
@@ -33,7 +38,7 @@ export default function Programme() {
           </Link>
           <Card className="mt-4 overflow-hidden p-0">
             <ol className="divide-y divide-line">
-              {d.activities.map((a, i) => <Row key={a.id} eid={eid} a={a} n={i + 1} />)}
+              {d.activities.map((a, i) => <Row key={a.id} eid={eid} a={a} n={i + 1} stars={a.kind === 'scenario' ? stars(a.id) ?? 0 : undefined} />)}
             </ol>
           </Card>
         </>
@@ -42,7 +47,7 @@ export default function Programme() {
   );
 }
 
-function Row({ eid, a, n }: { eid: string; a: LearnActivity; n: number }) {
+function Row({ eid, a, n, stars }: { eid: string; a: LearnActivity; n: number; stars?: number }) {
   const { t } = useI18n();
   const Icon = a.status === 'done' ? CheckCircle2 : a.status === 'started' ? CircleDot : Circle;
   const href = a.kind === 'lesson' ? `/learn/enrolments/${eid}/lessons/${a.id}` : `/learn/enrolments/${eid}/simulators/${a.id}`;
@@ -57,6 +62,7 @@ function Row({ eid, a, n }: { eid: string; a: LearnActivity; n: number }) {
             {t(a.kind === 'lesson' ? 'lp.lesson' : 'lp.simulator')} · {t('lp.minutes', { n: a.minutes })}{a.required ? '' : ` · ${t('lp.optional')}`}{a.best_score !== null ? ` · ${t('lp.best', { n: a.best_score })}` : ''}
           </span>
         </span>
+        {stars !== undefined && <Stars n={stars} size="sm" />}
       </Link>
     </li>
   );
