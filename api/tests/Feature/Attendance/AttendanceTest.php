@@ -166,6 +166,9 @@ final class AttendanceTest extends AccessTestCase
         // After the 15-minute grace: late.
         $this->checkIn($late, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk()->assertJsonPath('data.status', 'late');
 
+        // Showing up counts as an active day for the learner's streak.
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->sipho[1]->id}/rewards"), $this->bearer($this->sipho[0]))->assertOk()->assertJsonPath('data.streak.days', 1)->assertJsonPath('data.streak.today', true);
+
         $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertOk()
             ->assertJsonPath('data.counts.present', 3)->assertJsonPath('data.counts.late', 1)->assertJsonPath('data.counts.flagged', 2);
     }

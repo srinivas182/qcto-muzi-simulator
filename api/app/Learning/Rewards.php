@@ -6,6 +6,7 @@ namespace App\Learning;
 
 use App\Models\Activity;
 use App\Models\Attempt;
+use App\Models\AttendanceMark;
 use App\Models\Enrolment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -49,7 +50,11 @@ final class Rewards
         $attempts = Attempt::query()->where('enrolment_id', $enrolment->id)->whereNotNull('finished_at')->orderBy('finished_at')
             ->get(['activity_id', 'mode', 'completed', 'score', 'result', 'finished_at']);
 
-        return self::compute(self::activities($enrolment->programme_version_id), $attempts, $now);
+        // Showing up to class counts as an active day too (Sprint 8.3).
+        $attended = AttendanceMark::query()->where('enrolment_id', $enrolment->id)->whereIn('status', ['present', 'late'])->whereNotNull('checked_in_at')->pluck('checked_in_at')
+            ->map(fn ($at) => CarbonImmutable::parse($at)->setTimezone(self::TZ)->toDateString())->all();
+
+        return self::compute(self::activities($enrolment->programme_version_id), $attempts, $now, $attended);
     }
 
     /**
@@ -85,9 +90,10 @@ final class Rewards
     /**
      * @param  Collection<string, Activity>  $activities
      * @param  Collection<int, Attempt>  $attempts  finished, oldest first
+     * @param  list<string>  $attended  days (Y-m-d, South African time) the learner checked in to class
      * @return array<string, mixed>
      */
-    public static function compute(Collection $activities, Collection $attempts, ?CarbonImmutable $now = null): array
+    public static function compute(Collection $activities, Collection $attempts, ?CarbonImmutable $now = null, array $attended = []): array
     {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(self::TZ);
         $kits = ScenarioContent::sceneKits();
@@ -177,6 +183,9 @@ final class Rewards
         $badges['safety_first'] = $safeRuns >= 10;
         $badges['customer_champion'] = $talks->isNotEmpty() && $talks->every(fn ($a) => ($sims[$a->id]['stars'] ?? 0) === 3);
         $badges['job_ready'] = $scenarios->isNotEmpty() && $scenarios->every(fn ($a) => ($sims[$a->id]['stars'] ?? 0) >= 2);
+        foreach ($attended as $day) {
+            $days[$day] = true;
+        }
         $streak = self::streak(array_keys($days), $now);
         $badges['streak_7'] = $streak >= 7 || self::longest(array_keys($days)) >= 7;
         $weekStart = $now->startOfWeek()->toDateString();
