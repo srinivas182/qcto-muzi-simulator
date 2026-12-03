@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, BellRing, BookOpen, Box, Check, Clock, ListChecks, CalendarX } from 'lucide-react';
+import { ArrowLeft, BellRing, BookOpen, Box, Check, Clock, ListChecks, CalendarX, ChartPie } from 'lucide-react';
 import type { ChecklistArea, CohortBoard } from '@simuwork/core';
 import { Checklist } from '../../components/progress/Checklist';
 import { Badge, Card, cx, Drawer, Skeleton, useToast } from '../../components/ui';
@@ -32,7 +32,10 @@ export default function CohortProgress() {
   return (
     <div className="sw-in">
       <Link to={`/admin/cohorts/${id}`} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('pg.back')}</Link>
-      <h1 className="text-[26px] font-bold tracking-tight text-ink">{t('pg.title')}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="flex-1 text-[26px] font-bold tracking-tight text-ink">{t('pg.title')}</h1>
+        <Link to={`/admin/cohorts/${id}/report`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-surface-2"><ChartPie className="size-4" />{t('cr.open')}</Link>
+      </div>
       {!b ? <Skeleton className="mt-4 h-80 rounded-2xl" /> : (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -58,7 +61,7 @@ export default function CohortProgress() {
                 {b.learners.map((l) => (
                   <tr key={l.id} className="border-b border-line last:border-0">
                     <td className="sticky left-0 bg-surface px-4 py-2.5">
-                      <p className="font-semibold text-ink">{l.name}</p>
+                      <Link to={`/reports/learners/${l.id}`} className="font-semibold text-ink hover:text-brand">{l.name}</Link>
                       <p className="flex items-center gap-1 text-[12px] text-muted">
                         {l.at_risk && <Badge tone="warning"><Clock className="size-3" />{t('pg.quiet')}</Badge>}
                         {l.at_risk && can(session, 'classes.manage') && <button type="button" onClick={() => nudge.mutate(l.id)} className="inline-flex items-center gap-1 rounded-md px-1.5 font-semibold text-brand hover:bg-surface-2"><BellRing className="size-3" />{t('pg.nudge')}</button>}
