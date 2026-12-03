@@ -22,7 +22,7 @@ export default function Rewards() {
       <h1 className="text-[26px] font-bold tracking-tight text-ink">{t('rw.title')}</h1>
       {!r ? <Skeleton className="h-72 rounded-2xl" /> : (
         <>
-          <Card className="relative overflow-hidden bg-nav p-6 text-white">
+          <div className="relative overflow-hidden rounded-2xl bg-nav p-6 text-white shadow-sm">
             <div aria-hidden className="absolute -right-10 -top-10 size-48 rounded-full bg-[#F5B301] opacity-30 blur-[60px]" />
             <div className="relative flex items-center gap-5">
               <LevelRing xp={r.xp} level={r.level} size={88} />
@@ -33,7 +33,7 @@ export default function Rewards() {
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#F5B301]" style={{ width: `${Math.round(100 * levelProgress(r.xp, r.level))}%` }} /></div>
               </div>
             </div>
-          </Card>
+          </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <Card className="p-4"><Flame aria-hidden className={r.streak.days > 0 ? 'size-7 fill-[#FF7A1A] text-[#FF7A1A]' : 'size-7 text-muted'} /><p className="mt-1 text-[20px] font-bold text-ink">{t('rw.streak', { n: r.streak.days })}</p><p className="text-[13px] text-muted">{t(r.streak.today ? 'rw.streakToday' : 'rw.streakKeep')}</p></Card>
             <Card className="p-4"><Target aria-hidden className="size-7 text-brand" /><p className="mt-1 text-[20px] font-bold text-ink">{t('rw.week', { done: Math.min(r.week.done, r.week.goal), goal: r.week.goal })}</p><p className="text-[13px] text-muted">{t(r.week.done >= r.week.goal ? 'rw.weekDone' : 'rw.weekLead')}</p></Card>

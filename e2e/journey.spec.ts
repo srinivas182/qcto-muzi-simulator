@@ -84,6 +84,15 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
+  // W3: an expert run earns three stars and XP, and the progress page shows the level and badges.
+  await expect(learner.getByRole('img', { name: '3 of 3 stars' })).toBeVisible();
+  await expect(learner.getByText(/^\+\d+ XP$/)).toBeVisible();
+  await learner.goto(`${provider}/learn`);
+  await openProgramme(learner, 'Cellphone Repair');
+  await learner.getByRole('link', { name: 'Job-ready checklist' }).waitFor();
+  await learner.goto(learner.url().replace(/\/?$/, '/rewards'));
+  await expect(learner.getByRole('heading', { name: 'My progress' })).toBeVisible();
+  await expect(learner.getByText('First-time fix')).toBeVisible();
 
   // The assessor finds that run waiting for review and replays it step by step.
   const assessor = await (await browser.newContext()).newPage();

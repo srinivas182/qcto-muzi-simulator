@@ -74,8 +74,8 @@ Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 2
 | W1 | Detailed 3D: lighting and shadows, detailed models, animations, effects, camera fly-in; Cellphone Repair flagship in full detail | **Done** (report: `docs/sprints/sprint-w1-report.md`; real-phone numbers pending) |
 | W2 | Sound and voice: lessons read aloud in four languages, customer voices in calls, sound effects | **Done** (report: `docs/sprints/sprint-w2-report.md`; listening check needs the voice keys) |
 | C1 | A "wow" simulator for every programme: 33 simulators across all 13, Simulator gallery, five looks with previews | **Done** (report: `docs/sprints/sprint-c1-report.md`; SME sign-off pending) |
-| W3 | Learner delight: PC bench rebuilt, XP, streaks and levels, star ratings and best scores, replay against the expert, strengths map, badges, shareable certificate | Next |
-| 8 | Attendance (selfie and GPS) and staff tools in the mobile app | Pending |
+| W3 | Learner delight: PC bench rebuilt, stars, XP, levels, streaks, badges, game-feel finish, replay against the expert, strengths map, class league | **Done** (report: `docs/sprints/sprint-w3-report.md`) |
+| 8 | Attendance (selfie and GPS) and staff tools in the mobile app | Next |
 | 9 | Consolidated performance reports for providers and HQ | Pending |
 | W4 | Avatar intros, animated explainers, flashcards and recaps | Pending (needs avatar provider) |
 | 10 | Provider websites and online enrolment | Pending |
