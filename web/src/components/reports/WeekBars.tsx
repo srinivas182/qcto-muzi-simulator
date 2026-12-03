@@ -24,7 +24,7 @@ export function WeekBars({ label, weeks, values, unit = '' }: { label: string; w
         {values.map((v, i) => (
           <button key={weeks[i]} type="button" tabIndex={-1} aria-hidden onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)}
             className="flex h-full flex-1 items-end" title={`${day(weeks[i]!)}: ${v ?? '–'}${unit}`}>
-            <span className="block w-full rounded-t-[4px]" style={{ height: `${v === null ? 0 : Math.max(4, (100 * v) / max)}%`, background: i === values.length - 1 ? 'var(--brand)' : 'color-mix(in oklab, var(--brand) 55%, transparent)', opacity: hover === null || hover === i ? 1 : 0.5 }} />
+            <span className="block w-full rounded-t-[4px]" style={{ height: `${v === null ? 0 : Math.max(4, (100 * v) / max)}%`, background: i === values.length - 1 ? 'var(--brand-primary)' : 'color-mix(in oklab, var(--brand-primary) 55%, transparent)', opacity: hover === null || hover === i ? 1 : 0.5 }} />
           </button>
         ))}
       </div>

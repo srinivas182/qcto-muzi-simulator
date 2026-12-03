@@ -98,6 +98,20 @@ describe('sign-in', () => {
     expect(screen.queryByRole('tab', { name: 'Simulate' })).toBeNull();
   });
 
+  it('lets a moderator agree a sampled decision from the phone', async () => {
+    await seed({ signedIn: true });
+    const item = { id: 'm1', reason: 'random', learner: 'Thandi Mokoena', assessor: 'Sibusiso', task: { code: 'TS-P01', title: 'Fix the slow PC' }, result: 'competent', appeal_text: null };
+    let open = [item];
+    const calls = mockApi({ '/session': { data: session({ permissions: ['moderation.perform'] }) }, '/staff/today': { data: { moderation: { open: 1, next: [] } } },
+      '/moderation': (() => [200, { data: open }]) as never, '/moderation/m1': (() => { open = []; return [200, { data: item }]; }) as never });
+    await renderRouter('./app', { initialUrl: '/home' });
+    await act(async () => fireEvent.press(await screen.findByText('Moderation')));
+    await act(async () => fireEvent.press(await screen.findByText('Thandi Mokoena · TS-P01')));
+    await act(async () => fireEvent.press(screen.getByText('Agree')));
+    await waitFor(() => expect(calls.some((c) => c.path === '/moderation/m1' && c.init.method === 'POST')).toBe(true));
+    expect(await screen.findByText('Nothing waiting for moderation')).toBeOnTheScreen();
+  });
+
   it('sends a signed-out person to sign-in', async () => {
     await seed();
     mockApi({});

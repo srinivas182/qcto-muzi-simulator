@@ -2099,6 +2099,7 @@ const xh: Messages = {
   'cr.call': "Tsalela umfundi",
   'cr.heatmap': "Iziphumo ngomfundi",
   'cr.heatmapLead': "Oluhlaza luqinile, olumthubi luyeza, olubomvu lufuna ukuziqhelisela.",
+  'cr.noSim': "Akukho simulator okwangoku",
   'cr.classStrong': "Iklasi iqinile",
   'pr.title': "Iingxelo",
   'pr.lead': "Iziko lakho ngokukhawuleza, kunye neeveki ezisibhozo ezidlulileyo.",
@@ -2132,6 +2133,16 @@ const xh: Messages = {
   'hr.progLine': "{runs} ukusetyenziswa · {rate} kuphumelele · ii-simulator ezi-{sims}",
   'hr.simLine': "{runs} ukusetyenziswa · {rate} kuphumelele · umndilili {avg} · ababoneleli aba-{providers}",
   'hr.noHardest': "Akukabikho kusetyenziswa okwaneleyo.",
+  'acad.dg.title': "I-imeyile yesishwankathelo sangoMvulo",
+  'acad.dg.lead': "Rhoqo ngoMvulo kusasa, abalawuli bafumana amanani eveki edlulileyo nabafundi abathathu abafuna umntu kakhulu.",
+  'sa.modTitle': "Ukumodareyitha",
+  'sa.modCount': "{n} zilindile (izibheno kuqala)",
+  'sa.agree': "Vuma",
+  'sa.sendBack': "Buyisela",
+  'sa.modNote': "Inqaku lokumodareyitha",
+  'sa.modDone': "Akukho nto ilindele ukumodareyithwa",
+  'sa.reason.appeal': "Isibheno",
+  'sa.reason.sample': "Isampuli",
 };
 
 export default xh;

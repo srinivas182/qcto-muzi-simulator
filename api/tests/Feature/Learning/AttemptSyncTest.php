@@ -19,12 +19,14 @@ use App\Models\LicencePool;
 use App\Models\Package;
 use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
+use App\Notifications\WeeklyDigest;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
@@ -712,5 +714,32 @@ final class AttemptSyncTest extends AccessTestCase
         $sims = $this->fresh()->getJson($this->url('/platform/reports/programmes/technical-support', self::HQ), $this->bearer($hq))->assertOk();
         $this->assertSame(['code' => 'TS-S1', 'runs' => 1, 'pass_rate' => 100], array_intersect_key($sims->json('data.simulators.0'), array_flip(['code', 'runs', 'pass_rate'])));
         $this->fresh()->get($this->url('/platform/reports.csv?table=providers', self::HQ), $this->bearer($hq))->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8');
+    }
+
+    public function test_the_monday_digest_goes_to_provider_admins_with_who_needs_someone_and_can_be_switched_off(): void
+    {
+        Notification::fake();
+        $wrong = [['step' => 'unplug', 'action' => 'tap', 'value' => 'wall-switch'], ['step' => 'cause', 'action' => 'choose', 'value' => '0']];
+        $this->sync(array_map(fn ($i) => $this->item('S1', ['started_at' => "2027-02-10T07:0{$i}:00Z", 'finished_at' => "2027-02-10T07:0{$i}:30Z", 'completed' => false, 'result' => ['events' => $wrong]]), [0, 1, 2]))->assertOk();
+        [$adminUser, $admin] = $this->person($this->ubuntu, 'tp_admin', ['email' => 'nomsa@ubuntu.test']);
+        [$facUser] = $this->person($this->ubuntu, 'facilitator', ['email' => 'lerato@ubuntu.test']);
+        Carbon::setTestNow('2027-02-15 05:10:00'); // Monday 07:10 in Johannesburg
+        $this->artisan('reports:daily', ['--days' => 7])->assertSuccessful(); // the nightly job has run all week
+        $this->artisan('reports:digest')->assertSuccessful();
+        Notification::assertSentTo($adminUser, WeeklyDigest::class, function ($n) use ($adminUser): bool {
+            $mail = $n->toMail($adminUser);
+
+            return $n->week['runs'] === 3 && $n->people[0]['name'] === 'Sipho Ndlovu' && str_contains($n->people[0]['why'], 'stuck on a simulator')
+                && str_contains(implode(' ', $mail->introLines), 'Simulator runs: 3') && str_ends_with((string) $mail->actionUrl, '/admin/reports');
+        });
+        Notification::assertNotSentTo($facUser, WeeklyDigest::class);
+        $this->assertAudited('reports.digest_sent');
+
+        // Switched off: nothing next Monday.
+        $this->fresh()->patchJson($this->url('/academy/attendance', 'ubuntu.simuwork.test'), ['weekly_digest' => false], $this->bearer($admin))->assertOk()->assertJsonPath('data.weekly_digest', false);
+        $this->assertAudited('reports.digest_changed');
+        Notification::fake();
+        $this->artisan('reports:digest')->assertSuccessful();
+        Notification::assertNothingSent();
     }
 }

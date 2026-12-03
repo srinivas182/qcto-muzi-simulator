@@ -2099,6 +2099,7 @@ const zu: Messages = {
   'cr.call': "Shayela umfundi",
   'cr.heatmap': "Imiphumela ngomfundi",
   'cr.heatmapLead': "Okuluhlaza kuqinile, okuphuzi kuyeza, okubomvu kudinga ukuzijwayeza.",
+  'cr.noSim': "Ayikho i-simulator okwamanje",
   'cr.classStrong': "Ikilasi liqinile",
   'pr.title': "Imibiko",
   'pr.lead': "Isikhungo sakho ngokushesha, namaviki ayisishiyagalombili edlule.",
@@ -2132,6 +2133,16 @@ const zu: Messages = {
   'hr.progLine': "{runs} ukusetshenziswa · {rate} kuphumelele · ama-simulator angu-{sims}",
   'hr.simLine': "{runs} ukusetshenziswa · {rate} kuphumelele · isilinganiso {avg} · abahlinzeki abangu-{providers}",
   'hr.noHardest': "Akukabi khona ukusetshenziswa okwanele.",
+  'acad.dg.title': "I-imeyili yesifinyezo sangoMsombuluko",
+  'acad.dg.lead': "Njalo ngoMsombuluko ekuseni, abaphathi bathola izibalo zeviki eledlule nabafundi abathathu abadinga umuntu kakhulu.",
+  'sa.modTitle': "Ukulinganisa",
+  'sa.modCount': "{n} kulindile (izikhalazo kuqala)",
+  'sa.agree': "Vuma",
+  'sa.sendBack': "Buyisela",
+  'sa.modNote': "Inothi yokulinganisa",
+  'sa.modDone': "Akukho okulindele ukulinganiswa",
+  'sa.reason.appeal': "Isikhalazo",
+  'sa.reason.sample': "Isampula",
 };
 
 export default zu;

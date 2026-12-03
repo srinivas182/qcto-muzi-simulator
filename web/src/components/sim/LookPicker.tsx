@@ -49,7 +49,7 @@ function Preview({ look }: { look: Look }) {
   if (look === 'none') {
     return (
       <svg viewBox="0 0 120 56" className="h-14 w-full bg-surface-2" aria-hidden>
-        {[0, 1, 2].map((i) => <rect key={i} x={10 + i * 35} y="14" width="30" height="28" rx="5" fill="var(--surface)" stroke="var(--line)" strokeWidth="1.5" />)}
+        {[0, 1, 2].map((i) => <rect key={i} x={10 + i * 35} y="14" width="30" height="28" rx="5" fill="var(--surface)" stroke="var(--sw-line)" strokeWidth="1.5" />)}
       </svg>
     );
   }

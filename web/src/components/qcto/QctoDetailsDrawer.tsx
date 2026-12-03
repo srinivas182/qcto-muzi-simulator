@@ -106,7 +106,7 @@ export function QctoForm({ endpoint, queryKey, details, hasSaId, onDone, self = 
           <Field label={t('qd.f.statsArea')} value={form.stats_area_code} onChange={(e) => set('stats_area_code')(e.target.value.toUpperCase())} hint={t('qd.statsHint')} error={errors.stats_area_code} />
         </div>
         <label className="mt-4 flex items-center gap-2.5 text-[14px] text-ink">
-          <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={form.samePostal} onChange={(e) => setForm((f) => ({ ...f, samePostal: e.target.checked }))} />{t('qd.samePostal')}
+          <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={form.samePostal} onChange={(e) => setForm((f) => ({ ...f, samePostal: e.target.checked }))} />{t('qd.samePostal')}
         </label>
         {!form.samePostal && <div className="mt-3">{address('postal')}</div>}
       </Group>

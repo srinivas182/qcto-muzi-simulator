@@ -51,7 +51,7 @@ export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId
             <legend className="text-[13px] font-semibold text-ink">{t('wp.confirmBy')}</legend>
             {(['link', 'account'] as const).map((m) => (
               <label key={m} className="mt-2 flex items-start gap-2 text-[13px] text-ink">
-                <input type="radio" name="confirm_by" className="mt-0.5 size-4 accent-[var(--brand)]" checked={f.confirm_by === m} onChange={() => setEdit({ ...f, confirm_by: m })} />
+                <input type="radio" name="confirm_by" className="mt-0.5 size-4 accent-[var(--brand-primary)]" checked={f.confirm_by === m} onChange={() => setEdit({ ...f, confirm_by: m })} />
                 <span>{t(m === 'link' ? 'wp.byLink' : 'wp.byAccount')}</span>
               </label>
             ))}

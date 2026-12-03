@@ -99,7 +99,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
         </div>
         {reviewer && (
           <label className="flex items-center gap-2 text-[13px] font-medium text-ink">
-            <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!review?.by} disabled={dirty || (locale !== 'en' && !i18n[locale as 'zu'])}
+            <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={!!review?.by} disabled={dirty || (locale !== 'en' && !i18n[locale as 'zu'])}
               onChange={(e) => call.mutate({ path: '/review', body: { locale, reviewed: e.target.checked }, msg: e.target.checked ? t('ls.reviewedMsg') : undefined })} />
             {review?.by ? t('ls.reviewedBy', { name: review.by }) : t('ss.markReviewed')}
           </label>
@@ -268,7 +268,7 @@ function StepEditor({ st, sc, a, objects, obj, onChange, readOnly, t }: {
           <legend className="mb-1 text-[13px] font-semibold text-ink">{t('ss.f.options')}</legend>
           {st.options.map((o, i) => (
             <div key={i} className="flex items-center gap-2">
-              <input type="radio" aria-label={t('ss.f.right')} name={`ans-${st.id}`} className="size-4 accent-[var(--brand)]" checked={st.answer === i} disabled={readOnly} onChange={() => onChange({ ...st, answer: i })} />
+              <input type="radio" aria-label={t('ss.f.right')} name={`ans-${st.id}`} className="size-4 accent-[var(--brand-primary)]" checked={st.answer === i} disabled={readOnly} onChange={() => onChange({ ...st, answer: i })} />
               <input className={inputClass} value={o} disabled={readOnly} onChange={(e) => onChange({ ...st, options: st.options.map((x, j) => (j === i ? e.target.value : x)) })} />
               {!readOnly && st.options.length > 2 && <IconButton label={t('ls.remove')} onClick={() => onChange({ ...st, options: st.options.filter((_, j) => j !== i), answer: st.answer >= i && st.answer > 0 ? st.answer - 1 : st.answer })}><Trash2 className="size-4" /></IconButton>}
             </div>
@@ -285,13 +285,13 @@ function StepEditor({ st, sc, a, objects, obj, onChange, readOnly, t }: {
         <Labelled label={t('ss.f.outcome')}><select className={inputClass} value={st.outcome ?? ''} disabled={readOnly} onChange={(e) => onChange({ ...st, outcome: e.target.value || null })}><option value="">—</option>{a.outcome_details.map((o) => <option key={o.code} value={o.code}>{o.code}</option>)}</select></Labelled>
         <Labelled label={t('ss.f.lesson')}><select className={inputClass} value={st.lesson?.code ?? ''} disabled={readOnly} onChange={(e) => onChange({ ...st, lesson: e.target.value ? { code: e.target.value, block: null } : null })}><option value="">—</option>{a.lessons.map((l) => <option key={l.code} value={l.code}>{`${l.code} · ${l.title}`}</option>)}</select></Labelled>
       </div>
-      <label className="flex items-center gap-2 text-[13px] text-ink"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={st.critical} disabled={readOnly} onChange={(e) => onChange({ ...st, critical: e.target.checked })} />{t('ss.f.critical')}</label>
+      <label className="flex items-center gap-2 text-[13px] text-ink"><input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={st.critical} disabled={readOnly} onChange={(e) => onChange({ ...st, critical: e.target.checked })} />{t('ss.f.critical')}</label>
       {sc.variants.length > 1 && (
         <fieldset className="flex flex-wrap items-center gap-3 text-[13px]">
           <legend className="sr-only">{t('ss.f.only')}</legend>
           <span className="font-semibold text-ink">{t('ss.f.only')}</span>
           {sc.variants.map((v) => (
-            <label key={v.id} className="flex items-center gap-1.5"><input type="checkbox" className="size-4 accent-[var(--brand)]" disabled={readOnly} checked={st.only.length === 0 || st.only.includes(v.id)}
+            <label key={v.id} className="flex items-center gap-1.5"><input type="checkbox" className="size-4 accent-[var(--brand-primary)]" disabled={readOnly} checked={st.only.length === 0 || st.only.includes(v.id)}
               onChange={(e) => { const all = st.only.length === 0 ? sc.variants.map((x) => x.id) : st.only; const next = e.target.checked ? [...all, v.id] : all.filter((x) => x !== v.id); onChange({ ...st, only: next.length === sc.variants.length ? [] : next }); }} />{v.label || v.id}</label>
           ))}
         </fieldset>

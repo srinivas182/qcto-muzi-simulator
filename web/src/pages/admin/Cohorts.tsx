@@ -107,7 +107,7 @@ function NewCohort({ open, onClose }: { open: boolean; onClose: () => void }) {
             <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-line p-2">
               {o.staff.map((s) => (
                 <label key={s.id} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[14px] hover:bg-surface-2">
-                  <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={staff.includes(s.id)} onChange={(e) => setStaff((x) => (e.target.checked ? [...x, s.id] : x.filter((i) => i !== s.id)))} />{s.name}
+                  <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={staff.includes(s.id)} onChange={(e) => setStaff((x) => (e.target.checked ? [...x, s.id] : x.filter((i) => i !== s.id)))} />{s.name}
                 </label>
               ))}
             </div>

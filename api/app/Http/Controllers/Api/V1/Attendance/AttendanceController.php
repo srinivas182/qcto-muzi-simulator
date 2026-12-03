@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Attendance\Attendance;
 use App\Attendance\AttendanceExport;
+use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
@@ -169,13 +170,17 @@ final class AttendanceController extends Controller
     {
         $tenant = $context->tenant() ?? throw new NotFoundHttpException;
 
-        return response()->json(['data' => ['selfie' => Attendance::selfieRequired($tenant), 'selfie_days' => (int) $tenant->selfie_days]]);
+        return response()->json(['data' => ['selfie' => Attendance::selfieRequired($tenant), 'selfie_days' => (int) $tenant->selfie_days, 'weekly_digest' => (bool) $tenant->weekly_digest]]);
     }
 
     public function updateSettings(Request $request, TenantContext $context): JsonResponse
     {
         $tenant = $context->tenant() ?? throw new NotFoundHttpException;
-        $data = $request->validate(['selfie' => ['sometimes', 'boolean'], 'selfie_days' => ['sometimes', 'integer', 'min:7', 'max:365']]);
+        $data = $request->validate(['selfie' => ['sometimes', 'boolean'], 'selfie_days' => ['sometimes', 'integer', 'min:7', 'max:365'], 'weekly_digest' => ['sometimes', 'boolean']]);
+        if (isset($data['weekly_digest'])) {
+            $tenant->forceFill(['weekly_digest' => (bool) $data['weekly_digest']])->save();
+            app(AuditLogger::class)->record('reports.digest_changed', $tenant, null, ['on' => (bool) $data['weekly_digest']], $this->actor($request));
+        }
         $this->attendance->configure($tenant, isset($data['selfie']) ? (bool) $data['selfie'] : null, isset($data['selfie_days']) ? (int) $data['selfie_days'] : null, $this->actor($request));
 
         return $this->settings($context);

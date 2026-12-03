@@ -19,11 +19,11 @@ function Radar({ items }: { items: LearnerReport['strengths'] }) {
   const shape = items.map((s, i) => at(i, R * VALUE[s.status]).join(',')).join(' ');
   return (
     <svg viewBox="0 0 260 260" className="mx-auto w-full max-w-[300px]" role="img" aria-label={t('rep.radar')}>
-      {[0.33, 0.66, 1].map((k) => <polygon key={k} points={items.map((_, i) => at(i, R * k).join(',')).join(' ')} fill="none" stroke="var(--line)" strokeWidth={1} />)}
-      {items.map((_, i) => { const [x, y] = at(i, R); return <line key={i} x1={130} y1={130} x2={x} y2={y} stroke="var(--line)" strokeWidth={1} />; })}
-      <polygon points={shape} fill="var(--brand)" fillOpacity={0.22} stroke="var(--brand)" strokeWidth={2} />
+      {[0.33, 0.66, 1].map((k) => <polygon key={k} points={items.map((_, i) => at(i, R * k).join(',')).join(' ')} fill="none" stroke="var(--sw-line)" strokeWidth={1} />)}
+      {items.map((_, i) => { const [x, y] = at(i, R); return <line key={i} x1={130} y1={130} x2={x} y2={y} stroke="var(--sw-line)" strokeWidth={1} />; })}
+      <polygon points={shape} fill="var(--brand-primary)" fillOpacity={0.22} stroke="var(--brand-primary)" strokeWidth={2} />
       {items.map((s, i) => { const [x, y] = at(i, R * VALUE[s.status]); return <circle key={s.outcome} cx={x} cy={y} r={4} fill={COLOUR[s.status]} />; })}
-      {n <= 14 && items.map((s, i) => { const [x, y] = at(i, R + 14); return <text key={s.outcome} x={x} y={y} fontSize={9} textAnchor="middle" dominantBaseline="middle" fill="var(--muted)">{s.outcome.replace(/^[A-Z]+-/, '')}</text>; })}
+      {n <= 14 && items.map((s, i) => { const [x, y] = at(i, R + 14); return <text key={s.outcome} x={x} y={y} fontSize={9} textAnchor="middle" dominantBaseline="middle" fill="var(--sw-muted)">{s.outcome.replace(/^[A-Z]+-/, '')}</text>; })}
     </svg>
   );
 }

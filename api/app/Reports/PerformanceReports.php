@@ -180,6 +180,6 @@ final class PerformanceReports
     private function outcomeWords(string $versionId): array
     {
         return DB::table('outcomes')->where('programme_version_id', $versionId)->orderBy('position')->get(['code', 'statement', 'plain_words'])
-            ->mapWithKeys(fn ($o) => [$o->code => (string) ($o->plain_words ?: $o->statement)])->all();
+            ->mapWithKeys(fn ($o) => [$o->code => (string) ($o->plain_words ?: $o->statement)])->sortKeysUsing('strnatcmp')->all();
     }
 }

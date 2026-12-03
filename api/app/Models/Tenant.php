@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
 /**
  * A training provider (tenant) on the platform.
  *
+ * @property bool $weekly_digest
  * @property string $id
  * @property string $name
  * @property string $slug
@@ -80,6 +81,7 @@ class Tenant extends Model
         return [
             'branding' => 'array',
             'settings' => 'array',
+            'weekly_digest' => 'boolean',
             'address' => 'array',
             'payment_terms' => 'array',
             'accreditation_expires_at' => 'date',

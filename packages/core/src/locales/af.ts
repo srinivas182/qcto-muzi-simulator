@@ -2099,6 +2099,7 @@ const af: Messages = {
   'cr.call': "Bel die leerder",
   'cr.heatmap': "Uitkomste per leerder",
   'cr.heatmapLead': "Groen is sterk, oranje kom daar, rooi moet oefen. Beweeg oor 'n blokkie vir die uitkoms.",
+  'cr.noSim': "Nog geen simulator nie",
   'cr.classStrong': "Klas sterk",
   'pr.title': "Verslae",
   'pr.lead': "Jou akademie in 'n oogopslag, met die laaste agt weke.",
@@ -2132,6 +2133,16 @@ const af: Messages = {
   'hr.progLine': "{runs} lopies · {rate} geslaag · {sims} simulators",
   'hr.simLine': "{runs} lopies · {rate} geslaag · gemiddeld {avg} · {providers} verskaffers",
   'hr.noHardest': "Nog nie genoeg lopies nie.",
+  'acad.dg.title': "Maandag-opsomming per e-pos",
+  'acad.dg.lead': "Elke Maandagoggend kry admins verlede week se getalle en die drie leerders wat die meeste iemand nodig het.",
+  'sa.modTitle': "Moderering",
+  'sa.modCount': "{n} wag (appèlle eerste)",
+  'sa.agree': "Stem saam",
+  'sa.sendBack': "Stuur terug",
+  'sa.modNote': "Moderering-nota",
+  'sa.modDone': "Niks wag vir moderering nie",
+  'sa.reason.appeal': "Appèl",
+  'sa.reason.sample': "Steekproef",
 };
 
 export default af;

@@ -57,5 +57,6 @@ export interface StaffTodayData {
   classes?: { id: string; name: string }[];
   mentor_days?: number;
   assess?: { runs: number; observe: number; mark: number; next: import('./assessment').QueueRun[] };
+  moderation?: { open: number; next: { id: string; reason: string; learner: string; at: string }[] };
   numbers?: { learners: number; attendance_week: number | null; at_risk: number; runs_week: number };
 }

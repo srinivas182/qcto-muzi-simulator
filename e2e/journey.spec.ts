@@ -93,6 +93,18 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await learner.goto(learner.url().replace(/\/?$/, '/rewards'));
   await expect(learner.getByRole('heading', { name: 'My progress' })).toBeVisible();
   await expect(learner.getByText('First-time fix')).toBeVisible();
+  // Sprint 9: "My report", the consolidated report as a player profile.
+  await learner.goto(learner.url().replace(/\/rewards$/, '/report'));
+  await expect(learner.getByRole('heading', { name: 'My report' })).toBeVisible();
+  await expect(learner.getByRole('heading', { name: 'Skills' })).toBeVisible();
+  await expect(learner.getByRole('link', { name: 'Download PDF' })).toBeVisible();
+
+  // The provider admin's reports: the class at a glance, then the class report.
+  await admin.goto(`${provider}/admin/reports`);
+  await expect(admin.getByRole('heading', { name: 'Classes' })).toBeVisible();
+  await admin.getByRole('row', { name: /Cellphone Repair — February 2027/ }).getByRole('link', { name: 'Class report' }).click();
+  await expect(admin.getByRole('heading', { name: 'Outcomes by learner' })).toBeVisible();
+  await expect(admin.getByRole('link', { name: 'Thandiwe Khumalo' }).first()).toBeVisible();
 
   // The assessor finds that run waiting for review and replays it step by step.
   const assessor = await (await browser.newContext()).newPage();

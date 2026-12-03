@@ -93,7 +93,7 @@ function NewActivity({ code, kind, outcomes, onClose }: { code: string; kind: 'l
           <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-line p-2">
             {outcomes.map((o) => (
               <label key={o.code} className="flex cursor-pointer gap-2.5 rounded-lg px-2 py-1.5 text-[13px] hover:bg-surface-2">
-                <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand)]" checked={picked.includes(o.code)} onChange={(e) => setPicked((x) => (e.target.checked ? [...x, o.code] : x.filter((c) => c !== o.code)))} />
+                <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand-primary)]" checked={picked.includes(o.code)} onChange={(e) => setPicked((x) => (e.target.checked ? [...x, o.code] : x.filter((c) => c !== o.code)))} />
                 <span><span className="font-mono font-semibold">{o.code}</span> {o.statement}</span>
               </label>
             ))}

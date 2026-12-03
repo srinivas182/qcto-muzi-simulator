@@ -12,6 +12,7 @@ use App\Models\AttendanceSession;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\LogbookEntry;
+use App\Models\Moderation;
 use App\Models\User;
 use App\Models\Workplace;
 use Carbon\CarbonImmutable;
@@ -49,6 +50,13 @@ final class StaffToday
             $q = $this->assess->queue(null);
             $out['assess'] = ['runs' => count($q['runs']), 'observe' => count($q['observe']), 'mark' => count($q['mark']),
                 'next' => array_slice($q['runs'], 0, 5)];
+        }
+        if ($user->hasPermission('moderation.perform')) {
+            // The moderator's sampling queue (roadmap C1): appeals first, then the oldest.
+            $open = Moderation::query()->with(['enrolment.learner'])->where('status', 'open')->orderByRaw("reason = 'appeal' desc")->orderBy('created_at');
+            $out['moderation'] = ['open' => (clone $open)->count(), 'next' => (clone $open)->limit(5)->get()->map(fn (Moderation $m) => [
+                'id' => $m->id, 'reason' => $m->reason, 'learner' => $m->enrolment->learner->fullName(), 'at' => $m->created_at->toIso8601String(),
+            ])->all()];
         }
         if ($user->hasPermission('staff.manage')) { // the whole academy's numbers: managers only
             $out['numbers'] = $this->numbers($now);

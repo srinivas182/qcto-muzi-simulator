@@ -2097,6 +2097,7 @@ const en = {
   'cr.call': "Call the learner",
   'cr.heatmap': "Outcomes by learner",
   'cr.heatmapLead': "Green is strong, amber is getting there, red needs practice. Hover a square for the outcome.",
+  'cr.noSim': "No simulator yet",
   'cr.classStrong': "Class strong",
   'pr.title': "Reports",
   'pr.lead': "Your academy at a glance, with the last eight weeks.",
@@ -2130,6 +2131,16 @@ const en = {
   'hr.progLine': "{runs} runs · {rate} passed · {sims} simulators",
   'hr.simLine': "{runs} runs · {rate} passed · average {avg} · {providers} providers",
   'hr.noHardest': "Not enough runs yet.",
+  'acad.dg.title': "Monday digest email",
+  'acad.dg.lead': "Every Monday morning, admins get last week's numbers and the three learners who most need someone.",
+  'sa.modTitle': "Moderation",
+  'sa.modCount': "{n} waiting (appeals first)",
+  'sa.agree': "Agree",
+  'sa.sendBack': "Send back",
+  'sa.modNote': "Moderation note",
+  'sa.modDone': "Nothing waiting for moderation",
+  'sa.reason.appeal': "Appeal",
+  'sa.reason.sample': "Sample",
 } as const;
 
 export type MessageKey = keyof typeof en;

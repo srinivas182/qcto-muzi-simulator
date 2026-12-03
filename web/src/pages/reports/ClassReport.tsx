@@ -104,7 +104,7 @@ export default function ClassReport() {
             {r.learners.map((l) => (
               <tr key={l.enrolment_id}>
                 <th scope="row" className="sticky left-0 whitespace-nowrap bg-surface pr-3 text-left text-[13px] font-semibold"><Link to={`/reports/learners/${l.enrolment_id}`} className="text-ink hover:text-brand">{l.name}</Link></th>
-                {l.cells.map((c, i) => <td key={r.outcomes[i]!.code}><span className={cx('block size-5 rounded', CELL[c])} title={`${r.outcomes[i]!.code}: ${c === 'none' ? t('rw.st.untried') : t(`rw.st.${c}`)}`} /></td>)}
+                {l.cells.map((c, i) => <td key={r.outcomes[i]!.code}><span className={cx('block size-5 rounded', CELL[c])} title={`${r.outcomes[i]!.code}: ${c === 'none' ? t('cr.noSim') : t(`rw.st.${c}`)}`} /></td>)}
               </tr>
             ))}
             <tr>
@@ -115,6 +115,7 @@ export default function ClassReport() {
         </table>
         <p className="mt-3 flex flex-wrap gap-3 text-[12px] text-muted">
           {(['strong', 'growing', 'weak', 'untried'] as const).map((k) => <span key={k} className="inline-flex items-center gap-1.5"><span className={cx('size-3 rounded', CELL[k])} />{t(`rw.st.${k}`)}</span>)}
+          <span className="inline-flex items-center gap-1.5"><span className={cx('size-3 rounded', CELL.none)} />{t('cr.noSim')}</span>
         </p>
       </Card>
     </div>

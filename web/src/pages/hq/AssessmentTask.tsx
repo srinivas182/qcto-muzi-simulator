@@ -81,7 +81,7 @@ function Editor({ code, a }: { code: string; a: AssessmentTaskDetail }) {
           </div>
           {can(session, 'content.review') && (
             <label className="flex items-center gap-2 text-[13px] font-medium text-ink">
-              <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!review?.by} disabled={dirty || (locale !== 'en' && !i18n[locale as 'zu'])} onChange={(e) => call.mutate({ path: '/review', body: { locale, reviewed: e.target.checked }, msg: e.target.checked ? t('ls.reviewedMsg') : undefined })} />
+              <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={!!review?.by} disabled={dirty || (locale !== 'en' && !i18n[locale as 'zu'])} onChange={(e) => call.mutate({ path: '/review', body: { locale, reviewed: e.target.checked }, msg: e.target.checked ? t('ls.reviewedMsg') : undefined })} />
               {review?.by ? t('ls.reviewedBy', { name: review.by }) : t('ap.markReviewed')}
             </label>
           )}
@@ -180,7 +180,7 @@ function QuestionEditor({ x, outcomes, onChange, readOnly, t }: { x: Question; o
             const toggle = () => onChange(x.type === 'single' ? { ...x, answer: i } : { ...x, answer: right ? x.answer.filter((k) => k !== i) : [...x.answer, i].sort() });
             return (
               <div key={i} className="flex items-center gap-2">
-                <input type={x.type === 'single' ? 'radio' : 'checkbox'} name={`a-${x.id}`} aria-label={`${t('ap.f.right')} ${i + 1}`} className="size-4 accent-[var(--brand)]" checked={right} disabled={readOnly} onChange={toggle} />
+                <input type={x.type === 'single' ? 'radio' : 'checkbox'} name={`a-${x.id}`} aria-label={`${t('ap.f.right')} ${i + 1}`} className="size-4 accent-[var(--brand-primary)]" checked={right} disabled={readOnly} onChange={toggle} />
                 <input aria-label={`${t('ap.f.option')} ${i + 1}`} className={inputClass} value={o} disabled={readOnly} onChange={(e) => onChange({ ...x, options: x.options.map((y, j) => (j === i ? e.target.value : y)) })} />
               </div>
             );
