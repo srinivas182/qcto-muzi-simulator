@@ -32,7 +32,7 @@ use App\Models\User;
 use App\Programmes\GuideImporter;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
-use Database\Seeders\Demo\CellphoneRepairScenarios;
+use Database\Seeders\Demo\Simulators;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 
@@ -105,7 +105,7 @@ final class DemoSeeder extends Seeder
         $this->demoBilling($context);
         $this->demoActivities($context);
         $this->demoAssessment($context);
-        $this->demoCellphoneRepair($context);
+        $this->demoSimulators($context);
         $this->demoLearners($context);
         $this->demoCohort($context);
 
@@ -337,30 +337,32 @@ final class DemoSeeder extends Seeder
     }
 
     /**
-     * The Cellphone Repair flagship (W1.4): five scenarios across a full repair day, published for the demo with no
-     * expert review on record (they wait for Muzi's subject expert), and two of them as practical tasks.
+     * The flagship and the C1 simulators (W1.4, C1): each programme's scenarios, published for the demo with no
+     * expert review on record (they wait for Muzi's subject experts), and some of them as practical tasks.
      */
-    private function demoCellphoneRepair(TenantContext $context): void
+    private function demoSimulators(TenantContext $context): void
     {
         $context->runAs(null, function (): void {
-            $version = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', 'cellphone-repair'))->where('status', 'published')->first();
-            if ($version === null || Activity::query()->where('programme_version_id', $version->id)->exists()) {
-                return;
-            }
             $catalogue = app(ActivityCatalogue::class);
-            $ids = [];
-            foreach (CellphoneRepairScenarios::ALL as $s) {
-                $activity = $catalogue->create($version, ['kind' => 'scenario', 'code' => $s['code'], 'title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'], 'weight' => $s['weight'],
-                    'content' => ScenarioContent::clean($s['content'])[0] + ['i18n' => [], 'review' => []]], $s['outcomes']);
-                $catalogue->publish($activity);
-                $ids[$s['code']] = $activity->id;
-            }
-            foreach ([['CPR-P01', 'Replace a cracked screen', 'CPR-S03'], ['CPR-P02', 'Remove a swollen battery safely', 'CPR-S04']] as $i => [$code, $title, $scenario]) {
-                AssessmentTask::query()->create([
-                    'programme_version_id' => $version->id, 'code' => $code, 'title' => $title, 'component' => 'practical', 'kind' => 'simulator',
-                    'activity_id' => $ids[$scenario], 'position' => $i + 1, 'required' => true, 'settings' => ['mode' => 'job', 'attempts' => 2],
-                    'status' => 'published', 'content' => [], 'content_version' => 1, 'published_at' => now(),
-                ]);
+            foreach (Simulators::all() as $programme => $set) {
+                $version = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', $programme))->where('status', 'published')->first();
+                if ($version === null || Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::SCENARIO)->exists()) {
+                    continue;
+                }
+                $ids = [];
+                foreach ($set['scenarios'] as $s) {
+                    $activity = $catalogue->create($version, ['kind' => 'scenario', 'code' => $s['code'], 'title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'], 'weight' => $s['weight'],
+                        'content' => ScenarioContent::clean($s['content'])[0] + ['i18n' => [], 'review' => []]], $s['outcomes']);
+                    $catalogue->publish($activity);
+                    $ids[$s['code']] = $activity->id;
+                }
+                foreach ($set['tasks'] as $i => [$code, $title, $scenario]) {
+                    AssessmentTask::query()->create([
+                        'programme_version_id' => $version->id, 'code' => $code, 'title' => $title, 'component' => 'practical', 'kind' => 'simulator',
+                        'activity_id' => $ids[$scenario], 'position' => $i + 1, 'required' => true, 'settings' => ['mode' => 'job', 'attempts' => 2],
+                        'status' => 'published', 'content' => [], 'content_version' => 1, 'published_at' => now(),
+                    ]);
+                }
             }
         }, platform: true);
     }
