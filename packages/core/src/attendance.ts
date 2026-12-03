@@ -1,0 +1,50 @@
+/** Sprint 8: attendance registers and check-in. */
+export type AttendanceStatus = 'present' | 'late' | 'absent';
+export type AttendanceFlag = 'outside' | 'no_location' | 'offline';
+
+export interface AttendanceRow {
+  enrolment_id: string; name: string; status: AttendanceStatus | 'waiting'; flags: AttendanceFlag[]; source: 'learner' | 'manual' | null;
+  checked_in_at: string | null; distance_m: number | null; reason: string | null; mark_id: string | null; selfie: boolean;
+}
+export interface AttendanceRegister {
+  id: string; cohort: { id: string; name: string }; title: string | null; place: 'centre' | 'online'; starts_at: string; ends_at: string;
+  grace_minutes: number; closed: boolean; counts: Record<AttendanceStatus | 'waiting' | 'flagged', number>; rows: AttendanceRow[];
+  /** The code on screen now (open registers only). */
+  now?: { code: string; qr: string; seconds_left: number } | null;
+}
+export interface AttendanceToday { sessions: AttendanceRegister[]; cohorts: { id: string; name: string }[] }
+export interface MyAttendance {
+  rate: number | null;
+  sessions: { id: string; title: string | null; starts_at: string; open: boolean; status: AttendanceStatus | null }[];
+}
+export interface AttendanceCheckIn {
+  client_id: string; enrolment_id?: string; code: string; session_id?: string | null; at?: string; offline?: boolean;
+  latitude?: number | null; longitude?: number | null; accuracy_m?: number | null; consent?: boolean;
+}
+
+/**
+ * What the class screen's QR code holds. The web shows a link (`…/learn/check-in?s=<session>&c=<code>`), so a
+ * phone's own camera opens the check-in page; the app also reads the plain form `simuwork:attend:<session>:<code>`.
+ */
+export function parseAttendanceQr(text: string): { session_id: string; code: string } | null {
+  const plain = /^simuwork:attend:([0-9a-f-]{36}):(\d{6})$/i.exec(text.trim());
+  if (plain) return { session_id: plain[1]!, code: plain[2]! };
+  const link = /\/learn\/check-in\?s=([0-9a-f-]{36})&c=(\d{6})/i.exec(text);
+  return link ? { session_id: link[1]!, code: link[2]! } : null;
+}
+
+export const attendanceLink = (origin: string, session: string, code: string) => `${origin}/learn/check-in?s=${session}&c=${code}`;
+
+/** Attended sessions in a row, newest first, ignoring sessions still open (the attendance streak). */
+export function attendanceStreak(sessions: MyAttendance['sessions']): number {
+  let n = 0;
+  for (const s of sessions) {
+    if (s.open && s.status === null) continue;
+    if (s.status === 'present' || s.status === 'late') n++;
+    else break;
+  }
+  return n;
+}
+
+/** Below this attendance (%), a learner is at risk (most SETA funding agreements require 80%). */
+export const ATTENDANCE_AT_RISK = 80;

@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -89,19 +90,34 @@ final class AttendanceController extends Controller
     public function checkIn(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'client_id' => ['required', 'uuid'], 'code' => ['required', 'string', 'max:12'], 'session_id' => ['nullable', 'uuid'], 'enrolment_id' => ['required', 'uuid'],
+            'client_id' => ['required', 'uuid'], 'code' => ['required', 'string', 'max:12'], 'session_id' => ['nullable', 'uuid'], 'enrolment_id' => ['nullable', 'uuid'],
             'at' => ['nullable', 'date'], 'offline' => ['sometimes', 'boolean'], 'consent' => ['sometimes', 'boolean'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'], 'longitude' => ['nullable', 'numeric', 'between:-180,180'], 'accuracy_m' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'selfie' => ['nullable', 'file', 'max:150'],
         ]);
         $user = $this->actor($request);
-        $enrolment = Enrolment::query()->findOrFail($data['enrolment_id']);
-        if (! Learner::query()->whereKey($enrolment->learner_id)->where('user_id', $user->id)->exists()) {
+        // Scanned from the class screen, the phone knows the session but not which of my classes it is.
+        $mine = Enrolment::query()->whereIn('learner_id', Learner::query()->where('user_id', $user->id)->select('id'))
+            ->when($data['enrolment_id'] ?? null, fn ($q, $id) => $q->whereKey($id))
+            ->when(($data['session_id'] ?? null) && ! ($data['enrolment_id'] ?? null), fn ($q) => $q->whereIn('cohort_id', AttendanceSession::query()->whereKey($data['session_id'])->select('cohort_id')))
+            ->whereIn('status', [Enrolment::ENROLLED, Enrolment::ACTIVE])->get();
+        if ($mine->isEmpty()) {
             throw new NotFoundHttpException;
         }
-        $mark = $this->attendance->checkIn($enrolment, $user, $data, $request->file('selfie'));
+        $error = null;
+        foreach ($mine as $enrolment) {
+            try {
+                $mark = $this->attendance->checkIn($enrolment, $user, $data, $request->file('selfie'));
 
-        return response()->json(['data' => ['status' => $mark->status, 'flags' => $mark->flags, 'checked_in_at' => $mark->checked_in_at?->toIso8601String()]]);
+                return response()->json(['data' => ['status' => $mark->status, 'flags' => $mark->flags, 'checked_in_at' => $mark->checked_in_at?->toIso8601String(), 'enrolment_id' => $enrolment->id]]);
+            } catch (ValidationException $e) {
+                $error = $e;
+                if (! array_key_exists('code', $e->errors())) {
+                    throw $e;
+                }
+            }
+        }
+        throw $error ?? new NotFoundHttpException;
     }
 
     /** Learner: my attendance in a class. */

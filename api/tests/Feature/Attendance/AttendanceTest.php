@@ -156,6 +156,8 @@ final class AttendanceTest extends AccessTestCase
 
         // Offline at 09:05 with that moment's code, sent at 09:40: present, flagged offline.
         Carbon::setTestNow('2027-03-10 07:40:00');
+        // Scanned from the screen: the session is known, the class isn't sent.
+        $this->checkIn($bongi, ['code' => '123', 'session_id' => $id, 'enrolment_id' => null])->assertUnprocessable()->assertJsonValidationErrors('code');
         $this->checkIn($bongi, ['code' => $this->code($id, '2027-03-10 07:05:00'), 'at' => '2027-03-10T09:05:10+02:00', 'offline' => '1', 'latitude' => -26.2485, 'longitude' => 27.8540])
             ->assertOk()->assertJsonPath('data.status', 'present')->assertJsonPath('data.flags', ['offline']);
         // A code from 09:05 doesn't work at 09:40 online.
