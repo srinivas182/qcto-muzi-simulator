@@ -12,22 +12,26 @@ const content: ScenarioContent = { scene: 'robot-cell', pass_mark: 70, job: null
   { id: 'stop', type: 'tap', target: 'estop', prompt: 'Stop the robot.', hints: [], why: '', outcome: null, lesson: null, critical: true, only: [], sets: {}, wrong: [] },
 ] } as unknown as ScenarioContent;
 
+const openLooks = () => fireEvent.click(screen.getByRole('button', { name: /^Look: / }));
+
 async function run() {
   const { SimRunner } = await import('../components/sim/SimRunner');
   render(<I18nProvider><SimRunner content={content} mode="practice" customer={null} onMove={() => undefined} onDone={() => undefined} onQuit={() => undefined} /></I18nProvider>);
 }
 
-describe('3D look (Simple / Standard / Detailed, W1.1)', () => {
+describe('3D look (No 3D / Simple / Standard / Detailed / Cinematic, W1.1 and C1.1)', () => {
   beforeEach(() => { localStorage.clear(); seen.length = 0; });
   afterEach(() => { delete SCENE_INFO['robot-cell']!.detail_kb; });
 
-  it('starts realistic (Standard) with data saver on, offers Simple and Standard, and keeps the scene’s object buttons', async () => {
+  it('starts realistic (Standard) with data saver on, previews every look with its data cost, and keeps the object buttons', async () => {
     await run();
     expect(await screen.findByText('3D robot-cell standard')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Look: Standard' })).toHaveAttribute('aria-expanded', 'false');
+    openLooks();
     const look = screen.getByRole('group', { name: '3D look' });
-    expect(look).toHaveTextContent('Simple');
-    expect(look).toHaveTextContent('Standard');
-    expect(look).not.toHaveTextContent('Detailed'); // no models in this scene
+    expect([...look.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['No 3D', 'Simple', 'Standard', 'Cinematic']); // no models here: no Detailed
+    expect(look).toHaveTextContent('Big buttons. Works on any phone, any signal.');
+    expect(look).not.toHaveTextContent('KB download'); // nothing here downloads anything
     expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Emergency stop' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Status lamp' })).toBeNull(); // shown only
@@ -37,9 +41,26 @@ describe('3D look (Simple / Standard / Detailed, W1.1)', () => {
     SCENE_INFO['robot-cell']!.detail_kb = 240;
     localStorage.setItem('sw.dataSaver', 'off');
     await run();
-    fireEvent.click(await screen.findByRole('button', { name: 'Detailed (240 KB)' }));
+    await screen.findByText('3D robot-cell standard');
+    openLooks();
+    expect(screen.getByRole('button', { name: 'Detailed' })).toHaveTextContent('+240 KB download');
+    fireEvent.click(screen.getByRole('button', { name: 'Detailed' }));
     expect(seen.at(-1)).toMatchObject({ sceneId: 'robot-cell', quality: 'detailed' });
     expect(localStorage.getItem('sw.sim.look')).toBe('detailed');
+    expect(screen.queryByRole('group', { name: '3D look' })).toBeNull(); // the picker closes after a choice
+  });
+
+  it('Cinematic is chosen like any look; No 3D switches to big buttons and back', async () => {
+    await run();
+    await screen.findByText('3D robot-cell standard');
+    openLooks();
+    fireEvent.click(screen.getByRole('button', { name: 'Cinematic' }));
+    expect(await screen.findByText('3D robot-cell cinematic')).toBeInTheDocument();
+    openLooks();
+    fireEvent.click(screen.getByRole('button', { name: 'No 3D' }));
+    expect(screen.queryByText(/^3D robot-cell/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Look: No 3D' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Emergency stop/ })).toBeInTheDocument();
   });
 
   it('data saver holds back the Detailed download even if it was picked before', async () => {
@@ -47,6 +68,7 @@ describe('3D look (Simple / Standard / Detailed, W1.1)', () => {
     localStorage.setItem('sw.sim.look', 'detailed');
     await run();
     await screen.findByText('3D robot-cell standard');
+    openLooks();
     expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -57,6 +79,7 @@ describe('3D look (Simple / Standard / Detailed, W1.1)', () => {
     expect(await screen.findByText('3D robot-cell simple')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('simpler look');
 
+    openLooks();
     fireEvent.click(screen.getByRole('button', { name: 'Standard' }));
     await screen.findByText('3D robot-cell standard');
     act(() => seen.at(-1)!.onFrames!(Array(24).fill(80)));

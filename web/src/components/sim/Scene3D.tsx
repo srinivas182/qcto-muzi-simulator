@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SimEffect } from '@simuwork/core';
 import { SCENE_DEFS } from '../../sim/scenes';
-import { medianFrameMs, type Quality } from '../../sim/quality';
+import { loadsModels, medianFrameMs, type Quality } from '../../sim/quality';
+import { dataSaver } from '../../lib/attempts';
 import { SceneView } from '../../sim/view';
 
 /** `?fps` in the address shows the measured frame rate and level, for checking on a real phone (Sprint W1.5). */
@@ -32,7 +33,7 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
   useEffect(() => {
     const def = SCENE_DEFS[sceneId];
     if (!def || !canvas.current) return;
-    const loadModel = quality === 'detailed'
+    const loadModel = loadsModels(quality, dataSaver.get())
       ? async (url: string) => {
         const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
           import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js'),
@@ -57,6 +58,8 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
   return (
     <>
       <canvas ref={canvas} role="img" aria-label={label} className="block h-full w-full touch-none select-none" />
+      {/* Cinematic: a soft vignette, drawn by the browser rather than the GPU scene, so it costs nothing per frame. */}
+      {quality === 'cinematic' && <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.45)_100%)]" />}
       {showFps() && (
         <output className="absolute left-2 top-2 rounded bg-black/70 px-2 py-1 font-mono text-[12px] text-white">
           {quality}{quality === 'simple' ? '' : ` · ${fps === null ? '…' : `${fps} fps`}`}

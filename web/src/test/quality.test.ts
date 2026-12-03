@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FINISHES, finishOf } from '../sim/kit';
-import { isSlow, medianFrameMs, parseChoice, startQuality, stepDown } from '../sim/quality';
+import { isSlow, loadsModels, medianFrameMs, parseChoice, startQuality, stepDown } from '../sim/quality';
 
 const device = { dataSaver: false, hasModels: true, webgl2: true };
 
@@ -14,6 +14,17 @@ describe('3D quality (W1.1)', () => {
     expect(startQuality('detailed', device)).toBe('detailed');
     expect(startQuality('detailed', { ...device, dataSaver: true })).toBe('standard');
     expect(startQuality('detailed', { ...device, hasModels: false })).toBe('standard');
+  });
+
+  it('Cinematic (C1.1) needs no models of its own; on data saver it keeps the lighting but skips the models', () => {
+    expect(startQuality('cinematic', { ...device, dataSaver: true, hasModels: false })).toBe('cinematic');
+    expect(loadsModels('cinematic', false)).toBe(true);
+    expect(loadsModels('cinematic', true)).toBe(false);
+    expect(loadsModels('detailed', false)).toBe(true);
+    expect(loadsModels('standard', false)).toBe(false);
+    expect(stepDown('cinematic')).toBe('detailed');
+    expect(parseChoice('cinematic')).toBe('cinematic');
+    expect(startQuality('cinematic', { ...device, webgl2: false })).toBe('simple');
   });
 
   it('a phone without WebGL 2 always gets Simple', () => {
