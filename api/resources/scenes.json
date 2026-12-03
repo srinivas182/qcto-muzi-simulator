@@ -91,7 +91,10 @@
     "gripper": "worn",
     "gripper-new": "bench",
     "tester": "bench",
-    "lamp": "green"
+    "lamp": "green",
+    "sensor": "ok",
+    "logbook": "open",
+    "ppe": "bench"
   },
   "drone-bench": {
     "drone-power": "off",
