@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Box, CheckCircle2, CircleDot, Circle, ClipboardCheck, ListChecks } from 'lucide-react';
+import { ArrowLeft, BookOpen, Box, CheckCircle2, CircleDot, Circle, ClipboardCheck, ListChecks, CalendarCheck } from 'lucide-react';
 import type { LearnActivity, LearnRewards } from '@simuwork/core';
 import { Stars } from '../../components/rewards/Rewards';
 import { Card, cx, Skeleton } from '../../components/ui';
@@ -28,7 +28,11 @@ export default function Programme() {
             <div className="flex justify-between text-[13px]"><span className="font-semibold text-ink">{t('lh.progress')}</span><span className="text-muted">{d.progress}%</span></div>
             <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand" style={{ width: `${d.progress}%` }} /></div>
           </div>
-          <Link to={`/learn/enrolments/${eid}/checklist`} className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:border-brand">
+          <Link to={`/learn/enrolments/${eid}/attendance`} className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:border-brand">
+            <CalendarCheck className="size-5 text-brand" />
+            <span className="flex-1"><span className="block font-semibold text-ink">{t('ck.title')}</span><span className="block text-[13px] text-muted">{t('ck.cardLead')}</span></span>
+          </Link>
+          <Link to={`/learn/enrolments/${eid}/checklist`} className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:border-brand">
             <ListChecks className="size-5 text-brand" />
             <span className="flex-1"><span className="block font-semibold text-ink">{t('jr.title')}</span><span className="block text-[13px] text-muted">{t('jr.cardLead')}</span></span>
           </Link>

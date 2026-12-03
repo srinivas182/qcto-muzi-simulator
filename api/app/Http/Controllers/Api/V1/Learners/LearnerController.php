@@ -6,9 +6,11 @@ namespace App\Http\Controllers\Api\V1\Learners;
 
 use App\Http\Controllers\Controller;
 use App\Learners\LearnerDirectory;
+use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Staff\AttendanceRisk;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,7 +42,13 @@ final class LearnerController extends Controller
 
     public function show(Learner $learner): JsonResponse
     {
-        return response()->json(['data' => LearnerDirectory::present($learner)]);
+        // Attendance per current class (Sprint 8.5): below 80% is flagged on the profile.
+        $current = Enrolment::query()->with('cohort:id,name')->where('learner_id', $learner->id)->whereIn('status', Enrolment::CURRENT)->get();
+        $rates = AttendanceRisk::rates($current->pluck('id')->all());
+
+        return response()->json(['data' => LearnerDirectory::present($learner) + ['attendance' => $current->map(fn (Enrolment $e) => [
+            'enrolment_id' => $e->id, 'cohort' => $e->cohort->name, 'rate' => $rates[$e->id] ?? null, 'at_risk' => ($rates[$e->id] ?? 100) < AttendanceRisk::THRESHOLD,
+        ])->values()->all()]]);
     }
 
     public function store(Request $request): JsonResponse

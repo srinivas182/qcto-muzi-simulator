@@ -59,10 +59,12 @@ export interface CohortBoard {
   activities: { id: string; kind: 'lesson' | 'scenario'; code: string; title: string; required: boolean }[];
   learners: {
     id: string; name: string; status: EnrolmentStatus; progress: number; last_activity_at: string | null; at_risk: boolean;
+    /** Sprint 8.5: attended out of closed registers (%), null before the first closed register; below 80% is at risk. */
+    attendance?: number | null; attendance_risk?: boolean;
     job_ready: { shown: number; of: number };
     cells: Record<string, { status: 'started' | 'done'; best: number | null; tries: number; job_passed: boolean } | null>;
   }[];
-  summary: { learners: number; average: number; at_risk: number; job_ready: number };
+  summary: { learners: number; average: number; at_risk: number; job_ready: number; attendance_risk?: number };
 }
 
 export interface CohortDetail extends CohortItem {

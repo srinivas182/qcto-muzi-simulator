@@ -54,3 +54,4 @@ export { default as ClipboardCheck } from 'lucide-react-native/icons/clipboard-c
 export { default as Star } from 'lucide-react-native/icons/star';
 export { default as Flame } from 'lucide-react-native/icons/flame';
 export { default as Trophy } from 'lucide-react-native/icons/trophy';
+export { default as CalendarCheck } from 'lucide-react-native/icons/calendar-check';

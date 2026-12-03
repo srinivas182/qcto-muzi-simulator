@@ -72,13 +72,30 @@ describe('sign-in', () => {
     expect(screen.getByRole('tab', { name: 'Simulate' })).toBeOnTheScreen();
   });
 
-  it('gives staff a pointer to the web portal and no learning tabs', async () => {
+  it('gives a facilitator today\'s registers and opens one from the phone, with no learning tabs', async () => {
     await seed({ signedIn: true });
-    mockApi({ '/session': { data: session({ permissions: ['classes.view', 'attendance.mark'] }) } });
+    const reg = { id: 'r1', cohort: { id: 'c1', name: 'TS March' }, title: null, place: 'centre', starts_at: '2027-03-10T07:00:00Z', ends_at: '2027-03-10T10:00:00Z', grace_minutes: 15, closed: false,
+      counts: { present: 0, late: 0, absent: 0, waiting: 1, flagged: 0 }, rows: [{ enrolment_id: 'e1', name: 'Sipho Ndlovu', status: 'waiting', flags: [], source: null, checked_in_at: null, distance_m: null, reason: null, mark_id: null, selfie: false }],
+      now: { code: '482913', qr: 'simuwork:attend:r1:482913', seconds_left: 20 } };
+    const calls = mockApi({ '/session': { data: session({ permissions: ['classes.view', 'attendance.mark'] }) }, '/staff/today': { data: { registers: [], classes: [{ id: 'c1', name: 'TS March' }] } },
+      '/cohorts/c1/attendance-sessions': { data: reg }, '/attendance-sessions/r1': { data: reg } });
     await renderRouter('./app', { initialUrl: '/home' });
-    expect(await screen.findByText('Your tools are on the web for now')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(await screen.findByLabelText('Open a register for TS March')));
+    expect(await screen.findByText('482 913')).toBeOnTheScreen();
+    expect(screen.getByText('Sipho Ndlovu')).toBeOnTheScreen();
+    expect(calls.some((c) => c.path === '/cohorts/c1/attendance-sessions' && c.init.method === 'POST')).toBe(true);
+  });
+
+  it('shows a manager the numbers and an assessor the runs to decide', async () => {
+    await seed({ signedIn: true });
+    const run = { id: 'a1', kind: 'run', enrolment_id: 'e1', learner: 'Thandi Mokoena', cohort: 'TS', task: { id: 't1', code: 'TS-P01', title: 'Fix the slow PC' }, round: 1, rounds_allowed: 3, score: 92, passed: true, critical: false };
+    mockApi({ '/session': { data: session({ permissions: ['staff.manage', 'assessments.review'] }) },
+      '/staff/today': { data: { numbers: { learners: 42, attendance_week: 86, at_risk: 3, runs_week: 120 }, assess: { runs: 1, observe: 0, mark: 2, next: [run] } } } });
+    await renderRouter('./app', { initialUrl: '/home' });
+    expect(await screen.findByText('86%')).toBeOnTheScreen();
+    expect(screen.getByText('1 runs · 0 observations · 2 tests to mark')).toBeOnTheScreen();
+    expect(screen.getByText('Thandi Mokoena')).toBeOnTheScreen();
     expect(screen.queryByRole('tab', { name: 'Simulate' })).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Me' })).toBeOnTheScreen();
   });
 
   it('sends a signed-out person to sign-in', async () => {

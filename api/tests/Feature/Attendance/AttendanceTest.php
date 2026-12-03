@@ -1,0 +1,280 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Attendance;
+
+use App\Attendance\Attendance;
+use App\Learners\IdNumbers;
+use App\Models\AttendanceMark;
+use App\Models\AttendanceSession;
+use App\Models\Centre;
+use App\Models\Cohort;
+use App\Models\Enrolment;
+use App\Models\Learner;
+use App\Models\LicencePool;
+use App\Models\Package;
+use App\Models\ProgrammeVersion;
+use App\Programmes\GuideImporter;
+use App\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Access\AccessTestCase;
+
+/** Sprint 8.1: attendance registers, rotating codes, geofence flags, offline check-ins, selfies and retention. */
+final class AttendanceTest extends AccessTestCase
+{
+    private ProgrammeVersion $version;
+
+    private Cohort $cohort;
+
+    private string $facilitator;
+
+    private string $admin;
+
+    /** @var array{0: string, 1: Enrolment} */
+    private array $sipho;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2027-03-10 06:55:00'); // 08:55 in Johannesburg
+        Storage::fake('local');
+        app(GuideImporter::class)->import(publish: true);
+        app(TenantContext::class)->clear();
+        $programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
+        $this->version = ProgrammeVersion::query()->where('programme_id', $programme)->where('status', 'published')->firstOrFail();
+        $this->cohort = app(TenantContext::class)->runAs($this->ubuntu, fn () => Cohort::query()->create([
+            'centre_id' => Centre::query()->create(['name' => 'Soweto', 'latitude' => -26.2485, 'longitude' => 27.8540, 'geofence_radius_m' => 150])->id,
+            'programme_id' => $programme, 'programme_version_id' => $this->version->id, 'name' => 'TS March', 'starts_on' => '2027-03-01', 'join_code' => strtoupper(Str::random(8)),
+        ]));
+        [$user, $this->facilitator] = $this->person($this->ubuntu, 'facilitator');
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->cohort->facilitators()->attach($user->id, ['tenant_id' => $this->ubuntu->id]));
+        [, $this->admin] = $this->person($this->ubuntu, 'tp_admin');
+        $this->sipho = $this->enrolled('Sipho');
+        // Most tests check in without a selfie; the default (selfie on) has its own test.
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->ubuntu->forceFill(['settings' => ['attendance' => ['selfie' => false]]])->save());
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    /** @return array{0: string, 1: Enrolment} */
+    private function enrolled(string $name): array
+    {
+        [$user, $token] = $this->person($this->ubuntu, 'learner');
+        $package = Package::query()->create(['code' => 'ts'.Str::random(4), 'name' => 'TS', 'programme_id' => $this->version->programme_id, 'includes_simulators' => true, 'includes_courses' => true, 'billing' => 'term', 'term_months' => 12, 'min_seats' => 1]);
+
+        return [$token, app(TenantContext::class)->runAs($this->ubuntu, function () use ($user, $package, $name): Enrolment {
+            $pool = LicencePool::query()->forceCreate(['package_id' => $package->id, 'programme_id' => $this->version->programme_id, 'billing' => 'term', 'term_months' => 12, 'unit_price_cents' => 1, 'seats' => 5, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31', 'status' => 'active']);
+            $learner = Learner::query()->create(['user_id' => $user->id, 'first_names' => $name, 'surname' => 'Ndlovu', 'id_type' => 'passport', 'phone' => '+2782'.random_int(1000000, 9999999), 'status' => 'active'] + IdNumbers::protect('passport', 'P'.random_int(1000000, 9999999)));
+
+            return Enrolment::query()->create(['learner_id' => $learner->id, 'cohort_id' => $this->cohort->id, 'programme_id' => $this->version->programme_id, 'programme_version_id' => $this->version->id, 'licence_pool_id' => $pool->id, 'seat_taken_at' => '2027-03-01 08:00:00', 'status' => 'active']);
+        })];
+    }
+
+    private function open(array $body = []): TestResponse
+    {
+        return $this->fresh()->postJson($this->url("/cohorts/{$this->cohort->id}/attendance-sessions"), $body + ['starts_at' => '2027-03-10T09:00:00+02:00', 'ends_at' => '2027-03-10T12:00:00+02:00', 'title' => 'Networking'], $this->bearer($this->facilitator));
+    }
+
+    /** @param array{0: string, 1: Enrolment} $who */
+    private function checkIn(array $who, array $body, ?UploadedFile $selfie = null): TestResponse
+    {
+        $data = $body + ['client_id' => (string) Str::uuid(), 'enrolment_id' => $who[1]->id];
+        if ($selfie !== null) {
+            $data['selfie'] = $selfie;
+        }
+
+        return $this->fresh()->post($this->url('/learn/attendance/check-in'), $data, $this->bearer($who[0]) + ['Accept' => 'application/json']);
+    }
+
+    private function code(string $session, ?string $at = null): string
+    {
+        return app(TenantContext::class)->runAs($this->ubuntu, fn () => Attendance::code(AttendanceSession::query()->findOrFail($session), $at === null ? null : CarbonImmutable::parse($at)));
+    }
+
+    public function test_the_rotating_code_is_stable_in_a_window_changes_after_and_accepts_the_last_one(): void
+    {
+        $s = new AttendanceSession(['secret' => str_repeat('ab', 32)]);
+        $t = CarbonImmutable::parse('2027-03-10 07:00:00');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', Attendance::code($s, $t));
+        $this->assertSame(Attendance::code($s, $t), Attendance::code($s, $t->addSeconds(29)));
+        $this->assertNotSame(Attendance::code($s, $t), Attendance::code($s, $t->addSeconds(30)));
+        $this->assertTrue(Attendance::valid($s, Attendance::code($s, $t), $t->addSeconds(45)));  // a slow typist
+        $this->assertFalse(Attendance::valid($s, Attendance::code($s, $t), $t->addSeconds(75))); // too old
+        $this->assertSame(0, Attendance::metres(-26.2485, 27.8540, -26.2485, 27.8540));
+        $this->assertEqualsWithDelta(1112, Attendance::metres(-26.2485, 27.8540, -26.2385, 27.8540), 5);
+    }
+
+    public function test_a_learner_checks_in_with_the_code_location_and_selfie_and_the_facilitator_sees_it(): void
+    {
+        $open = $this->open()->assertCreated()->assertJsonPath('data.counts.waiting', 1)->assertJsonMissingPath('data.secret');
+        $id = (string) $open->json('data.id');
+        $this->assertSame($open->json('data.now.code'), $this->code($id));
+        $this->assertSame("simuwork:attend:{$id}:".$open->json('data.now.code'), $open->json('data.now.qr'));
+        $this->assertAudited('attendance.opened');
+
+        $this->checkIn($this->sipho, ['code' => '000000', 'latitude' => -26.2485, 'longitude' => 27.8540])->assertUnprocessable()->assertJsonValidationErrors('code');
+
+        // A selfie needs consent first; then it's stored privately.
+        $selfie = UploadedFile::fake()->image('me.jpg', 320, 320)->size(60);
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy_m' => 20], $selfie)->assertUnprocessable()->assertJsonValidationErrors('consent');
+        $client = (string) Str::uuid();
+        $this->checkIn($this->sipho, ['client_id' => $client, 'code' => $this->code($id), 'latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy_m' => 20, 'consent' => '1'], UploadedFile::fake()->image('me.jpg', 320, 320)->size(60))
+            ->assertOk()->assertJsonPath('data.status', 'present')->assertJsonPath('data.flags', []);
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->assertDatabaseHas('user_consents', ['purpose' => 'attendance_selfie', 'version' => '2026-12', 'granted' => true]));
+        // Sent twice from the phone: the same mark.
+        $this->checkIn($this->sipho, ['client_id' => $client, 'code' => '999999'])->assertOk()->assertJsonPath('data.status', 'present');
+
+        $register = $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertOk()
+            ->assertJsonPath('data.counts.present', 1)->assertJsonPath('data.rows.0.selfie', true)->assertJsonPath('data.rows.0.distance_m', 15);
+        $mark = (string) $register->json('data.rows.0.mark_id');
+        $this->fresh()->get($this->url("/attendance-marks/{$mark}/selfie"), $this->bearer($this->facilitator))->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->fresh()->get($this->url("/attendance-marks/{$mark}/selfie"), $this->bearer($this->sipho[0]) + ['Accept' => 'application/json'])->assertForbidden();
+
+        $today = $this->fresh()->getJson($this->url('/attendance/today'), $this->bearer($this->facilitator))->assertOk();
+        $this->assertSame([$id], array_column($today->json('data.sessions'), 'id'));
+    }
+
+    public function test_far_away_late_and_offline_check_ins_are_flagged_not_refused(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $thandi = $this->enrolled('Thandi');
+        $bongi = $this->enrolled('Bongi');
+
+        // 1.1 km away: flagged.
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2385, 'longitude' => 27.8540, 'accuracy_m' => 30])->assertOk()->assertJsonPath('data.flags', ['outside']);
+        // No location at all: flagged.
+        $this->checkIn($thandi, ['code' => $this->code($id)])->assertOk()->assertJsonPath('data.flags', ['no_location']);
+
+        // Offline at 09:05 with that moment's code, sent at 09:40: present, flagged offline.
+        Carbon::setTestNow('2027-03-10 07:40:00');
+        // Scanned from the screen: the session is known, the class isn't sent.
+        $this->checkIn($bongi, ['code' => '123', 'session_id' => $id, 'enrolment_id' => null])->assertUnprocessable()->assertJsonValidationErrors('code');
+        $this->checkIn($bongi, ['code' => $this->code($id, '2027-03-10 07:05:00'), 'at' => '2027-03-10T09:05:10+02:00', 'offline' => '1', 'latitude' => -26.2485, 'longitude' => 27.8540])
+            ->assertOk()->assertJsonPath('data.status', 'present')->assertJsonPath('data.flags', ['offline']);
+        // A code from 09:05 doesn't work at 09:40 online.
+        $late = $this->enrolled('Late');
+        $this->checkIn($late, ['code' => $this->code($id, '2027-03-10 07:05:00'), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertUnprocessable();
+        // After the 15-minute grace: late.
+        $this->checkIn($late, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk()->assertJsonPath('data.status', 'late');
+
+        // Showing up counts as an active day for the learner's streak.
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->sipho[1]->id}/rewards"), $this->bearer($this->sipho[0]))->assertOk()->assertJsonPath('data.streak.days', 1)->assertJsonPath('data.streak.today', true);
+
+        $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertOk()
+            ->assertJsonPath('data.counts.present', 3)->assertJsonPath('data.counts.late', 1)->assertJsonPath('data.counts.flagged', 2);
+    }
+
+    public function test_the_facilitator_marks_by_hand_with_a_reason_and_closing_marks_the_rest_absent(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $thandi = $this->enrolled('Thandi');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/marks"), ['enrolment_id' => $thandi[1]->id, 'status' => 'present'], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/marks"), ['enrolment_id' => $thandi[1]->id, 'status' => 'present', 'reason' => 'Phone battery flat'], $this->bearer($this->facilitator))
+            ->assertOk()->assertJsonPath('data.counts.present', 1);
+        $this->assertAudited('attendance.marked');
+        // A learner can't mark the register.
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/marks"), ['enrolment_id' => $this->sipho[1]->id, 'status' => 'present', 'reason' => 'me'], $this->bearer($this->sipho[0]))->assertForbidden();
+
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/close"), [], $this->bearer($this->facilitator))->assertOk()
+            ->assertJsonPath('data.closed', true)->assertJsonPath('data.counts.absent', 1)->assertJsonPath('data.counts.waiting', 0);
+        $this->assertAudited('attendance.closed');
+        // Closed: no more online check-ins.
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertUnprocessable();
+
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->sipho[1]->id}/attendance"), $this->bearer($this->sipho[0]))->assertOk()->assertJsonPath('data.rate', 0)->assertJsonPath('data.sessions.0.status', 'absent');
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$thandi[1]->id}/attendance"), $this->bearer($thandi[0]))->assertOk()->assertJsonPath('data.rate', 100);
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$thandi[1]->id}/attendance"), $this->bearer($this->sipho[0]))->assertNotFound();
+    }
+
+    public function test_selfies_are_deleted_after_the_retention_period_and_other_providers_see_nothing(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540, 'consent' => '1'], UploadedFile::fake()->image('me.jpg', 200, 200)->size(40))->assertOk();
+        $path = (string) app(TenantContext::class)->runAs($this->ubuntu, fn () => AttendanceMark::query()->value('selfie_path'));
+        Storage::disk('local')->assertExists($path);
+
+        $this->artisan('attendance:purge-selfies')->assertSuccessful();
+        Storage::disk('local')->assertExists($path); // still within 90 days
+        Carbon::setTestNow('2027-06-10 07:00:00');
+        $this->artisan('attendance:purge-selfies')->assertSuccessful();
+        Storage::disk('local')->assertMissing($path);
+        $this->assertNull(app(TenantContext::class)->runAs($this->ubuntu, fn () => AttendanceMark::query()->value('selfie_path')));
+
+        [, $lebone] = $this->person($this->lebone, 'tp_admin');
+        $this->fresh()->getJson($this->url("/attendance-sessions/{$id}", 'lebone.simuwork.test'), $this->bearer($lebone))->assertNotFound();
+    }
+
+    public function test_the_staff_app_home_shows_only_what_each_role_uses(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/close"), [], $this->bearer($this->facilitator))->assertOk();
+
+        $f = $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->facilitator))->assertOk();
+        $this->assertSame([$id], array_column($f->json('data.registers'), 'id'));
+        $f->assertJsonMissingPath('data.registers.0.rows')->assertJsonMissingPath('data.numbers')->assertJsonPath('data.classes.0.name', 'TS March');
+
+        $m = $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->admin))->assertOk();
+        $m->assertJsonPath('data.numbers.learners', 1)->assertJsonPath('data.numbers.attendance_week', 0)->assertJsonPath('data.numbers.at_risk', 1);
+
+        $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->sipho[0]))->assertOk()->assertExactJson(['data' => []]);
+    }
+
+    public function test_the_register_exports_as_csv_and_pdf_and_shows_on_class_progress(): void
+    {
+        $id = (string) $this->open(['title' => '=HYPERLINK("x")'])->json('data.id');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $thandi = $this->enrolled('Thandi');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/close"), [], $this->bearer($this->facilitator))->assertOk();
+
+        $csv = $this->fresh()->get($this->url("/cohorts/{$this->cohort->id}/attendance.csv?from=2027-03-01&to=2027-03-31"), $this->bearer($this->facilitator))->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=utf-8')->getContent();
+        $lines = array_values(array_filter(explode("\n", (string) $csv)));
+        $this->assertCount(3, $lines);
+        $this->assertStringContainsString('2027-03-10,09:00,12:00,"\'=HYPERLINK(""x"")",centre,"Sipho Ndlovu",present,08:55', $lines[1]);
+        $this->assertStringContainsString('"Thandi Ndlovu",absent', $lines[2]);
+        $this->assertAudited('attendance.exported');
+        $this->fresh()->get($this->url("/cohorts/{$this->cohort->id}/attendance.csv?from=2026-01-01&to=2027-03-31"), $this->bearer($this->facilitator) + ['Accept' => 'application/json'])->assertUnprocessable();
+
+        $pdf = $this->fresh()->get($this->url("/attendance-sessions/{$id}/register.pdf"), $this->bearer($this->facilitator))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
+        $this->assertAudited('attendance.register_printed');
+        $this->fresh()->get($this->url("/attendance-sessions/{$id}/register.pdf"), $this->bearer($this->sipho[0]) + ['Accept' => 'application/json'])->assertForbidden();
+
+        $board = $this->fresh()->getJson($this->url("/cohorts/{$this->cohort->id}/progress"), $this->bearer($this->admin))->assertOk();
+        $rows = collect($board->json('data.learners'))->keyBy('name');
+        $this->assertSame(100, $rows['Sipho Ndlovu']['attendance']);
+        $this->assertSame(0, $rows['Thandi Ndlovu']['attendance']);
+        $this->assertTrue($rows['Thandi Ndlovu']['attendance_risk']);
+        $board->assertJsonPath('data.summary.attendance_risk', 1);
+        $this->fresh()->getJson($this->url("/learners/{$thandi[1]->learner_id}"), $this->bearer($this->admin))->assertOk()
+            ->assertJsonPath('data.attendance.0.rate', 0)->assertJsonPath('data.attendance.0.at_risk', true)->assertJsonPath('data.attendance.0.cohort', 'TS March');
+    }
+
+    public function test_a_selfie_is_on_by_default_and_the_provider_can_switch_it_off_and_set_retention(): void
+    {
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->ubuntu->forceFill(['settings' => []])->save());
+        $this->fresh()->getJson($this->url('/academy/attendance'), $this->bearer($this->admin))->assertOk()->assertExactJson(['data' => ['selfie' => true, 'selfie_days' => 90]]);
+        $id = (string) $this->open()->json('data.id');
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->sipho[1]->id}/attendance"), $this->bearer($this->sipho[0]))->assertJsonPath('data.selfie_required', true);
+        $this->checkIn($this->sipho, ['code' => $this->code($id)])->assertUnprocessable()->assertJsonPath('errors.selfie.0', 'selfie_required');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'consent' => '1'], UploadedFile::fake()->image('me.jpg', 200, 200)->size(40))->assertOk();
+
+        $this->fresh()->patchJson($this->url('/academy/attendance'), ['selfie' => false, 'selfie_days' => 30], $this->bearer($this->facilitator))->assertForbidden();
+        $this->fresh()->patchJson($this->url('/academy/attendance'), ['selfie_days' => 3], $this->bearer($this->admin))->assertUnprocessable();
+        $this->fresh()->patchJson($this->url('/academy/attendance'), ['selfie' => false, 'selfie_days' => 30], $this->bearer($this->admin))->assertOk()->assertExactJson(['data' => ['selfie' => false, 'selfie_days' => 30]]);
+        $this->assertAudited('attendance.settings_changed');
+        $thandi = $this->enrolled('Thandi');
+        $this->checkIn($thandi, ['code' => $this->code($id)])->assertOk();
+    }
+}

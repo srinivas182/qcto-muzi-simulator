@@ -208,6 +208,7 @@ function LearnerDrawer({ learner, manage, reveal, onClose }: { learner: LearnerI
       </dl>
       {number && <p className="mt-2 text-[12px] text-muted">{t('lrn.revealNote')}</p>}
       <QctoSummary learner={learner} manage={manage} />
+      <AttendanceSummary id={learner.id} />
 
       {manage && (
         <div className="mt-6 space-y-3">
@@ -308,6 +309,27 @@ function ImportLearners({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
       )}
     </Drawer>
+  );
+}
+
+/** Attendance per current class (Sprint 8.5); below 80% is flagged. */
+function AttendanceSummary({ id }: { id: string }) {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['learner', id], queryFn: () => api<{ data: { attendance?: { enrolment_id: string; cohort: string; rate: number | null; at_risk: boolean }[] } }>(`/learners/${id}`) });
+  const rows = q.data?.data.attendance ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-5">
+      <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-muted">{t('at.title')}</h3>
+      <ul className="divide-y divide-line rounded-xl border border-line">
+        {rows.map((r) => (
+          <li key={r.enrolment_id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[14px]">
+            <span className="text-ink">{r.cohort}</span>
+            <Badge tone={r.rate === null ? 'neutral' : r.at_risk ? 'danger' : 'success'}>{r.rate === null ? '–' : `${r.rate}%`}</Badge>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

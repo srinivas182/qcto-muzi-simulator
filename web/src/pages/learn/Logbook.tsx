@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Briefcase, Camera, CircleCheck, CircleHelp, Clock, WifiOff } from 'lucide-react';
-import type { CheckIn, LogbookEntryOut, LogbookView } from '@simuwork/core';
+import { newId, type CheckIn, type LogbookEntryOut, type LogbookView } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { API_BASE, api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -106,7 +106,7 @@ function CheckInForm({ eid, v, onSaved }: { eid: string; v: LogbookView; onSaved
 
   const submit = async () => {
     setBusy(true); setError(null);
-    const body: CheckIn = { client_id: crypto.randomUUID(), day, hours, outcomes, note: note.trim() || null };
+    const body: CheckIn = { client_id: newId(), day, hours, outcomes, note: note.trim() || null };
     try {
       const r = await api<{ data: LogbookEntryOut }>(`/learn/enrolments/${eid}/logbook`, { method: 'POST', body });
       if (photo) { const form = new FormData(); form.append('photo', photo, 'day.jpg'); await api(`/learn/logbook/${r.data.id}/photo`, { method: 'POST', body: form }); }

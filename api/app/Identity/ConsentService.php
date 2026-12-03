@@ -49,7 +49,7 @@ final class ConsentService
         $consent = new UserConsent([
             'user_id' => $user->id,
             'purpose' => $purpose,
-            'version' => $this->current()[$purpose] ?? 'unversioned',
+            'version' => $this->current()[$purpose] ?? config('identity.optional_consents.'.$purpose, 'unversioned'),
             'granted' => $granted,
             'ip_address' => $request?->ip(),
             'user_agent' => $request ? mb_substr((string) $request->userAgent(), 0, 500) : null,

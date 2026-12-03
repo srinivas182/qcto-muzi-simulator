@@ -387,6 +387,36 @@ describe('knowledge tests', () => {
     expect(calls.some((c) => c.path === '/learn/enrolments/e1/logbook' && c.init.method === 'POST')).toBe(true);
   });
 
+  it('checks in to class with the code and location, and shows the rate and streak', async () => {
+    await seed({ signedIn: true });
+    await AsyncStorage.removeItem('sw.attendance');
+    const mine = { rate: 75, sessions: [{ id: 's2', title: null, starts_at: '2027-03-09T07:00:00Z', open: false, status: 'present' }, { id: 's1', title: null, starts_at: '2027-03-08T07:00:00Z', open: false, status: 'absent' }] };
+    const calls = mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/attendance': { data: mine }, '/learn/attendance/check-in': { data: { status: 'present', flags: [] } } });
+    await renderRouter('./app', { initialUrl: '/learn/e1/attendance' });
+    expect(await screen.findByText('75%')).toBeOnTheScreen();
+    expect(screen.getByText(/Below 80%/)).toBeOnTheScreen();
+    await act(async () => fireEvent.changeText(screen.getByLabelText('Code'), '482 913'));
+    await act(async () => fireEvent.press(screen.getByText('Check in')));
+    expect(await screen.findByText("You're in!")).toBeOnTheScreen();
+    const post = calls.find((c) => c.path === '/learn/attendance/check-in')!;
+    const form = post.init.body as FormData;
+    expect(form.get('code')).toBe('482913');
+    expect(form.get('latitude')).toBe('-26.2485');
+    expect(form.get('enrolment_id')).toBe('e1');
+  });
+
+  it('keeps a class check-in on the phone when there is no signal', async () => {
+    await seed({ signedIn: true });
+    await AsyncStorage.removeItem('sw.attendance');
+    mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/attendance': { data: { rate: null, sessions: [] } }, '/learn/attendance/check-in': (() => [0, null]) as never });
+    await renderRouter('./app', { initialUrl: '/learn/e1/attendance' });
+    await act(async () => fireEvent.changeText(await screen.findByLabelText('Code'), '111222'));
+    await act(async () => fireEvent.press(screen.getByText('Check in')));
+    expect(await screen.findByText('Saved — it sends when you are online')).toBeOnTheScreen();
+    const saved = JSON.parse((await AsyncStorage.getItem('sw.attendance'))!) as { offline: boolean; code: string }[];
+    expect(saved[0]).toMatchObject({ offline: true, code: '111222' });
+  });
+
   it('appeals a not-yet-competent result from the phone', async () => {
     await seed({ signedIn: true });
     const item = { id: 't9', code: 'TS-P01', title: 'Fix the slow PC', component: 'practical', kind: 'simulator', outcomes: [], minutes: null, questions: null, pass_mark: null, attempts_allowed: 3, attempts_used: 1,

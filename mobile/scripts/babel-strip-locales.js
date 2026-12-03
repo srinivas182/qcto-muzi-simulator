@@ -1,0 +1,25 @@
+/**
+ * The app bundles all four languages. Texts for screens only on the web (HQ studios, provider admin, billing,
+ * QA) are dropped from the app's copy of the language files at build time, which keeps the app under its
+ * JavaScript budget (scripts/bundle-size.mjs). The web is unaffected: it splits languages by part on its own.
+ * A prefix belongs here only when no app screen uses it; the app tests check every screen the app shows.
+ */
+const WEB_ONLY = new Set([
+  'acad', 'action', 'ap', 'audit', 'bill', 'branding', 'cat', 'cm', 'coh', 'cov', 'cs', 'gal', 'guide', 'gw', 'inv', 'lic', 'lrn', 'ls',
+  'mo', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp',
+]);
+const LOCALE_FILE = /packages[\\/]core[\\/]src[\\/]locales[\\/](en|af|zu|xh)\.ts$/;
+
+module.exports = function stripWebOnlyLocales() {
+  return {
+    name: 'strip-web-only-locales',
+    visitor: {
+      ObjectProperty(path, state) {
+        if (!LOCALE_FILE.test(state.filename ?? '')) return;
+        const key = path.node.key;
+        const name = key.type === 'StringLiteral' ? key.value : key.type === 'Identifier' ? key.name : null;
+        if (name && WEB_ONLY.has(name.split('.')[0])) path.remove();
+      },
+    },
+  };
+};

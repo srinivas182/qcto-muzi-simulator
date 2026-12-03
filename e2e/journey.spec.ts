@@ -132,3 +132,35 @@ test('the Simulator gallery: all 13 programmes have simulators that open and sta
     await footerIsLocked(admin);
   }
 });
+
+// Sprint 8: the facilitator opens a register, the learner checks in with the code on the screen (as a phone camera
+// opens the QR link), and the register fills in live. The class progress page shows attendance.
+test('attendance: a facilitator opens a register and a learner checks in with the code', async ({ browser }) => {
+  const facilitator = await (await browser.newContext()).newPage();
+  await signIn(facilitator, provider, 'facilitator@ubuntu.demo');
+  await facilitator.goto(`${provider}/teach/attendance`);
+  await expect(facilitator.getByRole('heading', { name: 'Attendance', exact: true })).toBeVisible();
+  await facilitator.getByLabel('Class').first().selectOption({ label: 'Technical Support — February 2027' });
+  await facilitator.getByLabel('Topic (optional)').fill('Browser check');
+  await facilitator.getByRole('button', { name: 'Open register' }).click();
+  await expect(facilitator).toHaveURL(/\/teach\/attendance\/[0-9a-f-]{36}$/);
+  const session = facilitator.url().split('/').pop()!;
+  await expect(facilitator.getByRole('img', { name: 'Check-in QR code' })).toBeVisible();
+  await footerIsLocked(facilitator);
+
+  // The learner's phone is at the Durban campus (the demo centre's location).
+  const learner = await (await browser.newContext({ permissions: ['geolocation'], geolocation: { latitude: -29.8588, longitude: 31.0219, accuracy: 15 } })).newPage();
+  await signIn(learner, provider, 'learner@ubuntu.demo');
+  const code = (await facilitator.getByText(/^\d{3} \d{3}$/).textContent())!.replace(' ', '');
+  await learner.goto(`${provider}/learn/check-in?s=${session}&c=${code}`);
+  // The selfie is on by default: the learner adds one and agrees to how it is kept.
+  await learner.locator('#ck-selfie').setInputFiles('fixtures/selfie.jpg'); // run from e2e/
+  await learner.getByLabel(/I agree my selfie is kept privately/).check();
+  await learner.getByRole('button', { name: 'Check in' }).click();
+  await expect(learner.getByText(/^You're in!|^You're in — marked late$/)).toBeVisible();
+  await expect(learner.getByText(/classes in a row/)).toBeVisible();
+
+  const row = facilitator.getByText('Thandiwe Khumalo').locator('xpath=ancestor::li');
+  await expect(row.getByText(/^(Present|Late)$/)).toBeVisible({ timeout: 10_000 });
+  await expect(row.locator('img')).toBeVisible(); // her selfie, next to her name
+});

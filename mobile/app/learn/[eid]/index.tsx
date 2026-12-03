@@ -6,7 +6,7 @@ import { api } from '../../../src/lib/api';
 import { onlineOrPack } from '../../../src/lib/packs';
 import { OfflineCard } from '../../../src/learn/OfflineCard';
 import { useI18n } from '../../../src/lib/i18n';
-import { Box, Check, ChevronRight, ClipboardCheck, ListChecks, PlayCircle } from '../../../src/ui/icons';
+import { Box, CalendarCheck, Check, ChevronRight, ClipboardCheck, ListChecks, PlayCircle } from '../../../src/ui/icons';
 import { Card, radius, Screen, space, T, useTheme } from '../../../src/ui';
 
 /** Learner: everything in my programme, in order, with what I have done. */
@@ -27,7 +27,12 @@ export default function ProgrammeScreen() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontWeight: '700' }}>{t('lh.progress')}</T><T tone="muted">{`${d.progress}%`}</T></View>
           <View style={[styles.bar, { backgroundColor: c.line }]}><View style={{ width: `${d.progress}%`, height: '100%', backgroundColor: c.brand }} /></View>
           <OfflineCard eid={eid} />
-          <Pressable accessibilityRole="link" onPress={() => router.push(`/learn/${eid}/checklist`)} style={[styles.row, { marginTop: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }]}>
+          <Pressable accessibilityRole="link" onPress={() => router.push(`/learn/${eid}/attendance`)} style={[styles.row, { marginTop: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }]}>
+            <CalendarCheck size={22} color={c.brand} />
+            <View style={{ flex: 1 }}><T style={{ fontWeight: '700' }}>{t('ck.title')}</T><T variant="caption" tone="muted">{t('ck.cardLead')}</T></View>
+            <ChevronRight size={18} color={c.muted} />
+          </Pressable>
+          <Pressable accessibilityRole="link" onPress={() => router.push(`/learn/${eid}/checklist`)} style={[styles.row, { marginTop: space.sm, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }]}>
             <ListChecks size={22} color={c.brand} />
             <View style={{ flex: 1 }}><T style={{ fontWeight: '700' }}>{t('jr.title')}</T><T variant="caption" tone="muted">{t('jr.cardLead')}</T></View>
             <ChevronRight size={18} color={c.muted} />
