@@ -102,7 +102,7 @@ describe('Assessor workspace', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Start the test' }));
     expect(await screen.findByText('You have 50% extra time on this test.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Read question 1 aloud' }));
-    expect(speakSpy.mock.calls[0]![0]).toMatchObject({ text: 'What do you do first?. 1. Call the user. 2. Switch off', lang: 'zu-ZA' });
+    expect(speakSpy.mock.calls[0]![0]).toMatchObject({ text: '1. What do you do first?', lang: 'zu-ZA' }); // then each choice in turn (W2.4)
     vi.unstubAllGlobals();
   });
 });
