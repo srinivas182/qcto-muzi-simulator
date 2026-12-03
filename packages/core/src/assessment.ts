@@ -59,6 +59,8 @@ export interface TestPaper {
   /** Camera check: send up to photos_max small photos during the sitting. */
   camera?: boolean; photos_max?: number;
   questions: { id: string; type: 'single' | 'multi' | 'short'; prompt: string; marks: number; options: string[] }[];
+  /** Natural voices (W2.4), when read-aloud is on: the question and each choice in the order shown; null = device voice. */
+  audio?: Record<string, { prompt: string | null; options: (string | null)[] }>;
 }
 
 export interface TestResult {

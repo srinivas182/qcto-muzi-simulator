@@ -227,8 +227,8 @@ describe('job-ready checklist', () => {
 describe('offline packs', () => {
   const lesson = { id: 'l1', code: 'TS-L01', title: 'Working safely', minutes: 4, content_version: 1, locale: 'en', scenarios: {},
     assets: { a1: { id: 'a1', kind: 'image', url: 'https://cdn.test/a1.webp', mime: 'image/webp', bytes: 2000, name: 'strap' } },
-    blocks: [{ id: 'b1', type: 'narration', script: 'Offline narration works.', audio_asset_id: null }] };
-  const scenario = { id: 's1', code: 'TS-S01', title: 'A PC won’t boot', summary: null, minutes: 12, content_version: 1, locale: 'en', lessons: {},
+    blocks: [{ id: 'b1', type: 'narration', script: 'Offline narration works.', audio_asset_id: null }], audio: { b1: ['/storage/speech/en/ab/abc111.mp3'] } };
+  const scenario = { id: 's1', code: 'TS-S01', title: 'A PC won’t boot', summary: null, minutes: 12, content_version: 1, locale: 'en', lessons: {}, audio: { unplug: { prompt: '/storage/speech/en/cd/cde222.mp3', line: null } },
     content: { scene: 'pc-bench', pass_mark: 70, job: null, variants: [], steps: [{ id: 'unplug', type: 'tap', target: 'wall-switch', prompt: 'Make it safe.', hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] }] } };
   const pack = { format: 1, enrolment_id: 'e1', locale: 'en', version: 'v1', built_at: '', bytes: 3_200_000, lessons: { l1: lesson }, scenarios: { s1: scenario },
     assets: [lesson.assets.a1], runtime: { url: 'https://ubuntu.simuwork.test/embed/sim-3d.html', scenes: ['pc-bench'] } };
@@ -248,7 +248,9 @@ describe('offline packs', () => {
     expect(await screen.findByText('Ready to use offline')).toBeOnTheScreen();
     expect(screen.getByText(/3.1 MB on this phone/)).toBeOnTheScreen();
     const { File } = jest.requireMock<{ File: { downloadFileAsync: jest.Mock } }>('expo-file-system');
-    expect(File.downloadFileAsync.mock.calls.map((c) => c[0])).toEqual(['https://cdn.test/a1.webp', 'https://ubuntu.simuwork.test/embed/sim-3d.html']);
+    // W2.4: the natural voices come with the pack, from the server's address.
+    expect(File.downloadFileAsync.mock.calls.map((c) => c[0])).toEqual(['https://cdn.test/a1.webp', 'https://ubuntu.simuwork.test/embed/sim-3d.html',
+      expect.stringMatching(/^https:\/\/.+\/storage\/speech\/en\/ab\/abc111\.mp3$/), expect.stringMatching(/\/storage\/speech\/en\/cd\/cde222\.mp3$/)]);
 
     // "Check for updates" sends the version and gets 304: nothing downloaded again.
     mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/pack?locale=en': () => [304, null] });
@@ -260,6 +262,11 @@ describe('offline packs', () => {
     expect(calls.length).toBeGreaterThan(0);
     await renderRouter('./app', { initialUrl: '/learn/e1/lesson/l1' });
     expect(await screen.findByText('Offline narration works.')).toBeOnTheScreen();
+    // "Read to me" with no connection plays the voice saved on the phone.
+    const { played } = jest.requireMock<{ played: string[] }>('expo-audio');
+    played.length = 0;
+    await act(async () => fireEvent.press(screen.getByLabelText('Read to me')));
+    await waitFor(() => expect(played).toEqual([expect.stringMatching(/^file:.*clip-abc111\.mp3$/)]));
     await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s1' });
     await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
     expect(await screen.findByTestId('webview')).toBeOnTheScreen();
@@ -344,7 +351,8 @@ describe('knowledge tests', () => {
       open_sitting: null, waiting_for_marking: false, result: 'not_yet', best_score: null, simulator_id: 'a2',
       feedback: { text: 'Switch off at the wall first.', at: '', links: [{ type: 'step', ref: 'unplug', label: 'Make it safe.', activity_id: 'a2' }] } };
     const paper = { id: 's3', task: { id: 't1', code: 'TS-A01', title: 'Knowledge test', pass_mark: 70 }, attempt: 1, locale: 'zu', status: 'open', started_at: '', deadline_at: '', seconds_left: 1800, answers: {}, read_aloud: true, extra_time: 50,
-      questions: [{ id: 'q1', type: 'single', prompt: 'What do you do first?', marks: 1, options: ['Call the user', 'Switch off'] }] };
+      questions: [{ id: 'q1', type: 'single', prompt: 'What do you do first?', marks: 1, options: ['Call the user', 'Switch off'] }],
+      audio: { q1: { prompt: '/storage/speech/zu/ab/q1.mp3', options: [null, null] } } };
     mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/assessments': { data: [item] }, '/learn/enrolments/e1/tests/t1/start': { data: paper } });
     await renderRouter('./app', { initialUrl: '/learn/e1/assessments' });
     expect(await screen.findByText('Switch off at the wall first.')).toBeOnTheScreen();
@@ -355,7 +363,10 @@ describe('knowledge tests', () => {
     await act(async () => fireEvent.press(await screen.findByText('Start the test')));
     expect(await screen.findByText('You have 50% extra time on this test.')).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByLabelText('Read question 1 aloud')));
-    expect(Speech.speak).toHaveBeenCalledWith('What do you do first?. 1. Call the user. 2. Switch off', expect.objectContaining({ language: 'zu-ZA' }));
+    // W2.4: the question in the natural isiZulu voice, then each choice (no clip yet) in the phone's voice.
+    const { played } = jest.requireMock<{ played: string[] }>('expo-audio');
+    await waitFor(() => expect(played.some((u) => u.endsWith('/storage/speech/zu/ab/q1.mp3'))).toBe(true));
+    await waitFor(() => expect(Speech.speak).toHaveBeenCalledWith('1. Call the user', expect.objectContaining({ language: 'zu-ZA' })));
   });
 
   it('checks in a workplace day on the phone and keeps it when there is no signal', async () => {

@@ -211,6 +211,8 @@ export interface LearnLesson {
   blocks: LessonBlock[];
   assets: Record<string, ContentAssetItem>;
   scenarios: Record<string, { id: string; code: string; title: string }>;
+  /** Natural voices (W2.4): per block, its clips in reading order. A block without clips is read by the device voice. */
+  audio?: Record<string, string[]>;
 }
 
 /** Score of a lesson from its quick checks: first answer counts (no fishing for the right one). */
