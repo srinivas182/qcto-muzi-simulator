@@ -17,9 +17,21 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' }, NotificationFeedbackType: { Success: 'success', Error: 'error' },
 }));
 jest.mock('expo-camera', () => ({ CameraView: () => null, useCameraPermissions: () => [{ granted: false }, jest.fn()] }));
-jest.mock('expo-audio', () => ({ useAudioPlayer: () => ({ play: jest.fn(), pause: jest.fn() }), useAudioPlayerStatus: () => ({ playing: false }) }));
+jest.mock('expo-audio', () => {
+  // A clip "plays" and finishes straight away; the test can see which clips were played.
+  const played: string[] = [];
+  const createAudioPlayer = jest.fn((src: { uri: string }) => {
+    const listeners: ((s: { didJustFinish: boolean }) => void)[] = [];
+    return {
+      play: jest.fn(() => { played.push(src.uri); setTimeout(() => listeners.forEach((l) => l({ didJustFinish: true })), 0); }),
+      pause: jest.fn(), remove: jest.fn(),
+      addListener: (_: string, l: (s: { didJustFinish: boolean }) => void) => { listeners.push(l); return { remove: jest.fn() }; },
+    };
+  });
+  return { useAudioPlayer: () => ({ play: jest.fn(), pause: jest.fn() }), useAudioPlayerStatus: () => ({ playing: false }), createAudioPlayer, played };
+});
 jest.mock('expo-image-manipulator', () => ({ SaveFormat: { JPEG: 'jpeg' }, ImageManipulator: { manipulate: () => ({ resize: () => ({ renderAsync: async () => ({ saveAsync: async () => ({ uri: 'file:///small.jpg' }) }) }) }) } }));
-jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn() }));
+jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(), getAvailableVoicesAsync: jest.fn(async () => [{ language: 'en-ZA' }]) }));
 // expo-file-system: an in-memory disk, so offline packs can be tested.
 jest.mock('expo-file-system', () => {
   const disk = new Map<string, string>();

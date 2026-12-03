@@ -5,12 +5,12 @@ import NetInfo from '@react-native-community/netinfo';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as Speech from 'expo-speech';
 import type { LearnAssessmentItem, TestPaper, TestResult } from '@simuwork/core';
 import { api } from '../../../../src/lib/api';
 import { useI18n } from '../../../../src/lib/i18n';
 import { Check, Clock, Volume2, WifiOff } from '../../../../src/ui/icons';
 import { Button, Card, radius, Screen, space, T, useTheme } from '../../../../src/ui';
+import { readParts } from '../../../../src/lib/reader';
 
 type Answers = TestPaper['answers'];
 const key = (sid: string) => `sw.test.${sid}`;
@@ -115,7 +115,12 @@ function Sitting({ p, onDone }: { p: TestPaper; onDone: (r: TestResult) => void 
           <T style={{ fontWeight: '700', fontSize: 16 }}>{`${i + 1}. ${q.prompt} `}<T variant="caption" tone="muted">{t('as.marks', { n: q.marks })}</T></T>
           {p.read_aloud ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t('as.acc.readQ', { n: i + 1 })} style={[styles.row, { alignSelf: 'flex-start' }]}
-              onPress={() => { Speech.stop(); Speech.speak([q.prompt, ...q.options.map((o, k) => `${k + 1}. ${o}`)].join('. '), { language: `${p.locale}-ZA`, rate: 0.9 }); }}>
+              onPress={() => {
+                // A natural voice for the question and each choice where one was made (W2.4), the phone's voice otherwise.
+                const a = p.audio?.[q.id];
+                const clip = (u?: string | null) => (u ? [u] : []);
+                readParts([{ clips: clip(a?.prompt), text: `${i + 1}. ${q.prompt}` }, ...q.options.map((o, k) => ({ clips: clip(a?.options[k]), text: `${k + 1}. ${o}` }))], p.locale);
+              }}>
               <Volume2 size={16} color={c.brand} /><T tone="brand" style={{ fontWeight: '700' }}>{t('as.acc.read')}</T>
             </Pressable>
           ) : null}

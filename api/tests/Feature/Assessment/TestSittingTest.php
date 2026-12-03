@@ -17,10 +17,12 @@ use App\Models\ProgrammeVersion;
 use App\Models\SittingPhoto;
 use App\Models\TestSitting;
 use App\Programmes\GuideImporter;
+use App\Speech\Speech;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -199,6 +201,23 @@ final class TestSittingTest extends AccessTestCase
     public function test_extra_time_and_read_aloud_follow_the_learner_into_the_sitting(): void
     {
         app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->enrolment->forceFill(['accommodations' => ['extra_time' => 50, 'read_aloud' => true]])->save());
-        $this->start()->assertCreated()->assertJsonPath('data.seconds_left', 1800)->assertJsonPath('data.read_aloud', true)->assertJsonPath('data.extra_time', 50);
+        // W2.4: a natural voice for the question and each choice, in the order this learner sees the choices.
+        config(['speech.azure.key' => 'azureKEY0123456789abcdefWXYZ']);
+        Storage::fake((string) config('content.disk'));
+        Http::fake(['*.tts.speech.microsoft.com/*' => Http::response('ID3-mp3', 200)]);
+        $speech = app(Speech::class);
+        // This learner sits in isiZulu (reviewed): the translated question, in the isiZulu voice.
+        foreach (['Wenzani kuqala?', 'Open the case', 'Switch off and unplug', 'Call the user'] as $text) {
+            $speech->clip($text, 'zu');
+        }
+        $paper = $this->start()->assertCreated()->assertJsonPath('data.seconds_left', 1800)->assertJsonPath('data.read_aloud', true)->assertJsonPath('data.extra_time', 50)->json('data');
+        $q = collect($paper['questions'])->firstWhere('id', 'qsingle1');
+        $audio = $paper['audio']['qsingle1'];
+        $this->assertStringEndsWith('.mp3', (string) $audio['prompt']);
+        $this->assertCount(3, $audio['options']);
+        foreach ($q['options'] as $k => $text) {
+            $this->assertSame($speech->existing($text, 'zu'), $audio['options'][$k]);
+        }
+        $this->assertNull($paper['audio']['qmulti01']['prompt']); // not made: the device voice reads it
     }
 }

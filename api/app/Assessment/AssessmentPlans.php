@@ -6,6 +6,7 @@ namespace App\Assessment;
 
 use App\Ai\Claude;
 use App\Audit\AuditLogger;
+use App\Jobs\MakeSpeech;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
 use App\Models\ProgrammeVersion;
@@ -233,6 +234,8 @@ final class AssessmentPlans
             'content_version' => $t->status === 'published' && $changed ? $t->content_version + 1 : $t->content_version,
         ])->save();
         $this->audit->record('assessment_tasks.published', $t, null, ['code' => $t->code, 'version' => $t->content_version], $actor);
+        // Natural voices for read-aloud (W2.4): made once in the background; without a key the device voice reads.
+        $t->kind === 'test' && MakeSpeech::dispatch((string) $t->id, 'test')->afterCommit();
 
         return $t;
     }
