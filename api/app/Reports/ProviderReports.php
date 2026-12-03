@@ -89,9 +89,9 @@ final class ProviderReports
         $since = $now->subWeeks(self::WEEKS)->utc();
         $jobs = Attempt::query()->join('activities', 'activities.id', '=', 'attempts.activity_id')->join('programme_versions', 'programme_versions.id', '=', 'activities.programme_version_id')
             ->where('attempts.mode', 'job')->where('attempts.finished_at', '>=', $since)
-            ->selectRaw("programme_versions.programme_id as p, count(*) as runs, count(*) filter (where (attempts.result->>'passed')::boolean) as passes")->groupBy('p')->get()->keyBy('p');
+            ->selectRaw("programme_versions.programme_id as p, count(*) as runs, count(*) filter (where (attempts.result->>'passed')::boolean) as passes")->groupBy('p')->toBase()->get()->keyBy('p');
         $dec = AssessmentDecision::query()->join('enrolments', 'enrolments.id', '=', 'assessment_decisions.enrolment_id')->where('assessment_decisions.created_at', '>=', $since)
-            ->selectRaw("enrolments.programme_id as p, count(*) as n, count(*) filter (where assessment_decisions.result = 'competent') as c")->groupBy('p')->get()->keyBy('p');
+            ->selectRaw("enrolments.programme_id as p, count(*) as n, count(*) filter (where assessment_decisions.result = 'competent') as c")->groupBy('p')->toBase()->get()->keyBy('p');
         $ids = $jobs->keys()->merge($dec->keys())->merge(Enrolment::query()->whereIn('status', Enrolment::CURRENT)->distinct()->pluck('programme_id'))->unique();
 
         return Programme::query()->whereIn('id', $ids)->orderBy('position')->get(['id', 'code', 'title'])->map(function (Programme $p) use ($jobs, $dec): array {

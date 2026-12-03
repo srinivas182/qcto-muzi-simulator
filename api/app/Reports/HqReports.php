@@ -49,7 +49,7 @@ final class HqReports
         $rows = Attempt::query()->join('activities', 'activities.id', '=', 'attempts.activity_id')->join('programme_versions', 'programme_versions.id', '=', 'activities.programme_version_id')
             ->where('activities.kind', Activity::SCENARIO)->whereNotNull('attempts.finished_at')->where('attempts.finished_at', '>=', $since)
             ->selectRaw("programme_versions.programme_id as p, count(*) as runs, count(*) filter (where (attempts.result->>'passed')::boolean) as passes, count(distinct attempts.tenant_id) as providers")
-            ->groupBy('p')->get()->keyBy('p');
+            ->groupBy('p')->toBase()->get()->keyBy('p');
         $sims = Activity::query()->join('programme_versions', 'programme_versions.id', '=', 'activities.programme_version_id')->where('activities.kind', Activity::SCENARIO)
             ->where('activities.status', Activity::PUBLISHED)->selectRaw('programme_versions.programme_id as p, count(*) as n')->groupBy('p')->pluck('n', 'p');
 
