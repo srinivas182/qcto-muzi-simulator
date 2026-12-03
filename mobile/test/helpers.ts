@@ -32,7 +32,7 @@ export function mockApi(handlers: Record<string, Handler | unknown>) {
     const path = String(input).replace(/^.*\/api\/v1/, '');
     calls.push({ path, init });
     const h = handlers[path];
-    const [status, body] = h === undefined ? [404, { message: 'Not found' }] : typeof h === 'function' ? (h as Handler)(init.body ? JSON.parse(String(init.body)) : undefined, init) : [200, h];
+    const [status, body] = h === undefined ? [404, { message: 'Not found' }] : typeof h === 'function' ? (h as Handler)(typeof init.body === 'string' ? JSON.parse(init.body) : undefined, init) : [200, h];
     // Minimal Response stand-in (the React Native test environment has no WHATWG Response).
     return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) } as unknown as Response;
   }) as typeof fetch;

@@ -1985,6 +1985,7 @@ const zu: Messages = {
   'ck.cardLead': "Skena ikhodi esikrinini, uqhubeke nochungechunge lwakho",
   'ck.lead': "Thayipha ikhodi yezinombolo ezi-6 esikrinini sekilasi, noma uskene i-QR ngekhamera yefoni.",
   'ck.scanned': "Ikhodi iskeniwe. Engeza i-selfie uma umfundisi ecela, bese uthumela.",
+  'ck.scan': "Skena ikhodi ye-QR yekilasi",
   'ck.code': "Ikhodi",
   'ck.selfie': "Engeza i-selfie",
   'ck.selfieAgain': "Thatha futhi",

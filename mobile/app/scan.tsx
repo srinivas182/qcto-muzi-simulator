@@ -4,10 +4,11 @@ import { router } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Camera, X } from '../src/ui/icons';
 import { useI18n } from '../src/lib/i18n';
+import { parseAttendanceQr } from '@simuwork/core';
 import { academyFromQr } from '../src/lib/academy';
 import { Button, EmptyState, haptics, PlatformFooter, Screen, space, T, useTheme } from '../src/ui';
 
-/** Camera frames are processed on the device and never stored. The same scanner will power attendance check-in. */
+/** Camera frames are processed on the device and never stored. It also reads a class register's QR code for attendance check-in (Sprint 8.3). */
 export default function Scan() {
   const { t } = useI18n();
   const { c } = useTheme();
@@ -35,6 +36,13 @@ export default function Scan() {
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={({ data }) => {
           if (handled.current) return;
+          const attend = parseAttendanceQr(data);
+          if (attend) {
+            handled.current = true;
+            haptics.success();
+            router.replace({ pathname: '/check-in', params: { s: attend.session_id, c: attend.code } });
+            return;
+          }
           const code = academyFromQr(data);
           if (!code) {
             haptics.warn();

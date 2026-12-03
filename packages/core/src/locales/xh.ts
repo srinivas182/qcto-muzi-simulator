@@ -1985,6 +1985,7 @@ const xh: Messages = {
   'ck.cardLead': "Skena ikhowudi kwiscreen, uqhubeke nolandelelwano lwakho",
   'ck.lead': "Chwetheza ikhowudi yamanani ama-6 kwiscreen seklasi, okanye uskene i-QR ngekhamera yefowuni.",
   'ck.scanned': "Ikhowudi iskeniwe. Yongeza i-selfie ukuba umfundisi uyacela, emva koko uthumele.",
+  'ck.scan': "Skena ikhowudi ye-QR yeklasi",
   'ck.code': "Ikhowudi",
   'ck.selfie': "Yongeza i-selfie",
   'ck.selfieAgain': "Thatha kwakhona",

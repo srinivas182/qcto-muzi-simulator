@@ -1983,6 +1983,7 @@ const en = {
   'ck.cardLead': "Scan the code on the screen, keep your streak going",
   'ck.lead': "Type the 6-digit code on the class screen, or scan its QR code with your phone camera.",
   'ck.scanned': "Code scanned. Add a selfie if your facilitator asks, then send.",
+  'ck.scan': "Scan the class QR code",
   'ck.code': "Code",
   'ck.selfie': "Add a selfie",
   'ck.selfieAgain': "Retake",

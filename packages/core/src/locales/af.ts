@@ -1985,6 +1985,7 @@ const af: Messages = {
   'ck.cardLead': "Skandeer die kode op die skerm, hou jou reeks aan die gang",
   'ck.lead': "Tik die 6-syferkode op die klasskerm, of skandeer die QR-kode met jou foonkamera.",
   'ck.scanned': "Kode geskandeer. Voeg 'n selfie by as jou fasiliteerder vra, en stuur dan.",
+  'ck.scan': "Skandeer die klas se QR-kode",
   'ck.code': "Kode",
   'ck.selfie': "Voeg 'n selfie by",
   'ck.selfieAgain': "Neem weer",

@@ -10,7 +10,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.mayuraconsultancy.simuwork",
       "infoPlist": {
-        "NSCameraUsageDescription": "SimuWork uses the camera to scan your academy's QR codes and, when your academy requires it, for attendance check-in."
+        "NSCameraUsageDescription": "SimuWork uses the camera to scan your academy's QR codes and, when your academy requires it, for attendance check-in.",
+        "NSLocationWhenInUseUsageDescription": "SimuWork checks your location once when you check in to class, to confirm you are at the training centre. It is never tracked."
       }
     },
     "android": {
@@ -23,10 +24,13 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.mayuraconsultancy.simuwork",
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
     },
     "web": {
@@ -44,6 +48,14 @@
         {
           "cameraPermission": "SimuWork uses the camera to scan your academy's QR codes and, when your academy requires it, for attendance check-in.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SimuWork checks your location once when you check in to class, to confirm you are at the training centre. It is never tracked.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
         }
       ],
       "./plugins/withReleaseSize"
