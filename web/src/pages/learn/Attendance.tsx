@@ -67,6 +67,7 @@ export default function Attendance() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(waiting().length);
+  const [needSelfie, setNeedSelfie] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const flush = () => void sendWaitingCheckIns().then((n) => { setQueued(waiting().length); if (n) void qc.invalidateQueries({ queryKey: ['my-attendance'] }); });
@@ -90,7 +91,8 @@ export default function Attendance() {
     } catch (e) {
       if (e instanceof ApiError) {
         const first = Object.entries(e.errors)[0];
-        setError(first?.[0] === 'consent' ? t('ck.needConsent') : first?.[1]?.[0] ?? e.message);
+        setError(first?.[0] === 'consent' ? t('ck.needConsent') : first?.[0] === 'selfie' ? t('ck.selfieRequired') : first?.[1]?.[0] ?? e.message);
+        if (first?.[0] === 'selfie') setNeedSelfie(true);
       } else {
         keep([...waiting(), { ...body, at: new Date().toISOString(), offline: true, selfie: selfie ? await blobToDataUrl(selfie) : undefined }]);
         setQueued(waiting().length); setDone('queued');
@@ -99,6 +101,7 @@ export default function Attendance() {
   };
 
   const m = mine.data?.data;
+  const selfieAsked = needSelfie || !!m?.selfie_required;
   const streak = m ? attendanceStreak(m.sessions) : 0;
   const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
   return (
@@ -134,9 +137,10 @@ export default function Attendance() {
             </div>
             {selfie && <label className="flex items-start gap-2 text-[13px] text-muted"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t('ck.consent')}</label>}
           </div>
+          {selfieAsked && !selfie && <p className="text-[13px] font-medium text-[#8A5A00]">{t('ck.selfieRequired')}</p>}
           <p className="flex items-center gap-1.5 text-[12px] text-muted"><MapPin className="size-3.5" />{t('ck.location')}</p>
           {error && <p role="alert" className="text-[13px] text-[#C92A2F]">{error}</p>}
-          <Button className="w-full" size="lg" loading={busy} disabled={code.replace(/\D/g, '').length !== 6 || (!!selfie && !consent)} onClick={() => void submit()}>{t('ck.send')}</Button>
+          <Button className="w-full" size="lg" loading={busy} disabled={code.replace(/\D/g, '').length !== 6 || (!!selfie && !consent) || (selfieAsked && !selfie)} onClick={() => void submit()}>{t('ck.send')}</Button>
         </Card>
       )}
       {queued > 0 && <p role="status" className="flex items-center gap-2 rounded-xl bg-[#FFF4E5] px-3 py-2 text-[14px] text-[#7A4B00]"><WifiOff className="size-4" />{t('ck.waiting', { n: queued })}</p>}

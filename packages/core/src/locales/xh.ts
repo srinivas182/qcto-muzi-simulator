@@ -2039,6 +2039,12 @@ const xh: Messages = {
   'at.csv': "Khuphela i-CSV",
   'pg.attendance': "Ubukho {n}%",
   'pg.attendanceRisk': "Ubukho ngaphantsi kwe-80%",
+  'acad.at.title': "I-selfie xa ungena",
+  'acad.at.lead': "Abafundi bongeza i-selfie xa bengena eklasini, kunye nophawu lwendawo. Umfundisi uyayibona ecaleni kwegama. Akukho kubonwa kobuso. Yicime ukuze bangene ngekhowudi nendawo kuphela.",
+  'acad.at.days': "Cima ii-selfie emva kwe-",
+  'acad.at.daysN': "iintsuku ezi-{n}",
+  'acad.at.saved': "Iisetingi zobukho zigciniwe",
+  'ck.selfieRequired': "Iziko lakho licela i-selfie. Yongeza enye ukuze ungene.",
 };
 
 export default xh;

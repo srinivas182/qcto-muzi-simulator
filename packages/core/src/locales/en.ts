@@ -2037,6 +2037,12 @@ const en = {
   'at.csv': "Download CSV",
   'pg.attendance': "Attendance {n}%",
   'pg.attendanceRisk': "Attendance below 80%",
+  'acad.at.title': "Selfie at check-in",
+  'acad.at.lead': "Learners add a selfie when they check in to class, with the location stamp. The facilitator sees it next to the name. No face recognition. Switch off to check in with the code and location only.",
+  'acad.at.days': "Delete selfies after",
+  'acad.at.daysN': "{n} days",
+  'acad.at.saved': "Attendance settings saved",
+  'ck.selfieRequired': "Your academy asks for a selfie. Add one to check in.",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -279,6 +279,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::patch('/academy', [AcademyController::class, 'update'])->middleware('permission:academy.manage')->name('academy.update');
             Route::get('/academy/assessment', [AssessmentSettingsController::class, 'show'])->middleware('permission:academy.manage')->name('academy.assessment');
             Route::patch('/academy/assessment', [AssessmentSettingsController::class, 'update'])->middleware('permission:academy.manage')->name('academy.assessment.update');
+            Route::get('/academy/attendance', [AttendanceController::class, 'settings'])->middleware('permission:academy.manage')->name('academy.attendance');
+            Route::patch('/academy/attendance', [AttendanceController::class, 'updateSettings'])->middleware('permission:academy.manage')->name('academy.attendance.update');
             Route::put('/academy/moderation', [ModerationController::class, 'rate'])->middleware('permission:academy.manage')->name('academy.moderation');
 
             Route::middleware('permission:catalogue.view')->group(function (): void {

@@ -57,6 +57,8 @@ final class AttendanceTest extends AccessTestCase
         app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->cohort->facilitators()->attach($user->id, ['tenant_id' => $this->ubuntu->id]));
         [, $this->admin] = $this->person($this->ubuntu, 'tp_admin');
         $this->sipho = $this->enrolled('Sipho');
+        // Most tests check in without a selfie; the default (selfie on) has its own test.
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->ubuntu->forceFill(['settings' => ['attendance' => ['selfie' => false]]])->save());
     }
 
     protected function tearDown(): void
@@ -257,5 +259,22 @@ final class AttendanceTest extends AccessTestCase
         $board->assertJsonPath('data.summary.attendance_risk', 1);
         $this->fresh()->getJson($this->url("/learners/{$thandi[1]->learner_id}"), $this->bearer($this->admin))->assertOk()
             ->assertJsonPath('data.attendance.0.rate', 0)->assertJsonPath('data.attendance.0.at_risk', true)->assertJsonPath('data.attendance.0.cohort', 'TS March');
+    }
+
+    public function test_a_selfie_is_on_by_default_and_the_provider_can_switch_it_off_and_set_retention(): void
+    {
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->ubuntu->forceFill(['settings' => []])->save());
+        $this->fresh()->getJson($this->url('/academy/attendance'), $this->bearer($this->admin))->assertOk()->assertExactJson(['data' => ['selfie' => true, 'selfie_days' => 90]]);
+        $id = (string) $this->open()->json('data.id');
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->sipho[1]->id}/attendance"), $this->bearer($this->sipho[0]))->assertJsonPath('data.selfie_required', true);
+        $this->checkIn($this->sipho, ['code' => $this->code($id)])->assertUnprocessable()->assertJsonPath('errors.selfie.0', 'selfie_required');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'consent' => '1'], UploadedFile::fake()->image('me.jpg', 200, 200)->size(40))->assertOk();
+
+        $this->fresh()->patchJson($this->url('/academy/attendance'), ['selfie' => false, 'selfie_days' => 30], $this->bearer($this->facilitator))->assertForbidden();
+        $this->fresh()->patchJson($this->url('/academy/attendance'), ['selfie_days' => 3], $this->bearer($this->admin))->assertUnprocessable();
+        $this->fresh()->patchJson($this->url('/academy/attendance'), ['selfie' => false, 'selfie_days' => 30], $this->bearer($this->admin))->assertOk()->assertExactJson(['data' => ['selfie' => false, 'selfie_days' => 30]]);
+        $this->assertAudited('attendance.settings_changed');
+        $thandi = $this->enrolled('Thandi');
+        $this->checkIn($thandi, ['code' => $this->code($id)])->assertOk();
     }
 }

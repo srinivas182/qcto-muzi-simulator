@@ -2039,6 +2039,12 @@ const zu: Messages = {
   'at.csv': "Landa i-CSV",
   'pg.attendance': "Ukuba khona {n}%",
   'pg.attendanceRisk': "Ukuba khona ngaphansi kuka-80%",
+  'acad.at.title': "I-selfie lapho ungena",
+  'acad.at.lead': "Abafundi bengeza i-selfie lapho bengena ekilasini, nophawu lwendawo. Umfundisi uyibona eduze kwegama. Akukho ukubona ubuso. Vala ukuze bangene ngekhodi nendawo kuphela.",
+  'acad.at.days': "Susa ama-selfie ngemuva kwe-",
+  'acad.at.daysN': "izinsuku ezingu-{n}",
+  'acad.at.saved': "Izilungiselelo zokuba khona zilondoloziwe",
+  'ck.selfieRequired': "Isikhungo sakho sicela i-selfie. Engeza eyodwa ukuze ungene.",
 };
 
 export default zu;

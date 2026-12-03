@@ -10,7 +10,9 @@ use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
 use App\Models\Cohort;
 use App\Models\Enrolment;
+use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
@@ -119,6 +121,9 @@ final class Attendance
         if ($session === null) {
             throw ValidationException::withMessages(['code' => 'That code is not right, or has expired. Check the code on the screen and try again.']);
         }
+        if ($selfie === null && self::selfieRequired()) {
+            throw ValidationException::withMessages(['selfie' => 'selfie_required']);
+        }
         if ($selfie !== null && ! ($data['consent'] ?? false) && ! $this->agreed($user)) {
             throw ValidationException::withMessages(['consent' => 'consent_required']);
         }
@@ -164,6 +169,26 @@ final class Attendance
 
             return $mark;
         });
+    }
+
+    /** A selfie with the GPS stamp is on by default; a provider can switch it off (decided with Srini, Nov 2026). */
+    public static function selfieRequired(?Tenant $tenant = null): bool
+    {
+        $tenant ??= app(TenantContext::class)->tenant();
+
+        return (bool) ($tenant?->settings['attendance']['selfie'] ?? true);
+    }
+
+    /** The provider's attendance settings: selfie on or off, and how many days selfies are kept (audited). */
+    public function configure(Tenant $tenant, ?bool $selfie, ?int $days, User $by): void
+    {
+        $before = ['selfie' => self::selfieRequired($tenant), 'selfie_days' => (int) $tenant->selfie_days];
+        $settings = $tenant->settings;
+        if ($selfie !== null) {
+            $settings['attendance'] = ['selfie' => $selfie] + ($settings['attendance'] ?? []);
+        }
+        $tenant->forceFill(['settings' => $settings] + ($days !== null ? ['selfie_days' => $days] : []))->save();
+        $this->audit->record('attendance.settings_changed', $tenant, ['before' => $before, 'after' => ['selfie' => self::selfieRequired($tenant), 'selfie_days' => (int) $tenant->selfie_days]], [], $by);
     }
 
     private function agreed(User $user): bool

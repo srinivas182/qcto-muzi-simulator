@@ -153,9 +153,14 @@ test('attendance: a facilitator opens a register and a learner checks in with th
   await signIn(learner, provider, 'learner@ubuntu.demo');
   const code = (await facilitator.getByText(/^\d{3} \d{3}$/).textContent())!.replace(' ', '');
   await learner.goto(`${provider}/learn/check-in?s=${session}&c=${code}`);
+  // The selfie is on by default: the learner adds one and agrees to how it is kept.
+  await learner.locator('#ck-selfie').setInputFiles('fixtures/selfie.jpg'); // run from e2e/
+  await learner.getByLabel(/I agree my selfie is kept privately/).check();
   await learner.getByRole('button', { name: 'Check in' }).click();
   await expect(learner.getByText(/^You're in!|^You're in — marked late$/)).toBeVisible();
   await expect(learner.getByText(/classes in a row/)).toBeVisible();
 
-  await expect(facilitator.getByText('Thandiwe Khumalo').locator('xpath=ancestor::li').getByText(/^(Present|Late)$/)).toBeVisible({ timeout: 10_000 });
+  const row = facilitator.getByText('Thandiwe Khumalo').locator('xpath=ancestor::li');
+  await expect(row.getByText(/^(Present|Late)$/)).toBeVisible({ timeout: 10_000 });
+  await expect(row.locator('img')).toBeVisible(); // her selfie, next to her name
 });

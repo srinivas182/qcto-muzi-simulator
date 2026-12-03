@@ -14,6 +14,7 @@ use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -157,10 +158,27 @@ final class AttendanceController extends Controller
         $sessions = AttendanceSession::query()->where('cohort_id', $enrolment->cohort_id)->orderByDesc('starts_at')->limit(60)->get();
 
         return response()->json(['data' => [
-            'rate' => Attendance::rate($enrolment),
+            'rate' => Attendance::rate($enrolment), 'selfie_required' => Attendance::selfieRequired(),
             'sessions' => $sessions->map(fn (AttendanceSession $s) => ['id' => $s->id, 'title' => $s->title, 'starts_at' => $s->starts_at->toIso8601String(),
                 'open' => $s->closed_at === null && $s->ends_at->isFuture(), 'status' => $marks->get($s->id)->status ?? null])->all(),
         ]]);
+    }
+
+    /** The provider's attendance settings (Sprint 8): selfie on by default, and how long selfies are kept. */
+    public function settings(TenantContext $context): JsonResponse
+    {
+        $tenant = $context->tenant() ?? throw new NotFoundHttpException;
+
+        return response()->json(['data' => ['selfie' => Attendance::selfieRequired($tenant), 'selfie_days' => (int) $tenant->selfie_days]]);
+    }
+
+    public function updateSettings(Request $request, TenantContext $context): JsonResponse
+    {
+        $tenant = $context->tenant() ?? throw new NotFoundHttpException;
+        $data = $request->validate(['selfie' => ['sometimes', 'boolean'], 'selfie_days' => ['sometimes', 'integer', 'min:7', 'max:365']]);
+        $this->attendance->configure($tenant, isset($data['selfie']) ? (bool) $data['selfie'] : null, isset($data['selfie_days']) ? (int) $data['selfie_days'] : null, $this->actor($request));
+
+        return $this->settings($context);
     }
 
     private function actor(Request $request): User

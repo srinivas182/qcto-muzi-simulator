@@ -55,6 +55,7 @@ export function CheckIn({ eid, session: scannedSession, code: scannedCode }: { e
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Result | 'queued' | null>(null);
   const [queued, setQueued] = useState(0);
+  const [needSelfie, setNeedSelfie] = useState(false);
   const [perm, ask] = useCameraPermissions();
   const cam = useRef<CameraView>(null);
   const handled = useRef(false);
@@ -89,7 +90,8 @@ export function CheckIn({ eid, session: scannedSession, code: scannedCode }: { e
       if (e instanceof ApiError && e.status !== 0) {
         haptics.warn();
         const first = Object.entries(e.errors)[0];
-        setError(first?.[0] === 'consent' ? t('ck.needConsent') : first?.[1]?.[0] ?? e.message);
+        setError(first?.[0] === 'consent' ? t('ck.needConsent') : first?.[0] === 'selfie' ? t('ck.selfieRequired') : first?.[1]?.[0] ?? e.message);
+        if (first?.[0] === 'selfie') setNeedSelfie(true);
       } else {
         await AsyncStorage.setItem(KEY, JSON.stringify([...(await load()), { ...w, at: new Date().toISOString(), offline: true }]));
         setQueued((await load()).length); setDone('queued');
@@ -98,6 +100,7 @@ export function CheckIn({ eid, session: scannedSession, code: scannedCode }: { e
   };
 
   const m = mine.data?.data;
+  const selfieAsked = needSelfie || !!m?.selfie_required;
   const streak = m ? attendanceStreak(m.sessions) : 0;
 
   if (camera && perm?.granted) {
@@ -150,9 +153,10 @@ export function CheckIn({ eid, session: scannedSession, code: scannedCode }: { e
               <T variant="caption" tone="muted" style={{ flex: 1 }}>{t('ck.consent')}</T>
             </Pressable>
           ) : null}
+          {selfieAsked && !selfie ? <T variant="caption" style={{ color: '#8A5A00', fontWeight: '600' }}>{t('ck.selfieRequired')}</T> : null}
           <View style={styles.row}><MapPin size={14} color={c.muted} /><T variant="caption" tone="muted" style={{ flex: 1 }}>{t('ck.location')}</T></View>
           {error ? <T accessibilityRole="alert" style={{ color: c.danger }}>{error}</T> : null}
-          <Button title={t('ck.send')} loading={busy} disabled={code.replace(/\D/g, '').length !== 6 || (!!selfie && !consent)} onPress={() => void submit()} />
+          <Button title={t('ck.send')} loading={busy} disabled={code.replace(/\D/g, '').length !== 6 || (!!selfie && !consent) || (selfieAsked && !selfie)} onPress={() => void submit()} />
         </Card>
       )}
       {queued > 0 ? <View style={[styles.row, styles.note]}><WifiOff size={16} color="#7A4B00" /><T style={{ flex: 1, color: '#7A4B00' }}>{t('ck.waiting', { n: queued })}</T></View> : null}

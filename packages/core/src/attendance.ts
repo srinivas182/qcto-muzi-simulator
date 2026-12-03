@@ -15,6 +15,8 @@ export interface AttendanceRegister {
 export interface AttendanceToday { sessions: AttendanceRegister[]; cohorts: { id: string; name: string }[] }
 export interface MyAttendance {
   rate: number | null;
+  /** The provider asks for a selfie at check-in (on by default). */
+  selfie_required?: boolean;
   sessions: { id: string; title: string | null; starts_at: string; open: boolean; status: AttendanceStatus | null }[];
 }
 export interface AttendanceCheckIn {

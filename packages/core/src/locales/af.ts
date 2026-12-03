@@ -2039,6 +2039,12 @@ const af: Messages = {
   'at.csv': "Laai CSV af",
   'pg.attendance': "Bywoning {n}%",
   'pg.attendanceRisk': "Bywoning onder 80%",
+  'acad.at.title': "Selfie by intekening",
+  'acad.at.lead': "Leerders voeg 'n selfie by wanneer hulle vir die klas inteken, met die liggingstempel. Die fasiliteerder sien dit langs die naam. Geen gesigsherkenning nie. Skakel af om net met die kode en ligging in te teken.",
+  'acad.at.days': "Verwyder selfies ná",
+  'acad.at.daysN': "{n} dae",
+  'acad.at.saved': "Bywoningsinstellings gestoor",
+  'ck.selfieRequired': "Jou akademie vra vir 'n selfie. Voeg een by om in te teken.",
 };
 
 export default af;

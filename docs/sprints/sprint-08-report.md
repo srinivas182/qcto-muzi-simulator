@@ -18,7 +18,7 @@
 **Learner (web and app)**
 - The learner scans the class QR code with the phone's own camera. It opens the check-in page with the code filled in, so no app is needed. Alternatively, they type the six digits, or scan inside the app.
 - One tap checks them in. The phone adds its location once.
-- A selfie is optional. It needs a clear consent tick ("kept privately for up to 90 days, no face recognition").
+- **A selfie with the location stamp is on by default**, as agreed. Each provider can switch it off, and can choose how long selfies are kept: 30, 60, 90, 180 or 365 days (Academy settings, audited). The first selfie needs a clear consent tick ("kept privately, no face recognition").
 - With no signal, the check-in waits on the phone. It is sent later and checked against the code that was on screen at that moment.
 - Afterwards the learner sees:
   - a big green tick with confetti;
@@ -55,10 +55,10 @@
 ## Checks
 | Check | Result |
 |---|---|
-| API tests | The tests cover:<ul><li>the code window and the slow-typist window;</li><li>haversine maths;</li><li>check-in with consent and a private selfie;</li><li>sending the same check-in twice;</li><li>the outside, no-location and offline flags;</li><li>late after the grace period;</li><li>a scanned check-in without the class;</li><li>marking by hand with a reason (audited);</li><li>closing marks absent;</li><li>the attendance rate;</li><li>selfie deletion after retention;</li><li>tenancy;</li><li>the staff home per role;</li><li>CSV (including formula safety), PDF and audit;</li><li>class progress and the learner profile;</li><li>the streak counting a check-in day.</li></ul>333 tests pass |
+| API tests | The tests cover:<ul><li>the code window and the slow-typist window;</li><li>haversine maths;</li><li>check-in with consent and a private selfie;</li><li>sending the same check-in twice;</li><li>the outside, no-location and offline flags;</li><li>late after the grace period;</li><li>a scanned check-in without the class;</li><li>marking by hand with a reason (audited);</li><li>closing marks absent;</li><li>the attendance rate;</li><li>selfie deletion after retention;</li><li>tenancy;</li><li>the staff home per role;</li><li>CSV (including formula safety), PDF and audit;</li><li>class progress and the learner profile;</li><li>the streak counting a check-in day;</li><li>the selfie being on by default, the provider switching it off, and the retention setting (audited, admin only).</li></ul>334 tests pass |
 | Web tests | The tests cover:<ul><li>QR parsing (link and plain forms) and the streak;</li><li>the scanned check-in;</li><li>rate, streak and the at-risk warning;</li><li>the offline queue;</li><li>the facilitator register's code, flags and mark by hand.</li></ul>184 pass |
 | App tests | The tests cover:<ul><li>check-in with the code and location;</li><li>the offline queue;</li><li>the facilitator opening a register;</li><li>the manager's numbers and the assessor's runs;</li><li>the locked footer on every new screen.</li></ul>57 pass |
-| Browser journey | Lerato opens a register. Thandiwe opens the QR link from a phone at the Durban campus and checks in. The register shows her as present live. All three journeys pass |
+| Browser journey | Lerato opens a register. Thandiwe opens the QR link from a phone at the Durban campus, adds a selfie and agrees to how it is kept, and checks in. The register shows her as present live, with her selfie. All three journeys pass |
 | Budgets | The first load is unchanged (the attendance pages load lazily). Each language part is at most 13.0 KB of 15 KB |
 | Found and fixed | `crypto.randomUUID` does not exist on plain-http pages, so check-ins, logbook days and offline sign-offs froze on an http demo laptop. All three now use a safe id helper |
 
@@ -73,8 +73,7 @@
 | Attendance seen too late | Attendance % and the below-80% flag on progress, the profile and the manager's app | **Done** |
 | Staff tied to laptops | A role-aware staff app | **Done** |
 | Attendance as a chore | A check-in keeps the streak alive, with "N classes in a row" and confetti | **Done** |
-| A provider wants selfies required for some classes | A per-register "selfie required" switch | Sprint 9 (with provider settings) |
-| A selfie retention period chosen by the provider (90 days today) | A setting in Branding / Policies | Sprint 9 |
+| A provider wants selfies only for some classes (on or off for the whole academy today) | A per-register switch | W6, if real facilitators ask for it |
 | The exact SETA register format | Match Muzi's sample form field for field | When Muzi sends a sample |
 | A push to learners at class start ("Register open, check in") | Native push | Sprint 12 |
 | An attendance badge ("Never missed a class this month") | A ninth badge in W3's rewards | W6 |
