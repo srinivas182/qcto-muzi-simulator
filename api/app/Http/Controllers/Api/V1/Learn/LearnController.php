@@ -12,6 +12,7 @@ use App\Learning\ClassMode;
 use App\Learning\CohortProgress;
 use App\Learning\LearnContent;
 use App\Learning\Progress;
+use App\Learning\Rewards;
 use App\Learning\Roleplay;
 use App\Learning\SimCoach;
 use App\Models\Activity;
@@ -61,6 +62,11 @@ final class LearnController extends Controller
                     'days_left' => $end === null ? null : max(0, (int) today()->diffInDays($end, false)),
                     'seat_returns_on' => $e->started_at === null && $e->status === Enrolment::ENROLLED ? $e->noShowDate($c)->toDateString() : null,
                     'next' => Progress::next($e), // the "Continue" card: the first required activity not done yet
+                    'rewards' => (function () use ($e): array {
+                        $r = app(Rewards::class)->of($e);
+
+                        return ['xp' => $r['xp'], 'level' => $r['level'], 'streak' => $r['streak'], 'week' => $r['week'], 'stars' => $r['stars']];
+                    })(),
                     'class' => ($live = ClassSession::liveFor($e->cohort_id)) === null ? null : ClassMode::present($live), // "Your class is doing this now"
                 ];
             })->all(),
@@ -178,6 +184,16 @@ final class LearnController extends Controller
         if ($e->learner_id !== $this->learner($request)->id || $a->programme_version_id !== $e->programme_version_id || $a->status !== Activity::PUBLISHED || $a->kind !== $kind) {
             throw new NotFoundHttpException;
         }
+    }
+
+    /** My stars, XP, level, streak, weekly goal and badges in this programme (Sprint W3.2). */
+    public function rewards(Request $request, Enrolment $enrolment, Rewards $rewards): JsonResponse
+    {
+        if ($enrolment->learner_id !== $this->learner($request)->id) {
+            throw new NotFoundHttpException;
+        }
+
+        return response()->json(['data' => $rewards->of($enrolment)]);
     }
 
     /** My job-ready checklist: each QCTO outcome, shown / practised / not yet. */
