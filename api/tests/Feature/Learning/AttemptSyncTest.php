@@ -528,6 +528,15 @@ final class AttemptSyncTest extends AccessTestCase
 
     public function test_rewards_stars_capped_xp_first_time_fix_badges_and_privacy(): void
     {
+        // Each step trains an outcome (for the strengths map).
+        $codes = DB::table('outcomes')->where('programme_version_id', $this->version->id)->orderBy('position')->limit(3)->pluck('code')->all();
+        app(TenantContext::class)->runAs(null, function () use ($codes): void {
+            $content = $this->a['S1']->content;
+            foreach ($content['steps'] as $i => $st) {
+                $content['steps'][$i]['outcome'] = $codes[$i];
+            }
+            $this->a['S1']->update(['content' => $content]);
+        }, platform: true);
         $runs = [];
         foreach (['practice', 'practice', 'practice', 'job'] as $i => $mode) {
             $runs[] = $this->item('S1', ['mode' => $mode, 'started_at' => "2027-02-10T07:0{$i}:00Z", 'finished_at' => "2027-02-10T07:0{$i}:30Z"]);
@@ -547,6 +556,12 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame(['done' => 6, 'goal' => 5], $r['week']);
         $earned = collect($r['badges'])->where('earned', true)->pluck('id')->all();
         $this->assertSame(['first_run', 'three_stars', 'first_time_fix', 'real_job', 'job_ready'], $earned);
+
+        // Strengths: the scenario's three outcomes, each step clean in every run.
+        $this->assertCount(3, $r['strengths']);
+        $this->assertSame(['strong'], array_values(array_unique(array_column($r['strengths'], 'status'))));
+        $this->assertSame($this->a['S1']->id, $r['strengths'][0]['practise']);
+        $this->assertNotSame('', $r['strengths'][0]['text']);
 
         $home = $this->fresh()->getJson($this->url('/learn/home', 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->json('data.enrolments.0.rewards');
         $this->assertSame(125, $home['xp']);

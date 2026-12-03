@@ -27,6 +27,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -193,7 +194,12 @@ final class LearnController extends Controller
             throw new NotFoundHttpException;
         }
 
-        return response()->json(['data' => $rewards->of($enrolment)]);
+        $data = $rewards->of($enrolment);
+        // The outcome statements in plain words, for the strengths map.
+        $words = DB::table('outcomes')->where('programme_version_id', $enrolment->programme_version_id)->get(['code', 'statement', 'plain_words'])->keyBy('code');
+        $data['strengths'] = array_map(fn ($s) => $s + ['text' => (string) ($words[$s['outcome']]->plain_words ?? $words[$s['outcome']]->statement ?? '')], $data['strengths']);
+
+        return response()->json(['data' => $data]);
     }
 
     /** My job-ready checklist: each QCTO outcome, shown / practised / not yet. */

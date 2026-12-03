@@ -54,6 +54,8 @@ final class Rewards
 
         $xp = 0;
         $sims = [];
+        $tries = []; // per outcome: [clean steps, step runs] over each simulator's last five runs
+        $recent = [];
         $lessonsDone = [];
         $practiceToday = [];
         $days = [];
@@ -94,6 +96,7 @@ final class Rewards
                 $badges['first_time_fix'] = true;
             }
             $sims[$activity->id] = ['stars' => max($before['stars'], $stars), 'best' => max($before['best'], (int) $a->score), 'runs' => $before['runs'] + 1];
+            $recent[$activity->id][] = (array) ($result['steps'] ?? []);
             $badges['first_run'] = true;
             $badges['three_stars'] = $badges['three_stars'] || $stars === 3;
             $badges['real_job'] = $badges['real_job'] || ($a->mode === 'job' && (bool) ($result['passed'] ?? false));
@@ -101,6 +104,35 @@ final class Rewards
         }
 
         $scenarios = $activities->filter(fn ($a) => $a->kind === Activity::SCENARIO);
+        // Strengths (W3.4): how cleanly each outcome's steps went in each simulator's last five runs.
+        $trainers = [];
+        foreach ($scenarios as $sc) {
+            $outcomeOf = array_column((array) ($sc->content['steps'] ?? []), 'outcome', 'id');
+            foreach (array_count_values(array_filter(array_values($outcomeOf), 'is_string')) as $code => $n) {
+                $trainers[$code][$sc->id] = $n;
+            }
+            foreach (array_slice($recent[$sc->id] ?? [], -5) as $steps) {
+                foreach ($steps as $id => $r) {
+                    $code = $outcomeOf[$id] ?? null;
+                    if (! is_string($code)) {
+                        continue;
+                    }
+                    $tries[$code] ??= [0, 0];
+                    $tries[$code][1]++;
+                    ($r['done'] ?? false) && ($r['mistakes'] ?? 0) === 0 && ($r['hints'] ?? 0) === 0 && $tries[$code][0]++;
+                }
+            }
+        }
+        $strengths = [];
+        foreach ($trainers as $code => $by) {
+            arsort($by);
+            $t = $tries[$code] ?? null;
+            $ratio = $t === null ? null : round($t[0] / max(1, $t[1]), 2);
+            $strengths[] = ['outcome' => $code, 'ratio' => $ratio,
+                'status' => $ratio === null ? 'untried' : ($ratio >= 0.8 ? 'strong' : ($ratio >= 0.5 ? 'growing' : 'weak')),
+                'practise' => (string) array_key_first($by)]; // the simulator that trains it most
+        }
+        usort($strengths, fn ($x, $y) => strnatcmp($x['outcome'], $y['outcome']));
         $talks = $scenarios->filter(fn ($a) => ($kits[$a->content['scene'] ?? ''] ?? 'bench') === 'talk');
         $badges['safety_first'] = $safeRuns >= 10;
         $badges['customer_champion'] = $talks->isNotEmpty() && $talks->every(fn ($a) => ($sims[$a->id]['stars'] ?? 0) === 3);
@@ -117,6 +149,7 @@ final class Rewards
             'week' => ['done' => $thisWeek, 'goal' => self::WEEKLY_GOAL],
             'stars' => ['earned' => array_sum(array_column($sims, 'stars')), 'max' => 3 * $scenarios->count()],
             'simulators' => $sims,
+            'strengths' => $strengths,
             'badges' => array_map(fn ($id, $earned) => ['id' => $id, 'earned' => $earned], array_keys($badges), $badges),
         ];
     }

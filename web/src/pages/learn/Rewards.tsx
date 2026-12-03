@@ -3,9 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Flame, Star, Target } from 'lucide-react';
 import { levelProgress, type LearnRewards } from '@simuwork/core';
 import { BadgeTile, LevelRing } from '../../components/rewards/Rewards';
-import { Card, Skeleton } from '../../components/ui';
+import { Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+
+const ORDER = { weak: 0, growing: 1, untried: 2, strong: 3 } as const;
+const TONE = { weak: 'bg-[#FDECEC] text-[#9B1C1C]', growing: 'bg-[#FFF4E5] text-[#8A5A00]', untried: 'bg-surface-2 text-muted', strong: 'bg-[#E6F4EC] text-[#14532D]' } as const;
 
 /** Learner: my level, XP, streak, weekly goal, stars and badges in one programme (Sprint W3.3). */
 export default function Rewards() {
@@ -36,6 +39,21 @@ export default function Rewards() {
             <Card className="p-4"><Target aria-hidden className="size-7 text-brand" /><p className="mt-1 text-[20px] font-bold text-ink">{t('rw.week', { done: Math.min(r.week.done, r.week.goal), goal: r.week.goal })}</p><p className="text-[13px] text-muted">{t(r.week.done >= r.week.goal ? 'rw.weekDone' : 'rw.weekLead')}</p></Card>
             <Card className="p-4"><Star aria-hidden className="size-7 fill-[#F5B301] text-[#F5B301]" /><p className="mt-1 text-[20px] font-bold text-ink">{t('rw.starsCount', { n: r.stars.earned, max: r.stars.max })}</p><p className="text-[13px] text-muted">{t('rw.starsLead')}</p></Card>
           </div>
+          {r.strengths.length > 0 && (
+            <Card className="p-5">
+              <h2 className="text-[17px] font-bold text-ink">{t('rw.strengths')}</h2>
+              <p className="text-[13px] text-muted">{t('rw.strengthsLead')}</p>
+              <ul className="mt-3 divide-y divide-line">
+                {[...r.strengths].sort((a, b) => ORDER[a.status] - ORDER[b.status]).map((o) => (
+                  <li key={o.outcome} className="flex flex-wrap items-center gap-3 py-2.5">
+                    <span className={cx('rounded-full px-2.5 py-0.5 text-[12px] font-bold', TONE[o.status])}>{t(`rw.st.${o.status}`)}</span>
+                    <span className="min-w-0 flex-1 text-[14px] text-ink"><span className="font-mono text-[12px] text-muted">{o.outcome}</span> {o.text}</span>
+                    {o.status !== 'strong' && <Link to={`/learn/enrolments/${eid}/simulators/${o.practise}`} className="text-[13px] font-semibold text-brand hover:underline">{t('rw.practise')}</Link>}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card className="p-5">
             <h2 className="text-[17px] font-bold text-ink">{t('rw.badges', { n: r.badges.filter((b) => b.earned).length, max: r.badges.length })}</h2>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">

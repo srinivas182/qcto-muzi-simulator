@@ -1,11 +1,12 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Radio, RotateCcw, ShieldAlert, Wifi, WifiOff, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Wifi, WifiOff, X } from 'lucide-react';
 import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, type RoleplayTurn, type SimMode, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
+import { ExpertReplay } from '../../components/sim/ExpertReplay';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { attempts, syncAttempts } from '../../lib/attempts';
@@ -138,6 +139,7 @@ function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario
   const newBest = score.completed && (f.best === null || score.score > f.best);
   const after = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`), enabled: f.synced }).data?.data;
   const levelledUp = f.before && after && after.level.number > f.before.level.number;
+  const [watch, setWatch] = useState(!score.passed);
   return (
     <div className="sw-in mx-auto max-w-2xl space-y-4">
       {back}
@@ -158,6 +160,15 @@ function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario
       </Card>
 
       <Moments state={f.state} />
+      {/* W3.4: the expert does the same job, in the same scene and fault, beside your moves. */}
+      <Card className="p-5">
+        {watch ? <ExpertReplay content={sc.content} run={f.state} /> : (
+          <button type="button" onClick={() => setWatch(true)} className="flex w-full items-center gap-3 text-left">
+            <span className="grid size-10 place-items-center rounded-full bg-brand text-white"><PlayIcon className="size-5" /></span>
+            <span><span className="block text-[15px] font-bold text-ink">{t('rp.watch')}</span><span className="block text-[13px] text-muted">{t('rp.watchLead')}</span></span>
+          </button>
+        )}
+      </Card>
       <RateCard eid={eid} aid={sc.id} />
       <Card className="p-0">
         <h2 className="border-b border-line px-5 py-3 text-[15px] font-bold text-ink">{t('sim.replay')}</h2>

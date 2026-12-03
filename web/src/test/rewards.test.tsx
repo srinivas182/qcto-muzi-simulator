@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { levelProgress, starsFor, type LearnRewards } from '@simuwork/core';
+import { levelProgress, simReducer, starsFor, startRun, type LearnRewards, type ScenarioContent } from '@simuwork/core';
+import { ExpertReplay } from '../components/sim/ExpertReplay';
 import { Stars } from '../components/rewards/Rewards';
 import { I18nProvider } from '../lib/i18n';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -10,6 +11,10 @@ const rewards: LearnRewards = {
   xp: 275, level: { id: 'apprentice', number: 2, xp: 150, next: 400 }, streak: { days: 4, today: true }, week: { done: 3, goal: 5 },
   stars: { earned: 7, max: 15 }, simulators: { s1: { stars: 3, best: 96, runs: 4 } },
   badges: [{ id: 'first_run', earned: true }, { id: 'safety_first', earned: false }],
+  strengths: [
+    { outcome: 'TS-1.1', text: 'Log calls clearly', ratio: 0.9, status: 'strong', practise: 's1' },
+    { outcome: 'TS-2.3', text: 'Replace faulty parts safely', ratio: 0.3, status: 'weak', practise: 's1' },
+  ],
 };
 
 describe('Rewards', () => {
@@ -35,5 +40,28 @@ describe('Rewards', () => {
     expect(screen.getByText('7 of 15 stars')).toBeInTheDocument();
     expect(screen.getByText('Badges (1 of 2)')).toBeInTheDocument();
     expect(screen.getByText('10 runs without a safety mistake.')).toBeInTheDocument();
+    // Strengths: weakest first, with a link to the simulator that trains it.
+    const rows = screen.getAllByRole('listitem').filter((li) => li.textContent?.includes('TS-'));
+    expect(rows[0]).toHaveTextContent('Practise this');
+    expect(rows[0]).toHaveTextContent('Replace faulty parts safely');
+    expect(screen.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
+  });
+
+  it('the expert replay shows, for each step, what you did first and what the expert did', () => {
+    const content = { scene: 'pc-bench', pass_mark: 70, job: null, variants: [], steps: [
+      { id: 'safe', type: 'tap', target: 'wall-switch', prompt: 'Make it safe.', hints: [], why: '', outcome: null, lesson: null, critical: true, only: [], sets: {}, wrong: [] },
+      { id: 'cause', type: 'choose', prompt: 'Cause?', options: ['PSU', 'RAM'], answer: 1, hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] },
+    ] } as unknown as ScenarioContent;
+    let run = startRun(content, 'practice', null);
+    run = simReducer(run, { type: 'tap', object: 'pc-power', t: 1 });
+    run = simReducer(simReducer(run, { type: 'dismiss' }), { type: 'tap', object: 'wall-switch', t: 2 });
+    run = simReducer(simReducer(run, { type: 'dismiss' }), { type: 'choose', index: 1, t: 3 });
+    render(<I18nProvider><ExpertReplay content={content} run={run} /></I18nProvider>);
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(first).toHaveTextContent('PC power button'); // your first move (wrong)
+    expect(first).toHaveTextContent('Wall socket switch'); // the expert's
+    expect(second).toHaveTextContent('RAM');
+    fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
+    expect(first.className).toMatch(/bg-brand/);
   });
 });
