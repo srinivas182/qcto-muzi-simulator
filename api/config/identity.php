@@ -43,6 +43,13 @@ return [
     ],
 
     /*
+    | Consents asked only when a feature needs them (never at sign-in), e.g. the attendance check-in selfie.
+    */
+    'optional_consents' => [
+        'attendance_selfie' => '2026-12',
+    ],
+
+    /*
     | Message delivery. 'log' writes to the application log (development and tests).
     */
     'messaging' => [

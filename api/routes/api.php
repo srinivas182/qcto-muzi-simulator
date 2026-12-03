@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Assessment\AssessorController;
 use App\Http\Controllers\Api\V1\Assessment\ModerationController;
 use App\Http\Controllers\Api\V1\Assessment\ResultsController;
 use App\Http\Controllers\Api\V1\Assessment\TestController;
+use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
@@ -202,6 +203,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/sittings/{sitting}/mark', [TestController::class, 'mark'])->whereUuid('sitting')->middleware('permission:assessments.review')->name('sittings.mark');
                 Route::get('/enrolments/{enrolment}/checklist', [CohortController::class, 'checklist'])->whereUuid('enrolment')->name('enrolments.checklist');
             });
+            Route::middleware('permission:attendance.mark')->group(function (): void {
+                Route::get('/attendance/today', [AttendanceController::class, 'today'])->name('attendance.today');
+                Route::post('/cohorts/{cohort}/attendance-sessions', [AttendanceController::class, 'open'])->whereUuid('cohort')->middleware('throttle:30,1')->name('attendance.open');
+                Route::get('/attendance-sessions/{session}', [AttendanceController::class, 'show'])->whereUuid('session')->name('attendance.show');
+                Route::post('/attendance-sessions/{session}/marks', [AttendanceController::class, 'mark'])->whereUuid('session')->middleware('throttle:120,1')->name('attendance.mark');
+                Route::post('/attendance-sessions/{session}/close', [AttendanceController::class, 'close'])->whereUuid('session')->name('attendance.close');
+                Route::get('/attendance-marks/{mark}/selfie', [AttendanceController::class, 'selfie'])->whereUuid('mark')->name('attendance.selfie');
+            });
             Route::middleware('permission:live_classroom.run')->group(function (): void {
                 Route::post('/cohorts/{cohort}/class', [CohortController::class, 'startClass'])->whereUuid('cohort')->name('cohorts.class.start');
                 Route::post('/class-sessions/{session}/end', [CohortController::class, 'endClass'])->whereUuid('session')->name('class-sessions.end');
@@ -241,6 +250,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learn/sittings/{sitting}/photos', [TestController::class, 'photo'])->whereUuid('sitting')->middleware('throttle:20,1')->name('learn.sittings.photos');
                 Route::put('/learn/sittings/{sitting}', [TestController::class, 'save'])->whereUuid('sitting')->middleware('throttle:120,1')->name('learn.sittings.save');
                 Route::get('/learn/enrolments/{enrolment}/pack', [LearnController::class, 'pack'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('learn.pack');
+                Route::post('/learn/attendance/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:20,1')->name('learn.attendance.check-in');
+                Route::get('/learn/enrolments/{enrolment}/attendance', [AttendanceController::class, 'mine'])->whereUuid('enrolment')->name('learn.attendance');
                 Route::get('/learn/enrolments/{enrolment}/league', [LearnController::class, 'league'])->whereUuid('enrolment')->name('learn.league');
                 Route::put('/learn/me/league', [LearnController::class, 'joinLeague'])->middleware('throttle:20,1')->name('learn.league.join');
                 Route::get('/learn/enrolments/{enrolment}/rewards', [LearnController::class, 'rewards'])->whereUuid('enrolment')->name('learn.rewards');
