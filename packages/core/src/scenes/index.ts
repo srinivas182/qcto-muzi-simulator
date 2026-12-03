@@ -107,6 +107,9 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     'gripper-new': o('bench', 'New gripper fingers', 'Iminwe emisha yokubamba', 'Iminwe emitsha yokubamba', 'Nuwe gryperveers'),
     tester: o('bench', 'Voltage tester', 'Isihloli sikagesi', 'Isivavanyi sombane', 'Spanningstoetser'),
     lamp: o('green', 'Status lamp', 'Isibani sesimo', 'Isibane semeko', 'Statuslamp', true),
+    sensor: o('ok', 'Part sensor', 'Inzwa yezingxenye', 'Isivamvo sezixhobo', 'Onderdeelsensor'),
+    logbook: o('open', 'Fault and repair log', 'Incwadi yamaphutha nokulungisa', 'Incwadi yeempazamo nokulungisa', 'Fout- en herstellogboek'),
+    ppe: o('bench', 'Safety glasses', 'Izibuko zokuphepha', 'Iiglasi zokhuseleko', 'Veiligheidsbril'),
   } },
   'drone-bench': { id: 'drone-bench', title: 'Drone workshop', programmes: ['drone-piloting-repairs'], objects: {
     'drone-power': o('off', 'Drone power button', 'Inkinobho yamandla ye-drone', 'Iqhosha lombane le-drone', 'Hommeltuig-kragknoppie'),
