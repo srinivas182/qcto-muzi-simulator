@@ -9,6 +9,9 @@
   "helpdesk-desk": "desk",
   "soc-desk": "desk",
   "agent-desk": "desk",
+  "analyst-desk": "desk",
+  "dev-desk": "desk",
+  "founder-desk": "desk",
   "phone-call": "talk",
   "shop-counter": "talk"
 }
