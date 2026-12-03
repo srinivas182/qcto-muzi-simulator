@@ -1,9 +1,9 @@
 import { Link, useParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Flame, Star, Target } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Flame, Medal, Star, Target, Users } from 'lucide-react';
 import { levelProgress, type LearnRewards } from '@simuwork/core';
 import { BadgeTile, LevelRing } from '../../components/rewards/Rewards';
-import { Card, cx, Skeleton } from '../../components/ui';
+import { Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
@@ -60,9 +60,44 @@ export default function Rewards() {
               {r.badges.map((b) => <BadgeTile key={b.id} id={b.id} earned={b.earned} />)}
             </div>
           </Card>
+          <League eid={eid} />
           <p className="text-center text-[13px] text-muted">{t('rw.fair')}</p>
         </>
       )}
     </div>
+  );
+}
+
+interface LeagueData { joined: boolean; rows: { rank: number; you: boolean; xp: number; name: string | null }[]; resets: string }
+
+/** The class league (W3.5): your class only, this week's XP, names only for those who joined. */
+function League({ eid }: { eid: string }) {
+  const { t, locale } = useI18n();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['learn-league', eid], queryFn: () => api<{ data: LeagueData }>(`/learn/enrolments/${eid}/league`) });
+  const join = useMutation({
+    mutationFn: (on: boolean) => api('/learn/me/league', { method: 'PUT', body: { on } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['learn-league', eid] }),
+  });
+  const d = q.data?.data;
+  if (!d) return null;
+  const resets = new Date(d.resets).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="flex flex-1 items-center gap-2 text-[17px] font-bold text-ink"><Users className="size-5 text-brand" />{t('rw.league')}</h2>
+        <Button size="sm" variant={d.joined ? 'ghost' : 'primary'} loading={join.isPending} onClick={() => join.mutate(!d.joined)}>{t(d.joined ? 'rw.leagueLeave' : 'rw.leagueJoin')}</Button>
+      </div>
+      <p className="mt-1 text-[13px] text-muted">{t(d.joined ? 'rw.leagueIn' : 'rw.leagueLead')} {t('rw.leagueResets', { date: resets })}</p>
+      <ol className="mt-3 divide-y divide-line rounded-xl border border-line">
+        {d.rows.map((r) => (
+          <li key={`${r.rank}-${r.you}`} className={cx('flex items-center gap-3 px-4 py-2.5 text-[14px]', r.you && 'bg-brand/5 font-semibold')}>
+            <span className="w-7 text-center font-bold text-muted">{r.rank <= 3 ? <Medal aria-hidden className={cx('mx-auto size-5', ['text-[#F5B301]', 'text-[#9CA3AF]', 'text-[#B45309]'][r.rank - 1])} /> : r.rank}</span>
+            <span className="flex-1 text-ink">{r.you ? t('rw.leagueYou') : r.name}</span>
+            <span className="tabular-nums text-ink">{t('rw.xpWeek', { n: r.xp })}</span>
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }

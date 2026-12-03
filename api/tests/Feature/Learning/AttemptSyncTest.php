@@ -585,4 +585,33 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame(1, Rewards::stars(true, false, 40, false));
         $this->assertSame('technician', Rewards::level(400)['id']);
     }
+
+    public function test_the_class_league_shows_only_learners_who_joined_and_ranks_this_weeks_xp(): void
+    {
+        // A classmate in the same class, with a better week.
+        [$user, $token] = $this->person($this->ubuntu, 'learner');
+        $mate = app(TenantContext::class)->runAs($this->ubuntu, function () use ($user): Enrolment {
+            $learner = Learner::query()->create(['user_id' => $user->id, 'first_names' => 'Thandiwe Grace', 'surname' => 'Mokoena', 'id_type' => 'passport', 'phone' => '+2783'.random_int(1000000, 9999999), 'status' => 'active'] + IdNumbers::protect('passport', 'P'.random_int(1000000, 9999999)));
+
+            return Enrolment::query()->create(['learner_id' => $learner->id, 'cohort_id' => $this->enrolment->cohort_id, 'programme_id' => $this->version->programme_id, 'programme_version_id' => $this->version->id, 'licence_pool_id' => $this->enrolment->licence_pool_id, 'seat_taken_at' => '2027-02-01 08:00:00']);
+        });
+        $this->sync([$this->item('L1')])->assertOk();
+        $this->sync([$this->item('S1', ['enrolment_id' => $mate->id]), $this->item('L1', ['enrolment_id' => $mate->id])], $token)->assertOk();
+        $league = fn () => $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/league", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->json('data');
+
+        // Nobody joined: I see only myself, and my name is not shown even to me in the table.
+        $this->assertSame([['you' => true, 'xp' => 10, 'name' => null, 'rank' => 1]], $league()['rows']);
+        $this->fresh()->putJson($this->url('/learn/me/league', 'ubuntu.simuwork.test'), ['on' => true], $this->bearer($token))->assertOk();
+        $rows = $league()['rows'];
+        $this->assertSame('Thandiwe M.', $rows[0]['name']);
+        $this->assertSame(1, $rows[0]['rank']);
+        $this->assertFalse($rows[0]['you']);
+        $this->assertTrue($rows[1]['you']);
+        $this->assertTrue(app(TenantContext::class)->runAs($this->ubuntu, fn () => DB::table('audit_logs')->where('action', 'learner.league_joined')->exists()));
+        // Leaving takes the name off straight away.
+        $this->fresh()->putJson($this->url('/learn/me/league', 'ubuntu.simuwork.test'), ['on' => false], $this->bearer($token))->assertOk();
+        $this->assertCount(1, $league()['rows']);
+        // Not my class: not found.
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$mate->id}/league", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertNotFound();
+    }
 }

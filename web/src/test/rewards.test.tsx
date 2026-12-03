@@ -30,7 +30,7 @@ describe('Rewards', () => {
   });
 
   it('the progress page shows the level, XP to go, streak, weekly goal, stars and badges', async () => {
-    mockApi({ '/learn/enrolments/e1/rewards': { data: rewards } }, session({ permissions: ['learning.use'], navigation: nav('learn') }));
+    mockApi({ '/learn/enrolments/e1/rewards': { data: rewards }, '/learn/enrolments/e1/league': { data: { joined: false, resets: '2027-02-15T00:00:00+02:00', rows: [{ rank: 1, you: false, xp: 120, name: 'Thandiwe M.' }, { rank: 2, you: true, xp: 60, name: null }] } } }, session({ permissions: ['learning.use'], navigation: nav('learn') }));
     renderAt('/learn/enrolments/e1/rewards');
     expect(await screen.findByText('Apprentice')).toBeInTheDocument();
     expect(screen.getByText('125 XP to the next level')).toBeInTheDocument();
@@ -45,6 +45,10 @@ describe('Rewards', () => {
     expect(rows[0]).toHaveTextContent('Practise this');
     expect(rows[0]).toHaveTextContent('Replace faulty parts safely');
     expect(screen.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
+    // The class league: classmates who joined by first name and initial; me as "You".
+    expect(await screen.findByText('Thandiwe M.')).toBeInTheDocument();
+    expect(screen.getByText('You')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Join' })).toBeInTheDocument();
   });
 
   it('the expert replay shows, for each step, what you did first and what the expert did', () => {

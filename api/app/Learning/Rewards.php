@@ -8,6 +8,7 @@ use App\Models\Activity;
 use App\Models\Attempt;
 use App\Models\Enrolment;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * Learner rewards (Sprint W3.2): stars, best scores, XP, levels, the daily streak, the weekly goal and badges, all
@@ -45,12 +46,51 @@ final class Rewards
     /** @return array<string, mixed> */
     public function of(Enrolment $enrolment, ?CarbonImmutable $now = null): array
     {
-        $now = ($now ?? CarbonImmutable::now())->setTimezone(self::TZ);
-        $activities = Activity::query()->where('programme_version_id', $enrolment->programme_version_id)->where('status', Activity::PUBLISHED)
-            ->get(['id', 'kind', 'content'])->keyBy('id');
-        $kits = ScenarioContent::sceneKits();
         $attempts = Attempt::query()->where('enrolment_id', $enrolment->id)->whereNotNull('finished_at')->orderBy('finished_at')
             ->get(['activity_id', 'mode', 'completed', 'score', 'result', 'finished_at']);
+
+        return self::compute(self::activities($enrolment->programme_version_id), $attempts, $now);
+    }
+
+    /**
+     * XP this week (since Monday, South African time) for each enrolment in a class, for the class league
+     * (W3.5): two queries for the whole class.
+     *
+     * @param  list<string>  $enrolmentIds
+     * @return array<string, int>
+     */
+    public function weekly(string $versionId, array $enrolmentIds, ?CarbonImmutable $now = null): array
+    {
+        $now = ($now ?? CarbonImmutable::now())->setTimezone(self::TZ);
+        $monday = $now->startOfWeek();
+        $activities = self::activities($versionId);
+        $all = Attempt::query()->whereIn('enrolment_id', $enrolmentIds)->whereNotNull('finished_at')->orderBy('finished_at')
+            ->get(['enrolment_id', 'activity_id', 'mode', 'completed', 'score', 'result', 'finished_at'])->groupBy('enrolment_id');
+        $out = [];
+        foreach ($enrolmentIds as $id) {
+            $mine = $all->get($id, collect());
+            $before = $mine->filter(fn ($a) => $a->finished_at < $monday);
+            $out[$id] = self::compute($activities, $mine, $now)['xp'] - self::compute($activities, $before, $now)['xp'];
+        }
+
+        return $out;
+    }
+
+    /** @return Collection<string, Activity> */
+    private static function activities(string $versionId): Collection
+    {
+        return Activity::query()->where('programme_version_id', $versionId)->where('status', Activity::PUBLISHED)->get(['id', 'kind', 'content'])->keyBy('id');
+    }
+
+    /**
+     * @param  Collection<string, Activity>  $activities
+     * @param  Collection<int, Attempt>  $attempts  finished, oldest first
+     * @return array<string, mixed>
+     */
+    public static function compute(Collection $activities, Collection $attempts, ?CarbonImmutable $now = null): array
+    {
+        $now = ($now ?? CarbonImmutable::now())->setTimezone(self::TZ);
+        $kits = ScenarioContent::sceneKits();
 
         $xp = 0;
         $sims = [];
