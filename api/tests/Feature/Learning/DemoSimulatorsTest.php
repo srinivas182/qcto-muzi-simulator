@@ -23,6 +23,7 @@ final class DemoSimulatorsTest extends TestCase
     /** The moments that must fail a real job if done wrong, per programme. */
     private const CRITICAL = [
         'systems-support' => ['SS-S01/backup', 'SS-S01/pull', 'SS-S02/priority'],
+        'laptop-pc-repair' => ['LPR-S01/unplug', 'LPR-S01/battery', 'LPR-S02/copy', 'LPR-S02/battery', 'LPR-S03/poweroff'],
     ];
 
     public function test_every_scenario_is_clean_and_an_expert_scores_100_on_every_cause(): void
@@ -32,6 +33,8 @@ final class DemoSimulatorsTest extends TestCase
             foreach ($set['scenarios'] as $s) {
                 [$content, $problems] = ScenarioContent::clean($s['content']);
                 $this->assertSame([], $problems, $s['code']);
+                // Step ids must survive cleaning (4–12 letters or digits), or they would change on every seed.
+                $this->assertSame(array_column($s['content']['steps'], 'id'), array_column($content['steps'], 'id'), "{$s['code']}: step ids");
                 foreach (array_column($content['variants'], 'id') ?: [null] as $variant) {
                     $events = [];
                     foreach ($content['steps'] as $step) {
