@@ -8,6 +8,7 @@ import { canWebGL, canWebGL2 } from '../../lib/webgl';
 import { buzz, play, playClip, stopClip } from '../../sim/audio';
 import { buzzFor, soundsFor } from '../../sim/sounds';
 import { isSlow, parseChoice, startQuality, stepDown, type Quality, type QualityChoice } from '../../sim/quality';
+import { LookPicker, name as lookName, type Look } from './LookPicker';
 import { Talk } from './Talk';
 
 const Scene3D = lazy(() => import('./Scene3D'));
@@ -75,6 +76,10 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   const onFocus = (id: string | null) => { setZoomedTo(id); setCloser(false); };
   // A new look draws a new view, which starts at the whole bench.
   useEffect(() => { setZoomedTo(null); setCloser(false); }, [quality]);
+  // C1.1: one place to choose how it looks, with previews: no 3D, or one of the 3D looks.
+  const [lookOpen, setLookOpen] = useState(false);
+  const currentLook: Look = view === '2d' ? 'none' : quality;
+  const looks: Look[] = ['none', 'simple', ...(canWebGL2() ? ['standard' as const, ...(detailKb > 0 ? ['detailed' as const] : []), 'cinematic' as const] : [])];
   const onFrames = (ms: number[]) => { if (choice === 'auto' && quality !== 'simple' && isSlow(ms)) { setQuality(stepDown(quality)); setStepped(true); } };
   const [left, setLeft] = useState(() => (content.job?.minutes ?? 0) * 60);
   const [effect, setEffect] = useState<{ kind: NonNullable<SimState['feedback']>['effect']; key: number } | null>(null);
@@ -276,22 +281,20 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
         </>
       )}
 
+      {lookOpen && !desk && !talk && canWebGL() && (
+        <LookPicker current={currentLook} looks={looks} detailKb={detailKb} dataSaver={dataSaver.get()} onPick={(l) => {
+          if (l === 'none') switchView('2d');
+          else { switchView('3d'); pickLook(l); }
+          setLookOpen(false);
+        }} />
+      )}
       <div className="flex items-center justify-between text-[12px] text-muted">
         <span>{t(talk ? 'sim.talk.how' : desk ? 'sim.desk.how' : 'sim.how')}</span>
         {desk || talk ? null : canWebGL() ? (
-          <span className="flex gap-1">
-            {view === '3d' && canWebGL2() && (
-              <span role="group" aria-label={t('sim.look')} className="mr-2 flex gap-1">
-                {(['simple', 'standard', ...(detailKb > 0 ? ['detailed' as const] : [])] as Quality[]).map((q) => (
-                  <button key={q} type="button" aria-pressed={quality === q} onClick={() => pickLook(q)} className={cx('h-8 rounded-lg px-2', quality === q && 'bg-surface-2 text-ink')}>
-                    {q === 'simple' ? t('sim.lookSimple') : q === 'standard' ? t('sim.lookStandard') : t('sim.lookDetailed', { kb: detailKb })}
-                  </button>
-                ))}
-              </span>
-            )}
-            <button type="button" aria-pressed={view === '3d'} onClick={() => switchView('3d')} className={cx('flex h-8 items-center gap-1 rounded-lg px-2', view === '3d' && 'bg-surface-2 text-ink')}><Box className="size-3.5" />{t('sim.view3d')}</button>
-            <button type="button" aria-pressed={view === '2d'} onClick={() => switchView('2d')} className={cx('flex h-8 items-center gap-1 rounded-lg px-2', view === '2d' && 'bg-surface-2 text-ink')}><Rows3 className="size-3.5" />{t('sim.view2d')}</button>
-          </span>
+          <button type="button" aria-expanded={lookOpen} onClick={() => setLookOpen((v) => !v)}
+            className={cx('flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 font-semibold text-ink', lookOpen && 'border-brand')}>
+            {view === '3d' ? <Box className="size-3.5" /> : <Rows3 className="size-3.5" />}{t('sim.lookButton', { look: lookName(currentLook, t) })}
+          </button>
         ) : <span className="flex items-center gap-1"><Square className="size-3.5" />{t('sim.no3d')}</span>}
       </div>
     </div>

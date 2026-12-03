@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshLambertMaterial,
-  CanvasTexture, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Points, PointsMaterial,
+  CanvasTexture, Fog, MeshBasicMaterial, PCFSoftShadowMap, SpotLight, MeshStandardMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Points, PointsMaterial,
   Quaternion, Raycaster, Euler, Scene, SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -109,13 +109,13 @@ export class SceneView {
     const real = this.quality !== 'simple';
     // Mobile GPUs draw tiles, so antialiasing is close to free there; Simple keeps the old, lightest setup.
     this.renderer = new WebGLRenderer({ canvas, antialias: real, powerPreference: real ? 'default' : 'low-power' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'detailed' ? 2 : 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'detailed' || this.quality === 'cinematic' ? 2 : 1.5));
     this.scene.background = new Color(def.background ?? 0xe9eef2);
     this.flashLight.position.set(...def.light);
     if (real) this.studio(); else this.flat();
     this.scene.add(this.flashLight);
     for (const n of def.props) this.scene.add(this.build(n, null));
-    if (options.loadModel && this.quality === 'detailed') void this.loadModels(options.loadModel);
+    if (options.loadModel && this.quality !== 'simple' && this.quality !== 'standard') void this.loadModels(options.loadModel);
 
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(canvas);
@@ -227,7 +227,7 @@ export class SceneView {
     key.position.set(x + 1.8, y + 1.7, z + 1.3);
     key.target.position.set(x, y, z);
     key.castShadow = true;
-    const size = this.quality === 'detailed' ? 2048 : 1024;
+    const size = this.quality === 'standard' ? 1024 : 2048;
     key.shadow.mapSize.set(size, size);
     key.shadow.radius = 4;
     key.shadow.bias = -0.0004;
@@ -237,6 +237,35 @@ export class SceneView {
     const fill = new DirectionalLight(0xdbe8ff, 0.45);
     fill.position.set(x - 1.5, y + 1, z + 1);
     this.scene.add(key, key.target, fill);
+    if (this.quality === 'cinematic') this.cinematic(key, [x, y, z]);
+  }
+
+  /**
+   * Cinematic (Sprint C1.1): film lighting on the same scene. A warmer, lower key with soft shadows, a cool rim
+   * light from behind that outlines every part, a pool of light on the work area, and haze that fades the room
+   * behind the bench. All code: nothing is downloaded.
+   */
+  private cinematic(key: DirectionalLight, at: Vec3) {
+    const [x, y, z] = at;
+    const r = this.renderer;
+    r.shadowMap.type = PCFSoftShadowMap;
+    r.toneMappingExposure = 0.95;
+    key.color.setHex(0xffe2c2);
+    key.intensity = 2.1;
+    key.position.set(x + 2.1, y + 1.3, z + 1.1);
+    this.scene.environmentIntensity = 0.32;
+    const rim = new DirectionalLight(0x9cc4ff, 2.6);
+    rim.position.set(x - 0.6, y + 1.2, z - 2.2);
+    rim.target.position.set(x, y, z);
+    const pool = new SpotLight(0xfff1dc, 9, 4.5, 0.55, 0.65, 1.6);
+    pool.position.set(x, y + 1.9, z + 0.3);
+    pool.target.position.set(x, y, z);
+    pool.castShadow = false;
+    this.scene.add(rim, rim.target, pool, pool.target);
+    const bg = this.scene.background instanceof Color ? this.scene.background.clone() : new Color(0xe9eef2);
+    // A darker room so the lit bench stands out, fading into haze.
+    this.scene.background = bg.multiplyScalar(0.42);
+    this.scene.fog = new Fog(this.scene.background.getHex(), this.def.camera.dist * 1.25, this.def.camera.dist * 3.2);
   }
 
   /**

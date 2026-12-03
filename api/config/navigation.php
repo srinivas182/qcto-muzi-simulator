@@ -13,6 +13,7 @@ return [
         ['id' => 'admin', 'section' => 'Overview', 'label' => 'Dashboard', 'icon' => 'layout-dashboard', 'path' => '/admin', 'permission' => 'tenant.dashboard.view'],
         ['id' => 'admin.reports', 'section' => 'Overview', 'label' => 'Reports', 'icon' => 'chart-pie', 'path' => '/admin/reports', 'permission' => 'reports.view'],
         ['id' => 'admin.programmes', 'section' => 'Curriculum', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/admin/programmes', 'permission' => 'catalogue.view'],
+        ['id' => 'admin.simulators', 'section' => 'Curriculum', 'label' => 'Simulator gallery', 'icon' => 'box', 'path' => '/admin/simulators', 'permission' => 'catalogue.view'],
         ['id' => 'admin.guide', 'section' => 'Curriculum', 'label' => 'Mentor guide', 'icon' => 'book-open', 'path' => '/admin/guide', 'permission' => 'catalogue.view'],
         ['id' => 'admin.learners', 'section' => 'People', 'label' => 'Learners', 'icon' => 'users', 'path' => '/admin/learners', 'permission' => 'learners.view'],
         ['id' => 'admin.cohorts', 'section' => 'People', 'label' => 'Cohorts', 'icon' => 'graduation-cap', 'path' => '/admin/cohorts', 'permission' => 'classes.view'],
@@ -41,6 +42,7 @@ return [
     'platform' => [
         ['id' => 'hq', 'section' => 'Overview', 'label' => 'Dashboard', 'icon' => 'layout-dashboard', 'path' => '/hq', 'permission' => 'platform.dashboard.view'],
         ['id' => 'hq.programmes', 'section' => 'Content', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/hq/programmes', 'permission' => 'programmes.view'],
+        ['id' => 'hq.simulators', 'section' => 'Content', 'label' => 'Simulator gallery', 'icon' => 'box', 'path' => '/hq/simulators', 'permission' => 'programmes.view'],
         ['id' => 'hq.studio.scenarios', 'section' => 'Content', 'label' => 'Scenario Studio', 'icon' => 'box', 'path' => '/hq/studio/scenarios', 'permission' => 'content.author'],
         ['id' => 'hq.studio.courses', 'section' => 'Content', 'label' => 'Course Studio', 'icon' => 'clapperboard', 'path' => '/hq/studio/courses', 'permission' => 'content.author'],
         ['id' => 'hq.review', 'section' => 'Content', 'label' => 'Review queue', 'icon' => 'list-checks', 'path' => '/hq/review', 'permission' => 'content.review'],

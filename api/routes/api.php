@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\V1\Programmes\ProgrammeStudioController;
 use App\Http\Controllers\Api\V1\Programmes\ProviderProgrammeController;
 use App\Http\Controllers\Api\V1\Programmes\ReferencePageController;
 use App\Http\Controllers\Api\V1\Programmes\ReviewQueueController;
+use App\Http\Controllers\Api\V1\Programmes\SimulatorGalleryController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
@@ -265,6 +266,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:catalogue.view')->group(function (): void {
                 Route::get('/programmes', [CatalogueController::class, 'index'])->name('programmes.index');
                 Route::get('/programmes/{programme}', [CatalogueController::class, 'show'])->name('programmes.show');
+                Route::get('/simulators', [SimulatorGalleryController::class, 'index'])->name('simulators.index');
+                Route::get('/simulators/{activity}', [SimulatorGalleryController::class, 'show'])->whereUuid('activity')->name('simulators.show');
                 Route::get('/reference-pages', [ReferencePageController::class, 'index'])->name('reference-pages.index');
                 Route::get('/reference-pages/{page}', [ReferencePageController::class, 'show'])->name('reference-pages.show');
             });
@@ -307,6 +310,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/programmes/{programme}/versions/{number}', [PlatformProgrammeController::class, 'version'])->whereNumber('number')->name('programmes.version');
                 Route::get('/programmes/{programme}/compare', [ProgrammeStudioController::class, 'compare'])->name('programmes.compare');
                 Route::get('/coverage', [CoverageController::class, 'index'])->name('coverage.index');
+                Route::get('/simulators', [SimulatorGalleryController::class, 'index'])->name('simulators.index');
+                Route::get('/simulators/{activity}', [SimulatorGalleryController::class, 'show'])->whereUuid('activity')->name('simulators.show');
                 Route::get('/programmes/{programme}/coverage', [CoverageController::class, 'show'])->name('programmes.coverage');
                 Route::get('/reference-pages', [ReferencePageController::class, 'index'])->name('reference-pages.index');
                 Route::get('/reference-pages/{page}', [ReferencePageController::class, 'show'])->name('reference-pages.show');
