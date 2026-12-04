@@ -41,6 +41,7 @@ return [
 
     'platform' => [
         ['id' => 'hq', 'section' => 'Overview', 'label' => 'Dashboard', 'icon' => 'layout-dashboard', 'path' => '/hq', 'permission' => 'platform.dashboard.view'],
+        ['id' => 'hq.reports', 'section' => 'Overview', 'label' => 'Reports', 'icon' => 'chart-pie', 'path' => '/hq/reports', 'permission' => 'providers.view'],
         ['id' => 'hq.programmes', 'section' => 'Content', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/hq/programmes', 'permission' => 'programmes.view'],
         ['id' => 'hq.simulators', 'section' => 'Content', 'label' => 'Simulator gallery', 'icon' => 'box', 'path' => '/hq/simulators', 'permission' => 'programmes.view'],
         ['id' => 'hq.studio.scenarios', 'section' => 'Content', 'label' => 'Scenario Studio', 'icon' => 'box', 'path' => '/hq/studio/scenarios', 'permission' => 'content.author'],

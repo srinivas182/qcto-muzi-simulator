@@ -19,3 +19,4 @@ export * from './attendance';
 export * from './readAloud';
 export * from './rewards';
 export * from './ids';
+export * from './reports';

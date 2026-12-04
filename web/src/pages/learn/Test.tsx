@@ -52,7 +52,7 @@ export default function Test() {
           <div className="mt-4 rounded-xl border border-line p-3 text-left">
             <p className="flex items-center gap-2 text-[14px] font-semibold text-ink"><Camera className="size-4 text-brand" />{t('as.cam.title')}</p>
             <p className="mt-1 text-[13px] text-muted">{t('as.cam.body')}</p>
-            <label className="mt-2 flex items-start gap-2 text-[14px] text-ink"><input type="checkbox" className="mt-1 size-4 accent-[var(--brand)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t('as.cam.agree')}</label>
+            <label className="mt-2 flex items-start gap-2 text-[14px] text-ink"><input type="checkbox" className="mt-1 size-4 accent-[var(--brand-primary)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t('as.cam.agree')}</label>
             <p className="mt-2 text-[12px] text-muted">{t('as.cam.decline')}</p>
           </div>
         )}
@@ -163,7 +163,7 @@ function Sitting({ p, onDone }: { p: TestPaper; onDone: (r: TestResult) => void 
                   const on = q.type === 'single' ? cur === k : Array.isArray(cur) && cur.includes(k);
                   return (
                     <label key={k} className={cx('flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-4 py-2.5 text-[15px]', on ? 'border-brand bg-brand-soft' : 'border-line hover:border-brand')}>
-                      <input type={q.type === 'single' ? 'radio' : 'checkbox'} name={q.id} className="size-4 accent-[var(--brand)]" checked={on}
+                      <input type={q.type === 'single' ? 'radio' : 'checkbox'} name={q.id} className="size-4 accent-[var(--brand-primary)]" checked={on}
                         onChange={() => answer(q.id, q.type === 'single' ? k : (Array.isArray(cur) ? (on ? cur.filter((x) => x !== k) : [...cur, k]) : [k]))} />
                       {o}
                     </label>

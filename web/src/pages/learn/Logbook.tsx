@@ -131,7 +131,7 @@ function CheckInForm({ eid, v, onSaved }: { eid: string; v: LogbookView; onSaved
             const on = outcomes.includes(o.code);
             return (
               <label key={o.code} className={cx('flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-3 py-2 text-[14px]', on ? 'border-brand bg-brand-soft' : 'border-line')}>
-                <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand)]" checked={on} onChange={() => setOutcomes(on ? outcomes.filter((c) => c !== o.code) : [...outcomes, o.code])} />
+                <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand-primary)]" checked={on} onChange={() => setOutcomes(on ? outcomes.filter((c) => c !== o.code) : [...outcomes, o.code])} />
                 <span className="text-ink">{o.statement}</span>
               </label>
             );

@@ -173,7 +173,7 @@ function AddLearners({ cohort, open, onClose, onDone }: { cohort: Detail; open: 
           {shown.map((l) => (
             <li key={l.id}>
               <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-surface-2">
-                <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={picked.includes(l.id)} onChange={(e) => setPicked((x) => (e.target.checked ? [...x, l.id] : x.filter((i) => i !== l.id)))} />
+                <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={picked.includes(l.id)} onChange={(e) => setPicked((x) => (e.target.checked ? [...x, l.id] : x.filter((i) => i !== l.id)))} />
                 <span className="flex-1 font-medium text-ink">{l.name}</span>
                 <span className="font-mono text-[12px] text-muted">{l.id_masked.slice(-4)}</span>
               </label>
@@ -204,7 +204,7 @@ function Transfer({ cohort, enrolment, onClose, onDone }: { cohort: Detail; enro
         <div className="space-y-2">
           {options.map((c) => (
             <label key={c.id} className={cx('flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3', to === c.id ? 'border-brand bg-surface-2' : 'border-line')}>
-              <input type="radio" name="to" className="accent-[var(--brand)]" checked={to === c.id} onChange={() => setTo(c.id)} />
+              <input type="radio" name="to" className="accent-[var(--brand-primary)]" checked={to === c.id} onChange={() => setTo(c.id)} />
               <span className="flex-1"><span className="block font-semibold text-ink">{c.name}</span><span className="text-[12px] text-muted">{c.centre.name} · v{c.version}</span></span>
             </label>
           ))}

@@ -58,6 +58,31 @@ final class Rewards
     }
 
     /**
+     * Rewards for a whole class at once (Sprint 9 reports): three queries for any number of learners.
+     *
+     * @param  Collection<int, Enrolment>  $enrolments  all in one programme version
+     * @return array<string, array<string, mixed>> enrolment id => rewards
+     */
+    public function many(Collection $enrolments, ?CarbonImmutable $now = null): array
+    {
+        if ($enrolments->isEmpty()) {
+            return [];
+        }
+        $ids = $enrolments->pluck('id')->all();
+        $activities = self::activities((string) $enrolments->first()->programme_version_id);
+        $attempts = Attempt::query()->whereIn('enrolment_id', $ids)->whereNotNull('finished_at')->orderBy('finished_at')
+            ->get(['enrolment_id', 'activity_id', 'mode', 'completed', 'score', 'result', 'finished_at'])->groupBy('enrolment_id');
+        $attended = AttendanceMark::query()->whereIn('enrolment_id', $ids)->whereIn('status', ['present', 'late'])->whereNotNull('checked_in_at')->get(['enrolment_id', 'checked_in_at'])
+            ->groupBy('enrolment_id')->map(fn ($m) => $m->map(fn ($x) => CarbonImmutable::parse($x->checked_in_at)->setTimezone(self::TZ)->toDateString())->all());
+        $out = [];
+        foreach ($ids as $id) {
+            $out[$id] = self::compute($activities, $attempts->get($id, collect()), $now, $attended->get($id, []));
+        }
+
+        return $out;
+    }
+
+    /**
      * XP this week (since Monday, South African time) for each enrolment in a class, for the class league
      * (W3.5): two queries for the whole class.
      *

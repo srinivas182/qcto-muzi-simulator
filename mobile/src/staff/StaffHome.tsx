@@ -32,7 +32,7 @@ export function StaffHome() {
   });
   const domain = (Constants.expoConfig?.extra?.webPortalDomain as string | undefined) ?? 'simuwork.co.za';
   const host = `${academy?.slug ?? ''}.${domain}`;
-  const empty = d && !d.registers && d.mentor_days === undefined && !d.assess && !d.numbers;
+  const empty = d && !d.registers && d.mentor_days === undefined && !d.assess && !d.numbers && !d.moderation;
 
   return (
     <View style={{ gap: space.lg }}>
@@ -79,6 +79,16 @@ export function StaffHome() {
           <Card style={styles.row}>
             <Users size={22} color={c.brand} />
             <View style={{ flex: 1 }}><T style={{ fontWeight: '700' }}>{t('sa.mentorTitle')}</T><T variant="caption" tone="muted">{t('sa.mentorCount', { n: d.mentor_days })}</T></View>
+            <ChevronRight size={18} color={c.muted} />
+          </Card>
+        </Pressable>
+      ) : null}
+
+      {d?.moderation ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push('/staff/moderate')}>
+          <Card style={styles.row}>
+            <ClipboardList size={22} color={c.brand} />
+            <View style={{ flex: 1 }}><T style={{ fontWeight: '700' }}>{t('sa.modTitle')}</T><T variant="caption" tone="muted">{t('sa.modCount', { n: d.moderation.open })}</T></View>
             <ChevronRight size={18} color={c.muted} />
           </Card>
         </Pressable>

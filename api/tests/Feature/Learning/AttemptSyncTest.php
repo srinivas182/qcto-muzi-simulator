@@ -19,12 +19,14 @@ use App\Models\LicencePool;
 use App\Models\Package;
 use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
+use App\Notifications\WeeklyDigest;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
@@ -613,5 +615,131 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertCount(1, $league()['rows']);
         // Not my class: not found.
         $this->fresh()->getJson($this->url("/learn/enrolments/{$mate->id}/league", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertNotFound();
+    }
+
+    public function test_the_consolidated_learner_and_class_reports_show_outcomes_hardest_steps_and_risks(): void
+    {
+        $codes = DB::table('outcomes')->where('programme_version_id', $this->version->id)->orderBy('position')->limit(3)->pluck('code')->all();
+        app(TenantContext::class)->runAs(null, function () use ($codes): void {
+            $content = $this->a['S1']->content;
+            foreach ($content['steps'] as $i => $st) {
+                $content['steps'][$i]['outcome'] = $codes[$i];
+            }
+            $this->a['S1']->update(['content' => $content]);
+        }, platform: true);
+        // Three runs that all pick the wrong cause (the PSU) first and give up: stuck on one simulator.
+        $wrong = [['step' => 'unplug', 'action' => 'tap', 'value' => 'wall-switch'], ['step' => 'cause', 'action' => 'choose', 'value' => '0']];
+        $runs = [];
+        foreach ([0, 1, 2] as $i) {
+            $runs[] = $this->item('S1', ['started_at' => "2027-02-10T07:0{$i}:00Z", 'finished_at' => "2027-02-10T07:0{$i}:30Z", 'completed' => false, 'result' => ['events' => $wrong]]);
+        }
+        $runs[] = $this->item('L1');
+        $this->sync($runs)->assertOk();
+        [, $admin] = $this->person($this->ubuntu, 'tp_admin');
+        [, $facilitator] = $this->person($this->ubuntu, 'facilitator');
+
+        // The learner's own report.
+        $mine = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/report", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk();
+        $mine->assertJsonPath('data.learner.name', 'Sipho Ndlovu')->assertJsonPath('data.lessons.done', 1)->assertJsonPath('data.simulators.0.runs', 0) // unfinished runs earn nothing
+            ->assertJsonPath('data.next.activity_id', $this->a['S1']->id);
+        $this->assertSame(['outcome', 'ratio', 'status', 'practise', 'text'], array_keys($mine->json('data.strengths.0')));
+        // Staff see the same; another learner and another provider see nothing.
+        $this->fresh()->getJson($this->url("/enrolments/{$this->enrolment->id}/report", 'ubuntu.simuwork.test'), $this->bearer($facilitator))->assertOk()->assertJsonPath('data.learner.cohort', 'TS');
+        $this->fresh()->getJson($this->url("/enrolments/{$this->enrolment->id}/report", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertForbidden();
+        [$other] = $this->enrolled($this->ubuntu, Package::query()->firstOrFail());
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/report", 'ubuntu.simuwork.test'), $this->bearer($other))->assertNotFound();
+        [, $lebone] = $this->person($this->lebone, 'tp_admin');
+        $this->fresh()->getJson($this->url("/enrolments/{$this->enrolment->id}/report", 'lebone.simuwork.test'), $this->bearer($lebone))->assertNotFound();
+
+        // The PDF, for staff and for the learner (audited).
+        $pdf = $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/report.pdf", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
+        $this->assertAudited('reports.learner_downloaded');
+        $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/report.pdf", 'ubuntu.simuwork.test'), $this->bearer($other) + ['Accept' => 'application/json'])->assertNotFound();
+
+        // The class report: pipeline, heatmap, the hardest step with the wrong answer chosen most, and why Sipho needs help.
+        $c = $this->fresh()->getJson($this->url("/cohorts/{$this->enrolment->cohort_id}/report", 'ubuntu.simuwork.test'), $this->bearer($admin))->assertOk();
+        $this->assertSame(['enrolled', 'started', 'practising', 'job_ready', 'competent', 'sor'], array_column($c->json('data.pipeline'), 'stage'));
+        $this->assertSame(1, $c->json('data.pipeline.0.count'));
+        $hard = $c->json('data.hardest.0');
+        $this->assertSame(['step' => 'cause', 'reached' => 3, 'wrong' => 3, 'rate' => 100, 'common_wrong' => 'PSU'], array_intersect_key($hard, array_flip(['step', 'reached', 'wrong', 'rate', 'common_wrong'])));
+        $this->assertSame([['reason' => 'stuck', 'action' => 'practise', 'activity_id' => $this->a['S1']->id, 'title' => 'Activity S1', 'detail' => 3]], $c->json('data.at_risk.0.risks'));
+        $this->assertSame(count($c->json('data.outcomes')), count($c->json('data.learners.0.cells')));
+    }
+
+    public function test_the_nightly_numbers_are_recorded_per_provider_and_safe_to_run_again(): void
+    {
+        $this->sync([$this->item('S1'), $this->item('L1')])->assertOk();
+        Carbon::setTestNow('2027-02-11 06:00:00');
+        $this->artisan('reports:daily')->assertSuccessful();
+        $this->artisan('reports:daily')->assertSuccessful();
+        $row = app(TenantContext::class)->runAs($this->ubuntu, fn () => DB::table('daily_stats')->get());
+        $this->assertCount(1, $row);
+        $this->assertSame(['2027-02-10', 1, 1, 1, 1], [(string) $row[0]->day, (int) $row[0]->active_learners, (int) $row[0]->runs, (int) $row[0]->passes, (int) $row[0]->lessons]);
+        $this->assertSame(0, app(TenantContext::class)->runAs($this->lebone, fn () => DB::table('daily_stats')->where('runs', '>', 0)->count()));
+    }
+
+    public function test_provider_reports_show_trends_classes_seats_and_programmes_and_hq_sees_counts_only(): void
+    {
+        $this->sync([$this->item('S1', ['mode' => 'job']), $this->item('L1')])->assertOk();
+        Carbon::setTestNow('2027-02-11 06:00:00');
+        $this->artisan('reports:daily')->assertSuccessful();
+        [, $admin] = $this->person($this->ubuntu, 'tp_admin');
+        [, $facilitator] = $this->person($this->ubuntu, 'facilitator');
+
+        $r = $this->fresh()->getJson($this->url('/reports/provider', 'ubuntu.simuwork.test'), $this->bearer($admin))->assertOk();
+        $this->assertCount(8, $r->json('data.trends'));
+        $this->assertSame(['active' => 1, 'runs' => 1, 'passes' => 1, 'lessons' => 1], array_intersect_key($r->json('data.trends.7'), array_flip(['active', 'runs', 'passes', 'lessons'])));
+        $this->assertSame(['name' => 'TS', 'learners' => 1], array_intersect_key($r->json('data.classes.0'), array_flip(['name', 'learners'])));
+        $this->assertSame(['seats' => 5, 'used' => 1], array_intersect_key($r->json('data.seats.0'), array_flip(['seats', 'used'])));
+        $this->assertSame(['code' => 'technical-support', 'job_runs' => 1, 'job_pass_rate' => 100], array_intersect_key($r->json('data.programmes.0'), array_flip(['code', 'job_runs', 'job_pass_rate'])));
+        // CSV: export permission only (facilitators can view, not export), audited.
+        $csv = (string) $this->fresh()->get($this->url('/reports/provider.csv?table=classes', 'ubuntu.simuwork.test'), $this->bearer($admin))->assertOk()->getContent();
+        $this->assertStringStartsWith('id,name,programme,learners,progress,attendance,below_80,quiet', $csv);
+        $this->assertAudited('reports.exported');
+        $this->fresh()->getJson($this->url('/reports/provider', 'ubuntu.simuwork.test'), $this->bearer($facilitator))->assertOk();
+        $this->fresh()->get($this->url('/reports/provider.csv?table=classes', 'ubuntu.simuwork.test'), $this->bearer($facilitator) + ['Accept' => 'application/json'])->assertForbidden();
+        $this->fresh()->getJson($this->url('/reports/provider', 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertForbidden();
+        // Another provider sees only its own (empty) numbers.
+        [, $lebone] = $this->person($this->lebone, 'tp_admin');
+        $this->assertSame(0, $this->fresh()->getJson($this->url('/reports/provider', 'lebone.simuwork.test'), $this->bearer($lebone))->assertOk()->json('data.trends.7.runs'));
+
+        // HQ: counts per provider and content analytics, never a learner's name.
+        [, $hq] = $this->person(null, 'support_finance', ['email' => 'thabo@hq.test']);
+        $h = $this->fresh()->getJson($this->url('/platform/reports', self::HQ), $this->bearer($hq))->assertOk();
+        $ubuntu = collect($h->json('data.providers'))->firstWhere('id', $this->ubuntu->id);
+        $this->assertSame(['seats' => 5, 'used' => 1, 'active_week' => 1, 'quiet' => false], array_intersect_key($ubuntu, array_flip(['seats', 'used', 'active_week', 'quiet'])));
+        $this->assertSame(['runs' => 1, 'providers' => 1, 'pass_rate' => 100], array_intersect_key(collect($h->json('data.programmes'))->firstWhere('code', 'technical-support'), array_flip(['runs', 'pass_rate', 'providers'])));
+        $this->assertStringNotContainsString('Sipho', (string) $h->getContent());
+        $sims = $this->fresh()->getJson($this->url('/platform/reports/programmes/technical-support', self::HQ), $this->bearer($hq))->assertOk();
+        $this->assertSame(['code' => 'TS-S1', 'runs' => 1, 'pass_rate' => 100], array_intersect_key($sims->json('data.simulators.0'), array_flip(['code', 'runs', 'pass_rate'])));
+        $this->fresh()->get($this->url('/platform/reports.csv?table=providers', self::HQ), $this->bearer($hq))->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8');
+    }
+
+    public function test_the_monday_digest_goes_to_provider_admins_with_who_needs_someone_and_can_be_switched_off(): void
+    {
+        Notification::fake();
+        $wrong = [['step' => 'unplug', 'action' => 'tap', 'value' => 'wall-switch'], ['step' => 'cause', 'action' => 'choose', 'value' => '0']];
+        $this->sync(array_map(fn ($i) => $this->item('S1', ['started_at' => "2027-02-10T07:0{$i}:00Z", 'finished_at' => "2027-02-10T07:0{$i}:30Z", 'completed' => false, 'result' => ['events' => $wrong]]), [0, 1, 2]))->assertOk();
+        [$adminUser, $admin] = $this->person($this->ubuntu, 'tp_admin', ['email' => 'nomsa@ubuntu.test']);
+        [$facUser] = $this->person($this->ubuntu, 'facilitator', ['email' => 'lerato@ubuntu.test']);
+        Carbon::setTestNow('2027-02-15 05:10:00'); // Monday 07:10 in Johannesburg
+        $this->artisan('reports:daily', ['--days' => 7])->assertSuccessful(); // the nightly job has run all week
+        $this->artisan('reports:digest')->assertSuccessful();
+        Notification::assertSentTo($adminUser, WeeklyDigest::class, function ($n) use ($adminUser): bool {
+            $mail = $n->toMail($adminUser);
+
+            return $n->week['runs'] === 3 && $n->people[0]['name'] === 'Sipho Ndlovu' && str_contains($n->people[0]['why'], 'stuck on a simulator')
+                && str_contains(implode(' ', $mail->introLines), 'Simulator runs: 3') && str_ends_with((string) $mail->actionUrl, '/admin/reports');
+        });
+        Notification::assertNotSentTo($facUser, WeeklyDigest::class);
+        $this->assertAudited('reports.digest_sent');
+
+        // Switched off: nothing next Monday.
+        $this->fresh()->patchJson($this->url('/academy/attendance', 'ubuntu.simuwork.test'), ['weekly_digest' => false], $this->bearer($admin))->assertOk()->assertJsonPath('data.weekly_digest', false);
+        $this->assertAudited('reports.digest_changed');
+        Notification::fake();
+        $this->artisan('reports:digest')->assertSuccessful();
+        Notification::assertNothingSent();
     }
 }

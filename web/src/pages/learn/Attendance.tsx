@@ -135,7 +135,7 @@ export default function Attendance() {
               {preview ? <img src={preview} alt="" className="size-14 rounded-full object-cover" /> : null}
               <label htmlFor="ck-selfie" className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-4 text-[14px] font-semibold text-ink"><Camera className="size-4" />{t(selfie ? 'ck.selfieAgain' : 'ck.selfie')}</label>
             </div>
-            {selfie && <label className="flex items-start gap-2 text-[13px] text-muted"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t('ck.consent')}</label>}
+            {selfie && <label className="flex items-start gap-2 text-[13px] text-muted"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand-primary)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t('ck.consent')}</label>}
           </div>
           {selfieAsked && !selfie && <p className="text-[13px] font-medium text-[#8A5A00]">{t('ck.selfieRequired')}</p>}
           <p className="flex items-center gap-1.5 text-[12px] text-muted"><MapPin className="size-3.5" />{t('ck.location')}</p>

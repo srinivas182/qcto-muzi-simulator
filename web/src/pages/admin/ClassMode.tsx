@@ -40,7 +40,7 @@ export default function ClassMode() {
               </label>
               <fieldset className="flex gap-4 text-[14px]">
                 <legend className="mb-1.5 text-[13px] font-semibold text-ink">{t('cm.mode')}</legend>
-                {(['practice', 'job'] as const).map((m) => <label key={m} className="flex items-center gap-2"><input type="radio" name="mode" className="size-4 accent-[var(--brand)]" checked={mode === m} onChange={() => setMode(m)} />{t(m === 'practice' ? 'sim.practice' : 'sim.job')}</label>)}
+                {(['practice', 'job'] as const).map((m) => <label key={m} className="flex items-center gap-2"><input type="radio" name="mode" className="size-4 accent-[var(--brand-primary)]" checked={mode === m} onChange={() => setMode(m)} />{t(m === 'practice' ? 'sim.practice' : 'sim.job')}</label>)}
               </fieldset>
               {run && <Button size="lg" icon={<Radio className="size-5" />} loading={start.isPending} onClick={() => start.mutate()}>{t('cm.start')}</Button>}
             </>

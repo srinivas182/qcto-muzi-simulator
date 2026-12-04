@@ -105,7 +105,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
         </div>
         {reviewer && (
           <label className="flex items-center gap-2 text-[13px] font-medium text-ink">
-            <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!review?.by} disabled={dirty || (locale !== 'en' && !i18n[locale as 'zu'])}
+            <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={!!review?.by} disabled={dirty || (locale !== 'en' && !i18n[locale as 'zu'])}
               onChange={(e) => call.mutate({ path: '/review', body: { locale, reviewed: e.target.checked }, msg: e.target.checked ? t('ls.reviewedMsg') : undefined })} />
             {review?.by ? t('ls.reviewedBy', { name: review.by }) : t('ls.markReviewed')}
           </label>
@@ -231,7 +231,7 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
           <legend className="mb-1 text-[12px] font-semibold text-ink">{t('ls.f.answers')}</legend>
           {b.options.map((o, i) => (
             <div key={i} className="flex items-center gap-2">
-              <input type="radio" name={`ans-${b.id}`} aria-label={t('ls.f.correct', { n: i + 1 })} checked={b.answer === i} disabled={readOnly} onChange={() => onChange({ ...b, answer: i })} className="size-4 accent-[var(--brand)]" />
+              <input type="radio" name={`ans-${b.id}`} aria-label={t('ls.f.correct', { n: i + 1 })} checked={b.answer === i} disabled={readOnly} onChange={() => onChange({ ...b, answer: i })} className="size-4 accent-[var(--brand-primary)]" />
               <input value={o} readOnly={readOnly} aria-label={t('ls.f.answer', { n: i + 1 })} onChange={(e) => onChange({ ...b, options: b.options.map((x, j) => (j === i ? e.target.value : x)) })} className={inputClass} />
             </div>
           ))}

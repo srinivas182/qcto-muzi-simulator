@@ -39,7 +39,7 @@ export function CameraChecksCard() {
             <li>{t('acad.cam.p1')}</li><li>{t('acad.cam.p2')}</li><li>{t('acad.cam.p3')}</li><li>{t('acad.cam.p4')}</li>
           </ul>
           <label className="mt-3 flex items-start gap-2 text-[13px] font-medium text-ink">
-            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand)]" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand-primary)]" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
             {t('acad.cam.accept')}
           </label>
           <div className="mt-3 flex gap-2">

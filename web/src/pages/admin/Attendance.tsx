@@ -72,7 +72,7 @@ function Today() {
                 <label className="text-[13px] font-semibold text-ink">{t('at.length')}
                   <select className={cx(inputClass, 'mt-1')} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{[60, 120, 180, 240, 360, 480].map((m) => <option key={m} value={m}>{t('at.hours', { n: m / 60 })}</option>)}</select>
                 </label>
-                <label className="flex items-center gap-2 self-end pb-2 text-[14px] text-ink"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={online} onChange={(e) => setOnline(e.target.checked)} />{t('at.online')}</label>
+                <label className="flex items-center gap-2 self-end pb-2 text-[14px] text-ink"><input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={online} onChange={(e) => setOnline(e.target.checked)} />{t('at.online')}</label>
               </div>
               <Button size="lg" className="w-full" icon={<CalendarCheck className="size-5" />} loading={open.isPending} onClick={() => open.mutate()}>{t('at.start')}</Button>
             </Card>

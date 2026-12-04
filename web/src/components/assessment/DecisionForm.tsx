@@ -128,7 +128,7 @@ export function DecisionForm({ task, enrolmentId, learner, attemptId, onDone }: 
         </fieldset>
       )}
       <label className="flex items-start gap-2 text-[13px] text-ink">
-        <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand)]" checked={declared} onChange={(e) => setDeclared(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand-primary)]" checked={declared} onChange={(e) => setDeclared(e.target.checked)} />
         {t('rv.declaration')}
       </label>
       {error && <p role="alert" className="text-[13px] text-[#C92A2F]">{error}</p>}
