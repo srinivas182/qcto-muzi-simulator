@@ -81,6 +81,7 @@ Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 2
 | 10 | Provider websites and online enrolment | **Done** (report: `docs/sprints/sprint-10-report.md`) |
 | 11 | Desk apps for batch 2: code editor with tests (Systems Development), flight planner (Drones) | **Done** (report: `docs/sprints/sprint-11-report.md`; drone rules wait for the SME) |
 | W5 | Talk and AR: speak replies in calls (speech-to-text), place the bench on a real table (Android), rush hour | **Done** (report: `docs/sprints/sprint-w5-report.md`; AR needs an ARCore phone check) |
-| W6 | Polish with 5–10 real learners: onboarding tour, micro-animations, fixes | Next |
+| W6 | Polish: onboarding tour, micro-animations, website taster, most improved, attendance badge, mistake cards, rush league, selfie per register | **Done** (report: `docs/sprints/sprint-w6-report.md`); W6b after real learners |
+| — | **Deploy and show Muzi** (`docs/demo-muzi.md`) | Next (Srini) |
 | 12 | Launch (iPhone last): iPhone, first-language review, real budget-phone tests, load and security tests, AI monthly cap | Pending |
 | — | Content for all 13 programmes: AI drafting, SME review, publishing | Runs alongside, driven by SME time |

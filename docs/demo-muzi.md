@@ -8,6 +8,28 @@ This uses the demo academy on a demo server (see the [deploy guide](deploy.md), 
 - Provider admin (`admin@ubuntu.demo`) → Academy: turn on **AI customer roleplay**.
 - Optional, for the content story: on HQ, open **Cellphone Repair → Production** and press **Draft the gaps with AI** for one duty area, so there are AI drafts in the review queue.
 
+
+## 0. New since Sprint 10 (add these to the walk-through)
+- **The academy website** (`https://ubuntu.<your domain>/`, no sign-in):
+  - the programmes, the simulator showcase and the FAQs, in 4 languages (try `?lang=zu`);
+  - **Try a simulator now**: play a real simulator without signing up;
+  - **Apply**: send an application in 2 minutes.
+- **Applications** (admin → People → Applications):
+  - the application you just sent is waiting;
+  - press **WhatsApp**, then **Accept into a class**: the learner is created and enrolled, and the invitation is ready to share.
+  - **Website** (Account → Website): change the headline, watch the live preview, then **Publish**.
+- **Welcome tour**: sign in as `admin@ubuntu.demo` on a fresh browser (or profile menu → **Take the tour**).
+- **Systems Development: "Write the VAT calculator, test-first"**:
+  - run the tests (2 of 4 pass);
+  - fix the code, then **Submit**: hidden tests run too.
+- **Drones: "Plan a roof inspection near an airfield"**:
+  - tap waypoints around the school, keeping out of the airfield zone;
+  - the checklist turns green; submit the plan.
+- **Rush hour** (learner → programme page): three jobs, one clock, combos.
+- **Say your reply** (learner, Chrome): on a call, press **Say your reply** and speak the answer.
+- **AR** (Android phone with ARCore, Chrome): on a 3D simulator, **See it on your table**.
+- **Daily review**: after making a mistake in a simulator, the step comes back as a review card.
+
 ## 1. The learner (10 minutes): `learner@ubuntu.demo` on `ubuntu.muzhi.co.za`
 1. **Home.** Show the Technical Support programme, the progress, and the language switch (English, isiZulu, isiXhosa, Afrikaans).
 2. **Lesson TS-L01.** Point out the short, plain text, the read-aloud button and the quick checks.

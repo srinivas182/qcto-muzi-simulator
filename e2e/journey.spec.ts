@@ -31,6 +31,7 @@ async function openProgramme(page: Page, programme: string) {
 }
 
 async function signIn(page: Page, base: string, email: string) {
+  await page.addInitScript(() => { try { localStorage.setItem('sw.tour.off', '1'); } catch { /* ignore */ } }); // the first-run tour has its own test
   await page.goto(`${base}/sign-in`);
   await expect(page.getByRole('button', { name: /^(Sign in|Send code)$/ })).toBeVisible();
   const emailTab = page.getByRole('tab', { name: 'Email' });
@@ -272,4 +273,13 @@ test('desk apps: code until the tests pass, and plan a legal drone flight', asyn
   await admin.getByRole('button', { name: 'Submit flight plan' }).click();
   await expect(admin.getByText(/^Step 4 of 5$/)).toBeVisible();
   await footerIsLocked(admin);
+});
+
+test('website taster: a visitor plays a simulator without signing up', async ({ browser }) => {
+  const visitor = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await visitor.goto(`${provider}/`);
+  await visitor.getByRole('link', { name: 'Try a simulator now (no sign-up)' }).click();
+  await visitor.getByRole('button', { name: 'Start' }).click();
+  await expect(visitor.getByText(/^Step 1 of \d+$/)).toBeVisible();
+  await footerIsLocked(visitor);
 });

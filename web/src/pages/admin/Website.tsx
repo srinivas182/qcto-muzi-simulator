@@ -143,6 +143,19 @@ export default function Website() {
             </div>
           </Card>
 
+          <Card className="space-y-3 p-5">
+            <h2 className="text-[15px] font-semibold">{t('wb.taster')}</h2>
+            <Switch checked={draft.taster?.enabled ?? true} onChange={(v) => change((d) => ({ ...d, taster: { enabled: v, code: d.taster?.code ?? null } }))} label={t('wb.tasterOn')} />
+            {(draft.taster?.enabled ?? true) && (editor.tasters?.length ?? 0) > 0 && (
+              <label className="block text-[13px] font-semibold text-ink">{t('wb.tasterPick')}
+                <select className={cx(inputClass, 'mt-1')} value={draft.taster?.code ?? ''} onChange={(e) => change((d) => ({ ...d, taster: { enabled: true, code: e.target.value || null } }))}>
+                  <option value="">{t('wb.tasterAuto')}</option>
+                  {editor.tasters!.map((x) => <option key={x.code} value={x.code}>{`${x.title} · ${x.programme} · ${x.minutes} min`}</option>)}
+                </select>
+              </label>
+            )}
+          </Card>
+
           <Pairs title={t('wb.why')} rows={draft.why.map((w) => [w.title, w.text])} max={4} labels={[t('wb.whyTitle'), t('wb.whyText')]} limits={[60, 200]}
             onChange={(rows) => change((d) => ({ ...d, why: rows.map(([title, text]) => ({ title, text })) }))} />
           <Pairs title={t('wb.faqs')} rows={draft.faqs.map((f) => [f.q, f.a])} max={10} labels={[t('wb.q'), t('wb.a')]} limits={[160, 600]}

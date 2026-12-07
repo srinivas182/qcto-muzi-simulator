@@ -6,10 +6,10 @@
  */
 const WEB_ONLY = new Set([
   'acad', 'action', 'hold', 'palette', 'qd', 'rep', 'rp', 'shell', 'ap', 'audit', 'bill', 'branding', 'cat', 'cm', 'coh', 'cov', 'cs', 'gal', 'guide', 'gw', 'inv', 'lic', 'lrn', 'ls',
-  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush',
+  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush', 'try', 'tour', 'tad',
 ]);
 /** Web-only keys inside shared prefixes: speaking replies and AR are in the browser for now (W5). */
-const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.'];
+const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'rw.rushTop', 'rw.improved'];
 const LOCALE_FILE = /packages[\\/]core[\\/]src[\\/]locales[\\/](en|af|zu|xh)\.ts$/;
 
 module.exports = function stripWebOnlyLocales() {

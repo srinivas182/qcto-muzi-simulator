@@ -26,12 +26,13 @@ function Today() {
   const [title, setTitle] = useState('');
   const [minutes, setMinutes] = useState(180);
   const [online, setOnline] = useState(false);
+  const [noSelfie, setNoSelfie] = useState(false); // W6.3: switch the selfie off for this register only
   const open = useMutation({
     mutationFn: () => {
       const start = new Date();
       start.setSeconds(0, 0);
       return api<{ data: AttendanceRegister }>(`/cohorts/${cohort || d?.cohorts[0]?.id}/attendance-sessions`, { method: 'POST', body: {
-        starts_at: start.toISOString(), ends_at: new Date(start.getTime() + minutes * 60_000).toISOString(), title: title.trim() || null, place: online ? 'online' : 'centre',
+        starts_at: start.toISOString(), ends_at: new Date(start.getTime() + minutes * 60_000).toISOString(), title: title.trim() || null, place: online ? 'online' : 'centre', ...(noSelfie ? { selfie: false } : {}),
       } });
     },
     onSuccess: (r) => nav(`/teach/attendance/${r.data.id}`),
@@ -73,6 +74,7 @@ function Today() {
                   <select className={cx(inputClass, 'mt-1')} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{[60, 120, 180, 240, 360, 480].map((m) => <option key={m} value={m}>{t('at.hours', { n: m / 60 })}</option>)}</select>
                 </label>
                 <label className="flex items-center gap-2 self-end pb-2 text-[14px] text-ink"><input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={online} onChange={(e) => setOnline(e.target.checked)} />{t('at.online')}</label>
+                <label className="flex items-center gap-2 self-end pb-2 text-[14px] text-ink"><input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={noSelfie} onChange={(e) => setNoSelfie(e.target.checked)} />{t('at.noSelfie')}</label>
               </div>
               <Button size="lg" className="w-full" icon={<CalendarCheck className="size-5" />} loading={open.isPending} onClick={() => open.mutate()}>{t('at.start')}</Button>
             </Card>

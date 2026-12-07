@@ -279,4 +279,14 @@ final class AttendanceTest extends AccessTestCase
         $thandi = $this->enrolled('Thandi');
         $this->checkIn($thandi, ['code' => $this->code($id)])->assertOk();
     }
+
+    public function test_a_facilitator_can_switch_the_selfie_off_for_one_register_only(): void
+    {
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->ubuntu->forceFill(['settings' => []])->save());
+        $id = (string) $this->open(['selfie' => false])->assertJsonPath('data.selfie', false)->json('data.id');
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->sipho[1]->id}/attendance"), $this->bearer($this->sipho[0]))->assertJsonPath('data.selfie_required', false);
+        $this->checkIn($this->sipho, ['code' => $this->code($id)])->assertOk(); // no selfie needed for this register
+        // The provider's setting is unchanged for the next register.
+        $this->fresh()->getJson($this->url('/academy/attendance'), $this->bearer($this->admin))->assertJsonPath('data.selfie', true);
+    }
 }

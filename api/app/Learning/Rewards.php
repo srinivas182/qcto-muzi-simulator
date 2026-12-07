@@ -25,6 +25,9 @@ use Illuminate\Support\Collection;
  */
 final class Rewards
 {
+    /** Classes in a row for the "Always there" badge (W6.3). */
+    public const ALWAYS_THERE = 5;
+
     public const TZ = 'Africa/Johannesburg';
 
     /** XP needed for each level, in order. Titles are workplace ranks, translated in the apps. */
@@ -57,7 +60,7 @@ final class Rewards
         // Reviewing flashcards counts too (W4.1): the day is active, and each review earns a little XP.
         $cards = Flashcards::activity([$enrolment->id])[$enrolment->id] ?? ['days' => [], 'xp' => 0];
 
-        return self::compute(self::activities($enrolment->programme_version_id), $attempts, $now, [...$attended, ...$cards['days']], (int) $cards['xp']);
+        return self::compute(self::activities($enrolment->programme_version_id), $attempts, $now, [...$attended, ...$cards['days']], (int) $cards['xp'], self::classRuns([$enrolment->id])[$enrolment->id] ?? 0);
     }
 
     /**
@@ -78,9 +81,10 @@ final class Rewards
         $attended = AttendanceMark::query()->whereIn('enrolment_id', $ids)->whereIn('status', ['present', 'late'])->whereNotNull('checked_in_at')->get(['enrolment_id', 'checked_in_at'])
             ->groupBy('enrolment_id')->map(fn ($m) => $m->map(fn ($x) => CarbonImmutable::parse($x->checked_in_at)->setTimezone(self::TZ)->toDateString())->all());
         $cards = Flashcards::activity($ids);
+        $runs = self::classRuns($ids);
         $out = [];
         foreach ($ids as $id) {
-            $out[$id] = self::compute($activities, $attempts->get($id, collect()), $now, [...$attended->get($id, []), ...($cards[$id]['days'] ?? [])], (int) ($cards[$id]['xp'] ?? 0));
+            $out[$id] = self::compute($activities, $attempts->get($id, collect()), $now, [...$attended->get($id, []), ...($cards[$id]['days'] ?? [])], (int) ($cards[$id]['xp'] ?? 0), $runs[$id] ?? 0);
         }
 
         return $out;
@@ -110,6 +114,28 @@ final class Rewards
         return $out;
     }
 
+    /**
+     * The longest run of classes in a row each learner checked in to (W6.3, "Always there"), in register order.
+     *
+     * @param  list<string>  $enrolmentIds
+     * @return array<string, int>
+     */
+    public static function classRuns(array $enrolmentIds): array
+    {
+        $rows = AttendanceMark::query()->join('attendance_sessions as s', 's.id', '=', 'attendance_marks.session_id')
+            ->whereIn('attendance_marks.enrolment_id', $enrolmentIds)->orderBy('s.starts_at')
+            ->toBase()->get(['attendance_marks.enrolment_id as e', 'attendance_marks.status as st']);
+        $out = [];
+        $now = [];
+        foreach ($rows as $r) {
+            $e = (string) $r->e;
+            $now[$e] = in_array($r->st, ['present', 'late'], true) ? ($now[$e] ?? 0) + 1 : 0;
+            $out[$e] = max($out[$e] ?? 0, $now[$e]);
+        }
+
+        return $out;
+    }
+
     /** @return Collection<string, Activity> */
     private static function activities(string $versionId): Collection
     {
@@ -121,9 +147,10 @@ final class Rewards
      * @param  Collection<int, Attempt>  $attempts  finished, oldest first
      * @param  list<string>  $attended  days (Y-m-d, South African time) the learner checked in to class or reviewed flashcards
      * @param  int  $extraXp  XP from flashcard reviews (W4.1)
+     * @param  int  $classRun  the longest run of classes attended in a row (W6.3)
      * @return array<string, mixed>
      */
-    public static function compute(Collection $activities, Collection $attempts, ?CarbonImmutable $now = null, array $attended = [], int $extraXp = 0): array
+    public static function compute(Collection $activities, Collection $attempts, ?CarbonImmutable $now = null, array $attended = [], int $extraXp = 0, int $classRun = 0): array
     {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(self::TZ);
         $kits = ScenarioContent::sceneKits();
@@ -136,7 +163,7 @@ final class Rewards
         $practiceToday = [];
         $days = [];
         $safeRuns = 0;
-        $badges = ['first_run' => false, 'three_stars' => false, 'first_time_fix' => false, 'real_job' => false, 'safety_first' => false, 'customer_champion' => false, 'streak_7' => false, 'job_ready' => false];
+        $badges = ['first_run' => false, 'three_stars' => false, 'first_time_fix' => false, 'real_job' => false, 'safety_first' => false, 'customer_champion' => false, 'streak_7' => false, 'job_ready' => false, 'always_there' => false];
 
         foreach ($attempts as $a) {
             $activity = $activities->get($a->activity_id);
@@ -218,6 +245,7 @@ final class Rewards
         }
         $streak = self::streak(array_keys($days), $now);
         $badges['streak_7'] = $streak >= 7 || self::longest(array_keys($days)) >= 7;
+        $badges['always_there'] = $classRun >= self::ALWAYS_THERE;
         $weekStart = $now->startOfWeek()->toDateString();
         $thisWeek = $attempts->filter(fn ($a) => $a->completed && $activities->has($a->activity_id) && $a->finished_at->setTimezone(self::TZ)->toDateString() >= $weekStart)->count();
 

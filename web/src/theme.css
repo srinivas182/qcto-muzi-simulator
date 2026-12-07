@@ -106,6 +106,13 @@ body {
 .sw-slide { animation: sw-slide 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .sw-fade { animation: sw-fade 0.18s ease both; }
 
+/* W6.1 micro-animations (all switched off by "reduce motion" below). */
+@keyframes sw-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.sw-grow { transform-origin: left center; animation: sw-grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both; }
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active, a.btn:active { transform: scale(0.97); transition: transform 0.08s ease; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

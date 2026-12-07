@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { AccessGuard } from '../../app/access';
 import { activeItem, sections } from '@simuwork/core';
-import { ChevronsLeft, ChevronsRight, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
 import { AREA } from '../../lib/area';
 import { navIcon } from '../../lib/icons';
 import { LOCALES, sectionKey, useI18n, type Locale } from '../../lib/i18n';
@@ -14,6 +14,7 @@ import { CommandPalette } from './CommandPalette';
 import { ConsentGate } from './ConsentGate';
 import { LanguageMenu, MenuItem, Popover, ThemeMenu, useChangeLocale } from './Menus';
 import type { PaletteItem } from './palette';
+import { Tour, TOUR_EVENT } from './Tour';
 
 const COLLAPSE_KEY = 'sw-nav-collapsed';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -73,6 +74,7 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
                   <NavLink
                     to={item.path}
                     end
+                    data-tour={`nav:${item.id}`}
                     ref={active ? revealInMenu : undefined}
                     onClick={onNavigate}
                     title={collapsed ? label : undefined}
@@ -220,7 +222,7 @@ export function AppShell({ session }: { session: Session }) {
               <div className="mr-4"><BrandInline session={session} /></div>
               <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
                 {items.map((item) => (
-                  <NavLink key={item.id} to={item.path} end className={({ isActive }) => cx('rounded-xl px-3 py-2 text-[14px] font-semibold', isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
+                  <NavLink key={item.id} to={item.path} end data-tour={`nav:${item.id}`} className={({ isActive }) => cx('rounded-xl px-3 py-2 text-[14px] font-semibold', isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
                     {tx('nav.' + item.id, item.label)}
                   </NavLink>
                 ))}
@@ -263,6 +265,7 @@ export function AppShell({ session }: { session: Session }) {
                     <div className="truncate text-[12px] text-muted">{session.user.email ?? session.user.phone}</div>
                   </div>
                   <div className="pt-1">
+                    <MenuItem icon={<Compass className="size-4" />} onClick={() => window.dispatchEvent(new Event(TOUR_EVENT))}>{t('tour.replay')}</MenuItem>
                     <MenuItem icon={<LogOut className="size-4" />} onClick={doSignOut}>{t('common.signOut')}</MenuItem>
                   </div>
                 </>
@@ -274,6 +277,7 @@ export function AppShell({ session }: { session: Session }) {
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9">
           <AccessGuard session={session} />
         </main>
+        <Tour session={session} />
       </div>
 
       {learnerOnly && (
@@ -284,7 +288,7 @@ export function AppShell({ session }: { session: Session }) {
               const active = current?.id === item.id;
               return (
                 <li key={item.id} className="flex-1">
-                  <NavLink to={item.path} end aria-current={active ? 'page' : undefined} className={cx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold', active ? 'text-brand' : 'text-muted')}>
+                  <NavLink to={item.path} end data-tour={`nav:${item.id}`} aria-current={active ? 'page' : undefined} className={cx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold', active ? 'text-brand' : 'text-muted')}>
                     <Icon className="size-[22px]" aria-hidden />
                     {tx('nav.' + item.id, item.label)}
                   </NavLink>

@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string $secret
  * @property string|null $opened_by
  * @property Carbon|null $closed_at
+ * @property bool|null $selfie off for this register only (W6.3); null follows the provider's setting
  * @property-read Cohort $cohort
  * @property-read Centre|null $centre
  */
@@ -33,13 +34,14 @@ class AttendanceSession extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['cohort_id', 'centre_id', 'place', 'title', 'starts_at', 'ends_at', 'grace_minutes', 'secret', 'opened_by', 'closed_at'];
+    protected $fillable = ['cohort_id', 'centre_id', 'place', 'title', 'starts_at', 'ends_at', 'grace_minutes', 'secret', 'opened_by', 'closed_at', 'selfie'];
 
     protected $hidden = ['secret'];
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'closed_at' => 'datetime', 'grace_minutes' => 'integer'];
+        return [
+            'selfie' => 'boolean', 'starts_at' => 'datetime', 'ends_at' => 'datetime', 'closed_at' => 'datetime', 'grace_minutes' => 'integer'];
     }
 
     /** @return BelongsTo<Cohort, $this> */

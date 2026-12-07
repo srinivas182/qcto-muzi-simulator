@@ -27,7 +27,7 @@ export default function Programme() {
         <>
           <div className="mt-4" aria-label={t('lh.progress')}>
             <div className="flex justify-between text-[13px]"><span className="font-semibold text-ink">{t('lh.progress')}</span><span className="text-muted">{d.progress}%</span></div>
-            <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand" style={{ width: `${d.progress}%` }} /></div>
+            <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-2"><div className="sw-grow h-full rounded-full bg-brand" style={{ width: `${d.progress}%` }} /></div>
           </div>
           <RecapCard eid={eid} />
           <Link to={`/learn/enrolments/${eid}/report`} className="mt-4 flex items-center gap-3 rounded-2xl border border-brand/30 bg-brand-soft px-4 py-3 hover:border-brand">

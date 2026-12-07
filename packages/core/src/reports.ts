@@ -32,6 +32,8 @@ export interface ClassReport {
   hardest: HardStep[];
   at_risk: { enrolment_id: string; name: string; risks: Risk[] }[];
   attendance: { average: number | null };
+  /** W6.3: the learner whose simulator average rose most this week. */
+  most_improved?: { enrolment_id: string; name: string | null; from: number; to: number; gain: number } | null;
 }
 
 /** Sprint 9.3: the provider's reports page. */

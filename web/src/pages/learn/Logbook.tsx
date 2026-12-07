@@ -62,7 +62,7 @@ export default function Logbook() {
             <div className="text-right"><p className="text-[20px] font-bold text-ink">{v.summary.confirmed_days}{v.summary.min_days ? <span className="text-[14px] font-medium text-muted">/{v.summary.min_days}</span> : null}</p><p className="text-[12px] text-muted">{t('as.lb.daysConfirmed')}</p></div>
           </Card>
           {v.summary.min_days ? <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={v.summary.min_days} aria-valuenow={v.summary.confirmed_days} aria-label={t('as.lb.daysConfirmed')}>
-            <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (100 * v.summary.confirmed_days) / v.summary.min_days)}%` }} /></div> : null}
+            <div className="sw-grow h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (100 * v.summary.confirmed_days) / v.summary.min_days)}%` }} /></div> : null}
           {v.summary.confirmed_days > 0 && <a className="block text-center text-[14px] font-semibold text-brand hover:underline" href={`${API_BASE}/enrolments/${eid}/work-experience`}>{t('as.lb.statement')}</a>}
           <CheckInForm eid={eid} v={v} onSaved={(w) => { setQueued(waiting(eid)); if (!w) void qc.invalidateQueries({ queryKey: ['logbook', eid] }); }} />
           {queued.length > 0 && <p role="status" className="flex items-center gap-2 rounded-xl bg-[#FFF4E5] px-3 py-2 text-[14px] text-[#7A4B00]"><WifiOff className="size-4" />{t('as.lb.waiting', { n: queued.length })}</p>}

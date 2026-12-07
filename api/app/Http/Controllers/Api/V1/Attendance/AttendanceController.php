@@ -54,7 +54,7 @@ final class AttendanceController extends Controller
     {
         $data = $request->validate([
             'starts_at' => ['required', 'date'], 'ends_at' => ['required', 'date', 'after:starts_at'], 'place' => ['sometimes', Rule::in(['centre', 'online'])],
-            'title' => ['nullable', 'string', 'max:120'], 'grace_minutes' => ['sometimes', 'integer', 'min:0', 'max:120'],
+            'title' => ['nullable', 'string', 'max:120'], 'grace_minutes' => ['sometimes', 'integer', 'min:0', 'max:120'], 'selfie' => ['sometimes', 'boolean'],
         ]);
         $session = $this->attendance->open($cohort, $data, $this->actor($request));
 
@@ -158,8 +158,10 @@ final class AttendanceController extends Controller
         $marks = AttendanceMark::query()->where('enrolment_id', $enrolment->id)->get()->keyBy('session_id');
         $sessions = AttendanceSession::query()->where('cohort_id', $enrolment->cohort_id)->orderByDesc('starts_at')->limit(60)->get();
 
+        $open = $sessions->first(fn (AttendanceSession $s) => $s->closed_at === null && $s->ends_at->isFuture());
+
         return response()->json(['data' => [
-            'rate' => Attendance::rate($enrolment), 'selfie_required' => Attendance::selfieRequired(),
+            'rate' => Attendance::rate($enrolment), 'selfie_required' => Attendance::selfieRequired(null, $open),
             'sessions' => $sessions->map(fn (AttendanceSession $s) => ['id' => $s->id, 'title' => $s->title, 'starts_at' => $s->starts_at->toIso8601String(),
                 'open' => $s->closed_at === null && $s->ends_at->isFuture(), 'status' => $marks->get($s->id)->status ?? null])->all(),
         ]]);

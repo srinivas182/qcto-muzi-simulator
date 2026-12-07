@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Flame, Medal, Star, Target, Users } from 'lucide-react';
+import { ArrowLeft, Flame, Medal, Star, Target, TrendingUp, Users } from 'lucide-react';
 import { levelProgress, type LearnRewards } from '@simuwork/core';
 import { BadgeTile, LevelRing } from '../../components/rewards/Rewards';
 import { Button, Card, cx, Skeleton } from '../../components/ui';
@@ -68,7 +68,12 @@ export default function Rewards() {
   );
 }
 
-interface LeagueData { joined: boolean; rows: { rank: number; you: boolean; xp: number; name: string | null }[]; resets: string }
+interface LeagueData {
+  joined: boolean; rows: { rank: number; you: boolean; xp: number; name: string | null }[]; resets: string;
+  /** W6.3 */
+  improved?: { name: string | null; you: boolean; gain: number } | null;
+  rush?: { rank: number; best: number; you: boolean; name: string | null }[];
+}
 
 /** The class league (W3.5): your class only, this week's XP, names only for those who joined. */
 function League({ eid }: { eid: string }) {
@@ -98,6 +103,20 @@ function League({ eid }: { eid: string }) {
           </li>
         ))}
       </ol>
+      {d.improved && (
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#E6F4F0] px-3 py-2 text-[14px] text-[#0E7C66]">
+          <TrendingUp aria-hidden className="size-5" />
+          <span>{t('rw.improved', { name: d.improved.you ? t('rw.leagueYou') : d.improved.name ?? '', gain: d.improved.gain })}</span>
+        </p>
+      )}
+      {d.rush && d.rush.length > 0 && (
+        <div className="mt-3">
+          <p className="flex items-center gap-1.5 text-[13px] font-bold text-ink"><Flame aria-hidden className="size-4 text-[#F97316]" />{t('rw.rushTop')}</p>
+          <ol className="mt-1 space-y-0.5 text-[14px]">
+            {d.rush.map((r) => <li key={r.rank} className={cx('flex justify-between', r.you && 'font-semibold')}><span>{r.rank}. {r.you ? t('rw.leagueYou') : r.name}</span><span className="tabular-nums">{r.best}</span></li>)}
+          </ol>
+        </div>
+      )}
     </Card>
   );
 }

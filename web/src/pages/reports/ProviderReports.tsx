@@ -55,7 +55,7 @@ export default function ProviderReports() {
             {r.seats.map((s) => (
               <li key={s.id} className="py-2.5">
                 <div className="flex justify-between text-[14px]"><span className="font-semibold text-ink">{s.package}</span><span className="tabular-nums text-muted">{t('pr.seatsUsed', { used: s.used, seats: s.seats })}</span></div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (100 * s.used) / Math.max(1, s.seats))}%` }} /></div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="sw-grow h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (100 * s.used) / Math.max(1, s.seats))}%` }} /></div>
                 {s.ends_on && <p className="mt-1 text-[12px] text-muted">{t('pr.ends', { date: s.ends_on })}</p>}
               </li>
             ))}
