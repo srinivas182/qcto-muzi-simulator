@@ -6,8 +6,10 @@
  */
 const WEB_ONLY = new Set([
   'acad', 'action', 'hold', 'palette', 'qd', 'rep', 'rp', 'shell', 'ap', 'audit', 'bill', 'branding', 'cat', 'cm', 'coh', 'cov', 'cs', 'gal', 'guide', 'gw', 'inv', 'lic', 'lrn', 'ls',
-  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl',
+  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush',
 ]);
+/** Web-only keys inside shared prefixes: speaking replies and AR are in the browser for now (W5). */
+const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.'];
 const LOCALE_FILE = /packages[\\/]core[\\/]src[\\/]locales[\\/](en|af|zu|xh)\.ts$/;
 
 module.exports = function stripWebOnlyLocales() {
@@ -18,7 +20,7 @@ module.exports = function stripWebOnlyLocales() {
         if (!LOCALE_FILE.test(state.filename ?? '')) return;
         const key = path.node.key;
         const name = key.type === 'StringLiteral' ? key.value : key.type === 'Identifier' ? key.name : null;
-        if (name && WEB_ONLY.has(name.split('.')[0])) path.remove();
+        if (name && (WEB_ONLY.has(name.split('.')[0]) || WEB_ONLY_KEYS.some((k) => name.startsWith(k)))) path.remove();
       },
     },
   };
