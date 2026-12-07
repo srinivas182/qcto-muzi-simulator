@@ -202,3 +202,38 @@ test('courses: presenter intro, animated explainer, and the Daily review', async
   await expect(learner.getByText(/left ·|Review done!/).first()).toBeVisible();
   await footerIsLocked(learner);
 });
+
+test('website: a visitor applies on the academy site and the admin accepts them into a class', async ({ browser }) => {
+  const visitor = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await visitor.goto(`${provider}/`);
+  await expect(visitor.getByRole('heading', { name: 'Become job-ready in IT, on real-work simulators' })).toBeVisible();
+  await expect(visitor.getByRole('heading', { name: 'Practise on real-job simulators' })).toBeVisible();
+  await expect(visitor.getByRole('link', { name: FOOTER })).toHaveAttribute('href', 'https://www.mayuraconsultancy.com');
+  await visitor.getByRole('link', { name: 'See the programme' }).first().click();
+  await expect(visitor.getByRole('heading', { name: 'What you will be able to do' })).toBeVisible();
+  await visitor.getByRole('link', { name: 'Apply now' }).first().click();
+  await visitor.getByLabel('First names').fill('Lindiwe');
+  await visitor.getByLabel('Surname').fill('Khumalo');
+  await visitor.getByLabel('ID or passport number').fill('9801015103080');
+  await visitor.getByLabel('Mobile number').fill('082 444 7788');
+  await visitor.getByLabel(/I agree that/).check();
+  await visitor.waitForTimeout(4500); // people take a few seconds; the form ignores faster (robot) sends
+  await visitor.getByRole('button', { name: 'Send my application' }).click();
+  await expect(visitor.getByRole('heading', { name: 'Thank you, Lindiwe!' })).toBeVisible();
+  await expect(visitor.getByRole('link', { name: FOOTER })).toBeVisible();
+
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, provider, 'admin@ubuntu.demo');
+  await admin.goto(`${provider}/admin/applications`);
+  await admin.getByRole('button', { name: /Lindiwe Khumalo/ }).click();
+  const drawer = admin.getByRole('dialog');
+  await expect(drawer.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', /wa\.me\/27824447788/);
+  await drawer.getByRole('button', { name: 'Accept into a class' }).click();
+  await expect(drawer.getByText('Enrolled, and the invitation is on its way.').first()).toBeVisible();
+  await expect(drawer.getByRole('link', { name: 'Send the invitation on WhatsApp' })).toBeVisible();
+
+  await admin.goto(`${provider}/admin/website`);
+  await expect(admin.getByLabel('Headline')).toHaveValue('Become job-ready in IT, on real-work simulators');
+  await expect(admin.getByTitle('Preview')).toBeVisible();
+  await footerIsLocked(admin);
+});

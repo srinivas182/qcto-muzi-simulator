@@ -1,0 +1,78 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { ApplicationsPage, SiteEditor } from '@simuwork/core';
+import { whatsappLink } from '@simuwork/core';
+import { mockApi, nav, renderAt, session } from './harness';
+
+const editor: SiteEditor = {
+  draft: {
+    enabled: true, layout: 'bold', hero: { headline: 'Learn the job on real-work simulators', subline: 'Ubuntu', image_url: null },
+    why: [{ title: 'Practise first', text: 'Simulators' }], programmes: [{ code: 'technical-support', pitch: '', cost: '', intake: '', requirements: '' }],
+    faqs: [], contact: { phone: '', email: '', whatsapp: '', address: '', hours: '' }, show_stats: true, show_simulators: true,
+  },
+  published: false, published_at: null, changed: false,
+  offered: [{ code: 'technical-support', title: 'Technical Support' }, { code: 'systems-support', title: 'Systems Support' }], centres: [],
+};
+
+const page: ApplicationsPage = {
+  data: [
+    { id: 'a1', status: 'new', first_names: 'Thando', surname: 'Mokoena', id_type: 'sa_id', id_last4: '9087', phone: '+27821234567', email: null,
+      programme: { code: 'technical-support', title: 'Technical Support' }, centre: null, start: 'February', highest_grade: 'grade_12', heard_from: 'whatsapp',
+      locale: 'en', note: null, learner_id: null, created_at: new Date(Date.now() - 3 * 86_400_000).toISOString() },
+  ],
+  counts: { new: 1, contacted: 0, accepted: 0, waitlist: 0, declined: 0 },
+  classes: [{ id: 'c1', name: 'TS February', programme: 'technical-support', starts_on: '2027-02-03' }, { id: 'c2', name: 'Drones', programme: 'drone-piloting-repairs', starts_on: '2027-02-03' }],
+};
+
+describe('Provider website (Sprint 10)', () => {
+  it('edits the draft, saves it after a pause, previews it and publishes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const puts: unknown[] = [];
+    const calls = mockApi({
+      '/site': (init?: RequestInit) => {
+        if (init?.method === 'PUT') { puts.push(JSON.parse(String(init.body))); return { data: { ...editor, changed: true } }; }
+        return { data: editor };
+      },
+      '/site/preview': '<html><body>preview</body></html>',
+      '/site/publish': { data: { ...editor, published: true, published_at: new Date().toISOString() } },
+    }, session({ permissions: ['branding.manage'], navigation: nav('admin', 'admin.website') }));
+    renderAt('/admin/website');
+    const headline = await screen.findByLabelText('Headline');
+    expect(screen.getByText('Not published yet')).toBeInTheDocument();
+    fireEvent.change(headline, { target: { value: 'Become an IT technician' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Systems Support' }));
+    fireEvent.click(screen.getByRole('button', { name: /Warm/ }));
+    await act(async () => { vi.advanceTimersByTime(900); });
+    await waitFor(() => expect(puts).toHaveLength(1));
+    const sent = puts[0] as { draft: SiteEditor['draft'] };
+    expect(sent.draft.hero.headline).toBe('Become an IT technician');
+    expect(sent.draft.layout).toBe('warm');
+    expect(sent.draft.programmes.map((p) => p.code)).toEqual(['technical-support', 'systems-support']);
+    expect(screen.getByTitle('Preview')).toBeInTheDocument();
+    expect(calls.mock.calls.some(([u]) => String(u).includes('/site/preview?page=home'))).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('Your website is live.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View site' })).toBeInTheDocument();
+    expect(screen.getByText(/Developed and Maintained by Mayura Consultancy Services/, { selector: 'p' })).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('works through an application: call, WhatsApp, and accept into a class with the invitation to share', async () => {
+    const calls = mockApi({
+      '/applications': page,
+      '/applications/a1/accept': { data: { ...page.data[0], status: 'accepted' }, learner_id: 'l1', invite_url: 'https://ubuntu.simuwork.test/invite/abc' },
+    }, session({ permissions: ['learners.manage'], navigation: nav('admin', 'admin.applications') }));
+    renderAt('/admin/applications');
+    fireEvent.click(await screen.findByRole('button', { name: /Thando Mokoena/ }));
+    expect(screen.getByText('Waiting 3 days')).toBeInTheDocument();
+    const drawer = screen.getByRole('dialog');
+    expect(within(drawer).getByRole('link', { name: 'WhatsApp' }).getAttribute('href')).toContain('https://wa.me/27821234567?text=');
+    expect(within(drawer).getByText('•••• 9087')).toBeInTheDocument();
+    // Only classes for the programme they applied for.
+    expect(within(drawer).queryByRole('option', { name: 'Drones' })).toBeNull();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Accept into a class' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).includes('/applications/a1/accept') && JSON.parse(String((i as RequestInit).body)).cohort_id === 'c1')).toBe(true));
+    expect(await within(drawer).findByRole('link', { name: 'Send the invitation on WhatsApp' })).toHaveAttribute('href', whatsappLink('+27821234567', 'https://ubuntu.simuwork.test/invite/abc'));
+  });
+});

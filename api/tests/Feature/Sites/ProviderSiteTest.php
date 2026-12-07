@@ -1,0 +1,262 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Sites;
+
+use App\Models\Application;
+use App\Models\Centre;
+use App\Models\Cohort;
+use App\Models\Enrolment;
+use App\Models\Learner;
+use App\Models\LicencePool;
+use App\Models\Package;
+use App\Models\Tenant;
+use App\Notifications\ApplicationReceived;
+use App\Notifications\NewApplication;
+use App\Programmes\GuideImporter;
+use App\Tenancy\TenantContext;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Access\AccessTestCase;
+
+/** Sprint 10: providers' public websites, the application form and the applications inbox. */
+final class ProviderSiteTest extends AccessTestCase
+{
+    private const FOOTER = 'Developed and Maintained by Mayura Consultancy Services';
+
+    private const SA_ID = '8001015009087';
+
+    private string $admin;
+
+    private string $programme;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Notification::fake();
+        Storage::fake('public');
+        Carbon::setTestNow('2027-02-01 09:00:00');
+        app(GuideImporter::class)->import(publish: true);
+        app(TenantContext::class)->clear();
+        [, $this->admin] = $this->person($this->ubuntu, 'tp_admin', ['email' => 'admin@ubuntu.test']);
+        $this->programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
+        $this->in($this->ubuntu, function (): void {
+            $package = Package::query()->firstOrCreate(['code' => 'ts-test'], ['name' => 'TS', 'programme_id' => $this->programme, 'includes_simulators' => true,
+                'includes_courses' => true, 'billing' => 'term', 'term_months' => 12, 'min_seats' => 1]);
+            LicencePool::query()->forceCreate(['package_id' => $package->id, 'programme_id' => $this->programme, 'billing' => 'term', 'term_months' => 12,
+                'unit_price_cents' => 100000, 'seats' => 10, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31', 'status' => 'active']);
+            Centre::query()->create(['name' => 'Main campus']);
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function in(Tenant $tenant, callable $fn): mixed
+    {
+        $r = app(TenantContext::class)->runAs($tenant, $fn);
+        app(TenantContext::class)->clear();
+
+        return $r;
+    }
+
+    private function site(string $path = '/', string $host = 'ubuntu.simuwork.test'): string
+    {
+        return 'http://'.$host.$path;
+    }
+
+    private function publish(array $changes = []): void
+    {
+        $draft = $this->fresh()->getJson($this->url('/site'), $this->bearer($this->admin))->assertOk()->json('data.draft');
+        $this->fresh()->putJson($this->url('/site'), ['draft' => array_replace_recursive($draft, $changes)], $this->bearer($this->admin))->assertOk();
+        $this->fresh()->postJson($this->url('/site/publish'), [], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.published', true);
+    }
+
+    /** @param array<string, mixed> $over */
+    private function apply(array $over = [], string $host = 'ubuntu.simuwork.test'): TestResponse
+    {
+        return $this->fresh()->post($this->site('/apply', $host), $over + [
+            'programme' => 'technical-support', 'first_names' => 'Thando', 'surname' => 'Mokoena', 'id_type' => 'sa_id', 'id_number' => self::SA_ID,
+            'phone' => '082 123 4567', 'email' => 'thando@example.com', 'highest_grade' => 'grade_12', 'heard_from' => 'whatsapp', 'consent' => '1',
+            't' => Crypt::encryptString((string) (time() - 60)),
+        ]);
+    }
+
+    public function test_without_a_published_site_the_root_goes_to_sign_in(): void
+    {
+        $this->get($this->site())->assertRedirect('/sign-in');
+        $this->get($this->site('/apply'))->assertNotFound();
+        $this->get($this->site('/robots.txt'))->assertOk()->assertSee('Disallow: /');
+        $this->getJson('http://simuwork.test/')->assertOk()->assertJsonStructure(['app', 'api']); // the API's own address still answers JSON
+    }
+
+    public function test_the_published_site_shows_the_programmes_simulators_and_the_locked_footer_on_every_page(): void
+    {
+        $this->publish(['hero' => ['headline' => 'Become an IT technician'], 'contact' => ['whatsapp' => '082 555 0000', 'phone' => '011 555 0000']]);
+
+        $home = $this->get($this->site())->assertOk()->assertSee('Become an IT technician')->assertSee('Technical Support', false)
+            ->assertSee('application/ld+json', false)->assertSee('"FAQPage"', false)->assertSee('https://wa.me/27825550000', false);
+        $html = (string) $home->getContent();
+        $this->assertStringNotContainsString('<script src', $html, 'No JavaScript on the public site');
+        $this->assertLessThan(40_000, strlen($html), 'The home page stays light for cheap phones');
+        $this->assertStringContainsString('Content-Security-Policy', (string) $home->headers);
+
+        preg_match('#/programmes/([a-z0-9-]+)#', $html, $m);
+        foreach (['/', '/programmes/'.$m[1], '/apply', '/apply/'.$m[1]] as $path) {
+            $page = $this->get($this->site($path))->assertOk();
+            $page->assertSee('<a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', false);
+        }
+        $this->get($this->site('/programmes/'.$m[1]))->assertSee('What you will be able to do')->assertSee('"Course"', false);
+        $this->get($this->site('/programmes/no-such-thing'))->assertNotFound();
+        $this->get($this->site('/sitemap.xml'))->assertOk()->assertSee('https://ubuntu.simuwork.test/programmes/'.$m[1], false);
+        $this->get($this->site('/robots.txt'))->assertSee('Sitemap: https://ubuntu.simuwork.test/sitemap.xml');
+        $this->assertAudited('site.published');
+
+        // Another provider's site is its own: nothing of Ubuntu's leaks onto Lebone's address.
+        $this->get($this->site('/', 'lebone.simuwork.test'))->assertRedirect('/sign-in');
+    }
+
+    public function test_the_site_speaks_the_visitors_language(): void
+    {
+        $this->publish();
+        $this->get($this->site('/?lang=zu'))->assertOk()->assertSee('Faka isicelo manje')->assertSee('lang="zu"', false)->assertSee(self::FOOTER);
+        $this->fresh()->get($this->site('/apply'), ['Accept-Language' => 'af-ZA,af;q=0.9'])->assertSee('Stuur my aansoek');
+        $this->get($this->site('/?lang=xh'))->assertSee('Faka isicelo ngoku');
+    }
+
+    public function test_drafts_stay_private_until_published_and_text_is_never_html(): void
+    {
+        $this->publish(['hero' => ['headline' => 'Live headline']]);
+        $draft = $this->fresh()->getJson($this->url('/site'), $this->bearer($this->admin))->json('data.draft');
+        $draft['hero']['headline'] = '<script>alert(1)</script> New headline';
+        $this->fresh()->putJson($this->url('/site'), ['draft' => $draft], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.changed', true);
+
+        $this->get($this->site())->assertSee('Live headline')->assertDontSee('New headline');
+        $preview = $this->fresh()->get($this->url('/site/preview'), $this->bearer($this->admin))->assertOk();
+        $preview->assertSee('&lt;script&gt;alert(1)&lt;/script&gt; New headline', false)->assertDontSee('<script>alert(1)', false)->assertSee('noindex', false);
+
+        // Only programmes the provider holds seats for; only uploaded pictures.
+        $draft['programmes'][] = ['code' => 'drone-piloting-repairs'];
+        $this->fresh()->putJson($this->url('/site'), ['draft' => $draft], $this->bearer($this->admin))->assertOk()->assertJsonCount(1, 'data.draft.programmes');
+        $draft['hero']['image_url'] = 'https://evil.example/x.jpg';
+        $this->fresh()->putJson($this->url('/site'), ['draft' => $draft], $this->bearer($this->admin))->assertJsonValidationErrors('hero.image_url');
+
+        // Facilitators can't change the website.
+        [, $facilitator] = $this->person($this->ubuntu, 'facilitator');
+        $this->fresh()->putJson($this->url('/site'), ['draft' => $draft], $this->bearer($facilitator))->assertForbidden();
+    }
+
+    public function test_hero_pictures_are_checked_and_stored_per_provider(): void
+    {
+        $big = UploadedFile::fake()->image('hero.jpg', 3000, 2000)->size(900);
+        $this->fresh()->post($this->url('/site/images'), ['file' => $big], $this->bearer($this->admin) + ['Accept' => 'application/json'])->assertJsonValidationErrors('file');
+        $pdf = UploadedFile::fake()->create('hero.pdf', 10, 'application/pdf');
+        $this->fresh()->post($this->url('/site/images'), ['file' => $pdf], $this->bearer($this->admin) + ['Accept' => 'application/json'])->assertJsonValidationErrors('file');
+        $url = $this->fresh()->post($this->url('/site/images'), ['file' => UploadedFile::fake()->image('hero.jpg', 800, 500)->size(120)], $this->bearer($this->admin) + ['Accept' => 'application/json'])
+            ->assertCreated()->json('data.url');
+        $this->assertStringStartsWith('/storage/sites/'.$this->ubuntu->id.'/', $url);
+        $this->publish(['hero' => ['image_url' => $url]]);
+        $this->get($this->site())->assertSee($url, false);
+    }
+
+    public function test_a_visitor_applies_and_the_provider_is_told(): void
+    {
+        $this->publish();
+        $this->apply()->assertOk()->assertSee('Thank you, Thando!')->assertSee(self::FOOTER);
+
+        $app = $this->in($this->ubuntu, fn () => Application::query()->firstOrFail());
+        $this->assertSame('new', $app->status);
+        $this->assertSame('+27821234567', $app->phone);
+        $this->assertSame('9087', $app->id_last4);
+        $this->assertStringNotContainsString(self::SA_ID, json_encode($app->getAttributes()), 'The ID number is stored encrypted');
+        Notification::assertSentOnDemand(ApplicationReceived::class);
+        Notification::assertSentTimes(NewApplication::class, 1);
+        $this->assertAudited('applications.received');
+
+        // Applying again for the same programme updates the open application.
+        $this->apply(['phone' => '0831112222'])->assertOk();
+        $this->assertSame(1, $this->in($this->ubuntu, fn () => Application::query()->count()));
+        $this->assertSame('+27831112222', $this->in($this->ubuntu, fn () => Application::query()->value('phone')));
+        // Lebone has no site and sees none of Ubuntu's applications.
+        $this->apply([], 'lebone.simuwork.test')->assertNotFound();
+        $this->assertSame(0, $this->in($this->lebone, fn () => Application::query()->count()));
+    }
+
+    public function test_the_form_explains_mistakes_without_echoing_the_id_number(): void
+    {
+        $this->publish();
+        $bad = $this->apply(['id_number' => '8001015009088', 'phone' => '12', 'consent' => null])->assertStatus(422);
+        $bad->assertSee('This SA ID number is not valid')->assertSee('Enter a South African mobile number')->assertSee('Tick the box')->assertSee('value="Thando"', false);
+        $bad->assertDontSee('8001015009088');
+        $this->assertSame(0, $this->in($this->ubuntu, fn () => Application::query()->count()));
+    }
+
+    public function test_bots_are_thanked_and_ignored(): void
+    {
+        $this->publish();
+        $this->apply(['website' => 'http://spam.example'])->assertOk()->assertSee('Thank you');
+        $this->apply(['t' => Crypt::encryptString((string) time())])->assertOk(); // filled in faster than a person can
+        $this->apply(['t' => 'forged'])->assertOk();
+        $this->assertSame(0, $this->in($this->ubuntu, fn () => Application::query()->count()));
+        for ($i = 0; $i < 5; $i++) {
+            $this->apply(['phone' => '1']);
+        }
+        $this->apply()->assertStatus(429)->assertSee('Too many tries');
+    }
+
+    public function test_accepting_creates_the_learner_enrols_them_and_sends_the_invite(): void
+    {
+        $this->publish();
+        $this->apply()->assertOk();
+        $list = $this->fresh()->getJson($this->url('/applications'), $this->bearer($this->admin))->assertOk()->assertJsonPath('counts.new', 1)
+            ->assertJsonPath('data.0.id_last4', '9087')->assertJsonMissingPath('data.0.id_number_encrypted');
+        $id = $list->json('data.0.id');
+
+        $this->fresh()->patchJson($this->url("/applications/{$id}"), ['status' => 'contacted', 'note' => 'Called, coming Monday'], $this->bearer($this->admin))
+            ->assertOk()->assertJsonPath('data.status', 'contacted');
+        $this->assertAudited('applications.moved');
+
+        $centre = (string) $this->in($this->ubuntu, fn () => Centre::query()->value('id'));
+        $cohort = $this->in($this->ubuntu, fn () => Cohort::query()->create(['name' => 'TS Feb', 'centre_id' => $centre, 'programme_id' => $this->programme,
+            'programme_version_id' => DB::table('programme_versions')->where('programme_id', $this->programme)->where('status', 'published')->value('id'),
+            'starts_on' => '2027-02-03', 'join_code' => 'TSFEB1', 'join_open' => true]));
+        $other = $this->in($this->ubuntu, fn () => Cohort::query()->create(['name' => 'Drones', 'centre_id' => $centre, 'programme_id' => DB::table('programmes')->where('code', 'drone-piloting-repairs')->value('id'),
+            'programme_version_id' => $cohort->programme_version_id, 'starts_on' => '2027-02-03', 'join_code' => 'DRN001', 'join_open' => true]));
+        $this->fresh()->postJson($this->url("/applications/{$id}/accept"), ['cohort_id' => $other->id], $this->bearer($this->admin))->assertJsonValidationErrors('cohort_id');
+
+        $r = $this->fresh()->postJson($this->url("/applications/{$id}/accept"), ['cohort_id' => $cohort->id], $this->bearer($this->admin))->assertOk()
+            ->assertJsonPath('data.status', 'accepted');
+        $this->assertNotNull($r->json('invite_url'));
+        $learner = $this->in($this->ubuntu, fn () => Learner::query()->findOrFail($r->json('learner_id')));
+        $this->assertSame('Thando', $learner->first_names);
+        $this->assertSame('9087', $learner->id_last4);
+        $this->assertTrue($this->in($this->ubuntu, fn () => Enrolment::query()->where('learner_id', $learner->id)->where('cohort_id', $cohort->id)->exists()));
+        $this->assertAudited('applications.accepted');
+        $this->fresh()->postJson($this->url("/applications/{$id}/accept"), ['cohort_id' => $cohort->id], $this->bearer($this->admin))->assertStatus(422);
+
+        $csv = $this->fresh()->get($this->url('/applications.csv'), $this->bearer($this->admin))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Thando,Mokoena,9087', $csv);
+        $this->assertStringNotContainsString(self::SA_ID, $csv);
+
+        [, $facilitator] = $this->person($this->ubuntu, 'facilitator');
+        $this->fresh()->getJson($this->url('/applications'), $this->bearer($facilitator))->assertForbidden();
+    }
+
+    public function test_old_applications_that_did_not_enrol_are_deleted(): void
+    {
+        $this->publish();
+        $this->apply()->assertOk();
+        Carbon::setTestNow('2028-03-01 09:00:00');
+        $this->artisan('applications:purge')->assertSuccessful();
+        $this->assertSame(0, $this->in($this->ubuntu, fn () => Application::query()->count()));
+    }
+}

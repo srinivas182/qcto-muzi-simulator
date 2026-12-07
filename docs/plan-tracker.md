@@ -30,7 +30,7 @@ Status: ✅ built and merged · ⚠️ partly built · ❌ not built · 🧑 nee
 | **Selfie and GPS attendance registers** (feedback item) | ❌ | Planned |
 | **Consolidated learner performance report, strengths and weak areas** (feedback item) | ❌ | Planned |
 | Staff tools in the mobile app (facilitator, mentor, assessor, moderator, manager), commitment C1 | ❌ (web works on phones) | Planned |
-| Provider website builder on own domain, and online enrolment (M20), commitment C2 | ❌ | Planned |
+| Provider website builder on own domain, and online enrolment (M20), commitment C2 | ✅ | Sprint 10 |
 | Animated video courses with narration, and flashcards and recaps | ❌ narration and video need 🧑 voice and avatar providers | Planned |
 | Scenario levels (beginner, intermediate, advanced) | ❌ | Planned |
 | iPhone build and App Store | ❌ configured, not built; 🧑 needs an Apple developer account | Planned |
@@ -78,8 +78,8 @@ Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 2
 | 8 | Attendance (selfie and GPS) and staff tools in the mobile app | **Done** (report: `docs/sprints/sprint-08-report.md`; phone check of the new APK pending) |
 | 9 | Consolidated performance reports for providers and HQ | **Done** (report: `docs/sprints/sprint-09-report.md`) |
 | W4 | Avatar intros, animated explainers, flashcards and recaps | **Done** (report: `docs/sprints/sprint-w4-report.md`; real avatar video waits for the HeyGen key) |
-| 10 | Provider websites and online enrolment | Next |
-| 11 | Desk apps for batch 2: code editor with tests (Systems Development), flight planner (Drones) | Pending |
+| 10 | Provider websites and online enrolment | **Done** (report: `docs/sprints/sprint-10-report.md`) |
+| 11 | Desk apps for batch 2: code editor with tests (Systems Development), flight planner (Drones) | Next |
 | W5 | Talk and AR: speak replies in calls (speech-to-text), place the bench on a real table (Android) | Pending |
 | W6 | Polish with 5–10 real learners: onboarding tour, micro-animations, fixes | Pending (needs learners) |
 | 12 | Launch (iPhone last): iPhone, first-language review, real budget-phone tests, load and security tests, AI monthly cap | Pending |

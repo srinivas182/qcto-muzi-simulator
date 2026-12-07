@@ -52,6 +52,8 @@ use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
+use App\Http\Controllers\Api\V1\Sites\ApplicationController;
+use App\Http\Controllers\Api\V1\Sites\SiteAdminController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
@@ -150,6 +152,19 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::get('/enrolments/{enrolment}/report.pdf', [PerformanceController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('reports.learner.pdf');
             Route::patch('/branding', [BrandingController::class, 'update'])->middleware('permission:branding.manage')->name('branding.update');
+            Route::middleware('permission:branding.manage')->group(function (): void { // Sprint 10.2: the website builder
+                Route::get('/site', [SiteAdminController::class, 'show'])->name('site.show');
+                Route::put('/site', [SiteAdminController::class, 'update'])->middleware('throttle:60,1')->name('site.update');
+                Route::post('/site/publish', [SiteAdminController::class, 'publish'])->middleware('throttle:20,1')->name('site.publish');
+                Route::post('/site/images', [SiteAdminController::class, 'image'])->middleware('throttle:20,1')->name('site.images');
+                Route::get('/site/preview', [SiteAdminController::class, 'preview'])->middleware('throttle:120,1')->name('site.preview');
+            });
+            Route::middleware('permission:learners.manage')->group(function (): void { // Sprint 10.3: applications from the website
+                Route::get('/applications', [ApplicationController::class, 'index'])->name('applications.index');
+                Route::get('/applications.csv', [ApplicationController::class, 'csv'])->middleware('throttle:20,1')->name('applications.csv');
+                Route::patch('/applications/{application}', [ApplicationController::class, 'update'])->whereUuid('application')->name('applications.update');
+                Route::post('/applications/{application}/accept', [ApplicationController::class, 'accept'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.accept');
+            });
             Route::middleware('permission:licences.manage')->group(function (): void {
                 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
                 Route::get('/shop/{package}/quote', [ShopController::class, 'quote'])->name('shop.quote');

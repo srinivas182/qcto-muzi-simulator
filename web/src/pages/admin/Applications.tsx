@@ -1,0 +1,144 @@
+import { useMemo, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
+import { Link } from 'react-router';
+import { APPLICATION_STATUSES, whatsappLink, type ApplicationsPage, type ApplicationStatus, type SiteApplication } from '@simuwork/core';
+import { useSignedIn } from '../../app/access';
+import { Badge, Button, Card, Drawer, EmptyState, inputClass, PageHeader, Skeleton, useToast, cx } from '../../components/ui';
+import { api, ApiError, downloadFile } from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
+import { relativeTime } from '../../lib/time';
+
+const TONE: Record<ApplicationStatus, 'brand' | 'warning' | 'success' | 'neutral' | 'danger'> = { new: 'brand', contacted: 'warning', accepted: 'success', waitlist: 'neutral', declined: 'danger' };
+const DAY = 86_400_000;
+
+/** Sprint 10.3: applications from the provider's website, worked through as a simple pipeline. */
+export default function Applications() {
+  const { t, locale } = useI18n();
+  const [status, setStatus] = useState<ApplicationStatus | ''>('');
+  const [term, setTerm] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const params = new URLSearchParams({ ...(status ? { status } : {}), ...(term.trim() ? { q: term.trim() } : {}) }).toString();
+  const q = useQuery({ queryKey: ['applications', params], queryFn: () => api<ApplicationsPage>(`/applications${params ? `?${params}` : ''}`), placeholderData: keepPreviousData });
+  const total = useMemo(() => (q.data ? Object.values(q.data.counts).reduce((a, b) => a + b, 0) : 0), [q.data]);
+  const current = q.data?.data.find((a) => a.id === open) ?? null;
+
+  return (
+    <div className="sw-in">
+      <PageHeader title={t('nav.admin.applications')} lead={t('apl.lead')}
+        actions={<Button variant="secondary" icon={<Download className="size-4" />} onClick={() => downloadFile(`/applications.csv${status ? `?status=${status}` : ''}`, 'applications.csv')}>{t('apl.csv')}</Button>} />
+      <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist">
+        {(['', ...APPLICATION_STATUSES] as const).map((s) => (
+          <button key={s || 'all'} role="tab" aria-selected={status === s} onClick={() => setStatus(s)}
+            className={cx('rounded-full border px-3 py-1.5 text-[13px] font-semibold', status === s ? 'border-[var(--brand-primary)] bg-brand-soft text-brand' : 'border-line text-muted hover:bg-surface-2')}>
+            {s ? t(`apl.status.${s}`) : t('apl.all')} <span className="opacity-70">{q.data ? (s ? q.data.counts[s] : total) : ''}</span>
+          </button>
+        ))}
+        <label className="relative ml-auto w-full sm:w-72">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+          <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('apl.search')} aria-label={t('apl.search')} className={cx(inputClass, 'pl-9')} />
+        </label>
+      </div>
+
+      {q.isLoading ? <Skeleton className="h-64" /> : q.data!.data.length === 0 ? (
+        <EmptyState icon={<UserPlus className="size-6" />} title={t('apl.empty')} body={t('apl.emptyBody')} />
+      ) : (
+        <Card className="divide-y divide-line">
+          {q.data!.data.map((a) => {
+            const waiting = a.status === 'new' ? Math.floor((Date.now() - new Date(a.created_at).getTime()) / DAY) : 0;
+            return (
+              <button key={a.id} onClick={() => setOpen(a.id)} className="flex w-full flex-wrap items-center gap-3 p-4 text-left hover:bg-surface-2">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{a.first_names} {a.surname}</div>
+                  <div className="text-[13px] text-muted">{a.programme.title} · {t('apl.applied', { when: relativeTime(a.created_at, locale) })}</div>
+                </div>
+                {waiting >= 2 && <Badge tone="warning">{t('apl.waiting', { n: waiting })}</Badge>}
+                <Badge tone={TONE[a.status]}>{t(`apl.status.${a.status}`)}</Badge>
+              </button>
+            );
+          })}
+        </Card>
+      )}
+      {current && <ApplicationDrawer app={current} classes={q.data!.classes} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; classes: ApplicationsPage['classes']; onClose: () => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const session = useSignedIn();
+  const [note, setNote] = useState(app.note ?? '');
+  const mine = classes.filter((c) => c.programme === app.programme.code);
+  const [cohort, setCohort] = useState(mine[0]?.id ?? '');
+  const [invite, setInvite] = useState<string | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['applications'] });
+  const move = useMutation({
+    mutationFn: (body: { status: ApplicationStatus; note?: string }) => api(`/applications/${app.id}`, { method: 'PATCH', body }),
+    onSuccess: refresh,
+  });
+  const accept = useMutation({
+    mutationFn: () => api<{ invite_url: string | null; learner_id: string }>(`/applications/${app.id}/accept`, { method: 'POST', body: { cohort_id: cohort } }),
+    onSuccess: (r) => { setInvite(r.invite_url); toast(t('apl.accepted')); refresh(); },
+  });
+  const academy = session.tenant!.branding.display_name;
+  const hello = t('apl.waHello', { name: app.first_names, academy, programme: app.programme.title });
+  const error = (accept.error ?? move.error) instanceof ApiError ? ((accept.error ?? move.error) as ApiError) : null;
+
+  return (
+    <Drawer open onClose={onClose} title={`${app.first_names} ${app.surname}`} subtitle={app.programme.title}>
+      <div className="space-y-5">
+        <div className="flex flex-wrap gap-2">
+          <a href={`tel:${app.phone}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-medium hover:bg-surface-2"><Phone className="size-4" />{t('apl.call')}</a>
+          <a href={whatsappLink(app.phone, hello)} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#1f9d55] px-4 text-sm font-semibold text-white"><MessageCircle className="size-4" />{t('apl.whatsapp')}</a>
+        </div>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[14px]">
+          <dt className="text-muted">{t('apl.id')}</dt><dd>•••• {app.id_last4}</dd>
+          <dt className="text-muted">{t('wb.phone')}</dt><dd>{app.phone}</dd>
+          {app.email && <><dt className="text-muted">{t('wb.email')}</dt><dd>{app.email}</dd></>}
+          {app.centre && <><dt className="text-muted">{t('apl.centre')}</dt><dd>{app.centre}</dd></>}
+          {app.start && <><dt className="text-muted">{t('apl.start')}</dt><dd>{app.start}</dd></>}
+          {app.highest_grade && <><dt className="text-muted">{t('apl.grade')}</dt><dd>{app.highest_grade.replace('_', ' ')}</dd></>}
+          {app.heard_from && <><dt className="text-muted">{t('apl.heard')}</dt><dd>{app.heard_from}</dd></>}
+        </dl>
+
+        {app.status === 'accepted' || accept.isSuccess ? (
+          <div className="space-y-3 rounded-xl bg-[#E6F6F1] p-4 text-[#0B7A5C]">
+            <p className="font-semibold">{t('apl.accepted')}</p>
+            {invite && <a href={whatsappLink(app.phone, invite)} target="_blank" rel="noopener" className="inline-flex items-center gap-2 font-semibold underline"><MessageCircle className="size-4" />{t('apl.shareInvite')}</a>}
+            {(app.learner_id ?? accept.data?.learner_id) && <Link to={`/admin/learners?open=${app.learner_id ?? accept.data?.learner_id}`} className="block font-semibold underline">{t('apl.openLearner')}</Link>}
+          </div>
+        ) : (
+          <>
+            <div className="space-y-2">
+              <label htmlFor="apl-class" className="text-[13px] font-semibold">{t('apl.accept')}</label>
+              {mine.length === 0 ? <p className="text-[14px] text-muted">{t('apl.noClass')}</p> : (
+                <div className="flex gap-2">
+                  <select id="apl-class" value={cohort} onChange={(e) => setCohort(e.target.value)} className={cx(inputClass, 'flex-1')}>
+                    {mine.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <Button loading={accept.isPending} disabled={!cohort} onClick={() => accept.mutate()}>{t('apl.accept')}</Button>
+                </div>
+              )}
+            </div>
+            <div>
+              <span className="mb-1.5 block text-[13px] font-semibold">{t('apl.move')}</span>
+              <div className="flex flex-wrap gap-2">
+                {(['new', 'contacted', 'waitlist', 'declined'] as const).map((s) => (
+                  <Button key={s} size="sm" variant={app.status === s ? 'secondary' : 'ghost'} aria-pressed={app.status === s} disabled={move.isPending} onClick={() => move.mutate({ status: s })}>{t(`apl.status.${s}`)}</Button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="apl-note" className="text-[13px] font-semibold">{t('apl.note')}</label>
+              <textarea id="apl-note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className={cx(inputClass, 'h-auto py-2.5')} />
+              <Button size="sm" variant="secondary" disabled={note === (app.note ?? '')} loading={move.isPending} onClick={() => move.mutate({ status: app.status === 'new' ? 'contacted' : app.status, note })}>{t('apl.saveNote')}</Button>
+            </div>
+          </>
+        )}
+        {error && <p role="alert" className="text-[13px] font-medium text-[#C92A2F]">{error.field('cohort_id') ?? error.message}</p>}
+      </div>
+    </Drawer>
+  );
+}

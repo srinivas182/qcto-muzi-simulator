@@ -1,0 +1,255 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Sites;
+
+use App\Audit\AuditLogger;
+use App\Branding\BrandingService;
+use App\Learning\SimulatorGallery;
+use App\Models\Centre;
+use App\Models\DailyStat;
+use App\Models\Learner;
+use App\Models\LicencePool;
+use App\Models\Programme;
+use App\Models\ProgrammeVersion;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * A provider's public website (Sprint 10). The provider edits a draft and publishes it; visitors only ever see the
+ * published copy. Programme facts (outcomes, jobs, simulators) come from the platform, so the site never goes stale.
+ */
+final class ProviderSite
+{
+    public const LAYOUTS = ['bold', 'clean', 'warm'];
+
+    public const MAX_PROGRAMMES = 13;
+
+    public const MAX_FAQS = 10;
+
+    public const MAX_WHY = 4;
+
+    public const IMAGE_KB = 300;
+
+    public const HEARD = ['friend', 'social', 'whatsapp', 'search', 'school', 'employer', 'other'];
+
+    public const GRADES = ['below_10', 'grade_10', 'grade_11', 'grade_12', 'certificate', 'diploma', 'degree'];
+
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly BrandingService $branding,
+        private readonly SimulatorGallery $gallery,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function defaults(Tenant $tenant): array
+    {
+        return [
+            'enabled' => true,
+            'layout' => 'bold',
+            'hero' => ['headline' => 'Learn the job on real-work simulators', 'subline' => "{$tenant->name}: accredited occupational programmes with practice that feels like the workplace.", 'image_url' => null],
+            'why' => [
+                ['title' => 'Practise before the workplace', 'text' => 'Every module has 3D simulators of real tasks, on your phone or a computer.'],
+                ['title' => 'Coaching that never sleeps', 'text' => 'Short lessons, daily reviews and instant feedback on every step.'],
+                ['title' => 'Facilitators who know you', 'text' => 'Small classes, attendance and progress followed every week.'],
+            ],
+            'programmes' => array_map(fn (string $code) => ['code' => $code, 'pitch' => '', 'cost' => '', 'intake' => '', 'requirements' => ''], $this->offered()),
+            'faqs' => [
+                ['q' => 'Do I need my own computer?', 'a' => 'No. The lessons and simulators work on a smartphone. Our centre has computers too.'],
+                ['q' => 'Is the programme accredited?', 'a' => 'Yes. The programmes follow the QCTO occupational curriculum and lead to the external assessment.'],
+            ],
+            'contact' => ['phone' => '', 'email' => '', 'whatsapp' => '', 'address' => '', 'hours' => ''],
+            'show_stats' => true,
+            'show_simulators' => true,
+        ];
+    }
+
+    /**
+     * The draft the builder edits, with the published state.
+     *
+     * @return array<string, mixed>
+     */
+    public function editor(Tenant $tenant): array
+    {
+        return [
+            'draft' => $tenant->site_draft ?? $tenant->site ?? $this->defaults($tenant),
+            'published' => $tenant->site !== null,
+            'published_at' => $tenant->site_published_at?->toIso8601String(),
+            'changed' => $tenant->site_draft !== null && $tenant->site_draft !== $tenant->site,
+            'offered' => Programme::query()->whereIn('code', $this->offered())->orderBy('position')->get(['code', 'title'])->toArray(),
+            'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function saveDraft(Tenant $tenant, array $input, User $actor): array
+    {
+        $tenant->site_draft = $this->clean($input);
+        $tenant->save();
+
+        return $this->editor($tenant);
+    }
+
+    /** @return array<string, mixed> */
+    public function publish(Tenant $tenant, User $actor): array
+    {
+        $tenant->site = $tenant->site_draft ?? $tenant->site ?? $this->defaults($tenant);
+        $tenant->site_draft = null;
+        $tenant->site_published_at = now();
+        $tenant->save();
+        $this->audit->record('site.published', $tenant, null, ['enabled' => (bool) ($tenant->site['enabled'] ?? true), 'layout' => $tenant->site['layout'] ?? 'bold'], $actor);
+
+        return $this->editor($tenant);
+    }
+
+    public function image(Tenant $tenant, UploadedFile $file): string
+    {
+        $mime = (string) $file->getMimeType();
+        if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            throw ValidationException::withMessages(['file' => 'Use a JPG, PNG or WebP picture.']);
+        }
+        if ($file->getSize() > self::IMAGE_KB * 1024) {
+            throw ValidationException::withMessages(['file' => 'Keep the picture under '.self::IMAGE_KB.' KB so the site opens fast on phones.']);
+        }
+        $sha = (string) hash_file('sha256', (string) $file->getRealPath());
+        $path = "sites/{$tenant->id}/".substr($sha, 0, 24).'.'.($file->guessExtension() ?? 'jpg');
+        $disk = Storage::disk((string) config('content.disk'));
+        $disk->putFileAs(dirname($path), $file, basename($path), ['visibility' => 'public']);
+
+        return '/storage/'.$path;
+    }
+
+    /**
+     * The published site, ready for the public pages; null when it is off or was never published.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function live(Tenant $tenant, bool $draft = false): ?array
+    {
+        $site = $draft ? ($tenant->site_draft ?? $tenant->site ?? $this->defaults($tenant)) : $tenant->site;
+        if (! is_array($site) || (! $draft && ! ($site['enabled'] ?? true))) {
+            return null;
+        }
+        $offered = $this->offered();
+        $shown = array_values(array_filter((array) ($site['programmes'] ?? []), fn ($p) => is_array($p) && in_array($p['code'] ?? '', $offered, true)));
+        $codes = array_column($shown, 'code');
+        $programmes = Programme::query()->whereIn('code', $codes)->get()->keyBy('code');
+        $versions = ProgrammeVersion::query()->where('status', 'published')->whereIn('programme_id', $programmes->pluck('id'))->get()->keyBy('programme_id');
+        $sims = collect($this->gallery->index())->keyBy('code');
+        $list = [];
+        foreach ($shown as $p) {
+            $prog = $programmes->get($p['code']);
+            if ($prog === null) {
+                continue;
+            }
+            $v = $versions->get($prog->id);
+            $list[] = $p + [
+                'title' => $prog->title,
+                'slug' => Str::slug($prog->title),
+                'summary' => $v->summary ?? '',
+                'purpose' => $v->purpose ?? '',
+                'occupations' => $v->occupations ?? [],
+                'simulators' => array_slice(array_map(fn ($s) => ['title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'], 'kit' => $s['kit']], (array) ($sims->get($p['code'])['simulators'] ?? [])), 0, 6),
+            ];
+        }
+
+        return $site + ['list' => $list, 'brand' => $this->branding->present($tenant), 'stats' => ($site['show_stats'] ?? true) ? $this->stats() : null,
+            'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray()];
+    }
+
+    /**
+     * Honest numbers from real activity; a number that is still zero is left out.
+     *
+     * @return array{learners: int, runs: int, attendance: int|null}
+     */
+    public function stats(): array
+    {
+        $recent = DailyStat::query()->where('day', '>=', now()->subDays(30)->toDateString());
+        $marks = (int) (clone $recent)->sum('marks');
+
+        return [
+            'learners' => Learner::query()->count(),
+            'runs' => (int) DailyStat::query()->sum('runs'),
+            'attendance' => $marks > 0 ? (int) round(100 * (int) $recent->sum('check_ins') / $marks) : null,
+        ];
+    }
+
+    /**
+     * Programmes the provider holds seats for (any current licence).
+     *
+     * @return list<string>
+     */
+    public function offered(): array
+    {
+        $ids = LicencePool::query()->whereIn('status', [LicencePool::ACTIVE, LicencePool::PENDING])->pluck('programme_id')->unique();
+
+        return Programme::query()->whereIn('id', $ids)->orderBy('position')->pluck('code')->all();
+    }
+
+    /**
+     * Keep only known fields, trimmed and size-limited; text is escaped when shown, never trusted as HTML.
+     *
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    private function clean(array $in): array
+    {
+        $s = fn (mixed $v, int $max): string => mb_substr(trim(is_scalar($v) ? (string) $v : ''), 0, $max);
+        $layout = in_array($in['layout'] ?? null, self::LAYOUTS, true) ? $in['layout'] : 'bold';
+        $hero = (array) ($in['hero'] ?? []);
+        $image = $s($hero['image_url'] ?? '', 300);
+        if ($image !== '' && preg_match('#^/storage/sites/[0-9a-f-]{36}/[0-9a-f]{24}\.(jpg|jpeg|png|webp)$#', $image) !== 1) {
+            throw ValidationException::withMessages(['hero.image_url' => 'Upload the picture here first.']);
+        }
+        $headline = $s($hero['headline'] ?? '', 90);
+        if ($headline === '') {
+            throw ValidationException::withMessages(['hero.headline' => 'The headline is required.']);
+        }
+        $offered = $this->offered();
+        $programmes = [];
+        foreach (array_slice((array) ($in['programmes'] ?? []), 0, self::MAX_PROGRAMMES) as $p) {
+            $p = (array) $p;
+            $code = $s($p['code'] ?? '', 20);
+            if (in_array($code, $offered, true) && ! in_array($code, array_column($programmes, 'code'), true)) {
+                $programmes[] = ['code' => $code, 'pitch' => $s($p['pitch'] ?? '', 240), 'cost' => $s($p['cost'] ?? '', 60), 'intake' => $s($p['intake'] ?? '', 60), 'requirements' => $s($p['requirements'] ?? '', 200)];
+            }
+        }
+        $pairs = function (mixed $rows, string $a, string $b, int $n, int $ma, int $mb) use ($s): array {
+            $out = [];
+            foreach (array_slice((array) $rows, 0, $n) as $r) {
+                $r = (array) $r;
+                if ($s($r[$a] ?? '', $ma) !== '') {
+                    $out[] = [$a => $s($r[$a], $ma), $b => $s($r[$b] ?? '', $mb)];
+                }
+            }
+
+            return $out;
+        };
+        $c = (array) ($in['contact'] ?? []);
+        $email = $s($c['email'] ?? '', 190);
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw ValidationException::withMessages(['contact.email' => 'Enter a valid email address.']);
+        }
+        $digits = fn (mixed $v): string => mb_substr(preg_replace('/[^0-9+ ]/', '', is_scalar($v) ? (string) $v : '') ?? '', 0, 20);
+
+        return [
+            'enabled' => (bool) ($in['enabled'] ?? true),
+            'layout' => $layout,
+            'hero' => ['headline' => $headline, 'subline' => $s($hero['subline'] ?? '', 200), 'image_url' => $image === '' ? null : $image],
+            'why' => $pairs($in['why'] ?? [], 'title', 'text', self::MAX_WHY, 60, 200),
+            'programmes' => $programmes,
+            'faqs' => $pairs($in['faqs'] ?? [], 'q', 'a', self::MAX_FAQS, 160, 600),
+            'contact' => ['phone' => $digits($c['phone'] ?? ''), 'email' => $email, 'whatsapp' => $digits($c['whatsapp'] ?? ''), 'address' => $s($c['address'] ?? '', 200), 'hours' => $s($c['hours'] ?? '', 100)],
+            'show_stats' => (bool) ($in['show_stats'] ?? true),
+            'show_simulators' => (bool) ($in['show_simulators'] ?? true),
+        ];
+    }
+}

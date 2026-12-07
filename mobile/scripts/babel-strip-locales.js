@@ -6,7 +6,7 @@
  */
 const WEB_ONLY = new Set([
   'acad', 'action', 'hold', 'palette', 'qd', 'rep', 'rp', 'shell', 'ap', 'audit', 'bill', 'branding', 'cat', 'cm', 'coh', 'cov', 'cs', 'gal', 'guide', 'gw', 'inv', 'lic', 'lrn', 'ls',
-  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp',
+  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl',
 ]);
 const LOCALE_FILE = /packages[\\/]core[\\/]src[\\/]locales[\\/](en|af|zu|xh)\.ts$/;
 

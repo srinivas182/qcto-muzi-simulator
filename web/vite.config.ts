@@ -10,7 +10,12 @@ export default defineConfig({
   server: {
     port: 5173,
     // Keep the Host header so the API can tell which academy is asking (ubuntu.localhost, admin.localhost).
-    proxy: { '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false } },
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      // Sprint 10: providers' public websites are rendered by the API server.
+      '^/($|\\?|programmes/|apply|sitemap\\.xml|robots\\.txt)': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/storage': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+    },
     allowedHosts: ['.localhost', '.simuwork.test'],
   },
   build: {

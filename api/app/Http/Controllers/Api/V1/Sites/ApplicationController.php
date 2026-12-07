@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Sites;
+
+use App\Audit\AuditLogger;
+use App\Http\Controllers\Controller;
+use App\Models\Application;
+use App\Models\Cohort;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Sites\Applications;
+use App\Tenancy\TenantContext;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/** Sprint 10.3: the provider's applications inbox. */
+final class ApplicationController extends Controller
+{
+    public function __construct(private readonly TenantContext $context, private readonly Applications $applications, private readonly AuditLogger $audit) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $f = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(Application::STATUSES)], 'q' => ['sometimes', 'nullable', 'string', 'max:80'], 'programme' => ['sometimes', 'nullable', 'string', 'max:20']]);
+        $list = $this->applications->list($f);
+        $classes = Cohort::query()->whereNull('archived_at')->with('programme:id,code')->orderByDesc('starts_on')->get(['id', 'name', 'programme_id', 'starts_on'])
+            ->map(fn (Cohort $c) => ['id' => $c->id, 'name' => $c->name, 'programme' => $c->programme->code, 'starts_on' => $c->starts_on->toDateString()])->values();
+
+        return response()->json($list + ['classes' => $classes]);
+    }
+
+    public function update(Request $request, Application $application): JsonResponse
+    {
+        $data = $request->validate(['status' => ['required', 'string'], 'note' => ['sometimes', 'nullable', 'string', 'max:1000']]);
+        $app = $this->applications->move($application, $data['status'], $data['note'] ?? null, $this->actor($request));
+
+        return response()->json(['data' => Applications::present($app->load('programme', 'centre'))]);
+    }
+
+    public function accept(Request $request, Application $application): JsonResponse
+    {
+        $data = $request->validate(['cohort_id' => ['required', 'uuid']]);
+        $cohort = Cohort::query()->findOrFail($data['cohort_id']);
+        $r = $this->applications->accept($this->tenant(), $application, $cohort, $this->actor($request));
+
+        return response()->json(['data' => Applications::present($r['application']->load('programme', 'centre')), 'learner_id' => $r['learner_id'], 'invite_url' => $r['invite_url']]);
+    }
+
+    public function csv(Request $request): StreamedResponse
+    {
+        $rows = $this->applications->list(['status' => $request->query('status') ?: null])['data'];
+        $this->audit->record('applications.exported', null, null, ['count' => count($rows)], $this->actor($request));
+
+        return response()->streamDownload(function () use ($rows): void {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Applied', 'Status', 'First names', 'Surname', 'ID (last 4)', 'Phone', 'Email', 'Programme', 'Centre', 'Start', 'Highest grade', 'Heard from', 'Note']);
+            foreach ($rows as $r) {
+                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'".$v : $v, [
+                    substr($r['created_at'], 0, 10), $r['status'], $r['first_names'], $r['surname'], $r['id_last4'], $r['phone'], $r['email'], $r['programme']['title'],
+                    $r['centre'], $r['start'], $r['highest_grade'], $r['heard_from'], $r['note'],
+                ]));
+            }
+            fclose($out);
+        }, 'applications.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    private function tenant(): Tenant
+    {
+        $tenant = $this->context->tenant();
+        abort_if($tenant === null, 404);
+
+        return $tenant;
+    }
+
+    private function actor(Request $request): User
+    {
+        /** @var User */
+        return $request->user();
+    }
+}
