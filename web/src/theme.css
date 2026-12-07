@@ -84,6 +84,17 @@ body {
 @keyframes sw-fade { from { opacity: 0; } to { opacity: 1; } }
 /* Rewards (Sprint W3.3): a star popping in, and confetti falling once. */
 @keyframes sw-pop { 0% { transform: scale(0.2); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+/* W4: explainer scenes, the narrator, flashcards */
+@keyframes sw-scene-pop { 0% { transform: scale(0.4) rotate(-12deg); opacity: 0; } 60% { transform: scale(1.12) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes sw-caption-in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sw-ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes sw-talk { 0%, 100% { transform: scaleY(0.35); } 30% { transform: scaleY(1); } 60% { transform: scaleY(0.6); } }
+@keyframes sw-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+.sw-scene-pop { display: inline-block; animation: sw-scene-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.sw-caption-in { animation: sw-caption-in 0.4s ease-out 0.15s both; }
+.sw-ring { animation: sw-ring 1.2s ease-out 0.3s both; }
+.sw-talk { animation: sw-talk 0.28s ease-in-out infinite; }
+.sw-blink { animation: sw-blink 4s ease-in-out infinite; }
 @keyframes sw-fall { from { transform: translateY(-20px) rotate(0); opacity: 1; } to { transform: translateY(100vh) rotate(540deg); opacity: 0.9; } }
 
 .sw-skeleton {

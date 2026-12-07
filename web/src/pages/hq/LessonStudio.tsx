@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Image as ImageIcon, Languages, Plus, Save, Sparkles, Trash2, Upload } from 'lucide-react';
-import { localiseBlocks, type ContentAssetItem, type ContentLocale, type LessonBlock, type LessonBlockType, type LessonI18n, type StudioActivityDetail } from '@simuwork/core';
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clapperboard, Image as ImageIcon, Languages, Plus, Save, Sparkles, Trash2, Upload } from 'lucide-react';
+import { EXPLAINER_ICONS, localiseBlocks, type ContentAssetItem, type ContentLocale, type LessonBlock, type LessonBlockType, type LessonI18n, type StudioActivityDetail } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { LessonView } from '../../components/lesson/LessonView';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
@@ -11,7 +11,7 @@ import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 
 const LOCALES: ContentLocale[] = ['en', 'zu', 'xh', 'af'];
-const TYPES: LessonBlockType[] = ['narration', 'text', 'keypoints', 'image', 'check', 'video', 'try'];
+const TYPES: LessonBlockType[] = ['avatar', 'explainer', 'narration', 'text', 'keypoints', 'cards', 'image', 'check', 'video', 'try'];
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 
 function blank(type: LessonBlockType): LessonBlock {
@@ -24,6 +24,9 @@ function blank(type: LessonBlockType): LessonBlock {
     case 'video': return { id, type, asset_id: '', low_asset_id: null, text: '' };
     case 'check': return { id, type, prompt: '', options: ['', ''], answer: 0, explain: '', outcome: null };
     case 'try': return { id, type, activity_code: '' };
+    case 'explainer': return { id, type, icons: ['idea', 'check'], captions: ['', ''], highlights: ['', ''] };
+    case 'avatar': return { id, type, script: '', presenter: 'thandi', video_asset_id: null, low_asset_id: null };
+    case 'cards': return { id, type, fronts: [''], backs: [''] };
   }
 }
 
@@ -61,6 +64,11 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
   const call = useMutation({
     mutationFn: ({ path, body, method = 'POST' }: { path: string; body?: unknown; method?: 'POST' | 'PATCH'; msg?: string }) => api<{ data: StudioActivityDetail }>(`/platform/activities/${a.id}${path}`, { method, body }),
     onSuccess: (r, v) => done(r, v.msg),
+    onError: (e) => toast(errorText(e, t('common.error')), 'error'),
+  });
+  const avatar = useMutation({
+    mutationFn: (blockId: string) => api(`/platform/activities/${a.id}/avatar`, { method: 'POST', body: { block_id: blockId } }),
+    onSuccess: () => toast(t('ls.avatarQueued')),
     onError: (e) => toast(errorText(e, t('common.error')), 'error'),
   });
   const save = () => call.mutate({ path: '', method: 'PATCH', body: { blocks, i18n }, msg: t('ls.saved') });
@@ -130,7 +138,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
                 )}
               </div>
               {locale === 'en'
-                ? <BlockEditor b={b} onChange={(x) => setBlock(i, x)} readOnly={!author} assets={assets} onAsset={(x) => setAssets((all) => ({ ...all, [x.id]: x }))} scenarios={a.scenarios} outcomes={a.outcome_details} />
+                ? <BlockEditor b={b} onChange={(x) => setBlock(i, x)} readOnly={!author} assets={assets} onAsset={(x) => setAssets((all) => ({ ...all, [x.id]: x }))} scenarios={a.scenarios} outcomes={a.outcome_details} onAvatar={(blockId) => guard(() => avatar.mutate(blockId))()} />
                 : <TranslationEditor b={b} tr={i18n[locale as 'zu']?.[b.id] ?? {}} onChange={(f, v) => setTr(b.id, f, v)} readOnly={!author} />}
             </Card>
           ))}
@@ -192,12 +200,50 @@ function Upload_({ kind, label, assetId, assets, onUploaded, readOnly }: { kind:
   );
 }
 
-function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes }: {
+function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, onAvatar }: {
   b: LessonBlock; onChange: (b: LessonBlock) => void; readOnly: boolean; assets: Record<string, ContentAssetItem>; onAsset: (a: ContentAssetItem) => void;
-  scenarios: { code: string; title: string }[]; outcomes: { code: string; statement: string }[];
+  scenarios: { code: string; title: string }[]; outcomes: { code: string; statement: string }[]; onAvatar?: (blockId: string) => void;
 }) {
   const { t } = useI18n();
   switch (b.type) {
+    case 'avatar': return (
+      <div className="space-y-3">
+        <label className="block">
+          <span className="mb-1 block text-[12px] font-semibold text-ink">{t('ls.f.presenter')}</span>
+          <select value={b.presenter} disabled={readOnly} onChange={(e) => onChange({ ...b, presenter: e.target.value as 'thandi' | 'sipho' })} className={inputClass}>
+            <option value="thandi">{t('av.name.thandi')}</option><option value="sipho">{t('av.name.sipho')}</option>
+          </select>
+        </label>
+        <Text label={t('ls.f.presenterSays')} rows={3} value={b.script} readOnly={readOnly} onChange={(script) => onChange({ ...b, script })} />
+        <p className="text-[12px] text-muted">{b.video_asset_id ? t('ls.avatarMade') : t('ls.avatarNarrator')}</p>
+        {!readOnly && onAvatar && <Button size="sm" variant="secondary" icon={<Clapperboard className="size-4" />} onClick={() => onAvatar(b.id)}>{t(b.video_asset_id ? 'ls.avatarRemake' : 'ls.avatarMake')}</Button>}
+      </div>
+    );
+    case 'explainer': return (
+      <div className="space-y-3">
+        {b.captions.map((c, i) => (
+          <div key={i} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[150px_1fr_140px]">
+            <select aria-label={t('ls.f.sceneIcon', { n: i + 1 })} value={b.icons[i] ?? 'idea'} disabled={readOnly} onChange={(e) => onChange({ ...b, icons: b.icons.map((x, j) => (j === i ? e.target.value as typeof x : x)) })} className={inputClass}>
+              {EXPLAINER_ICONS.map((ic) => <option key={ic} value={ic}>{ic}</option>)}
+            </select>
+            <input aria-label={t('ls.f.sceneCaption', { n: i + 1 })} placeholder={t('ls.f.sceneCaption', { n: i + 1 })} value={c} readOnly={readOnly} maxLength={200} onChange={(e) => onChange({ ...b, captions: b.captions.map((x, j) => (j === i ? e.target.value : x)) })} className={inputClass} />
+            <input aria-label={t('ls.f.sceneHighlight', { n: i + 1 })} placeholder={t('ls.f.highlight')} value={b.highlights[i] ?? ''} readOnly={readOnly} maxLength={40} onChange={(e) => onChange({ ...b, highlights: b.captions.map((_, j) => (j === i ? e.target.value : b.highlights[j] ?? '')) })} className={inputClass} />
+          </div>
+        ))}
+        {!readOnly && b.captions.length < 6 && <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => onChange({ ...b, icons: [...b.icons, 'idea'], captions: [...b.captions, ''], highlights: [...b.highlights, ''] })}>{t('ls.addScene')}</Button>}
+      </div>
+    );
+    case 'cards': return (
+      <div className="space-y-2">
+        {b.fronts.map((f, i) => (
+          <div key={i} className="grid gap-2 sm:grid-cols-2">
+            <input aria-label={t('ls.f.cardFront', { n: i + 1 })} placeholder={t('ls.f.cardFront', { n: i + 1 })} value={f} readOnly={readOnly} maxLength={200} onChange={(e) => onChange({ ...b, fronts: b.fronts.map((x, j) => (j === i ? e.target.value : x)) })} className={inputClass} />
+            <input aria-label={t('ls.f.cardBack', { n: i + 1 })} placeholder={t('ls.f.cardBack', { n: i + 1 })} value={b.backs[i] ?? ''} readOnly={readOnly} maxLength={300} onChange={(e) => onChange({ ...b, backs: b.fronts.map((_, j) => (j === i ? e.target.value : b.backs[j] ?? '')) })} className={inputClass} />
+          </div>
+        ))}
+        {!readOnly && b.fronts.length < 12 && <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => onChange({ ...b, fronts: [...b.fronts, ''], backs: [...b.backs, ''] })}>{t('ls.addCard')}</Button>}
+      </div>
+    );
     case 'text': return <Text label={t('ls.f.body')} rows={5} value={b.body} readOnly={readOnly} onChange={(body) => onChange({ ...b, body })} />;
     case 'narration': return (
       <div className="space-y-3">
@@ -260,7 +306,10 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
   }
 }
 
-const FIELDS: Record<LessonBlockType, string[]> = { text: ['body'], keypoints: ['items'], image: ['alt'], narration: ['script'], video: ['text'], check: ['prompt', 'options', 'hint', 'explain'], try: [] };
+const FIELDS: Record<LessonBlockType, string[]> = {
+  text: ['body'], keypoints: ['items'], image: ['alt'], narration: ['script'], video: ['text'], check: ['prompt', 'options', 'hint', 'explain'], try: [],
+  explainer: ['captions', 'highlights'], avatar: ['script'], cards: ['fronts', 'backs'],
+};
 
 function TranslationEditor({ b, tr, onChange, readOnly }: { b: LessonBlock; tr: Record<string, string | string[]>; onChange: (field: string, v: string | string[]) => void; readOnly: boolean }) {
   const { t } = useI18n();

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, CheckCircle2, Headphones, Lightbulb, Square, Volume2, XCircle } from 'lucide-react';
+import { Box, CheckCircle2, Headphones, Layers, Lightbulb, Sparkles, Square, Volume2, XCircle } from 'lucide-react';
+import { Explainer } from '../course/Explainer';
+import { AvatarIntro } from '../course/Narrator';
+import { FlipCard } from '../course/FlipCard';
 import { lessonReading, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
 import { hasDeviceVoice, readParts } from '../../sim/audio';
 import { prefersReducedMotion } from '../../sim/motion';
@@ -45,6 +48,8 @@ export function LessonView({ blocks, assets, scenarios, dataSaver = false, onAns
     });
   };
   const readable = new Set(parts.map((p) => p.blockId));
+  // "You learned" (W4): the lesson's key points again at the end, so something stays behind.
+  const learned = readAloud ? blocks.flatMap((b) => (b.type === 'keypoints' ? b.items : [])).slice(0, 6) : [];
 
   return (
     <div className="space-y-4">
@@ -66,16 +71,22 @@ export function LessonView({ blocks, assets, scenarios, dataSaver = false, onAns
               <Volume2 className="size-4" />
             </button>
           )}
-          <Block b={b} assets={assets} scenarios={scenarios ?? {}} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} />
+          <Block b={b} assets={assets} scenarios={scenarios ?? {}} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} clips={dataSaver && hasDeviceVoice(lang) ? [] : audio?.[b.id] ?? []} lang={lang} silent={!readAloud} />
         </div>
       ))}
+      {learned.length > 0 && (
+        <section aria-labelledby="you-learned" className="rounded-2xl bg-nav p-5 text-white">
+          <h2 id="you-learned" className="flex items-center gap-2 text-[16px] font-bold"><Sparkles className="size-5 text-[#FFD45C]" />{t('lv.youLearned')}</h2>
+          <ul className="mt-3 space-y-2">{learned.map((x, k) => <li key={k} className="flex gap-2 text-[15px] text-white/90"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#6FD49A]" />{x}</li>)}</ul>
+        </section>
+      )}
     </div>
   );
 }
 
-function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry }: {
+function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips = [], lang = 'en', silent = false }: {
   b: LessonBlock; assets: Record<string, ContentAssetItem>; scenarios: Record<string, string>; dataSaver: boolean;
-  onAnswer?: (blockId: string, correct: boolean) => void; onTry?: (code: string) => void;
+  onAnswer?: (blockId: string, correct: boolean) => void; onTry?: (code: string) => void; clips?: string[]; lang?: string; silent?: boolean;
 }) {
   const { t } = useI18n();
   switch (b.type) {
@@ -115,6 +126,12 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry }: {
     }
     case 'check':
       return <Check b={b} onAnswer={onAnswer} />;
+    case 'explainer':
+      return <Explainer b={b} clips={clips} lang={lang} silent={silent} />;
+    case 'avatar':
+      return <AvatarIntro b={b} assets={assets} clips={clips} lang={lang} dataSaver={dataSaver} />;
+    case 'cards':
+      return <CardsBlock b={b} />;
     case 'try':
       return (
         <button type="button" onClick={() => onTry?.(b.activity_code)} className="flex w-full items-center gap-4 rounded-2xl bg-nav p-4 text-left text-white transition hover:brightness-110">
@@ -123,6 +140,26 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry }: {
         </button>
       );
   }
+}
+
+/** Flashcards inside a lesson (W4): flip through them now; they also come back in the Daily review. */
+function CardsBlock({ b }: { b: Extract<LessonBlock, { type: 'cards' }> }) {
+  const { t } = useI18n();
+  const [i, setI] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const n = b.fronts.length;
+  if (n === 0) return null;
+  return (
+    <div className="space-y-3">
+      <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-muted"><Layers className="size-4 text-brand" />{t('fc.inLesson', { n: i + 1, of: n })}</p>
+      <FlipCard front={b.fronts[i]!} back={b.backs[i] ?? ''} flipped={flipped} onFlip={() => setFlipped(!flipped)} />
+      <div className="flex items-center justify-between">
+        <button type="button" disabled={i === 0} onClick={() => { setI(i - 1); setFlipped(false); }} className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-muted hover:bg-surface-2 disabled:opacity-40">{t('fc.prev')}</button>
+        <span className="text-[12px] text-muted">{t('fc.comesBack')}</span>
+        <button type="button" disabled={i === n - 1} onClick={() => { setI(i + 1); setFlipped(false); }} className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-brand hover:bg-surface-2 disabled:opacity-40">{t('fc.next')}</button>
+      </div>
+    </div>
+  );
 }
 
 function Check({ b, onAnswer }: { b: Extract<LessonBlock, { type: 'check' }>; onAnswer?: (blockId: string, correct: boolean) => void }) {

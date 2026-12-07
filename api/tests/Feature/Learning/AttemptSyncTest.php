@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Learning;
 
+use App\Jobs\MakeAvatarVideo;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
 use App\Learning\LearnerNudges;
+use App\Learning\LessonContent;
+use App\Learning\LessonStudio;
 use App\Learning\Rewards;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
@@ -14,6 +17,7 @@ use App\Models\Attempt;
 use App\Models\Centre;
 use App\Models\Cohort;
 use App\Models\Enrolment;
+use App\Models\FlashcardState;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
@@ -21,12 +25,15 @@ use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
 use App\Notifications\WeeklyDigest;
 use App\Programmes\GuideImporter;
+use App\Speech\SpeechTexts;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
@@ -741,5 +748,96 @@ final class AttemptSyncTest extends AccessTestCase
         Notification::fake();
         $this->artisan('reports:digest')->assertSuccessful();
         Notification::assertNothingSent();
+    }
+
+    public function test_flashcards_come_from_checks_and_cards_blocks_and_come_back_spaced(): void
+    {
+        [$blocks] = LessonContent::clean([
+            ['id' => 'keyptsaa', 'type' => 'keypoints', 'items' => ['Unplug before you open a PC', 'Ground yourself']],
+            ['id' => 'checkaaa', 'type' => 'check', 'prompt' => 'What do you do first?', 'options' => ['Open it', 'Unplug it'], 'answer' => 1, 'explain' => 'Power kills.', 'outcome' => null],
+            ['id' => 'cardsaaa', 'type' => 'cards', 'fronts' => ['ESD', 'PSU'], 'backs' => ['Electrostatic discharge', 'Power supply unit']],
+            ['id' => 'explaina', 'type' => 'explainer', 'icons' => ['plug', 'nope'], 'captions' => ['Unplug the PC.', 'Wait ten seconds.'], 'highlights' => ['Unplug']],
+            ['id' => 'avataraa', 'type' => 'avatar', 'script' => 'Hi, I am Thandi.', 'presenter' => 'zola'],
+        ]);
+        $this->assertSame(['plug', 'idea'], $blocks[3]['icons']); // unknown icons fall back
+        $this->assertSame(['Unplug', ''], $blocks[3]['highlights']);
+        $this->assertSame('thandi', $blocks[4]['presenter']);
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L1']->update(['content' => ['blocks' => $blocks, 'review' => ['en' => ['by' => 'HQ']]]]), platform: true);
+        $u = fn () => $this->url("/learn/enrolments/{$this->enrolment->id}/cards", 'ubuntu.simuwork.test');
+
+        // Nothing new until the lesson is finished.
+        $this->fresh()->getJson($u(), $this->bearer($this->token))->assertOk()->assertJsonCount(0, 'data.new')->assertJsonPath('data.stats.total', 3);
+        $this->sync([$this->item('L1')])->assertOk();
+        $s = $this->fresh()->getJson($u(), $this->bearer($this->token))->assertOk()->assertJsonCount(3, 'data.new');
+        $check = collect($s->json('data.new'))->firstWhere('from', 'check');
+        $this->assertSame(['front' => 'What do you do first?', 'back' => 'Unplug it — Power kills.'], array_intersect_key($check, array_flip(['front', 'back'])));
+        $card = $check['card'];
+
+        // "Got it" twice: due in 1 day, then 3 days. Sending a review twice changes nothing.
+        $client = (string) Str::uuid();
+        $post = fn (array $r) => $this->fresh()->postJson($this->url("/learn/enrolments/{$this->enrolment->id}/cards/reviews", 'ubuntu.simuwork.test'), ['reviews' => $r], $this->bearer($this->token));
+        $post([['client_id' => $client, 'card' => $card, 'grade' => 'good', 'at' => '2027-02-10T08:00:00Z']])->assertOk()->assertJsonPath('data.recorded', 1);
+        $post([['client_id' => $client, 'card' => $card, 'grade' => 'good', 'at' => '2027-02-10T08:00:00Z']])->assertOk()->assertJsonPath('data.recorded', 0);
+        $state = fn () => app(TenantContext::class)->runAs($this->ubuntu, fn () => FlashcardState::query()->where('card', $card)->firstOrFail());
+        $this->assertSame([1, '2027-02-11'], [$state()->box, $state()->due_on->toDateString()]);
+        Carbon::setTestNow('2027-02-11 07:00:00');
+        $this->assertSame($card, $this->fresh()->getJson($u(), $this->bearer($this->token))->json('data.due.0.card'));
+        $post([['client_id' => (string) Str::uuid(), 'card' => $card, 'grade' => 'good']])->assertOk();
+        $this->assertSame([2, '2027-02-14'], [$state()->box, $state()->due_on->toDateString()]);
+        // "Again" sends it back to box 0, due today.
+        $post([['client_id' => (string) Str::uuid(), 'card' => $card, 'grade' => 'again']])->assertOk()->assertJsonPath('data.stats.due_today', 1);
+        $this->assertSame([0, 1], [$state()->box, $state()->lapses]);
+
+        // Reviewing counts for the streak and earns XP.
+        $r = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/rewards", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk();
+        $this->assertTrue($r->json('data.streak.today'));
+        $post([['client_id' => (string) Str::uuid(), 'card' => 'bad', 'grade' => 'good']])->assertUnprocessable();
+        [$other] = $this->enrolled($this->ubuntu, Package::query()->firstOrFail());
+        $this->fresh()->getJson($u(), $this->bearer($other))->assertNotFound();
+
+        // The recap: cards due, what I learned this week, and what to practise next (an outcome the simulator trains).
+        app(TenantContext::class)->runAs(null, function (): void {
+            $content = $this->a['S1']->content;
+            $content['steps'][0]['outcome'] = DB::table('outcomes')->where('programme_version_id', $this->version->id)->orderBy('position')->value('code');
+            $this->a['S1']->update(['content' => $content]);
+        }, platform: true);
+        $recap = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/recap", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk();
+        $recap->assertJsonPath('data.cards.due', 1)->assertJsonPath('data.learned.0.points.0', 'Unplug before you open a PC');
+        $this->assertSame($this->a['S1']->id, $recap->json('data.next.simulator.id'));
+
+        // The lesson serves the new blocks; the explainer is read scene by scene.
+        $lesson = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/lessons/{$this->a['L1']->id}", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk();
+        $this->assertSame(['keypoints', 'check', 'cards', 'explainer', 'avatar'], array_column($lesson->json('data.blocks'), 'type'));
+        $this->assertSame(['Unplug the PC.', 'Wait ten seconds.'], SpeechTexts::blockPieces($blocks[3]));
+    }
+
+    public function test_hq_makes_a_presenter_video_with_heygen_and_it_lands_in_the_lesson_draft(): void
+    {
+        Storage::fake((string) config('content.disk'));
+        [$hqUser, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
+        [$blocks] = LessonContent::clean([['id' => 'avataraa', 'type' => 'avatar', 'script' => 'Welcome to fault finding.', 'presenter' => 'sipho']]);
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L2']->update(['draft' => ['blocks' => $blocks, 'i18n' => [], 'review' => []]]), platform: true);
+        $make = fn () => $this->fresh()->postJson($this->url("/platform/activities/{$this->a['L2']->id}/avatar", self::HQ), ['block_id' => 'avataraa'], $this->bearer($hq));
+        $make()->assertUnprocessable(); // no key yet: learners keep the animated narrator
+
+        $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['key' => 'hg_test_key_1234567890', 'sipho' => 'av_sipho|voice_zu'], $this->bearer($hq))
+            ->assertOk()->assertJsonPath('data.configured', true)->assertJsonPath('data.last4', '7890')->assertJsonPath('data.presenters.sipho', true)->assertJsonMissingPath('data.key');
+        Http::fake([
+            'api.heygen.com/v2/video/generate' => Http::response(['data' => ['video_id' => 'vid123']]),
+            'api.heygen.com/v1/video_status.get*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/v.mp4']]),
+            'files.heygen.test/*' => Http::response(file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
+        ]);
+        Queue::fake();
+        $make()->assertStatus(202);
+        Queue::assertPushed(MakeAvatarVideo::class);
+        // Run it: start, then (a minute later) fetch the finished video.
+        $job = new MakeAvatarVideo($this->a['L2']->id, 'avataraa', $hqUser->id);
+        app()->call([$job, 'handle']);
+        $this->assertSame('vid123', $job->videoId);
+        app()->call([$job, 'handle']);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'video/generate') && $r['video_inputs'][0]['voice']['input_text'] === 'Welcome to fault finding.' && $r['video_inputs'][0]['character']['avatar_id'] === 'av_sipho');
+        $draft = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf($this->a['L2']->refresh()), platform: true);
+        $this->assertNotNull($draft['blocks'][0]['video_asset_id']);
+        $this->assertAudited('activities.avatar_made');
     }
 }

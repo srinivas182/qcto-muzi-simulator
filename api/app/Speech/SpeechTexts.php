@@ -76,11 +76,16 @@ final class SpeechTexts
      */
     public static function blockPieces(array $b): array
     {
+        // An explainer is read scene by scene: one clip per caption, so the picture changes with the voice.
+        if (($b['type'] ?? null) === 'explainer') {
+            return array_values(array_map(fn ($c) => mb_substr(self::sentence(self::plain((string) $c)), 0, self::PIECE), (array) ($b['captions'] ?? [])));
+        }
         $text = match ($b['type'] ?? null) {
             'text' => self::plain((string) ($b['body'] ?? '')),
             'keypoints' => implode(' ', array_map(fn ($i) => self::sentence(self::plain((string) $i)), (array) ($b['items'] ?? []))),
             'narration' => isset($b['audio_asset_id']) && $b['audio_asset_id'] ? '' : self::plain((string) ($b['script'] ?? '')),
             'video' => self::plain((string) ($b['text'] ?? '')),
+            'avatar' => isset($b['video_asset_id']) && $b['video_asset_id'] ? '' : self::plain((string) ($b['script'] ?? '')),
             'check' => implode(' ', [self::sentence(self::plain((string) ($b['prompt'] ?? ''))), ...array_map(fn ($o) => self::sentence(self::plain((string) $o)), (array) ($b['options'] ?? []))]),
             default => '',
         };
