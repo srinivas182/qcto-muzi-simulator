@@ -274,6 +274,41 @@ describe('offline packs', () => {
   });
 });
 
+describe('courses (W4)', () => {
+  it('shows the narrator, the explainer, cards and "You learned" in a lesson', async () => {
+    await seed({ signedIn: true });
+    const blocks = [
+      { id: 'avataraa', type: 'avatar', script: 'Hi, I am Sipho.', presenter: 'sipho', video_asset_id: null, low_asset_id: null },
+      { id: 'explaina', type: 'explainer', icons: ['plug', 'clock'], captions: ['Unplug the PC first.', 'Wait ten seconds.'], highlights: ['Unplug', ''] },
+      { id: 'keyptsaa', type: 'keypoints', items: ['Unplug before you open a PC'] },
+      { id: 'cardsaaa', type: 'cards', fronts: ['ESD'], backs: ['Electrostatic discharge'] },
+    ];
+    mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/lessons/l1?locale=en': { data: { id: 'l1', code: 'L1', title: 'Safety', minutes: 5, content_version: 1, locale: 'en', blocks, assets: {}, scenarios: {}, audio: {} } } });
+    await renderRouter('./app', { initialUrl: '/learn/e1/lesson/l1' });
+    expect(await screen.findByText('Sipho says')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Scene 1 of 2')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByLabelText('Next scene')));
+    expect(screen.getByLabelText('Scene 2 of 2')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByLabelText('Question: ESD. Tap to flip')));
+    expect(screen.getByLabelText('Answer: Electrostatic discharge')).toBeOnTheScreen();
+    expect(screen.getByText('You learned')).toBeOnTheScreen();
+  });
+
+  it('runs the Daily review and keeps reviews on the phone without a signal', async () => {
+    await seed({ signedIn: true });
+    await AsyncStorage.removeItem('sw.cards');
+    const card = { card: 'a1:checkaaa:0', front: 'What do you do first?', back: 'Unplug it', lesson: 'Safety', lesson_id: 'a1', outcome: null, from: 'check', box: 1 };
+    mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/cards?locale=en': { data: { due: [card], new: [], stats: { total: 3, learned: 0, due_today: 1, reviewed_today: 0, xp_today: 0 } } },
+      '/learn/enrolments/e1/cards/reviews': (() => [0, null]) as never });
+    await renderRouter('./app', { initialUrl: '/learn/e1/cards' });
+    await act(async () => fireEvent.press(await screen.findByLabelText('Question: What do you do first?. Tap to flip')));
+    await act(async () => fireEvent.press(screen.getByText('Got it')));
+    expect(await screen.findByText('Review done!')).toBeOnTheScreen();
+    const saved = JSON.parse((await AsyncStorage.getItem('sw.cards'))!) as { grade: string; card: string }[];
+    expect(saved[0]).toMatchObject({ grade: 'good', card: 'a1:checkaaa:0' });
+  });
+});
+
 describe('class mode', () => {
   it('the learner joins the class from home and moves are sent live, tagged with the class', async () => {
     await seed({ signedIn: true });

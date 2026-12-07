@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { lessonReading, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
 import { clipsFor, phoneLanguages, readParts } from '../lib/reader';
+import { AvatarIntro, CardsBlock, Explainer } from '../course/Course';
 import { useI18n } from '../lib/i18n';
 import { Box, Check, Headphones, PlayCircle, Sparkles, Square, Volume2, X } from '../ui/icons';
 import { haptics, radius, space, T, useTheme } from '../ui';
@@ -26,6 +27,8 @@ export function LessonView({ blocks, assets, scenarios, dataSaver, onAnswer, onT
   useEffect(() => () => stop.current?.(), []);
   const parts = useMemo(() => lessonReading(blocks, audio).map((p) => ({ ...p, clips: clipsFor(p.clips, dataSaver, phoneVoice) })), [blocks, audio, dataSaver, phoneVoice]);
   const readable = new Set(parts.map((p) => p.blockId));
+  // "You learned" (W4): the key points again at the end.
+  const learned = blocks.flatMap((b) => (b.type === 'keypoints' ? b.items : [])).slice(0, 6);
   const readFrom = (blockId: string) => {
     stop.current?.();
     const list = parts.slice(Math.max(0, parts.findIndex((p) => p.blockId === blockId)));
@@ -49,9 +52,15 @@ export function LessonView({ blocks, assets, scenarios, dataSaver, onAnswer, onT
           {readable.has(b.id) && current !== b.id
             ? <Pressable accessibilityRole="button" accessibilityLabel={t('lv.readFromHere')} hitSlop={10} onPress={() => readFrom(b.id)} style={[styles.readHere, { backgroundColor: c.surface, borderColor: c.line }]}><Volume2 size={15} color={c.muted} /></Pressable>
             : null}
-          <Block b={b} assets={assets} scenarios={scenarios} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} />
+          <Block b={b} assets={assets} scenarios={scenarios} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} clips={clipsFor(audio?.[b.id] ?? [], dataSaver, phoneVoice)} locale={locale} />
         </View>
       ))}
+      {learned.length > 0 ? (
+        <View style={[styles.learned, { backgroundColor: c.nav }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Sparkles size={18} color="#FFD45C" /><T tone="inverse" style={{ fontWeight: '800', fontSize: 16 }}>{t('lv.youLearned')}</T></View>
+          {learned.map((x, k) => <View key={k} style={{ flexDirection: 'row', gap: space.sm }}><Check size={16} color="#6FD49A" /><T tone="inverse" style={{ flex: 1, opacity: 0.9 }}>{x}</T></View>)}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -61,9 +70,9 @@ function Rich({ text }: { text: string }) {
   return <T style={{ lineHeight: 24 }}>{text.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (part.startsWith('**') ? <T key={i} style={{ fontWeight: '700' }}>{part.slice(2, -2)}</T> : part))}</T>;
 }
 
-function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry }: {
+function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips, locale }: {
   b: LessonBlock; assets: Record<string, ContentAssetItem>; scenarios: Record<string, string>; dataSaver: boolean;
-  onAnswer: (blockId: string, correct: boolean) => void; onTry: (code: string) => void;
+  onAnswer: (blockId: string, correct: boolean) => void; onTry: (code: string) => void; clips: string[]; locale: string;
 }) {
   const { t } = useI18n();
   const { c } = useTheme();
@@ -97,6 +106,12 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry }: {
       return <View style={[styles.point, { backgroundColor: c.surface, borderColor: c.line }]}><Rich text={b.text} /></View>;
     case 'check':
       return <CheckBlock b={b} onAnswer={onAnswer} />;
+    case 'explainer':
+      return <Explainer b={b} clips={clips} locale={locale} />;
+    case 'avatar':
+      return <AvatarIntro b={b} assets={assets} clips={clips} locale={locale} dataSaver={dataSaver} />;
+    case 'cards':
+      return <CardsBlock b={b} />;
     case 'try':
       return (
         <Pressable accessibilityRole="button" onPress={() => onTry(b.activity_code)} style={[styles.try, { backgroundColor: c.nav }]}>
@@ -152,6 +167,7 @@ function CheckBlock({ b, onAnswer }: { b: Extract<LessonBlock, { type: 'check' }
 }
 
 const styles = StyleSheet.create({
+  learned: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   readBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, borderWidth: 1 },
   readBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
   readHere: { position: 'absolute', right: -4, top: -4, zIndex: 2, width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

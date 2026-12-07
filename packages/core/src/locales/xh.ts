@@ -2155,6 +2155,7 @@ const xh: Messages = {
   'av.name.thandi': "Thandi",
   'av.name.sipho': "Sipho",
   'av.says': "U-{name} uthi",
+  'av.watch': "Bukela ividiyo ka-{name}",
   'av.listen': "Mamela u-{name}",
   'fc.title': "Uphononongo lwemihla ngemihla",
   'fc.question': "Umbuzo",

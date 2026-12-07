@@ -2155,6 +2155,7 @@ const zu: Messages = {
   'av.name.thandi': "Thandi",
   'av.name.sipho': "Sipho",
   'av.says': "U-{name} uthi",
+  'av.watch': "Buka ividiyo ka-{name}",
   'av.listen': "Lalela u-{name}",
   'fc.title': "Ukubuyekeza kwansuku zonke",
   'fc.question': "Umbuzo",

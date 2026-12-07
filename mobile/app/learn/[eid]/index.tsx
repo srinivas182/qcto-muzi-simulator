@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Recap } from '../../../src/course/Recap';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { LearnActivity } from '@simuwork/core';
@@ -27,6 +28,7 @@ export default function ProgrammeScreen() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontWeight: '700' }}>{t('lh.progress')}</T><T tone="muted">{`${d.progress}%`}</T></View>
           <View style={[styles.bar, { backgroundColor: c.line }]}><View style={{ width: `${d.progress}%`, height: '100%', backgroundColor: c.brand }} /></View>
           <OfflineCard eid={eid} />
+          <Recap eid={eid} />
           <Pressable accessibilityRole="link" onPress={() => router.push(`/learn/${eid}/attendance`)} style={[styles.row, { marginTop: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }]}>
             <CalendarCheck size={22} color={c.brand} />
             <View style={{ flex: 1 }}><T style={{ fontWeight: '700' }}>{t('ck.title')}</T><T variant="caption" tone="muted">{t('ck.cardLead')}</T></View>

@@ -2153,6 +2153,7 @@ const en = {
   'av.name.thandi': "Thandi",
   'av.name.sipho': "Sipho",
   'av.says': "{name} says",
+  'av.watch': "Watch {name}'s video",
   'av.listen': "Listen to {name}",
   'fc.title': "Daily review",
   'fc.question': "Question",

@@ -2155,6 +2155,7 @@ const af: Messages = {
   'av.name.thandi': "Thandi",
   'av.name.sipho': "Sipho",
   'av.says': "{name} sê",
+  'av.watch': "Kyk na {name} se video",
   'av.listen': "Luister na {name}",
   'fc.title': "Daaglikse hersiening",
   'fc.question': "Vraag",
