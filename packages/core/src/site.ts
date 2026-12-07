@@ -1,0 +1,62 @@
+/** Sprint 10: a provider's public website (the builder's draft) and the applications it collects. */
+export type SiteLayout = 'bold' | 'clean' | 'warm';
+
+export interface SiteProgramme { code: string; pitch: string; cost: string; intake: string; requirements: string }
+
+export interface SiteDraft {
+  enabled: boolean;
+  layout: SiteLayout;
+  hero: { headline: string; subline: string; image_url: string | null };
+  why: { title: string; text: string }[];
+  programmes: SiteProgramme[];
+  faqs: { q: string; a: string }[];
+  contact: { phone: string; email: string; whatsapp: string; address: string; hours: string };
+  show_stats: boolean;
+  show_simulators: boolean;
+}
+
+export interface SiteEditor {
+  draft: SiteDraft;
+  published: boolean;
+  published_at: string | null;
+  changed: boolean;
+  offered: { code: string; title: string }[];
+  centres: { id: string; name: string }[];
+}
+
+export type ApplicationStatus = 'new' | 'contacted' | 'accepted' | 'waitlist' | 'declined';
+
+export const APPLICATION_STATUSES: ApplicationStatus[] = ['new', 'contacted', 'accepted', 'waitlist', 'declined'];
+
+export interface SiteApplication {
+  id: string;
+  status: ApplicationStatus;
+  first_names: string;
+  surname: string;
+  id_type: 'sa_id' | 'passport';
+  id_last4: string;
+  phone: string;
+  email: string | null;
+  programme: { code: string; title: string };
+  centre: string | null;
+  start: string | null;
+  highest_grade: string | null;
+  heard_from: string | null;
+  locale: string;
+  note: string | null;
+  learner_id: string | null;
+  created_at: string;
+}
+
+export interface ApplicationsPage {
+  data: SiteApplication[];
+  counts: Record<ApplicationStatus, number>;
+  classes: { id: string; name: string; programme: string; starts_on: string }[];
+}
+
+/** wa.me wants the number in international form without "+" or spaces. */
+export const whatsappLink = (phone: string, text = ''): string => {
+  let d = phone.replace(/\D/g, '');
+  if (d.startsWith('0')) d = '27' + d.slice(1);
+  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+};

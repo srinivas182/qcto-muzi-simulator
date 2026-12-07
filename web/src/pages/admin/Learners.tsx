@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
 import { CheckCircle2, Copy, Eye, FileUp, MessageCircle, Plus, Search, Send, UserMinus, UserPlus, Users } from 'lucide-react';
 import { checkSaId, HOME_LANGUAGES, type ImportReport, type LearnerItem, type LearnerStatus, type QctoDetails } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
@@ -28,7 +29,8 @@ export default function Learners() {
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(params.get('open')); // e.g. from an accepted application
   const list = useQuery({ queryKey: ['learners'], queryFn: () => api<List>('/learners') });
 
   const shown = useMemo(() => {

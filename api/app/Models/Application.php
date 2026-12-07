@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Tenancy\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * An application made on a provider's public website (Sprint 10.1).
+ *
+ * @property string $id
+ * @property string $tenant_id
+ * @property string $programme_id
+ * @property string|null $centre_id
+ * @property string $first_names
+ * @property string $surname
+ * @property string $id_type
+ * @property string $id_number_encrypted
+ * @property string $id_number_hash
+ * @property string $id_last4
+ * @property string $phone
+ * @property string|null $email
+ * @property string|null $start
+ * @property string|null $highest_grade
+ * @property string|null $heard_from
+ * @property string $locale
+ * @property string $consent_version
+ * @property string $status new · contacted · accepted · waitlist · declined
+ * @property string|null $note
+ * @property string|null $learner_id
+ * @property string|null $enrolment_id
+ * @property string|null $decided_by
+ * @property Carbon|null $decided_at
+ * @property Carbon $created_at
+ * @property-read Programme $programme
+ * @property-read Centre|null $centre
+ */
+class Application extends Model
+{
+    use BelongsToTenant, HasUuids;
+
+    public const STATUSES = ['new', 'contacted', 'accepted', 'waitlist', 'declined'];
+
+    protected $fillable = ['programme_id', 'centre_id', 'first_names', 'surname', 'id_type', 'id_number_encrypted', 'id_number_hash', 'id_last4', 'phone', 'email', 'start',
+        'highest_grade', 'heard_from', 'locale', 'consent_version', 'status', 'note', 'learner_id', 'enrolment_id', 'decided_by', 'decided_at'];
+
+    protected $hidden = ['id_number_encrypted', 'id_number_hash'];
+
+    protected function casts(): array
+    {
+        return ['decided_at' => 'datetime'];
+    }
+
+    /** @return BelongsTo<Programme, $this> */
+    public function programme(): BelongsTo
+    {
+        return $this->belongsTo(Programme::class);
+    }
+
+    /** @return BelongsTo<Centre, $this> */
+    public function centre(): BelongsTo
+    {
+        return $this->belongsTo(Centre::class);
+    }
+}

@@ -12,10 +12,11 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'jo
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr'] as const;
 
 /**
- * Quality assurance (Sprint 5.4): the assessor workspace, workplace placements, moderation and results. Loaded
- * with the staff part (both are for provider staff); kept apart so neither file grows past its 15 KB budget.
+ * Quality assurance (Sprint 5.4): the assessor workspace, workplace placements, moderation and results; and the
+ * website builder and applications inbox (Sprint 10). Loaded with the staff part (both are for provider staff);
+ * kept apart so neither file grows past its 15 KB budget.
  */
-export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr'] as const;
+export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl'] as const;
 
 export type LocalePart = 'learner' | 'staff' | 'qa' | 'hq';
 

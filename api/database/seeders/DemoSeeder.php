@@ -9,12 +9,14 @@ use App\Billing\Payments;
 use App\Cohorts\Cohorts;
 use App\Cohorts\Enrolments;
 use App\Identity\ConsentService;
+use App\Identity\PhoneNumber;
 use App\Learners\IdNumbers;
 use App\Learners\LearnerDirectory;
 use App\Learning\ActivityCatalogue;
 use App\Learning\LessonContent;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
+use App\Models\Application;
 use App\Models\AssessmentTask;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
@@ -32,6 +34,8 @@ use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Programmes\GuideImporter;
+use App\Sites\Applications;
+use App\Sites\ProviderSite;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Demo\Simulators;
@@ -111,6 +115,7 @@ final class DemoSeeder extends Seeder
         $this->demoLearners($context);
         $this->demoCohort($context);
         $this->demoAttendance($context);
+        $this->demoWebsite($context);
 
         $this->command?->info(config('app.demo_password') === self::PUBLIC_PASSWORD
             ? 'Demo ready. Password for every account: '.self::PUBLIC_PASSWORD
@@ -423,6 +428,57 @@ final class DemoSeeder extends Seeder
      * Sprint 8: Lerato facilitates both classes, the Durban campus has its location, and the Technical Support class
      * has two weeks of registers (one learner below 80%), so attendance, streaks and the at-risk flag show at once.
      */
+    /** Sprint 10: Ubuntu's published website and three applications waiting in the inbox. */
+    private function demoWebsite(TenantContext $context): void
+    {
+        $tenant = Tenant::query()->where('slug', 'ubuntu')->firstOrFail();
+        $context->runAs($tenant, function () use ($tenant): void {
+            if ($tenant->site !== null) {
+                return;
+            }
+            $sites = app(ProviderSite::class);
+            $site = $sites->defaults($tenant);
+            $site['hero'] = ['headline' => 'Become job-ready in IT, on real-work simulators', 'subline' => 'Ubuntu Skills Academy, Durban and Pietermaritzburg: QCTO occupational programmes with 3D practice on your phone.', 'image_url' => null];
+            foreach ($site['programmes'] as &$p) {
+                $p['cost'] = 'Funded places available';
+                $p['intake'] = 'March 2027';
+                $p['requirements'] = 'Grade 12 (matric) with English';
+            }
+            unset($p);
+            $site['faqs'][] = ['q' => 'How long is the programme?', 'a' => 'About 12 months: classes, simulator practice and workplace days with a mentor.'];
+            $site['contact'] = ['phone' => '031 555 0100', 'email' => 'apply@ubuntuskills.co.za', 'whatsapp' => '082 555 0100', 'address' => '12 Anton Lembede Street, Durban', 'hours' => 'Mon to Fri, 08:00 to 16:30'];
+            $tenant->forceFill(['site' => $site, 'site_published_at' => now()])->save();
+            $ts = Programme::query()->where('code', 'technical-support')->value('id');
+            if ($ts === null) {
+                return;
+            }
+            $people = [
+                ['Thando', 'Mokoena', '0821234567', 'new', 'whatsapp', 1],
+                ['Ayanda', 'Zulu', '0739876543', 'new', 'social', 3],
+                ['Pieter', 'van Wyk', '0845551234', 'contacted', 'friend', 5],
+            ];
+            foreach ($people as $i => [$first, $last, $phone, $status, $heard, $days]) {
+                $id = '9'.(5 + $i).'0101'.'5'.str_pad((string) (100 + $i), 3, '0', STR_PAD_LEFT).'08';
+                $id = substr($id, 0, 12).self::luhnDigit(substr($id, 0, 12));
+                $app = Application::query()->create(['programme_id' => $ts, 'first_names' => $first, 'surname' => $last, 'id_type' => 'sa_id', 'phone' => (string) PhoneNumber::normalise($phone),
+                    'highest_grade' => 'grade_12', 'heard_from' => $heard, 'locale' => 'en', 'consent_version' => Applications::CONSENT_VERSION, 'status' => $status,
+                    'start' => 'March 2027'] + IdNumbers::protect('sa_id', $id));
+                $app->forceFill(['created_at' => now()->subDays($days), 'updated_at' => now()->subDays($days)])->save();
+            }
+        });
+    }
+
+    private static function luhnDigit(string $twelve): string
+    {
+        $sum = 0;
+        foreach (str_split(strrev($twelve)) as $i => $d) {
+            $n = (int) $d * ($i % 2 === 0 ? 2 : 1);
+            $sum += $n > 9 ? $n - 9 : $n;
+        }
+
+        return (string) ((10 - $sum % 10) % 10);
+    }
+
     private function demoAttendance(TenantContext $context): void
     {
         $tenant = Tenant::query()->where('slug', 'ubuntu')->firstOrFail();

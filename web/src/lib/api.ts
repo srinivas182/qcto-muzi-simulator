@@ -81,3 +81,13 @@ export async function downloadFile(path: string, filename: string): Promise<void
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** A page the API renders as HTML (e.g. the website builder's preview), fetched with the signed-in cookie. */
+export async function apiText(path: string, signal?: AbortSignal): Promise<string> {
+  const headers: Record<string, string> = { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest', 'X-Client': 'web' };
+  const devTenant = import.meta.env.VITE_DEV_TENANT as string | undefined;
+  if (devTenant) headers['X-Tenant'] = devTenant;
+  const res = await fetch(API_BASE + path, { headers, credentials: 'same-origin', signal });
+  if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status})`);
+  return res.text();
+}
