@@ -166,6 +166,29 @@ final class DeskScenarios
                         'wrong' => [['on' => '*', 'effect' => 'none', 'message' => 'Share the logs so the help is quick.']]],
                 ]],
         ],
+        [
+            'code' => 'SD-S04', 'title' => 'Write the VAT calculator, test-first', 'minutes' => 10, 'weight' => 2, 'outcomes' => ['SD-1.2', 'SD-2.1', 'SD-2.2', 'SD-3.1', 'SD-7.1', 'SD-4.1'],
+            'summary' => 'Read the story, run the tests to see what fails, write real JavaScript until every test passes (including hidden edge cases), and open a pull request.',
+            'content' => ['scene' => 'code-desk', 'pass_mark' => 70, 'variants' => [],
+                'job' => ['minutes' => 10, 'customer' => 'The shop’s tills must show prices with VAT. The story TILL-41 is assigned to you.'],
+                'steps' => [
+                    ['id' => 'story', 'type' => 'tap', 'target' => 'vat-story', 'prompt' => 'Open story TILL-41 and read the acceptance criteria.', 'sets' => ['vat-story' => 'read'], 'outcome' => 'SD-1.2', 'hints' => ['On the board.'], 'why' => 'The criteria are your tests in plain words: 15%, rounded to cents, and bad prices refused.'],
+                    ['id' => 'first', 'type' => 'choose', 'prompt' => 'The editor already has tests. What do you do before changing any code?', 'answer' => 0, 'outcome' => 'SD-3.1',
+                        'options' => ['Run the tests and read which ones fail and why', 'Rewrite the whole file from scratch', 'Delete the tests that fail'],
+                        'hints' => ['Test-first: see the failure before you fix it.'], 'why' => 'Two tests already pass and two fail. Now you know exactly what to change.',
+                        'wrong' => [['on' => 'option:1', 'effect' => 'none', 'message' => 'Start from what the tests tell you; a rewrite can break what already works.'], ['on' => 'option:2', 'effect' => 'critical', 'message' => 'Deleting failing tests hides the bug. The tests are the customer’s requirements.']]],
+                    ['id' => 'code', 'type' => 'type', 'target' => 'vat-code', 'prompt' => 'Make every test pass, then press Submit. Submit also runs hidden tests for tricky cases.', 'answers' => ['pass'], 'sets' => ['vat-code' => 'passing'], 'outcome' => 'SD-2.1',
+                        'hints' => ['Round to cents: Math.round(price * 115) / 100.', 'Refuse bad prices first: if (typeof price !== \'number\' || Number.isNaN(price) || price < 0) throw new Error(\'Invalid price\');'],
+                        'why' => 'Rounding in cents avoids floating-point surprises, and checking the input first stops bad data reaching the till.',
+                        'wrong' => [['on' => '*', 'effect' => 'none', 'message' => 'Not every test passes yet. Run the tests and read what each one expected.']]],
+                    ['id' => 'commit', 'type' => 'choose', 'prompt' => 'Commit message?', 'answer' => 0, 'outcome' => 'SD-4.1',
+                        'options' => ['“TILL-41: add withVat() with 15% VAT, rounding to cents and input checks”', '“vat”', '“wip”'],
+                        'hints' => ['The story and what changed.'], 'why' => 'The next developer sees what changed and why, without opening the code.',
+                        'wrong' => [['on' => '*', 'effect' => 'none', 'message' => 'Nobody can tell from that what changed or why.']]],
+                    ['id' => 'propen', 'type' => 'tap', 'target' => 'vat-pr', 'prompt' => 'Open a pull request for review.', 'sets' => ['vat-pr' => 'open', 'vat-story' => 'review'], 'outcome' => 'SD-4.1',
+                        'hints' => ['In the Pull request window.'], 'why' => 'A teammate reviews it and the pipeline runs the same tests before it reaches the tills.'],
+                ]],
+        ],
     ];
 
     private const CYBER = [

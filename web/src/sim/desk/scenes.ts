@@ -212,6 +212,67 @@ const founder: DeskScene = { id: 'founder-desk', apps: [
 ] };
 
 /** Every desktop scene (loaded only with the desktop view). Objects and labels live in @simuwork/core SCENE_INFO. */
+
+/**
+ * Test-first desk (Sprint 11.3): Systems Development. A story, a real code editor whose tests run in the browser,
+ * and the pull request.
+ */
+export const VAT_TESTS = {
+  visible: [
+    { name: 'R100 becomes R115', call: 'withVat(100)', expect: 115 },
+    { name: 'R0 stays R0', call: 'withVat(0)', expect: 0 },
+    { name: 'Rounds to cents: R9.99 becomes R11.49', call: 'withVat(9.99)', expect: 11.49 },
+    { name: 'A negative price is refused', call: "(() => { try { withVat(-5); return 'no error'; } catch (e) { return 'error'; } })()", expect: 'error' },
+  ],
+  hidden: [
+    { name: 'R19.99 becomes R22.99', call: 'withVat(19.99)', expect: 22.99 },
+    { name: 'R1234.56 becomes R1419.74', call: 'withVat(1234.56)', expect: 1419.74 },
+    { name: 'Text is refused', call: "(() => { try { withVat('abc'); return 'no error'; } catch (e) { return 'error'; } })()", expect: 'error' },
+  ],
+};
+const codeDesk: DeskScene = { id: 'code-desk', apps: [
+  { id: 'board', title: 'Board', icon: 'ticket', blocks: [
+    { kind: 'list', title: 'Sprint 15 · To do', head: ['Story', 'Title'], rows: [
+      { id: 'vat-story', cells: ['TILL-41', 'Show prices with VAT on the till'], badge: 'Story', tone: 'info', when: [{ o: 'vat-story', is: 'read', badge: 'Assigned to you', tone: 'info' }, { o: 'vat-story', is: 'review', badge: 'In review', tone: 'good' }] },
+    ] },
+    { kind: 'detail', title: 'TILL-41 · Acceptance criteria', lines: ['withVat(price) adds 15% VAT and rounds to cents (R9.99 → R11.49).', 'Prices below zero, or that are not numbers, are refused with an error.'], hidden: true, when: [{ o: 'vat-story', is: ['read', 'review'], hidden: false }] },
+  ] },
+  { id: 'editor', title: 'vat.js', icon: 'code', blocks: [
+    { kind: 'code', id: 'vat-code', file: 'src/vat.js', starter: '// TILL-41: the price with 15% VAT, rounded to cents.\n// Refuse prices below zero or that are not numbers.\nfunction withVat(price) {\n  return price * 1.15;\n}\n', tests: VAT_TESTS.visible, extra: VAT_TESTS.hidden },
+  ] },
+  { id: 'pr', title: 'Pull request', icon: 'code', blocks: [
+    { kind: 'buttons', items: [{ id: 'vat-pr', label: 'Open pull request', when: [{ o: 'vat-pr', is: 'open', badge: 'PR #322 open · checks passing', tone: 'good' }] }] },
+  ] },
+] };
+
+/**
+ * Drone operations desk (Sprint 11.3): Drone Piloting. The job card, the flight planner with the site's no-fly
+ * zone and people, and take-off.
+ */
+const flightDesk: DeskScene = { id: 'flight-desk', apps: [
+  { id: 'job', title: 'Job card', icon: 'book', blocks: [
+    { kind: 'list', title: 'Today', head: ['Job', 'Client'], rows: [
+      { id: 'job-card', cells: ['JOB-88 Roof inspection', 'Riverside Industrial Park'], badge: 'New', tone: 'info', when: [{ o: 'job-card', is: 'read', badge: 'Accepted', tone: 'good' }] },
+    ] },
+    { kind: 'detail', title: 'JOB-88 · Photograph three roofs', lines: ['Units 4, 6 and 7: storm damage. One photo set above each roof.', 'The north-east of the site is inside the airfield’s control zone. A primary school is next to the road south of the units. Wind from the north-west.'], hidden: true, when: [{ o: 'job-card', is: 'read', hidden: false }] },
+  ] },
+  { id: 'map', title: 'Flight plan', icon: 'map', blocks: [
+    { kind: 'flight', id: 'plan', map: {
+      size: 1000, home: [500, 840], wind: { from: 315, kmh: 18 },
+      targets: [{ id: 'u4', label: 'Unit 4', at: [380, 420] }, { id: 'u6', label: 'Unit 6', at: [480, 370] }, { id: 'u7', label: 'Unit 7', at: [580, 420] }],
+      zones: [
+        { kind: 'nofly', label: 'Airfield control zone', poly: [[680, 0], [1000, 0], [1000, 640], [680, 640]] },
+        { kind: 'people', label: 'Primary school', poly: [[440, 580], [560, 580], [560, 680], [440, 680]] },
+      ],
+    } },
+  ] },
+  { id: 'fly', title: 'Take-off', icon: 'chart', blocks: [
+    { kind: 'buttons', items: [{ id: 'takeoff', label: 'Arm and take off', when: [{ o: 'takeoff', is: 'done', badge: 'Flying the plan', tone: 'good' }] }] },
+  ] },
+] };
+
 export const DESK_SCENES: Record<string, DeskScene> = {
+  'code-desk': codeDesk,
+  'flight-desk': flightDesk,
   'office-desk': office, 'helpdesk-desk': helpdesk, 'soc-desk': soc, 'agent-desk': agent, 'analyst-desk': analyst, 'dev-desk': dev, 'founder-desk': founder,
 };

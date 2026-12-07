@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import NetInfo from '@react-native-community/netinfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { scoreRun, starsFor, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO } from '@simuwork/core';
+import { scoreRun, starsFor, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
@@ -121,15 +121,15 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   const [has3d] = useState(() => !talk && viewFile.exists);
   const [view, setView] = useState<'3d' | '2d'>(has3d ? '3d' : '2d');
   const [typed, setTyped] = useState('');
-  const deskText = { apps: t('sim.desk.apps'), enter: t('sim.desk.enter'), sent: t('sim.desk.sent'), command: t('sim.desk.command'), cellHelp: t('sim.desk.cellHelp') };
+  const deskWords = deskText(t);
   const web = useRef<WebView<object>>(null);
   const post = (msg: object) => web.current?.postMessage?.(JSON.stringify(msg));
-  useEffect(() => { post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding, text: deskText }); }, [content.scene, s.scene, s.holding]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding, text: deskWords }); }, [content.scene, s.scene, s.holding]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (s.feedback?.kind === 'wrong') post({ type: 'flash', kind: s.feedback.effect }); }, [s.feedback]);
   const onWeb = (e: WebViewMessageEvent) => {
     try {
       const m = JSON.parse(e.nativeEvent.data) as { type: string; id?: string; text?: string };
-      if (m.type === 'ready') post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding, text: deskText });
+      if (m.type === 'ready') post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding, text: deskWords });
       if (m.type === 'tap' && m.id) dispatch({ type: 'tap', object: m.id, t: secondsSince(started.current) });
       if (m.type === 'type' && m.id && typeof m.text === 'string') dispatch({ type: 'type', object: m.id, text: m.text, t: secondsSince(started.current) });
     } catch { /* not ours */ }

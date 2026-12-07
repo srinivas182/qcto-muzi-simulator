@@ -237,3 +237,39 @@ test('website: a visitor applies on the academy site and the admin accepts them 
   await expect(admin.getByTitle('Preview')).toBeVisible();
   await footerIsLocked(admin);
 });
+
+test('desk apps: code until the tests pass, and plan a legal drone flight', async ({ browser }) => {
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, provider, 'admin@ubuntu.demo');
+
+  // Systems Development: real JavaScript against real tests (visible and hidden).
+  await admin.goto(`${provider}/admin/simulators`);
+  await admin.getByRole('link', { name: /Write the VAT calculator/ }).click();
+  await admin.getByRole('button', { name: 'Practice' }).click();
+  await admin.getByRole('button', { name: /TILL-41/ }).click();
+  await admin.getByRole('button', { name: 'Run the tests and read which ones fail and why' }).click();
+  await admin.getByRole('tab', { name: 'vat.js' }).click();
+  await admin.getByRole('button', { name: 'Run tests' }).click();
+  await expect(admin.getByText('2 of 4 tests pass')).toBeVisible();
+  await admin.getByRole('textbox', { name: 'src/vat.js' }).fill("function withVat(price) {\n  if (typeof price !== 'number' || Number.isNaN(price) || price < 0) throw new Error('Invalid price');\n  return Math.round(price * 115) / 100;\n}");
+  await admin.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect(admin.getByText(/^Step 4 of 5$/)).toBeVisible();
+
+  // Drones: plan around the school and the airfield zone, then submit.
+  await admin.goto(`${provider}/admin/simulators`);
+  await admin.getByRole('link', { name: /Plan a roof inspection near an airfield/ }).click();
+  await admin.getByRole('button', { name: 'Practice' }).click();
+  await admin.getByRole('button', { name: /JOB-88/ }).click();
+  await admin.getByRole('button', { name: /Keep the whole route outside the zone/ }).click();
+  await admin.getByRole('tab', { name: 'Flight plan' }).click();
+  const map = admin.getByRole('application');
+  const box = (await map.boundingBox())!;
+  for (const [x, y] of [[330, 700], [380, 420], [480, 370], [580, 420], [640, 560], [660, 800]]) {
+    await map.click({ position: { x: (x / 1000) * box.width, y: (y / 1000) * box.height } });
+  }
+  await expect(admin.getByText('Every roof photographed')).toBeVisible();
+  await expect(admin.locator('li.bg-\\[\\#FCEBEB\\]')).toHaveCount(0);
+  await admin.getByRole('button', { name: 'Submit flight plan' }).click();
+  await expect(admin.getByText(/^Step 4 of 5$/)).toBeVisible();
+  await footerIsLocked(admin);
+});

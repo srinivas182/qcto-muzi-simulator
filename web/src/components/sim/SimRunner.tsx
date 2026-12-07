@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { Bell, BellOff, Box, MicOff, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
-import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO } from '@simuwork/core';
+import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
@@ -240,7 +240,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
         </div>
       ) : desk ? (
         <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
-          <Desk sceneId={content.scene} state={s.scene} holding={s.holding} onTap={act} onType={typeIn} text={{ apps: t('sim.desk.apps'), enter: t('sim.desk.enter'), sent: t('sim.desk.sent'), command: t('sim.desk.command'), cellHelp: t('sim.desk.cellHelp') }} />
+          <Desk sceneId={content.scene} state={s.scene} holding={s.holding} onTap={act} onType={typeIn} text={deskText(t)} />
         </Suspense>
       ) : (
         <>
