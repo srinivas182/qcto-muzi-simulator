@@ -1,8 +1,11 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { BarChart3, BookOpen, Code2, CornerDownLeft, FileSpreadsheet, Folder, Mail, Map as MapIcon, ShieldAlert, SquareTerminal, Ticket, User } from 'lucide-react';
 import { cx } from '../../components/ui/cx';
 import { evaluate, resolve, runCommand, type AppIcon, type Block, type Tone } from './kit';
 import { DESK_SCENES } from './scenes';
+import type { DeskText } from '@simuwork/core';
+import { DeskTextCtx, useDeskText } from './text';
+import { CodeBlock, FlightBlock } from './blocks';
 
 const ICONS: Record<AppIcon, ReactNode> = {
   mail: <Mail className="size-4" />, sheet: <FileSpreadsheet className="size-4" />, ticket: <Ticket className="size-4" />, terminal: <SquareTerminal className="size-4" />,
@@ -10,10 +13,9 @@ const ICONS: Record<AppIcon, ReactNode> = {
   code: <Code2 className="size-4" />, map: <MapIcon className="size-4" />, chart: <BarChart3 className="size-4" />,
 };
 const TONES: Record<Tone, string> = { neutral: 'bg-surface-2 text-muted', good: 'bg-[#E6F4F0] text-[#0E7C66]', warn: 'bg-[#FDF4E1] text-[#8A5A00]', bad: 'bg-[#FCEBEB] text-[#C92A2F]', info: 'bg-brand-soft text-brand' };
-/** The desk's own few words, passed in (the web page from its language files, the app's offline view from the app). */
-export interface DeskText { apps: string; enter: string; sent: string; command: string; cellHelp: string }
-const TextCtx = createContext<DeskText>({ apps: 'Apps', enter: 'Enter', sent: 'Sent', command: 'Command', cellHelp: 'Tap a cell to type, then press Enter.' });
-const useText = () => useContext(TextCtx);
+export type { DeskText };
+const TextCtx = DeskTextCtx;
+const useText = useDeskText;
 
 const Badge = ({ text, tone = 'neutral' }: { text?: string; tone?: Tone }) => (text ? <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-semibold', TONES[tone])}>{text}</span> : null);
 
@@ -139,6 +141,10 @@ function BlockView({ b, state, holding, typed, cell, onTap, send }: {
       );
     case 'console':
       return <Console id={b.id} banner={b.banner} prompt={b.prompt ?? '$'} commands={b.commands} send={send} />;
+    case 'code':
+      return <CodeBlock key={b.id} b={b} send={send} />;
+    case 'flight':
+      return <FlightBlock key={b.id} b={b} send={send} />;
   }
 }
 

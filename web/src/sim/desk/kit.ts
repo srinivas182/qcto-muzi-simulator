@@ -4,6 +4,9 @@
  * list, detail, buttons, field, grid (spreadsheet) and console (terminal). Elements carry the scenario object id
  * they stand for; rules change them with the scenario state. Pure helpers here are tested without a browser.
  */
+import type { CodeTest } from './code';
+import type { FlightMap } from './flight';
+
 export type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'info';
 export interface DeskRule { o: string; is: string | string[]; badge?: string; tone?: Tone; hidden?: boolean; text?: string }
 interface El { id?: string; when?: DeskRule[]; hidden?: boolean }
@@ -14,7 +17,11 @@ export type Block =
   | ({ kind: 'buttons'; items: ({ id: string; label: string; tone?: Tone } & El)[] } & El)
   | ({ kind: 'field'; id: string; label: string; placeholder?: string; multiline?: boolean } & El)
   | ({ kind: 'grid'; cols: string[]; rows: (string | { id: string; value?: string })[][] } & El)
-  | ({ kind: 'console'; id: string; banner?: string; prompt?: string; commands: Record<string, string> } & El);
+  | ({ kind: 'console'; id: string; banner?: string; prompt?: string; commands: Record<string, string> } & El)
+  /** Sprint 11.1: write code until the tests pass; Submit sends "pass" or "fail:k/n" and also runs the `extra` (hidden) tests. */
+  | ({ kind: 'code'; id: string; file: string; starter: string; tests: CodeTest[]; extra?: CodeTest[] } & El)
+  /** Sprint 11.2: plan a drone flight on a map; Submit sends "ok" or "fail:<rule>". */
+  | ({ kind: 'flight'; id: string; map: FlightMap } & El);
 export type AppIcon = 'mail' | 'sheet' | 'ticket' | 'terminal' | 'shield' | 'user' | 'book' | 'folder' | 'code' | 'map' | 'chart';
 export interface DeskApp { id: string; title: string; icon: AppIcon; blocks: Block[] }
 export interface DeskScene { id: string; apps: DeskApp[] }

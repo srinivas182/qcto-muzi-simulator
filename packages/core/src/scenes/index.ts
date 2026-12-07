@@ -210,6 +210,16 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     'review-send': o('ready', 'Request changes', 'Cela izinguquko', 'Cela utshintsho', 'Versoek veranderinge'),
     'review-approve': o('ready', 'Approve', 'Gunyaza', 'Phumeza', 'Keur goed'),
   } },
+  'code-desk': { id: 'code-desk', title: 'Test-first desk (story, code editor with tests, pull request)', kit: 'desk', programmes: ['systems-development'], objects: {
+    'vat-story': o('new', 'Story TILL-41', 'Indaba TILL-41', 'Ibali TILL-41', 'Storie TILL-41'),
+    'vat-code': o('starter', 'The code in vat.js', 'Ikhodi ku-vat.js', 'Ikhowudi ku-vat.js', 'Die kode in vat.js'),
+    'vat-pr': o('ready', 'Open pull request', 'Vula isicelo sokuhlanganisa', 'Vula isicelo sokudibanisa', 'Open trekversoek'),
+  } },
+  'flight-desk': { id: 'flight-desk', title: 'Drone operations desk (job card, flight planner, take-off)', kit: 'desk', programmes: ['drone-piloting-repairs'], objects: {
+    'job-card': o('new', 'Job card JOB-88', 'Ikhadi lomsebenzi JOB-88', 'Ikhadi lomsebenzi JOB-88', 'Werkkaart JOB-88'),
+    plan: o('empty', 'Flight plan', 'Uhlelo lokundiza', 'Isicwangciso sokubhabha', 'Vlugplan'),
+    takeoff: o('ready', 'Arm and take off', 'Lungisa bese undiza', 'Lungisa uze ubhabhe', 'Aktiveer en styg op'),
+  } },
   'founder-desk': { id: 'founder-desk', title: 'Founder desk (interviews, costing, pipeline)', kit: 'desk', programmes: ['technopreneur'], objects: {
     'note-1': o('ok', 'Interview: Mrs Dube', 'Inhlolokhono: uNkk Dube', 'Udliwanondlebe: uNkskz Dube', 'Onderhoud: mev. Dube'),
     'note-2': o('ok', 'Interview: Mr Khumalo', 'Inhlolokhono: uMnu Khumalo', 'Udliwanondlebe: uMnu Khumalo', 'Onderhoud: mnr. Khumalo'),

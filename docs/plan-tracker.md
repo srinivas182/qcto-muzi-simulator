@@ -79,8 +79,8 @@ Srini approved the "wow" sprints (W1–W6) and the provider recommendations on 2
 | 9 | Consolidated performance reports for providers and HQ | **Done** (report: `docs/sprints/sprint-09-report.md`) |
 | W4 | Avatar intros, animated explainers, flashcards and recaps | **Done** (report: `docs/sprints/sprint-w4-report.md`; real avatar video waits for the HeyGen key) |
 | 10 | Provider websites and online enrolment | **Done** (report: `docs/sprints/sprint-10-report.md`) |
-| 11 | Desk apps for batch 2: code editor with tests (Systems Development), flight planner (Drones) | Next |
-| W5 | Talk and AR: speak replies in calls (speech-to-text), place the bench on a real table (Android) | Pending |
+| 11 | Desk apps for batch 2: code editor with tests (Systems Development), flight planner (Drones) | **Done** (report: `docs/sprints/sprint-11-report.md`; drone rules wait for the SME) |
+| W5 | Talk and AR: speak replies in calls (speech-to-text), place the bench on a real table (Android) | Next |
 | W6 | Polish with 5–10 real learners: onboarding tour, micro-animations, fixes | Pending (needs learners) |
 | 12 | Launch (iPhone last): iPhone, first-language review, real budget-phone tests, load and security tests, AI monthly cap | Pending |
 | — | Content for all 13 programmes: AI drafting, SME review, publishing | Runs alongside, driven by SME time |

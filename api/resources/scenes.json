@@ -193,6 +193,16 @@
     "review-send": "ready",
     "review-approve": "ready"
   },
+  "code-desk": {
+    "vat-story": "new",
+    "vat-code": "starter",
+    "vat-pr": "ready"
+  },
+  "flight-desk": {
+    "job-card": "new",
+    "plan": "empty",
+    "takeoff": "ready"
+  },
   "founder-desk": {
     "note-1": "ok",
     "note-2": "ok",

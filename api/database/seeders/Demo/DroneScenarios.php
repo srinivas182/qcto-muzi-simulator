@@ -102,6 +102,28 @@ final class DroneScenarios
                         'wrong' => [['on' => '*', 'effect' => 'customer', 'message' => 'Mr Botha has nothing in writing and no clear next step.']]],
                 ]],
         ],
+        [
+            'code' => 'DRN-S03', 'title' => 'Plan a roof inspection near an airfield', 'minutes' => 10, 'weight' => 2, 'outcomes' => ['DRN-1.2', 'DRN-2.1', 'DRN-2.2', 'DRN-3.1', 'DRN-3.2', 'DRN-4.1'],
+            'summary' => 'Read the job card, plan a flight on the map that photographs three roofs while staying out of the airfield zone, away from a school, within sight and with battery to spare, then do the pre-flight checks.',
+            'content' => ['scene' => 'flight-desk', 'pass_mark' => 70, 'variants' => [],
+                'job' => ['minutes' => 10, 'customer' => 'A property manager needs storm-damage photos of three roofs at Riverside Industrial Park today.'],
+                'steps' => [
+                    ['id' => 'card', 'type' => 'tap', 'target' => 'job-card', 'prompt' => 'Open job JOB-88 and read the job card.', 'sets' => ['job-card' => 'read'], 'outcome' => 'DRN-2.1', 'hints' => ['In the Job card window.'], 'why' => 'The card names the hazards before you plan: the airfield zone, the school and the wind.'],
+                    ['id' => 'zone', 'type' => 'choose', 'prompt' => 'Part of the site is inside the airfield’s control zone. What does that mean for your plan?', 'answer' => 0, 'outcome' => 'DRN-1.2',
+                        'options' => ['Keep the whole route outside the zone; flying inside needs air traffic control approval we do not have', 'Fly in quickly and low, nobody will notice', 'It only matters above 120 m'],
+                        'hints' => ['Controlled airspace needs permission at any height.'], 'why' => 'Near aerodromes, a drone can meet aircraft on approach. Without approval, the zone is closed to you.',
+                        'wrong' => [['on' => 'option:1', 'effect' => 'critical', 'message' => 'That puts aircraft at risk and breaks the regulations; it can end your licence.'], ['on' => 'option:2', 'effect' => 'none', 'message' => 'Controlled airspace applies at every height.']]],
+                    ['id' => 'plan', 'type' => 'type', 'target' => 'plan', 'prompt' => 'Plan the flight on the map: photograph all three roofs and keep every rule on the checklist green. Then submit the plan.', 'answers' => ['ok'], 'sets' => ['plan' => 'approved'], 'outcome' => 'DRN-2.2',
+                        'hints' => ['Go around the school on the west side, with 50 m to spare.', 'Come back east of the school but stay west of the airfield zone.'],
+                        'why' => 'A plan that keeps clear of people and controlled airspace, stays in sight, and lands with a reserve is a plan you can defend.',
+                        'wrong' => [['on' => '*', 'effect' => 'none', 'message' => 'The plan breaks a rule. Look for the red line on the checklist.']]],
+                    ['id' => 'checks', 'type' => 'choose', 'prompt' => 'Before you arm the drone, which checks do you do?', 'answer' => 0, 'outcome' => 'DRN-3.1',
+                        'options' => ['Propellers and arms, battery charge and condition, compass and GPS, and the latest weather and notices', 'Just switch on: it was fine yesterday', 'Only the battery level'],
+                        'hints' => ['Aircraft, power, navigation, conditions.'], 'why' => 'Most incidents start with something a two-minute check would have found.',
+                        'wrong' => [['on' => '*', 'effect' => 'none', 'message' => 'A chipped propeller or a drifting compass would not be caught.']]],
+                    ['id' => 'takeoff', 'type' => 'tap', 'target' => 'takeoff', 'prompt' => 'Arm and take off to fly the plan.', 'sets' => ['takeoff' => 'done'], 'outcome' => 'DRN-3.2', 'hints' => ['In the Take-off window.'], 'why' => 'You fly the route you checked, and the photos match the client’s brief.'],
+                ]],
+        ],
     ];
 
     public const TASKS = [['DRN-P01', 'Pre-flight inspection and battery safety', 'DRN-S01']];
