@@ -5,6 +5,7 @@ import { Badge, Button, Card, PageHeader, Skeleton, useToast } from '../../compo
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { VoicesCard } from './VoicesCard';
+import { AvatarCard } from './AvatarCard';
 
 type Ai = { configured: boolean; source: 'settings' | 'env' | null; last4: string | null; model: string; saved: { by: string | null; at: string | null } | null };
 
@@ -70,6 +71,7 @@ export default function Settings() {
         </Card>
       )}
       <VoicesCard />
+      <AvatarCard />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import type { ExplainerIcon } from './explainer';
 /**
  * Saves every attempt on the device first, then syncs to POST /learn/attempts/sync when there is a connection.
  * Nothing is lost if the signal drops or the battery dies; sending twice is harmless because the server matches
@@ -157,7 +158,13 @@ export type LessonBlock =
   | { id: string; type: 'narration'; script: string; audio_asset_id: string | null }
   | { id: string; type: 'video'; asset_id: string; low_asset_id: string | null; text: string }
   | { id: string; type: 'check'; prompt: string; options: string[]; answer: number; explain: string; outcome: string | null; /** Shown after a wrong first answer ("Fix it"). */ hint?: string }
-  | { id: string; type: 'try'; activity_code: string };
+  | { id: string; type: 'try'; activity_code: string }
+  /** W4: an animated explainer, up to 6 scenes drawn on the phone. */
+  | { id: string; type: 'explainer'; icons: ExplainerIcon[]; captions: string[]; highlights: string[] }
+  /** W4: the presenter's intro; a real avatar video when HQ made one, otherwise the animated narrator. */
+  | { id: string; type: 'avatar'; script: string; presenter: 'thandi' | 'sipho'; video_asset_id: string | null; low_asset_id: string | null }
+  /** W4: flashcards for spaced review. */
+  | { id: string; type: 'cards'; fronts: string[]; backs: string[] };
 
 export type LessonBlockType = LessonBlock['type'];
 export type ContentLocale = 'en' | 'zu' | 'xh' | 'af';

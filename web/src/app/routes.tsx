@@ -81,6 +81,7 @@ export const routes: RouteObject[] = [
           { path: 'learn/details', lazy: page(() => import('../pages/learn/MyDetails')) },
           { path: 'learn/enrolments/:eid', lazy: page(() => import('../pages/learn/Programme')) },
           { path: 'learn/enrolments/:eid/checklist', lazy: page(() => import('../pages/learn/Checklist')) },
+          { path: 'learn/enrolments/:eid/cards', lazy: page(() => import('../pages/learn/Cards')) },
           { path: 'learn/enrolments/:eid/report', lazy: page(() => import('../pages/learn/Report')) },
           { path: 'learn/enrolments/:eid/rewards', lazy: page(() => import('../pages/learn/Rewards')) },
           { path: 'learn/enrolments/:eid/assessments', lazy: page(() => import('../pages/learn/Assessments')) },
