@@ -36,7 +36,7 @@ final class LearnContent
     public static function lesson(Activity $a, string $locale, ?Collection $scenarios = null): array
     {
         $blocks = LessonContent::localise($a->content ?? [], $locale);
-        $assetIds = collect($blocks)->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null])
+        $assetIds = collect($blocks)->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null, $b['video_asset_id'] ?? null])
             ->filter(fn ($id) => preg_match('/^[0-9a-f-]{36}$/', (string) $id) === 1)->unique();
         $scenarios ??= self::published($a->programme_version_id, Activity::SCENARIO);
         $served = $locale === 'en' || isset($a->content['review'][$locale]['by']) ? $locale : 'en';

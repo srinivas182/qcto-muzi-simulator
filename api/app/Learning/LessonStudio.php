@@ -79,12 +79,13 @@ final class LessonStudio
         $prompt = "Programme: {$programme->title}\nLesson title: {$a->title}\nLesson aim: ".($a->summary ?? '')."\nOutcomes it must teach:\n"
             .$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
             ."\nSimulators learners can try afterwards (code: title):\n".$codes->map(fn ($t, $c) => "- {$c}: {$t}")->implode("\n")
-            ."\n\nReturn {\"blocks\": [...]} with 5 to 9 blocks, in this order: one narration (a friendly opening, 2-3 sentences), text and keypoints blocks that teach, "
-            .'at least two check blocks (multiple choice, 3 or 4 options, answer = index of the correct option, explain = why), and, if a listed simulator fits, a final try block. '
+            ."\n\nReturn {\"blocks\": [...]} with 6 to 10 blocks, in this order: one avatar (the presenter's friendly 2-3 sentence intro), one explainer (3 to 5 scenes that show the idea step by step, each a short caption with an icon from: ".implode(', ', LessonContent::ICONS).'), text and keypoints blocks that teach, '
+            .'at least two check blocks (multiple choice, 3 or 4 options, answer = index of the correct option, explain = why), one cards block (4 to 8 flashcards: a short question or term on the front, the answer on the back), and, if a listed simulator fits, a final try block. '
             .'Block shapes: {"type":"text","body":"..."} {"type":"keypoints","items":["..."]} {"type":"narration","script":"..."} '
-            .'{"type":"check","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code"} {"type":"try","activity_code":"..."}. Do not use image or video blocks.';
+            .'{"type":"check","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code"} {"type":"try","activity_code":"..."} '
+            .'{"type":"avatar","script":"...","presenter":"thandi"} {"type":"explainer","icons":["..."],"captions":["..."],"highlights":["one key word per scene"]} {"type":"cards","fronts":["..."],"backs":["..."]}. Do not use image or video blocks.';
         $data = $this->ask($system, $prompt);
-        [$blocks] = LessonContent::clean(array_values(array_filter((array) ($data['blocks'] ?? []), fn ($b) => is_array($b) && in_array($b['type'] ?? '', ['text', 'keypoints', 'narration', 'check', 'try'], true))));
+        [$blocks] = LessonContent::clean(array_values(array_filter((array) ($data['blocks'] ?? []), fn ($b) => is_array($b) && in_array($b['type'] ?? '', ['text', 'keypoints', 'narration', 'check', 'try', 'avatar', 'explainer', 'cards'], true))));
         if ($blocks === []) {
             throw ValidationException::withMessages(['ai' => 'The AI draft was empty. Try again.']);
         }

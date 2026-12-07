@@ -54,7 +54,10 @@ final class Rewards
         $attended = AttendanceMark::query()->where('enrolment_id', $enrolment->id)->whereIn('status', ['present', 'late'])->whereNotNull('checked_in_at')->pluck('checked_in_at')
             ->map(fn ($at) => CarbonImmutable::parse($at)->setTimezone(self::TZ)->toDateString())->all();
 
-        return self::compute(self::activities($enrolment->programme_version_id), $attempts, $now, $attended);
+        // Reviewing flashcards counts too (W4.1): the day is active, and each review earns a little XP.
+        $cards = Flashcards::activity([$enrolment->id])[$enrolment->id] ?? ['days' => [], 'xp' => 0];
+
+        return self::compute(self::activities($enrolment->programme_version_id), $attempts, $now, [...$attended, ...$cards['days']], (int) $cards['xp']);
     }
 
     /**
@@ -74,9 +77,10 @@ final class Rewards
             ->get(['enrolment_id', 'activity_id', 'mode', 'completed', 'score', 'result', 'finished_at'])->groupBy('enrolment_id');
         $attended = AttendanceMark::query()->whereIn('enrolment_id', $ids)->whereIn('status', ['present', 'late'])->whereNotNull('checked_in_at')->get(['enrolment_id', 'checked_in_at'])
             ->groupBy('enrolment_id')->map(fn ($m) => $m->map(fn ($x) => CarbonImmutable::parse($x->checked_in_at)->setTimezone(self::TZ)->toDateString())->all());
+        $cards = Flashcards::activity($ids);
         $out = [];
         foreach ($ids as $id) {
-            $out[$id] = self::compute($activities, $attempts->get($id, collect()), $now, $attended->get($id, []));
+            $out[$id] = self::compute($activities, $attempts->get($id, collect()), $now, [...$attended->get($id, []), ...($cards[$id]['days'] ?? [])], (int) ($cards[$id]['xp'] ?? 0));
         }
 
         return $out;
@@ -115,10 +119,11 @@ final class Rewards
     /**
      * @param  Collection<string, Activity>  $activities
      * @param  Collection<int, Attempt>  $attempts  finished, oldest first
-     * @param  list<string>  $attended  days (Y-m-d, South African time) the learner checked in to class
+     * @param  list<string>  $attended  days (Y-m-d, South African time) the learner checked in to class or reviewed flashcards
+     * @param  int  $extraXp  XP from flashcard reviews (W4.1)
      * @return array<string, mixed>
      */
-    public static function compute(Collection $activities, Collection $attempts, ?CarbonImmutable $now = null, array $attended = []): array
+    public static function compute(Collection $activities, Collection $attempts, ?CarbonImmutable $now = null, array $attended = [], int $extraXp = 0): array
     {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(self::TZ);
         $kits = ScenarioContent::sceneKits();
@@ -215,6 +220,8 @@ final class Rewards
         $badges['streak_7'] = $streak >= 7 || self::longest(array_keys($days)) >= 7;
         $weekStart = $now->startOfWeek()->toDateString();
         $thisWeek = $attempts->filter(fn ($a) => $a->completed && $activities->has($a->activity_id) && $a->finished_at->setTimezone(self::TZ)->toDateString() >= $weekStart)->count();
+
+        $xp += $extraXp;
 
         return [
             'xp' => $xp,

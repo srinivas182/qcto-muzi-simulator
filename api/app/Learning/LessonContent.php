@@ -17,17 +17,28 @@ use Illuminate\Support\Str;
  *   check      {prompt, options[], answer, explain, hint?, outcome?}  a quick question that feeds progress; a wrong
  *                                       first answer gets the hint and one more try ("Fix it")
  *   try        {activity_code}              "try it in the simulator"
+ *   explainer  {icons[], captions[], highlights[]}  W4: an animated explainer, up to 6 scenes drawn on the phone
+ *                                       (an icon from the library, a caption read aloud, an optional highlight word)
+ *   avatar     {script, presenter, video_asset_id?, low_asset_id?}  W4: the presenter's intro; a real avatar video
+ *                                       when HQ has made one, otherwise the animated narrator speaks the script
+ *   cards      {fronts[], backs[]}          W4: flashcards for spaced review (check blocks also become cards)
  *
  * Translations are stored per language as {blockId: {field: text}}; only text fields can be translated.
  */
 final class LessonContent
 {
-    public const TYPES = ['text', 'keypoints', 'image', 'narration', 'video', 'check', 'try'];
+    public const TYPES = ['text', 'keypoints', 'image', 'narration', 'video', 'check', 'try', 'explainer', 'avatar', 'cards'];
+
+    /** The explainer's picture library (drawn on the phone; keep in step with packages/core/src/explainer.ts). */
+    public const ICONS = ['tool', 'screwdriver', 'phone', 'laptop', 'monitor', 'printer', 'network', 'server', 'cloud', 'lock', 'shield', 'warning', 'fire', 'plug', 'battery', 'bolt', 'chip', 'drone', 'robot', 'code', 'bug', 'chart', 'database', 'headset', 'chat', 'person', 'team', 'customer', 'clock', 'calendar', 'money', 'receipt', 'checklist', 'ticket', 'mail', 'idea', 'check', 'cross', 'search', 'gear', 'recycle', 'glove', 'goggles', 'map', 'wind', 'star', 'rocket', 'handshake'];
+
+    public const PRESENTERS = ['thandi', 'sipho'];
 
     /** Translatable fields per block type. */
     public const TEXT_FIELDS = [
         'text' => ['body'], 'keypoints' => ['items'], 'image' => ['alt'], 'narration' => ['script'],
         'video' => ['text'], 'check' => ['prompt', 'options', 'explain', 'hint'], 'try' => [],
+        'explainer' => ['captions', 'highlights'], 'avatar' => ['script'], 'cards' => ['fronts', 'backs'],
     ];
 
     public const LOCALES = ['zu', 'xh', 'af'];
@@ -92,6 +103,26 @@ final class LessonContent
                 case 'try':
                     $block['activity_code'] = $s('activity_code', 30);
                     $block['activity_code'] === '' && $problems[] = "Block {$n}: choose the simulator to try.";
+                    break;
+                case 'explainer':
+                    $caps = array_slice(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 200), (array) ($b['captions'] ?? [])), 0, 6);
+                    $block['captions'] = array_values($caps);
+                    $block['icons'] = array_map(fn ($i) => in_array(($v = (string) (((array) ($b['icons'] ?? []))[$i] ?? '')), self::ICONS, true) ? $v : 'idea', array_keys($caps));
+                    $block['highlights'] = array_map(fn ($i) => mb_substr(trim((string) (((array) ($b['highlights'] ?? []))[$i] ?? '')), 0, 40), array_keys($caps));
+                    (count(array_filter($caps, fn ($c) => $c !== '')) < 2 || in_array('', $caps, true)) && $problems[] = "Block {$n}: an explainer needs 2 to 6 scenes, each with a caption.";
+                    break;
+                case 'avatar':
+                    $block['script'] = $s('script', 900);
+                    $block['presenter'] = in_array($b['presenter'] ?? '', self::PRESENTERS, true) ? (string) $b['presenter'] : 'thandi';
+                    $block['video_asset_id'] = isset($b['video_asset_id']) && $b['video_asset_id'] !== '' ? (string) $b['video_asset_id'] : null;
+                    $block['low_asset_id'] = isset($b['low_asset_id']) && $b['low_asset_id'] !== '' ? (string) $b['low_asset_id'] : null;
+                    $block['script'] === '' && $problems[] = "Block {$n}: write what the presenter says.";
+                    break;
+                case 'cards':
+                    $fronts = array_slice(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 200), (array) ($b['fronts'] ?? [])), 0, 12);
+                    $block['fronts'] = array_values($fronts);
+                    $block['backs'] = array_map(fn ($i) => mb_substr(trim((string) (((array) ($b['backs'] ?? []))[$i] ?? '')), 0, 300), array_keys($fronts));
+                    ($fronts === [] || in_array('', $block['fronts'], true) || in_array('', $block['backs'], true)) && $problems[] = "Block {$n}: every card needs a front and a back.";
                     break;
             }
             $out[] = $block;
