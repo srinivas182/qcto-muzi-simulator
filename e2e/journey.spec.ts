@@ -176,3 +176,29 @@ test('attendance: a facilitator opens a register and a learner checks in with th
   await expect(row.getByText(/^(Present|Late)$/)).toBeVisible({ timeout: 10_000 });
   await expect(row.locator('img')).toBeVisible(); // her selfie, next to her name
 });
+
+// W4: a lesson opens with the presenter and an animated explainer; finishing it adds its flashcards to the Daily
+// review, which the learner flips and answers.
+test('courses: presenter intro, animated explainer, and the Daily review', async ({ browser }) => {
+  const learner = await (await browser.newContext()).newPage();
+  await signIn(learner, provider, 'learner@ubuntu.demo');
+  await learner.goto(`${provider}/learn`);
+  await learner.getByRole('link', { name: 'See all lessons and simulators' }).first().click();
+  await learner.getByRole('link', { name: /Working safely inside a PC/ }).first().click();
+  await expect(learner.getByText('Sipho says')).toBeVisible();
+  await expect(learner.getByLabel('Scene 1 of 5')).toBeVisible();
+  await learner.getByRole('button', { name: 'Next scene' }).click();
+  await expect(learner.getByLabel('Scene 2 of 5')).toBeVisible();
+  // Answer the quick checks, then finish.
+  for (const answer of ['Shut down, switch off and unplug the PC', 'To bare metal on the case']) await learner.getByRole('button', { name: answer }).click();
+  await learner.getByRole('button', { name: 'Finish lesson' }).click();
+  await expect(learner.getByRole('heading', { name: 'Lesson done. Well done!' })).toBeVisible();
+
+  const eid = /enrolments\/([0-9a-f-]{36})/.exec(learner.url())![1];
+  await learner.goto(`${provider}/learn/enrolments/${eid}/cards`);
+  await expect(learner.getByRole('heading', { name: 'Daily review' })).toBeVisible();
+  await learner.getByRole('button', { name: /^Question: / }).click();
+  await learner.getByRole('button', { name: 'Got it' }).click();
+  await expect(learner.getByText(/left ·|Review done!/).first()).toBeVisible();
+  await footerIsLocked(learner);
+});

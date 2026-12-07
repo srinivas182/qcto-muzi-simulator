@@ -173,17 +173,25 @@ final class DemoSeeder extends Seeder
     /** Demo lesson content (English, reviewed by HQ's content manager). Translations come through Course Studio. */
     private const DEMO_LESSONS = [
         'TS-L01' => [
+            ['type' => 'avatar', 'presenter' => 'thandi', 'script' => 'Hi, I’m Thandi. On a busy service desk, the phone never stops. In five minutes you will log a ticket that anyone can pick up and fix.'],
+            ['type' => 'explainer', 'icons' => ['headset', 'person', 'ticket', 'clock', 'check'], 'highlights' => ['Answer', 'who', 'ticket', 'priority', 'close'],
+                'captions' => ['Answer the call and say who you are.', 'Ask who is calling and what stopped working.', 'Write it all in a ticket, in their own words.', 'Set the priority: who is stuck, and by when?', 'Fix it, check with the user, then close the ticket.']],
             ['type' => 'narration', 'script' => 'The phone rings: a user’s printer has stopped working. Before you fix anything, you log it. A good ticket saves everyone time.'],
             ['type' => 'keypoints', 'items' => ['Who: name, department and contact number', 'What: the problem in the user’s own words', 'When: since when, and how often', 'Impact: how many people are stuck']],
             ['type' => 'text', 'body' => 'Then set the **priority**. A whole team that cannot work is more urgent than one slow screen. Your service level agreement (SLA) says how fast each priority must be handled.'],
             ['type' => 'check', 'prompt' => 'Five people in Finance cannot print payslips due today. One person’s mouse is sticky. Which ticket comes first?', 'options' => ['The sticky mouse, because it was logged first', 'Finance printing, because more people are stuck and there is a deadline', 'Whichever is quicker to fix'], 'answer' => 1, 'explain' => 'Impact and urgency set the priority, not the order calls came in.', 'outcome' => 'TS-1.2'],
+            ['type' => 'cards', 'fronts' => ['SLA', 'Ticket', 'Priority', 'Impact'], 'backs' => ['Service level agreement: how fast each priority must be handled', 'The written record of a request, so anyone can pick it up', 'How urgent a ticket is: set by impact and urgency, not by who called first', 'How many people are stuck, and how badly']],
         ],
         'TS-L02' => [
+            ['type' => 'avatar', 'presenter' => 'sipho', 'script' => 'Sawubona, I’m Sipho. Before your hands go inside a PC, two habits keep you and the PC safe. Let me show you.'],
+            ['type' => 'explainer', 'icons' => ['plug', 'bolt', 'glove', 'chip', 'check'], 'highlights' => ['unplug', 'five seconds', 'strap', 'edges', 'safe'],
+                'captions' => ['Shut down, switch off at the wall and unplug.', 'Hold the power button for five seconds to drain left-over power.', 'Clip the antistatic strap to bare metal on the case.', 'Hold memory by the edges, never the gold pins.', 'Now it is safe to work inside.']],
             ['type' => 'narration', 'script' => 'Inside a PC there is mains power, and parts that a tiny spark of static can kill. Two habits keep you and the PC safe.'],
             ['type' => 'keypoints', 'items' => ['Shut down, switch off at the wall and unplug', 'Hold the power button for 5 seconds to drain left-over power', 'Wear an antistatic wrist strap clipped to the bare metal of the case', 'Hold memory modules by the edges, never the gold pins']],
             ['type' => 'text', 'body' => 'Static from your body can be thousands of volts. You will not feel it, but a memory module can be damaged and fail weeks later. That is why the strap matters even when nothing seems to happen.'],
             ['type' => 'check', 'prompt' => 'You must reseat a RAM module. What do you do first?', 'options' => ['Open the case and pull the module out', 'Shut down, switch off and unplug the PC', 'Put on the strap and start working with the PC on'], 'answer' => 1, 'explain' => 'Power off and unplugged comes first, every time. Then the strap.', 'outcome' => 'TS-2.2'],
             ['type' => 'check', 'prompt' => 'Where do you clip the antistatic strap?', 'options' => ['To a painted part of the case', 'To bare metal on the case', 'To the RAM module'], 'answer' => 1, 'explain' => 'Paint does not conduct. Bare metal lets the static drain safely.', 'outcome' => 'TS-2.2'],
+            ['type' => 'cards', 'fronts' => ['ESD', 'Antistatic strap', 'PSU', 'Why drain the power?'], 'backs' => ['Electrostatic discharge: a spark of static that can kill parts', 'A wrist strap clipped to bare metal, so static drains safely', 'Power supply unit: turns mains power into what the PC uses', 'Parts can hold charge after unplugging: hold the power button for 5 seconds']],
             ['type' => 'try', 'activity_code' => 'TS-S01'],
         ],
         'TS-L03' => [
