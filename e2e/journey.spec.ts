@@ -67,7 +67,7 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await learner.goto(`${provider}/learn`);
   // Thandiwe is in two classes: open the one by its programme name.
   await openProgramme(learner, 'Technical Support');
-  await learner.getByRole('link', { name: /A caller can’t print/ }).click();
+  await learner.getByRole('link', { name: /A caller can’t print/ }).last().click(); // the recap card may also suggest it
   const start = learner.getByRole('button', { name: 'Start' });
   const job = learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last();
   await job.getByRole('button', { name: 'Start' }).click();
