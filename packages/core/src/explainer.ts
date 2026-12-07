@@ -10,7 +10,7 @@ export const EXPLAINER_ICONS = [
 export type ExplainerIcon = (typeof EXPLAINER_ICONS)[number];
 
 /** A flashcard in today's review (GET /learn/enrolments/{e}/cards). */
-export interface Flashcard { card: string; front: string; back: string; lesson: string; lesson_id: string; outcome: string | null; from: 'cards' | 'check'; box: number }
+export interface Flashcard { card: string; front: string; back: string; lesson: string; lesson_id: string; outcome: string | null; from: 'cards' | 'check' | 'mistake'; box: number }
 export interface FlashcardStats { total: number; learned: number; due_today: number; reviewed_today: number; xp_today: number }
 export interface FlashcardSession { due: Flashcard[]; new: Flashcard[]; stats: FlashcardStats }
 export interface FlashcardReviewIn { client_id: string; card: string; grade: 'again' | 'good'; at?: string }

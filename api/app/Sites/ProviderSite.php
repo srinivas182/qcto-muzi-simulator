@@ -7,6 +7,7 @@ namespace App\Sites;
 use App\Audit\AuditLogger;
 use App\Branding\BrandingService;
 use App\Learning\SimulatorGallery;
+use App\Models\Activity;
 use App\Models\Centre;
 use App\Models\DailyStat;
 use App\Models\Learner;
@@ -66,6 +67,7 @@ final class ProviderSite
             'contact' => ['phone' => '', 'email' => '', 'whatsapp' => '', 'address' => '', 'hours' => ''],
             'show_stats' => true,
             'show_simulators' => true,
+            'taster' => ['enabled' => true, 'code' => null],
         ];
     }
 
@@ -83,7 +85,49 @@ final class ProviderSite
             'changed' => $tenant->site_draft !== null && $tenant->site_draft !== $tenant->site,
             'offered' => Programme::query()->whereIn('code', $this->offered())->orderBy('position')->get(['code', 'title'])->toArray(),
             'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray(),
+            'tasters' => $this->tasterChoices(),
         ];
+    }
+
+    /**
+     * W6.2: simulators a visitor may try without signing up (the provider's programmes, shortest first).
+     *
+     * @return list<array{code: string, title: string, programme: string, minutes: int}>
+     */
+    public function tasterChoices(): array
+    {
+        $out = [];
+        $offered = $this->offered();
+        foreach ($this->gallery->index() as $p) {
+            if (! in_array($p['code'], $offered, true)) {
+                continue;
+            }
+            foreach ($p['simulators'] as $sim) {
+                $out[] = ['code' => (string) $sim['code'], 'title' => (string) $sim['title'], 'programme' => (string) $p['title'], 'minutes' => (int) $sim['minutes']];
+            }
+        }
+        usort($out, fn ($a, $b) => $a['minutes'] <=> $b['minutes'] ?: strcmp($a['code'], $b['code']));
+
+        return $out;
+    }
+
+    /**
+     * The simulator visitors can try on the published site (W6.2), or null when the taster is off.
+     */
+    public function taster(Tenant $tenant): ?Activity
+    {
+        $site = $tenant->site;
+        if (! is_array($site) || ! ($site['enabled'] ?? true) || ! ($site['taster']['enabled'] ?? true)) {
+            return null;
+        }
+        $choices = array_column($this->tasterChoices(), 'code');
+        $code = in_array($site['taster']['code'] ?? null, $choices, true) ? $site['taster']['code'] : ($choices[0] ?? null);
+        if ($code === null) {
+            return null;
+        }
+        $versions = ProgrammeVersion::query()->where('status', 'published')->pluck('id');
+
+        return Activity::query()->where('code', $code)->where('kind', Activity::SCENARIO)->where('status', Activity::PUBLISHED)->whereIn('programme_version_id', $versions)->first();
     }
 
     /**
@@ -161,7 +205,9 @@ final class ProviderSite
             ];
         }
 
-        return $site + ['list' => $list, 'brand' => $this->branding->present($tenant), 'stats' => ($site['show_stats'] ?? true) ? $this->stats() : null,
+        $taster = $draft ? null : $this->taster($tenant);
+
+        return $site + ['list' => $list, 'try' => $draft ? (bool) ($site['taster']['enabled'] ?? true) : $taster !== null, 'brand' => $this->branding->present($tenant), 'stats' => ($site['show_stats'] ?? true) ? $this->stats() : null,
             'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray()];
     }
 
@@ -250,6 +296,8 @@ final class ProviderSite
             'contact' => ['phone' => $digits($c['phone'] ?? ''), 'email' => $email, 'whatsapp' => $digits($c['whatsapp'] ?? ''), 'address' => $s($c['address'] ?? '', 200), 'hours' => $s($c['hours'] ?? '', 100)],
             'show_stats' => (bool) ($in['show_stats'] ?? true),
             'show_simulators' => (bool) ($in['show_simulators'] ?? true),
+            'taster' => ['enabled' => (bool) ($in['taster']['enabled'] ?? true),
+                'code' => in_array($in['taster']['code'] ?? null, array_column($this->tasterChoices(), 'code'), true) ? $in['taster']['code'] : null],
         ];
     }
 }

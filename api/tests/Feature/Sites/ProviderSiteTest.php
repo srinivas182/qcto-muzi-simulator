@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Sites;
 
+use App\Learning\ActivityCatalogue;
+use App\Learning\ScenarioContent;
 use App\Models\Application;
 use App\Models\Centre;
 use App\Models\Cohort;
@@ -11,6 +13,7 @@ use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
 use App\Notifications\ApplicationReceived;
 use App\Notifications\NewApplication;
@@ -258,5 +261,26 @@ final class ProviderSiteTest extends AccessTestCase
         Carbon::setTestNow('2028-03-01 09:00:00');
         $this->artisan('applications:purge')->assertSuccessful();
         $this->assertSame(0, $this->in($this->ubuntu, fn () => Application::query()->count()));
+    }
+
+    public function test_visitors_can_try_a_simulator_without_signing_up_unless_the_provider_switches_it_off(): void
+    {
+        $this->fresh()->getJson('http://ubuntu.simuwork.test/api/v1/site/taster')->assertNotFound(); // no published site yet
+        app(TenantContext::class)->runAs(null, function (): void { // HQ publishes a short simulator
+            $version = ProgrammeVersion::query()->where('programme_id', $this->programme)->where('status', 'published')->firstOrFail();
+            $catalogue = app(ActivityCatalogue::class);
+            $a = $catalogue->create($version, ['kind' => 'scenario', 'code' => 'TS-S99', 'title' => 'A quick fix', 'weight' => 1, 'required' => true], []);
+            $catalogue->publish($a);
+            $a->update(['minutes' => 3, 'content' => ScenarioContent::clean(['scene' => 'pc-bench', 'pass_mark' => 70, 'job' => null, 'steps' => [
+                ['id' => 'unplug', 'type' => 'tap', 'target' => 'wall-switch', 'prompt' => 'Make it safe.'],
+            ]])[0]]);
+        }, platform: true);
+        app(TenantContext::class)->clear();
+        $this->publish();
+        $this->fresh()->getJson('http://ubuntu.simuwork.test/api/v1/site/taster')->assertOk()->assertJsonPath('data.scenario.title', 'A quick fix')->assertJsonStructure(['data' => ['academy', 'programme' => ['title', 'slug'], 'scenario' => ['id', 'title', 'content' => ['steps']]]]);
+        $this->get($this->site())->assertSee('Try a simulator now');
+        $this->publish(['taster' => ['enabled' => false]]);
+        $this->fresh()->getJson('http://ubuntu.simuwork.test/api/v1/site/taster')->assertNotFound();
+        $this->get($this->site())->assertDontSee('Try a simulator now');
     }
 }

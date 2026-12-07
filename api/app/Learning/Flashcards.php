@@ -63,6 +63,47 @@ final class Flashcards
             }
         }
 
+        return self::mistakes($e, $locale)->merge($out);
+    }
+
+    /**
+     * W6.3: a card for every simulator step this learner got wrong (front: the step; back: the right move and why),
+     * so review starts with their own mistakes. Cards stay in the deck; a step mastered later simply comes back rarely.
+     *
+     * @return Collection<string, array{card: string, front: string, back: string, lesson: string, lesson_id: string, outcome: string|null, from: string}>
+     */
+    public static function mistakes(Enrolment $e, string $locale): Collection
+    {
+        $wrong = [];
+        foreach (Attempt::query()->where('enrolment_id', $e->id)->whereNotNull('finished_at')->orderBy('finished_at')->get(['activity_id', 'result']) as $a) {
+            foreach ((array) ($a->result['steps'] ?? []) as $step => $r) {
+                if ((int) ($r['mistakes'] ?? 0) > 0) {
+                    $wrong[$a->activity_id][(string) $step] = true;
+                }
+            }
+        }
+        $out = collect();
+        if ($wrong === []) {
+            return $out;
+        }
+        $sims = Activity::query()->whereIn('id', array_keys($wrong))->where('kind', Activity::SCENARIO)->get(['id', 'title', 'content']);
+        foreach ($sims as $sim) {
+            $content = ScenarioContent::localise((array) $sim->content, $locale);
+            foreach ((array) ($content['steps'] ?? []) as $st) {
+                if (! isset($wrong[$sim->id][$st['id'] ?? ''])) {
+                    continue;
+                }
+                $right = match ($st['type'] ?? '') {
+                    'choose' => (string) ($st['options'][$st['answer'] ?? 0] ?? ''),
+                    'type' => (string) ($st['answers'][0] ?? ''),
+                    default => (string) (array_slice((array) ($st['hints'] ?? []), -1)[0] ?? ''),
+                };
+                $key = "m:{$sim->id}:{$st['id']}";
+                $out->put($key, ['card' => $key, 'front' => (string) $st['prompt'], 'back' => trim($right.' — '.(string) ($st['why'] ?? ''), ' —'),
+                    'lesson' => $sim->title, 'lesson_id' => $sim->id, 'outcome' => $st['outcome'] ?? null, 'from' => 'mistake']);
+            }
+        }
+
         return $out;
     }
 
@@ -80,6 +121,7 @@ final class Flashcards
         $due = $states->filter(fn (FlashcardState $s) => $s->due_on->toDateString() <= $today && $deck->has($s->card))->sortBy(fn ($s) => [$s->due_on->toDateString(), $s->box])
             ->take(self::SESSION)->map(fn (FlashcardState $s) => $deck[$s->card] + ['box' => $s->box])->values()->all();
         $finished = Attempt::query()->where('enrolment_id', $e->id)->where('completed', true)->whereIn('activity_id', $deck->pluck('lesson_id')->unique())->distinct()->pluck('activity_id')->all();
+        $finished = [...$finished, ...$deck->where('from', 'mistake')->pluck('lesson_id')->unique()->all()]; // own mistakes are always ready (W6.3)
         $startedToday = $states->filter(fn (FlashcardState $s) => $s->created_at !== null && $s->created_at->setTimezone(self::TZ)->toDateString() === $today)->count();
         $room = max(0, min(self::NEW_PER_DAY - $startedToday, self::SESSION - count($due)));
         $new = $deck->filter(fn ($c) => ! $states->has($c['card']) && in_array($c['lesson_id'], $finished, true))->take($room)->map(fn ($c) => $c + ['box' => 0])->values()->all();

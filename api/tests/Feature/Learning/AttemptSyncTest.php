@@ -14,6 +14,8 @@ use App\Learning\Rewards;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
 use App\Models\Attempt;
+use App\Models\AttendanceMark;
+use App\Models\AttendanceSession;
 use App\Models\Centre;
 use App\Models\Cohort;
 use App\Models\Enrolment;
@@ -25,6 +27,7 @@ use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
 use App\Notifications\WeeklyDigest;
 use App\Programmes\GuideImporter;
+use App\Reports\MostImproved;
 use App\Speech\SpeechTexts;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -839,5 +842,46 @@ final class AttemptSyncTest extends AccessTestCase
         $draft = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf($this->a['L2']->refresh()), platform: true);
         $this->assertNotNull($draft['blocks'][0]['video_asset_id']);
         $this->assertAudited('activities.avatar_made');
+    }
+
+    public function test_w6_a_wrong_move_becomes_a_review_card_and_rush_scores_feed_the_class_league(): void
+    {
+        // A run with a wrong answer at "cause": that step becomes a card, first in my review.
+        $wrong = [['step' => 'unplug', 'action' => 'tap', 'value' => 'wall-switch'], ['step' => 'cause', 'action' => 'choose', 'value' => '0'], ['step' => 'cause', 'action' => 'choose', 'value' => '1'],
+            ['step' => 'fitram', 'action' => 'place', 'value' => 'ram-new>slot-a1']];
+        $this->sync([$this->item('S1', ['result' => ['events' => $wrong]])])->assertOk();
+        $cards = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/cards", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->json('data.new');
+        $this->assertSame(['front' => 'Cause?', 'back' => 'RAM', 'from' => 'mistake'], array_intersect_key($cards[0], array_flip(['front', 'back', 'from'])));
+
+        // Rush hour: only my best is kept, and it is capped.
+        $rush = fn (int $n) => $this->fresh()->postJson($this->url("/learn/enrolments/{$this->enrolment->id}/rush", 'ubuntu.simuwork.test'), ['score' => $n], $this->bearer($this->token));
+        $rush(420)->assertOk()->assertJsonPath('data.new_best', true);
+        $rush(300)->assertOk()->assertJsonPath('data.best', 420)->assertJsonPath('data.new_best', false);
+        $rush(99999)->assertJsonValidationErrors('score');
+        $league = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/league", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->json('data');
+        $this->assertSame([['rank' => 1, 'best' => 420, 'you' => true, 'name' => null]], $league['rush']);
+    }
+
+    public function test_w6_most_improved_this_week_and_the_always_there_badge(): void
+    {
+        // Last week: a run with a mistake. This week: two clean runs.
+        $wrong = [['step' => 'unplug', 'action' => 'tap', 'value' => 'wall-switch'], ['step' => 'cause', 'action' => 'choose', 'value' => '0'], ['step' => 'cause', 'action' => 'choose', 'value' => '1'],
+            ['step' => 'fitram', 'action' => 'place', 'value' => 'ram-new>slot-a1']];
+        $this->sync([$this->item('S1', ['result' => ['events' => $wrong], 'started_at' => '2027-02-02T08:00:00Z', 'finished_at' => '2027-02-02T08:06:00Z'])])->assertOk();
+        $this->sync([$this->item('S1'), $this->item('S1', ['started_at' => '2027-02-09T08:00:00Z', 'finished_at' => '2027-02-09T08:06:00Z'])])->assertOk();
+        $improved = app(TenantContext::class)->runAs($this->ubuntu, fn () => MostImproved::of([$this->enrolment->id]));
+        $this->assertSame($this->enrolment->id, $improved['enrolment_id'] ?? null);
+        $this->assertGreaterThan(0, $improved['gain']);
+
+        // Five classes in a row: "Always there".
+        app(TenantContext::class)->runAs($this->ubuntu, function (): void {
+            for ($i = 1; $i <= 5; $i++) {
+                $session = AttendanceSession::query()->create(['cohort_id' => $this->enrolment->cohort_id, 'place' => 'centre', 'starts_at' => "2027-02-0{$i} 08:00:00", 'ends_at' => "2027-02-0{$i} 12:00:00",
+                    'grace_minutes' => 15, 'secret' => bin2hex(random_bytes(16)), 'closed_at' => "2027-02-0{$i} 12:00:00"]);
+                AttendanceMark::query()->create(['session_id' => $session->id, 'enrolment_id' => $this->enrolment->id, 'status' => $i === 5 ? 'late' : 'present', 'source' => 'learner', 'checked_in_at' => "2027-02-0{$i} 08:05:00", 'flags' => []]);
+            }
+        });
+        $badges = app(TenantContext::class)->runAs($this->ubuntu, fn () => app(Rewards::class)->of($this->enrolment)['badges']);
+        $this->assertTrue(collect($badges)->firstWhere('id', 'always_there')['earned'] ?? $badges['always_there'] ?? false);
     }
 }

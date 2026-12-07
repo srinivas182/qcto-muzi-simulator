@@ -87,7 +87,7 @@ export default function CardsScreen() {
       ) : card ? (
         <View style={{ gap: space.md }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <T variant="caption" tone="muted">{`${t('fc.left', { n: queue!.length })} · ${card.lesson}`}</T>
+            <T variant="caption" tone="muted">{`${t('fc.left', { n: queue!.length })} · ${card.from === 'mistake' ? t('fc.fromMistake', { title: card.lesson }) : card.lesson}`}</T>
             {combo >= 3 ? <T variant="caption" style={{ color: '#C2410C', fontWeight: '800' }}>{t('fc.combo', { n: combo })}</T> : null}
           </View>
           <View {...swipe.panHandlers}><FlipCard key={card.card + queue!.length} front={card.front} back={card.back} flipped={flipped} onFlip={() => setFlipped(!flipped)} /></View>

@@ -22,8 +22,10 @@ use App\Models\ClassSession;
 use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LearnerRating;
+use App\Models\RushScore;
 use App\Models\User;
 use App\Qcto\QctoDetails;
+use App\Reports\MostImproved;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -222,11 +224,39 @@ final class LearnController extends Controller
                 'name' => $e->learner->league_joined_at !== null ? trim(strtok($e->learner->first_names, ' ').' '.mb_substr($e->learner->surname, 0, 1).'.') : null])
             ->sortByDesc('xp')->values();
 
+        // W6.3: the most improved learner this week, and the rush-hour top five (league members only, plus me).
+        $shown = fn (Enrolment $e): ?string => $e->learner->league_joined_at !== null ? trim(strtok($e->learner->first_names, ' ').' '.mb_substr($e->learner->surname, 0, 1).'.') : null;
+        $improved = MostImproved::of($class->pluck('id')->all());
+        $improvedE = $improved === null ? null : $class->firstWhere('id', $improved['enrolment_id']);
+        $rush = RushScore::query()->whereIn('enrolment_id', $class->pluck('id'))->orderByDesc('best')->get()
+            ->filter(fn (RushScore $r) => $r->enrolment_id === $enrolment->id || $class->firstWhere('id', $r->enrolment_id)?->learner->league_joined_at !== null)
+            ->take(5)->values()->map(fn (RushScore $r, int $i) => ['rank' => $i + 1, 'best' => $r->best, 'you' => $r->enrolment_id === $enrolment->id,
+                'name' => $shown($class->firstWhere('id', $r->enrolment_id))]);
+
         return response()->json(['data' => [
             'joined' => $me->league_joined_at !== null,
             'rows' => $rows->map(fn ($r, $i) => $r + ['rank' => $i + 1])->all(),
+            'improved' => $improvedE === null || ($shown($improvedE) === null && $improvedE->id !== $enrolment->id) ? null
+                : ['name' => $shown($improvedE), 'you' => $improvedE->id === $enrolment->id, 'gain' => $improved['gain']],
+            'rush' => $rush->all(),
             'resets' => CarbonImmutable::now(Rewards::TZ)->startOfWeek()->addWeek()->toIso8601String(),
         ]]);
+    }
+
+    /** W6.3: my rush-hour score; only my best is kept. */
+    public function rush(Request $request, Enrolment $enrolment): JsonResponse
+    {
+        if ($enrolment->learner_id !== $this->learner($request)->id) {
+            throw new NotFoundHttpException;
+        }
+        $score = (int) $request->validate(['score' => ['required', 'integer', 'min:0', 'max:3000']])['score'];
+        $row = RushScore::query()->firstOrNew(['enrolment_id' => $enrolment->id]);
+        $better = ! $row->exists || $score > $row->best;
+        $row->best = $better ? $score : $row->best;
+        $row->plays = $row->exists ? $row->plays + 1 : 1;
+        $row->save();
+
+        return response()->json(['data' => ['best' => $row->best, 'new_best' => $better]]);
     }
 
     /** I join or leave my class league (consent is recorded; leaving removes my name at once). */

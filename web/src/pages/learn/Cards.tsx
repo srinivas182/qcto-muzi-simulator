@@ -107,7 +107,7 @@ export default function Cards() {
       ) : card && (
         <>
           <div className="flex items-center justify-between text-[13px] text-muted">
-            <span>{t('fc.left', { n: queue.length })} · {card.lesson}</span>
+            <span>{t('fc.left', { n: queue.length })} · {card.from === 'mistake' ? t('fc.fromMistake', { title: card.lesson }) : card.lesson}</span>
             <span aria-live="polite" className={cx('font-bold', combo >= 3 ? 'text-[#C2410C]' : 'text-muted')}>{combo >= 3 ? t('fc.combo', { n: combo }) : ''}</span>
           </div>
           <div

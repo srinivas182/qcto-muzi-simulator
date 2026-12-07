@@ -125,8 +125,12 @@ final class PerformanceReports
             'strong' => $rows->filter(fn ($r) => $r['cells'][$i] === 'strong')->count(), 'weak' => $rows->filter(fn ($r) => $r['cells'][$i] === 'weak')->count(),
             'tried' => $rows->filter(fn ($r) => in_array($r['cells'][$i], ['strong', 'growing', 'weak'], true))->count()], $codes, array_keys($codes));
 
+        $improved = MostImproved::of($enrolments->pluck('id')->all());
+        $improvedName = $improved === null ? null : $enrolments->firstWhere('id', $improved['enrolment_id'])?->learner->fullName();
+
         return [
             'cohort' => ['id' => $cohort->id, 'name' => $cohort->name],
+            'most_improved' => $improved === null ? null : $improved + ['name' => $improvedName],
             'pipeline' => $pipeline,
             'outcomes' => $outcomes,
             'learners' => $rows->all(),

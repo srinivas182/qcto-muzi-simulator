@@ -66,7 +66,7 @@ function Overview({ onInvoices }: { onInvoices: () => void }) {
             {d.seats_by_programme.map((p) => (
               <li key={p.prefix} className="grid grid-cols-[3.5rem_1fr_3.5rem] items-center gap-3 text-[13px]">
                 <span className="font-mono font-bold text-brand">{p.prefix}</span>
-                <div className="h-2.5 overflow-hidden rounded-full bg-surface-2" title={p.title}><div className="h-full rounded-full bg-brand" style={{ width: `${(p.seats / max) * 100}%` }} /></div>
+                <div className="h-2.5 overflow-hidden rounded-full bg-surface-2" title={p.title}><div className="sw-grow h-full rounded-full bg-brand" style={{ width: `${(p.seats / max) * 100}%` }} /></div>
                 <span className="text-right tabular-nums text-ink">{p.seats}</span>
               </li>
             ))}

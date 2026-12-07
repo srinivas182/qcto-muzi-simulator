@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, BellRing, ClipboardList, Phone, Radio, Target } from 'lucide-react';
+import { ArrowLeft, BellRing, ClipboardList, Phone, Radio, Target, TrendingUp } from 'lucide-react';
 import type { ClassReport as Report, SkillStatus, Risk } from '@simuwork/core';
 import { Badge, Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -47,7 +47,7 @@ export default function ClassReport() {
             <li key={p.stage} className="rounded-xl bg-surface-2 p-3">
               <p className="text-[22px] font-bold tabular-nums text-ink">{p.count}</p>
               <p className="text-[12px] text-muted">{t(`cr.stage.${p.stage}`)}</p>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-brand" style={{ width: `${(100 * p.count) / top}%` }} /></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className="sw-grow h-full rounded-full bg-brand" style={{ width: `${(100 * p.count) / top}%` }} /></div>
             </li>
           ))}
         </ol>
@@ -68,6 +68,13 @@ export default function ClassReport() {
               </li>
             ))}
           </ul>
+        </Card>
+      )}
+
+      {r.most_improved && (
+        <Card className="flex items-center gap-3 border-[#0E7C66]/30 bg-[#E6F4F0] p-4 dark:bg-[#0E7C66]/15">
+          <TrendingUp aria-hidden className="size-6 shrink-0 text-[#0E7C66]" />
+          <p className="text-[14px] text-ink"><b>{t('cr.improved')}</b> {t('cr.improvedBody', { name: r.most_improved.name ?? '', from: r.most_improved.from, to: r.most_improved.to })}</p>
         </Card>
       )}
 

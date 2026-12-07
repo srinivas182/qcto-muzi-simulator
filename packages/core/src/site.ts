@@ -13,6 +13,8 @@ export interface SiteDraft {
   contact: { phone: string; email: string; whatsapp: string; address: string; hours: string };
   show_stats: boolean;
   show_simulators: boolean;
+  /** W6.2: visitors may try one simulator without signing up. */
+  taster?: { enabled: boolean; code: string | null };
 }
 
 export interface SiteEditor {
@@ -22,6 +24,7 @@ export interface SiteEditor {
   changed: boolean;
   offered: { code: string; title: string }[];
   centres: { id: string; name: string }[];
+  tasters?: { code: string; title: string; programme: string; minutes: number }[];
 }
 
 export type ApplicationStatus = 'new' | 'contacted' | 'accepted' | 'waitlist' | 'declined';

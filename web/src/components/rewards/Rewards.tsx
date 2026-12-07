@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Award, BadgeCheck, Briefcase, Flame, HeartHandshake, Rocket, ShieldCheck, Sparkles, Star, Target, Trophy, Wrench } from 'lucide-react';
+import { Award, BadgeCheck, Briefcase, CalendarCheck, Flame, HeartHandshake, Rocket, ShieldCheck, Sparkles, Star, Target, Trophy, Wrench } from 'lucide-react';
 import { levelProgress, type BadgeId, type RewardLevel, type RewardSummary } from '@simuwork/core';
 import { cx } from '../ui';
 import { useI18n } from '../../lib/i18n';
@@ -76,7 +76,7 @@ export function RewardStrip({ r, eid }: { r: RewardSummary; eid: string }) {
 
 export const BADGE_ICON: Record<BadgeId, typeof Award> = {
   first_run: Rocket, three_stars: Star, first_time_fix: Wrench, real_job: Briefcase, safety_first: ShieldCheck,
-  customer_champion: HeartHandshake, streak_7: Flame, job_ready: BadgeCheck,
+  customer_champion: HeartHandshake, streak_7: Flame, job_ready: BadgeCheck, always_there: CalendarCheck,
 };
 
 export function BadgeTile({ id, earned }: { id: BadgeId; earned: boolean }) {

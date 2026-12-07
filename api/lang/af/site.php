@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'nav_programmes' => 'Programme', 'nav_apply' => 'Doen aansoek', 'nav_sign_in' => 'Teken in', 'apply_now' => 'Doen nou aansoek', 'language' => 'Taal',
+    'nav_programmes' => 'Programme', 'nav_apply' => 'Doen aansoek', 'nav_sign_in' => 'Teken in', 'try_now' => 'Probeer nou ’n simulator (geen registrasie)', 'apply_now' => 'Doen nou aansoek', 'language' => 'Taal',
     'programmes_title' => 'Programme', 'programmes_sub' => 'Beroepsprogramme wat tot regte werk lei.',
     'sims_title' => 'Oefen op werklike-werk-simulators', 'sims_sub' => 'Voor die werkplek doen jy die werk in 3D: op jou foon of rekenaar, so dikwels as wat jy nodig het.',
     'why_title' => 'Hoekom saam met ons leer', 'stats_learners' => 'leerders', 'stats_runs' => 'simulator-oefeninge', 'stats_attendance' => 'bywoning hierdie maand',

@@ -42,7 +42,7 @@ final class Attendance
 
     public function __construct(private readonly AuditLogger $audit, private readonly ConsentService $consents) {}
 
-    /** @param array{starts_at: string, ends_at: string, place?: string, title?: string|null, grace_minutes?: int} $data */
+    /** @param array{starts_at: string, ends_at: string, place?: string, title?: string|null, grace_minutes?: int, selfie?: bool} $data */
     public function open(Cohort $cohort, array $data, User $by): AttendanceSession
     {
         $place = ($data['place'] ?? 'centre') === 'online' ? 'online' : 'centre';
@@ -50,6 +50,8 @@ final class Attendance
             'cohort_id' => $cohort->id, 'centre_id' => $place === 'centre' ? $cohort->centre_id : null, 'place' => $place,
             'title' => $data['title'] ?? null, 'starts_at' => CarbonImmutable::parse($data['starts_at'])->utc(), 'ends_at' => CarbonImmutable::parse($data['ends_at'])->utc(),
             'grace_minutes' => $data['grace_minutes'] ?? 15, 'secret' => bin2hex(random_bytes(32)), 'opened_by' => $by->id,
+            // W6.3: the facilitator may switch the selfie off for this register only (null keeps the provider's setting).
+            'selfie' => isset($data['selfie']) && $data['selfie'] === false ? false : null,
         ]);
         $this->audit->record('attendance.opened', $session, null, ['cohort' => $cohort->id], $by);
 
@@ -121,7 +123,7 @@ final class Attendance
         if ($session === null) {
             throw ValidationException::withMessages(['code' => 'That code is not right, or has expired. Check the code on the screen and try again.']);
         }
-        if ($selfie === null && self::selfieRequired()) {
+        if ($selfie === null && self::selfieRequired(null, $session)) {
             throw ValidationException::withMessages(['selfie' => 'selfie_required']);
         }
         if ($selfie !== null && ! ($data['consent'] ?? false) && ! $this->agreed($user)) {
@@ -172,8 +174,11 @@ final class Attendance
     }
 
     /** A selfie with the GPS stamp is on by default; a provider can switch it off (decided with Srini, Nov 2026). */
-    public static function selfieRequired(?Tenant $tenant = null): bool
+    public static function selfieRequired(?Tenant $tenant = null, ?AttendanceSession $session = null): bool
     {
+        if ($session?->selfie === false) {
+            return false; // switched off for this register (W6.3)
+        }
         $tenant ??= app(TenantContext::class)->tenant();
 
         return (bool) ($tenant?->settings['attendance']['selfie'] ?? true);
@@ -263,7 +268,7 @@ final class Attendance
         return [
             'id' => $session->id, 'cohort' => ['id' => $session->cohort_id, 'name' => $session->cohort->name], 'title' => $session->title,
             'place' => $session->place, 'starts_at' => $session->starts_at->toIso8601String(), 'ends_at' => $session->ends_at->toIso8601String(),
-            'grace_minutes' => $session->grace_minutes, 'closed' => $session->closed_at !== null,
+            'grace_minutes' => $session->grace_minutes, 'closed' => $session->closed_at !== null, 'selfie' => self::selfieRequired(null, $session),
             'counts' => ['present' => $rows->where('status', 'present')->count(), 'late' => $rows->where('status', 'late')->count(),
                 'absent' => $rows->where('status', 'absent')->count(), 'waiting' => $rows->where('status', 'waiting')->count(),
                 'flagged' => $rows->filter(fn ($r) => $r['flags'] !== [] && ! ($r['flags'] === ['offline']))->count()],

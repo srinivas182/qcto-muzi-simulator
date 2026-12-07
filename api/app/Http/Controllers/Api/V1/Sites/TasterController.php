@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Sites;
+
+use App\Http\Controllers\Controller;
+use App\Learning\LearnContent;
+use App\Learning\ScenarioContent;
+use App\Models\Programme;
+use App\Models\ProgrammeVersion;
+use App\Sites\ProviderSite;
+use App\Tenancy\TenantContext;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+/**
+ * W6.2: "Try a simulator" on a provider's website. Anyone may play the chosen simulator in practice mode without
+ * signing up; nothing about the visitor is stored. Off when the site or the taster is off.
+ */
+final class TasterController extends Controller
+{
+    public function __construct(private readonly TenantContext $context, private readonly ProviderSite $sites) {}
+
+    public function show(Request $request): JsonResponse
+    {
+        $tenant = $this->context->tenant();
+        $activity = $tenant === null ? null : $this->sites->taster($tenant);
+        abort_if($activity === null, 404);
+        $locale = LearnContent::locale($request->query('locale'));
+        $version = ProgrammeVersion::query()->findOrFail($activity->programme_version_id);
+        $programme = Programme::query()->findOrFail($version->programme_id);
+        $content = ScenarioContent::localise($activity->content ?? [], $locale);
+        $served = $locale === 'en' || isset($activity->content['review'][$locale]['by']) ? $locale : 'en';
+
+        return response()->json(['data' => [
+            'academy' => (string) ($tenant->branding['display_name'] ?? $tenant->name),
+            'programme' => ['title' => $programme->title, 'slug' => Str::slug($programme->title)],
+            'scenario' => [
+                'id' => $activity->id, 'code' => $activity->code, 'title' => $activity->title, 'summary' => $activity->summary, 'minutes' => $activity->minutes,
+                'content_version' => $activity->content_version, 'locale' => $served, 'content' => $content, 'audio' => LearnContent::audio($content, $served),
+                'lessons' => [], 'results' => ['practice' => null, 'job' => null], 'roleplay' => false,
+            ],
+        ]])->header('Cache-Control', 'public, max-age=300');
+    }
+}

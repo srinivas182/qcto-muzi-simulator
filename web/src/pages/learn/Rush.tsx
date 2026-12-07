@@ -32,6 +32,7 @@ export default function Rush() {
   const deadline = useRef(0);
   const attempt = useRef<Promise<string> | null>(null);
   const [round, setRound] = useState(0);
+  const posted = useRef(0); // the class league keeps each learner's best (W6.3)
   const total = scenarios.data ? rushSeconds(scenarios.data.map((s) => ({ minutes: s.minutes }))) : 0;
 
   // The one shared clock.
@@ -107,6 +108,7 @@ export default function Rush() {
     const before = rushBest(eid);
     const isBest = before === null || final.total > before;
     if (isBest && results.length > 0) saveRushBest(eid, final.total);
+    if (posted.current !== round) { posted.current = round; void api(`/learn/enrolments/${eid}/rush`, { method: 'POST', body: { score: Math.min(3000, final.total) } }).catch(() => undefined); }
     const avg = results.length ? Math.round(results.reduce((n, r) => n + r.score, 0) / sc.length) : 0;
     return (
       <div className="sw-in mx-auto max-w-md space-y-4 pt-4">

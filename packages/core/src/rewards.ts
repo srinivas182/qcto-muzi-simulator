@@ -11,7 +11,7 @@ export interface RewardSummary {
   week: { done: number; goal: number };
   stars: { earned: number; max: number };
 }
-export type BadgeId = 'first_run' | 'three_stars' | 'first_time_fix' | 'real_job' | 'safety_first' | 'customer_champion' | 'streak_7' | 'job_ready';
+export type BadgeId = 'first_run' | 'three_stars' | 'first_time_fix' | 'real_job' | 'safety_first' | 'customer_champion' | 'streak_7' | 'job_ready' | 'always_there';
 export interface LearnRewards extends RewardSummary {
   simulators: Record<string, { stars: number; best: number; runs: number }> | [];
   badges: { id: BadgeId; earned: boolean }[];

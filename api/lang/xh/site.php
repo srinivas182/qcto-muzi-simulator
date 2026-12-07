@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'nav_programmes' => 'Iinkqubo', 'nav_apply' => 'Faka isicelo', 'nav_sign_in' => 'Ngena', 'apply_now' => 'Faka isicelo ngoku', 'language' => 'Ulwimi',
+    'nav_programmes' => 'Iinkqubo', 'nav_apply' => 'Faka isicelo', 'nav_sign_in' => 'Ngena', 'try_now' => 'Zama i-simulator ngoku (akufuneki ubhalise)', 'apply_now' => 'Faka isicelo ngoku', 'language' => 'Ulwimi',
     'programmes_title' => 'Iinkqubo', 'programmes_sub' => 'Iinkqubo zemisebenzi ezikhokelela kwimisebenzi yokwenyani.',
     'sims_title' => 'Ziqhelise kwii-simulator zomsebenzi wokwenyani', 'sims_sub' => 'Phambi kokuya emsebenzini, wenza umsebenzi nge-3D: efowunini okanye kwikhompyutha, kangangoko ufuna.',
     'why_title' => 'Kutheni ufunda nathi', 'stats_learners' => 'abafundi', 'stats_runs' => 'ukuziqhelisa kwii-simulator', 'stats_attendance' => 'ukubakho kule nyanga',

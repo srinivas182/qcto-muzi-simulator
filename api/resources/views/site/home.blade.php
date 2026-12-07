@@ -23,7 +23,7 @@
     <h1>{{ $site['hero']['headline'] }}</h1>
     @if ($site['hero']['subline'])<p>{{ $site['hero']['subline'] }}</p>@endif
     <a class="btn" href="{{ $u('/apply') }}">{{ $t('apply_now') }}</a>
-    <a class="btn ghost" href="{{ $u('/#programmes') }}" style="margin-left:8px">{{ $t('nav_programmes') }}</a>
+    @if ($site['try'] ?? false)<a class="btn ghost" href="/try{{ $L === $default ? '' : '?lang='.$L }}" style="margin-left:8px">{{ $t('try_now') }}</a>@else<a class="btn ghost" href="{{ $u('/#programmes') }}" style="margin-left:8px">{{ $t('nav_programmes') }}</a>@endif
   </div>
   @if ($site['hero']['image_url'])
     <img src="{{ $site['hero']['image_url'] }}" alt="" width="520" height="360" fetchpriority="high">

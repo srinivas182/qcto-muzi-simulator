@@ -54,6 +54,7 @@ use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Sites\ApplicationController;
 use App\Http\Controllers\Api\V1\Sites\SiteAdminController;
+use App\Http\Controllers\Api\V1\Sites\TasterController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
@@ -124,6 +125,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
     // Training provider context (provider sub-domain, custom domain, or X-Tenant on platform hosts).
     Route::middleware(['tenant', 'support'])->group(function () use ($authRoutes, $accessRoutes): void {
         Route::get('/tenant', CurrentTenantController::class)->name('tenant.current');
+        Route::get('/site/taster', [TasterController::class, 'show'])->middleware('throttle:30,1')->name('site.taster'); // W6.2: public, no sign-in
 
         Route::middleware('throttle:auth')->group(function (): void {
             Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
@@ -287,6 +289,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/report', [PerformanceController::class, 'mine'])->whereUuid('enrolment')->name('learn.report');
                 Route::get('/learn/enrolments/{enrolment}/attendance', [AttendanceController::class, 'mine'])->whereUuid('enrolment')->name('learn.attendance');
                 Route::get('/learn/enrolments/{enrolment}/league', [LearnController::class, 'league'])->whereUuid('enrolment')->name('learn.league');
+                Route::post('/learn/enrolments/{enrolment}/rush', [LearnController::class, 'rush'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('learn.rush');
                 Route::put('/learn/me/league', [LearnController::class, 'joinLeague'])->middleware('throttle:20,1')->name('learn.league.join');
                 Route::get('/learn/enrolments/{enrolment}/rewards', [LearnController::class, 'rewards'])->whereUuid('enrolment')->name('learn.rewards');
                 Route::get('/learn/enrolments/{enrolment}/checklist', [LearnController::class, 'checklist'])->whereUuid('enrolment')->name('learn.checklist');
