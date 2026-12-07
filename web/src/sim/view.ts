@@ -457,6 +457,17 @@ export class SceneView {
     });
   }
 
+  /** W5.2: the same scene, placed on a real table (see ar.ts). The normal view comes back when AR ends. */
+  async startAr(overlay: HTMLElement, onPlaced: () => void, onEnd: () => void): Promise<{ end: () => void }> {
+    const { startAr } = await import('./ar');
+    const shown = (o: Object3D | null): boolean => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+    return startAr({
+      renderer: this.renderer, scene: this.scene, overlay, onTap: this.onTap, onPlaced,
+      pickable: (o) => (shown(o) && o.userData.id ? String(o.userData.id) : null),
+      onEnd: () => { onEnd(); this.fit(); },
+    });
+  }
+
   private pick(e: PointerEvent) {
     const r = this.canvas.getBoundingClientRect();
     const ray = new Raycaster();

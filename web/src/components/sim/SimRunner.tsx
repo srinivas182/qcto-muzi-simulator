@@ -9,6 +9,7 @@ import { buzz, play, playClip, stopClip } from '../../sim/audio';
 import { buzzFor, soundsFor } from '../../sim/sounds';
 import { isSlow, parseChoice, startQuality, stepDown, type Quality, type QualityChoice } from '../../sim/quality';
 import { LookPicker, name as lookName, type Look } from './LookPicker';
+import { SpeakReply } from './SpeakReply';
 import { Talk } from './Talk';
 
 const Scene3D = lazy(() => import('./Scene3D'));
@@ -46,7 +47,7 @@ function speak(text: string, locale: string) {
  * One run of a scenario. Every move goes through the shared reducer and is reported to `onMove`, so the
  * attempt is saved on the device as the learner goes; `onDone` fires once the last step is done.
  */
-export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, onMove, onDone, onQuit }: {
+export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, clockless = false, onMove, onDone, onQuit }: {
   content: ScenarioContent; mode: SimMode; customer: string | null;
   /** Natural voice clips per step (W2.3); without them the read-aloud uses the device voice. */
   audio?: ScenarioAudio | [];
@@ -56,6 +57,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   roleplay?: (stepId: string, said: string, variant: string | null) => Promise<RoleplayTurn>;
   /** Force a cause (Scenario Studio preview); otherwise one is picked at random. */
   variant?: string | null;
+  /** Rush hour (W5.3) shows one shared clock instead of each job's own. */
+  clockless?: boolean;
   onMove: (s: SimState, seconds: number) => void; onDone: (s: SimState, seconds: number) => void; onQuit: () => void;
 }) {
   const { t, tx, locale } = useI18n();
@@ -183,7 +186,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
         <span className="font-semibold text-ink">{t('sim.step', { n: s.step + 1, total: s.steps.length })}</span>
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full bg-brand transition-[width]" style={{ width: `${(100 * s.step) / s.steps.length}%` }} /></span>
-        {mode === 'job' && <span className={cx('flex items-center gap-1 font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span>}
+        {mode === 'job' && !clockless && <span className={cx('flex items-center gap-1 font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span>}
         <button type="button" aria-pressed={voice} aria-label={voice ? t('sim.voiceOn') : t('sim.voiceOff')} title={voice ? t('sim.voiceOn') : t('sim.voiceOff')} onClick={switchVoice}
           className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2">{voice ? <Speech className="size-4" /> : <MicOff className="size-4" />}</button>
         <button type="button" aria-pressed={sound} aria-label={sound ? t('sim.soundOn') : t('sim.soundOff')} title={sound ? t('sim.soundOn') : t('sim.soundOff')} onClick={switchSound}
@@ -224,6 +227,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           <textarea id="sw-say" rows={2} maxLength={400} value={said} onChange={(e) => setSaid(e.target.value)} disabled={aiState === 'busy'}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); say(); } }}
             className="w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-[15px] text-ink focus:border-brand focus:outline-none" />
+          <SpeakReply onText={setSaid} />
           <p className="text-[12px] text-muted">{t('sim.talk.sayNote')}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" loading={aiState === 'busy'} disabled={said.trim().length < 2}>{t('sim.talk.send')}</Button>
@@ -234,6 +238,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       {talk && roleplay && aiState === 'down' && <p role="status" className="rounded-xl bg-surface-2 px-3 py-2 text-[13px] text-ink">{t('sim.talk.aiDown')}</p>}
       {step.type === 'choose' && canSay && !showReplies ? null : step.type === 'choose' ? (
         <div className="grid gap-2" role="group" aria-label={talk ? t('sim.talk.reply') : undefined}>
+          {talk && <SpeakReply key={step.id} replies={step.options} onPick={choose} />}
           {step.options.map((o, i) => (
             <button key={i} type="button" onClick={() => choose(i)} className="min-h-[52px] rounded-xl border-[1.5px] border-line bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand">{o}</button>
           ))}

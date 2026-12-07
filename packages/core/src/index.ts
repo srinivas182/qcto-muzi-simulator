@@ -23,3 +23,4 @@ export * from './reports';
 export * from './explainer';
 export * from './site';
 export * from './deskWords';
+export * from './spoken';

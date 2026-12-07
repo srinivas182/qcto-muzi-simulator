@@ -1,7 +1,7 @@
 import { RecapCard } from '../../components/course/RecapCard';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Box, CheckCircle2, CircleDot, Circle, ClipboardCheck, ListChecks, CalendarCheck, Trophy } from 'lucide-react';
+import { ArrowLeft, BookOpen, Box, CheckCircle2, CircleDot, Circle, ClipboardCheck, ListChecks, CalendarCheck, Flame, Trophy } from 'lucide-react';
 import type { LearnActivity, LearnRewards } from '@simuwork/core';
 import { Stars } from '../../components/rewards/Rewards';
 import { Card, cx, Skeleton } from '../../components/ui';
@@ -34,6 +34,12 @@ export default function Programme() {
             <Trophy className="size-5 text-brand" />
             <span className="flex-1"><span className="block font-semibold text-ink">{t('rep.title')}</span><span className="block text-[13px] text-muted">{t('rep.cardLead')}</span></span>
           </Link>
+          {d.activities.filter((a) => a.kind === 'scenario').length >= 2 && (
+            <Link to={`/learn/enrolments/${eid}/rush`} className="mt-3 flex items-center gap-3 rounded-2xl border border-[#F97316]/40 bg-[#FFF4EC] px-4 py-3 hover:border-[#F97316] dark:bg-[#F97316]/10">
+              <Flame className="size-5 text-[#F97316]" />
+              <span className="flex-1"><span className="block font-semibold text-ink">{t('rush.title')}</span><span className="block text-[13px] text-muted">{t('rush.lead')}</span></span>
+            </Link>
+          )}
           <Link to={`/learn/enrolments/${eid}/attendance`} className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:border-brand">
             <CalendarCheck className="size-5 text-brand" />
             <span className="flex-1"><span className="block font-semibold text-ink">{t('ck.title')}</span><span className="block text-[13px] text-muted">{t('ck.cardLead')}</span></span>
