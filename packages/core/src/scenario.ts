@@ -233,6 +233,19 @@ export interface SimScore {
   steps: Record<string, { mistakes: number; hints: number; done: boolean }>;
 }
 
+/**
+ * CW1: the order to show a step's (or a lesson check's) options in, so the right answer is not always in the same
+ * place. Stable for one seed (it doesn't jump around while the learner reads), different between runs.
+ */
+export function shuffledOrder(n: number, seed: string): number[] {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  const next = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+  const out = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [out[i], out[j]] = [out[j]!, out[i]!]; }
+  return out;
+}
+
 /** Same rules as the server: 1 per step, less 0.25 per mistake and 0.15 per hint; safety mistakes fail real-job mode. */
 export function scoreRun(content: ScenarioContent, events: SimEvent[], mode: SimMode, variant: string | null = null): SimScore {
   const ids = (content.variants ?? []).map((v) => v.id);

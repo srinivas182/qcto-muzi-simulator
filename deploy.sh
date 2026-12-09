@@ -214,6 +214,9 @@ cmd_update() {
   compose_tag "$tag" up -d app worker scheduler
   if healthy "$tag" && artisan migrate --force && artisan config:cache >/dev/null && artisan route:cache >/dev/null && artisan ops:check >/dev/null; then
     compose_tag "$tag" restart worker scheduler >/dev/null
+    # A demo server (staging) gets new content waves straight away; a production server loads them on purpose
+    # (./deploy.sh artisan content:wave1), because they are drafts that wait for the SMEs' review.
+    [ "$(getenv APP_ENV)" = staging ] && { artisan content:wave1 || say "Content wave not loaded (see above); the update itself is fine."; }
     ok "Updated to $tag."
   else
     printf '\033[1;31m✗ Release %s failed its checks. Rolling back to %s…\033[0m\n' "$tag" "$from" >&2
