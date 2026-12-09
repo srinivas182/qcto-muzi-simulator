@@ -8,6 +8,7 @@ use App\Authorization\PermissionRegistry;
 use App\Identity\Messaging\CodeDelivery;
 use App\Identity\Messaging\CodeSender;
 use App\Models\User;
+use App\Platform\MailSettings;
 use App\Platform\PlatformSettings;
 use App\Tenancy\Dns\DnsResolver;
 use App\Tenancy\Dns\SystemDnsResolver;
@@ -37,6 +38,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Brevo's email API (MAIL_MAILER=brevo, BREVO_API_KEY): for servers that send through Brevo without SMTP.
         Mail::extend('brevo', fn (array $config) => (new BrevoTransportFactory)->create(new Dsn('brevo+api', 'default', (string) ($config['key'] ?? ''))));
+
+        // W11: HQ → Settings → Email wins over .env, so HQ can switch provider without touching the server.
+        $this->app->afterResolving('mail.manager', fn () => $this->app->make(MailSettings::class)->apply());
 
         // Sign-in endpoints: generous for real people, hostile to scripted guessing.
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(30)->by((string) $request->ip()));

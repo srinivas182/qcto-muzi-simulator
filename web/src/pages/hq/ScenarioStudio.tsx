@@ -9,6 +9,7 @@ import { SimRunner } from '../../components/sim/SimRunner';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { ImprovePanel } from './ImprovePanel';
 import { can, useSession } from '../../lib/session';
 
 const LOCALES: ContentLocale[] = ['en', 'zu', 'xh', 'af'];
@@ -78,6 +79,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge tone={a.status === 'published' ? 'success' : 'neutral'}>{t(a.status === 'published' ? 'cs.status.published' : 'cs.status.draft')}{a.status === 'published' ? ` · v${a.content_version}` : ''}</Badge>
             {a.has_draft && a.status === 'published' && <Badge tone="warning">{t('cs.status.changed')}</Badge>}
+            {a.review.en === 'ai' && <Badge tone="brand"><Sparkles className="size-3" />{t('ss.ai.badge')}</Badge>}
             {sc.variants.length > 1 && <Badge tone="brand"><GitBranch className="size-3" />{t('ss.causesN', { n: sc.variants.length })}</Badge>}
           </div>
         </div>
@@ -106,6 +108,11 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
         )}
       </div>
       {a.problems.length > 0 && !dirty && <div role="alert" className="mb-4 rounded-xl border border-[#F5C26B] bg-[#FFF7E6] px-4 py-3 text-[13px] text-[#7A4A00] dark:bg-[#9A5B00]/20 dark:text-[#F5C26B]"><p className="font-semibold">{t('ls.beforePublish')}</p><ul className="mt-1 list-disc pl-5">{a.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
+
+      {author && locale === 'en' && (
+        <ImprovePanel a={a} busy={call.isPending && call.variables?.path === '/ai-improve'} disabled={dirty}
+          onImprove={(feedback) => call.mutate({ path: '/ai-improve', body: { feedback }, msg: t('ss.ai.improved') })} />
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_440px]">
         <div className="space-y-3">

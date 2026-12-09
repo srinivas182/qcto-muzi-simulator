@@ -60,7 +60,7 @@ export const RevealInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTML
   if (type !== 'password') return <input ref={ref} type={type} className={className} {...rest} />;
   return (
     <div className="relative">
-      <input ref={ref} type={shown ? 'text' : 'password'} className={cx(className, 'pr-11')} {...rest} />
+      <input ref={ref} type={shown ? 'text' : 'password'} className={cx('w-full', className, 'pr-11')} {...rest} />
       <button type="button" onClick={() => setShown((v) => !v)} aria-pressed={shown} aria-label={t(shown ? 'common.hidePassword' : 'common.showPassword')} title={t(shown ? 'common.hidePassword' : 'common.showPassword')}
         className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
         {shown ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}

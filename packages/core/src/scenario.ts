@@ -288,6 +288,9 @@ export interface StudioScenarioDetail extends StudioActivity {
   /** Ready-made scenes and their objects. */
   scenes: Record<string, string[]>;
   ai_ready: boolean;
+  /** W11: the description an AI-made simulator came from, and the feedback applied since (newest last). */
+  prompt?: string | null;
+  feedback?: { text: string; by: string; at: string }[];
 }
 
 /** A scenario in one language, for the studio preview (missing translations stay in English). */

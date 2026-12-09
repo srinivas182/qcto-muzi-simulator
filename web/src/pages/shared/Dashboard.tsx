@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, Palette, ScrollText, ShieldCheck } from 'lucide-react';
 import { useSignedIn } from '../../app/access';
@@ -7,6 +7,9 @@ import { navIcon } from '../../lib/icons';
 import { sectionKey, useI18n } from '../../lib/i18n';
 import { can } from '../../lib/session';
 import { greetingKey } from '../../lib/time';
+
+// W11: HQ's set-up checklist, loaded only for HQ staff who manage settings.
+const SetupChecklist = lazy(() => import('../hq/SetupChecklist'));
 
 /** HQ and provider home: greeting, set-up checklist and every area this person can open. */
 export default function Dashboard() {
@@ -34,6 +37,8 @@ export default function Dashboard() {
         <h1 className="relative mt-2 text-[30px] font-bold tracking-tight sm:text-[34px]">{t(greetingKey(hour), { name: first })}</h1>
         <p className="relative mt-1.5 max-w-xl text-[15px] text-white/75">{hq ? t('home.hqLead') : t('home.adminLead', { academy })}</p>
       </div>
+
+      {hq && can(session, 'settings.manage') && <Suspense fallback={null}><SetupChecklist /></Suspense>}
 
       {setup.length > 0 && (
         <section className="mb-10">

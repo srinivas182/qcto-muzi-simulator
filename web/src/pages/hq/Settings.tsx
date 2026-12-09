@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useLocation } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, PlugZap } from 'lucide-react';
 import { Badge, Button, Card, PageHeader, Skeleton, useToast, RevealInput } from '../../components/ui';
@@ -6,6 +7,7 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { VoicesCard } from './VoicesCard';
 import { AvatarCard } from './AvatarCard';
+import { EmailCard } from './EmailCard';
 
 type Ai = { configured: boolean; source: 'settings' | 'env' | null; last4: string | null; model: string; saved: { by: string | null; at: string | null } | null };
 
@@ -30,6 +32,13 @@ export default function Settings() {
     onSuccess: (r) => toast(r.data.ok ? t('set.ai.works') : t('set.ai.fails', { message: r.data.message ?? '' }), r.data.ok ? 'success' : 'error'),
   });
   const ai = q.data?.data;
+  // W11: the set-up checklist links straight to a card (#email, #ai, #voices, #avatar).
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash || !ai) return;
+    const id = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    return () => window.clearTimeout(id);
+  }, [hash, ai]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const body: { key?: string; model?: string } = {};
@@ -41,7 +50,7 @@ export default function Settings() {
     <div className="sw-in">
       <PageHeader title={t('set.title')} lead={t('set.lead')} />
       {!ai ? <Skeleton className="h-48 rounded-2xl" /> : (
-        <Card className="p-5">
+        <Card id="ai" className="scroll-mt-24 p-5">
           <div className="flex flex-wrap items-start gap-3">
             <KeyRound className="mt-0.5 size-5 text-brand" />
             <div className="min-w-0 flex-1">
@@ -70,6 +79,7 @@ export default function Settings() {
           </form>
         </Card>
       )}
+      <EmailCard />
       <VoicesCard />
       <AvatarCard />
     </div>

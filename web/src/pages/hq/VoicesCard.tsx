@@ -60,7 +60,7 @@ export function VoicesCard() {
   const since = (s: Saved) => (s?.by ? ` · ${t('set.ai.savedBy', { name: s.by, date: new Date(s.at ?? '').toLocaleDateString(locale) })}` : '');
 
   return (
-    <Card className="mt-4 p-5">
+    <Card id="voices" className="mt-4 scroll-mt-24 p-5">
       <div className="flex flex-wrap items-start gap-3">
         <AudioLines className="mt-0.5 size-5 text-brand" />
         <div className="min-w-0 flex-1">

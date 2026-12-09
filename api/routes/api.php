@@ -37,6 +37,8 @@ use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AvatarSettingsController;
+use App\Http\Controllers\Api\V1\Platform\MailSettingsController;
+use App\Http\Controllers\Api\V1\Platform\SetupController;
 use App\Http\Controllers\Api\V1\Platform\SpeechSettingsController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
 use App\Http\Controllers\Api\V1\Programmes\CoverageController;
@@ -357,6 +359,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/settings/ai', [AiSettingsController::class, 'show'])->name('settings.ai.show');
                 Route::put('/settings/ai', [AiSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.ai.update');
                 Route::post('/settings/ai/test', [AiSettingsController::class, 'test'])->middleware('throttle:5,1')->name('settings.ai.test');
+                Route::get('/settings/email', [MailSettingsController::class, 'show'])->name('settings.email.show'); // W11
+                Route::put('/settings/email', [MailSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.email.update');
+                Route::post('/settings/email/test', [MailSettingsController::class, 'test'])->middleware('throttle:5,1')->name('settings.email.test');
+                Route::get('/setup', [SetupController::class, 'index'])->name('setup'); // W11: HQ setup checklist
                 Route::get('/settings/avatar', [AvatarSettingsController::class, 'show'])->name('settings.avatar.show');
                 Route::put('/settings/avatar', [AvatarSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.avatar.update');
                 Route::get('/settings/voices', [SpeechSettingsController::class, 'show'])->name('settings.voices.show');
@@ -395,6 +401,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/programmes/{programme}/production/draft', [ProductionController::class, 'draft'])->middleware('throttle:10,1')->name('programmes.production.draft');
                 Route::post('/activities/{activity}/avatar', [LessonStudioController::class, 'avatar'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.avatar');
                 Route::post('/activities/{activity}/ai-draft', [LessonStudioController::class, 'aiDraft'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.ai-draft');
+                Route::post('/programmes/{programme}/simulators/describe', [LessonStudioController::class, 'describe'])->middleware('throttle:10,1')->name('programmes.simulators.describe'); // W11
+                Route::post('/activities/{activity}/ai-improve', [LessonStudioController::class, 'improve'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.ai-improve'); // W11
                 Route::post('/activities/{activity}/translate', [LessonStudioController::class, 'translate'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.translate');
                 Route::post('/content-assets', [LessonStudioController::class, 'upload'])->middleware('throttle:60,1')->name('content-assets.store');
             });
