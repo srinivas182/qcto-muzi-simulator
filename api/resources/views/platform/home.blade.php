@@ -1,0 +1,124 @@
+{{-- W7: the platform's landing page for training providers (bare domain and www.). Server-rendered, no JavaScript. --}}
+@php
+    $p1 = $brand['primary']; $acc = $brand['accent']; $nav = $brand['nav'];
+    $t = fn (string $k, array $r = []) => __("site.{$k}", $r, 'en');
+    $initials = mb_strtoupper(mb_substr($name, 0, 1).mb_substr(preg_replace('/^.*?(?=[A-Z][a-z]*$)/u', '', $name) ?: $name, 0, 1));
+    $demo = $email ? 'mailto:'.$email.'?subject='.rawurlencode('Demo of '.$name) : ($whatsapp ? 'https://wa.me/'.$whatsapp : $hq);
+    $title = $name.': workplace simulators for QCTO occupational programmes';
+    $desc = 'Learners practise the real job in 3D on their phones, in their own language. Academies get attendance, assessment evidence and reports for QCTO and the SETAs.';
+@endphp
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ $title }}</title>
+<meta name="description" content="{{ $desc }}">
+<meta property="og:type" content="website"><meta property="og:title" content="{{ $title }}"><meta property="og:description" content="{{ $desc }}">
+<meta name="theme-color" content="{{ $nav }}">
+<script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'SoftwareApplication', 'name' => $name, 'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Web, Android', 'description' => $desc], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+@include('site._css', ['layout' => 'clean'])
+</head>
+<body>
+<header class="top"><div class="w">
+  <a class="brand" href="/"><span class="mono" aria-hidden="true">{{ $initials }}</span><span>{{ $name }}</span></a>
+  <nav class="nav" aria-label="Main">
+    <a class="hide-s" href="#programmes">Programmes</a>
+    <a class="hide-s" href="#how">How it works</a>
+    <a class="hide-s" href="#privacy">Privacy</a>
+    <a href="{{ $hq }}">Sign in</a>
+    <a class="btn btn-a btn-sm" href="{{ $demo }}">Book a demo</a>
+  </nav>
+</div></header>
+<main>
+<section class="hero hero-bold"><div class="w">
+  <div>
+    <h1>Workplace practice for QCTO occupational programmes</h1>
+    <p class="lead">Learners do the real job in 3D simulators on their phones, in their own language, before they reach the workplace. Your academy gets the attendance, assessment evidence and reports that QCTO and your SETA ask for.</p>
+    <div class="cta">
+      @if ($try)<a class="btn btn-a" href="{{ $try }}">Try a simulator now</a>@endif
+      <a class="btn btn-o" href="{{ $demo }}">Book a demo</a>
+    </div>
+  </div>
+  @if ($stack !== [])
+  <div class="stage"><div class="stack" aria-label="Simulators">@foreach ($stack as $s)@include('site._job', ['s' => $s, 'prog' => $s['prog']])@endforeach</div></div>
+  @endif
+</div></section>
+
+<section class="facts" aria-label="The platform in numbers"><div class="w">
+  <div class="fact"><b>{{ count($programmes) }}</b><span>Services SETA occupational programmes</span></div>
+  <div class="fact"><b>{{ $sims }}</b><span>job simulators to practise on</span></div>
+  <div class="fact"><b>3</b><span>kinds of practice: workbench, computer and customer conversation</span></div>
+  <div class="fact"><b>4</b><span>languages: English, isiZulu, isiXhosa, Afrikaans</span></div>
+</div></section>
+
+<section class="sec" id="programmes"><div class="w">
+  <div class="head"><h2>Programmes</h2><p class="lead">Each programme follows the QCTO curriculum, with simulators for the tasks learners meet in the workplace module.</p></div>
+  <div class="plist">
+    @foreach ($programmes as $p)
+    <div class="pitem"><span>{{ $p['title'] }}</span><span class="pc">{{ $p['sims'] > 0 ? trans_choice(':n simulator|:n simulators', $p['sims'], ['n' => $p['sims']]) : 'Simulators in production' }}</span></div>
+    @endforeach
+  </div>
+</div></section>
+
+<section class="sec sec-mist" id="how"><div class="w">
+  <div class="head"><h2>How an academy starts</h2></div>
+  <ol class="steps four">
+    <li><h3>Choose programmes</h3><p>Pick the programmes you are accredited for and the number of learner seats.</p></li>
+    <li><h3>Add classes and learners</h3><p>Import a spreadsheet or share a join link. Learners set up their own accounts.</p></li>
+    <li><h3>Learn and practise</h3><p>Short lessons, daily review and 3D simulators. Facilitators run registers with a QR code.</p></li>
+    <li><h3>Assess and report</h3><p>Assessors and moderators sign off evidence. Reports are ready for QCTO and your SETA.</p></li>
+  </ol>
+</div></section>
+
+<section class="sec"><div class="w split">
+  <div><h2>Everything an academy runs on</h2><p class="lead" style="margin-top:14px">One platform for learners, facilitators, assessors, moderators and admins, on the web and in an Android app that works on budget phones.</p></div>
+  <ul class="ticks">
+    @foreach ([
+      ['3D job simulators', 'Fix a PC, take a customer call, plan a drone flight, write code that passes tests. Mistakes are safe, and every step gets feedback.'],
+      ['Short courses that stick', 'Lessons with a presenter and animated explainers, then a daily review built from each learner’s own mistakes.'],
+      ['Attendance without paper', 'A rotating QR code per class, with lateness and location flags. Registers export to CSV and PDF.'],
+      ['Assessment and moderation', 'Assessors review simulator runs and workplace evidence; moderators sample and sign off.'],
+      ['Reports and a Monday email', 'Progress, hardest steps and attendance per class and learner, emailed to your team every week.'],
+      ['Your own website', 'A branded academy site with programmes, a free simulator taster and online applications.'],
+    ] as [$h, $txt])
+    <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg><div><b>{{ $h }}</b><p>{{ $txt }}</p></div></li>
+    @endforeach
+  </ul>
+</div></section>
+
+<section class="sec sec-mist" id="privacy"><div class="w split">
+  <div><h2>Built for POPIA</h2><p class="lead" style="margin-top:14px">Learner data belongs to the academy, and it is treated that way.</p></div>
+  <ul class="ticks">
+    @foreach ([
+      ['Each academy’s data stays separate', 'Database row-level security keeps every academy apart, and it is tested on every change.'],
+      ['ID numbers are encrypted', 'Only the last four digits are ever shown, and they never appear in exports or emails.'],
+      ['Consent and an audit log', 'Consent is recorded per learner, and sensitive actions are logged.'],
+      ['No face recognition', 'Attendance selfies are optional, kept only with consent and deleted on a timer.'],
+    ] as [$h, $txt])
+    <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/></svg><div><b>{{ $h }}</b><p>{{ $txt }}</p></div></li>
+    @endforeach
+  </ul>
+</div></section>
+
+<section class="band"><div class="w">
+  <div><h2>See it with your own programme</h2><p>A 30-minute walk-through with your team, on your phones.</p></div>
+  <div class="cta" style="margin-top:0">
+    <a class="btn btn-a" href="{{ $demo }}">Book a demo</a>
+    @if ($whatsapp)<a class="btn btn-o" href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp us</a>@endif
+  </div>
+</div></section>
+</main>
+<footer class="foot"><div class="w">
+  <div class="cols">
+    <div><div class="brand"><span class="mono" aria-hidden="true">{{ $initials }}</span><span>{{ $name }}</span></div><p>Workplace simulators and short courses for QCTO occupational programmes.</p></div>
+    <div><h3>Explore</h3><ul><li><a href="#programmes">Programmes</a></li><li><a href="#how">How it works</a></li><li><a href="#privacy">Privacy</a></li>@if ($try)<li><a href="{{ $try }}">Try a simulator</a></li>@endif</ul></div>
+    <div><h3>Contact</h3><ul>@if ($email)<li><a href="mailto:{{ $email }}">{{ $email }}</a></li>@endif @if ($whatsapp)<li><a href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp</a></li>@endif<li><a href="{{ $hq }}">Sign in</a></li></ul></div>
+  </div>
+  <div class="base">
+    <span>© {{ date('Y') }} {{ $name }}</span>
+    <a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a>
+  </div>
+</div></footer>
+</body>
+</html>

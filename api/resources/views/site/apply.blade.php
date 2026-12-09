@@ -4,9 +4,9 @@
     $o = fn (string $k) => $old[$k] ?? '';
 @endphp
 @section('main')
-<section><div class="w" style="max-width:640px">
-  <h1 style="font-size:32px;margin:0 0 6px">{{ $t('apply_title') }}</h1>
-  <p class="sub">{{ $t('apply_sub') }}</p>
+<section class="sec" style="padding-top:56px"><div class="w form">
+  <h1>{{ $t('apply_title') }}</h1>
+  <p class="lead" style="margin:12px 0 32px">{{ $t('apply_sub') }}</p>
   @if (isset($errors['_']))<div class="alert" role="alert">{{ $t('e_busy') }}</div>@elseif ($errors !== [])<div class="alert" role="alert">{{ $t('e_fix') }}</div>@endif
   <form method="post" action="{{ $preview ? '#' : $u('/apply') }}" novalidate>
     <input type="hidden" name="t" value="{{ $stamp }}">
@@ -35,7 +35,7 @@
       <div class="f"><label for="heard_from">{{ $t('f_heard') }}</label><select id="heard_from" name="heard_from"><option value="">{{ $t('choose') }}</option>@foreach ($t('heard') as $k => $v)<option value="{{ $k }}" @selected($o('heard_from') === $k)>{{ $v }}</option>@endforeach</select></div>
     </div>
     <div class="f {{ $e('consent') ? 'bad' : '' }}"><label class="check"><input type="checkbox" name="consent" value="1" @checked(!empty($old['consent']))> <span>{{ $t('consent', ['academy' => $b['display_name']]) }}</span></label>@if ($e('consent'))<span class="err">{{ $e('consent') }}</span>@endif</div>
-    <button class="btn" type="submit" @disabled($preview)>{{ $t('submit') }}</button>
+    <button class="btn btn-a" type="submit" @disabled($preview)>{{ $t('submit') }}</button>
   </form>
 </div></section>
 @endsection

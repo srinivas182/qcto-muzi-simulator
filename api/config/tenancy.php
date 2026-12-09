@@ -11,6 +11,15 @@ return [
     'platform_domain' => env('PLATFORM_DOMAIN', 'simuwork.test'),
 
     /*
+    | W7: the platform's own landing page (the bare domain and www.). Who "Book a demo" reaches, an optional
+    | WhatsApp number, and the academy whose simulator taster the page links to (its sub-domain name; empty =
+    | the first academy with a published website and taster).
+    */
+    'contact_email' => env('PLATFORM_CONTACT_EMAIL') ?: (env('ALERT_EMAIL') ?: env('ACME_EMAIL')),
+    'whatsapp' => env('PLATFORM_WHATSAPP'),
+    'showcase' => env('PLATFORM_SHOWCASE'),
+
+    /*
     | Sub-domains that belong to the platform itself and can never be a tenant slug.
     */
     'reserved_subdomains' => [

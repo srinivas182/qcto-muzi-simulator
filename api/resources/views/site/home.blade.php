@@ -1,4 +1,4 @@
-@extends('site.layout', ['title' => $b['display_name'].' · '.$site['hero']['headline'], 'description' => $site['hero']['subline'] ?: $site['hero']['headline'], 'path' => '/'])
+@extends('site.layout', ['title' => $b['display_name'].': '.$site['hero']['headline'], 'description' => $site['hero']['subline'] ?: $site['hero']['headline'], 'path' => '/'])
 @php
     $c = $site['contact'];
     $org = array_filter(['@type' => 'EducationalOrganization', 'name' => $b['display_name'], 'url' => $base.'/', 'logo' => $b['logo_url'],
@@ -11,88 +11,102 @@
     if ($site['faqs'] !== []) {
         $graph[] = ['@type' => 'FAQPage', 'mainEntity' => array_map(fn ($f) => ['@type' => 'Question', 'name' => $f['q'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f['a']]], $site['faqs'])];
     }
-    $sims = $site['show_simulators'] ? collect($site['list'])->flatMap(fn ($p) => array_map(fn ($s) => $s + ['programme' => $p['title']], array_slice($p['simulators'], 0, 2)))->take(6) : collect();
+    // Simulators across the programmes, one of each kind of work first, for the hero stack and the showcase.
+    $all = collect($site['list'])->flatMap(fn ($p) => array_map(fn ($s) => $s + ['prog' => $p['title']], $p['simulators']));
+    $byKit = $all->groupBy('kit');
+    $stack = collect();
+    for ($i = 0; $stack->count() < 3 && $i < 6; $i++) { foreach ($byKit as $group) { if ($stack->count() < 3 && isset($group[$i])) $stack->push($group[$i]); } }
+    $showcase = $site['show_simulators'] ? $all->take(6) : collect();
     $stats = $site['stats'];
+    $facts = [];
+    if ($stats && $stats['learners'] > 0) $facts[] = [number_format($stats['learners']), $t('fact_learners')];
+    if ($stats && $stats['runs'] > 0) $facts[] = [number_format($stats['runs']), $t('fact_runs')];
+    if ($stats && $stats['attendance'] !== null) $facts[] = [$stats['attendance'].'%', $t('stats_attendance')];
+    $facts[] = [count($site['list']), trans_choice('site.fact_programmes', count($site['list']), [], $L)];
+    if (count($facts) < 4) $facts[] = ['4', $t('fact_languages')];
+    if (count($facts) < 4 && $all->isNotEmpty()) $facts[] = [$all->count(), $t('fact_sims_label')];
+    $intake = collect($site['list'])->pluck('intake')->filter()->first();
 @endphp
 @section('jsonld')
 <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
 @endsection
 @section('main')
-<section class="hero"><div class="w">
+<section class="hero hero-{{ $site['layout'] }}"><div class="w">
   <div>
     <h1>{{ $site['hero']['headline'] }}</h1>
-    @if ($site['hero']['subline'])<p>{{ $site['hero']['subline'] }}</p>@endif
-    <a class="btn" href="{{ $u('/apply') }}">{{ $t('apply_now') }}</a>
-    @if ($site['try'] ?? false)<a class="btn ghost" href="/try{{ $L === $default ? '' : '?lang='.$L }}" style="margin-left:8px">{{ $t('try_now') }}</a>@else<a class="btn ghost" href="{{ $u('/#programmes') }}" style="margin-left:8px">{{ $t('nav_programmes') }}</a>@endif
+    @if ($site['hero']['subline'])<p class="lead">{{ $site['hero']['subline'] }}</p>@endif
+    <div class="cta">
+      <a class="btn btn-a" href="{{ $u('/apply') }}">{{ $t('apply_now') }}</a>
+      @if ($site['try'] ?? false)<a class="btn btn-o" href="/try{{ $L === $default ? '' : '?lang='.$L }}">{{ $t('try_now') }}</a>@else<a class="btn btn-o" href="{{ $u('/#programmes') }}">{{ $t('nav_programmes') }}</a>@endif
+    </div>
   </div>
-  @if ($site['hero']['image_url'])
-    <img src="{{ $site['hero']['image_url'] }}" alt="" width="520" height="360" fetchpriority="high">
-  @else
-    <div class="art" aria-hidden="true">@foreach (['bench', 'desk', 'talk', 'star', 'bench', 'desk'] as $k)<span>@include('site.icons', ['kit' => $k])</span>@endforeach</div>
-  @endif
+  <div class="stage">
+    @if ($site['hero']['image_url'])
+      <img class="photo" src="{{ $site['hero']['image_url'] }}" alt="" width="560" height="420" fetchpriority="high">
+      @if ($stack->isNotEmpty())<div class="over">@include('site._job', ['s' => $stack->first(), 'prog' => $stack->first()['prog']])</div>@endif
+    @elseif ($stack->isNotEmpty())
+      <div class="stack" aria-label="{{ $t('sims_title') }}">@foreach ($stack as $s)@include('site._job', ['s' => $s, 'prog' => $s['prog']])@endforeach</div>
+    @endif
+  </div>
 </div></section>
 
-@if ($stats && ($stats['learners'] > 0 || $stats['runs'] > 0))
-<section style="padding:28px 0"><div class="w stats">
-  @if ($stats['learners'] > 0)<div class="stat"><b>{{ number_format($stats['learners']) }}</b><span>{{ $t('stats_learners') }}</span></div>@endif
-  @if ($stats['runs'] > 0)<div class="stat"><b>{{ number_format($stats['runs']) }}</b><span>{{ $t('stats_runs') }}</span></div>@endif
-  @if ($stats['attendance'] !== null)<div class="stat"><b>{{ $stats['attendance'] }}%</b><span>{{ $t('stats_attendance') }}</span></div>@endif
+<section class="facts" aria-label="{{ $t('facts_label') }}"><div class="w">
+  @foreach ($facts as [$n, $label])<div class="fact"><b>{{ $n }}</b><span>{{ $label }}</span></div>@endforeach
 </div></section>
-@endif
 
-<section id="programmes" class="alt"><div class="w">
-  <h2>{{ $t('programmes_title') }}</h2>
-  <p class="sub">{{ $t('programmes_sub') }}</p>
-  <div class="grid">
+<section class="sec" id="programmes"><div class="w">
+  <div class="head"><h2>{{ $t('programmes_title') }}</h2><p class="lead">{{ $t('programmes_sub') }}</p></div>
+  <div class="rows">
     @foreach ($site['list'] as $p)
-    <article class="card">
-      <h3>{{ $p['title'] }}</h3>
-      <p>{{ $p['pitch'] ?: \Illuminate\Support\Str::limit($p['summary'], 160) }}</p>
-      <div class="chips">@if ($p['cost'])<span class="chip">{{ $p['cost'] }}</span>@endif @if ($p['intake'])<span class="chip">{{ $t('intake') }}: {{ $p['intake'] }}</span>@endif</div>
-      <a class="more" href="{{ $u('/programmes/'.$p['slug']) }}">{{ $t('learn_more') }} →</a>
+    <article class="row">
+      <div><h3><a href="{{ $u('/programmes/'.$p['slug']) }}" style="color:inherit;text-decoration:none">{{ $p['title'] }}</a></h3><p>{{ $p['pitch'] ?: \Illuminate\Support\Str::limit($p['summary'], 200) }}</p></div>
+      <dl class="meta">
+        @if ($p['intake'])<dt>{{ $t('intake') }}</dt><dd>{{ $p['intake'] }}</dd>@endif
+        @if ($p['cost'])<dt>{{ $t('cost') }}</dt><dd>{{ $p['cost'] }}</dd>@endif
+        @if ($p['requirements'])<dt>{{ $t('requirements') }}</dt><dd>{{ $p['requirements'] }}</dd>@endif
+        @if (count($p['simulators']))<dt>{{ $t('fact_sims') }}</dt><dd>{{ count($p['simulators']) }}</dd>@endif
+      </dl>
+      <a class="btn btn-o btn-sm" href="{{ $u('/programmes/'.$p['slug']) }}" aria-label="{{ $t('learn_more') }}: {{ $p['title'] }}">{{ $t('learn_more') }}</a>
     </article>
     @endforeach
   </div>
 </div></section>
 
-@if ($sims->isNotEmpty())
-<section><div class="w">
-  <h2>{{ $t('sims_title') }}</h2>
-  <p class="sub">{{ $t('sims_sub') }}</p>
-  <div class="grid">
-    @foreach ($sims as $s)
-    <article class="card"><div class="ico">@include('site.icons', ['kit' => $s['kit']])</div><h3>{{ $s['title'] }}</h3><p>{{ \Illuminate\Support\Str::limit($s['summary'], 120) }}</p><span class="chip" style="align-self:flex-start">{{ $s['programme'] }} · {{ $t('minutes', ['n' => $s['minutes']]) }}</span></article>
-    @endforeach
-  </div>
+<section class="sec sec-mist" id="how"><div class="w">
+  <div class="head"><h2>{{ $t('how_title') }}</h2></div>
+  <ol class="steps">@foreach ($t('how_steps') as [$h, $txt])<li><h3>{{ $h }}</h3><p>{{ $txt }}</p></li>@endforeach</ol>
+</div></section>
+
+@if ($showcase->isNotEmpty())
+<section class="sec"><div class="w">
+  <div class="head"><h2>{{ $t('sims_title') }}</h2><p class="lead">{{ $t('sims_sub') }}</p></div>
+  <div class="jobs">@foreach ($showcase as $s)@include('site._job', ['s' => $s, 'prog' => $s['prog']])@endforeach</div>
+  @if ($site['try'] ?? false)<p style="margin-top:28px"><a class="btn btn-p" href="/try{{ $L === $default ? '' : '?lang='.$L }}">{{ $t('try_now') }}</a></p>@endif
 </div></section>
 @endif
 
 @if ($site['why'] !== [])
-<section class="alt"><div class="w">
-  <h2>{{ $t('why_title') }}</h2>
-  <div class="grid" style="margin-top:20px">
-    @foreach ($site['why'] as $i => $w)<article class="card"><div class="ico">@include('site.icons', ['kit' => ['star', 'bench', 'talk', 'desk'][$i % 4]])</div><h3>{{ $w['title'] }}</h3><p>{{ $w['text'] }}</p></article>@endforeach
-  </div>
+<section class="sec sec-mist"><div class="w split">
+  <div><h2>{{ $t('why_title') }}</h2><p class="lead" style="margin-top:14px">{{ $t('why_sub', ['academy' => $b['display_name']]) }}</p></div>
+  <ul class="ticks">@foreach ($site['why'] as $w)<li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg><div><b>{{ $w['title'] }}</b><p>{{ $w['text'] }}</p></div></li>@endforeach</ul>
 </div></section>
 @endif
 
 @if ($site['faqs'] !== [])
-<section><div class="w" style="max-width:760px">
-  <h2>{{ $t('faq_title') }}</h2>
-  @foreach ($site['faqs'] as $f)<details><summary>{{ $f['q'] }}</summary><p>{{ $f['a'] }}</p></details>@endforeach
+<section class="sec" id="questions"><div class="w split">
+  <div>
+    <h2>{{ $t('faq_title') }}</h2><p class="lead" style="margin-top:14px">{{ $t('faq_help') }}</p>
+    <div class="help">
+      @if ($c['whatsapp'])<a class="btn btn-p btn-sm" href="https://wa.me/{{ preg_replace('/^0/', '27', preg_replace('/\D/', '', $c['whatsapp'])) }}" rel="noopener">{{ $t('chat_whatsapp') }}</a>@endif
+      @if ($c['phone'])<a class="btn btn-o btn-sm" href="tel:{{ preg_replace('/\s/', '', $c['phone']) }}">{{ $c['phone'] }}</a>@endif
+    </div>
+  </div>
+  <div>@foreach ($site['faqs'] as $f)<details><summary>{{ $f['q'] }}</summary><p>{{ $f['a'] }}</p></details>@endforeach</div>
 </div></section>
 @endif
 
-@if (array_filter($c))
-<section class="alt" id="contact"><div class="w">
-  <h2>{{ $t('contact_title') }}</h2>
-  <div class="contact" style="margin-top:16px">
-    @if ($c['phone'])<div><b>{{ $t('phone') }}:</b> <a href="tel:{{ preg_replace('/\s/', '', $c['phone']) }}">{{ $c['phone'] }}</a></div>@endif
-    @if ($c['email'])<div><b>{{ $t('email') }}:</b> <a href="mailto:{{ $c['email'] }}">{{ $c['email'] }}</a></div>@endif
-    @if ($c['address'])<div><b>{{ $t('address') }}:</b> {{ $c['address'] }} · <a href="https://www.google.com/maps/search/?api=1&amp;query={{ urlencode($c['address']) }}" rel="noopener">{{ $t('map') }}</a></div>@endif
-    @if ($c['hours'])<div><b>{{ $t('hours') }}:</b> {{ $c['hours'] }}</div>@endif
-  </div>
-  <p style="margin-top:24px"><a class="btn" href="{{ $u('/apply') }}">{{ $t('apply_now') }}</a></p>
+<section class="band"><div class="w">
+  <div><h2>{{ $intake ? $t('band_title_intake', ['intake' => $intake]) : $t('band_title') }}</h2><p>{{ $t('apply_sub') }}</p></div>
+  <a class="btn btn-a" href="{{ $u('/apply') }}">{{ $t('apply_now') }}</a>
 </div></section>
-@endif
 @endsection

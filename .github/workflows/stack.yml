@@ -61,6 +61,7 @@ jobs:
           expect admin.simuwork.test / 302 ''   # Sprint 10: no public website on the HQ address, so / goes on to sign-in
           expect admin.simuwork.test /sign-in 200 'id="root"'
           expect ubuntu.simuwork.test /robots.txt 200 'User-agent'   # providers' websites are rendered by the API server
+          expect www.simuwork.test / 200 'Workplace practice for QCTO'   # W7: the platform's own landing page
           expect admin.simuwork.test /embed/sim-3d.html 200 'id="scene"'
           expect admin.simuwork.test /embed/sim-desk.html 200 ''
           expect ubuntu.simuwork.test /api/v1/tenant 200 'Ubuntu Skills Academy'
