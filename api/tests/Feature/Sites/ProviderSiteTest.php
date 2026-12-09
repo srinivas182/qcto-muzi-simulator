@@ -283,4 +283,30 @@ final class ProviderSiteTest extends AccessTestCase
         $this->fresh()->getJson('http://ubuntu.simuwork.test/api/v1/site/taster')->assertNotFound();
         $this->get($this->site())->assertDontSee('Try a simulator now');
     }
+
+    public function test_the_bare_domain_has_the_platform_landing_page_and_admin_still_signs_in(): void
+    {
+        config(['tenancy.contact_email' => 'hello@simuwork.test']);
+        foreach (['http://simuwork.test/', 'http://www.simuwork.test/'] as $url) {
+            $page = $this->fresh()->get($url)->assertOk()->assertSee('Workplace practice for QCTO occupational programmes')
+                ->assertSee('mailto:hello@simuwork.test', false)->assertSee('Technical Support')
+                ->assertSee('<a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', false);
+            $this->assertStringNotContainsString('<script src', (string) $page->getContent());
+        }
+        $this->fresh()->get('http://admin.simuwork.test/')->assertRedirect('/sign-in');
+        $this->fresh()->get('http://simuwork.test/robots.txt')->assertSee('Allow: /');
+        // Once an academy publishes its site with the taster on, the landing page links to it.
+        $this->publish();
+        $this->fresh()->get('http://simuwork.test/')->assertOk();
+    }
+
+    public function test_the_academy_site_uses_its_brand_and_job_cards_and_never_shows_a_lone_number(): void
+    {
+        $this->publish(['layout' => 'warm']);
+        $html = (string) $this->get($this->site())->assertOk()->getContent();
+        $this->assertStringContainsString('class="hero hero-warm"', $html);
+        $this->assertGreaterThanOrEqual(2, substr_count($html, 'class="fact"'), 'The facts strip always has company');
+        $this->assertStringContainsString('class="rows"', $html);
+        $this->assertLessThan(60_000, strlen($html));
+    }
 }

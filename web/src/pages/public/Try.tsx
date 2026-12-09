@@ -1,73 +1,225 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Dumbbell, RotateCcw } from 'lucide-react';
-import { scoreRun, starsFor, type LearnScenario, type SimState } from '@simuwork/core';
+import { ArrowLeft, CheckCircle2, CircleDashed, Clock, LifeBuoy, ListChecks, Play, RotateCcw, ShieldCheck } from 'lucide-react';
+import { scoreRun, starsFor, type LearnScenario, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, Stars } from '../../components/rewards/Rewards';
 import { SimRunner } from '../../components/sim/SimRunner';
-import { Button, Card, Skeleton } from '../../components/ui';
+import { Card, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { usePublicTenant } from '../../lib/session';
 
 interface Taster { academy: string; programme: { title: string; slug: string }; scenario: LearnScenario }
+type Result = { score: number; stars: number; completed: boolean; passed: boolean; steps: SimScore['steps'] };
 
 /**
- * W6.2: "Try a simulator" from an academy's website. A visitor plays one simulator in practice mode without
- * signing up; nothing is saved. At the end: how it went, and the way to apply for the whole programme.
+ * W6.2, redesigned in W7: "Try a simulator" from an academy's website. A visitor plays one simulator in practice
+ * mode without signing up; nothing is saved. The page wears the academy's brand like its website does: a header
+ * that leads back to the site, the job card the visitor is about to do, then an honest result, step by step, and
+ * the way to apply for the whole programme.
  */
 export default function Try() {
   const { t, locale } = useI18n();
+  const tenant = usePublicTenant();
   const q = useQuery({ queryKey: ['taster', locale], queryFn: () => api<{ data: Taster }>(`/site/taster?locale=${locale}`), retry: false });
   const [run, setRun] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [done, setDone] = useState<{ score: number; stars: number } | null>(null);
+  const [done, setDone] = useState<Result | null>(null);
   const sc = q.data?.data.scenario;
   const onDone = useCallback((s: SimState) => {
     if (!sc) return;
     const r = scoreRun(sc.content, s.events, 'practice', s.variant);
-    setDone({ score: r.score, stars: starsFor(r.completed, r.passed, r.score, r.critical) });
+    setDone({ score: r.score, stars: starsFor(r.completed, r.passed, r.score, r.critical), completed: r.completed, passed: r.passed, steps: r.steps });
     setPlaying(false);
+    window.scrollTo({ top: 0 });
   }, [sc]);
   const noop = useCallback(() => undefined, []);
+  const start = () => { setDone(null); setRun((n) => n + 1); setPlaying(true); window.scrollTo({ top: 0 }); };
 
-  if (q.isError) return <div className="mx-auto max-w-md pt-10"><Card className="p-6 text-center text-muted">{t('try.off')}</Card></div>;
-  if (!q.data || !sc) return <div className="mx-auto max-w-2xl space-y-4 pt-6"><Skeleton className="h-10 w-72" /><Skeleton className="h-72" /></div>;
+  const academy = q.data?.data.academy ?? tenant.data?.branding.display_name ?? tenant.data?.name ?? '';
+  const logo = tenant.data?.branding.logo_url ?? null;
+  const apply = q.data ? `/apply/${q.data.data.programme.slug}` : '/apply';
+  const header = <TopBar academy={academy} logo={logo} apply={apply} back={t('try.back')} applyLabel={t('try.applyShort')} />;
+
+  if (q.isError) {
+    return <>{header}<div className="mx-auto w-full max-w-md px-4 pt-12"><Card className="p-6 text-center text-muted">{t('try.off')}</Card></div></>;
+  }
+  if (!q.data || !sc) {
+    return <>{header}<div className="mx-auto w-full max-w-5xl space-y-4 px-4 pt-10"><Skeleton className="h-10 w-72" /><Skeleton className="h-72" /></div></>;
+  }
   const d = q.data.data;
-  const apply = <a href={`/apply/${d.programme.slug}`} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 text-[15px] font-semibold text-white">{t('try.apply', { programme: d.programme.title })}<ArrowRight className="size-4" /></a>;
+  const steps = sc.content.steps;
 
   if (playing) {
     return (
-      <div className="sw-in mx-auto max-w-3xl px-1 pt-4">
-        <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
-        <SimRunner key={run} content={sc.content} mode="practice" customer={null} audio={sc.audio} onMove={noop} onDone={onDone} onQuit={() => setPlaying(false)} />
-      </div>
+      <>
+        {header}
+        <div className="sw-in mx-auto w-full max-w-4xl px-3 pt-5 pb-8">
+          <p className="text-[13px] text-muted">{d.programme.title}</p>
+          <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
+          <SimRunner key={run} content={sc.content} mode="practice" customer={null} audio={sc.audio} onMove={noop} onDone={onDone} onQuit={() => setPlaying(false)} />
+        </div>
+      </>
+    );
+  }
+
+  if (done) {
+    const heading = !done.completed ? t('try.res.unfinished') : done.score >= 80 ? t('try.res.great') : done.score >= 50 ? t('try.res.good') : t('try.res.low');
+    const played = Object.entries(done.steps);
+    return (
+      <>
+        {header}
+        {done.stars >= 2 && <Confetti />}
+        <section className="bg-nav text-white">
+          <div className="sw-in mx-auto grid w-full max-w-5xl items-center gap-8 px-5 py-10 md:grid-cols-[auto_1fr] md:py-14">
+            <ScoreRing score={done.score} label={t('try.res.score')} />
+            <div>
+              <p className="text-[14px] text-white/75">{sc.title}</p>
+              <h1 className="mt-1 text-[30px] font-bold leading-tight md:text-[38px]">{heading}</h1>
+              <div className="mt-3"><Stars n={done.stars} pop /></div>
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/85">{t('try.res.body', { score: done.score, mark: sc.content.pass_mark })}</p>
+            </div>
+          </div>
+        </section>
+        <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-10 md:grid-cols-[1.15fr_1fr]">
+          <section aria-labelledby="try-steps">
+            <h2 id="try-steps" className="text-[18px] font-bold text-ink">{t('try.res.steps')}</h2>
+            <ol className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+              {played.map(([id, p]) => {
+                const st = steps.find((s) => s.id === id);
+                const help = p.mistakes + p.hints;
+                const state = !p.done ? 'missed' : help === 0 ? 'clean' : 'help';
+                return (
+                  <li key={id} className="flex items-start gap-3 px-4 py-3">
+                    {state === 'clean' ? <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+                      : state === 'help' ? <LifeBuoy aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-600" />
+                        : <CircleDashed aria-hidden className="mt-0.5 size-5 shrink-0 text-muted" />}
+                    <div className="min-w-0">
+                      <p className="text-[14px] text-ink">{short(st?.prompt ?? id)}</p>
+                      <p className="text-[12.5px] text-muted">{state === 'clean' ? t('try.step.clean') : state === 'help' ? t('try.step.help', { n: help }) : t('try.step.missed')}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+          <aside className="self-start rounded-xl border border-line bg-surface p-6">
+            <h2 className="text-[18px] font-bold text-ink">{t('try.prog.title', { programme: d.programme.title })}</h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-muted">{t('try.prog.body', { academy: d.academy })}</p>
+            <div className="mt-5 space-y-2">
+              <a href={apply} className="flex h-12 w-full items-center justify-center rounded-xl bg-brand px-5 text-[15px] font-semibold text-white hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{t('try.apply', { programme: d.programme.title })}</a>
+              <button type="button" onClick={start} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-[14px] font-semibold text-ink hover:bg-bg focus-visible:outline-2 focus-visible:outline-brand"><RotateCcw aria-hidden className="size-4" />{t('try.again')}</button>
+              <a href="/" className="flex h-11 w-full items-center justify-center gap-2 text-[14px] font-medium text-muted hover:text-ink"><ArrowLeft aria-hidden className="size-4" />{t('try.back')}</a>
+            </div>
+          </aside>
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="sw-in mx-auto max-w-md space-y-4 px-1 pt-6">
-      {done && done.stars >= 2 && <Confetti />}
-      <Card className="p-7 text-center">
-        <p className="text-[13px] font-bold uppercase tracking-wide text-muted">{d.academy} · {d.programme.title}</p>
-        {done ? (
-          <>
-            <h1 className="mt-2 text-[24px] font-bold text-ink">{t('try.doneTitle')}</h1>
-            <div className="mt-2 flex justify-center"><Stars n={done.stars} pop /></div>
-            <p className="mt-2 text-[15px] text-ink">{t('try.doneBody', { score: done.score })}</p>
-            <div className="mt-5 space-y-2">
-              {apply}
-              <Button variant="ghost" className="w-full" icon={<RotateCcw className="size-4" />} onClick={() => { setDone(null); setRun((n) => n + 1); setPlaying(true); }}>{t('try.again')}</Button>
+    <>
+      {header}
+      <section className="bg-nav text-white">
+        <div className="sw-in mx-auto grid w-full max-w-5xl items-center gap-10 px-5 py-10 md:grid-cols-[1.1fr_0.9fr] md:py-16">
+          <div>
+            <p className="text-[14px] text-white/75">{t('try.from', { programme: d.programme.title })}</p>
+            <h1 className="mt-2 text-[32px] font-bold leading-[1.1] md:text-[44px]">{sc.title}</h1>
+            {sc.summary && <p className="mt-4 max-w-lg text-[16px] leading-relaxed text-white/85">{sc.summary}</p>}
+            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[14px] text-white/90">
+              <Meta icon={<Clock className="size-4" />}>{t('try.meta.minutes', { minutes: sc.minutes })}</Meta>
+              <Meta icon={<ListChecks className="size-4" />}>{t('try.meta.steps', { n: steps.length })}</Meta>
+              <Meta icon={<ShieldCheck className="size-4" />}>{t('try.meta.free')}</Meta>
+            </ul>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button type="button" onClick={start} className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-[15px] font-semibold text-nav shadow-sm hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                <Play aria-hidden className="size-4 fill-current" />{t('try.start')}
+              </button>
+              <a href="/" className="inline-flex h-12 items-center gap-2 rounded-xl px-4 text-[15px] font-medium text-white/85 hover:text-white"><ArrowLeft aria-hidden className="size-4" />{t('try.back')}</a>
             </div>
-          </>
-        ) : (
-          <>
-            <Dumbbell className="mx-auto mt-3 size-10 text-brand" />
-            <h1 className="mt-2 text-[24px] font-bold text-ink">{sc.title}</h1>
-            {sc.summary && <p className="mt-2 text-[14px] text-muted">{sc.summary}</p>}
-            <p className="mt-3 text-[13px] text-muted">{t('try.lead', { minutes: sc.minutes })}</p>
-            <Button className="mt-5 w-full" size="lg" onClick={() => { setRun((n) => n + 1); setPlaying(true); }}>{t('try.start')}</Button>
-          </>
-        )}
-      </Card>
+          </div>
+          <JobCard code={sc.code} programme={d.programme.title} title={sc.title} brief={sc.content.job?.customer ?? sc.summary ?? ''} mark={sc.content.pass_mark}
+            labels={{ card: t('try.card'), time: t('try.card.time'), mark: t('try.card.mark'), minutes: t('try.meta.minutes', { minutes: sc.minutes }) }} />
+        </div>
+      </section>
+      <section className="mx-auto w-full max-w-5xl px-5 py-12" aria-labelledby="try-how">
+        <h2 id="try-how" className="text-[22px] font-bold text-ink">{t('try.how.title')}</h2>
+        <ol className="mt-6 grid gap-6 md:grid-cols-3">
+          {[[t('try.how.1'), t('try.how.1b')], [t('try.how.2'), t('try.how.2b')], [t('try.how.3'), t('try.how.3b')]].map(([title, text], i) => (
+            <li key={title} className="border-t-2 border-brand pt-4">
+              <span className="text-[13px] font-semibold text-brand">{i + 1}</span>
+              <h3 className="mt-1 text-[16px] font-bold text-ink">{title}</h3>
+              <p className="mt-1 text-[14px] leading-relaxed text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
+  );
+}
+
+function short(s: string): string {
+  return s.length > 90 ? `${s.slice(0, 88).trimEnd()}…` : s;
+}
+
+function Meta({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return <li className="inline-flex items-center gap-2"><span aria-hidden className="text-white/70">{icon}</span>{children}</li>;
+}
+
+/** The academy's own header: its logo and name lead back to the website, and Apply is always one tap away. */
+function TopBar({ academy, logo, apply, back, applyLabel }: { academy: string; logo: string | null; apply: string; back: string; applyLabel: string }) {
+  const initials = academy.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
+  return (
+    <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
+      <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-3 px-5">
+        <a href="/" className="flex min-w-0 items-center gap-3" aria-label={`${academy}: ${back}`}>
+          {logo ? <img src={logo} alt="" className="h-9 w-auto max-w-[120px] object-contain" />
+            : <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand text-[14px] font-bold text-white">{initials}</span>}
+          <span className="truncate text-[16px] font-bold text-ink">{academy}</span>
+        </a>
+        <span className="flex-1" />
+        <a href="/" className="hidden text-[14px] font-medium text-muted hover:text-ink sm:inline">{back}</a>
+        <a href={apply} className="inline-flex h-10 shrink-0 items-center rounded-lg bg-brand px-4 text-[14px] font-semibold text-white hover:opacity-95">{applyLabel}</a>
+      </div>
+    </header>
+  );
+}
+
+/** The job the visitor is about to do, as the same job card the academy's website shows. */
+function JobCard({ code, programme, title, brief, mark, labels }: { code: string; programme: string; title: string; brief: string; mark: number; labels: { card: string; time: string; mark: string; minutes: string } }) {
+  return (
+    <div className="relative mx-auto w-full max-w-sm md:rotate-[1.5deg]">
+      <div aria-hidden className="absolute inset-0 translate-x-2 translate-y-2 rounded-2xl bg-white/15 md:translate-x-3 md:translate-y-3" />
+      <article className="relative rounded-2xl bg-white p-6 text-ink shadow-xl">
+        <div className="flex items-center justify-between gap-3 border-b border-dashed border-line pb-3">
+          <span className="text-[13px] font-semibold text-brand">{labels.card}</span>
+          <span className="text-[12.5px] tabular-nums text-muted">{code}</span>
+        </div>
+        <p className="mt-4 text-[13px] text-muted">{programme}</p>
+        <h2 className="mt-1 text-[20px] font-bold leading-snug">{title}</h2>
+        {brief && <p className="mt-3 border-l-2 border-brand pl-3 text-[14px] leading-relaxed text-ink/80">{short(brief)}</p>}
+        <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4 text-[13px]">
+          <div><dt className="text-muted">{labels.time}</dt><dd className="font-semibold">{labels.minutes}</dd></div>
+          <div><dt className="text-muted">{labels.mark}</dt><dd className="font-semibold">{mark}%</dd></div>
+        </dl>
+      </article>
+    </div>
+  );
+}
+
+/** The score as a ring: the number is the headline, the ring shows how much of the job was done well. */
+function ScoreRing({ score, label }: { score: number; label: string }) {
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative mx-auto size-36 md:mx-0" role="img" aria-label={`${label}: ${score}%`}>
+      <svg viewBox="0 0 120 120" className="size-full -rotate-90">
+        <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="10" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke="white" strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(100, Math.max(0, score)) / 100)} />
+      </svg>
+      <div aria-hidden className="absolute inset-0 grid place-items-center text-center">
+        <div><div className="text-[34px] font-bold leading-none tabular-nums">{score}%</div><div className="mt-1 text-[12px] text-white/75">{label}</div></div>
+      </div>
     </div>
   );
 }

@@ -1,43 +1,50 @@
-@extends('site.layout', ['title' => $p['title'].' · '.$b['display_name'], 'description' => $p['pitch'] ?: \Illuminate\Support\Str::limit($p['summary'], 155), 'path' => '/programmes/'.$p['slug']])
+@extends('site.layout', ['title' => $p['title'].': '.$b['display_name'], 'description' => $p['pitch'] ?: \Illuminate\Support\Str::limit($p['summary'], 155), 'path' => '/programmes/'.$p['slug']])
 @section('jsonld')
 <script type="application/ld+json">{!! json_encode(array_filter(['@context' => 'https://schema.org', '@type' => 'Course', 'name' => $p['title'], 'description' => $p['pitch'] ?: $p['summary'],
     'url' => $base.'/programmes/'.$p['slug'], 'provider' => ['@type' => 'EducationalOrganization', 'name' => $b['display_name'], 'url' => $base.'/'],
     'occupationalCredentialAwarded' => $p['occupations'][0] ?? null, 'coursePrerequisites' => $p['requirements'] ?: null, 'inLanguage' => 'en-ZA']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
 @endsection
 @section('main')
-<section class="hero"><div class="w">
+<section class="hero hero-{{ $site['layout'] }}"><div class="w">
   <div>
+    <a class="back" href="{{ $u('/#programmes') }}" style="color:inherit">{{ $t('all_programmes') }}</a>
     <h1>{{ $p['title'] }}</h1>
-    <p>{{ $p['pitch'] ?: $p['summary'] }}</p>
-    <a class="btn" href="{{ $u('/apply/'.$p['slug']) }}">{{ $t('apply_now') }}</a>
+    <p class="lead">{{ $p['pitch'] ?: $p['summary'] }}</p>
+    <div class="cta"><a class="btn btn-a" href="{{ $u('/apply/'.$p['slug']) }}">{{ $t('apply_now') }}</a></div>
   </div>
-  <div class="card" style="color:var(--ink)">
-    @if ($p['cost'])<div><b>{{ $t('cost') }}:</b> {{ $p['cost'] }}</div>@endif
-    @if ($p['intake'])<div><b>{{ $t('intake') }}:</b> {{ $p['intake'] }}</div>@endif
-    @if ($p['requirements'])<div><b>{{ $t('requirements') }}:</b> {{ $p['requirements'] }}</div>@endif
-    @if (!$p['cost'] && !$p['intake'] && !$p['requirements'])<div>{{ $t('apply_sub') }}</div>@endif
+  <div class="stage">
+    <div class="job" style="width:min(100%,420px)">
+      <h3 style="margin-top:0">{{ $t('at_a_glance') }}</h3>
+      <dl class="meta" style="margin-top:14px">
+        @if ($p['intake'])<dt>{{ $t('intake') }}</dt><dd>{{ $p['intake'] }}</dd>@endif
+        @if ($p['cost'])<dt>{{ $t('cost') }}</dt><dd>{{ $p['cost'] }}</dd>@endif
+        @if ($p['requirements'])<dt>{{ $t('requirements') }}</dt><dd>{{ $p['requirements'] }}</dd>@endif
+        <dt>{{ $t('fact_sims') }}</dt><dd>{{ count($p['simulators']) }}</dd>
+        <dt>{{ $t('language') }}</dt><dd>{{ implode(', ', array_values($langs)) }}</dd>
+      </dl>
+    </div>
   </div>
 </div></section>
 @if ($p['purpose'])
-<section><div class="w" style="max-width:820px">
+<section class="sec"><div class="w split">
   <h2>{{ $t('outcomes_title') }}</h2>
-  <p>{{ $p['purpose'] }}</p>
+  <p class="lead" style="color:var(--ink)">{{ $p['purpose'] }}</p>
 </div></section>
 @endif
 @if ($p['occupations'] !== [])
-<section class="alt"><div class="w">
+<section class="sec sec-mist"><div class="w split">
   <h2>{{ $t('jobs_title') }}</h2>
-  <div class="chips" style="margin-top:14px">@foreach ($p['occupations'] as $o)<span class="chip" style="font-size:15px;padding:6px 14px">{{ $o }}</span>@endforeach</div>
+  <ul class="ticks">@foreach ($p['occupations'] as $o)<li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg><div><b>{{ \Illuminate\Support\Str::ucfirst($o) }}</b></div></li>@endforeach</ul>
 </div></section>
 @endif
 @if ($site['show_simulators'] && $p['simulators'] !== [])
-<section><div class="w">
-  <h2>{{ $t('practise_title') }}</h2>
-  <p class="sub">{{ $t('sims_sub') }}</p>
-  <div class="grid">
-    @foreach ($p['simulators'] as $s)<article class="card"><div class="ico">@include('site.icons', ['kit' => $s['kit']])</div><h3>{{ $s['title'] }}</h3><p>{{ $s['summary'] }}</p><span class="chip" style="align-self:flex-start">{{ $t('minutes', ['n' => $s['minutes']]) }}</span></article>@endforeach
-  </div>
+<section class="sec"><div class="w">
+  <div class="head"><h2>{{ $t('practise_title') }}</h2><p class="lead">{{ $t('sims_sub') }}</p></div>
+  <div class="jobs">@foreach ($p['simulators'] as $s)@include('site._job', ['s' => $s, 'prog' => $p['title']])@endforeach</div>
 </div></section>
 @endif
-<section class="alt"><div class="w" style="text-align:center"><a class="btn" href="{{ $u('/apply/'.$p['slug']) }}">{{ $t('apply_now') }}</a></div></section>
+<section class="band"><div class="w">
+  <div><h2>{{ $p['intake'] ? $t('band_title_intake', ['intake' => $p['intake']]) : $t('band_title') }}</h2><p>{{ $t('apply_sub') }}</p></div>
+  <a class="btn btn-a" href="{{ $u('/apply/'.$p['slug']) }}">{{ $t('apply_now') }}</a>
+</div></section>
 @endsection

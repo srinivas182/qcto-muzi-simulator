@@ -30,10 +30,12 @@ describe('W6 polish', () => {
     };
     mockApi({ '/site/taster': { data: { academy: 'Ubuntu Skills Academy', programme: { title: 'Technical Support', slug: 'technical-support' }, scenario: sc } } });
     renderAt('/try');
-    expect(await screen.findByRole('heading', { name: 'A quick fix' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'A quick fix' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start the job' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Good morning, service desk' }));
-    expect(await screen.findByText('Well done!')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Great work' })).toBeInTheDocument();
+    expect(screen.getByText('Done first time')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Back to the website' })[0]).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: /Apply for Technical Support/ })).toHaveAttribute('href', '/apply/technical-support');
     expect(screen.getByText(/Developed and Maintained by/)).toBeInTheDocument();
   });

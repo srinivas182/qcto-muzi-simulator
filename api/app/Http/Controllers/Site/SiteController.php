@@ -7,10 +7,12 @@ namespace App\Http\Controllers\Site;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Sites\Applications;
+use App\Sites\PlatformLanding;
 use App\Sites\ProviderSite;
 use App\Sites\SitePages;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
+use App\Tenancy\TenantResolver;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +35,7 @@ final class SiteController extends Controller
         private readonly ProviderSite $sites,
         private readonly SitePages $pages,
         private readonly Applications $applications,
+        private readonly PlatformLanding $landing,
     ) {}
 
     public function home(Request $request): Response|RedirectResponse|JsonResponse
@@ -40,7 +43,17 @@ final class SiteController extends Controller
         $tenant = $this->context->tenant();
         $site = $tenant === null ? null : $this->sites->live($tenant);
         if ($tenant === null || $site === null) {
-            return $request->expectsJson() ? response()->json(['app' => config('app.name'), 'api' => url('/api/v1')]) : redirect('/sign-in');
+            if ($request->expectsJson()) {
+                return response()->json(['app' => config('app.name'), 'api' => url('/api/v1')]);
+            }
+            // W7: the bare platform domain (and www.) has the platform's own landing page; admin. and the rest sign in.
+            $host = TenantResolver::normaliseHost($request->getHost());
+            $platform = TenantResolver::platformDomain();
+            if ($tenant === null && ($host === $platform || $host === 'www.'.$platform)) {
+                return $this->html(view('platform.home', $this->landing->data())->render());
+            }
+
+            return redirect('/sign-in');
         }
 
         return $this->html($this->pages->render($tenant, $site, 'home', $this->locale($request, $site)));
@@ -104,9 +117,10 @@ final class SiteController extends Controller
     public function robots(): Response
     {
         $tenant = $this->context->tenant();
-        $published = $tenant !== null && $this->sites->live($tenant) !== null;
+        $published = $tenant !== null ? $this->sites->live($tenant) !== null
+            : in_array(TenantResolver::normaliseHost(request()->getHost()), [TenantResolver::platformDomain(), 'www.'.TenantResolver::platformDomain()], true);
         $body = $published
-            ? "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /learn\nDisallow: /hq\nSitemap: https://".DomainService::primaryHost($tenant)."/sitemap.xml\n"
+            ? "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /learn\nDisallow: /hq\n".($tenant !== null ? 'Sitemap: https://'.DomainService::primaryHost($tenant)."/sitemap.xml\n" : '')
             : "User-agent: *\nDisallow: /\n";
 
         return response($body, 200, ['Content-Type' => 'text/plain']);

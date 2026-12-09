@@ -201,7 +201,7 @@ final class ProviderSite
                 'summary' => $v->summary ?? '',
                 'purpose' => $v->purpose ?? '',
                 'occupations' => $v->occupations ?? [],
-                'simulators' => array_slice(array_map(fn ($s) => ['title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'], 'kit' => $s['kit']], (array) ($sims->get($p['code'])['simulators'] ?? [])), 0, 6),
+                'simulators' => array_slice(array_map(fn ($s) => ['code' => $s['code'], 'title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'], 'kit' => $s['kit']], (array) ($sims->get($p['code'])['simulators'] ?? [])), 0, 6),
             ];
         }
 

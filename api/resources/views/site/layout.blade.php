@@ -1,10 +1,12 @@
-{{-- Sprint 10: the public site's frame. Inline CSS, no JavaScript. The MCS footer is locked: no setting changes it. --}}
+{{-- W7: the academy website's frame. Inline CSS, no JavaScript. The MCS footer is locked: no setting changes it. --}}
 @php
     $layout = $site['layout'] ?? 'bold';
     $p1 = $b['primary']; $acc = $b['accent']; $nav = $b['nav'];
     $c = $site['contact'] ?? [];
     $wa = preg_replace('/\D/', '', (string) ($c['whatsapp'] ?? ''));
     if ($wa !== '' && str_starts_with($wa, '0')) { $wa = '27'.substr($wa, 1); }
+    $initials = mb_strtoupper(collect(preg_split('/\s+/', trim($b['display_name'])) ?: [])->filter()->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode(''));
+    $langHref = fn (string $code) => $path.($code === $default ? '' : (str_contains($path, '?') ? '&' : '?').'lang='.$code);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $L }}">
@@ -15,93 +17,64 @@
 <meta name="description" content="{{ $description }}">
 <link rel="canonical" href="{{ $base }}{{ $path }}">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ $b['display_name'] }}">
 <meta property="og:title" content="{{ $title }}">
 <meta property="og:description" content="{{ $description }}">
 <meta property="og:url" content="{{ $base }}{{ $path }}">
 @if (!empty($site['hero']['image_url']))<meta property="og:image" content="{{ $base }}{{ $site['hero']['image_url'] }}">@endif
-<meta name="theme-color" content="{{ $p1 }}">
+<meta name="theme-color" content="{{ $nav }}">
 @if ($preview)<meta name="robots" content="noindex">@endif
-@foreach ($langs as $code => $name)<link rel="alternate" hreflang="{{ $code }}" href="{{ $base }}{{ $path }}{{ $code === $default ? '' : '?lang='.$code }}">@endforeach
+@foreach ($langs as $code => $name)<link rel="alternate" hreflang="{{ $code }}" href="{{ $base }}{{ $langHref($code) }}">@endforeach
 @yield('jsonld')
-<style>
-:root{--p:{{ $p1 }};--a:{{ $acc }};--n:{{ $nav }};--ink:#14181f;--mut:#5b6472;--line:#e3e6eb;--bg:#fff;--card:#fff;--r:10px}
-@if ($layout === 'warm'):root{--bg:#fbf6ef;--card:#fffdf9;--line:#eadfce;--r:18px}@endif
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-a{color:var(--p)}img{max-width:100%;height:auto}
-.w{max-width:1080px;margin:0 auto;padding:0 20px}
-header.top{background:{{ $layout === 'bold' ? 'var(--n)' : 'var(--card)' }};border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-header.top .w{display:flex;align-items:center;gap:16px;min-height:60px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none;color:{{ $layout === 'bold' ? '#fff' : 'var(--ink)' }}}
-.brand img{height:36px;width:auto}
-nav.links{margin-left:auto;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-nav.links a{text-decoration:none;color:{{ $layout === 'bold' ? '#fff' : 'var(--ink)' }};font-weight:500}
-.btn{display:inline-block;background:var(--a);color:#fff !important;padding:12px 20px;border-radius:var(--r);text-decoration:none;font-weight:700;border:0;font-size:16px;cursor:pointer}
-.btn.ghost{background:transparent;border:2px solid currentColor;color:inherit !important}
-.btn.sm{padding:8px 14px}
-.hero{background:{{ $layout === 'bold' ? 'var(--p)' : ($layout === 'warm' ? 'linear-gradient(135deg,var(--bg),#f3e6d3)' : 'var(--bg)') }};color:{{ $layout === 'bold' ? '#fff' : 'var(--ink)' }};padding:56px 0}
-.hero .w{display:grid;gap:28px;align-items:center}
-@media(min-width:820px){.hero .w{grid-template-columns:1.1fr .9fr}}
-.hero h1{font-size:clamp(30px,6vw,50px);line-height:1.1;margin:0 0 14px;letter-spacing:-.02em}
-.hero p{font-size:19px;margin:0 0 24px;opacity:.92}
-.hero img{border-radius:var(--r);display:block}
-.hero .art{border-radius:var(--r);background:{{ $layout === 'bold' ? 'rgba(255,255,255,.12)' : 'var(--card)' }};border:1px solid {{ $layout === 'bold' ? 'rgba(255,255,255,.25)' : 'var(--line)' }};padding:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.hero .art span{aspect-ratio:1;border-radius:var(--r);display:grid;place-items:center;background:{{ $layout === 'bold' ? 'rgba(255,255,255,.15)' : 'color-mix(in srgb,var(--p) 10%,transparent)' }}}
-section{padding:48px 0}
-section.alt{background:{{ $layout === 'warm' ? '#f6ecdf' : '#f5f7fa' }}}
-h2{font-size:clamp(24px,4vw,32px);margin:0 0 6px;letter-spacing:-.01em}
-.sub{color:var(--mut);margin:0 0 24px}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:8px}
-.card h3{margin:0;font-size:18px}
-.card p{margin:0;color:var(--mut)}
-.card .more{margin-top:auto;font-weight:600}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{font-size:13px;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--p) 10%,transparent);color:var(--p);font-weight:600}
-.ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--a) 14%,transparent);color:var(--a)}
-.stats{display:flex;gap:28px;flex-wrap:wrap}
-.stat b{display:block;font-size:34px;color:var(--p);line-height:1.1}
-.stat span{color:var(--mut)}
-details{border-bottom:1px solid var(--line);padding:14px 0}
-summary{font-weight:600;cursor:pointer}
-details p{color:var(--mut);margin:8px 0 0}
-.contact{display:grid;gap:8px}
-form .f{display:grid;gap:6px;margin-bottom:16px}
-label{font-weight:600}
-input,select{font:inherit;padding:12px;border:1px solid #b9c0cb;border-radius:8px;width:100%;background:#fff}
-.row2{display:grid;gap:0 16px}@media(min-width:640px){.row2{grid-template-columns:1fr 1fr}}
-.err{color:#b42318;font-size:14px}
-.f.bad input,.f.bad select{border-color:#b42318}
-.alert{background:#fef3f2;border:1px solid #fecdca;color:#b42318;padding:12px;border-radius:8px;margin-bottom:16px}
-.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}.check input{width:22px;height:22px;flex:none;margin-top:2px}
-.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.lang{display:flex;gap:10px;flex-wrap:wrap;font-size:14px}
-.wa{position:fixed;right:16px;bottom:16px;background:#1f9d55;color:#fff;border-radius:99px;padding:12px 16px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.2)}
-footer.site{border-top:1px solid var(--line);padding:24px 0 72px;color:var(--mut);font-size:14px}
-footer.site .w{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
-.mcs{font-weight:600}
-@if ($preview).pv{background:#fff4cc;color:#6b4e00;text-align:center;padding:6px;font-size:14px}@endif
-</style>
+@include('site._css', ['layout' => $layout])
 </head>
 <body>
 @if ($preview)<div class="pv">Preview: only you can see this until you publish.</div>@endif
 <header class="top"><div class="w">
-  <a class="brand" href="{{ $u('/') }}">@if ($b['logo_url'])<img src="{{ $b['logo_url'] }}" alt="">@endif<span>{{ $b['display_name'] }}</span></a>
-  <nav class="links" aria-label="Main">
-    <a href="{{ $u('/#programmes') }}">{{ $t('nav_programmes') }}</a>
+  <a class="brand" href="{{ $u('/') }}">@if ($b['logo_url'])<img src="{{ $b['logo_url'] }}" alt="">@else<span class="mono" aria-hidden="true">{{ $initials }}</span>@endif<span>{{ $b['display_name'] }}</span></a>
+  <nav class="nav" aria-label="Main">
+    <a class="hide-s" href="{{ $u('/#programmes') }}">{{ $t('nav_programmes') }}</a>
+    <a class="hide-s" href="{{ $u('/#how') }}">{{ $t('nav_how') }}</a>
+    <a class="hide-s" href="{{ $u('/#questions') }}">{{ $t('nav_faq') }}</a>
     <a href="/sign-in">{{ $t('nav_sign_in') }}</a>
-    <a class="btn sm" href="{{ $u('/apply') }}">{{ $t('nav_apply') }}</a>
+    <a class="btn btn-a btn-sm" href="{{ $u('/apply') }}">{{ $t('nav_apply') }}</a>
   </nav>
 </div></header>
 <main>
 @yield('main')
 </main>
-@if ($wa !== '')<a class="wa" href="https://wa.me/{{ $wa }}" rel="noopener">{{ $t('chat_whatsapp') }}</a>@endif
-<footer class="site"><div class="w">
-  <div>© {{ date('Y') }} {{ $b['display_name'] }}
-    <nav class="lang" aria-label="{{ $t('language') }}">@foreach ($langs as $code => $name)<a href="{{ $path }}{{ $code === $default ? '' : (str_contains($path, '?') ? '&' : '?').'lang='.$code }}" @if ($code === $L) aria-current="true" @endif>{{ $name }}</a>@endforeach</nav>
+@if ($wa !== '')<a class="wa" href="https://wa.me/{{ $wa }}" rel="noopener" aria-label="{{ $t('chat_whatsapp') }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.1-1.2l-.4-.3Z"/></svg><span>{{ $t('chat_whatsapp') }}</span></a>@endif
+<footer class="foot"><div class="w">
+  <div class="cols">
+    <div>
+      <div class="brand">@if ($b['logo_url'])<img src="{{ $b['logo_url'] }}" alt="">@else<span class="mono" aria-hidden="true">{{ $initials }}</span>@endif<span>{{ $b['display_name'] }}</span></div>
+      @if ($site['hero']['subline'] ?? '')<p>{{ $site['hero']['subline'] }}</p>@endif
+    </div>
+    <div><h3>{{ $t('footer_explore') }}</h3><ul>
+      <li><a href="{{ $u('/#programmes') }}">{{ $t('nav_programmes') }}</a></li>
+      @if ($site['try'] ?? false)<li><a href="/try{{ $L === $default ? '' : '?lang='.$L }}">{{ $t('try_short') }}</a></li>@endif
+      <li><a href="{{ $u('/apply') }}">{{ $t('nav_apply') }}</a></li>
+      <li><a href="/sign-in">{{ $t('nav_sign_in') }}</a></li>
+    </ul></div>
+    @if (($c['phone'] ?? '') || ($c['email'] ?? '') || $wa !== '')
+    <div><h3>{{ $t('contact_title') }}</h3><ul>
+      @if ($c['phone'] ?? '')<li><a href="tel:{{ preg_replace('/\s/', '', $c['phone']) }}">{{ $c['phone'] }}</a></li>@endif
+      @if ($c['email'] ?? '')<li><a href="mailto:{{ $c['email'] }}">{{ $c['email'] }}</a></li>@endif
+      @if ($wa !== '')<li><a href="https://wa.me/{{ $wa }}" rel="noopener">{{ $t('chat_whatsapp') }}</a></li>@endif
+    </ul></div>
+    @endif
+    @if (($c['address'] ?? '') || ($c['hours'] ?? ''))
+    <div><h3>{{ $t('footer_visit') }}</h3><ul>
+      @if ($c['address'] ?? '')<li>{{ $c['address'] }}</li><li><a href="https://www.google.com/maps/search/?api=1&amp;query={{ urlencode($c['address']) }}" rel="noopener">{{ $t('map') }}</a></li>@endif
+      @if ($c['hours'] ?? '')<li>{{ $c['hours'] }}</li>@endif
+    </ul></div>
+    @endif
   </div>
-  <a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a>
+  <div class="base">
+    <span>© {{ date('Y') }} {{ $b['display_name'] }}</span>
+    <nav class="lang" aria-label="{{ $t('language') }}">@foreach ($langs as $code => $name)<a href="{{ $langHref($code) }}" @if ($code === $L) aria-current="true" @endif>{{ $name }}</a>@endforeach</nav>
+    <a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a>
+  </div>
 </div></footer>
 </body>
 </html>

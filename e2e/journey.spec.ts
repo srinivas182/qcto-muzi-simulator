@@ -278,8 +278,16 @@ test('desk apps: code until the tests pass, and plan a legal drone flight', asyn
 test('website taster: a visitor plays a simulator without signing up', async ({ browser }) => {
   const visitor = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await visitor.goto(`${provider}/`);
-  await visitor.getByRole('link', { name: 'Try a simulator now (no sign-up)' }).click();
-  await visitor.getByRole('button', { name: 'Start' }).click();
+  await visitor.getByRole('link', { name: 'Try a simulator now (no sign-up)' }).first().click();
+  await visitor.getByRole('button', { name: 'Start the job' }).click();
   await expect(visitor.getByText(/^Step 1 of \d+$/)).toBeVisible();
   await footerIsLocked(visitor);
+});
+
+test('platform landing page: the bare domain tells providers what the platform does', async ({ browser }) => {
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(provider.replace('ubuntu.', 'www.'));
+  await expect(visitor.getByRole('heading', { name: 'Workplace practice for QCTO occupational programmes' })).toBeVisible();
+  await expect(visitor.getByRole('link', { name: 'Try a simulator now' }).first()).toHaveAttribute('href', /\/try$/);
+  await expect(visitor.getByRole('link', { name: FOOTER })).toHaveAttribute('href', 'https://www.mayuraconsultancy.com');
 });
