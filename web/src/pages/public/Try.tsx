@@ -1,10 +1,11 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleDashed, Clock, LifeBuoy, ListChecks, Play, RotateCcw, ShieldCheck, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Compass, CircleDashed, Clock, LifeBuoy, ListChecks, Play, RotateCcw, ShieldCheck, Trophy } from 'lucide-react';
 import { useParams } from 'react-router';
 import { scoreRun, starsFor, type LearnScenario, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, Stars } from '../../components/rewards/Rewards';
 import { SimRunner } from '../../components/sim/SimRunner';
+import { canExplore, Explore } from '../../components/sim/Explore';
 import { Card, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -29,6 +30,7 @@ export default function Try() {
   const [run, setRun] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [guided, setGuided] = useState(true);
+  const [exploring, setExploring] = useState(false);
   const [done, setDone] = useState<Result | null>(null);
   const sc = q.data?.data.scenario;
   const onDone = useCallback((s: SimState) => {
@@ -39,7 +41,8 @@ export default function Try() {
     window.scrollTo({ top: 0 });
   }, [sc, guided]);
   const noop = useCallback(() => undefined, []);
-  const start = (withGuide: boolean) => { setGuided(withGuide); setDone(null); setRun((n) => n + 1); setPlaying(true); window.scrollTo({ top: 0 }); };
+  const start = (withGuide: boolean) => { setExploring(false); setGuided(withGuide); setDone(null); setRun((n) => n + 1); setPlaying(true); window.scrollTo({ top: 0 }); };
+  const explore = () => { setDone(null); setExploring(true); window.scrollTo({ top: 0 }); };
 
   const academy = q.data?.data.academy ?? tenant.data?.branding.display_name ?? tenant.data?.name ?? '';
   const logo = tenant.data?.branding.logo_url ?? null;
@@ -54,6 +57,19 @@ export default function Try() {
   }
   const d = q.data.data;
   const steps = sc.content.steps;
+
+  if (exploring) {
+    return (
+      <>
+        {header}
+        <div className="sw-in mx-auto w-full max-w-4xl px-3 pt-5 pb-8">
+          <p className="text-[13px] text-muted">{d.programme.title}</p>
+          <h1 className="mb-3 text-[20px] font-bold text-ink">{t('sim.explore.title')}</h1>
+          <Explore content={sc.content} onGuided={() => start(true)} onClose={() => setExploring(false)} />
+        </div>
+      </>
+    );
+  }
 
   if (playing) {
     return (
@@ -196,10 +212,17 @@ export default function Try() {
               <Meta icon={<ShieldCheck className="size-4" />}>{t('try.meta.free')}</Meta>
             </ul>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button type="button" onClick={() => start(true)} className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-[15px] font-semibold text-nav shadow-sm hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              {canExplore(sc.content) && (
+                <button type="button" onClick={explore} className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-[15px] font-semibold text-nav shadow-sm hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  <Compass aria-hidden className="size-4" />{t('try.explore')}
+                </button>
+              )}
+              <button type="button" onClick={() => start(true)} className={canExplore(sc.content)
+                ? 'inline-flex h-12 items-center gap-2 rounded-xl border border-white/40 px-5 text-[15px] font-semibold text-white hover:bg-white/10'
+                : 'inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-[15px] font-semibold text-nav shadow-sm hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'}>
                 <Play aria-hidden className="size-4 fill-current" />{t('try.start')}
               </button>
-              <button type="button" onClick={() => start(false)} className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/40 px-5 text-[15px] font-semibold text-white hover:bg-white/10">{t('try.startSolo')}</button>
+              <button type="button" onClick={() => start(false)} className="inline-flex h-12 items-center gap-2 px-2 text-[15px] font-semibold text-white/85 underline-offset-4 hover:text-white hover:underline">{t('try.startSolo')}</button>
             </div>
           </div>
           <JobCard code={sc.code} programme={d.programme.title} title={sc.title} brief={sc.content.job?.customer ?? sc.summary ?? ''} mark={sc.content.pass_mark}
@@ -209,7 +232,7 @@ export default function Try() {
       <section className="mx-auto w-full max-w-5xl px-5 py-12" aria-labelledby="try-how">
         <h2 id="try-how" className="text-[22px] font-bold text-ink">{t('try.how.title')}</h2>
         <ol className="mt-6 grid gap-6 md:grid-cols-3">
-          {[[t('try.how.1'), t('try.how.1b')], [t('try.how.2'), t('try.how.2b')], [t('try.how.3'), t('try.how.3b')]].map(([title, text], i) => (
+          {[canExplore(sc.content) ? [t('try.how.explore'), t('try.how.exploreb')] : [t('try.how.1'), t('try.how.1b')], [t('try.how.2'), t('try.how.2b')], [t('try.how.3'), t('try.how.3b')]].map(([title, text], i) => (
             <li key={title} className="border-t-2 border-brand pt-4">
               <span className="text-[13px] font-semibold text-brand">{i + 1}</span>
               <h3 className="mt-1 text-[16px] font-bold text-ink">{title}</h3>

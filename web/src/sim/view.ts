@@ -523,7 +523,9 @@ export class SceneView {
 
   private render() {
     const c = this.def.camera;
-    const dist = Math.max(c.dist, c.narrow / this.camera.aspect) * this.zoom;
+    // W10: on a tall phone screen don't pull all the way back to fit the bench's full width (it ends up tiny
+    // with sky above it); crop the far edges a little instead: dragging turns the bench to see them.
+    const dist = Math.max(c.dist, c.narrow / Math.max(this.camera.aspect, 0.92)) * this.zoom;
     const bench: Vec3 = [Math.sin(this.yaw) * dist, c.height, Math.cos(this.yaw) * dist];
     this.camera.position.set(...cameraPosition(bench, c.at, this.camAt, this.camScale));
     this.camera.lookAt(...this.camAt);

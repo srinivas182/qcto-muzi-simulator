@@ -19,7 +19,11 @@ const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
 const clock = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, '0')}`;
 
-const VIEW_KEY = 'sw.sim.view';
+// W10 "3D first": a new key, so a list view someone chose before starts again in 3D (they can still switch).
+const VIEW_KEY = 'sw.sim.view3d';
+const PARTS_KEY = 'sw.sim.parts';
+const TIP_KEY = 'sw.sim.tip';
+const once = (key: string): boolean => { try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, '1'); return true; } catch { return false; } };
 const LOOK_KEY = 'sw.sim.look';
 const SOUND_KEY = 'sw.sim.sound';
 const VOICE_KEY = 'sw.sim.voice';
@@ -67,6 +71,16 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   const started = useRef(now());
   const [s, dispatch] = useReducer((st: SimState, a: SimAction) => simReducer(st, a), content, (c) => (variant === undefined ? startRun(c, mode) : startRun(c, mode, variant)));
   const [view, setView] = useState<'3d' | '2d'>(() => (canWebGL() ? savedView() : '2d'));
+  // In 3D the bench is the main thing: the list of parts folds away (W10), and the first time a short tip says how to use it.
+  const [parts, setParts] = useState<boolean>(() => { try { return localStorage.getItem(PARTS_KEY) === 'open'; } catch { return false; } });
+  const toggleParts = () => setParts((p) => { try { localStorage.setItem(PARTS_KEY, p ? 'closed' : 'open'); } catch { /* this visit only */ } return !p; });
+  const [tip, setTip] = useState(false);
+  useEffect(() => {
+    if (view !== '3d' || !once(TIP_KEY)) return;
+    setTip(true);
+    const id = setTimeout(() => setTip(false), 4000);
+    return () => clearTimeout(id);
+  }, [view]);
   const detailKb = SCENE_INFO[content.scene]?.detail_kb ?? 0;
   const lookFor = (c: QualityChoice): Quality => startQuality(c, { dataSaver: dataSaver.get(), hasModels: detailKb > 0, webgl2: canWebGL2() });
   const [choice, setChoice] = useState(savedLook);
@@ -288,11 +302,12 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       ) : (
         <>
           {view === '3d' && (
-            <div className="relative h-[46vh] min-h-[280px] overflow-hidden rounded-2xl border border-line">
+            <div className="relative h-[min(58vh,100vw)] max-h-[640px] min-h-[320px] overflow-hidden rounded-2xl border border-line sm:h-[52vh]">
               <Suspense fallback={<div className="grid h-full place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
                 <Scene3D sceneId={content.scene} scene={s.scene} holding={s.holding} effect={effect} onTap={act} label={step.prompt} quality={quality} onFrames={onFrames}
               closer={closer} focusBack={backKey} onFocus={onFocus} guide={target} showMe={showMe} />
               </Suspense>
+              {tip && <p role="status" className="pointer-events-none absolute inset-x-3 top-3 rounded-xl bg-black/70 px-3 py-2 text-center text-[14px] font-semibold text-white">{t('sim.tip3d')}</p>}
             </div>
           )}
           {view === '3d' && (
@@ -311,8 +326,18 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
             </div>
           )}
           {view === '3d' && stepped && <p role="status" className="text-[12px] text-muted">{t('sim.lookStepped')}</p>}
-          {/* Every object as a big button: the 2D view, and in 3D an alternative to precise tapping. */}
-          <div className={cx('grid gap-2', view === '3d' ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3')}>
+          {view === '3d' && target && !parts && (
+            <button type="button" onClick={() => act(target)} className="sw-guide flex min-h-[48px] items-center justify-between gap-3 rounded-xl border-[1.5px] border-[#F59E0B] bg-[#FFF8E6] px-4 text-left text-[14px] font-semibold text-ink">
+              <span>{t('sim.tapHere', { name: name(target) })}</span><MousePointerClick className="size-4 text-[#B45309]" />
+            </button>
+          )}
+          {view === '3d' && (
+            <button type="button" aria-expanded={parts} onClick={toggleParts} className="inline-flex h-9 items-center gap-1.5 self-start rounded-lg border border-line px-3 text-[13px] font-semibold text-ink">
+              <Rows3 className="size-4" />{t(parts ? 'sim.partsHide' : 'sim.partsShow')}
+            </button>
+          )}
+          {/* Every object as a big button: the 2D view, and in 3D (when opened) an alternative to precise tapping. */}
+          {(view === '2d' || parts) && <div className={cx('grid gap-2', view === '3d' ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3')}>
             {touchable(content).map((id) => (
               <button key={id} type="button" onClick={() => act(id)} aria-pressed={s.holding === id}
                 className={cx('flex min-h-[52px] flex-col items-start justify-center rounded-xl border-[1.5px] px-3 py-2 text-left', s.holding === id ? 'border-brand bg-brand-soft' : target === id ? 'sw-guide border-[#F59E0B] bg-[#FFF8E6] ring-4 ring-[#F59E0B]/25' : 'border-line bg-surface hover:border-brand')}>
@@ -320,7 +345,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
                 {view === '2d' && <span className="text-[12px] text-muted">{state(id)}</span>}
               </button>
             ))}
-          </div>
+          </div>}
         </>
       )}
 

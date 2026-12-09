@@ -83,6 +83,8 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await openProgramme(learner, 'Cellphone Repair');
   await learner.getByRole('link', { name: /Replacing a cracked screen/ }).last().click(); // the full list (the Simulators section links it too)
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
+  const list = learner.getByRole('button', { name: 'List of parts' }); // W10: in 3D the parts list is folded away
+  if (await list.isVisible()) await list.click();
   for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
   // W3: an expert run earns three stars and XP, and the progress page shows the level and badges.
