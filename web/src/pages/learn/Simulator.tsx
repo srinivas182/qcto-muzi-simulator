@@ -6,6 +6,7 @@ import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, t
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
+import { canExplore, Explore } from '../../components/sim/Explore';
 import { ExpertReplay } from '../../components/sim/ExpertReplay';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -50,7 +51,8 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     setShow(null);
     setRun((r) => ({ mode, n: (r?.n ?? 0) + 1 }));
   };
-  const showMe = () => { setFinished(null); setRun(null); setShow((x) => ({ n: (x?.n ?? 0) + 1, done: false })); };
+  const [exploring, setExploring] = useState(false);
+  const showMe = () => { setExploring(false); setFinished(null); setRun(null); setShow((x) => ({ n: (x?.n ?? 0) + 1, done: false })); };
   const noop = useCallback(() => undefined, []);
   const onGuidedDone = useCallback(() => { guided.mark(eid, sc.id); setWatched(true); setShow((x) => (x ? { ...x, done: true } : x)); }, [eid, sc.id]);
   // From the programme's sections: ?run=guided|practice|job starts straight away (once).
@@ -59,7 +61,8 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   useEffect(() => {
     if (auto.current || classId) return;
     auto.current = true;
-    if (wanted === 'guided') showMe();
+    if (wanted === 'explore' && canExplore(sc.content)) setExploring(true);
+    else if (wanted === 'guided') showMe();
     else if (wanted === 'practice' || wanted === 'job') start(wanted);
   }); // eslint-disable-line react-hooks/exhaustive-deps
   const onMove = useCallback((s: SimState, seconds: number) => {
@@ -93,6 +96,14 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     api<{ data: RoleplayTurn }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/roleplay`, { method: 'POST', body: { step, said, variant, locale } }).then((r) => r.data), [eid, sc.id, locale]);
   const back = <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>;
 
+  if (exploring) {
+    return (
+      <div className="sw-in mx-auto max-w-3xl">
+        <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
+        <Explore content={sc.content} onGuided={showMe} onClose={() => setExploring(false)} />
+      </div>
+    );
+  }
   if (show && !show.done) {
     return (
       <div className="sw-in mx-auto max-w-3xl">
@@ -169,6 +180,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
           </div>
           <p className="mt-2 flex-1 text-[14px] text-muted">{t('sim.guidedBody')}</p>
           <Button className="mt-4" size="lg" variant={watched || sc.results.practice ? 'secondary' : 'primary'} onClick={showMe}>{t('sim.showMe')}</Button>
+          {canExplore(sc.content) && <button type="button" onClick={() => setExploring(true)} className="mt-2 text-[13px] font-semibold text-brand hover:underline">{t('sim.explore.first')}</button>}
         </Card>
         {(['practice', 'job'] as const).map((mode) => {
           const r = sc.results[mode];

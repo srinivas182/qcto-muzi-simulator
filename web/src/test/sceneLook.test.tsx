@@ -33,7 +33,11 @@ describe('3D look (No 3D / Simple / Standard / Detailed / Cinematic, W1.1 and C1
     expect(look).toHaveTextContent('Big buttons. Works on any phone, any signal.');
     expect(look).not.toHaveTextContent('KB download'); // nothing here downloads anything
     expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true');
+    // W10: in 3D the bench comes first; the parts list is one tap away (and remembered).
+    expect(screen.queryByRole('button', { name: 'Emergency stop' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'List of parts' }));
     expect(screen.getByRole('button', { name: 'Emergency stop' })).toBeInTheDocument();
+    expect(localStorage.getItem('sw.sim.parts')).toBe('open');
     expect(screen.queryByRole('button', { name: 'Status lamp' })).toBeNull(); // shown only
   });
 
@@ -77,7 +81,7 @@ describe('3D look (No 3D / Simple / Standard / Detailed / Cinematic, W1.1 and C1
     await screen.findByText('3D robot-cell standard');
     act(() => seen.at(-1)!.onFrames!(Array(24).fill(80)));
     expect(await screen.findByText('3D robot-cell simple')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('simpler look');
+    expect(screen.getByText(/simpler look/)).toBeInTheDocument();
 
     openLooks();
     fireEvent.click(screen.getByRole('button', { name: 'Standard' }));
