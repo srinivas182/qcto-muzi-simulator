@@ -1,6 +1,8 @@
 /** English (source language). Every other locale must provide every key (checked by TypeScript and tests). */
 const en = {
   'common.search': 'Search',
+  'common.showPassword': "Show password",
+  'common.hidePassword': "Hide password",
   'common.cancel': 'Cancel',
   'common.save': 'Save changes',
   'common.saving': 'Saving…',

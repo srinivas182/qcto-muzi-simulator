@@ -1,4 +1,6 @@
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { useI18n } from '../../lib/i18n';
 import { cx } from './cx';
 
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -27,7 +29,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
         </label>
         {trailing}
       </div>
-      <input
+      <RevealInput
         ref={ref}
         id={fieldId}
         aria-invalid={error ? true : undefined}
@@ -44,6 +46,25 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
           {hint}
         </p>
       ) : null}
+    </div>
+  );
+});
+
+/**
+ * An input that, for passwords and secret keys, has an eye button to show or hide what was typed. Any other
+ * type is a plain input. The button is outside the tab order's way (after the input) and says what it does.
+ */
+export const RevealInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function RevealInput({ type, className, ...rest }, ref) {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(false);
+  if (type !== 'password') return <input ref={ref} type={type} className={className} {...rest} />;
+  return (
+    <div className="relative">
+      <input ref={ref} type={shown ? 'text' : 'password'} className={cx(className, 'pr-11')} {...rest} />
+      <button type="button" onClick={() => setShown((v) => !v)} aria-pressed={shown} aria-label={t(shown ? 'common.hidePassword' : 'common.showPassword')} title={t(shown ? 'common.hidePassword' : 'common.showPassword')}
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
+        {shown ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+      </button>
     </div>
   );
 });

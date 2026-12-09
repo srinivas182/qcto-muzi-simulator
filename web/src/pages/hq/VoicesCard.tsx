@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AudioLines, Play, Sparkles } from 'lucide-react';
-import { Badge, Button, Card, Skeleton, useToast } from '../../components/ui';
+import { Badge, Button, Card, Skeleton, useToast, RevealInput } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
@@ -73,7 +73,7 @@ export function VoicesCard() {
       <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-[1fr_12rem]">
         <label className="grid gap-1 text-[13px] font-semibold text-ink">
           <span className="flex items-center gap-2">{t('set.v.azureKey')}<Badge tone={v.azure.configured ? 'success' : 'warning'}>{t(v.azure.configured ? 'set.ai.on' : 'set.ai.off')}</Badge></span>
-          <input type="password" autoComplete="off" spellCheck={false} value={azureKey} onChange={(e) => setAzureKey(e.target.value)} placeholder={v.azure.last4 ? `••••${v.azure.last4}` : ''} className={input} />
+          <RevealInput type="password" autoComplete="off" spellCheck={false} value={azureKey} onChange={(e) => setAzureKey(e.target.value)} placeholder={v.azure.last4 ? `••••${v.azure.last4}` : ''} className={input} />
           {v.azure.last4 && <span className="text-[12px] font-normal text-muted">{t('set.ai.current', { last4: v.azure.last4 })}{since(v.azure.saved)}</span>}
         </label>
         <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('set.v.region')}
@@ -81,7 +81,7 @@ export function VoicesCard() {
         </label>
         <label className="grid gap-1 text-[13px] font-semibold text-ink sm:col-span-2">
           <span className="flex items-center gap-2">{t('set.v.rsKey')}<Badge tone={v.readspeaker.configured ? 'success' : 'warning'}>{t(v.readspeaker.configured ? 'set.ai.on' : 'set.ai.off')}</Badge></span>
-          <input type="password" autoComplete="off" spellCheck={false} value={rsKey} onChange={(e) => setRsKey(e.target.value)} placeholder={v.readspeaker.last4 ? `••••${v.readspeaker.last4}` : ''} className={input} />
+          <RevealInput type="password" autoComplete="off" spellCheck={false} value={rsKey} onChange={(e) => setRsKey(e.target.value)} placeholder={v.readspeaker.last4 ? `••••${v.readspeaker.last4}` : ''} className={input} />
           {v.readspeaker.last4 && <span className="text-[12px] font-normal text-muted">{t('set.ai.current', { last4: v.readspeaker.last4 })}{since(v.readspeaker.saved)}</span>}
         </label>
 

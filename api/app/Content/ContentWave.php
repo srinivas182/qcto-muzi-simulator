@@ -14,6 +14,7 @@ use App\Models\ProgrammeVersion;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\CellphoneRepair;
 use Database\Seeders\Content\TechnicalSupport;
+use Database\Seeders\Content\TechnicalSupport25;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -27,8 +28,11 @@ use RuntimeException;
  */
 final class ContentWave
 {
-    /** @var array<string, class-string> */
-    public const PACKS = ['technical-support' => TechnicalSupport::class, 'cellphone-repair' => CellphoneRepair::class];
+    /** Content packs in load order, by programme (a programme may have several waves). @var list<array{0: string, 1: class-string}> */
+    public const PACKS = [
+        ['technical-support', TechnicalSupport::class], ['cellphone-repair', CellphoneRepair::class], // CW1: full coverage
+        ['technical-support', TechnicalSupport25::class], // CW2: 25 simulators
+    ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}
 
@@ -38,11 +42,13 @@ final class ContentWave
     public function load(?string $only = null): array
     {
         $out = [];
-        foreach (self::PACKS as $code => $pack) {
+        foreach (self::PACKS as [$code, $pack]) {
             if ($only !== null && $only !== $code) {
                 continue;
             }
-            $out[$code] = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);
+            $c = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);
+            $prev = $out[$code] ?? ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0];
+            $out[$code] = ['lessons' => $prev['lessons'] + $c['lessons'], 'scenarios' => $prev['scenarios'] + $c['scenarios'], 'tests' => $prev['tests'] + $c['tests'], 'skipped' => $prev['skipped'] + $c['skipped']];
         }
 
         return $out;
@@ -63,8 +69,11 @@ final class ContentWave
 
         DB::transaction(function () use ($pack, $version, $exists, &$count): void {
             // Families for the simulators that came before this wave, where HQ has not set any.
-            foreach ($pack::FAMILIES as $code => [$family, $difficulty]) {
-                Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->whereNull('family')->update(['family' => $family, 'difficulty' => $difficulty]);
+            // [family, difficulty, the earlier wave's family to move from (optional)]: HQ's own choices are never overwritten.
+            foreach ($pack::FAMILIES as $code => $f) {
+                Activity::query()->where('programme_version_id', $version->id)->where('code', $code)
+                    ->where(fn ($q) => isset($f[2]) ? $q->whereNull('family')->orWhere('family', $f[2]) : $q->whereNull('family'))
+                    ->update(['family' => $f[0], 'difficulty' => $f[1]]);
             }
             // Simulators first, so lessons can link to them with a "Try it" block.
             foreach ($pack::SCENARIOS as $s) {

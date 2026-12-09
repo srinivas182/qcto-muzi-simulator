@@ -37,7 +37,7 @@ async function signIn(page: Page, base: string, email: string) {
   const emailTab = page.getByRole('tab', { name: 'Email' });
   if (await emailTab.count()) await emailTab.click(); // providers offer phone or email; HQ is email only
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).not.toHaveURL(/sign-in/);
 }

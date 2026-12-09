@@ -39,6 +39,10 @@ final class ContentWaveTest extends TestCase
                 $this->assertSame([], $a->content['review']);
             }
             $this->assertSame(['Hardware', 'tough'], [$added->firstWhere('code', 'TS-S07')?->family, $added->firstWhere('code', 'TS-S07')?->difficulty]);
+            // CW2: Technical Support has 25 simulators, five families of five, so the rotation always has three different jobs.
+            $ts = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'technical-support'))->get();
+            $this->assertCount(25, $ts);
+            $this->assertSame([5, 5, 5, 5, 5], $ts->groupBy('family')->map->count()->values()->all());
             $this->assertSame('Module repairs', Activity::query()->where('code', 'CPR-S03')->value('family')); // earlier simulators get a family too
             // Question banks wait as drafts: a test is published only after an SME review.
             $tests = AssessmentTask::query()->where('kind', 'test')->get();
@@ -47,6 +51,6 @@ final class ContentWaveTest extends TestCase
         }, platform: true);
 
         // Running it again changes nothing (HQ may have edited what it loaded).
-        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 19 already there')->assertSuccessful();
+        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 35 already there')->assertSuccessful();
     }
 }

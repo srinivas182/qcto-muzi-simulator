@@ -86,6 +86,12 @@ describe('app shell', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Email' }));
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'nomsa@ubuntuskills.co.za' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct-horse' } });
+    // The eye button shows and hides the password.
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText(/Good (morning|afternoon|evening), Nomsa/)).toBeInTheDocument();
   });

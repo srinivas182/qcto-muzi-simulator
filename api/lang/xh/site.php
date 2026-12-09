@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'nav_programmes' => 'Iinkqubo', 'nav_apply' => 'Faka isicelo', 'nav_sign_in' => 'Ngena', 'try_guided' => 'Zama lo msebenzi, ukhokelwa', 'try_guided_long' => 'Zama umsebenzi wale nkqubo (ukhokelwa, akukho kubhalisa)', 'try_now' => 'Zama i-simulator ngoku (akufuneki ubhalise)', 'apply_now' => 'Faka isicelo ngoku', 'language' => 'Ulwimi',
+    'nav_programmes' => 'Iinkqubo', 'nav_apply' => 'Faka isicelo', 'nav_sign_in' => 'Ngena', 'slide_kicker' => 'Inkqubo :n kwezi-:total', 'slide_sims' => '{1} Isilinganisi somsebenzi esi-1 sokuziqhelisa|[2,*] Izilinganisi zomsebenzi ezi-:n zokuziqhelisa', 'slide_tag' => 'Umsebenzi oza kuziqhelisa wona', 'slide_more' => 'Malunga nale nkqubo', 'try_guided' => 'Zama lo msebenzi, ukhokelwa', 'try_guided_long' => 'Zama umsebenzi wale nkqubo (ukhokelwa, akukho kubhalisa)', 'try_now' => 'Zama i-simulator ngoku (akufuneki ubhalise)', 'apply_now' => 'Faka isicelo ngoku', 'language' => 'Ulwimi',
     'programmes_title' => 'Iinkqubo', 'programmes_sub' => 'Iinkqubo zemisebenzi ezikhokelela kwimisebenzi yokwenyani.',
     'sims_title' => 'Ziqhelise kwii-simulator zomsebenzi wokwenyani', 'sims_sub' => 'Phambi kokuya emsebenzini, wenza umsebenzi nge-3D: efowunini okanye kwikhompyutha, kangangoko ufuna.',
     'why_title' => 'Kutheni ufunda nathi', 'stats_learners' => 'abafundi', 'stats_runs' => 'ukuziqhelisa kwii-simulator', 'stats_attendance' => 'ukubakho kule nyanga',

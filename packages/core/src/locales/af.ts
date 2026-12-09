@@ -3,6 +3,8 @@ import type { Messages } from './en';
 /** Afrikaans. Draft translation — to be reviewed by a first-language speaker before launch. */
 const af: Messages = {
   'common.search': 'Soek',
+  'common.showPassword': "Wys wagwoord",
+  'common.hidePassword': "Versteek wagwoord",
   'common.cancel': 'Kanselleer',
   'common.save': 'Stoor veranderinge',
   'common.saving': 'Stoor tans…',

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, PlugZap } from 'lucide-react';
-import { Badge, Button, Card, PageHeader, Skeleton, useToast } from '../../components/ui';
+import { Badge, Button, Card, PageHeader, Skeleton, useToast, RevealInput } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { VoicesCard } from './VoicesCard';
@@ -54,7 +54,7 @@ export default function Settings() {
           </div>
           <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-[1fr_16rem]">
             <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('set.ai.key')}
-              <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={ai.last4 ? `••••${ai.last4}` : 'sk-ant-…'}
+              <RevealInput type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={ai.last4 ? `••••${ai.last4}` : 'sk-ant-…'}
                 className="h-10 rounded-lg border-[1.5px] border-line bg-surface px-3 font-mono text-[14px] font-normal text-ink focus:border-brand focus:outline-none" />
             </label>
             <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('set.ai.model')}

@@ -2,6 +2,8 @@
  * Icons used by the app, one file each: Metro does not tree-shake, so importing the lucide
  * barrel would put every icon in the app. Add new icons here.
  */
+export { default as Eye } from 'lucide-react-native/icons/eye';
+export { default as EyeOff } from 'lucide-react-native/icons/eye-off';
 export { default as BarChart3 } from 'lucide-react-native/icons/bar-chart-3';
 export { default as Box } from 'lucide-react-native/icons/box';
 export { default as Camera } from 'lucide-react-native/icons/camera';

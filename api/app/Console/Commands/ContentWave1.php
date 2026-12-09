@@ -11,7 +11,10 @@ final class ContentWave1 extends Command
 {
     protected $signature = 'content:wave1 {programme? : Only this programme (code), e.g. technical-support}';
 
-    protected $description = 'Load content wave 1 (MCS drafts, waiting for SME review): lessons, simulators and question banks';
+    /** @var list<string> */
+    protected $aliases = ['content:load'];
+
+    protected $description = 'Load the content waves (MCS drafts, waiting for SME review): lessons, simulators and question banks';
 
     public function handle(ContentWave $wave): int
     {
