@@ -13,6 +13,7 @@ use App\Models\AssessmentTask;
 use App\Models\ProgrammeVersion;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\CellphoneRepair;
+use Database\Seeders\Content\CellphoneRepair25;
 use Database\Seeders\Content\TechnicalSupport;
 use Database\Seeders\Content\TechnicalSupport25;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,7 @@ final class ContentWave
     public const PACKS = [
         ['technical-support', TechnicalSupport::class], ['cellphone-repair', CellphoneRepair::class], // CW1: full coverage
         ['technical-support', TechnicalSupport25::class], // CW2: 25 simulators
+        ['cellphone-repair', CellphoneRepair25::class], // CW3: 25 simulators
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}

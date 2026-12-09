@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Content;
 
+use App\Learning\ScenarioContent;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
 use App\Models\Programme;
@@ -43,6 +44,24 @@ final class ContentWaveTest extends TestCase
             $ts = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'technical-support'))->get();
             $this->assertCount(25, $ts);
             $this->assertSame([5, 5, 5, 5, 5], $ts->groupBy('family')->map->count()->values()->all());
+            // CW3: Cellphone Repair too.
+            $cpr = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'cellphone-repair'))->get();
+            $this->assertCount(25, $cpr);
+            $this->assertSame([5, 5, 5, 5, 5], $cpr->groupBy('family')->map->count()->values()->all());
+            // Every job can be finished: playing each step's right move (for every cause) completes it with full marks.
+            foreach ($ts->merge($cpr) as $a) {
+                $content = (array) $a->content;
+                foreach (array_column((array) ($content['variants'] ?? []), 'id') ?: [null] as $variant) {
+                    $events = array_map(fn (array $st) => ['step' => $st['id'], 't' => 1] + match ($st['type']) {
+                        'tap' => ['action' => 'tap', 'value' => $st['target']],
+                        'choose' => ['action' => 'choose', 'value' => (string) $st['answer']],
+                        'place' => ['action' => 'place', 'value' => $st['target'].'>'.$st['slot']],
+                        'type' => ['action' => 'type', 'value' => $st['target'].'='.$st['answers'][0]],
+                    }, ScenarioContent::stepsFor($content, $variant));
+                    $score = ScenarioContent::score($content, $events, 'job', $variant);
+                    $this->assertTrue($score['completed'] && $score['score'] === 100, "{$a->code} ({$variant}) can't be completed");
+                }
+            }
             $this->assertSame('Module repairs', Activity::query()->where('code', 'CPR-S03')->value('family')); // earlier simulators get a family too
             // Question banks wait as drafts: a test is published only after an SME review.
             $tests = AssessmentTask::query()->where('kind', 'test')->get();
