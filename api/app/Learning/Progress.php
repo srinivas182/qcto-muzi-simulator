@@ -77,7 +77,24 @@ final class Progress
                 'status' => $mine->contains('completed', true) ? 'done' : ($mine->isNotEmpty() ? 'started' : 'new'),
                 'best_score' => $mine->max('score'),
                 'attempts' => $mine->count(),
-            ];
+            ] + ($a->kind === Activity::SCENARIO ? [
+                // W9: guided, practice and real-job sections. Without a family a scenario shares its programme's.
+                'family' => $a->family ?? '',
+                'difficulty' => $a->level(),
+                'practice' => self::best($mine, 'practice'),
+                'job' => self::best($mine, 'job'),
+            ] : []);
         })->values()->all();
+    }
+
+    /**
+     * @param  Collection<int, Attempt>  $mine
+     * @return array{best: int, passed: bool}|null
+     */
+    private static function best(Collection $mine, string $mode): ?array
+    {
+        $done = $mine->where('mode', $mode)->whereNotNull('finished_at');
+
+        return $done->isEmpty() ? null : ['best' => (int) $done->max('score'), 'passed' => $done->contains(fn (Attempt $x) => (bool) ($x->result['passed'] ?? false))];
     }
 }

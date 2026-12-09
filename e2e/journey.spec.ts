@@ -81,7 +81,7 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   // The Cellphone Repair flagship (W1.4): the screen replacement in 3D, as a real job, through the object buttons.
   await learner.goto(`${provider}/learn`);
   await openProgramme(learner, 'Cellphone Repair');
-  await learner.getByRole('link', { name: /Replacing a cracked screen/ }).click();
+  await learner.getByRole('link', { name: /Replacing a cracked screen/ }).last().click(); // the full list (the Simulators section links it too)
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();

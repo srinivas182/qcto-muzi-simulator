@@ -148,6 +148,46 @@ export interface LearnActivity {
   status: 'new' | 'started' | 'done';
   best_score: number | null;
   attempts: number;
+  /** Scenarios (W9): the skill family ('' = the programme's), the difficulty, and the best result in each scored mode. */
+  family?: string;
+  difficulty?: Difficulty;
+  practice?: { best: number; passed: boolean } | null;
+  job?: { best: number; passed: boolean } | null;
+}
+
+export type Difficulty = 'easy' | 'medium' | 'tough';
+export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'tough'];
+
+/**
+ * W9: the learner's path through a programme's simulators. Within each skill family, the guided, practice and
+ * real-job picks are different scenarios where the family has them, so a learner meets a new job in each mode;
+ * the rotation is fixed per enrolment (the same on every device) and differs between learners. Real jobs in a
+ * family open once the learner has passed a practice run of any scenario in it.
+ */
+export function simulatorPath(seed: string, list: LearnActivity[]): { guided: Set<string>; practice: Set<string>; job: Set<string>; open: Set<string> } {
+  const families = new Map<string, LearnActivity[]>();
+  for (const a of list) {
+    if (a.kind !== 'scenario') continue;
+    const key = a.family ?? '';
+    families.set(key, [...(families.get(key) ?? []), a]);
+  }
+  const out = { guided: new Set<string>(), practice: new Set<string>(), job: new Set<string>(), open: new Set<string>() };
+  for (const [key, members] of families) {
+    const n = members.length;
+    const o = hash(`${seed}|${key}`) % n;
+    out.guided.add(members[o]!.id);
+    out.practice.add(members[(o + 1) % n]!.id);
+    out.job.add(members[(o + 2) % n]!.id);
+    if (members.some((m) => m.practice?.passed)) for (const m of members) out.open.add(m.id);
+  }
+  return out;
+}
+
+/** A small stable string hash (FNV-1a), for the rotation. */
+function hash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
 }
 
 /** Lesson content (Course Studio, 4.2). Same block shapes as the API's LessonContent. */
@@ -188,6 +228,10 @@ export interface StudioActivity {
   outcomes: string[];
   review: Partial<Record<ContentLocale, 'ai' | 'reviewed'>>;
   published_at: string | null;
+  /** Scenarios (W9): skill family and difficulty as HQ set them (null = not set), and the difficulty in use. */
+  family?: string | null;
+  difficulty?: Difficulty | null;
+  level?: Difficulty | null;
 }
 
 export interface StudioActivityDetail extends StudioActivity {

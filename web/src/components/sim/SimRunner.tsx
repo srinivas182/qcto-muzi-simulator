@@ -181,14 +181,16 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   // An object's own wording for a state first (a phone display that is "Working", not "Windows is starting"), then the general word.
   const state = (id: string) => { const st = s.scene[id] ?? 'idle'; return tx(`sim.state.${id}.${st}`, tx(`sim.state.${st}`, st)); };
   const hintsShown = step ? step.hints.slice(0, s.hints[step.id] ?? 0) : [];
-  // Guided mode: what to use next, and why the step just done matters.
+  // Guided mode: what to use next, and why the step just done matters. Names read naturally mid-sentence
+  // ("the phone power button") but keep their capitals where they are acronyms ("the USB power meter").
+  const named = (id: string) => { const n = name(id); return /^[A-Z][a-z]/.test(n) ? n[0]!.toLowerCase() + n.slice(1) : n; };
   const target = !guided || !step ? null
     : step.type === 'place' ? (s.holding === step.target ? step.slot : step.target)
       : step.type === 'choose' ? null : step.target;
   const doThis = !guided || !step ? null
-    : step.type === 'tap' ? t('sim.guide.tap', { name: name(step.target) })
-      : step.type === 'place' ? (s.holding === step.target ? t('sim.guide.put', { name: name(step.slot) }) : t('sim.guide.pick', { name: name(step.target) }))
-        : step.type === 'type' ? t('sim.guide.type', { text: step.answers[0] ?? '', name: name(step.target) })
+    : step.type === 'tap' ? t('sim.guide.tap', { name: named(step.target) })
+      : step.type === 'place' ? (s.holding === step.target ? t('sim.guide.put', { name: named(step.slot) }) : t('sim.guide.pick', { name: named(step.target) }))
+        : step.type === 'type' ? t('sim.guide.type', { text: step.answers[0] ?? '', name: named(step.target) })
           : t('sim.guide.choose');
   const [showMe, setShowMe] = useState(0);
   const [lastWhy, setLastWhy] = useState<{ at: number; text: string } | null>(null);

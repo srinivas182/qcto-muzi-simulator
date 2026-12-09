@@ -145,7 +145,10 @@ final class ScenarioStudio
             }
             $draft['i18n'] = $new;
         }
-        $meta = array_intersect_key($input, array_flip(['title', 'summary', 'minutes', 'weight', 'required']));
+        $meta = array_intersect_key($input, array_flip(['title', 'summary', 'minutes', 'weight', 'required', 'family', 'difficulty']));
+        if (array_key_exists('family', $meta)) {
+            $meta['family'] = trim((string) $meta['family']) === '' ? null : mb_substr(trim((string) $meta['family']), 0, 60);
+        }
         $a->fill($meta + ['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']], 'draft_updated_at' => now(), 'updated_by' => $actor->id])->save();
 
         return $a;
