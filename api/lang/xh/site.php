@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'nav_programmes' => 'Iinkqubo', 'nav_apply' => 'Faka isicelo', 'nav_sign_in' => 'Ngena', 'try_now' => 'Zama i-simulator ngoku (akufuneki ubhalise)', 'apply_now' => 'Faka isicelo ngoku', 'language' => 'Ulwimi',
+    'nav_programmes' => 'Iinkqubo', 'nav_apply' => 'Faka isicelo', 'nav_sign_in' => 'Ngena', 'try_guided' => 'Zama lo msebenzi, ukhokelwa', 'try_guided_long' => 'Zama umsebenzi wale nkqubo (ukhokelwa, akukho kubhalisa)', 'try_now' => 'Zama i-simulator ngoku (akufuneki ubhalise)', 'apply_now' => 'Faka isicelo ngoku', 'language' => 'Ulwimi',
     'programmes_title' => 'Iinkqubo', 'programmes_sub' => 'Iinkqubo zemisebenzi ezikhokelela kwimisebenzi yokwenyani.',
     'sims_title' => 'Ziqhelise kwii-simulator zomsebenzi wokwenyani', 'sims_sub' => 'Phambi kokuya emsebenzini, wenza umsebenzi nge-3D: efowunini okanye kwikhompyutha, kangangoko ufuna.',
     'why_title' => 'Kutheni ufunda nathi', 'stats_learners' => 'abafundi', 'stats_runs' => 'ukuziqhelisa kwii-simulator', 'stats_attendance' => 'ukubakho kule nyanga',
@@ -17,7 +17,7 @@ return [
     'f_email' => 'I-imeyile (ukuba unqwenela)', 'f_centre' => 'Iziko olikhethayo', 'any_centre' => 'Naliphi na iziko', 'f_start' => 'Ungathanda ukuqala nini? (ukuba unqwenela)',
     'f_grade' => 'Inqanaba eliphezulu lesikolo okanye lokufunda (ukuba unqwenela)', 'f_heard' => 'Uve njani ngathi? (ukuba unqwenela)', 'choose' => 'Khetha…',
     'grades' => ['below_10' => 'Ngaphantsi kweBanga le-10', 'grade_10' => 'IBanga le-10', 'grade_11' => 'IBanga le-11', 'grade_12' => 'IBanga le-12 (matric)', 'certificate' => 'Isatifikethi', 'diploma' => 'Idiploma', 'degree' => 'Isidanga'],
-    'heard' => ['friend' => 'Umhlobo okanye usapho', 'social' => 'Facebook, TikTok okanye Instagram', 'whatsapp' => 'WhatsApp', 'search' => 'Google', 'school' => 'Isikolo okanye ikholeji', 'employer' => 'Umqeshi wam', 'other' => 'Okunye'],
+    'heard' => ['friend' => 'Umhlobo okanye usapho', 'social' => 'Facebook, TikTok okanye Instagram', 'whatsapp' => 'WhatsApp', 'search' => 'Google', 'school' => 'Isikolo okanye ikholeji', 'employer' => 'Umqeshi wam', 'taster' => 'Ndizame isilinganisi kwiwebhusayithi yenu', 'other' => 'Okunye'],
     'consent' => 'Ndiyavuma ukuba :academy igcine ezi nkcukacha ukuze iqwalasele isicelo sam. Zisetyenziselwa oku kuphela, zigcinwa zikhuselekile, kwaye zicinywa emva kweenyanga ezili-12 ukuba andibhalisanga.',
     'submit' => 'Thumela isicelo sam', 'e_fix' => 'Nceda ujonge iindawo eziphawulwe ngezantsi.',
     'e_required' => 'Nceda uzalise oku.', 'e_programme' => 'Khetha inkqubo.', 'e_centre' => 'Khetha iziko kuluhlu.',

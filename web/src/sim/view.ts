@@ -42,7 +42,7 @@ const geometry = (s: Shape, smooth: boolean): BufferGeometry => {
   }
 };
 
-type Built = { node: PropNode; obj: Object3D; mesh: Mesh | null; hull?: Mesh; move?: number };
+type Built = { node: PropNode; obj: Object3D; mesh: Mesh | null; hull?: Mesh; ring?: Mesh; move?: number };
 /** A soft round dot, drawn once at runtime, so particles look like smoke and sparks rather than squares. */
 let dot: CanvasTexture | null = null;
 function softDot(): CanvasTexture {
@@ -62,6 +62,8 @@ function softDot(): CanvasTexture {
 
 /** The outline of the tool in your hand: a slightly larger copy, inside out, in bright green. */
 const HULL = new MeshBasicMaterial({ color: 0x84cc16, side: BackSide });
+/** Guided mode (W8): an amber outline round the part to use next. */
+const RING = new MeshBasicMaterial({ color: 0xf59e0b, side: BackSide, transparent: true, opacity: 0.95 });
 
 /**
  * Draws any kit scene in real-time 3D (three.js), for the web simulator and the app's offline 3D view.
@@ -90,6 +92,7 @@ export class SceneView {
   private moves = 0;
   private state: Record<string, string> = {};
   private holding: string | null = null;
+  private guided: string | null = null;
   private resize: ResizeObserver;
   private down: { x: number; y: number; yaw: number } | null = null;
   private moved = false;
@@ -328,6 +331,7 @@ export class SceneView {
       if (m instanceof MeshStandardMaterial) m.emissiveIntensity = held ? 0.8 : l.glow ? 2.2 : 1;
     }
     this.outline(b, held);
+    this.ringed(b, !held && this.guided !== null && b.obj.userData.id === this.guided);
 
     const o = b.obj;
     const toQ = new Quaternion().setFromEuler(new Euler(...l.r));
@@ -370,6 +374,35 @@ export class SceneView {
       b.mesh.add(b.hull);
     }
     if (b.hull) b.hull.visible = on;
+  }
+
+  private ringed(b: Built, on: boolean) {
+    if (!b.mesh) return;
+    if (on && !b.ring) {
+      b.ring = new Mesh(b.mesh.geometry, RING);
+      b.ring.scale.setScalar(1.18);
+      b.ring.userData.id = b.obj.userData.id;
+      b.ring.raycast = () => undefined;
+      b.mesh.add(b.ring);
+    }
+    if (b.ring) b.ring.visible = on;
+  }
+
+  /** Guided mode (W8): outline the part to use next (null: none), and pulse it gently when motion is allowed. */
+  guide(id: string | null) {
+    if (this.guided === id) return;
+    this.guided = id;
+    for (const b of this.built) this.ringed(b, !(this.holding !== null && b.obj.userData.id === this.holding) && id !== null && b.obj.userData.id === id);
+    if (id !== null && this.motion) {
+      const until = performance.now() + 5000; // a few pulses to catch the eye, then steady (saves the phone's battery)
+      this.animate((now) => {
+        if (this.guided !== id) return false;
+        const on = now < until;
+        RING.opacity = on ? 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(now / 260)) : 0.95;
+        return on;
+      });
+    } else RING.opacity = 0.95;
+    this.render();
   }
 
   /** The Detailed look: swap shapes for small models where the scene has them (shapes stay if a model fails). */

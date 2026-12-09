@@ -10,7 +10,7 @@
     <a class="back" href="{{ $u('/#programmes') }}" style="color:inherit">{{ $t('all_programmes') }}</a>
     <h1>{{ $p['title'] }}</h1>
     <p class="lead">{{ $p['pitch'] ?: $p['summary'] }}</p>
-    <div class="cta"><a class="btn btn-a" href="{{ $u('/apply/'.$p['slug']) }}">{{ $t('apply_now') }}</a></div>
+    <div class="cta"><a class="btn btn-a" href="{{ $u('/apply/'.$p['slug']) }}">{{ $t('apply_now') }}</a>@if ($p['try'] ?? false)<a class="btn btn-o" href="{{ '/try/'.$p['slug'].($L === $default ? '' : '?lang='.$L) }}">{{ $t('try_guided_long') }}</a>@endif</div>
   </div>
   <div class="stage">
     <div class="job" style="width:min(100%,420px)">

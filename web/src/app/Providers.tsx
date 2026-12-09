@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { ToastProvider } from '../components/ui';
+import { api } from '../lib/api';
 import { AREA } from '../lib/area';
 import { I18nProvider, isLocale, storedLocale, useI18n } from '../lib/i18n';
 import { usePublicTenant, useSession } from '../lib/session';
@@ -25,10 +26,12 @@ function Sync() {
     if (isLocale(preferred) && preferred !== locale) setLocale(preferred);
   }, [session.data?.user.locale, branding?.default_locale, locale, setLocale]);
 
+  // The platform's own name (APP_NAME on the server, W8) for HQ and anywhere without an academy brand.
+  const platform = useQuery({ queryKey: ['platform-name'], queryFn: async () => (await api<{ app: string }>('/health')).app, enabled: !branding, staleTime: Infinity, retry: false });
   useEffect(() => {
-    const name = branding?.display_name ?? (AREA === 'hq' ? 'SimuWork HQ' : 'SimuWork');
-    document.title = name;
-  }, [branding?.display_name]);
+    const app = platform.data || 'SimuWork';
+    document.title = branding?.display_name ?? (AREA === 'hq' ? `${app} HQ` : app);
+  }, [branding?.display_name, platform.data]);
 
   return null;
 }

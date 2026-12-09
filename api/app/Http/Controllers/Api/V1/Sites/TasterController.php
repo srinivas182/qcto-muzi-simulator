@@ -26,7 +26,13 @@ final class TasterController extends Controller
     public function show(Request $request): JsonResponse
     {
         $tenant = $this->context->tenant();
-        $activity = $tenant === null ? null : $this->sites->taster($tenant);
+        abort_if($tenant === null, 404);
+        // W8: /try/<programme> plays that programme's guided taster; /try plays the site's featured one.
+        $slug = $request->query('programme');
+        $offered = Programme::query()->whereIn('code', $this->sites->offered())->orderBy('position')->get(['id', 'code', 'title']);
+        $wanted = is_string($slug) && $slug !== '' ? $offered->first(fn (Programme $p) => Str::slug($p->title) === $slug) : null;
+        abort_if(is_string($slug) && $slug !== '' && $wanted === null, 404);
+        $activity = $this->sites->taster($tenant, $wanted?->code);
         abort_if($activity === null, 404);
         $locale = LearnContent::locale($request->query('locale'));
         $version = ProgrammeVersion::query()->findOrFail($activity->programme_version_id);
@@ -37,6 +43,9 @@ final class TasterController extends Controller
         return response()->json(['data' => [
             'academy' => (string) ($tenant->branding['display_name'] ?? $tenant->name),
             'programme' => ['title' => $programme->title, 'slug' => Str::slug($programme->title)],
+            // The other programmes a visitor can try next.
+            'others' => $offered->filter(fn (Programme $p) => $p->id !== $programme->id && $this->sites->tasterCode($tenant->site, $p->code) !== null)
+                ->map(fn (Programme $p) => ['title' => $p->title, 'slug' => Str::slug($p->title)])->values()->all(),
             'scenario' => [
                 'id' => $activity->id, 'code' => $activity->code, 'title' => $activity->title, 'summary' => $activity->summary, 'minutes' => $activity->minutes,
                 'content_version' => $activity->content_version, 'locale' => $served, 'content' => $content, 'audio' => LearnContent::audio($content, $served),

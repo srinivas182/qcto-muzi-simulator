@@ -284,6 +284,38 @@ final class ProviderSiteTest extends AccessTestCase
         $this->get($this->site())->assertDontSee('Try a simulator now');
     }
 
+    public function test_every_programme_page_has_its_own_guided_taster_and_applying_after_it_is_recorded(): void
+    {
+        app(TenantContext::class)->runAs(null, function (): void { // two published simulators in the programme
+            $version = ProgrammeVersion::query()->where('programme_id', $this->programme)->where('status', 'published')->firstOrFail();
+            $catalogue = app(ActivityCatalogue::class);
+            foreach ([['TS-S98', 'A long fix', 9], ['TS-S99', 'A quick fix', 3]] as [$code, $title, $min]) {
+                $a = $catalogue->create($version, ['kind' => 'scenario', 'code' => $code, 'title' => $title, 'weight' => 1, 'required' => true], []);
+                $catalogue->publish($a);
+                $a->update(['minutes' => $min, 'content' => ScenarioContent::clean(['scene' => 'pc-bench', 'pass_mark' => 70, 'job' => null, 'steps' => [
+                    ['id' => 'unplug', 'type' => 'tap', 'target' => 'wall-switch', 'prompt' => 'Make it safe.', 'why' => 'Power off before you open a PC.'],
+                ]])[0]]);
+            }
+        }, platform: true);
+        app(TenantContext::class)->clear();
+        $this->publish();
+
+        // The programme row, the programme page and the hero card all lead to that programme's guided taster.
+        $this->get($this->site())->assertSee('href="/try/technical-support"', false)->assertSee('Try this job, guided');
+        $this->get($this->site('/programmes/technical-support'))->assertSee('href="/try/technical-support"', false)->assertSee('guided, no sign-up');
+        // By default the shortest simulator; the academy can pick another for the programme, and nothing else is accepted.
+        $taster = 'http://ubuntu.simuwork.test/api/v1/site/taster?programme=technical-support';
+        $this->fresh()->getJson($taster)->assertOk()->assertJsonPath('data.scenario.code', 'TS-S99')->assertJsonPath('data.others', []);
+        $this->publish(['taster' => ['per' => ['technical-support' => 'TS-S98', 'robotics' => 'TS-S99']]]);
+        $this->assertSame(['technical-support' => 'TS-S98'], $this->in($this->ubuntu, fn () => Tenant::query()->findOrFail($this->ubuntu->id)->site['taster']['per']));
+        $this->fresh()->getJson($taster)->assertOk()->assertJsonPath('data.scenario.code', 'TS-S98');
+        $this->fresh()->getJson('http://ubuntu.simuwork.test/api/v1/site/taster?programme=no-such-programme')->assertNotFound();
+        // "Apply" after trying marks where the visitor heard of the academy.
+        $this->get($this->site('/apply/technical-support?from=try'))->assertSee('<option value="taster" selected', false);
+        $this->apply(['heard_from' => 'taster'])->assertOk()->assertSee('Thank you, Thando!');
+        $this->assertSame('taster', $this->in($this->ubuntu, fn () => Application::query()->value('heard_from')));
+    }
+
     public function test_the_bare_domain_has_the_platform_landing_page_and_admin_still_signs_in(): void
     {
         config(['tenancy.contact_email' => 'hello@simuwork.test']);

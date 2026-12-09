@@ -14,7 +14,8 @@ export interface SiteDraft {
   show_stats: boolean;
   show_simulators: boolean;
   /** W6.2: visitors may try one simulator without signing up. */
-  taster?: { enabled: boolean; code: string | null };
+  /** `code`: the featured taster on /try; `per`: the academy's pick for each programme's guided taster (W8). */
+  taster?: { enabled: boolean; code: string | null; per?: Record<string, string> };
 }
 
 export interface SiteEditor {
@@ -24,7 +25,7 @@ export interface SiteEditor {
   changed: boolean;
   offered: { code: string; title: string }[];
   centres: { id: string; name: string }[];
-  tasters?: { code: string; title: string; programme: string; minutes: number }[];
+  tasters?: { code: string; title: string; programme: string; programme_code?: string; minutes: number }[];
 }
 
 export type ApplicationStatus = 'new' | 'contacted' | 'accepted' | 'waitlist' | 'declined';

@@ -23,14 +23,23 @@ const Badge = ({ text, tone = 'neutral' }: { text?: string; tone?: Tone }) => (t
  * The desktop simulator (Sprint 6.2): look-alike workplace apps drawn from data. Tapping a row or button and
  * typing into a field, a cell or the terminal go to the same reducer as the 3D bench, so scoring is shared.
  */
-export default function Desk({ sceneId, state, holding, onTap, onType, text }: {
+export default function Desk({ sceneId, state, holding, onTap, onType, text, guide = null }: {
   sceneId: string; state: Record<string, string>; holding: string | null; onTap: (id: string) => void; onType: (id: string, text: string) => void; text?: DeskText;
+  /** Guided mode (W8): the thing to use next is outlined, and its app opens by itself. */
+  guide?: string | null;
 }) {
   const fallback = useText();
   const words = text ?? fallback;
   const scene = DESK_SCENES[sceneId];
   const [app, setApp] = useState(scene?.apps[0]?.id ?? '');
   const [typed, setTyped] = useState<Record<string, string>>({});
+  // Guided mode: follow the step into the app that holds it, once per step (the learner can still switch tabs).
+  const [followed, setFollowed] = useState<string | null>(null);
+  if (scene && guide && guide !== followed) {
+    setFollowed(guide);
+    const home = scene.apps.find((a) => JSON.stringify(a.blocks).includes(`"id":"${guide}"`));
+    if (home && home.id !== app) setApp(home.id);
+  }
   if (!scene) return null;
   const open = scene.apps.find((a) => a.id === app) ?? scene.apps[0]!;
   const send = (id: string, text: string) => { if (text.trim() === '') return; setTyped((x) => ({ ...x, [id]: text })); onType(id, text); };
@@ -49,6 +58,7 @@ export default function Desk({ sceneId, state, holding, onTap, onType, text }: {
   return (
     <TextCtx.Provider value={words}>
     <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+      {guide && <style>{`[data-obj="${CSS.escape(guide)}"]{outline:3px solid #F59E0B;outline-offset:2px;border-radius:12px;box-shadow:0 0 0 6px rgba(245,158,11,.25)}@media(prefers-reduced-motion:no-preference){[data-obj="${CSS.escape(guide)}"]{animation:sw-guide 1.4s ease-in-out infinite}}@keyframes sw-guide{50%{box-shadow:0 0 0 10px rgba(245,158,11,.08)}}`}</style>}
       <div role="tablist" aria-label={words.apps} className="flex gap-1 overflow-x-auto border-b border-line bg-surface-2 p-1">
         {scene.apps.map((a) => (
           <button key={a.id} role="tab" type="button" aria-selected={a.id === open.id} onClick={() => setApp(a.id)}
@@ -84,7 +94,7 @@ function BlockView({ b, state, holding, typed, cell, onTap, send }: {
               if (x.hidden) return null;
               return (
                 <li key={row.id ?? i}>
-                  <button type="button" disabled={!row.id} onClick={() => pick(row.id)} aria-pressed={row.id !== undefined && holding === row.id}
+                  <button type="button" data-obj={row.id} disabled={!row.id} onClick={() => pick(row.id)} aria-pressed={row.id !== undefined && holding === row.id}
                     className={cx('flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-[13px]', row.id && 'hover:bg-surface-2', holding === row.id && 'bg-brand-soft')}>
                     {row.cells.map((c, j) => <span key={j} className={cx(j === 0 ? 'font-semibold text-ink' : 'text-ink', j === row.cells.length - 1 && 'min-w-0 flex-1')}>{c}</span>)}
                     <Badge text={x.badge} tone={x.tone} />
@@ -109,7 +119,7 @@ function BlockView({ b, state, holding, typed, cell, onTap, send }: {
             const x = resolve(it, state);
             if (x.hidden) return null;
             return (
-              <button key={it.id} type="button" onClick={() => pick(it.id)} aria-pressed={holding === it.id}
+              <button key={it.id} type="button" data-obj={it.id} onClick={() => pick(it.id)} aria-pressed={holding === it.id}
                 className={cx('inline-flex min-h-10 items-center gap-2 rounded-xl border-[1.5px] px-3 text-[13px] font-semibold', holding === it.id ? 'border-brand bg-brand-soft' : 'border-line hover:border-brand',
                   it.tone === 'bad' ? 'text-[#C92A2F]' : it.tone === 'warn' ? 'text-[#8A5A00]' : 'text-ink')}>
                 {it.label}<Badge text={x.badge} tone={x.tone} />
@@ -131,7 +141,7 @@ function BlockView({ b, state, holding, typed, cell, onTap, send }: {
                   <td className="bg-surface-2 px-2 text-center text-[11px] text-muted">{i + 1}</td>
                   {row.map((c, j) => typeof c === 'string'
                     ? <td key={j} className="border-l border-line px-2 py-1 text-ink">{c}</td>
-                    : <td key={j} className="border-l border-line p-0"><Cell id={c.id} label={`${b.cols[j]}${i + 1}`} value={typed[c.id] ?? c.value ?? ''} cell={cell} send={send} /></td>)}
+                    : <td key={j} data-obj={c.id} className="border-l border-line p-0"><Cell id={c.id} label={`${b.cols[j]}${i + 1}`} value={typed[c.id] ?? c.value ?? ''} cell={cell} send={send} /></td>)}
                 </tr>
               ))}
             </tbody>
@@ -140,11 +150,11 @@ function BlockView({ b, state, holding, typed, cell, onTap, send }: {
         </div>
       );
     case 'console':
-      return <Console id={b.id} banner={b.banner} prompt={b.prompt ?? '$'} commands={b.commands} send={send} />;
+      return <div data-obj={b.id}><Console id={b.id} banner={b.banner} prompt={b.prompt ?? '$'} commands={b.commands} send={send} /></div>;
     case 'code':
-      return <CodeBlock key={b.id} b={b} send={send} />;
+      return <div data-obj={b.id}><CodeBlock key={b.id} b={b} send={send} /></div>;
     case 'flight':
-      return <FlightBlock key={b.id} b={b} send={send} />;
+      return <div data-obj={b.id}><FlightBlock key={b.id} b={b} send={send} /></div>;
   }
 }
 
@@ -153,7 +163,7 @@ function Field({ id, label, placeholder, multiline, sent, send }: { id: string; 
   const [v, setV] = useState('');
   const cls = 'mt-1 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none focus:border-brand';
   return (
-    <form className="block" onSubmit={(e) => { e.preventDefault(); send(id, v); }}>
+    <form className="block" data-obj={id} onSubmit={(e) => { e.preventDefault(); send(id, v); }}>
       <label className="block text-[13px] font-semibold text-ink">{label}
         {multiline ? <textarea className={cx(cls, 'min-h-20')} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} />
           : <input className={cls} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} />}

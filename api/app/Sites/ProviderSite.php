@@ -37,7 +37,7 @@ final class ProviderSite
 
     public const IMAGE_KB = 300;
 
-    public const HEARD = ['friend', 'social', 'whatsapp', 'search', 'school', 'employer', 'other'];
+    public const HEARD = ['friend', 'social', 'whatsapp', 'search', 'school', 'employer', 'taster', 'other'];
 
     public const GRADES = ['below_10', 'grade_10', 'grade_11', 'grade_12', 'certificate', 'diploma', 'degree'];
 
@@ -67,7 +67,7 @@ final class ProviderSite
             'contact' => ['phone' => '', 'email' => '', 'whatsapp' => '', 'address' => '', 'hours' => ''],
             'show_stats' => true,
             'show_simulators' => true,
-            'taster' => ['enabled' => true, 'code' => null],
+            'taster' => ['enabled' => true, 'code' => null, 'per' => []],
         ];
     }
 
@@ -92,7 +92,7 @@ final class ProviderSite
     /**
      * W6.2: simulators a visitor may try without signing up (the provider's programmes, shortest first).
      *
-     * @return list<array{code: string, title: string, programme: string, minutes: int}>
+     * @return list<array{code: string, title: string, programme: string, programme_code: string, minutes: int}>
      */
     public function tasterChoices(): array
     {
@@ -103,7 +103,7 @@ final class ProviderSite
                 continue;
             }
             foreach ($p['simulators'] as $sim) {
-                $out[] = ['code' => (string) $sim['code'], 'title' => (string) $sim['title'], 'programme' => (string) $p['title'], 'minutes' => (int) $sim['minutes']];
+                $out[] = ['code' => (string) $sim['code'], 'title' => (string) $sim['title'], 'programme' => (string) $p['title'], 'programme_code' => (string) $p['code'], 'minutes' => (int) $sim['minutes']];
             }
         }
         usort($out, fn ($a, $b) => $a['minutes'] <=> $b['minutes'] ?: strcmp($a['code'], $b['code']));
@@ -114,20 +114,41 @@ final class ProviderSite
     /**
      * The simulator visitors can try on the published site (W6.2), or null when the taster is off.
      */
-    public function taster(Tenant $tenant): ?Activity
+    public function taster(Tenant $tenant, ?string $programme = null): ?Activity
     {
-        $site = $tenant->site;
-        if (! is_array($site) || ! ($site['enabled'] ?? true) || ! ($site['taster']['enabled'] ?? true)) {
-            return null;
-        }
-        $choices = array_column($this->tasterChoices(), 'code');
-        $code = in_array($site['taster']['code'] ?? null, $choices, true) ? $site['taster']['code'] : ($choices[0] ?? null);
+        $code = $this->tasterCode($tenant->site, $programme);
         if ($code === null) {
             return null;
         }
         $versions = ProgrammeVersion::query()->where('status', 'published')->pluck('id');
 
         return Activity::query()->where('code', $code)->where('kind', Activity::SCENARIO)->where('status', Activity::PUBLISHED)->whereIn('programme_version_id', $versions)->first();
+    }
+
+    /**
+     * W8: which simulator a visitor tries, for the whole site (null) or for one programme (its code). A programme
+     * uses the academy's pick for it, else the site-wide pick when that is one of its simulators, else its shortest.
+     * Null when the site or the taster is off, or the programme has no simulator yet.
+     *
+     * @param  array<string, mixed>|null  $site
+     */
+    public function tasterCode(?array $site, ?string $programme): ?string
+    {
+        if (! is_array($site) || ! ($site['enabled'] ?? true) || ! ($site['taster']['enabled'] ?? true)) {
+            return null;
+        }
+        $choices = $this->tasterChoices();
+        if ($programme !== null) {
+            $choices = array_values(array_filter($choices, fn ($c) => $c['programme_code'] === $programme));
+        }
+        $codes = array_column($choices, 'code');
+        foreach ([$programme === null ? null : ($site['taster']['per'][$programme] ?? null), $site['taster']['code'] ?? null] as $pick) {
+            if (is_string($pick) && in_array($pick, $codes, true)) {
+                return $pick;
+            }
+        }
+
+        return $codes[0] ?? null;
     }
 
     /**
@@ -206,6 +227,10 @@ final class ProviderSite
         }
 
         $taster = $draft ? null : $this->taster($tenant);
+        // W8: every programme with a simulator gets its own guided taster.
+        foreach ($list as $i => $p) {
+            $list[$i]['try'] = $p['simulators'] !== [] && ($draft ? (bool) ($site['taster']['enabled'] ?? true) : $this->tasterCode($site, $p['code']) !== null);
+        }
 
         return $site + ['list' => $list, 'try' => $draft ? (bool) ($site['taster']['enabled'] ?? true) : $taster !== null, 'brand' => $this->branding->present($tenant), 'stats' => ($site['show_stats'] ?? true) ? $this->stats() : null,
             'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray()];
@@ -297,7 +322,28 @@ final class ProviderSite
             'show_stats' => (bool) ($in['show_stats'] ?? true),
             'show_simulators' => (bool) ($in['show_simulators'] ?? true),
             'taster' => ['enabled' => (bool) ($in['taster']['enabled'] ?? true),
-                'code' => in_array($in['taster']['code'] ?? null, array_column($this->tasterChoices(), 'code'), true) ? $in['taster']['code'] : null],
+                'code' => in_array($in['taster']['code'] ?? null, array_column($this->tasterChoices(), 'code'), true) ? $in['taster']['code'] : null,
+                'per' => $this->cleanPer($in['taster']['per'] ?? [])],
         ];
+    }
+
+    /**
+     * W8: the academy's taster pick per programme, kept only where the simulator belongs to that programme.
+     *
+     * @return array<string, string>
+     */
+    private function cleanPer(mixed $per): array
+    {
+        $out = [];
+        if (! is_array($per)) {
+            return $out;
+        }
+        foreach ($this->tasterChoices() as $c) {
+            if (($per[$c['programme_code']] ?? null) === $c['code']) {
+                $out[$c['programme_code']] = $c['code'];
+            }
+        }
+
+        return $out;
     }
 }

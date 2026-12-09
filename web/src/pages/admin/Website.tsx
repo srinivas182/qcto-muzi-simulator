@@ -145,14 +145,37 @@ export default function Website() {
 
           <Card className="space-y-3 p-5">
             <h2 className="text-[15px] font-semibold">{t('wb.taster')}</h2>
-            <Switch checked={draft.taster?.enabled ?? true} onChange={(v) => change((d) => ({ ...d, taster: { enabled: v, code: d.taster?.code ?? null } }))} label={t('wb.tasterOn')} />
+            <Switch checked={draft.taster?.enabled ?? true} onChange={(v) => change((d) => ({ ...d, taster: { ...d.taster, enabled: v, code: d.taster?.code ?? null } }))} label={t('wb.tasterOn')} />
             {(draft.taster?.enabled ?? true) && (editor.tasters?.length ?? 0) > 0 && (
               <label className="block text-[13px] font-semibold text-ink">{t('wb.tasterPick')}
-                <select className={cx(inputClass, 'mt-1')} value={draft.taster?.code ?? ''} onChange={(e) => change((d) => ({ ...d, taster: { enabled: true, code: e.target.value || null } }))}>
+                <select className={cx(inputClass, 'mt-1')} value={draft.taster?.code ?? ''} onChange={(e) => change((d) => ({ ...d, taster: { ...d.taster, enabled: true, code: e.target.value || null } }))}>
                   <option value="">{t('wb.tasterAuto')}</option>
                   {editor.tasters!.map((x) => <option key={x.code} value={x.code}>{`${x.title} · ${x.programme} · ${x.minutes} min`}</option>)}
                 </select>
               </label>
+            )}
+            {(draft.taster?.enabled ?? true) && editor.offered.some((p) => editor.tasters?.some((x) => x.programme_code === p.code)) && (
+              <div className="space-y-2">
+                <p className="text-[13px] font-semibold text-ink">{t('wb.tasterPer')}</p>
+                <p className="text-[12.5px] text-muted">{t('wb.tasterPerHelp')}</p>
+                {editor.offered.map((p) => {
+                  const mine = (editor.tasters ?? []).filter((x) => x.programme_code === p.code);
+                  if (mine.length === 0) return null;
+                  return (
+                    <label key={p.code} className="block text-[13px] text-ink">{p.title}
+                      <select className={cx(inputClass, 'mt-1')} value={draft.taster?.per?.[p.code] ?? ''}
+                        onChange={(e) => change((d) => {
+                          const per = { ...(d.taster?.per ?? {}) };
+                          if (e.target.value) per[p.code] = e.target.value; else delete per[p.code];
+                          return { ...d, taster: { enabled: true, code: d.taster?.code ?? null, per } };
+                        })}>
+                        <option value="">{t('wb.tasterAuto')}</option>
+                        {mine.map((x) => <option key={x.code} value={x.code}>{`${x.title} · ${x.minutes} min`}</option>)}
+                      </select>
+                    </label>
+                  );
+                })}
+              </div>
             )}
           </Card>
 
