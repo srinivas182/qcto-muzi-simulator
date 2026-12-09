@@ -92,6 +92,7 @@ final class LessonStudioController extends Controller
             'title' => ['sometimes', 'string', 'max:200'], 'summary' => ['sometimes', 'nullable', 'string', 'max:500'],
             'minutes' => ['sometimes', 'integer', 'min:1', 'max:120'], 'weight' => ['sometimes', 'integer', 'min:1', 'max:10'], 'required' => ['sometimes', 'boolean'],
             'blocks' => ['sometimes', 'array', 'max:'.LessonContent::MAX_BLOCKS], 'scenario' => ['sometimes', 'array'], 'i18n' => ['sometimes', 'array'],
+            'family' => ['sometimes', 'nullable', 'string', 'max:60'], 'difficulty' => ['sometimes', 'nullable', 'in:'.implode(',', Activity::DIFFICULTIES)],
         ]);
         $saved = $activity->kind === Activity::SCENARIO
             ? $this->scenarios->save($activity, array_diff_key($input, ['blocks' => 1]), $this->actor($request))
@@ -171,6 +172,7 @@ final class LessonStudioController extends Controller
             'id' => $a->id, 'kind' => $a->kind, 'code' => $a->code, 'title' => $a->title, 'summary' => $a->summary, 'minutes' => $a->minutes,
             'weight' => $a->weight, 'required' => $a->required, 'status' => $a->status, 'content_version' => $a->content_version,
             'has_draft' => $a->draft !== null, 'blocks' => count($draft['blocks']), 'steps' => count($draft['scenario']['steps'] ?? []), 'outcomes' => $a->outcomeCodes(),
+            'family' => $a->family, 'difficulty' => $a->difficulty, 'level' => $a->kind === Activity::SCENARIO ? $a->level() : null,
             'review' => array_map(fn ($r) => isset($r['by']) ? 'reviewed' : 'ai', $draft['review']),
             'published_at' => $a->published_at?->toIso8601String(),
         ];

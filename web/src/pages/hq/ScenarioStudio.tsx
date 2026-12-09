@@ -112,6 +112,17 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
           {locale === 'en' ? (
             <>
               <Card className="grid gap-3 p-4 sm:grid-cols-3">
+                {/* W9: skill family and difficulty, saved straight away (they don't change the scenario's content). */}
+                <div className="sm:col-span-2"><Labelled label={t('ss.family')}>
+                  <input className={inputClass} defaultValue={a.family ?? ''} placeholder={t('ss.familyPh')} disabled={!author} maxLength={60}
+                    onBlur={(e) => { const v = e.target.value.trim(); if (v !== (a.family ?? '')) call.mutate({ path: '', method: 'PATCH', body: { family: v || null }, msg: t('ls.saved') }); }} />
+                </Labelled><p className="mt-1 text-[12px] text-muted">{t('ss.familyHelp')}</p></div>
+                <Labelled label={t('ss.difficulty')}>
+                  <select className={inputClass} value={a.difficulty ?? ''} disabled={!author} onChange={(e) => call.mutate({ path: '', method: 'PATCH', body: { difficulty: e.target.value || null }, msg: t('ls.saved') })}>
+                    <option value="">{t('ss.difficultyAuto', { level: t(`lp.sec.${a.level ?? 'easy'}` as 'lp.sec.easy') })}</option>
+                    <option value="easy">{t('lp.sec.easy')}</option><option value="medium">{t('lp.sec.medium')}</option><option value="tough">{t('lp.sec.tough')}</option>
+                  </select>
+                </Labelled>
                 <Labelled label={t('ss.scene')}><select className={inputClass} value={sc.scene} disabled={!author} onChange={(e) => setSc({ ...sc, scene: e.target.value })}>{Object.keys(a.scenes).map((s) => <option key={s} value={s}>{SCENE_INFO[s]?.title ?? s}</option>)}</select></Labelled>
                 <Labelled label={t('ss.passMark')}><input type="number" min={0} max={100} className={inputClass} value={sc.pass_mark} disabled={!author} onChange={(e) => setSc({ ...sc, pass_mark: Number(e.target.value) })} /></Labelled>
                 <Labelled label={t('ss.jobMinutes')}><input type="number" min={1} max={60} className={inputClass} value={sc.job?.minutes ?? 15} disabled={!author} onChange={(e) => setSc({ ...sc, job: { customer: sc.job?.customer ?? '', minutes: Number(e.target.value) } })} /></Labelled>

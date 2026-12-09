@@ -86,7 +86,28 @@ describe('Course player', () => {
     expect(await screen.findByText('1. Logging a request')).toBeInTheDocument();
     expect(screen.getByLabelText('Done')).toBeInTheDocument();
     expect(screen.getByText(/best 100%/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /A PC won’t boot/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
+    expect(screen.getByRole('link', { name: /2\. A PC won’t boot/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
+    // W9: the simulators section starts with Guided for a learner who hasn't practised yet.
+    expect(screen.getByRole('tab', { name: 'Guided', selected: true })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /A PC won’t boot.*Picked for you/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?run=guided');
+  });
+
+  it('W9: guided, practice and real job pick different scenarios, and real jobs open after a practice pass', async () => {
+    const sim = (id: string, title: string, extra: object = {}) => ({ id, kind: 'scenario', code: id, title, summary: null, minutes: 6, required: true, content_version: 1, outcomes: [], status: 'new', best_score: null, attempts: 0, family: '', difficulty: 'easy', practice: null, job: null, ...extra });
+    mockApi({ '/learn/enrolments/e1/activities': { data: { progress: 0, activities: [sim('s1', 'Dead phone'), sim('s2', 'Cracked screen'), sim('s3', 'Water damage', { difficulty: 'tough' })] } } }, learner());
+    renderAt('/learn/enrolments/e1');
+    const pickedIn = async (tab: string) => {
+      fireEvent.click(await screen.findByRole('tab', { name: tab }));
+      return screen.getAllByRole('link').filter((l) => /Picked for you/.test(l.textContent ?? '')).map((l) => (l.textContent ?? '').replace('Picked for you', '').split('6 min')[0]);
+    };
+    const g = await pickedIn('Guided');
+    const p = await pickedIn('Practice');
+    expect(g).toHaveLength(1);
+    expect(p).toHaveLength(1);
+    expect(p[0]).not.toBe(g[0]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Real job' }));
+    expect(screen.getAllByText(/Opens after a practice pass in this skill/)).toHaveLength(3);
+    expect(screen.getByRole('region', { name: 'Tough' })).toHaveTextContent('Water damage');
   });
 
   it('"Fix it": a wrong first answer gets the hint and one more try; only the first answer counts', async () => {

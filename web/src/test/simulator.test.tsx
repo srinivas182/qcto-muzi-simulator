@@ -27,6 +27,25 @@ const syncer = (init?: RequestInit) => {
 };
 
 describe('Simulator', () => {
+  it('W9 guided: says exactly what to do, marks the part and the answer, explains why, and is not saved', async () => {
+    const calls = mockApi({ '/learn/enrolments/e1/scenarios/s1': { data: scenario } }, learner());
+    renderAt('/learn/enrolments/e1/simulators/s1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show me how' }));
+    expect(await screen.findByText('Tap the wall socket switch.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hint' })).toBeNull(); // guided needs no hints
+    fireEvent.click(screen.getByRole('button', { name: /Wall socket switch/ }));
+    expect(await screen.findByText('Opening a live PC can shock you.')).toBeInTheDocument(); // why that step
+    fireEvent.click(screen.getByRole('button', { name: /A memory \(RAM\) problem.*This one/ }));
+    expect(await screen.findByText('Pick up the new RAM stick.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /New RAM stick/ }));
+    expect(screen.getByText('Now tap the memory slot A1 to put it there.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Memory slot A1/ }));
+    expect(await screen.findByRole('heading', { name: "You've seen how it's done" })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Now practise it' })).toBeInTheDocument();
+    expect(calls.mock.calls.some(([url]) => String(url).includes('/attempts'))).toBe(false);
+    expect(localStorage.getItem('sw.guided.e1')).toBe('["s1"]');
+  });
+
   it('runs a practice attempt in the simple view, with consequences, hints and a debrief that links to the lesson', async () => {
     const calls = mockApi({ '/learn/enrolments/e1/scenarios/s1': { data: scenario }, '/learn/attempts/sync': syncer, '/learn/enrolments/e1/scenarios/s1/rating': { data: {} } }, learner());
     renderAt('/learn/enrolments/e1/simulators/s1');

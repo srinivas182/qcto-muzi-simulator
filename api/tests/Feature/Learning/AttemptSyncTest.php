@@ -202,6 +202,23 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame(1, $this->attempts());
     }
 
+    public function test_w9_scenarios_carry_their_skill_family_difficulty_and_best_result_in_each_mode(): void
+    {
+        [, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
+        $patch = fn (array $body) => $this->fresh()->patchJson($this->url("/platform/activities/{$this->a['S1']->id}", self::HQ), $body, $this->bearer($hq));
+        $patch(['difficulty' => 'impossible'])->assertUnprocessable();
+        $patch(['family' => '  Boot faults ', 'difficulty' => 'tough'])->assertOk()->assertJsonPath('data.family', 'Boot faults')->assertJsonPath('data.level', 'tough');
+
+        $this->sync([$this->item('S1')]); // a passed practice run (3 of 3 steps right)
+        $board = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/activities"), $this->bearer($this->token))->assertOk();
+        $s1 = collect($board->json('data.activities'))->firstWhere('code', 'TS-S1');
+        $this->assertSame(['family' => 'Boot faults', 'difficulty' => 'tough', 'practice' => ['best' => 100, 'passed' => true], 'job' => null],
+            array_intersect_key($s1, array_flip(['family', 'difficulty', 'practice', 'job'])));
+        $this->assertArrayNotHasKey('family', collect($board->json('data.activities'))->firstWhere('code', 'TS-L1')); // lessons have none
+
+        $patch(['family' => '', 'difficulty' => null])->assertOk()->assertJsonPath('data.family', null)->assertJsonPath('data.level', 'easy'); // 3 steps: easy
+    }
+
     public function test_the_learner_sees_each_activity_with_their_status(): void
     {
         $this->sync([$this->item('L1'), $this->item('S1', ['completed' => false, 'finished_at' => null])]);

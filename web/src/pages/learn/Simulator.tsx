@@ -1,7 +1,7 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Wifi, WifiOff, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, MousePointerClick, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Trophy, Wifi, WifiOff, X } from 'lucide-react';
 import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, type RoleplayTurn, type SimMode, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
@@ -10,9 +10,10 @@ import { ExpertReplay } from '../../components/sim/ExpertReplay';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { attempts, syncAttempts } from '../../lib/attempts';
+import { guided } from '../../lib/guided';
 import { useI18n } from '../../lib/i18n';
 
-/** Learner: a workplace simulator. Choose practice or real job, do the task, then see how it went. */
+/** Learner: a workplace simulator. Watch it guided (W9), practise it, or do it as a real job, then see how it went. */
 export default function Simulator() {
   const { eid = '', aid = '' } = useParams();
   const { t, locale } = useI18n();
@@ -40,11 +41,27 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   // Rewards before the run, to show XP gained, a new best and a level-up afterwards (W3.3).
   const rewards = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`) });
 
+  // Guided ("show me how", W9): not scored and not sent to the academy; it ends with a recap and "now practise it".
+  const [show, setShow] = useState<{ n: number; done: boolean } | null>(null);
+  const [watched, setWatched] = useState(() => guided.watched(eid).includes(sc.id));
   const start = (mode: SimMode) => {
     attempt.current = attempts.start({ enrolment_id: eid, activity_id: sc.id, mode, content_version: sc.content_version, device: 'web' });
     setFinished(null);
+    setShow(null);
     setRun((r) => ({ mode, n: (r?.n ?? 0) + 1 }));
   };
+  const showMe = () => { setFinished(null); setRun(null); setShow((x) => ({ n: (x?.n ?? 0) + 1, done: false })); };
+  const noop = useCallback(() => undefined, []);
+  const onGuidedDone = useCallback(() => { guided.mark(eid, sc.id); setWatched(true); setShow((x) => (x ? { ...x, done: true } : x)); }, [eid, sc.id]);
+  // From the programme's sections: ?run=guided|practice|job starts straight away (once).
+  const wanted = params.get('run');
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current || classId) return;
+    auto.current = true;
+    if (wanted === 'guided') showMe();
+    else if (wanted === 'practice' || wanted === 'job') start(wanted);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   const onMove = useCallback((s: SimState, seconds: number) => {
     void attempt.current?.then(async (id) => {
       await attempts.update(id, { result: { events: s.events, variant: s.variant, ...(classId ? { class_session: classId } : {}) }, duration_seconds: seconds });
@@ -76,6 +93,42 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     api<{ data: RoleplayTurn }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/roleplay`, { method: 'POST', body: { step, said, variant, locale } }).then((r) => r.data), [eid, sc.id, locale]);
   const back = <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>;
 
+  if (show && !show.done) {
+    return (
+      <div className="sw-in mx-auto max-w-3xl">
+        <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}<span className="ml-2 inline-block rounded-md bg-[#FFF8E6] px-2 py-0.5 align-middle text-[12px] font-semibold text-[#8A5A00]">{t('sim.guidedTag')}</span></h1>
+        <SimRunner key={`g${show.n}`} content={sc.content} mode="practice" guided customer={null} audio={sc.audio} onMove={noop} onDone={onGuidedDone} onQuit={() => setShow(null)} />
+      </div>
+    );
+  }
+  if (show?.done) {
+    return (
+      <div className="sw-in mx-auto max-w-2xl space-y-4">
+        {back}
+        <Card className="p-6 text-center">
+          <Trophy className="mx-auto size-10 text-[#D97706]" />
+          <h1 className="mt-2 text-[22px] font-bold text-ink">{t('sim.guidedDone')}</h1>
+          <p className="mt-1 text-[14px] text-muted">{t('sim.guidedDoneBody')}</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Button icon={<Dumbbell className="size-4" />} onClick={() => start('practice')}>{t('sim.nowPractise')}</Button>
+            <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={showMe}>{t('sim.guidedAgain')}</Button>
+          </div>
+        </Card>
+        <Card className="p-0">
+          <h2 className="border-b border-line px-5 py-3 text-[15px] font-bold text-ink">{t('sim.guidedRecap')}</h2>
+          <ol>
+            {sc.content.steps.filter((st) => st.only.length === 0).map((st, i) => (
+              <li key={st.id} className="flex gap-3 border-b border-line px-5 py-3 last:border-0">
+                <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[13px] font-bold text-white">{i + 1}</span>
+                <div className="min-w-0 flex-1"><p className="text-[14px] font-semibold text-ink">{st.prompt}</p>{st.why && <p className="mt-0.5 text-[13px] text-muted">{st.why}</p>}</div>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+    );
+  }
+
   if (run) {
     return (
       <div className="sw-in mx-auto max-w-3xl">
@@ -101,13 +154,22 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   }
 
   return (
-    <div className="sw-in mx-auto max-w-2xl space-y-4">
+    <div className="sw-in mx-auto max-w-3xl space-y-4">
       {back}
       <div>
         <h1 className="text-[24px] font-bold text-ink">{sc.title}</h1>
         {sc.summary && <p className="mt-1 text-[15px] text-muted">{sc.summary}</p>}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Card className="flex flex-col border-[#F59E0B]/50 p-5">
+          <div className="flex items-center gap-2">
+            <MousePointerClick className="size-5 text-[#B45309]" />
+            <h2 className="text-[17px] font-bold text-ink">{t('sim.guided')}</h2>
+            {watched && <Badge tone="success"><Check className="size-3" />{t('sim.watched')}</Badge>}
+          </div>
+          <p className="mt-2 flex-1 text-[14px] text-muted">{t('sim.guidedBody')}</p>
+          <Button className="mt-4" size="lg" variant={watched || sc.results.practice ? 'secondary' : 'primary'} onClick={showMe}>{t('sim.showMe')}</Button>
+        </Card>
         {(['practice', 'job'] as const).map((mode) => {
           const r = sc.results[mode];
           return (
@@ -119,7 +181,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
               </div>
               <p className="mt-2 flex-1 text-[14px] text-muted">{t(mode === 'practice' ? 'sim.practiceBody' : 'sim.jobBody')}</p>
               {r && <p className="mt-2 text-[13px] text-muted">{t('sim.best', { score: r.best, n: r.tries })}</p>}
-              <Button className="mt-4" size="lg" variant={mode === 'practice' && !sc.results.practice?.passed ? 'primary' : mode === 'job' && sc.results.practice?.passed ? 'primary' : 'secondary'} onClick={() => start(mode)}>{t('sim.start')}</Button>
+              <Button className="mt-4" size="lg" variant={mode === 'practice' && (watched || sc.results.practice) && !sc.results.practice?.passed ? 'primary' : mode === 'job' && sc.results.practice?.passed ? 'primary' : 'secondary'} onClick={() => start(mode)}>{t('sim.start')}</Button>
             </Card>
           );
         })}

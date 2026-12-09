@@ -1,4 +1,5 @@
 import { RecapCard } from '../../components/course/RecapCard';
+import { SimulatorSections } from '../../components/course/SimulatorSections';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, Box, CheckCircle2, CircleDot, Circle, ClipboardCheck, ListChecks, CalendarCheck, Flame, Trophy } from 'lucide-react';
@@ -30,6 +31,7 @@ export default function Programme() {
             <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-2"><div className="sw-grow h-full rounded-full bg-brand" style={{ width: `${d.progress}%` }} /></div>
           </div>
           <RecapCard eid={eid} />
+          <SimulatorSections eid={eid} activities={d.activities} />
           <Link to={`/learn/enrolments/${eid}/report`} className="mt-4 flex items-center gap-3 rounded-2xl border border-brand/30 bg-brand-soft px-4 py-3 hover:border-brand">
             <Trophy className="size-5 text-brand" />
             <span className="flex-1"><span className="block font-semibold text-ink">{t('rep.title')}</span><span className="block text-[13px] text-muted">{t('rep.cardLead')}</span></span>

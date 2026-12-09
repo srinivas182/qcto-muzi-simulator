@@ -41,7 +41,7 @@ class Activity extends Model
 
     public const PUBLISHED = 'published';
 
-    protected $fillable = ['programme_version_id', 'kind', 'code', 'title', 'summary', 'position', 'required', 'weight', 'minutes', 'status', 'content_version', 'content', 'published_at', 'updated_by', 'draft', 'draft_updated_at'];
+    protected $fillable = ['programme_version_id', 'kind', 'code', 'title', 'summary', 'position', 'required', 'weight', 'minutes', 'status', 'content_version', 'content', 'published_at', 'updated_by', 'draft', 'draft_updated_at', 'family', 'difficulty'];
 
     protected function casts(): array
     {
@@ -59,5 +59,18 @@ class Activity extends Model
     {
         /** @var list<string> */
         return DB::table('activity_outcomes')->where('activity_id', $this->id)->orderBy('outcome_code')->pluck('outcome_code')->all();
+    }
+
+    public const DIFFICULTIES = ['easy', 'medium', 'tough'];
+
+    /** W9: the scenario's difficulty; when HQ has not set one, from its number of steps (up to 5 easy, up to 8 medium). */
+    public function level(): string
+    {
+        if (in_array($this->difficulty, self::DIFFICULTIES, true)) {
+            return (string) $this->difficulty;
+        }
+        $steps = count((array) ($this->content['steps'] ?? []));
+
+        return $steps <= 5 ? 'easy' : ($steps <= 8 ? 'medium' : 'tough');
     }
 }
