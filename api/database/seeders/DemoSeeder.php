@@ -8,6 +8,7 @@ use App\Billing\LicenceOrders;
 use App\Billing\Payments;
 use App\Cohorts\Cohorts;
 use App\Cohorts\Enrolments;
+use App\Content\ContentWave;
 use App\Identity\ConsentService;
 use App\Identity\PhoneNumber;
 use App\Learners\IdNumbers;
@@ -112,6 +113,7 @@ final class DemoSeeder extends Seeder
         $this->demoActivities($context);
         $this->demoAssessment($context);
         $this->demoSimulators($context);
+        app(ContentWave::class)->load(); // CW1: Technical Support and Cellphone Repair to full coverage (drafts for SME review)
         $this->demoLearners($context);
         $this->demoCohort($context);
         $this->demoAttendance($context);

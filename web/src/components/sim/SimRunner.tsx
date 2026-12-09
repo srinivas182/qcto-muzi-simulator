@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { Bell, BellOff, Box, CheckCircle2, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
-import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
+import { shuffledOrder, simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
@@ -207,6 +207,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
         : step.type === 'type' ? t('sim.guide.type', { text: step.answers[0] ?? '', name: named(step.target) })
           : t('sim.guide.choose');
   const [showMe, setShowMe] = useState(0);
+  // Replies and answers in a different order each run, so the right one isn't always first (CW1).
+  const [seed] = useState(() => Math.random().toString(36).slice(2));
   const [lastWhy, setLastWhy] = useState<{ at: number; text: string } | null>(null);
   const [seenStep, setSeenStep] = useState(s.step);
   if (seenStep !== s.step) {
@@ -286,7 +288,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       {step.type === 'choose' && canSay && !showReplies ? null : step.type === 'choose' ? (
         <div className="grid gap-2" role="group" aria-label={talk ? t('sim.talk.reply') : undefined}>
           {talk && <SpeakReply key={step.id} replies={step.options} onPick={choose} />}
-          {step.options.map((o, i) => {
+          {shuffledOrder(step.options.length, seed + step.id).map((i) => {
+            const o = step.options[i]!;
             const mark = guided && i === step.answer;
             return (
               <button key={i} type="button" onClick={() => choose(i)} className={cx('min-h-[52px] rounded-xl border-[1.5px] bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand', mark ? 'sw-guide border-[#F59E0B] ring-4 ring-[#F59E0B]/25' : 'border-line')}>

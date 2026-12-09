@@ -3,7 +3,7 @@ import { Box, CheckCircle2, Headphones, Layers, Lightbulb, Sparkles, Square, Vol
 import { Explainer } from '../course/Explainer';
 import { AvatarIntro } from '../course/Narrator';
 import { FlipCard } from '../course/FlipCard';
-import { lessonReading, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
+import { lessonReading, shuffledOrder, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
 import { hasDeviceVoice, readParts } from '../../sim/audio';
 import { prefersReducedMotion } from '../../sim/motion';
 import { Markdown } from '../Markdown';
@@ -167,6 +167,8 @@ function Check({ b, onAnswer }: { b: Extract<LessonBlock, { type: 'check' }>; on
   // "Fix it": a wrong first answer gets a hint and one more try before the answer is shown.
   // Only the first answer counts towards the score.
   const [picks, setPicks] = useState<number[]>([]);
+  // Options in a different order each visit, so the right answer isn't always in the same place (CW1).
+  const [order] = useState(() => shuffledOrder(b.options.length, Math.random().toString(36).slice(2) + b.id));
   const picked = picks[picks.length - 1] ?? null;
   const done = picked === b.answer || picks.length >= 2;
   const right = picked === b.answer;
@@ -176,7 +178,7 @@ function Check({ b, onAnswer }: { b: Extract<LessonBlock, { type: 'check' }>; on
       <legend className="px-1 text-[12px] font-semibold uppercase tracking-wide text-muted">{t('lv.quickCheck')}</legend>
       <p className="text-[16px] font-semibold text-ink">{b.prompt}</p>
       <div className="mt-3 space-y-2">
-        {b.options.map((o, i) => (
+        {order.map((i) => [b.options[i]!, i] as const).map(([o, i]) => (
           <button key={i} type="button" disabled={done || picks.includes(i)} aria-pressed={picked === i}
             onClick={() => { if (picks.length === 0) onAnswer?.(b.id, i === b.answer); setPicks((p) => [...p, i]); }}
             className={cx('flex min-h-12 w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left text-[15px] transition',

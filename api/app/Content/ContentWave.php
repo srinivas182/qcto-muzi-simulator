@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Content;
+
+use App\Assessment\QuestionBank;
+use App\Learning\ActivityCatalogue;
+use App\Learning\LessonContent;
+use App\Learning\ScenarioContent;
+use App\Models\Activity;
+use App\Models\AssessmentTask;
+use App\Models\ProgrammeVersion;
+use App\Tenancy\TenantContext;
+use Database\Seeders\Content\CellphoneRepair;
+use Database\Seeders\Content\TechnicalSupport;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+/**
+ * Content waves (CW1): MCS-drafted lessons, simulators and question banks loaded into a programme's published
+ * version. Idempotent: an activity or test whose code already exists is left as it is (HQ may have edited it).
+ *
+ * Nothing is marked as reviewed. Lessons and simulators are published so learners can use them in the pilot, with
+ * no subject-expert review on record; question banks stay drafts, because a knowledge test may only be published
+ * after an SME review. The Production board therefore shows exactly what still waits for an expert.
+ */
+final class ContentWave
+{
+    /** @var array<string, class-string> */
+    public const PACKS = ['technical-support' => TechnicalSupport::class, 'cellphone-repair' => CellphoneRepair::class];
+
+    public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}
+
+    /**
+     * @return array<string, array{lessons: int, scenarios: int, tests: int, skipped: int}>
+     */
+    public function load(?string $only = null): array
+    {
+        $out = [];
+        foreach (self::PACKS as $code => $pack) {
+            if ($only !== null && $only !== $code) {
+                continue;
+            }
+            $out[$code] = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  class-string  $pack
+     * @return array{lessons: int, scenarios: int, tests: int, skipped: int}
+     */
+    private function pack(string $programme, string $pack): array
+    {
+        $version = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', $programme))->where('status', 'published')->first();
+        if ($version === null) {
+            throw new RuntimeException("{$programme} has no published version: import the programmes first.");
+        }
+        $count = ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0];
+        $exists = fn (string $code) => Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->exists();
+
+        DB::transaction(function () use ($pack, $version, $exists, &$count): void {
+            // Families for the simulators that came before this wave, where HQ has not set any.
+            foreach ($pack::FAMILIES as $code => [$family, $difficulty]) {
+                Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->whereNull('family')->update(['family' => $family, 'difficulty' => $difficulty]);
+            }
+            // Simulators first, so lessons can link to them with a "Try it" block.
+            foreach ($pack::SCENARIOS as $s) {
+                if ($exists($s['code'])) {
+                    $count['skipped']++;
+
+                    continue;
+                }
+                [$content, $problems] = ScenarioContent::clean($s['content']);
+                if ($problems !== []) {
+                    throw new RuntimeException("{$s['code']}: ".implode(' ', $problems));
+                }
+                $a = $this->catalogue->create($version, ['kind' => Activity::SCENARIO, 'code' => $s['code'], 'title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'],
+                    'weight' => $s['weight'], 'family' => $s['family'], 'difficulty' => $s['difficulty'], 'content' => $content + ['i18n' => [], 'review' => []]], $s['outcomes']);
+                $this->catalogue->publish($a);
+                $count['scenarios']++;
+            }
+            foreach ($pack::LESSONS as $l) {
+                if ($exists($l['code'])) {
+                    $count['skipped']++;
+
+                    continue;
+                }
+                $blocks = array_map(fn (array $b, int $i) => ['id' => strtolower(str_replace('-', '', $l['code'])).'b'.$i] + $b, $l['blocks'], array_keys($l['blocks']));
+                [$clean, $problems] = LessonContent::clean($blocks);
+                if ($problems !== []) {
+                    throw new RuntimeException("{$l['code']}: ".implode(' ', $problems));
+                }
+                $a = $this->catalogue->create($version, ['kind' => Activity::LESSON, 'code' => $l['code'], 'title' => $l['title'], 'summary' => $l['summary'], 'minutes' => $l['minutes'],
+                    'weight' => 1, 'content' => ['blocks' => $clean, 'i18n' => [], 'review' => []]], $l['outcomes']);
+                $this->catalogue->publish($a);
+                $count['lessons']++;
+            }
+            foreach ($pack::TESTS as $i => $t) {
+                if (AssessmentTask::query()->where('programme_version_id', $version->id)->where('code', $t['code'])->exists()) {
+                    $count['skipped']++;
+
+                    continue;
+                }
+                $questions = array_map(fn (array $q, int $n) => ['id' => strtolower(str_replace('-', '', $t['code'])).'q'.$n] + $q, $t['questions'], array_keys($t['questions']));
+                [$clean, $problems] = QuestionBank::clean($questions, $t['outcomes']);
+                if ($problems !== []) {
+                    throw new RuntimeException("{$t['code']}: ".implode(' ', $problems));
+                }
+                [$settings] = QuestionBank::settings('test', ['pick' => min(10, count($clean)), 'minutes' => 20], count($clean));
+                $task = AssessmentTask::query()->create([
+                    'programme_version_id' => $version->id, 'code' => $t['code'], 'title' => $t['title'], 'component' => 'knowledge', 'kind' => 'test', 'required' => true,
+                    'position' => (int) AssessmentTask::query()->where('programme_version_id', $version->id)->max('position') + 1,
+                    'settings' => $settings, 'content' => [], 'draft' => ['questions' => $clean, 'settings' => $settings, 'i18n' => [], 'review' => []], 'draft_updated_at' => now(),
+                ]);
+                DB::table('assessment_task_outcomes')->insert(array_map(fn (string $c) => ['assessment_task_id' => $task->id, 'outcome_code' => $c], $t['outcomes']));
+                $count['tests']++;
+            }
+        });
+
+        return $count;
+    }
+}

@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Content;
+
+use App\Models\Activity;
+use App\Models\AssessmentTask;
+use App\Models\Programme;
+use App\Programmes\CoverageMap;
+use App\Programmes\ProductionBoard;
+use App\Tenancy\TenantContext;
+use Database\Seeders\DemoSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** CW1: content wave 1 brings two programmes to full coverage, and records no expert review it didn't get. */
+final class ContentWaveTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_wave1_covers_every_outcome_of_two_programmes_without_claiming_an_expert_review(): void
+    {
+        $this->seed(DemoSeeder::class); // the demo runs the wave after its own simulators
+
+        app(TenantContext::class)->runAs(null, function (): void {
+            $coverage = app(CoverageMap::class)->overview();
+            foreach (['technical-support' => 24, 'cellphone-repair' => 27] as $code => $n) {
+                $board = app(ProductionBoard::class)->forProgramme(Programme::query()->where('code', $code)->firstOrFail());
+                $this->assertSame(['outcomes' => $n, 'with_lesson' => $n, 'with_simulator' => $n, 'with_questions' => $n, 'ready' => 0],
+                    array_intersect_key($board['summary'], array_flip(['outcomes', 'with_lesson', 'with_simulator', 'with_questions', 'ready'])), $code);
+                $this->assertSame(100, $coverage[$code]['readiness'], $code);
+            }
+            // Published for the pilot, but nobody's name is on a review that didn't happen.
+            $added = Activity::query()->whereIn('code', ['TS-L04', 'TS-S04', 'TS-S07', 'CPR-L04', 'CPR-S06'])->get();
+            $this->assertCount(5, $added);
+            foreach ($added as $a) {
+                $this->assertSame(Activity::PUBLISHED, $a->status);
+                $this->assertSame([], $a->content['review']);
+            }
+            $this->assertSame(['Hardware', 'tough'], [$added->firstWhere('code', 'TS-S07')?->family, $added->firstWhere('code', 'TS-S07')?->difficulty]);
+            $this->assertSame('Module repairs', Activity::query()->where('code', 'CPR-S03')->value('family')); // earlier simulators get a family too
+            // Question banks wait as drafts: a test is published only after an SME review.
+            $tests = AssessmentTask::query()->where('kind', 'test')->get();
+            $this->assertCount(13, $tests);
+            $this->assertTrue($tests->every(fn (AssessmentTask $t) => $t->status !== 'published' && count($t->draft['questions']) >= 9 && $t->draft['review'] === []));
+        }, platform: true);
+
+        // Running it again changes nothing (HQ may have edited what it loaded).
+        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 19 already there')->assertSuccessful();
+    }
+}
