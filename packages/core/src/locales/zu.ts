@@ -3,6 +3,8 @@ import type { Messages } from './en';
 /** isiZulu. Draft translation — to be reviewed by a first-language speaker before launch. */
 const zu: Messages = {
   'common.search': 'Sesha',
+  'common.showPassword': "Bonisa iphasiwedi",
+  'common.hidePassword': "Fihla iphasiwedi",
   'common.cancel': 'Khansela',
   'common.save': 'Londoloza izinguquko',
   'common.saving': 'Iyalondoloza…',

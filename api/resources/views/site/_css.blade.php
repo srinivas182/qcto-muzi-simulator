@@ -44,6 +44,8 @@ p{margin:0}.w{max-width:1120px;margin:0 auto;padding:0 24px}
 .photo{border-radius:var(--rl);overflow:hidden;width:100%;aspect-ratio:4/3;object-fit:cover}
 .car{position:relative;width:min(100%,420px);--dot:color-mix(in srgb,currentColor 30%,transparent);--dot-on:currentColor}
 .car .slides{display:grid}.car .sl{grid-area:1/1;align-self:center}
+.car .sl-k{font-size:13.5px;opacity:.8;margin-bottom:2px}.car .sl-t{font:700 24px/1.2 var(--hd);margin-bottom:2px}.car .sl-s{font-size:14px;opacity:.85;margin-bottom:12px}
+.car .sl-a{display:flex;flex-wrap:wrap;gap:6px 18px}.car .sl-more{opacity:.85}
 .car .sl-link{display:inline-block;margin-top:14px;font-weight:600;font-size:14.5px;color:inherit;text-decoration:underline;text-underline-offset:3px}
 .car .dots{display:flex;gap:6px;justify-content:center;margin-top:18px}.car .dots i{display:block;height:8px;width:8px;border-radius:8px;background:var(--dot)}
 .car:hover .sl,.car:hover .dots i,.car:focus-within .sl,.car:focus-within .dots i{animation-play-state:paused}

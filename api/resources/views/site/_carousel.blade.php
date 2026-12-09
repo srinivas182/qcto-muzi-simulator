@@ -2,7 +2,8 @@
   W7: the hero carousel. One job card per programme, changing every few seconds, so a visitor sees the whole
   range rather than one programme. Pure CSS (the public site sends no JavaScript): it pauses on hover and focus,
   and shows only the first card when the visitor prefers reduced motion.
-  $slides: list of ['s' => simulator, 'prog' => programme title, 'href' => programme page or null]; $label: name for screen readers.
+  $slides: list of ['s' => simulator, 'prog' => programme title, 'kicker' => 'Programme 1 of 3', 'sub' => one line, 'tag' => card label,
+  'href'/'cta' => the main link, 'more'/'more_label' => a second link]; $label: name for screen readers.
 --}}
 @php($n = count($slides))
 @if ($n === 1)
@@ -20,8 +21,12 @@
   <div class="slides">
     @foreach ($slides as $i => $sl)
       <div class="sl" role="group" aria-roledescription="slide" aria-label="{{ $i + 1 }} / {{ $n }}: {{ $sl['prog'] }}">
-        @include('site._job', ['s' => $sl['s'], 'prog' => $sl['prog']])
-        @if ($sl['href'] ?? null)<a class="sl-link" href="{{ $sl['href'] }}">{{ $sl['cta'] ?? $sl['prog'] }}</a>@endif
+        {{-- W10: each slide says which programme it is, so a visitor never thinks one card is the whole offer. --}}
+        @if ($sl['kicker'] ?? null)<p class="sl-k">{{ $sl['kicker'] }}</p>@endif
+        <p class="sl-t">{{ $sl['prog'] }}</p>
+        @if ($sl['sub'] ?? null)<p class="sl-s">{{ $sl['sub'] }}</p>@endif
+        @include('site._job', ['s' => $sl['s'], 'prog' => $sl['tag'] ?? $sl['prog']])
+        <p class="sl-a">@if ($sl['href'] ?? null)<a class="sl-link" href="{{ $sl['href'] }}">{{ $sl['cta'] ?? $sl['prog'] }}</a>@endif @if ($sl['more'] ?? null)<a class="sl-link sl-more" href="{{ $sl['more'] }}">{{ $sl['more_label'] }}</a>@endif</p>
       </div>
     @endforeach
   </div>

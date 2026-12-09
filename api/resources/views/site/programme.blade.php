@@ -19,7 +19,7 @@
         @if ($p['intake'])<dt>{{ $t('intake') }}</dt><dd>{{ $p['intake'] }}</dd>@endif
         @if ($p['cost'])<dt>{{ $t('cost') }}</dt><dd>{{ $p['cost'] }}</dd>@endif
         @if ($p['requirements'])<dt>{{ $t('requirements') }}</dt><dd>{{ $p['requirements'] }}</dd>@endif
-        <dt>{{ $t('fact_sims') }}</dt><dd>{{ count($p['simulators']) }}</dd>
+        <dt>{{ $t('fact_sims') }}</dt><dd>{{ $p['sim_count'] ?? count($p['simulators']) }}</dd>
         <dt>{{ $t('language') }}</dt><dd>{{ implode(', ', array_values($langs)) }}</dd>
       </dl>
     </div>

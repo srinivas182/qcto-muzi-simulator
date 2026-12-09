@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clapperboard } from 'lucide-react';
-import { Badge, Button, Card, Skeleton, useToast } from '../../components/ui';
+import { Badge, Button, Card, Skeleton, useToast, RevealInput } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
@@ -42,7 +42,7 @@ export function AvatarCard() {
       </div>
       <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-3">
         <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('set.av.key')}
-          <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={v.last4 ? `••••${v.last4}` : ''} className={input} />
+          <RevealInput type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={v.last4 ? `••••${v.last4}` : ''} className={input} />
         </label>
         {(['thandi', 'sipho'] as const).map((p) => (
           <label key={p} className="grid gap-1 text-[13px] font-semibold text-ink">

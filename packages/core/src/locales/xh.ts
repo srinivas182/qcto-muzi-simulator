@@ -3,6 +3,8 @@ import type { Messages } from './en';
 /** isiXhosa. Draft translation — to be reviewed by a first-language speaker before launch. */
 const xh: Messages = {
   'common.search': 'Khangela',
+  'common.showPassword': "Bonisa iphasiwedi",
+  'common.hidePassword': "Fihla iphasiwedi",
   'common.cancel': 'Rhoxisa',
   'common.save': 'Gcina utshintsho',
   'common.saving': 'Iyagcina…',

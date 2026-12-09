@@ -14,8 +14,15 @@
     // Simulators across the programmes, one of each kind of work first, for the hero stack and the showcase.
     $all = collect($site['list'])->flatMap(fn ($p) => array_map(fn ($s) => $s + ['prog' => $p['title']], $p['simulators']));
     // The hero carousel: one job card for each programme (W7), so every programme gets its turn.
-    $slides = collect($site['list'])->filter(fn ($p) => $p['simulators'] !== [])->take(8)
-        ->map(fn ($p) => ['s' => $p['simulators'][0], 'prog' => $p['title'], 'href' => ($p['try'] ?? false) ? '/try/'.$p['slug'].($L === $default ? '' : '?lang='.$L) : $u('/programmes/'.$p['slug']), 'cta' => ($p['try'] ?? false) ? $t('try_guided') : $p['title']])->values()->all();
+    $withSims = collect($site['list'])->filter(fn ($p) => $p['simulators'] !== [])->take(8)->values();
+    $slides = $withSims->map(fn ($p, $i) => [
+        's' => $p['simulators'][0], 'prog' => $p['title'],
+        'kicker' => $t('slide_kicker', ['n' => $i + 1, 'total' => count($site['list'])]),
+        'sub' => trans_choice('site.slide_sims', $p['sim_count'] ?? count($p['simulators']), ['n' => $p['sim_count'] ?? count($p['simulators'])], $L),
+        'tag' => $t('slide_tag'),
+        'href' => ($p['try'] ?? false) ? '/try/'.$p['slug'].($L === $default ? '' : '?lang='.$L) : null, 'cta' => $t('try_guided'),
+        'more' => $u('/programmes/'.$p['slug']), 'more_label' => $t('slide_more'),
+    ])->all();
     $showcase = $site['show_simulators'] ? $all->take(6) : collect();
     $stats = $site['stats'];
     $facts = [];
@@ -24,7 +31,7 @@
     if ($stats && $stats['attendance'] !== null) $facts[] = [$stats['attendance'].'%', $t('stats_attendance')];
     $facts[] = [count($site['list']), trans_choice('site.fact_programmes', count($site['list']), [], $L)];
     if (count($facts) < 4) $facts[] = ['4', $t('fact_languages')];
-    if (count($facts) < 4 && $all->isNotEmpty()) $facts[] = [$all->count(), $t('fact_sims_label')];
+    if (count($facts) < 4 && $all->isNotEmpty()) $facts[] = [collect($site['list'])->sum(fn ($p) => $p['sim_count'] ?? count($p['simulators'])), $t('fact_sims_label')];
     $intake = collect($site['list'])->pluck('intake')->filter()->first();
 @endphp
 @section('jsonld')
@@ -64,7 +71,7 @@
         @if ($p['intake'])<dt>{{ $t('intake') }}</dt><dd>{{ $p['intake'] }}</dd>@endif
         @if ($p['cost'])<dt>{{ $t('cost') }}</dt><dd>{{ $p['cost'] }}</dd>@endif
         @if ($p['requirements'])<dt>{{ $t('requirements') }}</dt><dd>{{ $p['requirements'] }}</dd>@endif
-        @if (count($p['simulators']))<dt>{{ $t('fact_sims') }}</dt><dd>{{ count($p['simulators']) }}</dd>@endif
+        @if (count($p['simulators']))<dt>{{ $t('fact_sims') }}</dt><dd>{{ $p['sim_count'] ?? count($p['simulators']) }}</dd>@endif
       </dl>
       <div class="acts">
         @if ($p['try'] ?? false)<a class="btn btn-p btn-sm" href="{{ '/try/'.$p['slug'].($L === $default ? '' : '?lang='.$L) }}" aria-label="{{ $t('try_guided') }}: {{ $p['title'] }}">{{ $t('try_guided') }}</a>@endif

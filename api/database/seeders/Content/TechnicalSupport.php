@@ -116,7 +116,7 @@ final class TechnicalSupport
     public const SCENARIOS = [
         [
             'code' => 'TS-S04', 'title' => 'A whole branch without VPN', 'summary' => 'Prioritise, test, and escalate a branch outage so the network team can act at once.', 'minutes' => 8, 'weight' => 2,
-            'family' => 'Service desk tickets', 'difficulty' => 'medium', 'outcomes' => ['TS-1.2', 'TS-1.4', 'TS-4.2', 'TS-4.4', 'TS-6.4'],
+            'family' => 'Networks and connectivity', 'difficulty' => 'medium', 'outcomes' => ['TS-1.2', 'TS-1.4', 'TS-4.2', 'TS-4.4', 'TS-6.4'],
             'content' => ['scene' => 'helpdesk-desk', 'pass_mark' => 70, 'variants' => [],
                 'job' => ['minutes' => 8, 'customer' => 'The Durban branch manager: 14 staff have had no VPN since 08:10 and month-end is today.'],
                 'steps' => [
@@ -206,7 +206,7 @@ final class TechnicalSupport
         ],
         [
             'code' => 'TS-S08', 'title' => 'Sipho can’t print, again', 'summary' => 'Find a PC with no network address, fix it, confirm with the user and write it up for next time.', 'minutes' => 8, 'weight' => 1,
-            'family' => 'Service desk tickets', 'difficulty' => 'medium', 'outcomes' => ['TS-1.3', 'TS-4.1', 'TS-4.2', 'TS-6.3'],
+            'family' => 'Networks and connectivity', 'difficulty' => 'medium', 'outcomes' => ['TS-1.3', 'TS-4.1', 'TS-4.2', 'TS-6.3'],
             'content' => ['scene' => 'helpdesk-desk', 'pass_mark' => 70, 'variants' => [],
                 'job' => ['minutes' => 8, 'customer' => 'Sipho (Finance) can’t print to the 2nd-floor printer. It is the third time this month.'],
                 'steps' => [

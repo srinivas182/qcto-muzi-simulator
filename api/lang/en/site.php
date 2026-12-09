@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Sprint 10: the words on providers' public websites. The provider's own text is shown as they wrote it.
 return [
-    'nav_programmes' => 'Programmes', 'nav_apply' => 'Apply', 'nav_sign_in' => 'Sign in', 'try_guided' => 'Try this job, guided', 'try_guided_long' => 'Try a job from this programme (guided, no sign-up)', 'try_now' => 'Try a simulator now (no sign-up)', 'apply_now' => 'Apply now', 'language' => 'Language',
+    'nav_programmes' => 'Programmes', 'nav_apply' => 'Apply', 'nav_sign_in' => 'Sign in', 'slide_kicker' => 'Programme :n of :total', 'slide_sims' => '{1} 1 job simulator to practise on|[2,*] :n job simulators to practise on', 'slide_tag' => 'A job you’ll practise', 'slide_more' => 'About this programme', 'try_guided' => 'Try this job, guided', 'try_guided_long' => 'Try a job from this programme (guided, no sign-up)', 'try_now' => 'Try a simulator now (no sign-up)', 'apply_now' => 'Apply now', 'language' => 'Language',
     'programmes_title' => 'Programmes', 'programmes_sub' => 'Occupational programmes that lead to real jobs.',
     'sims_title' => 'Practise on real-job simulators', 'sims_sub' => 'Before the workplace, you do the job in 3D: on your phone or a computer, as many times as you need.',
     'why_title' => 'Why learn with us', 'stats_learners' => 'learners', 'stats_runs' => 'simulator runs', 'stats_attendance' => 'attendance this month',
