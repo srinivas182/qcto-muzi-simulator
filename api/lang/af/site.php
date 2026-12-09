@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'nav_programmes' => 'Programme', 'nav_apply' => 'Doen aansoek', 'nav_sign_in' => 'Teken in', 'try_now' => 'Probeer nou ’n simulator (geen registrasie)', 'apply_now' => 'Doen nou aansoek', 'language' => 'Taal',
+    'nav_programmes' => 'Programme', 'nav_apply' => 'Doen aansoek', 'nav_sign_in' => 'Teken in', 'try_guided' => 'Probeer hierdie werk, met leiding', 'try_guided_long' => 'Probeer \'n werk uit hierdie program (met leiding, geen registrasie)', 'try_now' => 'Probeer nou ’n simulator (geen registrasie)', 'apply_now' => 'Doen nou aansoek', 'language' => 'Taal',
     'programmes_title' => 'Programme', 'programmes_sub' => 'Beroepsprogramme wat tot regte werk lei.',
     'sims_title' => 'Oefen op werklike-werk-simulators', 'sims_sub' => 'Voor die werkplek doen jy die werk in 3D: op jou foon of rekenaar, so dikwels as wat jy nodig het.',
     'why_title' => 'Hoekom saam met ons leer', 'stats_learners' => 'leerders', 'stats_runs' => 'simulator-oefeninge', 'stats_attendance' => 'bywoning hierdie maand',
@@ -17,7 +17,7 @@ return [
     'f_email' => 'E-pos (opsioneel)', 'f_centre' => 'Voorkeursentrum', 'any_centre' => 'Enige sentrum', 'f_start' => 'Wanneer wil jy begin? (opsioneel)',
     'f_grade' => 'Hoogste skool- of studievlak (opsioneel)', 'f_heard' => 'Hoe het jy van ons gehoor? (opsioneel)', 'choose' => 'Kies…',
     'grades' => ['below_10' => 'Onder graad 10', 'grade_10' => 'Graad 10', 'grade_11' => 'Graad 11', 'grade_12' => 'Graad 12 (matriek)', 'certificate' => 'Sertifikaat', 'diploma' => 'Diploma', 'degree' => 'Graad (universiteit)'],
-    'heard' => ['friend' => "'n Vriend of familie", 'social' => 'Facebook, TikTok of Instagram', 'whatsapp' => 'WhatsApp', 'search' => 'Google', 'school' => 'Skool of kollege', 'employer' => 'My werkgewer', 'other' => 'Ander'],
+    'heard' => ['friend' => "'n Vriend of familie", 'social' => 'Facebook, TikTok of Instagram', 'whatsapp' => 'WhatsApp', 'search' => 'Google', 'school' => 'Skool of kollege', 'employer' => 'My werkgewer', 'taster' => 'Ek het \'n simulator op julle webwerf probeer', 'other' => 'Ander'],
     'consent' => 'Ek stem in dat :academy hierdie besonderhede hou om my aansoek te verwerk. Dit word net hiervoor gebruik, veilig gehou en ná 12 maande uitgevee as ek nie inskryf nie.',
     'submit' => 'Stuur my aansoek', 'e_fix' => 'Kyk asseblief na die velde hieronder.',
     'e_required' => 'Vul dit asseblief in.', 'e_programme' => "Kies 'n program.", 'e_centre' => "Kies 'n sentrum uit die lys.",

@@ -21,7 +21,7 @@
     @foreach ($slides as $i => $sl)
       <div class="sl" role="group" aria-roledescription="slide" aria-label="{{ $i + 1 }} / {{ $n }}: {{ $sl['prog'] }}">
         @include('site._job', ['s' => $sl['s'], 'prog' => $sl['prog']])
-        @if ($sl['href'] ?? null)<a class="sl-link" href="{{ $sl['href'] }}">{{ $sl['prog'] }}</a>@endif
+        @if ($sl['href'] ?? null)<a class="sl-link" href="{{ $sl['href'] }}">{{ $sl['cta'] ?? $sl['prog'] }}</a>@endif
       </div>
     @endforeach
   </div>

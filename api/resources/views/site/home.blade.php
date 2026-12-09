@@ -15,7 +15,7 @@
     $all = collect($site['list'])->flatMap(fn ($p) => array_map(fn ($s) => $s + ['prog' => $p['title']], $p['simulators']));
     // The hero carousel: one job card for each programme (W7), so every programme gets its turn.
     $slides = collect($site['list'])->filter(fn ($p) => $p['simulators'] !== [])->take(8)
-        ->map(fn ($p) => ['s' => $p['simulators'][0], 'prog' => $p['title'], 'href' => $u('/programmes/'.$p['slug'])])->values()->all();
+        ->map(fn ($p) => ['s' => $p['simulators'][0], 'prog' => $p['title'], 'href' => ($p['try'] ?? false) ? '/try/'.$p['slug'].($L === $default ? '' : '?lang='.$L) : $u('/programmes/'.$p['slug']), 'cta' => ($p['try'] ?? false) ? $t('try_guided') : $p['title']])->values()->all();
     $showcase = $site['show_simulators'] ? $all->take(6) : collect();
     $stats = $site['stats'];
     $facts = [];
@@ -66,7 +66,10 @@
         @if ($p['requirements'])<dt>{{ $t('requirements') }}</dt><dd>{{ $p['requirements'] }}</dd>@endif
         @if (count($p['simulators']))<dt>{{ $t('fact_sims') }}</dt><dd>{{ count($p['simulators']) }}</dd>@endif
       </dl>
-      <a class="btn btn-o btn-sm" href="{{ $u('/programmes/'.$p['slug']) }}" aria-label="{{ $t('learn_more') }}: {{ $p['title'] }}">{{ $t('learn_more') }}</a>
+      <div class="acts">
+        @if ($p['try'] ?? false)<a class="btn btn-p btn-sm" href="{{ '/try/'.$p['slug'].($L === $default ? '' : '?lang='.$L) }}" aria-label="{{ $t('try_guided') }}: {{ $p['title'] }}">{{ $t('try_guided') }}</a>@endif
+        <a class="btn btn-o btn-sm" href="{{ $u('/programmes/'.$p['slug']) }}" aria-label="{{ $t('learn_more') }}: {{ $p['title'] }}">{{ $t('learn_more') }}</a>
+      </div>
     </article>
     @endforeach
   </div>

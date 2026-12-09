@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, CircleDashed, Clock, LifeBuoy, ListChecks, Play, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, CircleDashed, Clock, LifeBuoy, ListChecks, Play, RotateCcw, ShieldCheck, Trophy } from 'lucide-react';
+import { useParams } from 'react-router';
 import { scoreRun, starsFor, type LearnScenario, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, Stars } from '../../components/rewards/Rewards';
 import { SimRunner } from '../../components/sim/SimRunner';
@@ -9,36 +10,40 @@ import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { usePublicTenant } from '../../lib/session';
 
-interface Taster { academy: string; programme: { title: string; slug: string }; scenario: LearnScenario }
-type Result = { score: number; stars: number; completed: boolean; passed: boolean; steps: SimScore['steps'] };
+interface Taster { academy: string; programme: { title: string; slug: string }; others?: { title: string; slug: string }[]; scenario: LearnScenario }
+type Result = { score: number; stars: number; completed: boolean; passed: boolean; steps: SimScore['steps']; guided: boolean };
 
 /**
  * W6.2, redesigned in W7: "Try a simulator" from an academy's website. A visitor plays one simulator in practice
  * mode without signing up; nothing is saved. The page wears the academy's brand like its website does: a header
  * that leads back to the site, the job card the visitor is about to do, then an honest result, step by step, and
  * the way to apply for the whole programme.
+ * W8: every programme has its own taster at /try/<programme>. It starts guided ("Show me how": the part to use is
+ * outlined and each step says why), then invites the visitor to do it on their own for a score.
  */
 export default function Try() {
   const { t, locale } = useI18n();
   const tenant = usePublicTenant();
-  const q = useQuery({ queryKey: ['taster', locale], queryFn: () => api<{ data: Taster }>(`/site/taster?locale=${locale}`), retry: false });
+  const { slug } = useParams();
+  const q = useQuery({ queryKey: ['taster', locale, slug ?? ''], queryFn: () => api<{ data: Taster }>(`/site/taster?locale=${locale}${slug ? `&programme=${encodeURIComponent(slug)}` : ''}`), retry: false });
   const [run, setRun] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [guided, setGuided] = useState(true);
   const [done, setDone] = useState<Result | null>(null);
   const sc = q.data?.data.scenario;
   const onDone = useCallback((s: SimState) => {
     if (!sc) return;
     const r = scoreRun(sc.content, s.events, 'practice', s.variant);
-    setDone({ score: r.score, stars: starsFor(r.completed, r.passed, r.score, r.critical), completed: r.completed, passed: r.passed, steps: r.steps });
+    setDone({ score: r.score, stars: starsFor(r.completed, r.passed, r.score, r.critical), completed: r.completed, passed: r.passed, steps: r.steps, guided });
     setPlaying(false);
     window.scrollTo({ top: 0 });
-  }, [sc]);
+  }, [sc, guided]);
   const noop = useCallback(() => undefined, []);
-  const start = () => { setDone(null); setRun((n) => n + 1); setPlaying(true); window.scrollTo({ top: 0 }); };
+  const start = (withGuide: boolean) => { setGuided(withGuide); setDone(null); setRun((n) => n + 1); setPlaying(true); window.scrollTo({ top: 0 }); };
 
   const academy = q.data?.data.academy ?? tenant.data?.branding.display_name ?? tenant.data?.name ?? '';
   const logo = tenant.data?.branding.logo_url ?? null;
-  const apply = q.data ? `/apply/${q.data.data.programme.slug}` : '/apply';
+  const apply = q.data ? `/apply/${q.data.data.programme.slug}?from=try` : '/apply?from=try';
   const header = <TopBar academy={academy} logo={logo} apply={apply} back={t('try.back')} applyLabel={t('try.applyShort')} />;
 
   if (q.isError) {
@@ -56,9 +61,66 @@ export default function Try() {
         {header}
         <div className="sw-in mx-auto w-full max-w-4xl px-3 pt-5 pb-8">
           <p className="text-[13px] text-muted">{d.programme.title}</p>
-          <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
-          <SimRunner key={run} content={sc.content} mode="practice" customer={null} audio={sc.audio} onMove={noop} onDone={onDone} onQuit={() => setPlaying(false)} />
+          <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}{guided && <span className="ml-2 inline-block rounded-md bg-[#FFF8E6] px-2 py-0.5 align-middle text-[12px] font-semibold text-[#8A5A00]">{t('try.guidedTag')}</span>}</h1>
+          <SimRunner key={run} content={sc.content} mode="practice" guided={guided} customer={null} audio={sc.audio} onMove={noop} onDone={onDone} onQuit={() => setPlaying(false)} />
         </div>
+      </>
+    );
+  }
+
+  const others = d.others ?? [];
+  const tryOthers = others.length > 0 && (
+    <section aria-labelledby="try-others" className="mx-auto w-full max-w-5xl px-5 pb-12">
+      <h2 id="try-others" className="text-[18px] font-bold text-ink">{t('try.others')}</h2>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {others.map((o) => <li key={o.slug}><a href={`/try/${o.slug}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:border-brand">{o.title}<ArrowRight aria-hidden className="size-4 text-muted" /></a></li>)}
+      </ul>
+    </section>
+  );
+
+  if (done?.guided) {
+    return (
+      <>
+        {header}
+        <section className="bg-nav text-white">
+          <div className="sw-in mx-auto grid w-full max-w-5xl items-center gap-6 px-5 py-10 md:grid-cols-[auto_1fr] md:py-14">
+            <div className="mx-auto grid size-24 place-items-center rounded-full bg-white/10 md:mx-0"><Trophy aria-hidden className="size-11 text-[#FCD34D]" /></div>
+            <div>
+              <p className="text-[14px] text-white/75">{sc.title}</p>
+              <h1 className="mt-1 text-[30px] font-bold leading-tight md:text-[38px]">{t('try.guided.title')}</h1>
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/85">{t('try.guided.body')}</p>
+            </div>
+          </div>
+        </section>
+        <div className="mx-auto grid w-full max-w-5xl gap-6 px-5 py-10 md:grid-cols-[1.15fr_1fr]">
+          <section aria-labelledby="try-recap">
+            <h2 id="try-recap" className="text-[18px] font-bold text-ink">{t('try.guided.recap')}</h2>
+            <ol className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+              {Object.keys(done.steps).map((id, i) => {
+                const st = steps.find((x) => x.id === id);
+                return (
+                  <li key={id} className="flex items-start gap-3 px-4 py-3">
+                    <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[12px] font-bold text-white">{i + 1}</span>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-ink">{short(st?.prompt ?? id)}</p>
+                      {st?.why && <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{st.why}</p>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+          <aside className="self-start rounded-xl border border-line bg-surface p-6">
+            <h2 className="text-[18px] font-bold text-ink">{t('try.guided.solo')}</h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-muted">{t('try.guided.soloBody')}</p>
+            <div className="mt-5 space-y-2">
+              <button type="button" onClick={() => start(false)} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 text-[15px] font-semibold text-white hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><Play aria-hidden className="size-4 fill-current" />{t('try.startSolo')}</button>
+              <a href={apply} className="flex h-11 w-full items-center justify-center rounded-xl border border-line text-[14px] font-semibold text-ink hover:bg-bg">{t('try.apply', { programme: d.programme.title })}</a>
+              <button type="button" onClick={() => start(true)} className="flex h-11 w-full items-center justify-center gap-2 text-[14px] font-medium text-muted hover:text-ink"><RotateCcw aria-hidden className="size-4" />{t('try.guided.again')}</button>
+            </div>
+          </aside>
+        </div>
+        {tryOthers}
       </>
     );
   }
@@ -108,11 +170,13 @@ export default function Try() {
             <p className="mt-2 text-[14px] leading-relaxed text-muted">{t('try.prog.body', { academy: d.academy })}</p>
             <div className="mt-5 space-y-2">
               <a href={apply} className="flex h-12 w-full items-center justify-center rounded-xl bg-brand px-5 text-[15px] font-semibold text-white hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{t('try.apply', { programme: d.programme.title })}</a>
-              <button type="button" onClick={start} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-[14px] font-semibold text-ink hover:bg-bg focus-visible:outline-2 focus-visible:outline-brand"><RotateCcw aria-hidden className="size-4" />{t('try.again')}</button>
+              <button type="button" onClick={() => start(false)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line text-[14px] font-semibold text-ink hover:bg-bg focus-visible:outline-2 focus-visible:outline-brand"><RotateCcw aria-hidden className="size-4" />{t('try.again')}</button>
+              {!done.passed && <button type="button" onClick={() => start(true)} className="flex h-11 w-full items-center justify-center gap-2 text-[14px] font-medium text-muted hover:text-ink">{t('try.watchGuided')}</button>}
               <a href="/" className="flex h-11 w-full items-center justify-center gap-2 text-[14px] font-medium text-muted hover:text-ink"><ArrowLeft aria-hidden className="size-4" />{t('try.back')}</a>
             </div>
           </aside>
         </div>
+        {tryOthers}
       </>
     );
   }
@@ -132,10 +196,10 @@ export default function Try() {
               <Meta icon={<ShieldCheck className="size-4" />}>{t('try.meta.free')}</Meta>
             </ul>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button type="button" onClick={start} className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-[15px] font-semibold text-nav shadow-sm hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <button type="button" onClick={() => start(true)} className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-[15px] font-semibold text-nav shadow-sm hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 <Play aria-hidden className="size-4 fill-current" />{t('try.start')}
               </button>
-              <a href="/" className="inline-flex h-12 items-center gap-2 rounded-xl px-4 text-[15px] font-medium text-white/85 hover:text-white"><ArrowLeft aria-hidden className="size-4" />{t('try.back')}</a>
+              <button type="button" onClick={() => start(false)} className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/40 px-5 text-[15px] font-semibold text-white hover:bg-white/10">{t('try.startSolo')}</button>
             </div>
           </div>
           <JobCard code={sc.code} programme={d.programme.title} title={sc.title} brief={sc.content.job?.customer ?? sc.summary ?? ''} mark={sc.content.pass_mark}
@@ -154,6 +218,7 @@ export default function Try() {
           ))}
         </ol>
       </section>
+      {tryOthers}
     </>
   );
 }

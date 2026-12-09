@@ -6,9 +6,11 @@ namespace App\Sites;
 
 use App\Branding\BrandingService;
 use App\Learning\SimulatorGallery;
+use App\Models\Programme;
 use App\Models\Tenant;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Str;
 
 /**
  * W7: the platform's own landing page on the bare domain (and www.): what the platform does for training
@@ -23,11 +25,16 @@ final class PlatformLanding
     {
         $programmes = array_map(fn (array $p) => ['code' => $p['code'], 'title' => $p['title'], 'sims' => count($p['simulators']),
             'first' => $p['simulators'][0] ?? null], $this->gallery->index());
-        // The hero carousel (W7): one job card for each programme with simulators.
+        $show = $this->showcase();
+        foreach ($programmes as $i => $p) {
+            $programmes[$i]['try'] = $show['per'][$p['code']] ?? null;
+        }
+        // The hero carousel (W7): one job card for each programme with simulators; W8: each links to its guided taster.
         $stack = [];
         foreach ($this->gallery->index() as $p) {
             if (isset($p['simulators'][0]) && count($stack) < 13) {
-                $stack[] = ['s' => $p['simulators'][0], 'prog' => $p['title'], 'href' => null];
+                $try = $show['per'][$p['code']] ?? null;
+                $stack[] = ['s' => $p['simulators'][0], 'prog' => $p['title'], 'href' => $try, 'cta' => $try ? 'Try this job, guided' : null];
             }
         }
 
@@ -37,24 +44,43 @@ final class PlatformLanding
             'programmes' => $programmes,
             'sims' => array_sum(array_column($programmes, 'sims')),
             'stack' => $stack,
-            'try' => $this->showcase(),
+            'try' => $show['url'],
             'email' => config('tenancy.contact_email') ?: null,
             'whatsapp' => preg_replace('/^0/', '27', preg_replace('/\D/', '', (string) config('tenancy.whatsapp')) ?? '') ?: null,
             'hq' => 'https://admin.'.config('tenancy.platform_domain').'/sign-in',
         ];
     }
 
-    /** The showcase academy's "Try a simulator" address, when one has a published site with the taster on. */
-    private function showcase(): ?string
+    /**
+     * The showcase academy's "Try a simulator" address, and (W8) its guided taster for each programme it offers,
+     * when one has a published site with the taster on.
+     *
+     * @return array{url: string|null, per: array<string, string>}
+     */
+    private function showcase(): array
     {
         $slug = config('tenancy.showcase');
         $candidates = Tenant::query()->whereNotNull('site')->when($slug, fn ($q) => $q->where('slug', $slug))->orderBy('created_at')->get();
         foreach ($candidates as $tenant) {
-            if ($tenant->isReachable() && $this->context->runAs($tenant, fn () => $this->sites->taster($tenant)) !== null) {
-                return 'https://'.DomainService::primaryHost($tenant).'/try';
+            $found = $this->context->runAs($tenant, function () use ($tenant): ?array {
+                if (! $tenant->isReachable() || $this->sites->taster($tenant) === null) {
+                    return null;
+                }
+                $base = 'https://'.DomainService::primaryHost($tenant).'/try';
+                $per = [];
+                foreach (Programme::query()->whereIn('code', $this->sites->offered())->get(['code', 'title']) as $p) {
+                    if ($this->sites->tasterCode($tenant->site, $p->code) !== null) {
+                        $per[$p->code] = $base.'/'.Str::slug($p->title);
+                    }
+                }
+
+                return ['url' => $base, 'per' => $per];
+            });
+            if ($found !== null) {
+                return $found;
             }
         }
 
-        return null;
+        return ['url' => null, 'per' => []];
     }
 }

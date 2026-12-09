@@ -31,12 +31,20 @@ describe('W6 polish', () => {
     mockApi({ '/site/taster': { data: { academy: 'Ubuntu Skills Academy', programme: { title: 'Technical Support', slug: 'technical-support' }, scenario: sc } } });
     renderAt('/try');
     expect(await screen.findByRole('heading', { level: 1, name: 'A quick fix' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start the job' }));
+    // Guided first: the right reply is marked, and the end recaps what they did and why.
+    fireEvent.click(screen.getByRole('button', { name: 'Show me how (guided)' }));
+    expect(await screen.findByText('Pick the answer marked “This one”.')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Good morning, service desk/ }));
+    expect(await screen.findByRole('heading', { name: 'Job done' })).toBeInTheDocument();
+    expect(screen.getByText('Answer the call.')).toBeInTheDocument();
+    // Then on their own, for a score.
+    fireEvent.click(screen.getByRole('button', { name: 'Do it on my own (scored)' }));
+    expect(screen.queryByText('This one')).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Good morning, service desk' }));
     expect(await screen.findByRole('heading', { name: 'Great work' })).toBeInTheDocument();
     expect(screen.getByText('Done first time')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Back to the website' })[0]).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: /Apply for Technical Support/ })).toHaveAttribute('href', '/apply/technical-support');
+    expect(screen.getByRole('link', { name: /Apply for Technical Support/ })).toHaveAttribute('href', '/apply/technical-support?from=try');
     expect(screen.getByText(/Developed and Maintained by/)).toBeInTheDocument();
   });
 });

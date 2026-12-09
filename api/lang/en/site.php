@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Sprint 10: the words on providers' public websites. The provider's own text is shown as they wrote it.
 return [
-    'nav_programmes' => 'Programmes', 'nav_apply' => 'Apply', 'nav_sign_in' => 'Sign in', 'try_now' => 'Try a simulator now (no sign-up)', 'apply_now' => 'Apply now', 'language' => 'Language',
+    'nav_programmes' => 'Programmes', 'nav_apply' => 'Apply', 'nav_sign_in' => 'Sign in', 'try_guided' => 'Try this job, guided', 'try_guided_long' => 'Try a job from this programme (guided, no sign-up)', 'try_now' => 'Try a simulator now (no sign-up)', 'apply_now' => 'Apply now', 'language' => 'Language',
     'programmes_title' => 'Programmes', 'programmes_sub' => 'Occupational programmes that lead to real jobs.',
     'sims_title' => 'Practise on real-job simulators', 'sims_sub' => 'Before the workplace, you do the job in 3D: on your phone or a computer, as many times as you need.',
     'why_title' => 'Why learn with us', 'stats_learners' => 'learners', 'stats_runs' => 'simulator runs', 'stats_attendance' => 'attendance this month',
@@ -18,7 +18,7 @@ return [
     'f_email' => 'Email (optional)', 'f_centre' => 'Preferred centre', 'any_centre' => 'Any centre', 'f_start' => 'When would you like to start? (optional)',
     'f_grade' => 'Highest school or study level (optional)', 'f_heard' => 'How did you hear about us? (optional)', 'choose' => 'Choose…',
     'grades' => ['below_10' => 'Below Grade 10', 'grade_10' => 'Grade 10', 'grade_11' => 'Grade 11', 'grade_12' => 'Grade 12 (matric)', 'certificate' => 'Certificate', 'diploma' => 'Diploma', 'degree' => 'Degree'],
-    'heard' => ['friend' => 'A friend or family', 'social' => 'Facebook, TikTok or Instagram', 'whatsapp' => 'WhatsApp', 'search' => 'Google', 'school' => 'School or college', 'employer' => 'My employer', 'other' => 'Other'],
+    'heard' => ['friend' => 'A friend or family', 'social' => 'Facebook, TikTok or Instagram', 'whatsapp' => 'WhatsApp', 'search' => 'Google', 'school' => 'School or college', 'employer' => 'My employer', 'taster' => 'I tried a simulator on your website', 'other' => 'Other'],
     'consent' => 'I agree that :academy keeps these details to process my application. They are used only for this, kept safely, and deleted after 12 months if I do not enrol.',
     'submit' => 'Send my application', 'e_fix' => 'Please check the fields marked below.',
     'e_required' => 'Please fill this in.', 'e_programme' => 'Choose a programme.', 'e_centre' => 'Choose a centre from the list.',

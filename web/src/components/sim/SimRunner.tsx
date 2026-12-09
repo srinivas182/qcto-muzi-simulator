@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
-import { Bell, BellOff, Box, MicOff, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
+import { Bell, BellOff, Box, CheckCircle2, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
 import { simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
@@ -47,7 +47,7 @@ function speak(text: string, locale: string) {
  * One run of a scenario. Every move goes through the shared reducer and is reported to `onMove`, so the
  * attempt is saved on the device as the learner goes; `onDone` fires once the last step is done.
  */
-export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, clockless = false, onMove, onDone, onQuit }: {
+export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, clockless = false, guided = false, onMove, onDone, onQuit }: {
   content: ScenarioContent; mode: SimMode; customer: string | null;
   /** Natural voice clips per step (W2.3); without them the read-aloud uses the device voice. */
   audio?: ScenarioAudio | [];
@@ -59,6 +59,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   variant?: string | null;
   /** Rush hour (W5.3) shows one shared clock instead of each job's own. */
   clockless?: boolean;
+  /** Guided ("Show me how", W8): every step points at what to use, the right answer is marked, and each step says why. */
+  guided?: boolean;
   onMove: (s: SimState, seconds: number) => void; onDone: (s: SimState, seconds: number) => void; onQuit: () => void;
 }) {
   const { t, tx, locale } = useI18n();
@@ -179,6 +181,23 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   // An object's own wording for a state first (a phone display that is "Working", not "Windows is starting"), then the general word.
   const state = (id: string) => { const st = s.scene[id] ?? 'idle'; return tx(`sim.state.${id}.${st}`, tx(`sim.state.${st}`, st)); };
   const hintsShown = step ? step.hints.slice(0, s.hints[step.id] ?? 0) : [];
+  // Guided mode: what to use next, and why the step just done matters.
+  const target = !guided || !step ? null
+    : step.type === 'place' ? (s.holding === step.target ? step.slot : step.target)
+      : step.type === 'choose' ? null : step.target;
+  const doThis = !guided || !step ? null
+    : step.type === 'tap' ? t('sim.guide.tap', { name: name(step.target) })
+      : step.type === 'place' ? (s.holding === step.target ? t('sim.guide.put', { name: name(step.slot) }) : t('sim.guide.pick', { name: name(step.target) }))
+        : step.type === 'type' ? t('sim.guide.type', { text: step.answers[0] ?? '', name: name(step.target) })
+          : t('sim.guide.choose');
+  const [showMe, setShowMe] = useState(0);
+  const [lastWhy, setLastWhy] = useState<{ at: number; text: string } | null>(null);
+  const [seenStep, setSeenStep] = useState(s.step);
+  if (seenStep !== s.step) {
+    setSeenStep(s.step);
+    const done = s.steps[s.step - 1];
+    setLastWhy(guided && done?.why ? { at: s.step, text: done.why } : null);
+  }
   if (!step) return null;
 
   return (
@@ -203,7 +222,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
         </div>
         {hintsShown.map((h, i) => <p key={i} className="mt-2 flex gap-2 text-[14px] text-white/85"><Lightbulb className="mt-0.5 size-4 shrink-0 text-[#FCD34D]" />{h}</p>)}
         {coachAnswer && <p aria-live="polite" className="mt-3 flex gap-2 rounded-xl bg-white/10 px-3 py-2 text-[14px]"><MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-[#93C5FD]" /><span>{coachAnswer.text ?? t('sim.coachThinking')}</span></p>}
-        {mode === 'practice' && (
+        {mode === 'practice' && !guided && (
           <div className="mt-3 flex flex-wrap gap-2">
             {step.hints.length > (s.hints[step.id] ?? 0) && <button type="button" onClick={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-[13px] font-semibold hover:bg-white/20"><Lightbulb className="size-4" />{t('sim.hint')}</button>}
             <button type="button" onClick={() => ask('help')} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-[13px] font-semibold hover:bg-white/20"><MessageCircleQuestion className="size-4" />{t('sim.askCoach')}</button>
@@ -211,10 +230,22 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
         )}
       </div>
 
+      {lastWhy && lastWhy.at === s.step && (
+        <p role="status" className="flex items-start gap-2 rounded-xl bg-[#E8F6EE] px-3 py-2 text-[14px] text-[#14532D]"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><span><b>{t('sim.guide.why')} </b>{lastWhy.text}</span></p>
+      )}
+      {doThis && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-[#F59E0B] bg-[#FFF8E6] px-3 py-2.5 text-[15px] text-[#5C3B00]">
+          <MousePointerClick aria-hidden className="size-5 shrink-0 text-[#B45309]" />
+          <p className="min-w-0 flex-1" aria-live="polite"><b>{t('sim.guide.do')} </b>{doThis}</p>
+          {target && view === '3d' && !desk && !talk && (
+            <button type="button" onClick={() => setShowMe((n) => n + 1)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F59E0B] px-3 text-[13px] font-semibold text-[#1F1300] hover:bg-[#FBBF24]"><Crosshair className="size-4" />{t('sim.guide.showMe')}</button>
+          )}
+        </div>
+      )}
       {s.feedback?.kind === 'wrong' && (
         <div role="alert" className="flex items-start gap-3 rounded-xl border border-[#F5C2C3] bg-[#FDECEC] p-3 text-[14px] text-[#7F1D1D]">
           <p className="flex-1"><b>{t('sim.wrong')} </b>{s.feedback.message}</p>
-          {mode === 'practice' && <Button size="sm" variant="secondary" onClick={() => { ask('why'); dispatch({ type: 'dismiss' }); }}>{t('sim.why')}</Button>}
+          {mode === 'practice' && !guided && <Button size="sm" variant="secondary" onClick={() => { ask('why'); dispatch({ type: 'dismiss' }); }}>{t('sim.why')}</Button>}
           <Button size="sm" variant="secondary" onClick={() => dispatch({ type: 'dismiss' })}>{t('sim.ok')}</Button>
         </div>
       )}
@@ -239,13 +270,18 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       {step.type === 'choose' && canSay && !showReplies ? null : step.type === 'choose' ? (
         <div className="grid gap-2" role="group" aria-label={talk ? t('sim.talk.reply') : undefined}>
           {talk && <SpeakReply key={step.id} replies={step.options} onPick={choose} />}
-          {step.options.map((o, i) => (
-            <button key={i} type="button" onClick={() => choose(i)} className="min-h-[52px] rounded-xl border-[1.5px] border-line bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand">{o}</button>
-          ))}
+          {step.options.map((o, i) => {
+            const mark = guided && i === step.answer;
+            return (
+              <button key={i} type="button" onClick={() => choose(i)} className={cx('min-h-[52px] rounded-xl border-[1.5px] bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand', mark ? 'sw-guide border-[#F59E0B] ring-4 ring-[#F59E0B]/25' : 'border-line')}>
+                {o}{mark && <span className="ml-2 inline-block rounded-md bg-[#F59E0B] px-1.5 py-0.5 align-middle text-[11px] font-bold text-[#1F1300]">{t('sim.guide.thisOne')}</span>}
+              </button>
+            );
+          })}
         </div>
       ) : desk ? (
         <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
-          <Desk sceneId={content.scene} state={s.scene} holding={s.holding} onTap={act} onType={typeIn} text={deskText(t)} />
+          <Desk sceneId={content.scene} state={s.scene} holding={s.holding} onTap={act} onType={typeIn} text={deskText(t)} guide={target} />
         </Suspense>
       ) : (
         <>
@@ -253,7 +289,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
             <div className="relative h-[46vh] min-h-[280px] overflow-hidden rounded-2xl border border-line">
               <Suspense fallback={<div className="grid h-full place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
                 <Scene3D sceneId={content.scene} scene={s.scene} holding={s.holding} effect={effect} onTap={act} label={step.prompt} quality={quality} onFrames={onFrames}
-              closer={closer} focusBack={backKey} onFocus={onFocus} />
+              closer={closer} focusBack={backKey} onFocus={onFocus} guide={target} showMe={showMe} />
               </Suspense>
             </div>
           )}
@@ -277,7 +313,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           <div className={cx('grid gap-2', view === '3d' ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3')}>
             {touchable(content).map((id) => (
               <button key={id} type="button" onClick={() => act(id)} aria-pressed={s.holding === id}
-                className={cx('flex min-h-[52px] flex-col items-start justify-center rounded-xl border-[1.5px] px-3 py-2 text-left', s.holding === id ? 'border-brand bg-brand-soft' : 'border-line bg-surface hover:border-brand')}>
+                className={cx('flex min-h-[52px] flex-col items-start justify-center rounded-xl border-[1.5px] px-3 py-2 text-left', s.holding === id ? 'border-brand bg-brand-soft' : target === id ? 'sw-guide border-[#F59E0B] bg-[#FFF8E6] ring-4 ring-[#F59E0B]/25' : 'border-line bg-surface hover:border-brand')}>
                 <span className={cx('font-semibold text-ink', view === '3d' ? 'text-[12px]' : 'text-[14px]')}>{name(id)}</span>
                 {view === '2d' && <span className="text-[12px] text-muted">{state(id)}</span>}
               </button>

@@ -73,7 +73,7 @@ final class SiteController extends Controller
         [$tenant, $site] = $this->site();
         $chosen = $slug === null ? (string) $request->query('programme', '') : (string) (self::bySlug($site, $slug)['code'] ?? '');
 
-        return $this->html($this->pages->render($tenant, $site, 'apply', $this->locale($request, $site), ['old' => ['programme' => $chosen], 'errors' => []]));
+        return $this->html($this->pages->render($tenant, $site, 'apply', $this->locale($request, $site), ['old' => ['programme' => $chosen, 'heard_from' => $request->query('from') === 'try' ? 'taster' : ''], 'errors' => []]));
     }
 
     public function submit(Request $request): Response

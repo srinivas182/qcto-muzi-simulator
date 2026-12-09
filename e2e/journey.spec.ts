@@ -279,9 +279,19 @@ test('website taster: a visitor plays a simulator without signing up', async ({ 
   const visitor = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await visitor.goto(`${provider}/`);
   await visitor.getByRole('link', { name: 'Try a simulator now (no sign-up)' }).first().click();
-  await visitor.getByRole('button', { name: 'Start the job' }).click();
+  await visitor.getByRole('button', { name: 'Show me how (guided)' }).click();
   await expect(visitor.getByText(/^Step 1 of \d+$/)).toBeVisible();
+  await expect(visitor.getByText('Do this:')).toBeVisible(); // guided: what to use next is spelled out and outlined
   await footerIsLocked(visitor);
+});
+
+test('every programme on the academy site has its own guided taster', async ({ browser }) => {
+  const visitor = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await visitor.goto(`${provider}/programmes/cellphone-repair`);
+  await visitor.getByRole('link', { name: 'Try a job from this programme (guided, no sign-up)' }).click();
+  await expect(visitor).toHaveURL(/\/try\/cellphone-repair$/);
+  await expect(visitor.getByText('Try a simulator from Cellphone Repair')).toBeVisible();
+  await expect(visitor.getByRole('link', { name: 'Apply' })).toHaveAttribute('href', '/apply/cellphone-repair?from=try');
 });
 
 test('platform landing page: the bare domain tells providers what the platform does', async ({ browser }) => {

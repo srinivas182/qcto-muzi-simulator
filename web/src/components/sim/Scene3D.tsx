@@ -10,7 +10,7 @@ import { useI18n } from '../../lib/i18n';
 const showFps = (): boolean => { try { return new URLSearchParams(window.location.search).has('fps'); } catch { return false; } };
 
 /** The 3D view of a simulator on the web (loaded only when a simulator opens). */
-export default function Scene3D({ sceneId, scene, holding, effect, onTap, label, quality = 'simple', onFrames, closer = false, focusBack = 0, onFocus }: {
+export default function Scene3D({ sceneId, scene, holding, effect, onTap, label, quality = 'simple', onFrames, closer = false, focusBack = 0, onFocus, guide = null, showMe = 0 }: {
   sceneId: string; scene: Record<string, string>; holding: string | null; effect: { kind: SimEffect; key: number } | null;
   onTap: (id: string) => void; label: string; quality?: Quality;
   /** Frame times of the opening move, to step down on a slow phone. */
@@ -21,6 +21,10 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
   focusBack?: number;
   /** The part the camera zoomed to, or null when back at the bench. */
   onFocus?: (id: string | null) => void;
+  /** Guided mode (W8): the part to use next, outlined in amber. */
+  guide?: string | null;
+  /** Bump to fly the camera to the guided part ("Show me"). */
+  showMe?: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<SceneView | null>(null);
@@ -69,6 +73,11 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
   useEffect(() => { if (effect) world.current?.flash(effect.kind); }, [effect]);
   useEffect(() => { world.current?.setFocusMode(closer); }, [closer, sceneId, quality]);
   useEffect(() => { if (focusBack) world.current?.focus(null); }, [focusBack]);
+  // Guided mode: outline the part, and bring the camera to it so it is never lost on a small screen.
+  useEffect(() => { world.current?.guide(guide); if (guide) world.current?.focus(guide); }, [guide, sceneId, quality]);
+  const guided = useRef(guide);
+  useEffect(() => { guided.current = guide; }, [guide]);
+  useEffect(() => { if (showMe && guided.current) world.current?.focus(guided.current); }, [showMe]);
 
   return (
     <>

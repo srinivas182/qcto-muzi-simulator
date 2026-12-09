@@ -56,7 +56,7 @@
   <div class="head"><h2>Programmes</h2><p class="lead">Each programme follows the QCTO curriculum, with simulators for the tasks learners meet in the workplace module.</p></div>
   <div class="plist">
     @foreach ($programmes as $p)
-    <div class="pitem"><span>{{ $p['title'] }}</span><span class="pc">{{ $p['sims'] > 0 ? trans_choice(':n simulator|:n simulators', $p['sims'], ['n' => $p['sims']]) : 'Simulators in production' }}</span></div>
+    <div class="pitem"><span>{{ $p['title'] }}</span><span class="pc">{{ $p['sims'] > 0 ? trans_choice(':n simulator|:n simulators', $p['sims'], ['n' => $p['sims']]) : 'Simulators in production' }}@if ($p['try'])<a class="ptry" href="{{ $p['try'] }}">Try it, guided</a>@endif</span></div>
     @endforeach
   </div>
 </div></section>
