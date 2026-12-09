@@ -23,16 +23,11 @@ final class PlatformLanding
     {
         $programmes = array_map(fn (array $p) => ['code' => $p['code'], 'title' => $p['title'], 'sims' => count($p['simulators']),
             'first' => $p['simulators'][0] ?? null], $this->gallery->index());
-        // Three simulators from different programmes and kinds of work, for the hero's job cards.
+        // The hero carousel (W7): one job card for each programme with simulators.
         $stack = [];
-        $kits = [];
         foreach ($this->gallery->index() as $p) {
-            foreach ($p['simulators'] as $s) {
-                if (count($stack) < 3 && ! in_array($s['kit'], $kits, true)) {
-                    $stack[] = $s + ['prog' => $p['title']];
-                    $kits[] = $s['kit'];
-                    break;
-                }
+            if (isset($p['simulators'][0]) && count($stack) < 13) {
+                $stack[] = ['s' => $p['simulators'][0], 'prog' => $p['title'], 'href' => null];
             }
         }
 

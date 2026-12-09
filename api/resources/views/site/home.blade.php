@@ -13,9 +13,9 @@
     }
     // Simulators across the programmes, one of each kind of work first, for the hero stack and the showcase.
     $all = collect($site['list'])->flatMap(fn ($p) => array_map(fn ($s) => $s + ['prog' => $p['title']], $p['simulators']));
-    $byKit = $all->groupBy('kit');
-    $stack = collect();
-    for ($i = 0; $stack->count() < 3 && $i < 6; $i++) { foreach ($byKit as $group) { if ($stack->count() < 3 && isset($group[$i])) $stack->push($group[$i]); } }
+    // The hero carousel: one job card for each programme (W7), so every programme gets its turn.
+    $slides = collect($site['list'])->filter(fn ($p) => $p['simulators'] !== [])->take(8)
+        ->map(fn ($p) => ['s' => $p['simulators'][0], 'prog' => $p['title'], 'href' => $u('/programmes/'.$p['slug'])])->values()->all();
     $showcase = $site['show_simulators'] ? $all->take(6) : collect();
     $stats = $site['stats'];
     $facts = [];
@@ -43,9 +43,9 @@
   <div class="stage">
     @if ($site['hero']['image_url'])
       <img class="photo" src="{{ $site['hero']['image_url'] }}" alt="" width="560" height="420" fetchpriority="high">
-      @if ($stack->isNotEmpty())<div class="over">@include('site._job', ['s' => $stack->first(), 'prog' => $stack->first()['prog']])</div>@endif
-    @elseif ($stack->isNotEmpty())
-      <div class="stack" aria-label="{{ $t('sims_title') }}">@foreach ($stack as $s)@include('site._job', ['s' => $s, 'prog' => $s['prog']])@endforeach</div>
+      @if ($slides !== [])<div class="over">@include('site._carousel', ['slides' => $slides, 'label' => $t('nav_programmes')])</div>@endif
+    @elseif ($slides !== [])
+      @include('site._carousel', ['slides' => $slides, 'label' => $t('nav_programmes')])
     @endif
   </div>
 </div></section>

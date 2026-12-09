@@ -1,7 +1,7 @@
 # Sprint W7 report: a professional academy website, a platform landing page and a proper Try page
 
 ## What shipped
-- **Academy website, redesigned.** It uses the academy's brand colours and logo. The hero is a stack of job cards taken from the academy's own simulators (or the academy's photo with one card), followed by:
+- **Academy website, redesigned.** It uses the academy's brand colours and logo. The hero is a carousel with one job card per programme, changing every 5 seconds. It needs no JavaScript, pauses on hover, and stays still for visitors who prefer reduced motion. It is followed by:
   - a strip of facts, padded so no number stands alone;
   - programme rows with intake, cost and simulators;
   - "How you learn here";

@@ -42,13 +42,13 @@ p{margin:0}.w{max-width:1120px;margin:0 auto;padding:0 24px}
 .hero-bold .stage{background:color-mix(in srgb,var(--p) 55%,var(--n))}
 .hero-warm .stage{background:color-mix(in srgb,var(--p) 16%,#fff)}
 .photo{border-radius:var(--rl);overflow:hidden;width:100%;aspect-ratio:4/3;object-fit:cover}
-.stack{position:relative;width:min(100%,420px);height:372px}
-.stack .job{position:absolute;left:0;right:0}
-.stack .job:nth-child(1){top:0;transform:rotate(-2.5deg) translateX(-4%) scale(.94)}
-.stack .job:nth-child(2){top:84px;transform:rotate(1.8deg) translateX(4%) scale(.97)}
-.stack .job:nth-child(3){top:168px}
-.stack .job:not(:last-child) p,.stack .job:not(:last-child) .jf{visibility:hidden}
-@media(max-width:560px){.stack{height:auto}.stack .job{position:relative}.stack .job:not(:last-child){display:none}.stack .job:last-child{top:0;transform:none}}
+.car{position:relative;width:min(100%,420px);--dot:color-mix(in srgb,currentColor 30%,transparent);--dot-on:currentColor}
+.car .slides{display:grid}.car .sl{grid-area:1/1;align-self:center}
+.car .sl-link{display:inline-block;margin-top:14px;font-weight:600;font-size:14.5px;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.car .dots{display:flex;gap:6px;justify-content:center;margin-top:18px}.car .dots i{display:block;height:8px;width:8px;border-radius:8px;background:var(--dot)}
+.car:hover .sl,.car:hover .dots i,.car:focus-within .sl,.car:focus-within .dots i{animation-play-state:paused}
+.hero-bold .car{color:#fff}
+@media(prefers-reduced-motion:reduce){.car .sl,.car .dots i{animation:none!important}.car .sl:not(:first-child){display:none}.car .dots{display:none}}
 .over{position:absolute;right:-8px;bottom:-24px;width:min(78%,320px)}
 /* job card */
 .job{background:#fff;color:var(--ink);border-radius:var(--r);box-shadow:0 1px 0 var(--line),0 14px 30px -18px rgba(16,24,40,.45);padding:18px 20px 16px 26px;border:1px solid var(--line);position:relative;text-align:left}

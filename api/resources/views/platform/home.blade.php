@@ -41,7 +41,7 @@
     </div>
   </div>
   @if ($stack !== [])
-  <div class="stage"><div class="stack" aria-label="Simulators">@foreach ($stack as $s)@include('site._job', ['s' => $s, 'prog' => $s['prog']])@endforeach</div></div>
+  <div class="stage">@include('site._carousel', ['slides' => $stack, 'label' => 'Programmes'])</div>
   @endif
 </div></section>
 
