@@ -6,7 +6,13 @@
  * English ships whole with the app. The source stays one file per language (translators and the mobile app
  * see no change); the split happens when the web app is built.
  */
-export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'join', 'consent', 'shell', 'palette', 'section', 'hold', 'qd', 'lv', 'lp', 'sim', 'jr', 'off', 'as', 'rw', 'rp', 'ck', 'rep', 'ex', 'av', 'fc', 'rc', 'rush', 'try', 'tour'] as const;
+export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'join', 'consent', 'shell', 'palette', 'section', 'hold', 'qd', 'lv', 'lp', 'jr', 'off', 'as', 'rw', 'ck', 'rep', 'ex', 'av', 'fc', 'rc', 'rush', 'tour'] as const;
+
+/**
+ * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
+ * (a learner and a website visitor both play), kept apart so neither file grows past its 15 KB budget.
+ */
+export const PLAY_PREFIXES = ['sim', 'rp', 'try'] as const;
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr'] as const;
@@ -18,11 +24,13 @@ export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr'] as 
  */
 export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl'] as const;
 
-export type LocalePart = 'learner' | 'staff' | 'qa' | 'hq';
+export type LocalePart = 'learner' | 'play' | 'staff' | 'qa' | 'hq';
+export const LOCALE_PARTS: LocalePart[] = ['learner', 'play', 'staff', 'qa', 'hq'];
 
 export const partOf = (key: string): LocalePart => {
   const head = key.split('.')[0] ?? '';
   if ((LEARNER_PREFIXES as readonly string[]).includes(head)) return 'learner';
+  if ((PLAY_PREFIXES as readonly string[]).includes(head)) return 'play';
   if ((QA_PREFIXES as readonly string[]).includes(head)) return 'qa';
   return (HQ_PREFIXES as readonly string[]).includes(head) ? 'hq' : 'staff';
 };

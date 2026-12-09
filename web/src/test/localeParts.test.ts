@@ -11,11 +11,13 @@ describe('language parts', () => {
     it(`${lang}: the learner, staff and HQ parts together are the whole file, with no overlap`, () => {
       const src = readFileSync(`${core}/${lang}.ts`, 'utf8');
       const learner = splitLocale(src, 'learner');
+      const play = splitLocale(src, 'play');
       const staff = splitLocale(src, 'staff');
       const qa = splitLocale(src, 'qa');
       const hq = splitLocale(src, 'hq');
-      expect(Object.keys(learner).filter((k) => k in staff || k in qa || k in hq)).toEqual([]);
-      expect([...Object.keys(learner), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(hq)].sort()).toEqual(Object.keys(en).sort());
+      expect(Object.keys(learner).filter((k) => k in play || k in staff || k in qa || k in hq)).toEqual([]);
+      expect(play['sim.showMe']).toBeTruthy();
+      expect([...Object.keys(learner), ...Object.keys(play), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(hq)].sort()).toEqual(Object.keys(en).sort());
       expect(qa['rv.signOff']).toBeTruthy();
       expect(hq['ss.preview']).toBeTruthy();
       expect(learner['common.cancel']).toBeTruthy();
@@ -27,7 +29,7 @@ describe('language parts', () => {
     const files = [...readdirSync(`${dir}/pages/learn`).map((f) => `${dir}/pages/learn/${f}`), `${dir}/components/qcto/QctoDetailsDrawer.tsx`];
     const keys = files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\bt\('([a-z][\w.]+)'/g)].map((m) => m[1]!));
     expect(keys.length).toBeGreaterThan(20);
-    expect(keys.filter((k) => partOf(k) !== 'learner')).toEqual([]);
+    expect(keys.filter((k) => partOf(k) !== 'learner' && partOf(k) !== 'play')).toEqual([]); // both always load
   });
 
   it('provider screens never need the HQ part', () => {

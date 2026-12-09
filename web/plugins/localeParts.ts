@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
-import { partOf, type LocalePart } from '../../packages/core/src/locales/parts.ts';
+import { LOCALE_PARTS, partOf, type LocalePart } from '../../packages/core/src/locales/parts.ts';
 
 const PREFIX = 'virtual:locale/';
 const LINE = /^\s*'([^']+)':\s*(.+?),?\s*$/;
@@ -30,7 +30,7 @@ export function localeParts(): Plugin {
     load(id) {
       if (!id.startsWith(`\0${PREFIX}`)) return undefined;
       const [lang, part] = id.slice(PREFIX.length + 1).split('/') as [string, LocalePart];
-      if (!/^[a-z]{2}$/.test(lang) || !['learner', 'staff', 'qa', 'hq'].includes(part)) return undefined;
+      if (!/^[a-z]{2}$/.test(lang) || !LOCALE_PARTS.includes(part)) return undefined;
       const file = `${dir}${lang}.ts`;
       this.addWatchFile(file);
       return `export default ${JSON.stringify(splitLocale(readFileSync(file, 'utf8'), part))};`;
