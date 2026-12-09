@@ -67,6 +67,12 @@ return [
             'transport' => 'resend',
         ],
 
+        // Brevo's transactional email API (no SMTP needed): MAIL_MAILER=brevo and BREVO_API_KEY.
+        'brevo' => [
+            'transport' => 'brevo',
+            'key' => env('BREVO_API_KEY'),
+        ],
+
         'sendmail' => [
             'transport' => 'sendmail',
             'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),

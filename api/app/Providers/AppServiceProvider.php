@@ -15,8 +15,11 @@ use App\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
+use Symfony\Component\Mailer\Transport\Dsn;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Brevo's email API (MAIL_MAILER=brevo, BREVO_API_KEY): for servers that send through Brevo without SMTP.
+        Mail::extend('brevo', fn (array $config) => (new BrevoTransportFactory)->create(new Dsn('brevo+api', 'default', (string) ($config['key'] ?? ''))));
+
         // Sign-in endpoints: generous for real people, hostile to scripted guessing.
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(30)->by((string) $request->ip()));
 
