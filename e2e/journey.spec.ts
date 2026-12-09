@@ -52,6 +52,10 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   // HQ: the programme catalogue and the production board.
   const hqPage = await (await browser.newContext()).newPage();
   await signIn(hqPage, hq, 'srini@hq.demo');
+  // W11: HQ's home shows the set-up checklist, and Settings has the email provider card.
+  await expect(hqPage.getByRole('heading', { name: 'Set up the platform' })).toBeVisible();
+  await hqPage.getByRole('link', { name: /Connect email/ }).click();
+  await expect(hqPage.getByRole('radio', { name: 'Brevo (API)' })).toBeVisible();
   await hqPage.goto(`${hq}/hq/programmes/technical-support`);
   await hqPage.getByRole('tab', { name: 'Production' }).click();
   await expect(hqPage.getByText(/Duty area 1/).first()).toBeVisible();

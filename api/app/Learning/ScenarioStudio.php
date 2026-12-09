@@ -7,6 +7,8 @@ namespace App\Learning;
 use App\Ai\Claude;
 use App\Audit\AuditLogger;
 use App\Models\Activity;
+use App\Models\Programme;
+use App\Models\ProgrammeVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -67,6 +69,118 @@ final class ScenarioStudio
 
         return $a->refresh();
     }
+
+    /**
+     * W11: a whole simulator from one description ("A customer's phone gets hot while charging…"). The AI picks the
+     * scene, the outcomes, a title, a skill family and a difficulty, and drafts the steps. It is created as a draft
+     * (never published) and marked as an AI draft, so it goes through preview, SME review and publishing like any other.
+     */
+    public function fromDescription(Programme $programme, string $description, User $actor): Activity
+    {
+        if (! $this->ai->configured()) {
+            throw ValidationException::withMessages(['ai' => 'AI drafting is not set up: add the AI key in HQ → Settings.']);
+        }
+        $version = $programme->published()->first();
+        if (! $version instanceof ProgrammeVersion) {
+            throw ValidationException::withMessages(['programme' => 'Publish the programme first.']);
+        }
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $version->id)->orderBy('position')->get(['code', 'statement']);
+        $existing = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::SCENARIO)->get(['content', 'family', 'title']);
+        // Scenes this programme already uses, plus the two conversation scenes; all scenes if it has none yet.
+        $used = $existing->map(fn (Activity $a) => (string) ($a->content['scene'] ?? ''))->filter()->unique()->values()->all();
+        $allowed = $used === [] ? array_keys(ScenarioContent::scenes()) : array_values(array_unique([...$used, 'phone-call', 'shop-counter']));
+        $allowed = array_values(array_filter($allowed, fn (string $sc) => isset(ScenarioContent::scenes()[$sc])));
+        $families = $existing->pluck('family')->filter()->unique()->values()->all();
+        $scenes = implode("\n", array_map(fn (string $sc) => "- {$sc} (".(ScenarioContent::sceneKits()[$sc] ?? 'bench').'): '.implode(', ', ScenarioContent::scenes()[$sc]), $allowed));
+
+        $data = $this->ask(
+            'You design short, realistic workplace simulator scenarios for South African learners on QCTO occupational programmes. Plain words, short sentences, '
+            .'real South African workplaces and customers. Every step has a "why" that explains why it matters on the job. Wrong moves have a realistic consequence. Never invent laws or standards.',
+            "Programme: {$programme->title}\nWhat HQ wants learners to practise:\n".mb_substr(trim($description), 0, 1500)
+            ."\n\nChoose ONE scene from this list (id, kit, and the object ids you may use):\n{$scenes}"
+            ."\n\nThe programme's outcomes (link the steps to the ones this job practises):\n".$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
+            ."\n\nSkill families already used: ".($families === [] ? '(none yet)' : implode('; ', $families)).'. Reuse one if it fits.'
+            ."\nTitles already used (don't repeat): ".$existing->pluck('title')->implode('; ')
+            ."\n\nReturn {\"title\":\"short job title\",\"summary\":\"one sentence\",\"minutes\":8,\"scene\":\"scene id\",\"family\":\"skill family\",\"difficulty\":\"easy|medium|tough\","
+            .'"outcomes":["codes"],"job":{"minutes":8,"customer":"one sentence about the customer"},"steps":[...]} with 5 to 10 steps in order. '
+            .'Step ids: 4 to 12 lowercase letters or digits. Use only the chosen scene’s object ids. '.self::SHAPES,
+        );
+        $scene = in_array($data['scene'] ?? null, $allowed, true) ? (string) $data['scene'] : null;
+        if ($scene === null) {
+            throw ValidationException::withMessages(['ai' => 'The AI chose a scene this programme can’t use. Try again, or say which workplace it happens in.']);
+        }
+        [$scenario] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => 70, 'job' => $data['job'] ?? null, 'variants' => [], 'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))]);
+        if ($scenario['steps'] === []) {
+            throw ValidationException::withMessages(['ai' => 'The AI draft had no usable steps. Try again with a little more detail.']);
+        }
+        $known = $outcomes->pluck('code')->all();
+        $linked = array_values(array_unique(array_filter([...(array) ($data['outcomes'] ?? []), ...array_column($scenario['steps'], 'outcome')], fn ($c) => is_string($c) && in_array($c, $known, true))));
+        if ($linked === []) {
+            $linked = [$known[0]];
+        }
+        $n = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::SCENARIO)->count() + 1;
+        do {
+            $code = sprintf('%s-S%02d', $programme->prefix, $n++);
+        } while (Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->exists());
+        $a = app(ActivityCatalogue::class)->create($version, [
+            'kind' => Activity::SCENARIO, 'code' => $code, 'title' => mb_substr(trim((string) ($data['title'] ?? 'New simulator')), 0, 200) ?: 'New simulator',
+            'summary' => mb_substr(trim((string) ($data['summary'] ?? '')), 0, 500) ?: null, 'minutes' => max(3, min(30, (int) ($data['minutes'] ?? 8))),
+            'family' => mb_substr(trim((string) ($data['family'] ?? '')), 0, 60) ?: null,
+            'difficulty' => in_array($data['difficulty'] ?? null, Activity::DIFFICULTIES, true) ? $data['difficulty'] : null,
+        ], $linked, $actor);
+        $a = $this->save($a, ['scenario' => $scenario], $actor);
+        $draft = self::draftOf($a);
+        $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => ['en' => ['ai' => true]], 'prompt' => mb_substr(trim($description), 0, 1500)]]);
+        $this->audit->record('activities.ai_described', $a, null, ['code' => $code, 'scene' => $scene, 'steps' => count($scenario['steps'])], $actor);
+
+        return $a->refresh();
+    }
+
+    /**
+     * W11: improve the draft with HQ's (or a reviewer's) feedback, instead of starting again. The AI gets the whole
+     * current draft and the feedback, and returns the revised scenario in the same scene. It replaces the draft and
+     * needs a fresh review; the published version learners use doesn't change until it is published again.
+     */
+    public function aiImprove(Activity $a, string $feedback, User $actor): Activity
+    {
+        if (! $this->ai->configured()) {
+            throw ValidationException::withMessages(['ai' => 'AI drafting is not set up: add the AI key in HQ → Settings.']);
+        }
+        $draft = self::draftOf($a);
+        $history = (array) (((array) ($a->draft ?? []))['feedback'] ?? []);
+        $prompt = ((array) ($a->draft ?? $a->content ?? []))['prompt'] ?? null;
+        $scene = (string) ($draft['scenario']['scene'] ?? '');
+        $objects = ScenarioContent::scenes()[$scene] ?? [];
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $a->programme_version_id)->orderBy('position')->get(['code', 'statement']);
+        $data = $this->ask(
+            'You improve workplace simulator scenarios for South African learners on QCTO occupational programmes, following the reviewer’s feedback exactly. '
+            .'Keep what the feedback doesn’t mention. Plain words, short sentences, a "why" on every step, realistic consequences for wrong moves. Never invent laws or standards.',
+            "Programme: {$a->version->programme->title}\nSimulator: {$a->title}\nScene: {$scene} (".(ScenarioContent::sceneKits()[$scene] ?? 'bench').'). Objects you may use: '.implode(', ', $objects)
+            ."\nOutcomes: ".$outcomes->map(fn ($o) => "{$o->code}: {$o->statement}")->implode('; ')
+            ."\n\nCurrent scenario (JSON):\n".json_encode(array_intersect_key($draft['scenario'], array_flip(['job', 'variants', 'steps', 'pass_mark'])), JSON_UNESCAPED_UNICODE)
+            ."\n\nFeedback to apply:\n".mb_substr(trim($feedback), 0, 1500)
+            ."\n\nReturn the whole revised scenario: {\"job\":{...},\"variants\":[...],\"steps\":[...]} in the same shapes. ".self::SHAPES,
+        );
+        [$scenario] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => (int) ($data['pass_mark'] ?? $draft['scenario']['pass_mark'] ?? 70), 'job' => $data['job'] ?? $draft['scenario']['job'] ?? null,
+            'variants' => array_values(array_filter((array) ($data['variants'] ?? []), 'is_array')), 'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))]);
+        if ($scenario['steps'] === []) {
+            throw ValidationException::withMessages(['ai' => 'The AI couldn’t apply that feedback. Try saying it a little differently.']);
+        }
+        $a = $this->save($a, ['scenario' => $scenario], $actor);
+        $now = self::draftOf($a);
+        $a->update(['draft' => $now['scenario'] + ['i18n' => $now['i18n'], 'review' => ['en' => ['ai' => true]], 'prompt' => $prompt, 'feedback' => [...array_slice($history, -9), ['text' => mb_substr(trim($feedback), 0, 1500), 'by' => $actor->name, 'at' => now()->toIso8601String()]]]]);
+        $this->audit->record('activities.ai_improved', $a, null, ['code' => $a->code, 'steps' => count($scenario['steps'])], $actor);
+
+        return $a->refresh();
+    }
+
+    /** The step shapes the AI must use, for every kit (bench, desk and conversation). */
+    private const SHAPES = 'Step shapes: bench and desk: {"id":"unplug","type":"tap","target":"object","prompt":"...","why":"...","outcome":"code","critical":true}, '
+        .'{"id":"fitram","type":"place","target":"object to move","slot":"where it goes","prompt":"...","why":"...","outcome":"code"}, '
+        .'{"id":"total","type":"type","target":"object","answers":["accepted answer"],"prompt":"...","why":"...","outcome":"code"} (desk only), '
+        .'{"id":"cause","type":"choose","prompt":"...","options":["right answer first","wrong","wrong"],"answer":0,"why":"...","outcome":"code","wrong":[{"on":"option:1","effect":"none","message":"what happens"}]}. '
+        .'Conversation scenes (phone-call, shop-counter): every step is "choose" with "line" (what the customer says) and "moment" (greet|verify|empathise|resolve|close|comply). '
+        .'Mark safety steps and identity checks as critical. Put the right option first (answer 0); the app shuffles them.';
 
     /** @return array{scenario: array<string, mixed>, i18n: array<string, mixed>, review: array<string, mixed>} */
     public static function draftOf(Activity $a): array
@@ -149,7 +263,9 @@ final class ScenarioStudio
         if (array_key_exists('family', $meta)) {
             $meta['family'] = trim((string) $meta['family']) === '' ? null : mb_substr(trim((string) $meta['family']), 0, 60);
         }
-        $a->fill($meta + ['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']], 'draft_updated_at' => now(), 'updated_by' => $actor->id])->save();
+        // W11: keep the description it was made from and the feedback history across edits.
+        $keep = array_intersect_key((array) ($a->draft ?? $a->content ?? []), array_flip(['prompt', 'feedback']));
+        $a->fill($meta + ['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']] + $keep, 'draft_updated_at' => now(), 'updated_by' => $actor->id])->save();
 
         return $a;
     }

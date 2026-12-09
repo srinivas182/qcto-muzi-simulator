@@ -127,6 +127,23 @@ final class LessonStudioController extends Controller
         return response()->json(['data' => $this->detail($this->studio->aiDraft($activity, $this->actor($request)))]);
     }
 
+    /** W11: a whole simulator from one description; created as an AI draft for preview, review and publishing. */
+    public function describe(Request $request, Programme $programme): JsonResponse
+    {
+        $data = $request->validate(['description' => ['required', 'string', 'min:20', 'max:1500']]);
+
+        return response()->json(['data' => $this->detail($this->scenarios->fromDescription($programme, $data['description'], $this->actor($request)))], 201);
+    }
+
+    /** W11: improve a simulator's draft with feedback, instead of starting again. */
+    public function improve(Request $request, Activity $activity): JsonResponse
+    {
+        abort_unless($activity->kind === Activity::SCENARIO, 422, 'Only simulators can be improved this way.');
+        $data = $request->validate(['feedback' => ['required', 'string', 'min:10', 'max:1500']]);
+
+        return response()->json(['data' => $this->detail($this->scenarios->aiImprove($activity, $data['feedback'], $this->actor($request)))]);
+    }
+
     public function translate(Request $request, Activity $activity): JsonResponse
     {
         $data = $request->validate(['locales' => ['required', 'array', 'min:1'], 'locales.*' => [Rule::in(LessonContent::LOCALES)]]);
@@ -192,6 +209,9 @@ final class LessonStudioController extends Controller
                 'lessons' => Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::LESSON)->orderBy('position')->get(['code', 'title'])->all(),
                 'scenes' => ScenarioContent::scenes(),
                 'ai_ready' => app(Claude::class)->configured(),
+                // W11: the description it was made from, and the feedback applied since.
+                'prompt' => ((array) ($a->draft ?? $a->content ?? []))['prompt'] ?? null,
+                'feedback' => array_values((array) (((array) ($a->draft ?? $a->content ?? []))['feedback'] ?? [])),
             ];
         }
         $draft = LessonStudio::draftOf($a);

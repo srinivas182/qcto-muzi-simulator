@@ -34,7 +34,7 @@ export function AvatarCard() {
     if (Object.keys(body).length) save.mutate(body);
   };
   return (
-    <Card className="mt-4 p-5">
+    <Card id="avatar" className="mt-4 scroll-mt-24 p-5">
       <div className="flex items-start gap-3">
         <Clapperboard className="mt-0.5 size-5 text-brand" />
         <div className="flex-1"><p className="font-semibold text-ink">{t('set.av.title')}</p><p className="mt-1 text-[13px] text-muted">{t('set.av.lead')}</p></div>
