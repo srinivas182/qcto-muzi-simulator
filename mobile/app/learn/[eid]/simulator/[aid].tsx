@@ -143,7 +143,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   useEffect(() => { if (s.feedback?.kind === 'wrong' && step) setMisses((m) => ({ ...m, [step.id]: (m[step.id] ?? 0) + 1 })); }, [s.feedback]); // eslint-disable-line react-hooks/exhaustive-deps
   const missed = step ? misses[step.id] ?? 0 : 0;
   const help = !!step && step.type !== 'choose' && ((mode === 'practice' && (rescued[step.id] || missed >= 2)) || (mode === 'job' && missed >= 3));
-  const guideId = !help || !step || step.type === 'choose' ? null : step.type === 'place' ? (s.holding === step.target ? step.slot : step.target) : step.target;
+  const guideId = !help ? null : step.type === 'place' ? (s.holding === step.target ? step.slot : step.target) : step.target;
   useEffect(() => { post({ type: 'guide', id: guideId, show: true }); }, [guideId, showMe]); // eslint-disable-line react-hooks/exhaustive-deps
   const rescue = () => {
     if (!step) return;
@@ -232,7 +232,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
         ) : null}
       </View>
 
-      {help && step.type !== 'choose' ? (
+      {help ? (
         <View accessibilityLiveRegion="polite" style={[styles.note, { backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: '#F59E0B' }]}>
           <Hand size={18} color="#B45309" />
           <T style={{ flex: 1, color: '#5C3B00' }}><T style={{ fontWeight: '700', color: '#5C3B00' }}>{`${t('sim.guide.do')} `}</T>
