@@ -249,6 +249,7 @@ final class ScenarioStudio
         .'{"id":"total","type":"type","target":"object","answers":["accepted answer"],"prompt":"...","why":"...","outcome":"code"} (desk only), '
         .'{"id":"cause","type":"choose","prompt":"...","options":["right answer first","wrong","wrong"],"answer":0,"why":"...","outcome":"code","wrong":[{"on":"option:1","effect":"none","message":"what happens"}]}. '
         .'Conversation scenes (phone-call, shop-counter): every step is "choose" with "line" (what the customer says) and "moment" (greet|verify|empathise|resolve|close|comply). '
+        .'Give every step "hints": one or two short nudges that help without giving the answer away. '
         .'Mark safety steps and identity checks as critical. Put the right option first (answer 0); the app shuffles them.';
 
     /** @return array{scenario: array<string, mixed>, i18n: array<string, mixed>, review: array<string, mixed>} */

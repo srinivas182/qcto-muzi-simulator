@@ -137,7 +137,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     if (!step) return;
     dispatch({ type: 'coach', ask: kind, t: secondsSince(started.current) });
     setAnswer({ step: step.id, text: null });
-    const fallback = kind === 'why' ? step.why || step.hints[0] || '' : step.hints.join(' ');
+    // Without the AI coach (e.g. the studio preview), answer from the author's hints, then "why it matters".
+    const fallback = kind === 'why' ? step.why || step.hints[0] || '' : step.hints.join(' ') || step.why || '';
     (coach ? coach(step.id, kind, s.variant) : Promise.reject(new Error('no coach')))
       .then((text) => text || fallback, () => fallback)
       .then((text) => setAnswer((cur) => (cur?.step === step.id ? { step: step.id, text } : cur)));
@@ -239,7 +240,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           <button type="button" aria-label={t('sim.readAloud')} title={t('sim.readAloud')} onClick={readAloud} className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><Volume2 className="size-5" /></button>
         </div>
         {hintsShown.map((h, i) => <p key={i} className="mt-2 flex gap-2 text-[14px] text-white/85"><Lightbulb className="mt-0.5 size-4 shrink-0 text-[#FCD34D]" />{h}</p>)}
-        {coachAnswer && <p aria-live="polite" className="mt-3 flex gap-2 rounded-xl bg-white/10 px-3 py-2 text-[14px]"><MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-[#93C5FD]" /><span>{coachAnswer.text ?? t('sim.coachThinking')}</span></p>}
+        {coachAnswer && (coachAnswer.text === null || coachAnswer.text !== '') && <p aria-live="polite" className="mt-3 flex gap-2 rounded-xl bg-white/10 px-3 py-2 text-[14px]"><MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-[#93C5FD]" /><span>{coachAnswer.text ?? t('sim.coachThinking')}</span></p>}
         {mode === 'practice' && !guided && (
           <div className="mt-3 flex flex-wrap gap-2">
             {step.hints.length > (s.hints[step.id] ?? 0) && <button type="button" onClick={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-[13px] font-semibold hover:bg-white/20"><Lightbulb className="size-4" />{t('sim.hint')}</button>}
