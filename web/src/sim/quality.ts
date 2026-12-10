@@ -35,8 +35,12 @@ export function stepDown(q: Quality): Quality {
   return q === 'cinematic' ? 'detailed' : q === 'detailed' ? 'standard' : 'simple';
 }
 
-/** Whether a look downloads the scene's models (data saver holds them back). */
-export const loadsModels = (q: Quality, dataSaver: boolean) => q === 'detailed' || (q === 'cinematic' && !dataSaver);
+/**
+ * Whether a look downloads the scene's models. R2 (Srini, 10 Dec 2026: realism over data size): every look except
+ * Simple shows the real (scanned or bought) devices, even with data saver on; data saver still keeps narration as
+ * text. Simple stays the light fallback that phones step down to by themselves.
+ */
+export const loadsModels = (q: Quality, _dataSaver?: boolean) => q !== 'simple';
 
 /** The middle frame time of a short run of frames (the first few warm up the GPU and are ignored). */
 export function medianFrameMs(frames: number[], skip = 4): number {

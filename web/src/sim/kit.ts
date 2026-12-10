@@ -45,6 +45,11 @@ export interface Rule extends Look { o: string; is: string | string[] }
 export interface PropNode extends Look { s?: Shape; id?: string; kids?: PropNode[]; when?: Rule[]; /** see-through (0–1), for perspex guards and glass */ see?: number; /** what it is made of */ m?: Finish; /** how long it takes to move to a new state, in ms (default 450) */ t?: number; /** Detailed look: model file under /scenes/models/ (built by `npm run models`, checked in models.test.ts) */ model?: string;
   /** R1: a cable from a fixed point (scene space) to wherever object `to` is, e.g. a multimeter probe lead */
   wire?: { from: Vec; to: string; c: number; /** where on `to` it joins, in its own space */ end?: Vec };
+  /**
+   * R2: fit the model into this prop's shape (centred, scaled to its size), for scanned or bought devices whose
+   * own scale and origin are arbitrary. 'box' fits all three sides; 'footprint' fits width and depth only.
+   */
+  fit?: 'box' | 'footprint';
   /** R1: the textured face: top (+y, default), front (+z), side (+x) or bottom (−y) */
   face?: 'top' | 'front' | 'side' | 'bottom';
 }
