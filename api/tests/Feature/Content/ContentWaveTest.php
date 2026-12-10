@@ -42,12 +42,13 @@ final class ContentWaveTest extends TestCase
             $this->assertSame(['Hardware', 'tough'], [$added->firstWhere('code', 'TS-S07')?->family, $added->firstWhere('code', 'TS-S07')?->difficulty]);
             // CW2: Technical Support has 25 simulators, five families of five, so the rotation always has three different jobs.
             $ts = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'technical-support'))->get();
-            $this->assertCount(25, $ts);
-            $this->assertSame([5, 5, 5, 5, 5], $ts->groupBy('family')->map->count()->values()->all());
+            // R1: plus the showcase 3D jobs in their own family.
+            $this->assertCount(27, $ts);
+            $this->assertSame([5, 5, 5, 5, 5], $ts->where('family', '!=', 'Real 3D repairs')->groupBy('family')->map->count()->values()->all());
             // CW3: Cellphone Repair too.
             $cpr = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'cellphone-repair'))->get();
-            $this->assertCount(25, $cpr);
-            $this->assertSame([5, 5, 5, 5, 5], $cpr->groupBy('family')->map->count()->values()->all());
+            $this->assertCount(26, $cpr);
+            $this->assertSame([5, 5, 5, 5, 5], $cpr->where('family', '!=', 'Real 3D repairs')->groupBy('family')->map->count()->values()->all());
             // Every job can be finished: playing each step's right move (for every cause) completes it with full marks.
             foreach ($ts->merge($cpr) as $a) {
                 $content = (array) $a->content;
@@ -70,6 +71,6 @@ final class ContentWaveTest extends TestCase
         }, platform: true);
 
         // Running it again changes nothing (HQ may have edited what it loaded).
-        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 35 already there')->assertSuccessful();
+        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 37 already there')->assertSuccessful();
     }
 }

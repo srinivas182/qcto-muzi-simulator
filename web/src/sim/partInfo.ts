@@ -4,6 +4,12 @@
  * other drafted content. Loaded with the simulator page only (not part of the app shell).
  */
 const strap = 'Clipped to your wrist and to earth, it drains static from your body so a spark can’t kill a chip.';
+const meter = {
+  multimeter: 'Measures volts, ohms and continuity. Turn the knob to the right range before the probes touch anything.',
+  'meter-lcd': 'The live reading. On volts DC it shows how much voltage is between the red and black probes.',
+  'probe-red': 'The positive probe, in the VΩ jack. It goes on the + point (VBAT, +19 V, +12 V).',
+  'probe-black': 'The common probe, in the COM jack. It goes on ground (GND, the metal frame, the − point).',
+};
 const wall = 'Cuts the mains power at the wall. Always the first thing you switch off before you open a device.';
 
 export const PART_INFO: Record<string, Record<string, string>> = {
@@ -20,6 +26,11 @@ export const PART_INFO: Record<string, Record<string, string>> = {
     'psu-cable': 'Brings mains power into the power supply. Unplug it before you work inside.',
   },
   'laptop-bench': {
+    ...meter,
+    'tp-dc': 'The charger plug’s centre pin, the + side. A healthy 19 V charger reads about 19 V here.',
+    'tp-dcgnd': 'The plug’s outer metal barrel, the − (ground) side, where the black probe goes.',
+    'battery-pack': 'The laptop’s battery. If it is swollen, stop: never press, bend or charge it. It goes in the fire-safe bin.',
+    'battery-new': 'A replacement battery with the same model number, voltage and connector as the old one.',
     'wall-switch': wall,
     charger: 'Powers the laptop and charges its battery. Unplug it before you open the laptop.',
     strap,
@@ -44,6 +55,11 @@ export const PART_INFO: Record<string, Record<string, string>> = {
     backup: 'Copy the customer’s files here before you touch their drive.',
   },
   'phone-bench': {
+    ...meter,
+    'tp-vbat': 'The battery’s positive pad. About 3.8 V on a healthy cell, under 3 V when flat, over 4.4 V is overcharged.',
+    'tp-gnd': 'The battery’s negative (ground) pad, where the black probe goes.',
+    screwdriver: 'A precision Phillips (cross) driver. Match the bit to the screw, or the head strips and won’t come out.',
+    'battery-new': 'A new battery of the same model. Check the voltage on its label matches the old one before fitting.',
     'phone-power': 'Try it first: you need to see the fault the customer describes.',
     strap,
     'heat-pad': 'Warms the glued screen so it lifts without cracking the frame.',

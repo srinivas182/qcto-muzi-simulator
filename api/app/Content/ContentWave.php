@@ -14,6 +14,8 @@ use App\Models\ProgrammeVersion;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\CellphoneRepair;
 use Database\Seeders\Content\CellphoneRepair25;
+use Database\Seeders\Content\Showcase3dPc;
+use Database\Seeders\Content\Showcase3dPhone;
 use Database\Seeders\Content\TechnicalSupport;
 use Database\Seeders\Content\TechnicalSupport25;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +36,7 @@ final class ContentWave
         ['technical-support', TechnicalSupport::class], ['cellphone-repair', CellphoneRepair::class], // CW1: full coverage
         ['technical-support', TechnicalSupport25::class], // CW2: 25 simulators
         ['cellphone-repair', CellphoneRepair25::class], // CW3: 25 simulators
+        ['cellphone-repair', Showcase3dPhone::class], ['technical-support', Showcase3dPc::class], // R1: real 3D showcase jobs
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}
@@ -78,7 +81,7 @@ final class ContentWave
                     ->update(['family' => $f[0], 'difficulty' => $f[1]]);
             }
             // Simulators first, so lessons can link to them with a "Try it" block.
-            foreach ($pack::SCENARIOS as $s) {
+            foreach (method_exists($pack, 'scenarios') ? $pack::scenarios() : $pack::SCENARIOS as $s) {
                 if ($exists($s['code'])) {
                     $count['skipped']++;
 

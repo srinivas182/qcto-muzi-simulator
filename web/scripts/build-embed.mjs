@@ -1,5 +1,5 @@
 // Builds the app's offline 3D view as one HTML file: dist/embed/sim-3d.html (served by the web host, shipped in
-// offline packs). Budget: 160 KB gzip (the 150 KB 3D engine plus the scene), checked in CI.
+// offline packs). Budget: 200 KB gzip (the 150 KB 3D engine plus the scenes; raised from 160 KB in R1 for the realistic benches, Srini 10 Dec 2026: realism over data size), checked in CI.
 import { execSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -12,8 +12,8 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 mkdirSync(new URL('../dist/embed/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../dist/embed/sim-3d.html', import.meta.url), html);
 const kb = gzipSync(html).length / 1024;
-console.log(`${kb.toFixed(1).padStart(7)} KB  embed/sim-3d.html (app 3D view, limit 160 KB)`);
-if (kb > 160) { console.error('The app 3D view is over its 160 KB budget.'); process.exit(1); }
+console.log(`${kb.toFixed(1).padStart(7)} KB  embed/sim-3d.html (app 3D view, limit 200 KB)`);
+if (kb > 200) { console.error('The app 3D view is over its 200 KB budget.'); process.exit(1); }
 
 // The app's offline desktop simulator (Sprint 6.2): React plus the desk kit and its styles. Budget: 100 KB gzip.
 execSync('npx vite build --config vite.embed-desk.config.ts --logLevel warn', { stdio: 'inherit' });

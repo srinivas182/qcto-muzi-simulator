@@ -4,6 +4,9 @@ import {
   Quaternion, Raycaster, Euler, Scene, SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { CatmullRomCurve3, CircleGeometry, PlaneGeometry, TubeGeometry } from 'three';
+import { textureFor } from './textures';
 import type { SimEffect } from '@simuwork/core';
 import { FINISHES, finishOf, look, type PropNode, type SceneDef, type Shape } from './kit';
 import { closeUp, cameraPosition, easeInOut, easeOut, easeOutBack, FLY_IN_SCALE, lerpHex, MOVE_MS, prefersReducedMotion, type Vec3 } from './motion';
@@ -39,10 +42,49 @@ const geometry = (s: Shape, smooth: boolean): BufferGeometry => {
     case 'torus': return new TorusGeometry(s[1], s[2], 8 * k, 24 * k);
     case 'sphere': return new SphereGeometry(s[1], 16 * k, 12 * k);
     case 'cone': return new ConeGeometry(s[1], s[2], 16 * k);
+    case 'dome': {
+      const [a, h] = [s[1], s[2]];
+      const r = (a * a + h * h) / (2 * h);
+      const g = new SphereGeometry(r, 32 * k, 8 * k, 0, Math.PI * 2, 0, Math.asin(Math.min(1, a / r)));
+      g.translate(0, -(r - h), 0);
+      return g;
+    }
+    case 'rbox': return new RoundedBoxGeometry(s[1], s[2], s[3], smooth ? 4 : 2, Math.min(s[4], s[1] / 2, s[2] / 2, s[3] / 2));
   }
 };
 
-type Built = { node: PropNode; obj: Object3D; mesh: Mesh | null; hull?: Mesh; ring?: Mesh; move?: number };
+type Built = { node: PropNode; obj: Object3D; mesh: Mesh | null; hull?: Mesh; ring?: Mesh; move?: number; decal?: Mesh; tex?: string; wire?: Mesh };
+
+/** R1: does this prop ever show a picture (in its own look or any rule)? */
+const hasTex = (n: PropNode) => !!n.tex || (n.when ?? []).some((w) => w.tex !== undefined);
+
+/** R1: a flat face just above the top (or in front of the front) of a shape, carrying its picture. */
+function decalFor(node: PropNode): Mesh | null {
+  const s = node.s;
+  if (!s) return null;
+  const front = node.face === 'front';
+  const side = node.face === 'side';
+  const bottom = node.face === 'bottom';
+  let geo: BufferGeometry;
+  let w = 1;
+  let d = 1;
+  let off = 0;
+  if (s[0] === 'box' || s[0] === 'rbox') {
+    const inset = s[0] === 'rbox' ? Math.min(s[4] * 1.2, s[1] * 0.2, s[3] * 0.2) : 0;
+    [w, d] = side ? [s[3] - inset, s[2] - inset] : front ? [s[1] - inset, s[2] - inset] : [s[1] - inset, s[3] - inset];
+    off = (side ? s[1] : front ? s[3] : s[2]) / 2 + 0.00025;
+    geo = new PlaneGeometry(w, d);
+  } else if (s[0] === 'cyl') {
+    w = d = s[1] * 2;
+    off = s[3] / 2 + 0.00025;
+    geo = new CircleGeometry(s[1] * 0.98, 32);
+  } else return null;
+  const mat = new MeshStandardMaterial({ roughness: 0.55, metalness: 0.05, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
+  const m = new Mesh(geo, mat);
+  if (bottom) { m.rotation.x = Math.PI / 2; m.position.set(0, -off, 0); } else if (side) { m.rotation.y = Math.PI / 2; m.position.set(off, 0, 0); } else if (front) m.position.set(0, 0, off); else { m.rotation.x = -Math.PI / 2; m.position.set(0, off, 0); }
+  m.userData.aspect = w / d;
+  return m;
+}
 /** A soft round dot, drawn once at runtime, so particles look like smoke and sparks rather than squares. */
 let dot: CanvasTexture | null = null;
 function softDot(): CanvasTexture {
@@ -74,6 +116,7 @@ export class SceneView {
   private camera = new PerspectiveCamera(42, 1, 0.1, 30);
   private scene = new Scene();
   private built: Built[] = [];
+  private wires: Built[] = [];
   private flashLight = new PointLight(0xffa040, 0, 3);
   private readonly quality: Quality;
   private yaw = 0;
@@ -315,8 +358,20 @@ export class SceneView {
     }
     if (id) obj.userData.id = id;
     for (const k of node.kids ?? []) obj.add(this.build(k, id));
-    this.built.push({ node, obj, mesh });
-    this.place({ node, obj, mesh });
+    const b: Built = { node, obj, mesh };
+    if (hasTex(node)) {
+      const decal = decalFor(node);
+      if (decal) { if (id) decal.userData.id = id; decal.receiveShadow = this.quality !== 'simple'; obj.add(decal); b.decal = decal; }
+    }
+    if (node.wire) {
+      const wire = new Mesh(new BufferGeometry(), new MeshStandardMaterial({ color: node.wire.c, roughness: 0.6 }));
+      wire.raycast = () => undefined;
+      this.scene.add(wire);
+      b.wire = wire;
+      this.wires.push(b);
+    }
+    this.built.push(b);
+    this.place(b);
     return obj;
   }
 
@@ -332,6 +387,15 @@ export class SceneView {
     }
     this.outline(b, held);
     this.ringed(b, !held && this.guided !== null && b.obj.userData.id === this.guided);
+    if (b.decal && b.tex !== l.tex) {
+      b.tex = l.tex;
+      const t = l.tex ? textureFor(l.tex, b.decal.userData.aspect as number, this.quality === 'simple' ? 256 : 512) : null;
+      const dm = b.decal.material as MeshStandardMaterial;
+      dm.map = t;
+      dm.needsUpdate = true;
+      b.decal.visible = !!t;
+      if (l.tex?.startsWith('lcd:') || l.tex?.startsWith('screen')) { dm.emissive.setHex(0xffffff); dm.emissiveMap = t; dm.emissiveIntensity = l.tex.startsWith('lcd:') ? 0.35 : 0.9; }
+    }
 
     const o = b.obj;
     const toQ = new Quaternion().setFromEuler(new Euler(...l.r));
@@ -357,6 +421,8 @@ export class SceneView {
       const k = easeInOut(t);
       o.position.lerpVectors(fromP, toP, k);
       o.quaternion.slerpQuaternions(fromQ, toQ, k);
+      // R1: a screw turns as it comes out (or goes in).
+      if (l.spin) o.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (1 - k) * l.spin * Math.PI * 2));
       if (appearing) o.scale.setScalar(Math.max(0.001, easeOutBack(t)));
       if (leaving) o.scale.setScalar(Math.max(0.001, 1 - easeInOut(t)));
       if (m && fromC !== null && l.c !== undefined) m.color.setHex(lerpHex(fromC, l.c, k));
@@ -521,7 +587,26 @@ export class SceneView {
     this.render();
   }
 
+  /** R1: probe leads and cables, drawn from their fixed end to wherever the probe now is, with a little sag. */
+  private drawWires() {
+    for (const b of this.wires) {
+      const w = b.node.wire!;
+      const to = this.built.find((x) => x.node.id === w.to)?.obj;
+      if (!to || !b.wire) continue;
+      to.updateWorldMatrix(true, false);
+      const end = to.localToWorld(new Vector3(...(w.end ?? [0, 0, 0])));
+      const start = new Vector3(...w.from);
+      const mid = start.clone().lerp(end, 0.5);
+      mid.y = Math.min(start.y, end.y) - 0.04 - start.distanceTo(end) * 0.15;
+      const curve = new CatmullRomCurve3([start, start.clone().lerp(mid, 0.5).setY(start.y - 0.01), mid, end.clone().lerp(mid, 0.4), end]);
+      b.wire.geometry.dispose();
+      b.wire.geometry = new TubeGeometry(curve, 40, 0.0028, 6, false);
+      b.wire.visible = to.visible;
+    }
+  }
+
   private render() {
+    if (this.wires.length) this.drawWires();
     const c = this.def.camera;
     // W10: on a tall phone screen don't pull all the way back to fit the bench's full width (it ends up tiny
     // with sky above it); crop the far edges a little instead: dragging turns the bench to see them.

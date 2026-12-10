@@ -15,4 +15,7 @@ const view = new SceneView(document.getElementById('c') as HTMLCanvasElement, SC
   quality: (q.get('quality') ?? 'standard') as Quality, motion: false,
   onFrames: () => { (window as unknown as { shotReady: boolean }).shotReady = true; },
 });
-view.apply(state, null);
+view.apply(state, q.get('holding'));
+// R1: also show the guide outline or a close-up, for screenshots of the realistic benches.
+if (q.get('guide')) view.guide(q.get('guide'));
+if (q.get('focus')) view.focus(q.get('focus'));
