@@ -57,14 +57,14 @@ export default function DescribeSimulator({ programmes }: { programmes: Programm
             <p className="mt-0.5 max-w-2xl text-[13px] text-muted">{t('ss.ai.newLead')}</p>
           </div>
         </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-[16rem_1fr]">
-          <label className="grid content-start gap-1 text-[13px] font-semibold text-ink">{t('ss.ai.programme')}
-            <select value={code} onChange={(e) => setCode(e.target.value)} className="h-10 rounded-lg border-[1.5px] border-line bg-surface px-3 text-[14px] font-normal text-ink focus:border-brand focus:outline-none">
+        <div className="mt-4 grid gap-3 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-5">
+          <label className="grid min-w-0 content-start gap-1 text-[13px] font-semibold text-ink">{t('ss.ai.programme')}
+            <select value={code} onChange={(e) => setCode(e.target.value)} className="h-10 w-full min-w-0 truncate rounded-lg border-[1.5px] border-line bg-surface px-3 text-[14px] font-normal text-ink focus:border-brand focus:outline-none">
               {programmes.map((p) => <option key={p.code} value={p.code}>{p.title}</option>)}
             </select>
             {current && <span className="text-[12px] font-normal text-muted">{t('ss.ai.count', { n: current.count })}</span>}
           </label>
-          <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('ss.ai.describe')}
+          <label className="grid min-w-0 gap-1 text-[13px] font-semibold text-ink">{t('ss.ai.describe')}
             <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} maxLength={1500} placeholder={t('ss.ai.placeholder')}
               className="w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-[14px] font-normal text-ink focus:border-brand focus:outline-none" />
           </label>

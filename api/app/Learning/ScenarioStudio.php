@@ -92,6 +92,8 @@ final class ScenarioStudio
         $allowed = array_values(array_filter($allowed, fn (string $sc) => isset(ScenarioContent::scenes()[$sc])));
         $families = $existing->pluck('family')->filter()->unique()->values()->all();
         $scenes = implode("\n", array_map(fn (string $sc) => "- {$sc} (".(ScenarioContent::sceneKits()[$sc] ?? 'bench').'): '.implode(', ', ScenarioContent::scenes()[$sc]), $allowed));
+        // A real hands-on job from this programme, so the AI copies the shape: actions in the 3D workplace, few questions.
+        $example = $this->handsOnExample($version->id);
 
         $data = $this->ask(
             'You design short, realistic workplace simulator scenarios for South African learners on QCTO occupational programmes. Plain words, short sentences, '
@@ -101,6 +103,8 @@ final class ScenarioStudio
             ."\n\nThe programme's outcomes (link the steps to the ones this job practises):\n".$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
             ."\n\nSkill families already used: ".($families === [] ? '(none yet)' : implode('; ', $families)).'. Reuse one if it fits.'
             ."\nTitles already used (don't repeat): ".$existing->pluck('title')->implode('; ')
+            .($example === null ? '' : "\n\nA good published job from this programme, to copy the style and the mix of actions (don't copy its content):\n{$example}")
+            ."\n\n".self::HANDS_ON
             ."\n\nReturn {\"title\":\"short job title\",\"summary\":\"one sentence\",\"minutes\":8,\"scene\":\"scene id\",\"family\":\"skill family\",\"difficulty\":\"easy|medium|tough\","
             .'"outcomes":["codes"],"job":{"minutes":8,"customer":"one sentence about the customer"},"steps":[...]} with 5 to 10 steps in order. '
             .'Step ids: 4 to 12 lowercase letters or digits. Use only the chosen scene’s object ids. '.self::SHAPES,
@@ -110,6 +114,7 @@ final class ScenarioStudio
             throw ValidationException::withMessages(['ai' => 'The AI chose a scene this programme can’t use. Try again, or say which workplace it happens in.']);
         }
         [$scenario] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => 70, 'job' => $data['job'] ?? null, 'variants' => [], 'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))]);
+        $scenario = $this->handsOnOrRetry($scenario, $data);
         if ($scenario['steps'] === []) {
             throw ValidationException::withMessages(['ai' => 'The AI draft had no usable steps. Try again with a little more detail.']);
         }
@@ -159,10 +164,12 @@ final class ScenarioStudio
             ."\nOutcomes: ".$outcomes->map(fn ($o) => "{$o->code}: {$o->statement}")->implode('; ')
             ."\n\nCurrent scenario (JSON):\n".json_encode(array_intersect_key($draft['scenario'], array_flip(['job', 'variants', 'steps', 'pass_mark'])), JSON_UNESCAPED_UNICODE)
             ."\n\nFeedback to apply:\n".mb_substr(trim($feedback), 0, 1500)
+            ."\n\n".self::HANDS_ON
             ."\n\nReturn the whole revised scenario: {\"job\":{...},\"variants\":[...],\"steps\":[...]} in the same shapes. ".self::SHAPES,
         );
         [$scenario] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => (int) ($data['pass_mark'] ?? $draft['scenario']['pass_mark'] ?? 70), 'job' => $data['job'] ?? $draft['scenario']['job'] ?? null,
             'variants' => array_values(array_filter((array) ($data['variants'] ?? []), 'is_array')), 'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))]);
+        $scenario = $this->handsOnOrRetry($scenario, $data);
         if ($scenario['steps'] === []) {
             throw ValidationException::withMessages(['ai' => 'The AI couldn’t apply that feedback. Try saying it a little differently.']);
         }
@@ -174,12 +181,75 @@ final class ScenarioStudio
         return $a->refresh();
     }
 
+    /** Simulators are practice in the 3D workplace, not quizzes. */
+    private const HANDS_ON = 'HANDS-ON RULES: this is a 3D workplace simulator, not a quiz. Pick a bench or desk scene unless the whole job is only talking to a customer. '
+        .'In a bench or desk scene, at least two thirds of the steps must be "tap" or "place" actions on the scene objects (switch off, put on the strap, pick up the tool, '
+        .'open, disconnect, fit, test), in the order a technician really does them, with "sets" showing what changes. Use "choose" only for a real decision or what to tell the '
+        .'customer, at most 3 times, never for an action the learner can do with their hands. Every target and slot must be one of the scene object ids listed.';
+
+    /**
+     * Drop steps that point at objects the scene doesn't have, and if a bench or desk job came back mostly as questions,
+     * tell the AI once what is wrong and take its corrected version.
+     *
+     * @param  array<string, mixed>  $scenario
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function handsOnOrRetry(array $scenario, array $data, bool $retried = false): array
+    {
+        $scene = (string) $scenario['scene'];
+        $objects = ScenarioContent::scenes()[$scene] ?? [];
+        $talk = (ScenarioContent::sceneKits()[$scene] ?? 'bench') === 'talk';
+        $ok = fn (array $st) => $st['type'] === 'choose' || (in_array($st['target'] ?? '', $objects, true) && ($st['type'] !== 'place' || in_array($st['slot'] ?? '', $objects, true)));
+        $scenario['steps'] = array_values(array_filter($scenario['steps'], $ok));
+        $hands = count(array_filter($scenario['steps'], fn (array $st) => $st['type'] !== 'choose'));
+        if ($talk || $retried || $scenario['steps'] === [] || $hands * 3 >= count($scenario['steps']) * 2) {
+            return $scenario;
+        }
+        $fixed = $this->ask(
+            'You fix 3D workplace simulator scenarios so the learner does the job with their hands. Keep the same job, customer and scene.',
+            'This draft has too many question steps and too few actions. Rewrite it so at least two thirds of the steps are "tap" or "place" actions on these scene objects: '
+            .implode(', ', $objects).". Keep at most 3 \"choose\" steps for real decisions or what to tell the customer.\n\nDraft:\n"
+            .json_encode(['job' => $data['job'] ?? null, 'steps' => $scenario['steps']], JSON_UNESCAPED_UNICODE)
+            ."\n\nReturn {\"job\":{...},\"steps\":[...]}. ".self::SHAPES,
+        );
+        [$again] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => $scenario['pass_mark'], 'job' => $fixed['job'] ?? $scenario['job'], 'variants' => $scenario['variants'],
+            'steps' => array_values(array_filter((array) ($fixed['steps'] ?? []), 'is_array'))]);
+        $again = $this->handsOnOrRetry($again, $fixed, true);
+
+        return $again['steps'] === [] ? $scenario : $again;
+    }
+
+    /** A published hands-on job of this programme (bench or desk, most actions), trimmed, as a style example. */
+    private function handsOnExample(string $versionId): ?string
+    {
+        $best = null;
+        $bestHands = 0;
+        foreach (Activity::query()->where('programme_version_id', $versionId)->where('kind', Activity::SCENARIO)->where('status', Activity::PUBLISHED)->get(['content']) as $a) {
+            $c = (array) $a->content;
+            if ((ScenarioContent::sceneKits()[(string) ($c['scene'] ?? '')] ?? 'talk') === 'talk') {
+                continue;
+            }
+            $hands = count(array_filter((array) ($c['steps'] ?? []), fn ($st) => is_array($st) && ($st['type'] ?? '') !== 'choose'));
+            if ($hands > $bestHands) {
+                [$best, $bestHands] = [$c, $hands];
+            }
+        }
+        if ($best === null) {
+            return null;
+        }
+        $steps = array_map(fn (array $st) => array_intersect_key($st, array_flip(['type', 'target', 'slot', 'prompt', 'why', 'options', 'answer', 'critical', 'sets'])), array_slice(array_values((array) $best['steps']), 0, 10));
+
+        return json_encode(['scene' => $best['scene'], 'steps' => $steps], JSON_UNESCAPED_UNICODE) ?: null;
+    }
+
     /** The step shapes the AI must use, for every kit (bench, desk and conversation). */
     private const SHAPES = 'Step shapes: bench and desk: {"id":"unplug","type":"tap","target":"object","prompt":"...","why":"...","outcome":"code","critical":true}, '
         .'{"id":"fitram","type":"place","target":"object to move","slot":"where it goes","prompt":"...","why":"...","outcome":"code"}, '
         .'{"id":"total","type":"type","target":"object","answers":["accepted answer"],"prompt":"...","why":"...","outcome":"code"} (desk only), '
         .'{"id":"cause","type":"choose","prompt":"...","options":["right answer first","wrong","wrong"],"answer":0,"why":"...","outcome":"code","wrong":[{"on":"option:1","effect":"none","message":"what happens"}]}. '
         .'Conversation scenes (phone-call, shop-counter): every step is "choose" with "line" (what the customer says) and "moment" (greet|verify|empathise|resolve|close|comply). '
+        .'Give every step "hints": one or two short nudges that help without giving the answer away. '
         .'Mark safety steps and identity checks as critical. Put the right option first (answer 0); the app shuffles them.';
 
     /** @return array{scenario: array<string, mixed>, i18n: array<string, mixed>, review: array<string, mixed>} */

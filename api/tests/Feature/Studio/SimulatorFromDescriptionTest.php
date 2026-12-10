@@ -81,6 +81,20 @@ final class SimulatorFromDescriptionTest extends AccessTestCase
         $this->assertCount(1, $this->hq('GET', "/activities/{$res['id']}")->json('data.feedback'));
     }
 
+    public function test_a_quiz_like_draft_is_sent_back_once_to_become_hands_on(): void
+    {
+        $quiz = self::DRAFT;
+        $quiz['steps'] = array_map(fn (int $i) => ['id' => "ask{$i}x", 'type' => 'choose', 'prompt' => "Question {$i}?", 'options' => ['Right', 'Wrong'], 'answer' => 0, 'why' => 'Because.'], range(1, 5));
+        $quiz['steps'][] = self::DRAFT['steps'][0];
+        $this->ai($quiz, self::DRAFT);
+        $res = $this->hq('POST', '/programmes/technical-support/simulators/describe', ['description' => 'A client says her office PC is very slow. The learner must upgrade the RAM safely.'])
+            ->assertCreated()->json('data');
+        $types = array_column($res['draft']['scenario']['steps'], 'type');
+        $this->assertSame(['tap', 'tap', 'place'], $types); // the corrected, hands-on version (and no step on an object the scene lacks)
+        Http::assertSentCount(2);
+        Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), 'too many question steps'));
+    }
+
     public function test_it_explains_plainly_when_ai_is_off_or_the_scene_is_wrong(): void
     {
         config(['services.anthropic.key' => '']);
