@@ -8,7 +8,11 @@
  * are the same either way.
  */
 export type Vec = [number, number, number];
-export type Shape = ['box', number, number, number] | ['cyl', number, number, number] | ['torus', number, number] | ['sphere', number] | ['cone', number, number];
+export type Shape = ['box', number, number, number] | ['cyl', number, number, number] | ['torus', number, number] | ['sphere', number] | ['cone', number, number]
+  /** R1: a box with rounded edges (phones, laptops, meters): width, height, depth, corner radius */
+  | ['rbox', number, number, number, number]
+  /** R1: a low dome (a swollen battery): footprint radius, height */
+  | ['dome', number, number];
 
 /**
  * What a prop is made of (Sprint W1.1). It sets how it reflects light in the Standard and Detailed looks;
@@ -29,10 +33,21 @@ export const FINISHES: Record<Finish, { roughness: number; metalness: number }> 
 };
 export const finishOf = (node: PropNode): Finish => node.m ?? (node.see ? 'glass' : 'plastic');
 
-export interface Look { p?: Vec; r?: Vec; c?: number; v?: boolean; /** glow colour, for screens and lamps */ glow?: number }
+export interface Look {
+  p?: Vec; r?: Vec; c?: number; v?: boolean; /** glow colour, for screens and lamps */ glow?: number;
+  /** R1: a picture painted on the top face (see textures.ts), e.g. 'pcb-phone', 'ram', or 'lcd:19.24 V' for a live reading */
+  tex?: string;
+  /** R1: turns about its own axis while it moves to this look (a screw coming out: 3) */
+  spin?: number;
+}
 /** When object `o` is in one of the states `is`, use these looks. Later rules win. */
 export interface Rule extends Look { o: string; is: string | string[] }
-export interface PropNode extends Look { s?: Shape; id?: string; kids?: PropNode[]; when?: Rule[]; /** see-through (0–1), for perspex guards and glass */ see?: number; /** what it is made of */ m?: Finish; /** how long it takes to move to a new state, in ms (default 450) */ t?: number; /** Detailed look: model file under /scenes/models/ (built by `npm run models`, checked in models.test.ts) */ model?: string }
+export interface PropNode extends Look { s?: Shape; id?: string; kids?: PropNode[]; when?: Rule[]; /** see-through (0–1), for perspex guards and glass */ see?: number; /** what it is made of */ m?: Finish; /** how long it takes to move to a new state, in ms (default 450) */ t?: number; /** Detailed look: model file under /scenes/models/ (built by `npm run models`, checked in models.test.ts) */ model?: string;
+  /** R1: a cable from a fixed point (scene space) to wherever object `to` is, e.g. a multimeter probe lead */
+  wire?: { from: Vec; to: string; c: number; /** where on `to` it joins, in its own space */ end?: Vec };
+  /** R1: the textured face: top (+y, default), front (+z), side (+x) or bottom (−y) */
+  face?: 'top' | 'front' | 'side' | 'bottom';
+}
 export interface SceneDef {
   id: string;
   camera: { at: Vec; height: number; dist: number; /** step back this far on narrow screens */ narrow: number };
@@ -41,11 +56,11 @@ export interface SceneDef {
   props: PropNode[];
 }
 
-export interface ResolvedLook { p: Vec; r: Vec; c: number | undefined; v: boolean; glow: number }
+export interface ResolvedLook { p: Vec; r: Vec; c: number | undefined; v: boolean; glow: number; tex: string | undefined; spin: number }
 
 /** A prop's look in a scenario state: its own look, then each matching rule in order. */
 export function look(node: PropNode, state: Record<string, string>): ResolvedLook {
-  const out: ResolvedLook = { p: node.p ?? [0, 0, 0], r: node.r ?? [0, 0, 0], c: node.c, v: node.v ?? true, glow: node.glow ?? 0 };
+  const out: ResolvedLook = { p: node.p ?? [0, 0, 0], r: node.r ?? [0, 0, 0], c: node.c, v: node.v ?? true, glow: node.glow ?? 0, tex: node.tex, spin: 0 };
   for (const rule of node.when ?? []) {
     const is = Array.isArray(rule.is) ? rule.is : [rule.is];
     if (!is.includes(state[rule.o] ?? '')) continue;
@@ -54,6 +69,8 @@ export function look(node: PropNode, state: Record<string, string>): ResolvedLoo
     if (rule.c !== undefined) out.c = rule.c;
     if (rule.v !== undefined) out.v = rule.v;
     if (rule.glow !== undefined) out.glow = rule.glow;
+    if (rule.tex !== undefined) out.tex = rule.tex;
+    if (rule.spin !== undefined) out.spin = rule.spin;
   }
   return out;
 }
@@ -83,3 +100,52 @@ export const driver = (x = 0, z = 0.35, color = 0xf59e0b, id = 'screwdriver'): P
   s: ['cyl', 0.012, 0.012, 0.13], id, c: color, p: [x, 0.8, z], r: [0, 0, Math.PI / 2],
   kids: [{ s: ['cyl', 0.003, 0.003, 0.1], c: 0xc0c4c8, m: 'chrome', p: [0, -0.11, 0] }],
 });
+
+/**
+ * R1: a digital multimeter that works like the real one. The knob turns to the range you pick (`multimeter`:
+ * off, dcv, acv, ohm, beep); the display (`meter-lcd`) shows the reading the scenario sets; the red and black
+ * probes (`probe-red`, `probe-black`) lie by the meter on their leads until you put them on test points.
+ *
+ * `at` is where it lies on the bench; `readings` maps each `meter-lcd` state to what the display shows;
+ * `red` and `black` are the probe positions for each test point state (e.g. { vbat: [x, y, z] }).
+ */
+export function multimeter(at: Vec, readings: Record<string, string>, red: Record<string, Vec>, black: Record<string, Vec>): PropNode[] {
+  const [x, y, z] = at;
+  const W = 0.085;
+  const D = 0.16;
+  const dialZ = z - D / 2 + 0.6 * D;
+  const deg = (d: number): Vec => [0, (-d * Math.PI) / 180, 0];
+  const probe = (id: 'probe-red' | 'probe-black', colour: number, rest: Vec, places: Record<string, Vec>, jackX: number): PropNode => ({
+    id, p: rest, r: [0, 0.3, Math.PI / 2 - 0.12], t: 600,
+    wire: { from: [jackX, y + 0.02, z + D / 2 - 0.006], to: id, c: colour === 0xdc2626 ? 0xb91c1c : 0x16181c, end: [0, 0.11, 0] },
+    when: Object.entries(places).map(([state, p]) => ({ o: id, is: state, p, r: [0.55, 0, id === 'probe-red' ? 0.3 : 0.15] as Vec })),
+    kids: [
+      { s: ['cone', 0.0016, 0.014], c: 0xd1d5db, m: 'chrome', p: [0, 0.007, 0], r: [Math.PI, 0, 0] }, // the metal tip touches the point
+      { s: ['cyl', 0.0045, 0.0045, 0.012], c: colour, m: 'rubber', p: [0, 0.02, 0] }, // finger guard
+      { s: ['cyl', 0.0035, 0.004, 0.085], c: colour, m: 'plastic', p: [0, 0.068, 0] },
+    ],
+  });
+  return [
+    {
+      s: ['rbox', W, 0.026, D, 0.008], id: 'multimeter', c: 0xf59e0b, m: 'rubber', p: [x, y + 0.013, z],
+      kids: [
+        { s: ['box', W - 0.012, 0.002, D - 0.012], c: 0x1f2328, m: 'plastic', p: [0, 0.013, 0], tex: 'meter-face' },
+        // The knob: turns to the range in use.
+        {
+          s: ['cyl', 0.019, 0.02, 0.008], c: 0x111317, m: 'rubber', p: [0, 0.017, dialZ - z], tex: 'dial', t: 350, r: deg(-150),
+          when: [
+            { o: 'multimeter', is: 'acv', r: deg(-110) }, { o: 'multimeter', is: 'dcv', r: deg(-70) },
+            { o: 'multimeter', is: 'ohm', r: deg(0) }, { o: 'multimeter', is: 'beep', r: deg(35) },
+          ],
+        },
+      ],
+    },
+    {
+      // The display, above the knob: blank when off, else the live reading.
+      s: ['box', W - 0.022, 0.002, 0.036], id: 'meter-lcd', c: 0x9aa58c, m: 'screen', p: [x, y + 0.0275, z - D / 2 + 0.035], tex: 'lcd: ',
+      when: Object.entries(readings).map(([state, text]) => ({ o: 'meter-lcd', is: state, tex: `lcd:${text}` })),
+    },
+    probe('probe-red', 0xdc2626, [x + 0.075, y + 0.006, z + 0.03], red, x),
+    probe('probe-black', 0x1f2328, [x + 0.1, y + 0.006, z + 0.06], black, x - W * 0.25),
+  ];
+}

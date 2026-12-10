@@ -22,10 +22,10 @@ describe('W10 Explore the bench', () => {
     mockApi({ '/site/taster': { data: { academy: 'Ubuntu Skills Academy', programme: { title: 'Cellphone Repair', slug: 'cellphone-repair' }, scenario: sc } } });
     renderAt('/try/cellphone-repair');
     fireEvent.click(await screen.findByRole('button', { name: 'Explore the bench' }));
-    expect(screen.getByText('0 of 21 parts explored')).toBeInTheDocument();
+    expect(screen.getByText('0 of 28 parts explored')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'USB power meter' }));
     expect(screen.getByText(/shows the volts and amps the phone draws/)).toBeInTheDocument();
-    expect(screen.getByText('1 of 21 parts explored')).toBeInTheDocument();
+    expect(screen.getByText('1 of 28 parts explored')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show me how' }));
     expect(await screen.findByText('Tap the phone power button.')).toBeInTheDocument();
   });
