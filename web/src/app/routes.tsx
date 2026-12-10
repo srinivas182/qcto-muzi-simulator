@@ -66,6 +66,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/programmes/:code/assessment/:id', lazy: page(() => import('../pages/hq/AssessmentTask')) },
           { path: 'hq/studio/scenarios', lazy: async () => { const S = (await import('../pages/hq/StudioHome')).default; return { Component: () => <S kind="scenario" /> }; } },
           { path: 'hq/studio/courses', lazy: async () => { const S = (await import('../pages/hq/StudioHome')).default; return { Component: () => <S kind="lesson" /> }; } },
+          { path: 'hq/build', lazy: page(() => import('../pages/hq/BuildProgramme')) }, // B1
           { path: 'hq/review', lazy: page(() => import('../pages/hq/ReviewQueue')) },
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },

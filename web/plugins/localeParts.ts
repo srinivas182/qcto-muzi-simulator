@@ -7,11 +7,11 @@ const PREFIX = 'virtual:locale/';
 const LINE = /^\s*'([^']+)':\s*(.+?),?\s*$/;
 
 /** Keep only one part's entries of a locale source file (one `'key': "value",` per line). */
-export function splitLocale(source: string, part: LocalePart): Record<string, string> {
+export function splitLocale(source: string, part: LocalePart | 'nohq'): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of source.split('\n')) {
     const m = LINE.exec(line);
-    if (!m || partOf(m[1]!) !== part) continue;
+    if (!m || (part === 'nohq' ? partOf(m[1]!) === 'hq' : partOf(m[1]!) !== part)) continue;
     // The value is a JS string literal from our own source file (build time only).
     out[m[1]!] = Function(`"use strict"; return (${m[2]!.replace(/,$/, '')});`)() as string;
   }
@@ -29,8 +29,9 @@ export function localeParts(): Plugin {
     resolveId: (id) => (id.startsWith(PREFIX) ? `\0${id}` : undefined),
     load(id) {
       if (!id.startsWith(`\0${PREFIX}`)) return undefined;
-      const [lang, part] = id.slice(PREFIX.length + 1).split('/') as [string, LocalePart];
-      if (!/^[a-z]{2}$/.test(lang) || !LOCALE_PARTS.includes(part)) return undefined;
+      const [lang, part] = id.slice(PREFIX.length + 1).split('/') as [string, LocalePart | 'nohq'];
+      // 'en/nohq' (B1): English ships in the app shell without the HQ studio text, which loads with HQ screens.
+      if (!/^[a-z]{2}$/.test(lang) || (part !== 'nohq' && !LOCALE_PARTS.includes(part))) return undefined;
       const file = `${dir}${lang}.ts`;
       this.addWatchFile(file);
       return `export default ${JSON.stringify(splitLocale(readFileSync(file, 'utf8'), part))};`;

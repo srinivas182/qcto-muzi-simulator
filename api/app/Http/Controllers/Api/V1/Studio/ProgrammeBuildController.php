@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Studio;
+
+use App\Http\Controllers\Controller;
+use App\Models\EvidenceRequirement;
+use App\Models\Programme;
+use App\Models\User;
+use App\Programmes\CurriculumImport;
+use App\Programmes\ProgrammeBuild;
+use App\Programmes\ProgrammePresenter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * B1 "Build a programme in one go": import the curriculum, generate the lesson, simulator and assessment for every
+ * outcome, then review and publish them on one page.
+ */
+final class ProgrammeBuildController extends Controller
+{
+    public function __construct(private readonly CurriculumImport $import, private readonly ProgrammeBuild $build) {}
+
+    public function show(Programme $programme): JsonResponse
+    {
+        return response()->json(['data' => $this->build->board($programme)]);
+    }
+
+    /** Reads the uploaded curriculum into a preview. Nothing is saved yet. */
+    public function read(Request $request, Programme $programme): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file', 'max:'.CurriculumImport::MAX_KB, 'mimes:pdf,docx,txt,md']]);
+
+        return response()->json(['data' => $this->import->read($request->file('file'), $programme)]);
+    }
+
+    /** Saves the previewed curriculum as the next version (a platform admin may publish it at once). */
+    public function apply(Request $request, Programme $programme): JsonResponse
+    {
+        $data = $request->validate([
+            'publish' => ['boolean'],
+            'structure' => ['required', 'array'],
+            'structure.summary' => ['nullable', 'string', 'max:1000'],
+            'structure.purpose' => ['nullable', 'string', 'max:2000'],
+            'structure.file' => ['nullable', 'string', 'max:200'],
+            'structure.to_confirm' => ['array', 'max:50'],
+            'structure.to_confirm.*' => ['string', 'max:300'],
+            'structure.qualifications' => ['array', 'max:3'],
+            'structure.qualifications.*.kind' => ['nullable', 'string', 'max:60'],
+            'structure.qualifications.*.title' => ['nullable', 'string', 'max:200'],
+            'structure.qualifications.*.saqa_id' => ['nullable', 'string', 'regex:/^\d{3,8}$/'],
+            'structure.qualifications.*.nqf_level' => ['nullable', 'integer', 'between:1,10'],
+            'structure.qualifications.*.credits' => ['nullable', 'integer', 'between:1,1000'],
+            'structure.qualifications.*.source_text' => ['nullable', 'string', 'max:1000'],
+            'structure.duty_areas' => ['required', 'array', 'min:1', 'max:12'],
+            'structure.duty_areas.*.title' => ['required', 'string', 'max:200'],
+            'structure.duty_areas.*.outcomes' => ['required', 'array', 'min:1', 'max:20'],
+            'structure.duty_areas.*.outcomes.*.statement' => ['required', 'string', 'max:1000'],
+            'structure.duty_areas.*.outcomes.*.plain_words' => ['nullable', 'string', 'max:300'],
+            'structure.duty_areas.*.evidence' => ['array', 'max:10'],
+            'structure.duty_areas.*.evidence.*.description' => ['required', 'string', 'max:500'],
+            'structure.duty_areas.*.evidence.*.type' => ['required', Rule::in(EvidenceRequirement::TYPES)],
+            'structure.duty_areas.*.evidence.*.min_count' => ['nullable', 'integer', 'between:1,20'],
+        ]);
+        /** @var User $actor */
+        $actor = $request->user();
+        $version = $this->import->apply($programme, $data['structure'], (bool) ($data['publish'] ?? false), $actor);
+
+        return response()->json(['data' => ProgrammePresenter::studio($version)], 201);
+    }
+
+    /** Starts generating what is missing, for every outcome. */
+    public function start(Request $request, Programme $programme): JsonResponse
+    {
+        $data = $request->validate(['kinds' => ['required', 'array', 'min:1'], 'kinds.*' => [Rule::in(ProgrammeBuild::KINDS)]]);
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return response()->json(['data' => $this->build->start($programme, array_values(array_unique($data['kinds'])), $actor)], 202);
+    }
+
+    /** Publishes every item a subject expert has reviewed. */
+    public function publish(Request $request, Programme $programme): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return response()->json(['data' => $this->build->publishReviewed($programme, $actor)]);
+    }
+}

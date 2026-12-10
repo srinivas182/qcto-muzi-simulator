@@ -4,7 +4,7 @@ import { activeItem } from '@simuwork/core';
 import { useI18n } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import type { Session } from '@simuwork/core';
-import en from '@simuwork/core/locales/en';
+import en from 'virtual:locale/en/nohq'; // nav.* keys are in the shell part
 import { ComingSoon, NoAccess, NotFound } from './states';
 
 /** Every menu path the platform knows, derived from nav.<id> (id "admin.roles" → "/admin/roles"). */
