@@ -11,7 +11,7 @@ import { SCENE_DEFS } from '../sim/scenes';
 import { isSlow, type Quality } from '../sim/quality';
 import { SceneView } from '../sim/view';
 
-type Incoming = { type: 'state'; sceneId?: string; scene: Record<string, string>; holding: string | null } | { type: 'flash'; kind: SimEffect };
+type Incoming = { type: 'state'; sceneId?: string; scene: Record<string, string>; holding: string | null } | { type: 'flash'; kind: SimEffect } | { type: 'guide'; id: string | null; show?: boolean };
 type Bridge = { postMessage: (data: string) => void };
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
@@ -43,6 +43,8 @@ const receive = (raw: unknown) => {
       view?.apply(m.scene, m.holding);
     }
     if (m.type === 'flash') view?.flash(m.kind);
+    // W11c: the app's "Show me": outline the part and bring the camera to it.
+    if (m.type === 'guide') { view?.guide(m.id); if (m.id && m.show) view?.focus(m.id); }
   } catch { /* ignore anything that is not ours */ }
 };
 window.addEventListener('message', (e) => receive(e.data));

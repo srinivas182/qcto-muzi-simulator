@@ -135,6 +135,22 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
     } catch { /* not ours */ }
   };
   const step = s.steps[s.step];
+  // W11c: nobody gets stuck. "Show me" in practice, and after two wrong moves on a step (three in a real job) the
+  // help turns on by itself: what to use, the amber outline in 3D, and the camera brought to the part.
+  const [misses, setMisses] = useState<Record<string, number>>({});
+  const [rescued, setRescued] = useState<Record<string, boolean>>({});
+  const [showMe, setShowMe] = useState(0);
+  useEffect(() => { if (s.feedback?.kind === 'wrong' && step) setMisses((m) => ({ ...m, [step.id]: (m[step.id] ?? 0) + 1 })); }, [s.feedback]); // eslint-disable-line react-hooks/exhaustive-deps
+  const missed = step ? misses[step.id] ?? 0 : 0;
+  const help = !!step && step.type !== 'choose' && ((mode === 'practice' && (rescued[step.id] || missed >= 2)) || (mode === 'job' && missed >= 3));
+  const guideId = !help || !step || step.type === 'choose' ? null : step.type === 'place' ? (s.holding === step.target ? step.slot : step.target) : step.target;
+  useEffect(() => { post({ type: 'guide', id: guideId, show: true }); }, [guideId, showMe]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rescue = () => {
+    if (!step) return;
+    if (!rescued[step.id]) dispatch({ type: 'coach', ask: 'help', t: secondsSince(started.current) });
+    setRescued((r) => ({ ...r, [step.id]: true }));
+    setShowMe((n) => n + 1);
+  };
   // Natural voices (W2.3/W2.4): clips saved with the offline pack play from the phone.
   const clips = (Array.isArray(sc.audio) ? {} : sc.audio ?? {}) as Record<string, { prompt?: string | null; line?: string | null }>;
   const readAloud = () => { if (step) readParts([{ clips: clips[step.id]?.prompt ? [clips[step.id]!.prompt!] : [], text: step.prompt }], locale); };
@@ -211,10 +227,21 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
           <View style={[styles.row, { flexWrap: 'wrap' }]}>
             {step.hints.length > (s.hints[step.id] ?? 0) ? <Pressable accessibilityRole="button" onPress={() => dispatch({ type: 'hint', t: at() })} style={[styles.row, styles.hintBtn]}><Lightbulb size={16} color="#FFFFFF" /><T tone="inverse" style={{ fontWeight: '700' }}>{t('sim.hint')}</T></Pressable> : null}
             <Pressable accessibilityRole="button" onPress={() => ask('help')} style={[styles.row, styles.hintBtn]}><MessageCircleQuestion size={16} color="#FFFFFF" /><T tone="inverse" style={{ fontWeight: '700' }}>{t('sim.askCoach')}</T></Pressable>
+            {step.type !== 'choose' && !talk ? <Pressable accessibilityRole="button" onPress={rescue} style={[styles.row, styles.hintBtn, { backgroundColor: '#F59E0B' }]}><Hand size={16} color="#1F1300" /><T style={{ fontWeight: '700', color: '#1F1300' }}>{t('sim.guide.showMe')}</T></Pressable> : null}
           </View>
         ) : null}
       </View>
 
+      {help && step.type !== 'choose' ? (
+        <View accessibilityLiveRegion="polite" style={[styles.note, { backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: '#F59E0B' }]}>
+          <Hand size={18} color="#B45309" />
+          <T style={{ flex: 1, color: '#5C3B00' }}><T style={{ fontWeight: '700', color: '#5C3B00' }}>{`${t('sim.guide.do')} `}</T>
+            {step.type === 'tap' ? t('sim.guide.tap', { name: name(step.target).toLowerCase() })
+              : step.type === 'place' ? (s.holding === step.target ? t('sim.guide.put', { name: name(step.slot).toLowerCase() }) : t('sim.guide.pick', { name: name(step.target).toLowerCase() }))
+                : t('sim.guide.type', { text: step.answers[0] ?? '', name: name(step.target).toLowerCase() })}
+          </T>
+        </View>
+      ) : null}
       {s.feedback?.kind === 'wrong' ? (
         <View accessibilityRole="alert" style={[styles.note, { backgroundColor: '#FDECEC' }]}>
           <T style={{ flex: 1, color: '#7F1D1D' }}><T style={{ fontWeight: '700', color: '#7F1D1D' }}>{`${t('sim.wrong')} `}</T>{s.feedback.message}</T>
