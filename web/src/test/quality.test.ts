@@ -19,9 +19,10 @@ describe('3D quality (W1.1)', () => {
   it('Cinematic (C1.1) needs no models of its own; on data saver it keeps the lighting but skips the models', () => {
     expect(startQuality('cinematic', { ...device, dataSaver: true, hasModels: false })).toBe('cinematic');
     expect(loadsModels('cinematic', false)).toBe(true);
-    expect(loadsModels('cinematic', true)).toBe(false);
+    expect(loadsModels('cinematic', true)).toBe(true); // R2: real devices even with data saver
     expect(loadsModels('detailed', false)).toBe(true);
-    expect(loadsModels('standard', false)).toBe(false);
+    expect(loadsModels('standard', true)).toBe(true);
+    expect(loadsModels('simple', false)).toBe(false);
     expect(stepDown('cinematic')).toBe('detailed');
     expect(parseChoice('cinematic')).toBe('cinematic');
     expect(startQuality('cinematic', { ...device, webgl2: false })).toBe('simple');

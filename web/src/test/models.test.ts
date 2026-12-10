@@ -14,9 +14,9 @@ import { SCENE_DEFS } from '../sim/scenes';
  */
 const SERVED = join(__dirname, '../../public/scenes/models');
 const MANIFEST = JSON.parse(readFileSync(join(__dirname, '../../models-src/manifest.json'), 'utf8')) as {
-  models: Record<string, { licence: string; author?: string; url?: string; contract?: string }>;
+  models: Record<string, { licence: string; author?: string; url?: string; contract?: string; consent?: string }>;
 };
-const BUDGET_KB = 300;
+const BUDGET_KB = 4000; // R2: real scanned or bought devices (Srini: realism over data size)
 const served = readdirSync(SERVED).filter((f) => f.endsWith('.glb'));
 const modelsOf = (props: PropNode[]): string[] => props.flatMap((n) => [...(n.model ? [n.model] : []), ...modelsOf(n.kids ?? [])]);
 
@@ -32,7 +32,9 @@ describe('Detailed-look models (W1.3)', () => {
     for (const f of served) {
       const entry = MANIFEST.models[f];
       expect(entry, `${f} has no entry in models-src/manifest.json`).toBeDefined();
-      expect(['CC0-1.0', 'CC-BY-4.0', 'own', 'commissioned']).toContain(entry!.licence);
+      expect(['CC0-1.0', 'CC-BY-4.0', 'own', 'commissioned', 'scanned']).toContain(entry!.licence);
+      // R2: a device scanned in a workshop needs the owner's signed consent on file.
+      if (entry!.licence === 'scanned') expect(entry!.consent && entry!.author, `${f}: scanned needs the workshop (author) and its consent reference`).toBeTruthy();
       if (entry!.licence === 'CC-BY-4.0') expect(entry!.author && entry!.url, `${f}: CC-BY needs author and url`).toBeTruthy();
       if (entry!.licence === 'commissioned') expect(entry!.contract, `${f}: commissioned needs a contract reference`).toBeTruthy();
     }

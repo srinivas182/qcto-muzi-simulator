@@ -1,11 +1,11 @@
 import {
   AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshLambertMaterial,
-  CanvasTexture, Fog, MeshBasicMaterial, PCFSoftShadowMap, SpotLight, MeshStandardMaterial, NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Points, PointsMaterial,
+  CanvasTexture, Fog, MeshBasicMaterial, PCFSoftShadowMap, SpotLight, MeshStandardMaterial, NeutralToneMapping, type Object3D, PerspectiveCamera, PMREMGenerator, PointLight, Points, PointsMaterial,
   Quaternion, Raycaster, Euler, Scene, SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { CatmullRomCurve3, CircleGeometry, PlaneGeometry, TubeGeometry } from 'three';
+import { CatmullRomCurve3, CircleGeometry, MeshPhysicalMaterial, PlaneGeometry, TubeGeometry } from 'three';
 import { textureFor } from './textures';
 import type { SimEffect } from '@simuwork/core';
 import { FINISHES, finishOf, look, type PropNode, type SceneDef, type Shape } from './kit';
@@ -85,6 +85,22 @@ function decalFor(node: PropNode): Mesh | null {
   m.userData.aspect = w / d;
   return m;
 }
+/**
+ * R2: scale and centre a scanned or bought model into the space its stand-in shape takes, so a scan made at any
+ * size drops straight into the scene. The model keeps its proportions.
+ */
+function fitInto(model: Object3D, shape: Mesh, how: 'box' | 'footprint') {
+  shape.geometry.computeBoundingBox();
+  const target = shape.geometry.boundingBox!.getSize(new Vector3());
+  const box = new Box3().setFromObject(model);
+  const size = box.getSize(new Vector3());
+  const ratios = how === 'box' ? [target.x / size.x, target.y / size.y, target.z / size.z] : [target.x / size.x, target.z / size.z];
+  const k = Math.min(...ratios.filter((r) => Number.isFinite(r) && r > 0));
+  model.scale.setScalar(k);
+  const centre = box.getCenter(new Vector3()).multiplyScalar(k);
+  model.position.set(-centre.x, -centre.y, -centre.z);
+}
+
 /** A soft round dot, drawn once at runtime, so particles look like smoke and sparks rather than squares. */
 let dot: CanvasTexture | null = null;
 function softDot(): CanvasTexture {
@@ -161,7 +177,7 @@ export class SceneView {
     if (real) this.studio(); else this.flat();
     this.scene.add(this.flashLight);
     for (const n of def.props) this.scene.add(this.build(n, null));
-    if (options.loadModel && this.quality !== 'simple' && this.quality !== 'standard') void this.loadModels(options.loadModel);
+    if (options.loadModel && this.quality !== 'simple') void this.loadModels(options.loadModel);
 
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(canvas);
@@ -261,10 +277,10 @@ export class SceneView {
     r.toneMapping = NeutralToneMapping; // keeps product colours true (ACES fades them)
     r.toneMappingExposure = 0.88;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = PCFShadowMap;
+    r.shadowMap.type = PCFSoftShadowMap; // R2: soft shadows in every realistic look
     const pmrem = new PMREMGenerator(r);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.45;
+    this.scene.environmentIntensity = 0.6; // R2: a little more studio reflection on metal and glass
     pmrem.dispose();
     this.scene.add(new HemisphereLight(0xffffff, 0x667788, 0.35));
     const key = new DirectionalLight(0xfff4e6, 2.4);
@@ -349,7 +365,10 @@ export class SceneView {
       const color = node.c ?? 0x9aa5b1;
       const material: Material = this.quality === 'simple'
         ? new MeshLambertMaterial({ color, ...see })
-        : new MeshStandardMaterial({ color, ...FINISHES[finishOf(node)], ...see });
+        // R2: glass and screens get a clear, glossy top coat, so they catch reflections like the real thing.
+        : ['glass', 'screen'].includes(finishOf(node))
+          ? new MeshPhysicalMaterial({ color, ...FINISHES[finishOf(node)], clearcoat: 1, clearcoatRoughness: 0.06, ...see })
+          : new MeshStandardMaterial({ color, ...FINISHES[finishOf(node)], ...see });
       mesh = new Mesh(geometry(node.s, this.quality !== 'simple'), material);
       if (this.quality !== 'simple') { mesh.receiveShadow = true; mesh.castShadow = !node.see; }
       obj = mesh;
@@ -478,7 +497,9 @@ export class SceneView {
     try {
       await Promise.all(withModels.map(async (b) => {
         const model = await loadModel(`/scenes/models/${b.node.model}`);
+        if (b.node.fit) fitInto(model, b.mesh!, b.node.fit);
         (b.mesh!.material as Material).visible = false;
+        if (b.decal) b.decal.visible = false; // the real device carries its own picture
         // The model replaces the prop's fixed decoration too (a handle, a screen); parts that change with the state stay.
         for (const k of b.node.kids ?? []) if (!k.when?.length) for (const x of this.built) if (x.node === k && x.mesh) (x.mesh.material as Material).visible = false;
         model.traverse((o) => { o.userData.id = b.obj.userData.id; if (o instanceof Mesh) { o.castShadow = true; o.receiveShadow = true; } });
