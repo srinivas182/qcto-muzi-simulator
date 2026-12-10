@@ -75,7 +75,7 @@ final class ScenarioStudio
      * scene, the outcomes, a title, a skill family and a difficulty, and drafts the steps. It is created as a draft
      * (never published) and marked as an AI draft, so it goes through preview, SME review and publishing like any other.
      */
-    public function fromDescription(Programme $programme, string $description, User $actor): Activity
+    public function fromDescription(Programme $programme, string $description, User $actor, ?string $outcome = null): Activity
     {
         if (! $this->ai->configured()) {
             throw ValidationException::withMessages(['ai' => 'AI drafting is not set up: add the AI key in HQ → Settings.']);
@@ -120,6 +120,10 @@ final class ScenarioStudio
         }
         $known = $outcomes->pluck('code')->all();
         $linked = array_values(array_unique(array_filter([...(array) ($data['outcomes'] ?? []), ...array_column($scenario['steps'], 'outcome')], fn ($c) => is_string($c) && in_array($c, $known, true))));
+        // B1: a simulator made for one outcome always practises it.
+        if ($outcome !== null && in_array($outcome, $known, true)) {
+            $linked = array_values(array_unique([$outcome, ...$linked]));
+        }
         if ($linked === []) {
             $linked = [$known[0]];
         }

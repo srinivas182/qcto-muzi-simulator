@@ -46,9 +46,10 @@ final class Claude
     /**
      * Ask for a JSON answer and decode it.
      *
+     * @param  list<array{media_type: string, data: string}>  $documents  B1: files sent with the prompt (a curriculum PDF), base64
      * @return array<string, mixed>
      */
-    public function json(string $system, string $prompt, int $maxTokens = 4000): array
+    public function json(string $system, string $prompt, int $maxTokens = 4000, array $documents = []): array
     {
         if (! $this->configured()) {
             throw new RuntimeException('AI drafting is not set up: add ANTHROPIC_API_KEY.');
@@ -60,7 +61,10 @@ final class Claude
             'model' => $this->model(),
             'max_tokens' => $maxTokens,
             'system' => $system."\nAnswer with one JSON object only, no other text.",
-            'messages' => [['role' => 'user', 'content' => $prompt]],
+            'messages' => [['role' => 'user', 'content' => $documents === [] ? $prompt : [
+                ...array_map(fn (array $d) => ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => $d['media_type'], 'data' => $d['data']]], $documents),
+                ['type' => 'text', 'text' => $prompt],
+            ]]],
         ]);
         if (! $res->successful()) {
             throw new RuntimeException('The AI service did not answer (HTTP '.$res->status().'). Try again.');

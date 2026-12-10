@@ -60,6 +60,7 @@ use App\Http\Controllers\Api\V1\Sites\TasterController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
+use App\Http\Controllers\Api\V1\Studio\ProgrammeBuildController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
 use App\Http\Controllers\Api\V1\Workplace\MentorController;
 use App\Models\ContentComment;
@@ -408,6 +409,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::post('/activities/{activity}/review', [LessonStudioController::class, 'review'])->whereUuid('activity')->middleware('permission:content.review')->name('activities.review');
             Route::post('/activities/{activity}/publish', [LessonStudioController::class, 'publish'])->whereUuid('activity')->middleware('permission:content.publish')->name('activities.publish');
+            // B1: build a programme in one go: curriculum import, generate everything, review and publish on one page.
+            Route::get('/programmes/{programme}/build', [ProgrammeBuildController::class, 'show'])->middleware('permission:content.author|content.review|content.publish')->name('programmes.build');
+            Route::post('/programmes/{programme}/curriculum/read', [ProgrammeBuildController::class, 'read'])->middleware(['permission:programmes.manage', 'throttle:6,1'])->name('programmes.curriculum.read');
+            Route::post('/programmes/{programme}/curriculum', [ProgrammeBuildController::class, 'apply'])->middleware('permission:programmes.manage')->name('programmes.curriculum.apply');
+            Route::post('/programmes/{programme}/build', [ProgrammeBuildController::class, 'start'])->middleware(['permission:content.author', 'throttle:6,1'])->name('programmes.build.start');
+            Route::post('/programmes/{programme}/build/publish', [ProgrammeBuildController::class, 'publish'])->middleware('permission:content.publish')->name('programmes.build.publish');
             // Assessment plan and question banks (Sprint 5.1a).
             Route::middleware('permission:content.author|content.review|content.publish')->group(function (): void {
                 Route::get('/programmes/{programme}/assessment', [AssessmentPlanController::class, 'index'])->name('programmes.assessment');

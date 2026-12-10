@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import en, { type MessageKey, type Messages } from '@simuwork/core/locales/en';
+import type { MessageKey, Messages } from '@simuwork/core/locales/en';
+// B1: English in the shell without the HQ studio text (that part loads with HQ screens, like other languages').
+import enBase from 'virtual:locale/en/nohq';
 
 /**
  * Tiny i18n: English ships with the app; other languages load on demand (a few KB each),
@@ -17,6 +19,8 @@ const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; play: Part; staff:
   af: { learner: () => import('virtual:locale/af/learner'), play: () => import('virtual:locale/af/play'), staff: () => import('virtual:locale/af/staff'), qa: () => import('virtual:locale/af/qa'), hq: () => import('virtual:locale/af/hq') },
   xh: { learner: () => import('virtual:locale/xh/learner'), play: () => import('virtual:locale/xh/play'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), hq: () => import('virtual:locale/xh/hq') },
 };
+
+const loadEnHq: Part = () => import('virtual:locale/en/hq');
 
 const KEY = 'sw-locale';
 
@@ -50,11 +54,21 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   const [loaded, setLoaded] = useState<Record<string, Record<string, string>>>({});
   const [staff, setStaff] = useState(false);
   const [hq, setHq] = useState(false);
+  const [enHq, setEnHq] = useState<Record<string, string>>({});
   // Until a part has loaded, English shows (no blank labels).
   const messages = useMemo(
-    () => (locale === 'en' ? en : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`] }) as Messages,
-    [locale, loaded],
+    () => (locale === 'en' ? ({ ...enBase, ...enHq } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`] }) as Messages,
+    [locale, loaded, enHq],
   );
+
+  // English HQ text: needed by HQ screens in every language (it is also the fallback for untranslated keys).
+  useEffect(() => {
+    if (!hq) return;
+    let live = true;
+    loadEnHq().then((m) => live && setEnHq(m.default)).catch(() => undefined);
+    return () => { live = false; };
+  }, [hq]);
+  const en = useMemo(() => ({ ...enBase, ...enHq }) as Messages, [enHq]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -93,7 +107,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
       needStaff: () => setStaff(true),
       needHq: () => setHq(true),
     };
-  }, [locale, messages, setLocale]);
+  }, [locale, messages, setLocale, en]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

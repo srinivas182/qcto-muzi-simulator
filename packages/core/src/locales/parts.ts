@@ -15,7 +15,7 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'jo
 export const PLAY_PREFIXES = ['sim', 'rp', 'try'] as const;
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
-export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs'] as const;
+export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd'] as const;
 
 /**
  * Quality assurance (Sprint 5.4): the assessor workspace, workplace placements, moderation and results; and the
