@@ -199,15 +199,32 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   // Guided mode: what to use next, and why the step just done matters. Names read naturally mid-sentence
   // ("the phone power button") but keep their capitals where they are acronyms ("the USB power meter").
   const named = (id: string) => { const n = name(id); return /^[A-Z][a-z]/.test(n) ? n[0]!.toLowerCase() + n.slice(1) : n; };
-  const target = !guided || !step ? null
+  // W11c: nobody gets stuck. In practice, "Show me" is always there, and after two wrong moves on a step the
+  // guided help (what to use, the amber outline, "Show me") turns on for that step; in a real job, after three.
+  const [misses, setMisses] = useState<Record<string, number>>({});
+  const [rescued, setRescued] = useState<Record<string, boolean>>({});
+  const [seenWrong, setSeenWrong] = useState(s.feedback);
+  if (seenWrong !== s.feedback) {
+    setSeenWrong(s.feedback);
+    if (s.feedback?.kind === 'wrong' && step) setMisses((m) => ({ ...m, [step.id]: (m[step.id] ?? 0) + 1 }));
+  }
+  const missed = step ? misses[step.id] ?? 0 : 0;
+  const help = guided || (!!step && step.type !== 'choose' && ((mode === 'practice' && (rescued[step.id] || missed >= 2)) || (mode === 'job' && missed >= 3)));
+  const target = !help || !step ? null
     : step.type === 'place' ? (s.holding === step.target ? step.slot : step.target)
       : step.type === 'choose' ? null : step.target;
-  const doThis = !guided || !step ? null
+  const doThis = !help || !step ? null
     : step.type === 'tap' ? t('sim.guide.tap', { name: named(step.target) })
       : step.type === 'place' ? (s.holding === step.target ? t('sim.guide.put', { name: named(step.slot) }) : t('sim.guide.pick', { name: named(step.target) }))
         : step.type === 'type' ? t('sim.guide.type', { text: step.answers[0] ?? '', name: named(step.target) })
           : t('sim.guide.choose');
   const [showMe, setShowMe] = useState(0);
+  const rescue = () => {
+    if (!step) return;
+    if (!rescued[step.id]) dispatch({ type: 'coach', ask: 'help', t: secondsSince(started.current) });
+    setRescued((r) => ({ ...r, [step.id]: true }));
+    setShowMe((n) => n + 1);
+  };
   // Replies and answers in a different order each run, so the right one isn't always first (CW1).
   const [seed] = useState(() => Math.random().toString(36).slice(2));
   const [lastWhy, setLastWhy] = useState<{ at: number; text: string } | null>(null);
@@ -245,6 +262,9 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           <div className="mt-3 flex flex-wrap gap-2">
             {step.hints.length > (s.hints[step.id] ?? 0) && <button type="button" onClick={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-[13px] font-semibold hover:bg-white/20"><Lightbulb className="size-4" />{t('sim.hint')}</button>}
             <button type="button" onClick={() => ask('help')} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-[13px] font-semibold hover:bg-white/20"><MessageCircleQuestion className="size-4" />{t('sim.askCoach')}</button>
+            {step.type !== 'choose' && !talk && !rescued[step.id] && (
+              <button type="button" onClick={rescue} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F59E0B] px-3 text-[13px] font-semibold text-[#1F1300] hover:bg-[#FBBF24]"><Crosshair className="size-4" />{t('sim.guide.showMe')}</button>
+            )}
           </div>
         )}
       </div>

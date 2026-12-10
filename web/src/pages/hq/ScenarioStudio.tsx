@@ -42,7 +42,8 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
   const [sc, setSc] = useState<ScenarioContent>(a.draft.scenario);
   const [i18n, setI18n] = useState<ScenarioI18n>(a.draft.i18n);
   const [locale, setLocale] = useState<ContentLocale>('en');
-  const [preview, setPreview] = useState<{ mode: SimMode; variant: string | null; n: number }>({ mode: 'practice', variant: a.draft.scenario.variants[0]?.id ?? null, n: 0 });
+  // W11c: preview in guided mode too (practice with the "do this" box and the amber outline), as learners first see it.
+  const [preview, setPreview] = useState<{ mode: SimMode | 'guided'; variant: string | null; n: number }>({ mode: 'guided', variant: a.draft.scenario.variants[0]?.id ?? null, n: 0 });
   const dirty = JSON.stringify(sc) !== JSON.stringify(a.draft.scenario) || JSON.stringify(i18n) !== JSON.stringify(a.draft.i18n);
   const author = can(session, 'content.author');
   const reviewer = can(session, 'content.review');
@@ -198,14 +199,14 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
                   {sc.variants.map((v) => <option key={v.id} value={v.id}>{v.label || v.id}</option>)}
                 </select>
               )}
-              <select aria-label={t('ss.previewMode')} className={smallSelect} value={preview.mode} onChange={(e) => restart({ mode: e.target.value as SimMode })}>
-                <option value="practice">{t('sim.practice')}</option><option value="job">{t('sim.job')}</option>
+              <select aria-label={t('ss.previewMode')} className={smallSelect} value={preview.mode} onChange={(e) => restart({ mode: e.target.value as SimMode | 'guided' })}>
+                <option value="guided">{t('sim.guided')}</option><option value="practice">{t('sim.practice')}</option><option value="job">{t('sim.job')}</option>
               </select>
               <IconButton label={t('ss.restart')} onClick={() => restart({})}><RotateCcw className="size-4" /></IconButton>
             </div>
             {sc.steps.length === 0 ? <p className="py-10 text-center text-[14px] text-muted">{t('ss.empty')}</p> : (
               // Any edit restarts the preview, so it always shows what the learner would get.
-              <SimRunner key={`${preview.n}-${preview.mode}-${preview.variant}-${locale}-${JSON.stringify(shown)}`} content={shown} mode={preview.mode}
+              <SimRunner key={`${preview.n}-${preview.mode}-${preview.variant}-${locale}-${JSON.stringify(shown)}`} content={shown} mode={preview.mode === 'guided' ? 'practice' : preview.mode} guided={preview.mode === 'guided'}
                 variant={sc.variants.length > 1 ? (preview.variant ?? sc.variants[0]!.id) : null} customer={shown.job?.customer ?? null}
                 onMove={noop} onDone={() => toast(t('ss.previewDone'))} onQuit={() => restart({})} />
             )}
