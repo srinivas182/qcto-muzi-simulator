@@ -149,7 +149,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
           ) : <Button variant="secondary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>{t('ls.addBlock')}</Button>)}
         </div>
 
-        <div className="xl:sticky xl:top-20 xl:self-start">
+        <div className="xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
           <p className="mb-2 text-center text-[12px] font-semibold uppercase tracking-wide text-muted">{t('ls.preview')}</p>
           <div className="mx-auto w-full max-w-[380px] rounded-[2.2rem] border-[10px] border-nav bg-surface p-4 shadow-xl">
             <div className="max-h-[640px] overflow-y-auto pr-1">

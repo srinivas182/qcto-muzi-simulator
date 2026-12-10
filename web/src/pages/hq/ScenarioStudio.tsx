@@ -189,7 +189,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
           )}
         </div>
 
-        <div className="xl:sticky xl:top-20 xl:self-start">
+        <div className="xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
           <Card className="p-4">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <p className="mr-auto text-[13px] font-bold text-ink">{t('ss.preview')}</p>
