@@ -29,6 +29,7 @@ return [
         ['id' => 'qa.eisa', 'section' => 'Quality assurance', 'label' => 'EISA readiness', 'icon' => 'clipboard-check', 'path' => '/qa/eisa', 'permission' => 'eisa.manage'],
         ['id' => 'mentor', 'section' => 'Quality assurance', 'label' => 'Workplace days', 'icon' => 'briefcase', 'path' => '/mentor', 'permission' => 'attendance.confirm_workplace'],
         ['id' => 'admin.academy', 'section' => 'Account', 'label' => 'Academy details', 'icon' => 'building-2', 'path' => '/admin/academy', 'permission' => 'academy.manage'],
+        ['id' => 'admin.presenters', 'section' => 'Account', 'label' => 'Trainer presenters', 'icon' => 'presentation', 'path' => '/admin/presenters', 'permission' => 'academy.manage'], // A4
         ['id' => 'admin.licences', 'section' => 'Account', 'label' => 'Licences & packages', 'icon' => 'key-round', 'path' => '/admin/licences', 'permission' => 'licences.manage'],
         ['id' => 'admin.billing', 'section' => 'Account', 'label' => 'Billing', 'icon' => 'receipt', 'path' => '/admin/billing', 'permission' => 'billing.tenant'],
         ['id' => 'admin.branding', 'section' => 'Account', 'label' => 'Branding', 'icon' => 'palette', 'path' => '/admin/branding', 'permission' => 'branding.manage'],
@@ -47,6 +48,7 @@ return [
         ['id' => 'hq.programmes', 'section' => 'Content', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/hq/programmes', 'permission' => 'programmes.view'],
         ['id' => 'hq.build', 'section' => 'Content', 'label' => 'Build a programme', 'icon' => 'wand-sparkles', 'path' => '/hq/build', 'permission' => 'content.author'], // B1
         ['id' => 'hq.trial', 'section' => 'Content', 'label' => 'Presenter trial', 'icon' => 'clapperboard', 'path' => '/hq/trial', 'permission' => 'settings.manage'], // A3
+        ['id' => 'hq.presenters', 'section' => 'Content', 'label' => 'Trainer presenters', 'icon' => 'presentation', 'path' => '/hq/presenters', 'permission' => 'settings.manage'], // A4
         ['id' => 'hq.simulators', 'section' => 'Content', 'label' => 'Simulator gallery', 'icon' => 'box', 'path' => '/hq/simulators', 'permission' => 'programmes.view'],
         ['id' => 'hq.studio.scenarios', 'section' => 'Content', 'label' => 'Scenario Studio', 'icon' => 'box', 'path' => '/hq/studio/scenarios', 'permission' => 'content.author'],
         ['id' => 'hq.studio.courses', 'section' => 'Content', 'label' => 'Course Studio', 'icon' => 'clapperboard', 'path' => '/hq/studio/courses', 'permission' => 'content.author'],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Learning;
 
 use App\Jobs\MakeAvatarVideo;
+use App\Jobs\MakeTrainerVideo;
 use App\Jobs\MakeTrialVideo;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
@@ -25,6 +26,7 @@ use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
 use App\Models\PresenterTrial;
+use App\Models\PresenterVideo;
 use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
 use App\Notifications\WeeklyDigest;
@@ -944,6 +946,79 @@ final class AttemptSyncTest extends AccessTestCase
 
         $this->travel(15)->days();
         $this->fresh()->getJson('/api/v1'.$path)->assertNotFound(); // links expire
+    }
+
+    public function test_a4_an_academy_trainer_presents_its_lessons_with_consent_and_leaves_them_on_withdrawal(): void
+    {
+        Storage::fake((string) config('content.disk'));
+        Storage::fake('local');
+        [$hqUser, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
+        [, $admin] = $this->person($this->ubuntu, 'tp_admin');
+        [, $otherAdmin] = $this->person($this->lebone, 'tp_admin');
+        [$blocks] = LessonContent::clean([['id' => 'avataraa', 'type' => 'avatar', 'script' => 'Welcome to fault finding.', 'presenter' => 'thandi']]);
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L2']->update(['content' => ['blocks' => $blocks, 'i18n' => [], 'review' => ['en' => ['by' => 'HQ']]]]), platform: true);
+        $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['key' => 'hg_test_key_1234567890', 'thandi' => 'av_thandi|voice_en'], $this->bearer($hq))->assertOk();
+        $base = $this->url('/academy/presenters');
+        $consent = fn () => UploadedFile::fake()->create('consent-mr-dlamini.pdf', 40, 'application/pdf');
+
+        $programme = collect($this->fresh()->getJson($base, $this->bearer($admin))->assertOk()->json('data.programmes'))->firstWhere('code', 'technical-support');
+        $this->assertSame([1, null], [$programme['intros'], $programme['presenter_id']]);
+
+        // The trainer's own signed consent, and the academy confirms what it covers.
+        $form = ['name' => 'Mr Dlamini', 'role_title' => 'Senior trainer', 'consent_signed_on' => '2027-02-01', 'consent_expires_on' => '2028-01-31'];
+        $this->fresh()->post($base, $form + ['consent' => $consent()], $this->bearer($admin) + ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors(['confirm_signed', 'confirm_withdraw']);
+        $id = $this->fresh()->post($base, $form + ['consent' => $consent(), 'confirm_signed' => '1', 'confirm_withdraw' => '1'], $this->bearer($admin) + ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+        $this->assertSame('pending', collect($this->fresh()->getJson($base, $this->bearer($admin))->json('data.presenters'))->firstWhere('id', $id)['status']);
+        $this->fresh()->putJson($this->url("/academy/presenter-programmes/{$programme['code']}"), ['presenter_id' => $id], $this->bearer($admin))->assertUnprocessable(); // HQ makes the copy first
+
+        // Another academy never sees it.
+        $this->assertSame([], $this->fresh()->getJson($this->url('/academy/presenters', 'lebone.simuwork.test'), $this->bearer($otherAdmin))->assertOk()->json('data.presenters'));
+        $this->fresh()->postJson($this->url("/academy/presenters/{$id}/withdraw", 'lebone.simuwork.test'), ['reason' => 'x'], $this->bearer($otherAdmin))->assertNotFound();
+
+        // HQ reads the consent, then enters the copy's look.
+        $row = collect($this->fresh()->getJson($this->url('/platform/trainer-presenters', self::HQ), $this->bearer($hq))->assertOk()->json('data.presenters'))->firstWhere('id', $id);
+        $this->assertSame(['Ubuntu Skills Academy', 'pending', false], [$row['academy'], $row['status'], $row['look_set']]);
+        $this->fresh()->get($this->url("/platform/trainer-presenters/{$id}/consent", self::HQ), $this->bearer($hq))->assertOk()->assertDownload('consent-mr-dlamini.pdf');
+        $this->fresh()->putJson($this->url("/platform/trainer-presenters/{$id}", self::HQ), ['service' => 'heygen', 'look' => 'not a look'], $this->bearer($hq))->assertUnprocessable();
+        $this->fresh()->putJson($this->url("/platform/trainer-presenters/{$id}", self::HQ), ['service' => 'heygen', 'look' => 'av_dlamini|voice_dlamini'], $this->bearer($hq))->assertOk();
+
+        Queue::fake();
+        $this->fresh()->putJson($this->url("/academy/presenter-programmes/{$programme['code']}"), ['presenter_id' => $id], $this->bearer($admin))->assertOk()->assertJsonPath('data.started', 1);
+        Queue::assertPushed(MakeTrainerVideo::class, 1);
+        $videoId = app(TenantContext::class)->runAs($this->ubuntu, fn () => PresenterVideo::query()->value('id'));
+        Http::fake([
+            'api.heygen.com/v2/video/generate' => Http::response(['data' => ['video_id' => 'tr1']]),
+            'api.heygen.com/v1/video_status.get*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/t.mp4']]),
+            'files.heygen.test/*' => Http::response(file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
+        ]);
+        $job = new MakeTrainerVideo($videoId, $this->ubuntu->id);
+        app()->call([$job, 'handle']);
+        app()->call([$job, 'handle']);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'video/generate') && $r['video_inputs'][0]['character']['avatar_id'] === 'av_dlamini' && $r['video_inputs'][0]['voice']['input_text'] === 'Welcome to fault finding.');
+
+        // This academy's learner sees the trainer; the block names them.
+        $lesson = fn () => $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/lessons/{$this->a['L2']->id}"), $this->bearer($this->token))->assertOk()->json('data');
+        $seen = $lesson();
+        $this->assertSame('Mr Dlamini', $seen['blocks'][0]['presenter_name']);
+        $this->assertArrayHasKey($seen['blocks'][0]['video_asset_id'], $seen['assets']);
+
+        // Withdrawal: back to the stock presenter at once, the trainer's videos deleted, HQ asked to delete the copy.
+        $this->fresh()->postJson($this->url("/academy/presenters/{$id}/withdraw"), ['reason' => 'Left the academy'], $this->bearer($admin))->assertOk();
+        $after = $lesson();
+        $this->assertArrayNotHasKey('presenter_name', $after['blocks'][0]);
+        $this->assertNull($after['blocks'][0]['video_asset_id']);
+        $this->assertSame(0, app(TenantContext::class)->runAs($this->ubuntu, fn () => PresenterVideo::query()->count()));
+        $row = collect($this->fresh()->getJson($this->url('/platform/trainer-presenters', self::HQ), $this->bearer($hq))->json('data.presenters'))->firstWhere('id', $id);
+        $this->assertSame(['withdrawn', null], [$row['status'], $row['copy_deleted_at']]);
+        $this->fresh()->postJson($this->url("/platform/trainer-presenters/{$id}/copy-deleted", self::HQ), [], $this->bearer($hq))->assertOk();
+        $this->fresh()->putJson($this->url("/platform/trainer-presenters/{$id}", self::HQ), ['service' => 'heygen', 'look' => 'av_dlamini|voice_dlamini'], $this->bearer($hq))->assertUnprocessable(); // no reactivating without new consent
+        $this->assertAudited('presenters.withdrawn');
+
+        // Consent with an end date expires by itself.
+        $second = $this->fresh()->post($base, ['name' => 'Ms Khumalo', 'consent_signed_on' => '2027-02-01', 'consent_expires_on' => '2027-03-01', 'consent' => $consent(), 'confirm_signed' => '1', 'confirm_withdraw' => '1'], $this->bearer($admin) + ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+        $this->travelTo('2027-03-05 03:00:00');
+        $this->artisan('presenters:expire')->assertSuccessful();
+        $this->assertSame('expired', collect($this->fresh()->getJson($base, $this->bearer($admin))->json('data.presenters'))->firstWhere('id', $second)['status']);
     }
 
     /** A real MP4 upload (a fake file has no video content to sniff). */

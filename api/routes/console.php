@@ -23,6 +23,7 @@ Schedule::command('reports:daily')->dailyAt('01:30')->timezone('Africa/Johannesb
 Schedule::command('reports:digest')->weeklyOn(1, '07:10')->timezone('Africa/Johannesburg')->withoutOverlapping(); // Monday digest (Sprint 9.4)
 Schedule::command('attendance:purge-selfies')->dailyAt('02:40')->withoutOverlapping(); // POPIA retention (Sprint 8.1)
 Schedule::command('applications:purge')->dailyAt('02:50')->withoutOverlapping(); // POPIA retention (Sprint 10)
+Schedule::command('presenters:expire')->dailyAt('02:55')->withoutOverlapping(); // POPIA: consent end dates (Sprint A4)
 
 // Demo server only (Sprint 7.4): a fresh demo provider every night, if DEMO_NIGHTLY_RESET=true. Never in production.
 if (config('app.demo_nightly_reset') && ! app()->isProduction()) {
