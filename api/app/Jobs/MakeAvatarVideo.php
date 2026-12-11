@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Audit\AuditLogger;
-use App\Avatar\HeyGen;
+use App\Avatar\AvatarVideos;
 use App\Learning\ContentAssets;
 use App\Learning\LessonStudio;
 use App\Models\Activity;
@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Makes a lesson's presenter video (Sprint W4.1): starts it at HeyGen, checks back every minute (videos take a few
+ * Makes a lesson's presenter video (Sprint W4.1): starts it at HeyGen or Synthesia (Sprint A2), checks back every minute (videos take a few
  * minutes), then stores it as a content asset and puts it in the lesson draft's avatar block. HQ publishes the
  * lesson as usual afterwards; until then learners keep seeing the animated narrator.
  */
@@ -33,7 +33,7 @@ final class MakeAvatarVideo implements ShouldQueue
 
     public function __construct(public readonly string $activityId, public readonly string $blockId, public readonly string $actorId, public ?string $videoId = null) {}
 
-    public function handle(HeyGen $heygen, TenantContext $context, ContentAssets $assets, LessonStudio $studio, AuditLogger $audit): void
+    public function handle(AvatarVideos $heygen, TenantContext $context, ContentAssets $assets, LessonStudio $studio, AuditLogger $audit): void
     {
         $context->runAs(null, function () use ($heygen, $assets, $studio, $audit): void {
             $a = Activity::query()->find($this->activityId);
@@ -52,7 +52,7 @@ final class MakeAvatarVideo implements ShouldQueue
             if ($s['status'] !== 'completed' || $s['url'] === null) {
                 if ($s['status'] === 'failed') {
                     Log::warning('Avatar video failed', ['activity' => $a->id, 'block' => $this->blockId]);
-                    $this->fail(new \RuntimeException('HeyGen could not make the video.'));
+                    $this->fail(new \RuntimeException('The avatar service could not make the video.'));
 
                     return;
                 }

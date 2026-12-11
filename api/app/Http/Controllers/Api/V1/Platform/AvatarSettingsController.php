@@ -4,46 +4,73 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Platform;
 
+use App\Avatar\AvatarVideos;
 use App\Avatar\HeyGen;
+use App\Avatar\Synthesia;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Platform\PlatformSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
-/** HQ settings for presenter videos (Sprint W4.1): the HeyGen key (write-only) and each presenter's look. */
+/**
+ * HQ settings for presenter videos (Sprint W4.1; Synthesia added in A2): which service makes them, each service's key
+ * (write-only) and each presenter's look at that service.
+ */
 final class AvatarSettingsController extends Controller
 {
-    public function __construct(private readonly PlatformSettings $settings) {}
+    private const ID = '[A-Za-z0-9_\-.]+';
 
-    public function show(HeyGen $heygen): JsonResponse
+    public function __construct(private readonly PlatformSettings $settings, private readonly HeyGen $heygen, private readonly Synthesia $synthesia, private readonly AvatarVideos $videos) {}
+
+    public function show(): JsonResponse
     {
-        return response()->json(['data' => $this->present($heygen)]);
+        return response()->json(['data' => $this->present()]);
     }
 
-    public function update(Request $request, HeyGen $heygen): JsonResponse
+    public function update(Request $request): JsonResponse
     {
+        $id = self::ID;
         $data = $request->validate([
+            'provider' => ['sometimes', 'nullable', Rule::in(AvatarVideos::PROVIDERS)],
             'key' => ['sometimes', 'nullable', 'string', 'min:16', 'max:300', 'regex:/^[A-Za-z0-9_\-=]+$/'],
-            'thandi' => ['sometimes', 'nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9_\-]+\|[A-Za-z0-9_\-]+$/'],
-            'sipho' => ['sometimes', 'nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9_\-]+\|[A-Za-z0-9_\-]+$/'],
+            'thandi' => ['sometimes', 'nullable', 'string', 'max:200', "regex:/^{$id}\\|{$id}$/"],
+            'sipho' => ['sometimes', 'nullable', 'string', 'max:200', "regex:/^{$id}\\|{$id}$/"],
+            'synthesia_key' => ['sometimes', 'nullable', 'string', 'min:16', 'max:300', 'regex:/^[A-Za-z0-9_\-=]+$/'],
+            'synthesia_thandi' => ['sometimes', 'nullable', 'string', 'max:200', "regex:/^{$id}(\\|{$id})?$/"],
+            'synthesia_sipho' => ['sometimes', 'nullable', 'string', 'max:200', "regex:/^{$id}(\\|{$id})?$/"],
         ]);
         /** @var User $actor */
         $actor = $request->user();
+        array_key_exists('provider', $data) && $this->settings->put(AvatarVideos::SETTING_PROVIDER, $data['provider'], $actor);
         array_key_exists('key', $data) && $this->settings->put(HeyGen::SETTING_KEY, $data['key'] !== null ? trim($data['key']) : null, $actor);
+        array_key_exists('synthesia_key', $data) && $this->settings->put(Synthesia::SETTING_KEY, $data['synthesia_key'] !== null ? trim($data['synthesia_key']) : null, $actor);
         foreach (HeyGen::PRESENTERS as $who => $setting) {
             array_key_exists($who, $data) && $this->settings->put($setting, $data[$who], $actor);
         }
+        foreach (Synthesia::PRESENTERS as $who => $setting) {
+            array_key_exists("synthesia_{$who}", $data) && $this->settings->put($setting, $data["synthesia_{$who}"], $actor);
+        }
 
-        return response()->json(['data' => $this->present($heygen)]);
+        return response()->json(['data' => $this->present()]);
     }
 
     /** @return array<string, mixed> */
-    private function present(HeyGen $heygen): array
+    private function present(): array
     {
-        $key = $heygen->key();
+        $key = $this->heygen->key();
+        $skey = $this->synthesia->key();
 
-        return ['configured' => $heygen->configured(), 'last4' => $key !== '' ? substr($key, -4) : null, 'saved' => $this->settings->meta(HeyGen::SETTING_KEY),
-            'presenters' => array_map(fn ($s) => $this->settings->get($s) !== null, HeyGen::PRESENTERS)];
+        return [
+            // The HeyGen fields keep their original names, so older screens still work.
+            'configured' => $this->heygen->configured(), 'last4' => $key !== '' ? substr($key, -4) : null, 'saved' => $this->settings->meta(HeyGen::SETTING_KEY),
+            'presenters' => array_map(fn ($s) => $this->settings->get($s) !== null, HeyGen::PRESENTERS),
+            'provider' => $this->videos->provider(), 'ready' => $this->videos->configured(),
+            'synthesia' => [
+                'configured' => $this->synthesia->configured(), 'last4' => $skey !== '' ? substr($skey, -4) : null, 'saved' => $this->settings->meta(Synthesia::SETTING_KEY),
+                'presenters' => array_map(fn ($s) => $this->settings->get($s) !== null, Synthesia::PRESENTERS),
+            ],
+        ];
     }
 }

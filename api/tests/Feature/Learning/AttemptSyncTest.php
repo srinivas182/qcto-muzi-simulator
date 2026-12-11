@@ -861,6 +861,35 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertAudited('activities.avatar_made');
     }
 
+    public function test_a2_hq_switches_presenter_videos_to_synthesia_and_the_video_lands_in_the_draft(): void
+    {
+        Storage::fake((string) config('content.disk'));
+        [$hqUser, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
+        [$blocks] = LessonContent::clean([['id' => 'avataraa', 'type' => 'avatar', 'script' => 'Welcome to fault finding.', 'presenter' => 'thandi']]);
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L2']->update(['draft' => ['blocks' => $blocks, 'i18n' => [], 'review' => []]]), platform: true);
+
+        $settings = $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['provider' => 'synthesia', 'synthesia_key' => 'syn_test_key_abcdef9876', 'synthesia_thandi' => 'anna_costume1_cameraA|off_white'], $this->bearer($hq))
+            ->assertOk()->json('data');
+        $this->assertSame(['synthesia', true, true, '9876', true], [$settings['provider'], $settings['ready'], $settings['synthesia']['configured'], $settings['synthesia']['last4'], $settings['synthesia']['presenters']['thandi']]);
+        $this->assertStringNotContainsString('syn_test_key', (string) json_encode($settings));
+        $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['provider' => 'zoom'], $this->bearer($hq))->assertUnprocessable();
+
+        Http::fake([
+            'api.synthesia.io/v2/videos' => Http::response(['id' => 'syn-vid-1', 'status' => 'in_progress'], 201),
+            'api.synthesia.io/v2/videos/syn-vid-1' => Http::sequence()->push(['id' => 'syn-vid-1', 'status' => 'in_progress'])->push(['id' => 'syn-vid-1', 'status' => 'complete', 'download' => 'https://files.synthesia.test/v.mp4']),
+            'files.synthesia.test/*' => Http::response(file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
+        ]);
+        $job = new MakeAvatarVideo($this->a['L2']->id, 'avataraa', $hqUser->id);
+        app()->call([$job, 'handle']);
+        $this->assertSame('synthesia:syn-vid-1', $job->videoId);
+        app()->call([$job, 'handle']); // still rendering or in moderation: check again later
+        app()->call([$job, 'handle']);
+        Http::assertSent(fn ($r) => $r->url() === 'https://api.synthesia.io/v2/videos' && $r->method() === 'POST' && $r->header('Authorization')[0] === 'syn_test_key_abcdef9876'
+            && $r['input'][0]['scriptText'] === 'Welcome to fault finding.' && $r['input'][0]['avatar'] === 'anna_costume1_cameraA' && $r['aspectRatio'] === '9:16' && $r['visibility'] === 'private');
+        $draft = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf($this->a['L2']->refresh()), platform: true);
+        $this->assertNotNull($draft['blocks'][0]['video_asset_id']);
+    }
+
     public function test_w6_a_wrong_move_becomes_a_review_card_and_rush_scores_feed_the_class_league(): void
     {
         // A run with a wrong answer at "cause": that step becomes a card, first in my review.

@@ -6,7 +6,7 @@ namespace App\Http\Controllers\Api\V1\Studio;
 
 use App\Ai\Claude;
 use App\Audit\AuditLogger;
-use App\Avatar\HeyGen;
+use App\Avatar\AvatarVideos;
 use App\Http\Controllers\Controller;
 use App\Jobs\MakeAvatarVideo;
 use App\Learning\ActivityCatalogue;
@@ -102,7 +102,7 @@ final class LessonStudioController extends Controller
     }
 
     /** Make the presenter video for an avatar block (W4.1): queued; the lesson draft gets the video when it is ready. */
-    public function avatar(Request $request, Activity $activity, HeyGen $heygen): JsonResponse
+    public function avatar(Request $request, Activity $activity, AvatarVideos $heygen): JsonResponse
     {
         $data = $request->validate(['block_id' => ['required', 'string', 'regex:/^[a-z0-9]{6,12}$/']]);
         $block = collect(LessonStudio::draftOf($activity)['blocks'])->firstWhere('id', $data['block_id']);
@@ -110,7 +110,7 @@ final class LessonStudioController extends Controller
             throw ValidationException::withMessages(['block_id' => 'Choose a presenter block.']);
         }
         if (! $heygen->configured()) {
-            throw ValidationException::withMessages(['block_id' => 'Add the HeyGen key in HQ Settings first. Until then, learners see the animated narrator.']);
+            throw ValidationException::withMessages(['block_id' => 'Add the HeyGen or Synthesia key in HQ Settings first. Until then, learners see the animated narrator.']);
         }
         /** @var User $actor */
         $actor = $request->user();

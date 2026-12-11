@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Platform;
 
 use App\Ai\Claude;
-use App\Avatar\HeyGen;
+use App\Avatar\AvatarVideos;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\ProgrammeVersion;
@@ -21,7 +21,7 @@ use Illuminate\Http\JsonResponse;
  */
 final class SetupController extends Controller
 {
-    public function index(MailSettings $mail, Claude $ai, Speech $speech, HeyGen $avatar, ReviewQueue $queue): JsonResponse
+    public function index(MailSettings $mail, Claude $ai, Speech $speech, AvatarVideos $avatar, ReviewQueue $queue): JsonResponse
     {
         $mail->apply();
         $academies = Tenant::query()->count();
