@@ -46,6 +46,7 @@ return [
         ['id' => 'hq.reports', 'section' => 'Overview', 'label' => 'Reports', 'icon' => 'chart-pie', 'path' => '/hq/reports', 'permission' => 'providers.view'],
         ['id' => 'hq.programmes', 'section' => 'Content', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/hq/programmes', 'permission' => 'programmes.view'],
         ['id' => 'hq.build', 'section' => 'Content', 'label' => 'Build a programme', 'icon' => 'wand-sparkles', 'path' => '/hq/build', 'permission' => 'content.author'], // B1
+        ['id' => 'hq.trial', 'section' => 'Content', 'label' => 'Presenter trial', 'icon' => 'clapperboard', 'path' => '/hq/trial', 'permission' => 'settings.manage'], // A3
         ['id' => 'hq.simulators', 'section' => 'Content', 'label' => 'Simulator gallery', 'icon' => 'box', 'path' => '/hq/simulators', 'permission' => 'programmes.view'],
         ['id' => 'hq.studio.scenarios', 'section' => 'Content', 'label' => 'Scenario Studio', 'icon' => 'box', 'path' => '/hq/studio/scenarios', 'permission' => 'content.author'],
         ['id' => 'hq.studio.courses', 'section' => 'Content', 'label' => 'Course Studio', 'icon' => 'clapperboard', 'path' => '/hq/studio/courses', 'permission' => 'content.author'],

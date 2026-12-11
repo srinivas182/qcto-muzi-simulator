@@ -40,7 +40,19 @@ final class AvatarVideos
     /** Starts a video at the chosen service; returns a reference that remembers which one. */
     public function start(string $script, string $presenter): string
     {
-        return $this->provider() === 'synthesia' ? 'synthesia:'.$this->synthesia->start($script, $presenter) : $this->heygen->start($script, $presenter);
+        return $this->startWith($this->provider(), $script, $presenter);
+    }
+
+    /** A3: is this particular service set up (key and presenter looks)? */
+    public function configuredFor(string $provider): bool
+    {
+        return $provider === 'synthesia' ? $this->synthesia->configured() : $this->heygen->configured();
+    }
+
+    /** A3: start a video at a named service (the presenter trial makes the same video at both). */
+    public function startWith(string $provider, string $script, string $presenter): string
+    {
+        return $provider === 'synthesia' ? 'synthesia:'.$this->synthesia->start($script, $presenter) : $this->heygen->start($script, $presenter);
     }
 
     /** @return array{status: string, url: string|null} */
