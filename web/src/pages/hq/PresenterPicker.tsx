@@ -6,8 +6,8 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 export type Who = 'thandi' | 'sipho';
-type AvatarItem = { id: string; name: string; gender: string; image: string | null; video: string | null };
-type VoiceItem = { id: string; name: string; language: string; gender: string; sample: string | null };
+type AvatarItem = { id: string; name: string; gender: string; image: string | null; video: string | null; engines?: string[]; own?: boolean };
+type VoiceItem = { id: string; name: string; language: string; gender: string; sample: string | null; own?: boolean };
 export type Catalogue = { avatars: AvatarItem[]; voices: VoiceItem[] };
 
 /** HeyGen's presenters and voices for this key (cached on the server for six hours). */
@@ -93,7 +93,11 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
                     <button type="button" onClick={() => setAvatar(x.id)} aria-pressed={avatar === x.id}
                       className={cx('relative w-full overflow-hidden rounded-xl border-2 text-left transition', avatar === x.id ? 'border-brand' : 'border-transparent hover:border-brand/40')}>
                       {x.image ? <img src={x.image} alt="" loading="lazy" className="aspect-square w-full bg-surface-2 object-cover object-top" /> : <span className="flex aspect-square w-full items-center justify-center bg-surface-2"><UserRound className="size-8 text-muted" /></span>}
-                      <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-ink">{x.name}</span>
+                      <span className="block truncate px-2 pt-1.5 text-[12px] font-semibold text-ink">{x.name}</span>
+                      <span className="flex h-5 flex-wrap gap-1 px-2 pb-1.5 text-[10px] font-semibold">
+                        {x.own && <span className="rounded bg-brand-soft px-1.5 text-brand">{t('set.av.yours')}</span>}
+                        {x.engines && x.engines.length > 0 && !x.engines.includes('avatar_iii') && <span className="rounded bg-surface-2 px-1.5 text-muted">{t('set.av.lifeOnly')}</span>}
+                      </span>
                       {avatar === x.id && <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-brand text-white"><Check className="size-4" /></span>}
                     </button>
                   </li>
@@ -111,7 +115,7 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
                     {playing === v.id ? <Pause className="size-4" /> : <Play className="size-4" />}
                   </button>
                   <button type="button" onClick={() => setVoice(v.id)} aria-pressed={voice === v.id} className="min-w-0 flex-1 text-left">
-                    <span className="block truncate text-[13px] font-semibold text-ink">{v.name}</span>
+                    <span className="block truncate text-[13px] font-semibold text-ink">{v.name}{v.own && <span className="ml-1.5 rounded bg-brand-soft px-1.5 text-[10px] text-brand">{t('set.av.yours')}</span>}</span>
                     <span className="block truncate text-[12px] text-muted">{v.language}</span>
                   </button>
                   {voice === v.id && <Check className="size-4 shrink-0 text-brand" />}

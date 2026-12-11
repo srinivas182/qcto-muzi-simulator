@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Learning;
 
+use App\Avatar\HeyGen;
 use App\Jobs\MakeAvatarVideo;
 use App\Jobs\MakeTrainerVideo;
 use App\Jobs\MakeTrialVideo;
@@ -848,8 +849,8 @@ final class AttemptSyncTest extends AccessTestCase
         $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['key' => 'hg_test_key_1234567890', 'sipho' => 'av_sipho|voice_zu'], $this->bearer($hq))
             ->assertOk()->assertJsonPath('data.configured', true)->assertJsonPath('data.last4', '7890')->assertJsonPath('data.presenters.sipho', true)->assertJsonMissingPath('data.key');
         Http::fake([
-            'api.heygen.com/v2/video/generate' => Http::response(['data' => ['video_id' => 'vid123']]),
-            'api.heygen.com/v1/video_status.get*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/v.mp4']]),
+            'api.heygen.com/v3/videos' => Http::response(['data' => ['video_id' => 'vid123']]),
+            'api.heygen.com/v3/videos/*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/v.mp4']]),
             'files.heygen.test/*' => Http::response(file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
         ]);
         Queue::fake();
@@ -860,7 +861,8 @@ final class AttemptSyncTest extends AccessTestCase
         app()->call([$job, 'handle']);
         $this->assertSame('vid123', $job->videoId);
         app()->call([$job, 'handle']);
-        Http::assertSent(fn ($r) => str_contains($r->url(), 'video/generate') && $r['video_inputs'][0]['voice']['input_text'] === 'Welcome to fault finding.' && $r['video_inputs'][0]['character']['avatar_id'] === 'av_sipho');
+        Http::assertSent(fn ($r) => $r->url() === 'https://api.heygen.com/v3/videos' && $r['script'] === 'Welcome to fault finding.' && $r['avatar_id'] === 'av_sipho'
+            && $r['type'] === 'avatar' && $r['aspect_ratio'] === '9:16' && $r['engine'] === ['type' => 'avatar_iii']); // A6: v3 API, cheapest engine by default
         $draft = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf($this->a['L2']->refresh()), platform: true);
         $this->assertNotNull($draft['blocks'][0]['video_asset_id']);
         $this->assertAudited('activities.avatar_made');
@@ -913,14 +915,14 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame(['making', 'upload'], [$first['sides']['heygen']['status'], $first['sides']['synthesia']['status']]);
 
         Http::fake([
-            'api.heygen.com/v2/video/generate' => Http::response(['data' => ['video_id' => 'trial1']]),
-            'api.heygen.com/v1/video_status.get*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/t.mp4']]),
+            'api.heygen.com/v3/videos' => Http::response(['data' => ['video_id' => 'trial1']]),
+            'api.heygen.com/v3/videos/*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/t.mp4']]),
             'files.heygen.test/*' => Http::response(file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
         ]);
         $job = new MakeTrialVideo($first['id'], 'heygen', $hqUser->id);
         app()->call([$job, 'handle']);
         app()->call([$job, 'handle']);
-        Http::assertSent(fn ($r) => str_contains($r->url(), 'video/generate') && $r['video_inputs'][0]['voice']['input_text'] === $topics[0]['script']);
+        Http::assertSent(fn ($r) => $r->url() === 'https://api.heygen.com/v3/videos' && $r['script'] === $topics[0]['script']);
         $this->fresh()->post($this->url("/platform/presenter-trials/{$first['id']}/upload", self::HQ), ['service' => 'synthesia', 'file' => $this->mp4Copy()], $this->bearer($hq) + ['Accept' => 'application/json'])->assertOk();
         $board = $this->fresh()->getJson($base, $this->bearer($hq))->assertOk()->json('data');
         $row = collect($board['trials'])->firstWhere('id', $first['id']);
@@ -987,14 +989,14 @@ final class AttemptSyncTest extends AccessTestCase
         Queue::assertPushed(MakeTrainerVideo::class, 1);
         $videoId = app(TenantContext::class)->runAs($this->ubuntu, fn () => PresenterVideo::query()->value('id'));
         Http::fake([
-            'api.heygen.com/v2/video/generate' => Http::response(['data' => ['video_id' => 'tr1']]),
-            'api.heygen.com/v1/video_status.get*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/t.mp4']]),
+            'api.heygen.com/v3/videos' => Http::response(['data' => ['video_id' => 'tr1']]),
+            'api.heygen.com/v3/videos/*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/t.mp4']]),
             'files.heygen.test/*' => Http::response(file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
         ]);
         $job = new MakeTrainerVideo($videoId, $this->ubuntu->id);
         app()->call([$job, 'handle']);
         app()->call([$job, 'handle']);
-        Http::assertSent(fn ($r) => str_contains($r->url(), 'video/generate') && $r['video_inputs'][0]['character']['avatar_id'] === 'av_dlamini' && $r['video_inputs'][0]['voice']['input_text'] === 'Welcome to fault finding.');
+        Http::assertSent(fn ($r) => $r->url() === 'https://api.heygen.com/v3/videos' && $r['avatar_id'] === 'av_dlamini' && $r['script'] === 'Welcome to fault finding.');
 
         // This academy's learner sees the trainer; the block names them.
         $lesson = fn () => $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/lessons/{$this->a['L2']->id}"), $this->bearer($this->token))->assertOk()->json('data');
@@ -1029,21 +1031,33 @@ final class AttemptSyncTest extends AccessTestCase
 
         $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['key' => 'hg_test_key_1234567890'], $this->bearer($hq))->assertOk();
         Http::fake([
-            'api.heygen.com/v2/avatars' => Http::response(['data' => ['avatars' => [
-                ['avatar_id' => 'Abigail_2024', 'avatar_name' => 'Abigail', 'gender' => 'Female', 'preview_image_url' => 'https://cdn.heygen.test/a.jpg', 'preview_video_url' => 'https://cdn.heygen.test/a.mp4'],
-                ['avatar_id' => 'Josh_2024', 'avatar_name' => 'Josh', 'gender' => 'Male', 'preview_image_url' => null],
-            ]]]),
-            'api.heygen.com/v2/voices' => Http::response(['data' => ['voices' => [
-                ['voice_id' => 'v_en_f', 'name' => 'Lerato', 'language' => 'English', 'gender' => 'female', 'preview_audio' => 'https://cdn.heygen.test/v.mp3'],
-                ['voice_id' => 'v_fr', 'name' => 'Claire', 'language' => 'French', 'gender' => 'female'],
-            ]]]),
+            'api.heygen.com/v3/avatars/looks?ownership=private*' => Http::response(['data' => [
+                ['id' => 'look_dlamini', 'name' => 'Mr Dlamini', 'gender' => 'male', 'status' => 'completed', 'supported_api_engines' => ['avatar_iv']],
+                ['id' => 'look_half', 'name' => 'Still processing', 'status' => 'processing'],
+            ], 'has_more' => false, 'next_token' => null]),
+            'api.heygen.com/v3/avatars/looks?ownership=public*' => Http::sequence()
+                ->push(['data' => [['id' => 'Abigail_2024', 'name' => 'Abigail', 'gender' => 'Female', 'preview_image_url' => 'https://cdn.heygen.test/a.jpg', 'preview_video_url' => 'https://cdn.heygen.test/a.mp4', 'supported_api_engines' => ['avatar_iii', 'avatar_iv']]], 'has_more' => true, 'next_token' => 'p2'])
+                ->push(['data' => [['id' => 'Josh_2024', 'name' => 'Josh', 'gender' => 'Male', 'preview_image_url' => null]], 'has_more' => false, 'next_token' => null]),
+            'api.heygen.com/v3/models/audio/voices?type=private*' => Http::response(['data' => [['voice_id' => 'v_dlamini', 'name' => 'Mr Dlamini voice', 'status' => 'ACTIVE']], 'has_more' => false]),
+            'api.heygen.com/v3/models/audio/voices?type=public*' => Http::response(['data' => [
+                ['voice_id' => 'v_en_f', 'name' => 'Lerato', 'language' => 'English', 'gender' => 'female', 'preview_audio_url' => 'https://cdn.heygen.test/v.mp3'],
+            ], 'has_more' => false]),
         ]);
         $list = $this->fresh()->getJson($cat, $this->bearer($hq))->assertOk()->json('data');
-        $this->assertSame(['Abigail_2024', 'Josh_2024'], array_column($list['avatars'], 'id'));
-        $this->assertSame(['female', 'https://cdn.heygen.test/a.jpg'], [$list['avatars'][0]['gender'], $list['avatars'][0]['image']]);
-        $this->assertSame(['v_en_f'], array_column($list['voices'], 'id')); // English voices only
+        // A6: HeyGen's v3 looks, paged; the account's own finished copies first; English public voices and own voice copies.
+        $this->assertSame(['look_dlamini', 'Abigail_2024', 'Josh_2024'], array_column($list['avatars'], 'id'));
+        $this->assertSame(['female', 'https://cdn.heygen.test/a.jpg', ['avatar_iii', 'avatar_iv'], false], [$list['avatars'][1]['gender'], $list['avatars'][1]['image'], $list['avatars'][1]['engines'], $list['avatars'][1]['own']]);
+        $this->assertTrue($list['avatars'][0]['own']);
+        $this->assertSame(['v_dlamini', 'v_en_f'], array_column($list['voices'], 'id'));
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'type=public') && str_contains($r->url(), 'language=English'));
         $this->fresh()->getJson($cat, $this->bearer($hq))->assertOk();
-        Http::assertSentCount(2); // cached: HeyGen is asked once
+        Http::assertSentCount(5); // cached: HeyGen is asked once (2 pages of public looks)
+
+        // A look that only supports Avatar IV is made with Avatar IV, even though HQ chose the cheaper engine.
+        Http::fake(['api.heygen.com/v3/videos' => Http::response(['data' => ['video_id' => 'v1']])]);
+        $this->assertSame('v1', app(HeyGen::class)->startLook('Hello learners.', 'look_dlamini', 'v_dlamini'));
+        Http::assertSent(fn ($r) => $r->url() === 'https://api.heygen.com/v3/videos' && $r['engine'] === ['type' => 'avatar_iv']);
+        $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['heygen_engine' => 'avatar_iv'], $this->bearer($hq))->assertOk()->assertJsonPath('data.engine', 'avatar_iv');
 
         $saved = $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['thandi' => 'Abigail_2024|v_en_f'], $this->bearer($hq))->assertOk()->json('data');
         $this->assertSame(['Abigail_2024|v_en_f', true], [$saved['looks']['thandi'], $saved['ready']]);

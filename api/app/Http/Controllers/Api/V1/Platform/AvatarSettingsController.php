@@ -47,6 +47,7 @@ final class AvatarSettingsController extends Controller
             'key' => ['sometimes', 'nullable', 'string', 'min:16', 'max:300', 'regex:/^[A-Za-z0-9_\-=]+$/'],
             'thandi' => ['sometimes', 'nullable', 'string', 'max:200', "regex:/^{$id}\\|{$id}$/"],
             'sipho' => ['sometimes', 'nullable', 'string', 'max:200', "regex:/^{$id}\\|{$id}$/"],
+            'heygen_engine' => ['sometimes', Rule::in(HeyGen::ENGINES)], // A6: Avatar III (cheapest) or Avatar IV (more lifelike)
             'synthesia_key' => ['sometimes', 'nullable', 'string', 'min:16', 'max:300', 'regex:/^[A-Za-z0-9_\-=]+$/'],
             'synthesia_thandi' => ['sometimes', 'nullable', 'string', 'max:200', "regex:/^{$id}(\\|{$id})?$/"],
             'synthesia_sipho' => ['sometimes', 'nullable', 'string', 'max:200', "regex:/^{$id}(\\|{$id})?$/"],
@@ -56,6 +57,7 @@ final class AvatarSettingsController extends Controller
         array_key_exists('provider', $data) && $this->settings->put(AvatarVideos::SETTING_PROVIDER, $data['provider'], $actor);
         array_key_exists('key', $data) && $this->settings->put(HeyGen::SETTING_KEY, $data['key'] !== null ? trim($data['key']) : null, $actor);
         array_key_exists('synthesia_key', $data) && $this->settings->put(Synthesia::SETTING_KEY, $data['synthesia_key'] !== null ? trim($data['synthesia_key']) : null, $actor);
+        array_key_exists('heygen_engine', $data) && $this->settings->put(HeyGen::SETTING_ENGINE, $data['heygen_engine'], $actor);
         foreach (HeyGen::PRESENTERS as $who => $setting) {
             array_key_exists($who, $data) && $this->settings->put($setting, $data[$who], $actor);
         }
@@ -78,6 +80,7 @@ final class AvatarSettingsController extends Controller
             'presenters' => array_map(fn ($s) => $this->settings->get($s) !== null, HeyGen::PRESENTERS),
             // A5: the chosen HeyGen ids (not secret), so the picker can show who is chosen.
             'looks' => array_map(fn ($s) => $this->settings->get($s), HeyGen::PRESENTERS),
+            'engine' => $this->heygen->engine(),
             'provider' => $this->videos->provider(), 'ready' => $this->videos->configured(),
             'synthesia' => [
                 'configured' => $this->synthesia->configured(), 'last4' => $skey !== '' ? substr($skey, -4) : null, 'saved' => $this->settings->meta(Synthesia::SETTING_KEY),

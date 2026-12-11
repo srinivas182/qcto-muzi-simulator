@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, PlugZap } from 'lucide-react';
-import { Badge, Button, Card, PageHeader, Skeleton, useToast, RevealInput } from '../../components/ui';
+import { AudioLines, Clapperboard, KeyRound, Mail, PlugZap, Search } from 'lucide-react';
+import { Badge, Button, Card, PageHeader, Skeleton, useToast, RevealInput, cx } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import type { MessageKey } from '@simuwork/core/locales/en';
 import { VoicesCard } from './VoicesCard';
 import { AvatarCard } from './AvatarCard';
 import { EmailCard } from './EmailCard';
@@ -15,7 +16,7 @@ type Ai = { configured: boolean; source: 'settings' | 'env' | null; last4: strin
  * HQ → Settings (Sprint 6.5a). The AI provider key powers the coach, AI roleplay, Course Studio and batch
  * drafting. It is write-only: stored encrypted, and only its last four characters are ever shown.
  */
-export default function Settings() {
+function AiCard() {
   const { t, locale } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -32,13 +33,6 @@ export default function Settings() {
     onSuccess: (r) => toast(r.data.ok ? t('set.ai.works') : t('set.ai.fails', { message: r.data.message ?? '' }), r.data.ok ? 'success' : 'error'),
   });
   const ai = q.data?.data;
-  // W11: the set-up checklist links straight to a card (#email, #ai, #voices, #avatar).
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (!hash || !ai) return;
-    const id = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-    return () => window.clearTimeout(id);
-  }, [hash, ai]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const body: { key?: string; model?: string } = {};
@@ -47,8 +41,7 @@ export default function Settings() {
     if (Object.keys(body).length) save.mutate(body);
   };
   return (
-    <div className="sw-in">
-      <PageHeader title={t('set.title')} lead={t('set.lead')} />
+    <>
       {!ai ? <Skeleton className="h-48 rounded-2xl" /> : (
         <Card id="ai" className="scroll-mt-24 p-5">
           <div className="flex flex-wrap items-start gap-3">
@@ -79,9 +72,70 @@ export default function Settings() {
           </form>
         </Card>
       )}
-      <EmailCard />
-      <VoicesCard />
-      <AvatarCard />
+    </>
+  );
+}
+
+type SectionId = 'ai' | 'email' | 'voices' | 'avatar';
+const SECTIONS: { id: SectionId; group: 'set.g.content' | 'set.g.messages'; title: MessageKey; icon: typeof KeyRound; words: string }[] = [
+  { id: 'ai', group: 'set.g.content', title: 'set.ai.title', icon: KeyRound, words: 'ai claude anthropic key model coach studio' },
+  { id: 'voices', group: 'set.g.content', title: 'set.v.title', icon: AudioLines, words: 'voice azure readspeaker speech audio isizulu isixhosa' },
+  { id: 'avatar', group: 'set.g.content', title: 'set.av.title', icon: Clapperboard, words: 'presenter video heygen synthesia avatar thandi sipho' },
+  { id: 'email', group: 'set.g.messages', title: 'set.mail.title', icon: Mail, words: 'email smtp brevo mail sender' },
+];
+
+/**
+ * HQ → Settings (Sprint 6.5a; grouped in A6). One section at a time, chosen from a menu grouped by category with a
+ * search box, so a long card never buries the others. The set-up checklist's links (#ai, #email, #voices, #avatar)
+ * open their section.
+ */
+export default function Settings() {
+  const { t } = useI18n();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const [filter, setFilter] = useState('');
+  const fromHash = SECTIONS.find((x) => `#${x.id}` === hash)?.id;
+  const [active, setActive] = useState<SectionId>(fromHash ?? 'ai');
+  useEffect(() => { if (fromHash) setActive(fromHash); }, [fromHash]);
+  const f = filter.trim().toLowerCase();
+  const shown = SECTIONS.filter((x) => !f || t(x.title).toLowerCase().includes(f) || x.words.includes(f));
+  const open = (id: SectionId) => { setActive(id); navigate({ hash: id }, { replace: true }); };
+  const groups = (['set.g.content', 'set.g.messages'] as const).map((g) => ({ g, items: shown.filter((x) => x.group === g) })).filter((x) => x.items.length > 0);
+  return (
+    <div className="sw-in">
+      <PageHeader title={t('set.title')} lead={t('set.lead')} />
+      <div className="grid gap-5 lg:grid-cols-[15rem_1fr]">
+        <nav aria-label={t('set.title')} className="lg:sticky lg:top-20 lg:self-start">
+          <label className="relative mb-3 block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('set.filter')} aria-label={t('set.filter')}
+              className="h-10 w-full rounded-lg border-[1.5px] border-line bg-surface pl-9 pr-3 text-[14px] text-ink focus:border-brand focus:outline-none" />
+          </label>
+          {groups.length === 0 && <p className="px-1 text-[13px] text-muted">{t('set.noMatch')}</p>}
+          {groups.map(({ g, items }) => (
+            <div key={g} className="mb-3">
+              <p className="mb-1 px-2 text-[12px] font-semibold text-muted">{t(g)}</p>
+              <ul className="flex gap-1 overflow-x-auto lg:block">
+                {items.map((x) => (
+                  <li key={x.id} className="shrink-0">
+                    <button type="button" onClick={() => open(x.id)} aria-current={active === x.id ? 'page' : undefined}
+                      className={cx('flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[14px] font-semibold transition',
+                        active === x.id ? 'bg-brand-soft text-brand' : 'text-ink hover:bg-surface-2')}>
+                      <x.icon className="size-4 shrink-0" /><span className="lg:whitespace-normal whitespace-nowrap">{t(x.title)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        <div className="min-w-0 [&>*:first-child]:mt-0">
+          {active === 'ai' && <AiCard />}
+          {active === 'email' && <EmailCard />}
+          {active === 'voices' && <VoicesCard />}
+          {active === 'avatar' && <AvatarCard />}
+        </div>
+      </div>
     </div>
   );
 }
