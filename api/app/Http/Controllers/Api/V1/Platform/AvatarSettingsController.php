@@ -29,6 +29,16 @@ final class AvatarSettingsController extends Controller
         return response()->json(['data' => $this->present()]);
     }
 
+    /** A5: HeyGen's presenters and voices for the picker, using the saved key. */
+    public function catalogue(): JsonResponse
+    {
+        try {
+            return response()->json(['data' => $this->heygen->catalogue()]);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
     public function update(Request $request): JsonResponse
     {
         $id = self::ID;
@@ -66,6 +76,8 @@ final class AvatarSettingsController extends Controller
             // The HeyGen fields keep their original names, so older screens still work.
             'configured' => $this->heygen->configured(), 'last4' => $key !== '' ? substr($key, -4) : null, 'saved' => $this->settings->meta(HeyGen::SETTING_KEY),
             'presenters' => array_map(fn ($s) => $this->settings->get($s) !== null, HeyGen::PRESENTERS),
+            // A5: the chosen HeyGen ids (not secret), so the picker can show who is chosen.
+            'looks' => array_map(fn ($s) => $this->settings->get($s), HeyGen::PRESENTERS),
             'provider' => $this->videos->provider(), 'ready' => $this->videos->configured(),
             'synthesia' => [
                 'configured' => $this->synthesia->configured(), 'last4' => $skey !== '' ? substr($skey, -4) : null, 'saved' => $this->settings->meta(Synthesia::SETTING_KEY),

@@ -1021,6 +1021,35 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame('expired', collect($this->fresh()->getJson($base, $this->bearer($admin))->json('data.presenters'))->firstWhere('id', $second)['status']);
     }
 
+    public function test_a5_hq_picks_presenters_from_heygens_own_list_without_typing_ids(): void
+    {
+        [, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
+        $cat = $this->url('/platform/settings/avatar/catalogue', self::HQ);
+        $this->fresh()->getJson($cat, $this->bearer($hq))->assertUnprocessable()->assertJsonPath('message', 'Save your HeyGen key first.');
+
+        $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['key' => 'hg_test_key_1234567890'], $this->bearer($hq))->assertOk();
+        Http::fake([
+            'api.heygen.com/v2/avatars' => Http::response(['data' => ['avatars' => [
+                ['avatar_id' => 'Abigail_2024', 'avatar_name' => 'Abigail', 'gender' => 'Female', 'preview_image_url' => 'https://cdn.heygen.test/a.jpg', 'preview_video_url' => 'https://cdn.heygen.test/a.mp4'],
+                ['avatar_id' => 'Josh_2024', 'avatar_name' => 'Josh', 'gender' => 'Male', 'preview_image_url' => null],
+            ]]]),
+            'api.heygen.com/v2/voices' => Http::response(['data' => ['voices' => [
+                ['voice_id' => 'v_en_f', 'name' => 'Lerato', 'language' => 'English', 'gender' => 'female', 'preview_audio' => 'https://cdn.heygen.test/v.mp3'],
+                ['voice_id' => 'v_fr', 'name' => 'Claire', 'language' => 'French', 'gender' => 'female'],
+            ]]]),
+        ]);
+        $list = $this->fresh()->getJson($cat, $this->bearer($hq))->assertOk()->json('data');
+        $this->assertSame(['Abigail_2024', 'Josh_2024'], array_column($list['avatars'], 'id'));
+        $this->assertSame(['female', 'https://cdn.heygen.test/a.jpg'], [$list['avatars'][0]['gender'], $list['avatars'][0]['image']]);
+        $this->assertSame(['v_en_f'], array_column($list['voices'], 'id')); // English voices only
+        $this->fresh()->getJson($cat, $this->bearer($hq))->assertOk();
+        Http::assertSentCount(2); // cached: HeyGen is asked once
+
+        $saved = $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['thandi' => 'Abigail_2024|v_en_f'], $this->bearer($hq))->assertOk()->json('data');
+        $this->assertSame(['Abigail_2024|v_en_f', true], [$saved['looks']['thandi'], $saved['ready']]);
+        $this->assertStringNotContainsString('hg_test_key', (string) json_encode($saved));
+    }
+
     /** A real MP4 upload (a fake file has no video content to sniff). */
     private function mp4Copy(): UploadedFile
     {

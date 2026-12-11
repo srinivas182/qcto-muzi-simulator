@@ -1,0 +1,126 @@
+import { useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Check, Pause, Play, Search, UserRound } from 'lucide-react';
+import { Button, Drawer, Skeleton, cx } from '../../components/ui';
+import { api, ApiError } from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
+
+export type Who = 'thandi' | 'sipho';
+type AvatarItem = { id: string; name: string; gender: string; image: string | null; video: string | null };
+type VoiceItem = { id: string; name: string; language: string; gender: string; sample: string | null };
+export type Catalogue = { avatars: AvatarItem[]; voices: VoiceItem[] };
+
+/** HeyGen's presenters and voices for this key (cached on the server for six hours). */
+export function useCatalogue(enabled: boolean) {
+  return useQuery({
+    queryKey: ['heygen-catalogue'], enabled, staleTime: 30 * 60_000, retry: false,
+    queryFn: async () => (await api<{ data: Catalogue }>('/platform/settings/avatar/catalogue')).data,
+  });
+}
+
+/** What is chosen now, shown on the Settings card: the presenter's photo, name and voice. */
+export function ChosenLook({ look, catalogue }: { look: string | null; catalogue: Catalogue | undefined }) {
+  const { t } = useI18n();
+  const [a, v] = (look ?? '').split('|');
+  const avatar = catalogue?.avatars.find((x) => x.id === a);
+  const voice = catalogue?.voices.find((x) => x.id === v);
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      {avatar?.image ? <img src={avatar.image} alt="" className="size-10 shrink-0 rounded-lg bg-surface-2 object-cover" loading="lazy" /> : <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-2"><UserRound className="size-5 text-muted" /></span>}
+      <span className="min-w-0 text-[13px] font-normal">
+        <span className="block truncate font-semibold text-ink">{look ? (avatar?.name ?? a) : t('set.av.notChosen')}</span>
+        {look && <span className="block truncate text-muted">{voice ? `${voice.name} · ${voice.language}` : v}</span>}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A5: choose a presenter's look and voice from HeyGen's own list (its ready-made presenters, and any trainer copies
+ * recorded in this account): photos to pick from, voice samples to play. Nothing is typed. Saving stores "avatar_id|voice_id" as before.
+ */
+export function PresenterPicker({ name, gender: startGender, open, onClose, current, onUse, saving }: {
+  /** Whose look this is: "Thandi", or an academy trainer's name. */
+  name: string; gender: '' | 'female' | 'male'; open: boolean; onClose: () => void; current: string | null; onUse: (look: string) => void; saving: boolean;
+}) {
+  const { t } = useI18n();
+  const q = useCatalogue(open);
+  const [cur] = useState(() => (current ?? '').split('|'));
+  const [avatar, setAvatar] = useState<string>(cur[0] ?? '');
+  const [voice, setVoice] = useState<string>(cur[1] ?? '');
+  const [gender, setGender] = useState<'' | 'female' | 'male'>(startGender);
+  const [search, setSearch] = useState('');
+  const [playing, setPlaying] = useState<string | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const match = (x: { name: string; gender: string }) => (!gender || x.gender === gender) && x.name.toLowerCase().includes(search.trim().toLowerCase());
+  const avatars = useMemo(() => (q.data?.avatars ?? []).filter(match).slice(0, 120), [q.data, gender, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A voice copy may have no gender set: it stays in the list.
+  const voices = useMemo(() => (q.data?.voices ?? []).filter((x) => !gender || !x.gender || x.gender === gender), [q.data, gender]);
+  const play = (v: VoiceItem) => {
+    audio.current?.pause();
+    if (playing === v.id || !v.sample) { setPlaying(null); return; }
+    const a = new Audio(v.sample);
+    a.onended = () => setPlaying(null);
+    audio.current = a;
+    void a.play().catch(() => setPlaying(null));
+    setPlaying(v.id);
+  };
+  const close = () => { audio.current?.pause(); setPlaying(null); onClose(); };
+  return (
+    <Drawer open={open} onClose={close} title={t('set.av.pickTitle', { name })} width="max-w-3xl"
+      footer={<Button onClick={() => onUse(`${avatar}|${voice}`)} disabled={!avatar || !voice} loading={saving}>{t('set.av.use', { name })}</Button>}>
+      {q.isError ? <p className="text-[14px] text-[#B42328]">{q.error instanceof ApiError ? q.error.message : t('common.error')}</p> : !q.data ? <Skeleton className="h-96 rounded-xl" /> : (
+        <div className="grid gap-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg border border-line p-0.5" role="radiogroup">
+              {([['', 'set.av.all'], ['female', 'set.av.women'], ['male', 'set.av.men']] as const).map(([g, k]) => (
+                <button key={g} type="button" role="radio" aria-checked={gender === g} onClick={() => setGender(g)}
+                  className={cx('rounded-md px-3 py-1.5 text-[13px] font-semibold', gender === g ? 'bg-nav text-white' : 'text-ink hover:bg-surface-2')}>{t(k)}</button>
+              ))}
+            </div>
+            <label className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('set.av.search')} aria-label={t('set.av.search')}
+                className="h-10 w-full rounded-lg border-[1.5px] border-line bg-surface pl-9 pr-3 text-[14px] text-ink focus:border-brand focus:outline-none" />
+            </label>
+          </div>
+          <section>
+            <h3 className="mb-2 text-[14px] font-bold text-ink">{t('set.av.step1')}</h3>
+            {avatars.length === 0 ? <p className="text-[13px] text-muted">{t('set.av.noMatch')}</p> : (
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {avatars.map((x) => (
+                  <li key={x.id}>
+                    <button type="button" onClick={() => setAvatar(x.id)} aria-pressed={avatar === x.id}
+                      className={cx('relative w-full overflow-hidden rounded-xl border-2 text-left transition', avatar === x.id ? 'border-brand' : 'border-transparent hover:border-brand/40')}>
+                      {x.image ? <img src={x.image} alt="" loading="lazy" className="aspect-square w-full bg-surface-2 object-cover object-top" /> : <span className="flex aspect-square w-full items-center justify-center bg-surface-2"><UserRound className="size-8 text-muted" /></span>}
+                      <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-ink">{x.name}</span>
+                      {avatar === x.id && <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-brand text-white"><Check className="size-4" /></span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section>
+            <h3 className="mb-2 text-[14px] font-bold text-ink">{t('set.av.step2')}</h3>
+            <ul className="grid gap-1.5 sm:grid-cols-2">
+              {voices.map((v) => (
+                <li key={v.id} className={cx('flex items-center gap-2 rounded-xl border-[1.5px] p-2', voice === v.id ? 'border-brand bg-brand-soft/40' : 'border-line')}>
+                  <button type="button" onClick={() => play(v)} disabled={!v.sample} aria-label={`${t('set.av.play')}: ${v.name}`}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink hover:bg-brand-soft disabled:opacity-40">
+                    {playing === v.id ? <Pause className="size-4" /> : <Play className="size-4" />}
+                  </button>
+                  <button type="button" onClick={() => setVoice(v.id)} aria-pressed={voice === v.id} className="min-w-0 flex-1 text-left">
+                    <span className="block truncate text-[13px] font-semibold text-ink">{v.name}</span>
+                    <span className="block truncate text-[12px] text-muted">{v.language}</span>
+                  </button>
+                  {voice === v.id && <Check className="size-4 shrink-0 text-brand" />}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
+    </Drawer>
+  );
+}

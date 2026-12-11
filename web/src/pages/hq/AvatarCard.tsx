@@ -3,12 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clapperboard } from 'lucide-react';
 import { Badge, Button, Card, Skeleton, useToast, RevealInput, cx } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
+import { ChosenLook, PresenterPicker, useCatalogue } from './PresenterPicker';
 import { useI18n } from '../../lib/i18n';
 
 type Who = 'thandi' | 'sipho';
 type Provider = 'heygen' | 'synthesia';
 type Avatar = {
-  configured: boolean; last4: string | null; presenters: Record<Who, boolean>; provider: Provider; ready: boolean;
+  configured: boolean; last4: string | null; presenters: Record<Who, boolean>; looks?: Record<Who, string | null>; provider: Provider; ready: boolean;
   synthesia: { configured: boolean; last4: string | null; presenters: Record<Who, boolean> };
 };
 const input = 'h-10 rounded-lg border-[1.5px] border-line bg-surface px-3 font-mono text-[14px] font-normal text-ink focus:border-brand focus:outline-none';
@@ -25,12 +26,16 @@ export function AvatarCard() {
   const [picked, setPicked] = useState<Provider | null>(null);
   const [key, setKey] = useState('');
   const [looks, setLooks] = useState<Partial<Record<Who, string>>>({});
+  const [picking, setPicking] = useState<Who | null>(null);
+  const [typed, setTyped] = useState(false);
   const save = useMutation({
     mutationFn: (body: Record<string, string>) => api<{ data: Avatar }>('/platform/settings/avatar', { method: 'PUT', body }),
-    onSuccess: (r) => { qc.setQueryData(['settings-avatar'], r); qc.invalidateQueries({ queryKey: ['hq-setup'] }); setKey(''); setLooks({}); setPicked(null); toast(t('set.v.saved')); },
+    onSuccess: (r) => { qc.setQueryData(['settings-avatar'], r); qc.invalidateQueries({ queryKey: ['hq-setup'] }); setKey(''); setLooks({}); setPicked(null); setPicking(null); toast(t('set.v.saved')); },
     onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
   });
   const v = q.data?.data;
+  // A5: with a HeyGen key saved, each presenter is chosen from HeyGen's own list (photos and voice samples).
+  const catalogue = useCatalogue(!!v?.last4 && (picked ?? v?.provider) === 'heygen');
   if (!v) return <Skeleton className="mt-4 h-40 rounded-2xl" />;
   const provider = picked ?? v.provider;
   const syn = provider === 'synthesia';
@@ -66,7 +71,18 @@ export function AvatarCard() {
         <label className="grid gap-1 text-[13px] font-semibold text-ink">{t(syn ? 'set.av.synKey' : 'set.av.key')}
           <RevealInput type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={cfg.last4 ? `••••${cfg.last4}` : ''} className={input} />
         </label>
-        {(['thandi', 'sipho'] as const).map((p) => (
+        {!syn && !typed && (['thandi', 'sipho'] as const).map((p) => (
+          <div key={p} className="grid gap-1 text-[13px] font-semibold text-ink">
+            <span className="flex items-center gap-2">{t('set.av.look', { name: t(`av.name.${p}`) })}{cfg.presenters[p] && <Badge tone="success">✓</Badge>}</span>
+            <div className="flex items-center gap-2 rounded-lg border-[1.5px] border-line p-1.5">
+              <span className="min-w-0 flex-1"><ChosenLook look={v.looks?.[p] ?? null} catalogue={catalogue.data} /></span>
+              <Button size="sm" variant="secondary" disabled={!v.last4} onClick={() => setPicking(p)}>{t('set.av.choose')}</Button>
+            </div>
+          </div>
+        ))}
+        {!syn && !v.last4 && <p className="text-[12px] text-muted sm:col-span-3">{t('set.av.needKey')}</p>}
+        {!syn && !typed && <button type="button" onClick={() => setTyped(true)} className="justify-self-start text-[12px] font-semibold text-brand hover:underline sm:col-span-3">{t('set.av.ids')}</button>}
+        {(syn || typed) && (['thandi', 'sipho'] as const).map((p) => (
           <label key={p} className="grid gap-1 text-[13px] font-semibold text-ink">
             <span className="flex items-center gap-2">{t(syn ? 'set.av.synLook' : 'set.av.look', { name: t(`av.name.${p}`) })}{cfg.presenters[p] && <Badge tone="success">✓</Badge>}</span>
             <input spellCheck={false} value={looks[p] ?? ''} onChange={(e) => setLooks({ ...looks, [p]: e.target.value })} placeholder={syn ? 'avatar_id|background' : 'avatar_id|voice_id'} className={input} />
@@ -74,6 +90,10 @@ export function AvatarCard() {
         ))}
         <div className="sm:col-span-3"><Button type="submit" loading={save.isPending}>{t('common.save')}</Button></div>
       </form>
+      {picking && (
+        <PresenterPicker key={picking} name={t(`av.name.${picking}`)} gender={picking === 'thandi' ? 'female' : 'male'} open onClose={() => setPicking(null)}
+          current={v.looks?.[picking] ?? null} saving={save.isPending} onUse={(look) => save.mutate({ provider: 'heygen', [picking]: look })} />
+      )}
     </Card>
   );
 }
