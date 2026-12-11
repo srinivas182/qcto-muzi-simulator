@@ -6,7 +6,7 @@ namespace App\Programmes;
 
 use App\Assessment\AssessmentPlans;
 use App\Audit\AuditLogger;
-use App\Avatar\HeyGen;
+use App\Avatar\AvatarVideos;
 use App\Jobs\BuildProgrammeItem;
 use App\Jobs\MakeAvatarVideo;
 use App\Learning\ActivityCatalogue;
@@ -45,7 +45,7 @@ final class ProgrammeBuild
         private readonly LessonStudio $lessons,
         private readonly ScenarioStudio $scenarios,
         private readonly AssessmentPlans $plans,
-        private readonly HeyGen $avatar,
+        private readonly AvatarVideos $avatar,
         private readonly AuditLogger $audit,
         private readonly TenantContext $context,
     ) {}
