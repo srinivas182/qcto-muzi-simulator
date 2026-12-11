@@ -83,7 +83,7 @@ describe('Provider and HQ reports', () => {
     session({ area: 'platform', permissions: ['providers.view'], navigation: nav('hq', 'hq.reports') }));
     renderAt('/hq/reports');
     expect(await screen.findByText('Ubuntu Skills')).toBeInTheDocument();
-    expect(screen.getByText('Going quiet')).toBeInTheDocument();
+    expect(await screen.findByText('Going quiet')).toBeInTheDocument(); // HQ text arrives a moment after the page
     fireEvent.click(screen.getByRole('tab', { name: /Technical Support/ }));
     expect(await screen.findByText('Check who she is first')).toBeInTheDocument();
     expect(screen.getByText('Most chosen wrong answer: Reset her password')).toBeInTheDocument();

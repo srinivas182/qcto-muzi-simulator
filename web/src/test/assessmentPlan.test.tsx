@@ -22,7 +22,7 @@ describe('Assessment plan', () => {
     renderAt('/hq/programmes/technical-support/assessment/t1');
     expect(await screen.findByRole('heading', { name: 'Knowledge test: PC repair' })).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('each test draws 10');
-    fireEvent.change(screen.getByLabelText('Questions per test'), { target: { value: '2' } });
+    fireEvent.change(await screen.findByLabelText('Questions per test'), { target: { value: '2' } }); // HQ text arrives a moment after the page
     fireEvent.change(screen.getByLabelText('Integrity'), { target: { value: 'camera' } });
     expect(screen.getByText(/seen only by the assessor and moderator/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More than one right answer' }));

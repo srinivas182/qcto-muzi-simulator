@@ -7,6 +7,7 @@ namespace App\Avatar;
 use App\Platform\PlatformSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -54,26 +55,51 @@ final class HeyGen
         return $this->startLook($script, $avatar, $voice);
     }
 
-    /** A4: start a video with a given look (an academy's own trainer presenter), not one of the stock presenters. */
+    /** A6: which HeyGen engine to use: Avatar III is the cheapest; Avatar IV is more lifelike and costs more per minute. */
+    public const SETTING_ENGINE = 'avatar.heygen_engine';
+
+    public const ENGINES = ['avatar_iii', 'avatar_iv'];
+
+    private const API = 'https://api.heygen.com/v3';
+
+    public function engine(): string
+    {
+        $e = (string) ($this->settings->get(self::SETTING_ENGINE) ?? 'avatar_iii');
+
+        return in_array($e, self::ENGINES, true) ? $e : 'avatar_iii';
+    }
+
+    /**
+     * A4 and A6: start a portrait video with a given look (stock presenter or an academy trainer's copy) through
+     * HeyGen's v3 API; returns its video id. Uses HQ's engine where the look supports it, otherwise the look's own.
+     */
     public function startLook(string $script, string $avatar, string $voice): string
     {
-        $r = $this->http()->post('https://api.heygen.com/v2/video/generate', [
-            'video_inputs' => [['character' => ['type' => 'avatar', 'avatar_id' => $avatar, 'avatar_style' => 'normal'], 'voice' => ['type' => 'text', 'input_text' => $script, 'voice_id' => $voice]]],
-            'dimension' => ['width' => 720, 'height' => 1280],
+        $engine = $this->engineFor($avatar);
+        $r = $this->http()->post(self::API.'/videos', [
+            'type' => 'avatar', 'avatar_id' => $avatar, 'script' => $script, 'voice_id' => $voice, 'title' => 'Lesson intro',
+            'resolution' => '720p', 'aspect_ratio' => '9:16', 'engine' => ['type' => $engine],
         ]);
+        if ($r->status() === 400 && $engine !== 'avatar_iv' && str_contains(strtolower((string) $r->body()), 'engine')) {
+            // The look doesn't support the cheaper engine: HeyGen refused before making anything, so ask once more.
+            $r = $this->http()->post(self::API.'/videos', [
+                'type' => 'avatar', 'avatar_id' => $avatar, 'script' => $script, 'voice_id' => $voice, 'title' => 'Lesson intro',
+                'resolution' => '720p', 'aspect_ratio' => '9:16', 'engine' => ['type' => 'avatar_iv'],
+            ]);
+        }
         $id = (string) $r->json('data.video_id');
         if (! $r->successful() || $id === '') {
-            throw new RuntimeException('HeyGen did not start the video: '.mb_substr((string) $r->json('error.message', $r->status()), 0, 200));
+            throw new RuntimeException('HeyGen did not start the video: '.$this->error($r));
         }
 
         return $id;
     }
 
     /**
-     * A5: the presenters and English voices this key can use, for HQ's picker (photos and voice samples). Cached for
-     * six hours per key; only names, ids and preview links, nothing about learners.
+     * A5 and A6: the looks and English voices this key can use, for HQ's picker: HeyGen's own presenters and any
+     * copies recorded in this account. Cached for six hours per key; only names, ids and preview links.
      *
-     * @return array{avatars: list<array{id: string, name: string, gender: string, image: string|null, video: string|null}>, voices: list<array{id: string, name: string, language: string, gender: string, sample: string|null}>}
+     * @return array{avatars: list<array{id: string, name: string, gender: string, image: string|null, video: string|null, engines: list<string>, own: bool}>, voices: list<array{id: string, name: string, language: string, gender: string, sample: string|null, own: bool}>}
      */
     public function catalogue(): array
     {
@@ -82,21 +108,23 @@ final class HeyGen
             throw new RuntimeException('Save your HeyGen key first.');
         }
 
-        return Cache::remember('heygen-catalogue:'.substr(hash('sha256', $key), 0, 16), now()->addHours(6), function (): array {
-            $a = $this->http()->get('https://api.heygen.com/v2/avatars');
-            $v = $this->http()->get('https://api.heygen.com/v2/voices');
-            if (! $a->successful() || ! $v->successful()) {
-                throw new RuntimeException('HeyGen did not list its presenters: '.mb_substr((string) ($a->json('error.message') ?? $v->json('error.message') ?? $a->status()), 0, 200));
-            }
-            $avatars = collect((array) $a->json('data.avatars', []))->filter(fn ($x) => is_array($x) && ($x['avatar_id'] ?? '') !== '')
-                ->map(fn ($x) => ['id' => (string) $x['avatar_id'], 'name' => (string) ($x['avatar_name'] ?? $x['avatar_id']), 'gender' => strtolower((string) ($x['gender'] ?? '')),
-                    'image' => $x['preview_image_url'] ?? null, 'video' => $x['preview_video_url'] ?? null])
+        return Cache::remember($this->cacheKey(), now()->addHours(6), function (): array {
+            $look = fn (array $x, bool $own) => [
+                'id' => (string) $x['id'], 'name' => (string) ($x['name'] ?? $x['id']), 'gender' => strtolower((string) ($x['gender'] ?? '')),
+                'image' => $x['preview_image_url'] ?? null, 'video' => $x['preview_video_url'] ?? null,
+                'engines' => array_values(array_filter((array) ($x['supported_api_engines'] ?? []), 'is_string')), 'own' => $own,
+            ];
+            $avatars = collect($this->pages('/avatars/looks', ['ownership' => 'private', 'limit' => 50], 4))
+                ->filter(fn ($x) => ($x['status'] ?? 'completed') === 'completed')->map(fn ($x) => $look($x, true))
+                ->concat(collect($this->pages('/avatars/looks', ['ownership' => 'public', 'limit' => 50], 12))->map(fn ($x) => $look($x, false)))
                 ->unique('id')->take(600)->values()->all();
-            // English and multilingual voices, plus voices with no language set (a trainer's own voice copy).
-            $voices = collect((array) $v->json('data.voices', []))->filter(fn ($x) => is_array($x) && ($x['voice_id'] ?? '') !== ''
-                && (($l = strtolower((string) ($x['language'] ?? ''))) === '' || str_contains($l, 'english') || str_contains($l, 'multilingual')))
-                ->map(fn ($x) => ['id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => (string) ($x['language'] ?? 'English'),
-                    'gender' => strtolower((string) ($x['gender'] ?? '')), 'sample' => $x['preview_audio'] ?? null])
+            $voice = fn (array $x, bool $own) => [
+                'id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => (string) ($x['language'] ?? ($own ? '' : 'English')),
+                'gender' => strtolower((string) ($x['gender'] ?? '')), 'sample' => $x['preview_audio_url'] ?? null, 'own' => $own,
+            ];
+            $voices = collect($this->pages('/models/audio/voices', ['type' => 'private', 'limit' => 100], 2, 'voice_id'))
+                ->filter(fn ($x) => strtoupper((string) ($x['status'] ?? 'ACTIVE')) === 'ACTIVE')->map(fn ($x) => $voice($x, true))
+                ->concat(collect($this->pages('/models/audio/voices', ['type' => 'public', 'language' => 'English', 'limit' => 50], 8, 'voice_id'))->map(fn ($x) => $voice($x, false)))
                 ->unique('id')->take(400)->values()->all();
 
             return ['avatars' => $avatars, 'voices' => $voices];
@@ -106,15 +134,76 @@ final class HeyGen
     /** @return array{status: string, url: string|null} status: pending · processing · completed · failed */
     public function status(string $videoId): array
     {
-        $r = $this->http()->get('https://api.heygen.com/v1/video_status.get', ['video_id' => $videoId]);
+        $r = $this->http()->get(self::API.'/videos/'.rawurlencode($videoId));
+        if ($r->status() === 404) {
+            return ['status' => 'failed', 'url' => null];
+        }
 
-        return ['status' => (string) $r->json('data.status', 'failed'), 'url' => $r->json('data.video_url')];
+        return ['status' => (string) $r->json('data.status', 'processing'), 'url' => $r->json('data.video_url')];
+    }
+
+    /**
+     * Pages through one of HeyGen's v3 lists (cursor in next_token).
+     *
+     * @param  array<string, mixed>  $query
+     * @return list<array<string, mixed>>
+     */
+    private function pages(string $path, array $query, int $max, string $idField = 'id'): array
+    {
+        $out = [];
+        for ($page = 0; $page < $max; $page++) {
+            $r = $this->http()->get(self::API.$path, $query);
+            if (! $r->successful()) {
+                throw new RuntimeException('HeyGen did not list its presenters: '.$this->error($r));
+            }
+            foreach ((array) $r->json('data', []) as $x) {
+                if (is_array($x) && ($x[$idField] ?? '') !== '') {
+                    $out[] = $x;
+                }
+            }
+            $next = $r->json('next_token');
+            if (! $r->json('has_more') || ! is_string($next) || $next === '') {
+                break;
+            }
+            $query['token'] = $next;
+        }
+
+        return $out;
+    }
+
+    /** HQ's engine if this look supports it (as far as the cached list says), else the look's first supported one. */
+    private function engineFor(string $avatar): string
+    {
+        $want = $this->engine();
+        $cached = Cache::get($this->cacheKey());
+        $look = is_array($cached) ? collect((array) ($cached['avatars'] ?? []))->firstWhere('id', $avatar) : null;
+        $engines = is_array($look) ? (array) ($look['engines'] ?? []) : [];
+        if ($engines === [] || in_array($want, $engines, true)) {
+            return $want;
+        }
+        foreach (['avatar_iii', 'avatar_iv', 'avatar_v'] as $e) {
+            if (in_array($e, $engines, true)) {
+                return $e;
+            }
+        }
+
+        return $want;
+    }
+
+    private function cacheKey(): string
+    {
+        return 'heygen-catalogue-v3:'.substr(hash('sha256', $this->key()), 0, 16);
+    }
+
+    private function error(Response $r): string
+    {
+        return mb_substr((string) ($r->json('error.message') ?? $r->json('message') ?? $r->json('error') ?? $r->status()), 0, 200);
     }
 
     private function http(): PendingRequest
     {
         try {
-            return Http::withHeaders(['X-Api-Key' => $this->key(), 'Accept' => 'application/json'])->timeout(30);
+            return Http::withHeaders(['x-api-key' => $this->key(), 'Accept' => 'application/json'])->timeout(30);
         } catch (ConnectionException $e) {
             throw new RuntimeException('Could not reach HeyGen.', 0, $e);
         }

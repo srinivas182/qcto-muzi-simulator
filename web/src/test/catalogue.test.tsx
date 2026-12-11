@@ -206,9 +206,8 @@ describe('HQ coverage and providers', () => {
       '/platform/settings/voices': (init?: RequestInit) => ({ data: init?.method === 'PUT' ? after : before }),
       '/platform/settings/voices/test': { data: { ok: true, url: '/storage/speech/zu/ab/clip.mp3', message: null } },
     }, session({ area: 'platform', tenant: null, permissions: ['settings.manage'], navigation: nav('hq', 'hq.settings') }));
-    renderAt('/hq/settings');
-    expect(await screen.findByText('Voices (Azure Speech and ReadSpeaker)')).toBeInTheDocument();
-    expect(screen.getByText(/Zoleka/)).toBeInTheDocument();
+    renderAt('/hq/settings#voices'); // A6: Settings shows one section at a time; the link opens Voices
+    expect(await screen.findByText(/Zoleka/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Azure Speech key/), { target: { value: 'azureKEY0123456789abcdefWXYZ' } });
     fireEvent.change(screen.getAllByLabelText('Say it like this (one per line)')[2]!, { target: { value: 'Nomsa = Nom-sa' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save voices' }));
