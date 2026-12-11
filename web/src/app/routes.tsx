@@ -36,6 +36,7 @@ export const routes: RouteObject[] = [
           { path: 'admin/website', lazy: page(() => import('../pages/admin/Website')) },
           { path: 'admin/applications', lazy: page(() => import('../pages/admin/Applications')) },
           { path: 'admin/academy', lazy: page(() => import('../pages/admin/Academy')) },
+          { path: 'admin/presenters', lazy: page(() => import('../pages/admin/Presenters')) }, // A4
           { path: 'admin/learners', lazy: page(() => import('../pages/admin/Learners')) },
           { path: 'admin/cohorts', lazy: page(() => import('../pages/admin/Cohorts')) },
           { path: 'admin/cohorts/:id', lazy: page(() => import('../pages/admin/CohortDetail')) },
@@ -69,6 +70,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/studio/courses', lazy: async () => { const S = (await import('../pages/hq/StudioHome')).default; return { Component: () => <S kind="lesson" /> }; } },
           { path: 'hq/build', lazy: page(() => import('../pages/hq/BuildProgramme')) }, // B1
           { path: 'hq/trial', lazy: page(() => import('../pages/hq/PresenterTrial')) }, // A3
+          { path: 'hq/presenters', lazy: page(() => import('../pages/hq/TrainerPresenters')) }, // A4
           { path: 'hq/review', lazy: page(() => import('../pages/hq/ReviewQueue')) },
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },

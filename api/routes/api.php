@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\V1\Platform\MailSettingsController;
 use App\Http\Controllers\Api\V1\Platform\PresenterTrialController;
 use App\Http\Controllers\Api\V1\Platform\SetupController;
 use App\Http\Controllers\Api\V1\Platform\SpeechSettingsController;
+use App\Http\Controllers\Api\V1\Platform\TrainerPresenterAdminController;
 use App\Http\Controllers\Api\V1\PresenterTrialReviewController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
 use App\Http\Controllers\Api\V1\Programmes\CoverageController;
@@ -53,6 +54,7 @@ use App\Http\Controllers\Api\V1\Programmes\ReviewQueueController;
 use App\Http\Controllers\Api\V1\Programmes\SimulatorGalleryController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
+use App\Http\Controllers\Api\V1\Providers\TrainerPresenterController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
@@ -320,6 +322,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::post('/learners/{learner}/reveal-id', [LearnerController::class, 'revealId'])->whereUuid('learner')
                 ->middleware(['permission:learners.reveal_id', 'throttle:30,1'])->name('learners.reveal-id');
             Route::get('/academy', [AcademyController::class, 'show'])->middleware('permission:academy.manage')->name('academy.show');
+            // A4: the academy's own trainers as lesson presenters (with their signed consent).
+            Route::middleware('permission:academy.manage')->group(function (): void {
+                Route::get('/academy/presenters', [TrainerPresenterController::class, 'index'])->name('academy.presenters');
+                Route::post('/academy/presenters', [TrainerPresenterController::class, 'store'])->middleware('throttle:10,1')->name('academy.presenters.store');
+                Route::get('/academy/presenters/{presenter}/consent', [TrainerPresenterController::class, 'consent'])->whereUuid('presenter')->name('academy.presenters.consent');
+                Route::post('/academy/presenters/{presenter}/withdraw', [TrainerPresenterController::class, 'withdraw'])->whereUuid('presenter')->name('academy.presenters.withdraw');
+                Route::put('/academy/presenter-programmes/{programme}', [TrainerPresenterController::class, 'assign'])->where('programme', '[a-z0-9-]{2,60}')->middleware('throttle:10,1')->name('academy.presenters.assign');
+            });
             Route::patch('/academy', [AcademyController::class, 'update'])->middleware('permission:academy.manage')->name('academy.update');
             Route::get('/academy/assessment', [AssessmentSettingsController::class, 'show'])->middleware('permission:academy.manage')->name('academy.assessment');
             Route::patch('/academy/assessment', [AssessmentSettingsController::class, 'update'])->middleware('permission:academy.manage')->name('academy.assessment.update');
@@ -376,6 +386,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::put('/settings/avatar', [AvatarSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.avatar.update');
                 // A3: presenter trial, HeyGen and Synthesia side by side.
                 Route::get('/presenter-trials', [PresenterTrialController::class, 'index'])->name('presenter-trials.index');
+                // A4: academies' trainer presenters (HQ checks consent and makes each copy).
+                Route::get('/trainer-presenters', [TrainerPresenterAdminController::class, 'index'])->name('trainer-presenters.index');
+                Route::put('/trainer-presenters/{presenter}', [TrainerPresenterAdminController::class, 'activate'])->whereUuid('presenter')->name('trainer-presenters.activate');
+                Route::post('/trainer-presenters/{presenter}/copy-deleted', [TrainerPresenterAdminController::class, 'copyDeleted'])->whereUuid('presenter')->name('trainer-presenters.copy-deleted');
+                Route::get('/trainer-presenters/{presenter}/consent', [TrainerPresenterAdminController::class, 'consent'])->whereUuid('presenter')->name('trainer-presenters.consent');
                 Route::post('/presenter-trials', [PresenterTrialController::class, 'store'])->middleware('throttle:5,1')->name('presenter-trials.store');
                 Route::post('/presenter-trials/link', [PresenterTrialController::class, 'link'])->middleware('throttle:10,1')->name('presenter-trials.link');
                 Route::post('/presenter-trials/{trial}/upload', [PresenterTrialController::class, 'upload'])->whereUuid('trial')->middleware('throttle:20,1')->name('presenter-trials.upload');

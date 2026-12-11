@@ -49,6 +49,13 @@ final class HeyGen
     public function start(string $script, string $presenter): string
     {
         [$avatar, $voice] = $this->look($presenter);
+
+        return $this->startLook($script, $avatar, $voice);
+    }
+
+    /** A4: start a video with a given look (an academy's own trainer presenter), not one of the stock presenters. */
+    public function startLook(string $script, string $avatar, string $voice): string
+    {
         $r = $this->http()->post('https://api.heygen.com/v2/video/generate', [
             'video_inputs' => [['character' => ['type' => 'avatar', 'avatar_id' => $avatar, 'avatar_style' => 'normal'], 'voice' => ['type' => 'text', 'input_text' => $script, 'voice_id' => $voice]]],
             'dimension' => ['width' => 720, 'height' => 1280],

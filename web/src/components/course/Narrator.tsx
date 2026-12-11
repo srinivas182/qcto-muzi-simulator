@@ -51,7 +51,12 @@ export function AvatarIntro({ b, assets, clips = [], lang, dataSaver }: { b: B; 
   useEffect(() => () => stop.current?.(), []);
   const video = b.video_asset_id ? assets[(dataSaver ? b.low_asset_id : null) ?? b.video_asset_id] : undefined;
   if (video && !(dataSaver && !b.low_asset_id)) {
-    return <video controls preload="metadata" playsInline src={video.url} className="mx-auto max-h-[70vh] w-full rounded-2xl bg-black" aria-label={b.script.slice(0, 80)} />;
+    return (
+      <figure>
+        <video controls preload="metadata" playsInline src={video.url} className="mx-auto max-h-[70vh] w-full rounded-2xl bg-black" aria-label={b.script.slice(0, 80)} />
+        {b.presenter_name && <figcaption className="mt-2 text-center text-[13px] font-semibold text-muted">{t('av.trainer', { name: b.presenter_name })}</figcaption>}
+      </figure>
+    );
   }
   const name = t(`av.name.${b.presenter}`);
   const toggle = () => {

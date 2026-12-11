@@ -100,7 +100,8 @@ export function AvatarIntro({ b, assets, clips, locale, dataSaver }: { b: Extrac
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
   const video = b.video_asset_id && !dataSaver ? assets[b.video_asset_id] : undefined;
-  const name = t(`av.name.${b.presenter}`);
+  // A4: the academy's trainer names the video they present; the drawn narrator keeps the stock name.
+  const name = video && b.presenter_name ? b.presenter_name : t(`av.name.${b.presenter}`);
   return (
     <View style={[styles.box, styles.row, { borderColor: c.line, backgroundColor: c.surface, padding: space.lg, alignItems: 'flex-start' }]}>
       <Face who={b.presenter} speaking={speaking} />

@@ -49,6 +49,17 @@ final class AvatarVideos
         return $provider === 'synthesia' ? $this->synthesia->configured() : $this->heygen->configured();
     }
 
+    /** A4: start a video with an academy trainer's own look ("avatar|voice" at HeyGen, "avatar|background" at Synthesia). */
+    public function startLook(string $provider, string $script, string $look): string
+    {
+        [$avatar, $second] = array_pad(explode('|', $look, 2), 2, '');
+        if ($avatar === '' || $second === '') {
+            throw new \RuntimeException('The trainer presenter has no complete look.');
+        }
+
+        return $provider === 'synthesia' ? 'synthesia:'.$this->synthesia->startLook($script, $avatar, $second) : $this->heygen->startLook($script, $avatar, $second);
+    }
+
     /** A3: start a video at a named service (the presenter trial makes the same video at both). */
     public function startWith(string $provider, string $script, string $presenter): string
     {

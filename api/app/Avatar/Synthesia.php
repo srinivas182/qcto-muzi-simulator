@@ -51,6 +51,13 @@ final class Synthesia
     public function start(string $script, string $presenter): string
     {
         [$avatar, $background] = $this->look($presenter);
+
+        return $this->startLook($script, $avatar, $background);
+    }
+
+    /** A4: start a video with a given look (an academy's own trainer presenter), not one of the stock presenters. */
+    public function startLook(string $script, string $avatar, string $background): string
+    {
         $r = $this->http()->post('https://api.synthesia.io/v2/videos', [
             'title' => 'Lesson intro',
             'visibility' => 'private',
