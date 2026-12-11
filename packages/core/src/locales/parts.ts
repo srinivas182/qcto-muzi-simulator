@@ -15,14 +15,14 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'jo
 export const PLAY_PREFIXES = ['sim', 'rp', 'try'] as const;
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
-export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd'] as const;
+export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt'] as const;
 
 /**
  * Quality assurance (Sprint 5.4): the assessor workspace, workplace placements, moderation and results; and the
  * website builder and applications inbox (Sprint 10). Loaded with the staff part (both are for provider staff);
  * kept apart so neither file grows past its 15 KB budget.
  */
-export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl'] as const;
+export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr'] as const;
 
 export type LocalePart = 'learner' | 'play' | 'staff' | 'qa' | 'hq';
 export const LOCALE_PARTS: LocalePart[] = ['learner', 'play', 'staff', 'qa', 'hq'];

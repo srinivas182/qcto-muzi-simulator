@@ -23,6 +23,7 @@ export const routes: RouteObject[] = [
       { path: 'm/:token', lazy: page(() => import('../pages/public/MentorDays')) },
       { path: 'phone-check', lazy: page(() => import('../pages/public/PhoneCheck')) }, // public: how well this phone runs the 3D
       { path: 'try', lazy: page(() => import('../pages/public/Try')) }, // public (W6.2): try a simulator from the academy's website
+      { path: 'presenter-trial/:token', lazy: page(() => import('../pages/public/PresenterTrialReview')) }, // public (A3): the prospect's blind presenter trial
       { path: 'try/:slug', lazy: page(() => import('../pages/public/Try')) }, // public (W8): each programme's guided taster
       {
         element: <RequireSession />,
@@ -67,6 +68,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/studio/scenarios', lazy: async () => { const S = (await import('../pages/hq/StudioHome')).default; return { Component: () => <S kind="scenario" /> }; } },
           { path: 'hq/studio/courses', lazy: async () => { const S = (await import('../pages/hq/StudioHome')).default; return { Component: () => <S kind="lesson" /> }; } },
           { path: 'hq/build', lazy: page(() => import('../pages/hq/BuildProgramme')) }, // B1
+          { path: 'hq/trial', lazy: page(() => import('../pages/hq/PresenterTrial')) }, // A3
           { path: 'hq/review', lazy: page(() => import('../pages/hq/ReviewQueue')) },
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },

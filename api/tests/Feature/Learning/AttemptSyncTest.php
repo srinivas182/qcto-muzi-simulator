@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Learning;
 
 use App\Jobs\MakeAvatarVideo;
+use App\Jobs\MakeTrialVideo;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
 use App\Learning\LearnerNudges;
@@ -23,6 +24,7 @@ use App\Models\FlashcardState;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\PresenterTrial;
 use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
 use App\Notifications\WeeklyDigest;
@@ -31,6 +33,7 @@ use App\Reports\MostImproved;
 use App\Speech\SpeechTexts;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -888,6 +891,68 @@ final class AttemptSyncTest extends AccessTestCase
             && $r['input'][0]['scriptText'] === 'Welcome to fault finding.' && $r['input'][0]['avatar'] === 'anna_costume1_cameraA' && $r['aspectRatio'] === '9:16' && $r['visibility'] === 'private');
         $draft = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf($this->a['L2']->refresh()), platform: true);
         $this->assertNotNull($draft['blocks'][0]['video_asset_id']);
+    }
+
+    public function test_a3_presenter_trial_makes_both_versions_and_the_prospect_picks_blind(): void
+    {
+        Storage::fake((string) config('content.disk'));
+        [$hqUser, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
+        $base = $this->url('/platform/presenter-trials', self::HQ);
+        $topics = [['title' => 'Fault finding', 'script' => 'Welcome to fault finding. Today we test a phone that will not charge.'], ['title' => 'Safety', 'script' => 'Before you open any device, put on your ESD strap and switch it off.']];
+
+        $this->fresh()->postJson($base, ['presenter' => 'thandi', 'topics' => $topics], $this->bearer($hq))->assertUnprocessable(); // no service set up yet
+        $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['key' => 'hg_test_key_1234567890', 'thandi' => 'av_thandi|voice_en'], $this->bearer($hq))->assertOk();
+        $this->fresh()->postJson($base, ['presenter' => 'thandi', 'topics' => [['title' => 'Long', 'script' => str_repeat('a', 901)]]], $this->bearer($hq))->assertUnprocessable(); // about a minute at most
+
+        Queue::fake();
+        $started = $this->fresh()->postJson($base, ['presenter' => 'thandi', 'topics' => $topics], $this->bearer($hq))->assertStatus(202)->json('data.trials');
+        Queue::assertPushed(MakeTrialVideo::class, 2); // HeyGen only: Synthesia has no key, so that side waits for an upload
+        $first = collect($started)->firstWhere('title', 'Fault finding');
+        $this->assertSame(['making', 'upload'], [$first['sides']['heygen']['status'], $first['sides']['synthesia']['status']]);
+
+        Http::fake([
+            'api.heygen.com/v2/video/generate' => Http::response(['data' => ['video_id' => 'trial1']]),
+            'api.heygen.com/v1/video_status.get*' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/t.mp4']]),
+            'files.heygen.test/*' => Http::response(file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
+        ]);
+        $job = new MakeTrialVideo($first['id'], 'heygen', $hqUser->id);
+        app()->call([$job, 'handle']);
+        app()->call([$job, 'handle']);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'video/generate') && $r['video_inputs'][0]['voice']['input_text'] === $topics[0]['script']);
+        $this->fresh()->post($this->url("/platform/presenter-trials/{$first['id']}/upload", self::HQ), ['service' => 'synthesia', 'file' => $this->mp4Copy()], $this->bearer($hq) + ['Accept' => 'application/json'])->assertOk();
+        $board = $this->fresh()->getJson($base, $this->bearer($hq))->assertOk()->json('data');
+        $row = collect($board['trials'])->firstWhere('id', $first['id']);
+        $this->assertSame(['ready', 'ready', true], [$row['sides']['heygen']['status'], $row['sides']['synthesia']['status'], $row['sides']['synthesia']['uploaded']]);
+        $this->assertSame(['heygen' => true, 'synthesia' => false], $board['services']);
+
+        // The prospect's link: blind (A and B only), no account, and a new link replaces the old one.
+        $old = $this->fresh()->postJson($this->url('/platform/presenter-trials/link', self::HQ), [], $this->bearer($hq))->assertOk()->json('data.path');
+        $path = $this->fresh()->postJson($this->url('/platform/presenter-trials/link', self::HQ), [], $this->bearer($hq))->assertOk()->json('data.path');
+        $this->fresh()->getJson('/api/v1'.$old)->assertNotFound();
+        $view = $this->fresh()->getJson('/api/v1'.$path)->assertOk();
+        $this->assertStringNotContainsStringIgnoringCase('heygen', (string) $view->getContent());
+        $this->assertStringNotContainsStringIgnoringCase('synthesia', (string) $view->getContent());
+        $topic = collect($view->json('data.topics'))->firstWhere('id', $first['id']);
+        $this->assertNotNull($topic['a']);
+        $this->assertNotNull($topic['b']);
+        $this->fresh()->postJson('/api/v1'.$path.'/'.$first['id'], ['choice' => 'a', 'comment' => 'More natural voice'])->assertOk()->assertJsonPath('data.topics.1.choice', 'a');
+
+        $aIs = app(TenantContext::class)->runAs(null, fn () => PresenterTrial::query()->findOrFail($first['id'])->a_is, platform: true);
+        $tally = $this->fresh()->getJson($base, $this->bearer($hq))->json('data.tally');
+        $this->assertSame(1, $tally[$aIs]);
+        $this->assertAudited('avatar.trial_chosen');
+
+        $this->travel(15)->days();
+        $this->fresh()->getJson('/api/v1'.$path)->assertNotFound(); // links expire
+    }
+
+    /** A real MP4 upload (a fake file has no video content to sniff). */
+    private function mp4Copy(): UploadedFile
+    {
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'mp4');
+        copy(base_path('tests/Fixtures/tiny.mp4'), $tmp);
+
+        return new UploadedFile($tmp, 'syn.mp4', 'video/mp4', null, true);
     }
 
     public function test_w6_a_wrong_move_becomes_a_review_card_and_rush_scores_feed_the_class_league(): void

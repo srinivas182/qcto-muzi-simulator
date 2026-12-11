@@ -38,8 +38,10 @@ use App\Http\Controllers\Api\V1\Learners\LearnerController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AvatarSettingsController;
 use App\Http\Controllers\Api\V1\Platform\MailSettingsController;
+use App\Http\Controllers\Api\V1\Platform\PresenterTrialController;
 use App\Http\Controllers\Api\V1\Platform\SetupController;
 use App\Http\Controllers\Api\V1\Platform\SpeechSettingsController;
+use App\Http\Controllers\Api\V1\PresenterTrialReviewController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
 use App\Http\Controllers\Api\V1\Programmes\CoverageController;
 use App\Http\Controllers\Api\V1\Programmes\PlatformProgrammeController;
@@ -124,6 +126,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
 
     // Payment gateway notifications (public, signed by each gateway; see App\Billing\OnlinePayments).
     Route::post('/payments/{driver}/notify', [OnlinePaymentController::class, 'notify'])->whereAlpha('driver')->middleware('throttle:120,1')->name('payments.notify');
+
+    // A3: the prospect's blind presenter trial (HQ shares the link; no account, expires after 14 days).
+    Route::middleware('throttle:30,1')->group(function (): void {
+        Route::get('/presenter-trial/{token}', [PresenterTrialReviewController::class, 'show'])->name('presenter-trial.show');
+        Route::post('/presenter-trial/{token}/{trial}', [PresenterTrialReviewController::class, 'choose'])->whereUuid('trial')->name('presenter-trial.choose');
+    });
 
     // Training provider context (provider sub-domain, custom domain, or X-Tenant on platform hosts).
     Route::middleware(['tenant', 'support'])->group(function () use ($authRoutes, $accessRoutes): void {
@@ -366,6 +374,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/setup', [SetupController::class, 'index'])->name('setup'); // W11: HQ setup checklist
                 Route::get('/settings/avatar', [AvatarSettingsController::class, 'show'])->name('settings.avatar.show');
                 Route::put('/settings/avatar', [AvatarSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.avatar.update');
+                // A3: presenter trial, HeyGen and Synthesia side by side.
+                Route::get('/presenter-trials', [PresenterTrialController::class, 'index'])->name('presenter-trials.index');
+                Route::post('/presenter-trials', [PresenterTrialController::class, 'store'])->middleware('throttle:5,1')->name('presenter-trials.store');
+                Route::post('/presenter-trials/link', [PresenterTrialController::class, 'link'])->middleware('throttle:10,1')->name('presenter-trials.link');
+                Route::post('/presenter-trials/{trial}/upload', [PresenterTrialController::class, 'upload'])->whereUuid('trial')->middleware('throttle:20,1')->name('presenter-trials.upload');
+                Route::delete('/presenter-trials/{trial}', [PresenterTrialController::class, 'destroy'])->whereUuid('trial')->name('presenter-trials.destroy');
                 Route::get('/settings/voices', [SpeechSettingsController::class, 'show'])->name('settings.voices.show');
                 Route::put('/settings/voices', [SpeechSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.voices.update');
                 Route::post('/settings/voices/test', [SpeechSettingsController::class, 'test'])->middleware('throttle:10,1')->name('settings.voices.test');
