@@ -96,6 +96,43 @@ A **production** server (answer **n** at install) has no demo data and refuses `
 | `./deploy.sh backup` | Makes an encrypted backup now. It also runs nightly at 01:30. |
 | `./deploy.sh artisan <command>` | Any Laravel command, for example `content:draft --batch=1 --dry-run`. |
 
+### Automatic deploys (Sprint D1)
+
+After this one-time setup, every merge to `main` deploys by itself. The GitHub workflow `deploy` signs in with a key
+that can only run `./deploy.sh update`, so it gets the same backup, health checks and automatic rollback as running it
+by hand. Changes to `docs/`, `mobile/` or `e2e/` alone don't deploy. To deploy on demand, open GitHub → **Actions** →
+**deploy** → **Run workflow**. A failed deploy shows red in Actions, and GitHub emails you.
+
+**On the server** (`ssh julo`), once:
+
+```bash
+# 1. A key just for GitHub; it can only run the update.
+ssh-keygen -t ed25519 -N "" -C github-deploy -f ~/.ssh/github_deploy
+echo "command=\"cd $HOME/simuwork && flock -w 1800 /tmp/simuwork-deploy.lock ./deploy.sh update\",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty $(cat ~/.ssh/github_deploy.pub)" >> ~/.ssh/authorized_keys
+
+# 2. Show the two values GitHub needs (copy each one).
+cat ~/.ssh/github_deploy                 # → secret DEPLOY_SSH_KEY (all lines, BEGIN to END)
+ssh-keyscan -t ed25519 206.189.115.210   # → secret DEPLOY_KNOWN_HOSTS (the line starting with the address)
+
+# 3. Delete the private key from the server: only GitHub keeps it.
+rm ~/.ssh/github_deploy
+```
+
+**On GitHub:** go to the repository → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, and add:
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_HOST` | `206.189.115.210` |
+| `DEPLOY_USER` | `root` |
+| `DEPLOY_SSH_KEY` | the private key from step 2 |
+| `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line from step 2 |
+
+Test it: **Actions** → **deploy** → **Run workflow**. The run's summary shows the last lines of the update.
+
+To switch it off, delete the `github-deploy` line from `~/.ssh/authorized_keys` on the server (or delete the secret
+on GitHub). `flock` makes a GitHub deploy wait while you run `./deploy.sh update` by hand, and the reverse, so two
+updates never run at once.
+
 ## 5. Settings to add when you are ready (`.env.production`, then `./deploy.sh update`)
 
 - **Email (SMTP).** Until it's set (`MAIL_MAILER=smtp` and `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`), emails go to the server log. **This includes monitoring alerts**, so set it before real learners arrive.

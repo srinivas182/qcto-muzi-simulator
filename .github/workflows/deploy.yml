@@ -1,0 +1,71 @@
+# Sprint D1: deploy to the production server on every merge to main (or on demand from the Actions tab).
+#
+# GitHub signs in to the server with a deploy key that can do one thing only: the server's authorized_keys line
+# forces `./deploy.sh update` for it (see docs/deploy.md, "Automatic deploys"). The update pulls main, builds, backs up
+# the database, migrates, checks health and rolls back by itself if a check fails. A failed deploy turns this run red
+# and GitHub emails you.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST          the server's address, e.g. 206.189.115.210
+#   DEPLOY_USER          the user that owns the simuwork folder, e.g. root
+#   DEPLOY_SSH_KEY       the private deploy key (its public half is the forced-command line on the server)
+#   DEPLOY_KNOWN_HOSTS   the server's host key line (ssh-keyscan), so GitHub only ever talks to that server
+# Until DEPLOY_SSH_KEY is set, runs end at "Auto-deploy is not set up yet" without failing.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', 'mobile/**', 'e2e/**', '**/*.md']
+  workflow_dispatch:
+
+# One deploy at a time, in order; a newer merge waits for the running one instead of cancelling it.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check the deploy secrets
+        id: ready
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$HOST" ] || [ -z "$KNOWN" ]; then
+            echo "Auto-deploy is not set up yet: add DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS (docs/deploy.md)." >> "$GITHUB_STEP_SUMMARY"
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy ${{ github.sha }}
+        if: steps.ready.outputs.on == 'true'
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts && chmod 600 ~/.ssh/known_hosts
+          # The server runs its forced command (./deploy.sh update); nothing else can be run with this key.
+          timeout 40m ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30 \
+            "${USER_NAME:-root}@${HOST}" 2>&1 | tee deploy.log
+          status=${PIPESTATUS[0]}
+          {
+            echo "### Deploy of \`${GITHUB_SHA::7}\`"
+            echo '```'
+            tail -n 25 deploy.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f ~/.ssh/deploy_key
+          exit "$status"
