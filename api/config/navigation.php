@@ -58,7 +58,7 @@ return [
         ['id' => 'hq.billing', 'section' => 'Business', 'label' => 'Billing', 'icon' => 'receipt', 'path' => '/hq/billing', 'permission' => 'billing.view'],
         ['id' => 'hq.support', 'section' => 'Business', 'label' => 'Support', 'icon' => 'life-buoy', 'path' => '/hq/support', 'permission' => 'support.tickets'],
         ['id' => 'hq.roles', 'section' => 'System', 'label' => 'Roles & staff', 'icon' => 'shield-check', 'path' => '/hq/roles', 'permission' => 'roles.manage_platform'],
-        ['id' => 'hq.settings', 'section' => 'System', 'label' => 'Settings', 'icon' => 'settings', 'path' => '/hq/settings', 'permission' => 'settings.manage'],
+        ['id' => 'hq.settings', 'section' => 'System', 'label' => 'Integrations', 'icon' => 'plug', 'path' => '/hq/settings', 'permission' => 'settings.manage'],
         ['id' => 'hq.audit', 'section' => 'System', 'label' => 'Audit log', 'icon' => 'scroll-text', 'path' => '/hq/audit', 'permission' => 'audit.view_all'],
     ],
 ];

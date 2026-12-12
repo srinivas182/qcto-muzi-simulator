@@ -123,6 +123,11 @@ body {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
+/* J3a: the Ask bubble sits above the learner's bottom tab bar on phones. */
+@media (max-width: 1023px) {
+  html[data-tabbar] .sw-ask-bubble { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+
 /* Learner phone view: keep the page end (and the platform footer) above the bottom tab bar. */
 @media (max-width: 1023px) {
   html[data-tabbar] body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }

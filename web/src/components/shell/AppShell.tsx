@@ -286,7 +286,6 @@ export function AppShell({ session }: { session: Session }) {
               <span className="hidden flex-1 text-left sm:inline">{t('common.search')}…</span>
               <span className="hidden items-center gap-0.5 sm:flex"><Kbd>{isMac ? '⌘' : 'Ctrl'}</Kbd><Kbd>K</Kbd></span>
             </button>
-            <AskButton session={session} />
             <LanguageMenu signedIn compact />
             <ThemeMenu />
             <Popover
@@ -343,6 +342,7 @@ export function AppShell({ session }: { session: Session }) {
         </div>
       </Drawer>
 
+      <AskButton session={session} />
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} items={paletteItems} />}
       {AREA === 'tenant' && !session.support && session.user.consent_required.length > 0 && <ConsentGate purposes={session.user.consent_required} />}
       <HomeHint session={session} />
