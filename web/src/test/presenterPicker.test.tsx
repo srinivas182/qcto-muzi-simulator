@@ -66,4 +66,27 @@ describe('Presenter picker (A5)', () => {
     fireEvent.change(screen.getByLabelText('Search by name or tag (e.g. teacher)'), { target: { value: '' } });
     expect(await screen.findByText('Agustina')).toBeInTheDocument();
   });
+
+  it('P4: typing keeps focus in the search box; a match hidden by Standard-only is offered; a looks with no gender stays; a partial list says so', async () => {
+    mockApi({ '/platform/settings/avatar/catalogue': { data: {
+      complete: false,
+      avatars: [
+        { id: 'k1', name: 'Kofi Teacher', gender: '', image: null, video: null, engines: ['avatar_iii'], group: 'g_k', tags: ['african'], voice: null },
+        { id: 'z1', name: 'Zola Office', gender: 'female', image: null, video: null, engines: ['avatar_iv'], group: 'g_z', tags: ['african', 'educator'], voice: null },
+      ],
+      voices: [{ id: 'v_f', name: 'Lerato', language: 'en', gender: 'female', sample: null }],
+    } } });
+    render(<Providers client={createQueryClient()}><Hq><PresenterPicker name="Thandi" gender="female" open onClose={() => {}} current={null} onUse={() => {}} saving={false} /></Hq></Providers>);
+    expect(await screen.findByText(/Loading HeyGen's full list/)).toBeInTheDocument();
+    expect(screen.getByText('Kofi')).toBeInTheDocument(); // no gender recorded: kept under Women
+    const box = screen.getByLabelText('Search by name or tag (e.g. teacher)');
+    box.focus();
+    fireEvent.change(box, { target: { value: 'z' } });
+    fireEvent.change(box, { target: { value: 'zola' } });
+    expect(document.activeElement).toBe(box); // the drawer no longer pulls focus back on every key
+    expect(await screen.findByText(/full list is still loading/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 matching looks outside Standard quality' }));
+    expect(await screen.findByText('Zola')).toBeInTheDocument();
+    expect(screen.getByLabelText('Standard quality only')).not.toBeChecked();
+  });
 });

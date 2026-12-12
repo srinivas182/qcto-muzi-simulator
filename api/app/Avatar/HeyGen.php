@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Avatar;
 
+use App\Jobs\WarmHeyGenCatalogue;
 use App\Platform\PlatformSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -18,6 +19,9 @@ use RuntimeException;
  */
 final class HeyGen
 {
+    /** P4: pages read for the quick first answer while the whole library loads in the background. */
+    private const QUICK_PAGES = 6;
+
     /** P3: pages of public looks read for the picker (50 each): the whole library, cached for a day. */
     public const PUBLIC_PAGES = 120;
 
@@ -100,9 +104,10 @@ final class HeyGen
 
     /**
      * A5 and A6: the looks and English voices this key can use, for HQ's picker: HeyGen's own presenters and any
-     * copies recorded in this account. Cached for six hours per key; only names, ids and preview links.
+     * copies recorded in this account. Cached for a day per key; only names, ids and preview links.
+     * `complete` is false while the whole library is still being read in the background (P4).
      *
-     * @return array{avatars: list<array{id: string, name: string, gender: string, image: string|null, video: string|null, engines: list<string>, own: bool, group: string|null, tags: list<string>, voice: string|null}>, voices: list<array{id: string, name: string, language: string, gender: string, sample: string|null, own: bool}>}
+     * @return array{avatars: list<array{id: string, name: string, gender: string, image: string|null, video: string|null, engines: list<string>, own: bool, group: string|null, tags: list<string>, voice: string|null}>, voices: list<array{id: string, name: string, language: string, gender: string, sample: string|null, own: bool}>, complete: bool}
      */
     public function catalogue(): array
     {
@@ -111,13 +116,27 @@ final class HeyGen
             throw new RuntimeException('Save your HeyGen key first.');
         }
 
-        @set_time_limit(180); // the first read of the whole library can take a minute (normally the background job did it)
+        $full = Cache::get($this->cacheKey());
+        if (is_array($full)) {
+            return $full + ['complete' => true];
+        }
+        // P4: the whole library takes a minute or two to read. Without a queue worker (tests, local) read it now;
+        // otherwise start the background read once and answer at once with the first pages, marked incomplete,
+        // so the picker opens straight away and fills in when the full list is ready.
+        if (config('queue.default') === 'sync') {
+            @set_time_limit(300);
 
-        return Cache::remember($this->cacheKey(), now()->addHours(24), fn (): array => $this->readLibrary());
+            return Cache::remember($this->cacheKey(), now()->addHours(24), fn (): array => $this->readLibrary()) + ['complete' => true];
+        }
+        if (Cache::add($this->cacheKey().':warming', true, now()->addMinutes(10))) {
+            WarmHeyGenCatalogue::dispatch();
+        }
+
+        return Cache::remember($this->cacheKey().':quick', now()->addMinutes(10), fn (): array => $this->readLibrary(self::QUICK_PAGES)) + ['complete' => false];
     }
 
     /** @return array{avatars: list<array<string, mixed>>, voices: list<array<string, mixed>>} */
-    private function readLibrary(): array
+    private function readLibrary(int $publicPages = self::PUBLIC_PAGES): array
     {
         // P3: the whole public library (HeyGen has no name search, and pages of at most 50), with each look's
         // group (one person), tags and default voice, so HQ can find a presenter by name or tag.
@@ -131,7 +150,7 @@ final class HeyGen
         ];
         $avatars = collect($this->pages('/avatars/looks', ['ownership' => 'private', 'limit' => 50], 4))
             ->filter(fn ($x) => ($x['status'] ?? 'completed') === 'completed')->map(fn ($x) => $look($x, true))
-            ->concat(collect($this->pages('/avatars/looks', ['ownership' => 'public', 'limit' => 50], self::PUBLIC_PAGES))->map(fn ($x) => $look($x, false)))
+            ->concat(collect($this->pages('/avatars/looks', ['ownership' => 'public', 'limit' => 50], $publicPages))->map(fn ($x) => $look($x, false)))
             ->unique('id')->values()->all();
         $voice = fn (array $x, bool $own) => [
             'id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => (string) ($x['language'] ?? ($own ? '' : 'English')),
@@ -167,7 +186,9 @@ final class HeyGen
     public function refreshCatalogue(): void
     {
         if ($this->key() !== '') {
+            @set_time_limit(300);
             Cache::put($this->cacheKey(), $this->readLibrary(), now()->addHours(24)); // the old list stays until the new one is ready
+            Cache::forget($this->cacheKey().':warming');
         }
     }
 
@@ -232,7 +253,7 @@ final class HeyGen
 
     private function cacheKey(): string
     {
-        return 'heygen-catalogue-v3:'.substr(hash('sha256', $this->key()), 0, 16);
+        return 'heygen-catalogue-v4:'.substr(hash('sha256', $this->key()), 0, 16);
     }
 
     private function error(Response $r): string

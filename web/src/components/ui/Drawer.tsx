@@ -26,11 +26,15 @@ export function Drawer({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const { t } = useI18n();
+  // P4: the latest onClose, read when needed. A new onClose on each render must not re-run the effect below: that
+  // moved focus back to the panel after every key typed in a search box inside the drawer.
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     panel.current?.focus();
@@ -39,7 +43,7 @@ export function Drawer({
       document.body.style.overflow = '';
       previous?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

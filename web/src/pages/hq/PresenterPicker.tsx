@@ -8,13 +8,15 @@ import { useI18n } from '../../lib/i18n';
 export type Who = 'thandi' | 'sipho';
 type AvatarItem = { id: string; name: string; gender: string; image: string | null; video: string | null; engines?: string[]; own?: boolean; group?: string | null; tags?: string[]; voice?: string | null };
 type VoiceItem = { id: string; name: string; language: string; gender: string; sample: string | null; own?: boolean };
-export type Catalogue = { avatars: AvatarItem[]; voices: VoiceItem[] };
+export type Catalogue = { avatars: AvatarItem[]; voices: VoiceItem[]; complete?: boolean };
 
 /** HeyGen's presenters and voices for this key (cached on the server for six hours). */
 export function useCatalogue(enabled: boolean) {
   return useQuery({
     queryKey: ['heygen-catalogue'], enabled, staleTime: 30 * 60_000, retry: false,
     queryFn: async () => (await api<{ data: Catalogue }>('/platform/settings/avatar/catalogue')).data,
+    // P4: while HeyGen's whole library is still being read, ask again every 15 seconds until it is complete.
+    refetchInterval: (query) => (query.state.data?.complete === false ? 15_000 : false),
   });
 }
 
@@ -58,18 +60,25 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
   const [playing, setPlaying] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   // P3: one card per person (HeyGen's group), your own copies first; search by name or tag; Standard-quality looks by default.
-  const people = useMemo(() => {
-    const ok = (x: AvatarItem) => (!gender || x.gender === gender) && (!standardOnly || x.own || !x.engines?.length || x.engines.includes('avatar_iii'));
+  // P4: a look with no gender recorded stays in Women and Men; Standard-only hidden matches are counted, to offer them.
+  const standard = (x: AvatarItem) => !!x.own || !x.engines?.length || x.engines.includes('avatar_iii');
+  const { people, hidden } = useMemo(() => {
+    const ok = (x: AvatarItem) => !gender || !x.gender || x.gender === gender;
     const map = new Map<string, { key: string; name: string; own: boolean; looks: AvatarItem[]; text: string }>();
+    let hidden = 0;
     for (const x of q.data?.avatars ?? []) {
       if (!ok(x)) continue;
+      if (standardOnly && !standard(x)) {
+        if (search && `${x.name} ${(x.tags ?? []).join(' ')}`.toLowerCase().includes(search)) hidden++;
+        continue;
+      }
       const key = x.group ?? x.name.split(' ')[0] ?? x.id;
       const g = map.get(key) ?? { key, name: x.name.split(' ')[0] ?? x.name, own: !!x.own, looks: [], text: '' };
       g.looks.push(x);
       g.text += ` ${x.name} ${(x.tags ?? []).join(' ')}`.toLowerCase();
       map.set(key, g);
     }
-    return [...map.values()].filter((g) => !search || g.text.includes(search)).sort((a, b) => Number(b.own) - Number(a.own));
+    return { people: [...map.values()].filter((g) => !search || g.text.includes(search)).sort((a, b) => Number(b.own) - Number(a.own)), hidden };
   }, [q.data, gender, standardOnly, search]);
   const open1 = person ? people.find((g) => g.key === person) ?? null : null;
   const chosenLook = q.data?.avatars.find((x) => x.id === avatar);
@@ -115,6 +124,7 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
               {t('set.av.standardOnly')}
             </label>
           </div>
+          {q.data.complete === false && <p className="text-[13px] text-muted" role="status">{t('set.av.loadingAll')}</p>}
           <section>
             <h3 className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink">
               {t('set.av.step1')}
@@ -137,7 +147,12 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
                   </li>
                 ))}
               </ul>
-            ) : people.length === 0 ? <p className="text-[13px] text-muted">{t('set.av.noMatch')}</p> : (
+            ) : people.length === 0 ? (
+              <div className="grid justify-items-start gap-2 text-[13px] text-muted">
+                <p>{q.data.complete === false ? t('set.av.stillLoading') : t('set.av.noMatch')}</p>
+                {hidden > 0 && <Button variant="secondary" size="sm" onClick={() => setStandardOnly(false)}>{t('set.av.showHidden', { n: hidden })}</Button>}
+              </div>
+            ) : (
               <>
                 <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {people.slice(0, shown).map((g) => {
