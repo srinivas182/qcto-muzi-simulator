@@ -14,7 +14,7 @@ export interface SceneInfo { id: string; title: string; programmes: string[]; ki
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
 export const SCENE_INFO: Record<string, SceneInfo> = {
-  'pc-bench': { id: 'pc-bench', title: 'PC repair bench', programmes: ['technical-support', 'laptop-pc-repair'], detail_kb: 1663, objects: {
+  'pc-bench': { id: 'pc-bench', title: 'PC repair bench', programmes: ['technical-support', 'laptop-pc-repair'], detail_kb: 2306, objects: {
     'pc-power': o('idle', 'PC power button', 'Inkinobho yokuvula i-PC', 'Iqhosha lokuvula i-PC', 'Rekenaar se aan-knoppie'),
     'wall-switch': o('on', 'Wall socket switch', 'Iswishi yesokhethi lodonga', 'Iswitshi yesokethi eludongeni', 'Muurprop-skakelaar'),
     strap: o('off', 'Antistatic wrist strap', 'Ibhande lesihlakala elivimbela ugesi omile', 'Ibhanti lesihlahla elithintela umbane ongashukumiyo', 'Antistatiese polsband'),

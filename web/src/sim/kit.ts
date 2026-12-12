@@ -53,6 +53,8 @@ export interface PropNode extends Look { s?: Shape; id?: string; kids?: PropNode
   fitBox?: Vec;
   /** C2: where that box's centre is, in the prop's own space (default: the prop's centre) */
   fitAt?: Vec;
+  /** C3: stretch to the box on each axis (for an AI-made model whose proportions are off), not one uniform scale */
+  fitStretch?: boolean;
   /** R1: a cable from a fixed point (scene space) to wherever object `to` is, e.g. a multimeter probe lead */
   wire?: { from: Vec; to: string; c: number; /** where on `to` it joins, in its own space */ end?: Vec };
   /** R1: the textured face: top (+y, default), front (+z), side (+x) or bottom (−y) */
@@ -87,6 +89,15 @@ export function fitScale(model: Vec, box: Vec): number {
   const k = [0, 1, 2].map((i) => (model[i]! > 1e-6 && box[i]! >= 0.2 * big ? box[i]! / model[i]! : Infinity));
   const s = Math.min(...k);
   return Number.isFinite(s) ? s : 1;
+}
+
+/** C3: the scale on each axis: uniform (fitScale), or stretched to the box on every axis. */
+export function fitScales(model: Vec, box: Vec, stretch = false): Vec {
+  if (!stretch) {
+    const k = fitScale(model, box);
+    return [k, k, k];
+  }
+  return [0, 1, 2].map((i) => (model[i]! > 1e-6 ? box[i]! / model[i]! : 1)) as Vec;
 }
 
 export interface ResolvedLook { p: Vec; r: Vec; c: number | undefined; v: boolean; glow: number; tex: string | undefined; spin: number }
@@ -126,8 +137,13 @@ export const socket = (x = 1.0): PropNode[] => [
   { s: ['box', 0.22, 0.14, 0.03], c: 0xffffff, p: [x, 1.05, -0.58] },
   { s: ['box', 0.06, 0.08, 0.04], id: 'wall-switch', c: 0xc92a2f, p: [x + 0.05, 1.05, -0.55], r: [-0.4, 0, 0], when: [{ o: 'wall-switch', is: 'off', c: 0x6b7280, r: [0.4, 0, 0] }] },
 ];
-export const strap = (x = 0.85, z = 0.25): PropNode => ({
+export const strap = (x = 0.85, z = 0.25, model?: string): PropNode => ({
   s: ['torus', 0.06, 0.015], m: 'fabric', id: 'strap', c: 0x2563eb, p: [x, 0.8, z], r: [Math.PI / 2, 0, 0], when: [{ o: 'strap', is: 'on', c: 0x16a34a, p: [x, 0.9, z] }],
+  // C3: a real strap with its coiled earth lead on the Detailed and Cinematic looks.
+  // The real strap stays on the bench (lifting it would look like it floats).
+  ...(model ? {
+    model, fit: [-Math.PI / 2, 0, 0] as Vec, fitBox: [0.15, 0.13, 0.1] as Vec, fitAt: [0, 0, -0.05] as Vec, when: [{ o: 'strap', is: 'on', c: 0x16a34a }],
+  } : {}),
 });
 export const driver = (x = 0, z = 0.35, color = 0xf59e0b, id = 'screwdriver', model?: string): PropNode => ({
   s: ['cyl', 0.012, 0.012, 0.13], id, c: color, p: [x, 0.8, z], r: [0, 0, Math.PI / 2],

@@ -42,7 +42,8 @@ export const pcBench: SceneDef = {
             when: [{ o: 'ram-old', is: ['released', 'out'], r: [0, 0, y > 0 ? -0.7 : 0.7] }, { o: 'ram-new', is: 'in', r: [0, 0, 0] }],
           })),
         },
-        { s: ['box', 0.12, 0.03, 0.3], c: 0x111827, m: 'metal', p: [-0.1, -0.06, 0.02] }, // graphics card
+        // C3: the graphics card is an MCS-made model, stretched to a real card's proportions (the AI made it too short).
+        { s: ['box', 0.12, 0.03, 0.3], c: 0x111827, m: 'metal', p: [-0.1, -0.06, 0.02], model: 'pc-gpu.glb', fit: [0, -Math.PI / 2, -Math.PI / 2], fitBox: [0.11, 0.045, 0.26], fitStretch: true }, // graphics card
         { s: ['box', 0.004, 0.02, 0.24], c: 0x22c55e, glow: 0x0b5d26, p: [-0.04, -0.05, 0.02], when: [{ o: 'monitor', is: ['off', 'beeps'], c: 0x14532d, glow: 0 }] },
         { s: ['box', 0.36, 0.12, 0.2], c: 0x1f2937, m: 'metal', p: [0.0, -0.19, -0.14], model: 'pc-psu.glb', fit: [0, Math.PI / 2, 0], tex: 'label:POWER SUPPLY 500 W|AC IN 220-240V ~ 3A 50Hz|+12V 41A  +5V 20A  +3.3V 20A|DANGER: high voltage inside', face: 'side' }, // power supply
         { s: ['box', 0.1, 0.02, 0.06], c: 0xfacc15, p: [-0.05, -0.12, 0.0], r: [0, 0, 0.4] }, // its cable bundle
@@ -80,7 +81,7 @@ export const pcBench: SceneDef = {
     { s: ['cone', 0.08, 0.1], c: 0x111827, p: [0.85, 1.25, -0.27], r: [2.4, 0, 0] },
     { s: ['box', 0.32, 0.015, 0.12], c: 0x0ea5e9, see: 0.4, p: [0.55, 0.795, 0.3] }, // the antistatic tray
     { s: ['box', 0.28, 0.004, 0.07], id: 'ram-new', c: 0x0f5132, m: 'board', p: [0.55, 0.806, 0.3], tex: 'ram:new', model: 'ram-ddr4.glb', fit: [-Math.PI / 2, 0, 0], when: [{ o: 'ram-new', is: 'in', v: false }] },
-    strap(),
+    strap(0.95, 0.32, 'esd-wrist-strap.glb'),
     driver(0, 0.35, 0xf59e0b, 'screwdriver', 'screwdriver-phillips.glb'),
   ],
 };

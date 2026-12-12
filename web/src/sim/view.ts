@@ -8,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { CatmullRomCurve3, CircleGeometry, PlaneGeometry, TubeGeometry } from 'three';
 import { textureFor } from './textures';
 import type { SimEffect } from '@simuwork/core';
-import { FINISHES, finishOf, fitScale, look, shapeSize, type PropNode, type SceneDef, type Shape } from './kit';
+import { FINISHES, finishOf, fitScales, look, shapeSize, type PropNode, type SceneDef, type Shape } from './kit';
 import { closeUp, cameraPosition, easeInOut, easeOut, easeOutBack, FLY_IN_SCALE, lerpHex, MOVE_MS, prefersReducedMotion, type Vec3 } from './motion';
 import type { Quality } from './quality';
 
@@ -478,7 +478,7 @@ export class SceneView {
     try {
       await Promise.all(withModels.map(async (b) => {
         const model = await loadModel(`/scenes/models/${b.node.model}`);
-        if (b.node.fit && (b.node.fitBox || b.node.s)) this.fitModel(model, b.node.fit, b.node.fitBox ?? shapeSize(b.node.s!), b.node.fitAt ?? [0, 0, 0]);
+        if (b.node.fit && (b.node.fitBox || b.node.s)) this.fitModel(model, b.node.fit, b.node.fitBox ?? shapeSize(b.node.s!), b.node.fitAt ?? [0, 0, 0], b.node.fitStretch);
         (b.mesh!.material as Material).visible = false;
         if (b.decal) { b.decal.userData.modelled = true; b.decal.visible = false; }
         // The model replaces the prop's fixed decoration too (a handle, a screen); parts that change with the state stay.
@@ -491,18 +491,21 @@ export class SceneView {
   }
 
   /** C2: turn a bought model, scale it evenly to fill the prop's shape and centre it there. */
-  private fitModel(model: Object3D, turn: [number, number, number], box: [number, number, number], at: [number, number, number]) {
+  private fitModel(model: Object3D, turn: [number, number, number], box: [number, number, number], at: [number, number, number], stretch = false) {
+    // The turn goes on an inner group and the size on an outer one, so a stretch follows the box's axes, not the model's.
     const wrap = new Group();
     while (model.children.length) wrap.add(model.children[0]!);
     wrap.rotation.set(...turn);
-    model.add(wrap);
+    const outer = new Group();
+    outer.add(wrap);
+    model.add(outer);
     model.updateMatrixWorld(true);
-    const bounds = new Box3().setFromObject(wrap);
+    const bounds = new Box3().setFromObject(outer);
     const size = bounds.getSize(new Vector3());
-    const k = fitScale([size.x, size.y, size.z], box);
+    const k = fitScales([size.x, size.y, size.z], box, stretch);
     const centre = bounds.getCenter(new Vector3());
-    wrap.scale.setScalar(k);
-    wrap.position.copy(centre.multiplyScalar(-k)).add(new Vector3(...at));
+    outer.scale.set(...k);
+    outer.position.set(-centre.x * k[0] + at[0], -centre.y * k[1] + at[1], -centre.z * k[2] + at[2]);
   }
 
   /** Match the scenario state: every prop takes its look for the state; the held object glows. */

@@ -41,5 +41,5 @@ When a prop gets a model, the model also replaces the prop's fixed decoration, s
 
 | Scene | Models | Detailed download |
 |---|---|---|
-| PC repair bench (C2) | RAM 713 KB, motherboard 353 KB, power supply 267 KB, keyboard 195 KB, screwdriver 68 KB, mouse 67 KB | 1,663 KB |
+| PC repair bench (C2, C3) | RAM 713 KB, motherboard 353 KB, graphics card 345 KB, wrist strap 298 KB, power supply 267 KB, keyboard 195 KB, screwdriver 68 KB, mouse 67 KB | 2,306 KB |
 | Cellphone repair bench | suction cup 13.4 KB, USB meter 13.3 KB, screw mat 9.7 KB, spudger 7.4 KB | 44 KB |
