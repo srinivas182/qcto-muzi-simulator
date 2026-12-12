@@ -108,4 +108,17 @@ describe('Presenter picker (A5)', () => {
     expect(await screen.findByText('Jeyla')).toBeInTheDocument();
     expect(screen.queryByText('Rhea')).not.toBeInTheDocument();
   });
+
+  it('P6: Refresh from HeyGen brings a presenter just made there to the top, under Yours', async () => {
+    const a = (id: string, name: string, own = false) => ({ id, name, gender: 'female', image: null, video: null, engines: ['avatar_iii'], group: `g_${id}`, tags: [], voice: null, own });
+    mockApi({
+      '/platform/settings/avatar/catalogue': { data: { avatars: [a('r1', 'Rhea')], voices: [] } },
+      '/platform/settings/avatar/catalogue/refresh': { data: { avatars: [a('t1', 'Thandi', true), a('r1', 'Rhea')], voices: [] } },
+    });
+    render(<Providers client={createQueryClient()}><Hq><PresenterPicker name="Thandi" gender="female" open onClose={() => {}} current={null} onUse={() => {}} saving={false} /></Hq></Providers>);
+    expect(await screen.findByText(/Made your own presenter in HeyGen/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh from HeyGen' }));
+    expect(await screen.findByText('Thandi')).toBeInTheDocument();
+    expect(screen.getAllByText('Yours').length).toBeGreaterThan(0);
+  });
 });

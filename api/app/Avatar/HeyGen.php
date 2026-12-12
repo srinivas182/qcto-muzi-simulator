@@ -140,7 +140,59 @@ final class HeyGen
     {
         // P3: the whole public library (HeyGen has no name search, and pages of at most 50), with each look's
         // group (one person), tags and default voice, so HQ can find a presenter by name or tag.
-        $look = fn (array $x, bool $own) => [
+        $avatars = collect($this->ownLooks())
+            ->concat(collect($this->pages('/avatars/looks', ['ownership' => 'public', 'limit' => 50], $publicPages))->map(fn ($x) => $this->lookRow($x, false)))
+            ->unique('id')->values()->all();
+        $voices = collect($this->ownVoices())
+            ->concat(collect($this->publicEnglishVoices())->map(fn ($x) => $this->voiceRow($x, false)))
+            ->unique('id')->take(400)->values()->all();
+
+        return ['avatars' => $avatars, 'voices' => $voices];
+    }
+
+    /**
+     * P6: read this account's own presenters and voices again now (a presenter just made in HeyGen) and put them at
+     * the top of the cached list, without reading the whole public library again.
+     *
+     * @return array{avatars: list<array<string, mixed>>, voices: list<array<string, mixed>>, complete: bool}
+     */
+    public function refreshOwn(): array
+    {
+        $looks = $this->ownLooks();
+        $voices = $this->ownVoices();
+        foreach ([$this->cacheKey() => now()->addHours(24), $this->cacheKey().':quick' => now()->addMinutes(10)] as $key => $until) {
+            $cached = Cache::get($key);
+            if (! is_array($cached)) {
+                continue;
+            }
+            $merge = fn (array $own, array $all) => collect($own)->concat(collect($all)->reject(fn ($x) => (bool) ($x['own'] ?? false)))->unique('id')->values()->all();
+            Cache::put($key, ['avatars' => $merge($looks, (array) ($cached['avatars'] ?? [])), 'voices' => $merge($voices, (array) ($cached['voices'] ?? []))], $until);
+        }
+
+        return $this->catalogue();
+    }
+
+    /** @return list<array<string, mixed>> this account's finished presenters (trained copies, photo and prompt avatars) */
+    private function ownLooks(): array
+    {
+        return collect($this->pages('/avatars/looks', ['ownership' => 'private', 'limit' => 50], 4))
+            ->filter(fn ($x) => ($x['status'] ?? 'completed') === 'completed')->map(fn ($x) => $this->lookRow($x, true))->values()->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function ownVoices(): array
+    {
+        return collect($this->pages('/models/audio/voices', ['type' => 'private', 'limit' => 100], 2, 'voice_id'))
+            ->filter(fn ($x) => strtoupper((string) ($x['status'] ?? 'ACTIVE')) === 'ACTIVE')->map(fn ($x) => $this->voiceRow($x, true))->values()->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $x
+     * @return array<string, mixed>
+     */
+    private function lookRow(array $x, bool $own): array
+    {
+        return [
             'id' => (string) $x['id'], 'name' => (string) ($x['name'] ?? $x['id']), 'gender' => strtolower((string) ($x['gender'] ?? '')),
             'image' => $x['preview_image_url'] ?? null, 'video' => $x['preview_video_url'] ?? null,
             'engines' => array_values(array_filter((array) ($x['supported_api_engines'] ?? []), 'is_string')), 'own' => $own,
@@ -148,21 +200,18 @@ final class HeyGen
             'tags' => array_values(array_filter((array) ($x['tags'] ?? []), 'is_string')),
             'voice' => is_string($x['default_voice_id'] ?? null) ? $x['default_voice_id'] : null,
         ];
-        $avatars = collect($this->pages('/avatars/looks', ['ownership' => 'private', 'limit' => 50], 4))
-            ->filter(fn ($x) => ($x['status'] ?? 'completed') === 'completed')->map(fn ($x) => $look($x, true))
-            ->concat(collect($this->pages('/avatars/looks', ['ownership' => 'public', 'limit' => 50], $publicPages))->map(fn ($x) => $look($x, false)))
-            ->unique('id')->values()->all();
-        $voice = fn (array $x, bool $own) => [
+    }
+
+    /**
+     * @param  array<string, mixed>  $x
+     * @return array<string, mixed>
+     */
+    private function voiceRow(array $x, bool $own): array
+    {
+        return [
             'id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => (string) ($x['language'] ?? ($own ? '' : 'English')),
             'gender' => strtolower((string) ($x['gender'] ?? '')), 'sample' => $x['preview_audio_url'] ?? null, 'own' => $own,
         ];
-        $voices = collect($this->pages('/models/audio/voices', ['type' => 'private', 'limit' => 100], 2, 'voice_id'))
-            ->filter(fn ($x) => strtoupper((string) ($x['status'] ?? 'ACTIVE')) === 'ACTIVE')->map(fn ($x) => $voice($x, true))
-            ->concat(collect($this->publicEnglishVoices())->map(fn ($x) => $voice($x, false)))
-            ->unique('id')->take(400)->values()->all();
-
-        return ['avatars' => $avatars, 'voices' => $voices];
-
     }
 
     /**

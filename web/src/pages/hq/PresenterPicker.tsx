@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Check, Pause, Play, Search, UserRound } from 'lucide-react';
-import { Button, Drawer, Skeleton, cx } from '../../components/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, Pause, Play, RefreshCw, Search, UserRound } from 'lucide-react';
+import { Button, Drawer, Skeleton, cx, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
@@ -79,6 +79,14 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
 }) {
   const { t } = useI18n();
   const q = useCatalogue(open);
+  const qc = useQueryClient();
+  const toast = useToast();
+  // P6: a presenter just made in HeyGen (a photo or text-made avatar, a trainer's copy) shows at once.
+  const refresh = useMutation({
+    mutationFn: async () => (await api<{ data: Catalogue }>('/platform/settings/avatar/catalogue/refresh', { method: 'POST' })).data,
+    onSuccess: (data) => { qc.setQueryData(['heygen-catalogue'], data); setPerson(null); toast(t('set.av.refreshed', { n: data.avatars.filter((x) => x.own).length })); },
+    onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
+  });
   const [cur] = useState(() => (current ?? '').split('|'));
   const [avatar, setAvatar] = useState<string>(cur[0] ?? '');
   const [voice, setVoice] = useState<string>(cur[1] ?? '');
@@ -164,7 +172,9 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
             <h3 className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink">
               {t('set.av.step1')}
               {open1 && <button type="button" onClick={() => setPerson(null)} className="text-[13px] font-semibold text-brand hover:underline">← {t('set.av.backToAll')}</button>}
+              <Button type="button" size="sm" variant="secondary" className="ml-auto" icon={<RefreshCw className="size-3.5" />} loading={refresh.isPending} onClick={() => refresh.mutate()}>{t('set.av.refresh')}</Button>
             </h3>
+            {!q.data.avatars.some((x) => x.own) && <p className="mb-2 text-[12px] text-muted">{t('set.av.refreshHint')}</p>}
             {open1 ? (
               <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {open1.looks.map((x) => (
