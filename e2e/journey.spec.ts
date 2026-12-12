@@ -30,18 +30,14 @@ async function openProgramme(page: Page, programme: string) {
   await page.locator('div').filter({ has: page.getByRole('heading', { name: programme, exact: true }) }).filter({ has: all }).last().getByRole('link', { name: 'See all lessons and simulators' }).click();
 }
 
-/** J1: open a lesson or simulator from the learning path, opening its unit first when it is folded. */
-async function openOnPath(page: Page, name: RegExp) {
+/** J1: open a lesson or simulator from the learning path, opening folded units until it shows. */
+async function openOnPath(page: Page, kind: 'lessons' | 'simulators', name: RegExp) {
   const path = page.getByRole('list', { name: 'My programme' });
   await expect(path).toBeVisible();
-  const link = path.getByRole('link', { name });
-  if (!(await link.first().isVisible())) {
-    for (const unit of await path.locator('button[aria-expanded="false"]').all()) {
-      await unit.click();
-      if (await link.first().isVisible()) break;
-    }
-  }
-  await link.first().click();
+  const link = path.locator(`a[href*="/${kind}/"]`).filter({ hasText: name }).first();
+  const folded = path.locator('button[aria-expanded="false"]');
+  while (!(await link.isVisible()) && (await folded.count()) > 0) await folded.first().click();
+  await link.click();
 }
 
 async function signIn(page: Page, base: string, email: string) {
@@ -86,7 +82,7 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await learner.goto(`${provider}/learn`);
   // Thandiwe is in two classes: open the one by its programme name.
   await openProgramme(learner, 'Technical Support');
-  await openOnPath(learner, /A caller can’t print/);
+  await openOnPath(learner, 'simulators', /A caller can’t print/);
   const start = learner.getByRole('button', { name: 'Start' });
   const job = learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last();
   await job.getByRole('button', { name: 'Start' }).click();
@@ -99,7 +95,7 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   // The Cellphone Repair flagship (W1.4): the screen replacement in 3D, as a real job, through the object buttons.
   await learner.goto(`${provider}/learn`);
   await openProgramme(learner, 'Cellphone Repair');
-  await learner.getByRole('link', { name: /Replacing a cracked screen/ }).last().click(); // the full list (the Simulators section links it too)
+  await openOnPath(learner, 'simulators', /Replacing a cracked screen/);
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   const list = learner.getByRole('button', { name: 'List of parts' }); // W10: in 3D the parts list is folded away
   if (await list.isVisible()) await list.click();
@@ -205,7 +201,7 @@ test('courses: presenter intro, animated explainer, and the Daily review', async
   await signIn(learner, provider, 'learner@ubuntu.demo');
   await learner.goto(`${provider}/learn`);
   await learner.getByRole('link', { name: 'See all lessons and simulators' }).first().click();
-  await openOnPath(learner, /Working safely inside a PC/);
+  await openOnPath(learner, 'lessons', /Working safely inside a PC/);
   await expect(learner.getByText('Sipho says')).toBeVisible();
   await expect(learner.getByLabel('Scene 1 of 5')).toBeVisible();
   await learner.getByRole('button', { name: 'Next scene' }).click();
