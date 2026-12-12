@@ -173,7 +173,15 @@
     "ticket-resolve": "ready",
     "term": "ready",
     "user-unlock": "locked",
-    "user-reset": "ready"
+    "user-reset": "ready",
+    "mfa-case": "none",
+    "mfa-verify": "ready",
+    "mfa-remove": "ready",
+    "mfa-enrol": "ready",
+    "sec-report": "ready",
+    "kb-draft": "none",
+    "kb-new": "ready",
+    "kb-publish": "ready"
   },
   "soc-desk": {
     "alert-bruteforce": "new",

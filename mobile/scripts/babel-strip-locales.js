@@ -9,7 +9,7 @@ const WEB_ONLY = new Set([
   'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush', 'try', 'tour', 'tad', 'bd', 'hs', 'pt', 'ptr', 'tpa', 'tph', 'cpth', 'mc', 'svr', 'hqt',
 ]);
 /** Web-only keys inside shared prefixes: speaking replies and AR are in the browser for now (W5). */
-const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'rw.rushTop', 'rw.improved',
+const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.desk.', 'sim.talk.ring', 'sim.talk.answer', 'sim.talk.liveAlt', 'rw.rushTop', 'rw.improved',
   // J1: the path's "Up next" and Today cards are on the web learner home; the app shows the units and tests.
   'pth.upNext', 'pth.start', 'pth.continue', 'pth.allDone', 'pth.recapDo', 'pth.nextPractice', 'pth.nextRecap', 'pth.other', 'pth.thinking', 'pth.today', 'pth.cards', 'pth.week',
   // Web-only screens inside shared prefixes: HQ sign-in, admin home set-up, the mentor and public record pages,

@@ -1810,6 +1810,10 @@ const af: Messages = {
   'ss.addAnswer': "Voeg ’n antwoord by",
   // Sprint 6.3: conversation kit (learner)
   'sim.talk.call': "Oproep",
+  'sim.talk.ringing': "'n Kliënt bel die IT-dienstoonbank.",
+  'sim.talk.answer': "Sit jou kopstuk op en antwoord",
+  'sim.talk.ringAlt': "Jou lessenaar: die lessenaarfoon lui en jou kopstuk lê langs die sleutelbord.",
+  'sim.talk.liveAlt': "Jou lessenaar tydens die oproep: kopstuk op, die beller se besonderhede op die skerm.",
   'sim.talk.counter': "Kliënt by die toonbank",
   'sim.talk.feels': "Die kliënt voel {mood}.",
   'sim.talk.mood0': "kwaad",

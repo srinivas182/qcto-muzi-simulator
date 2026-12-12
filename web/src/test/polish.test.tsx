@@ -33,12 +33,14 @@ describe('W6 polish', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'A quick fix' })).toBeInTheDocument();
     // Guided first: the right reply is marked, and the end recaps what they did and why.
     fireEvent.click(screen.getByRole('button', { name: 'Show me how (guided)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Put on your headset and answer' })); // C5: the call rings first
     expect(await screen.findByText('Pick the answer marked “This one”.')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /Good morning, service desk/ }));
     expect(await screen.findByRole('heading', { name: 'Job done' })).toBeInTheDocument();
     expect(screen.getByText('Answer the call.')).toBeInTheDocument();
     // Then on their own, for a score.
     fireEvent.click(screen.getByRole('button', { name: 'Do it on my own (scored)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Put on your headset and answer' }));
     expect(screen.queryByText('This one')).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Good morning, service desk' }));
     expect(await screen.findByRole('heading', { name: 'Great work' })).toBeInTheDocument();
