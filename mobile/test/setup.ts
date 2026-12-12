@@ -29,7 +29,17 @@ jest.mock('expo-audio', () => {
       addListener: (_: string, l: (s: { didJustFinish: boolean }) => void) => { listeners.push(l); return { remove: jest.fn() }; },
     };
   });
-  return { useAudioPlayer: () => ({ play: jest.fn(), pause: jest.fn() }), useAudioPlayerStatus: () => ({ playing: false }), createAudioPlayer, played };
+  // M1: a recorder that "records" and leaves a file behind; the permission is granted unless a test says otherwise.
+  const recorder = { isRecording: false, uri: null as string | null,
+    prepareToRecordAsync: jest.fn(async () => undefined),
+    record: jest.fn(() => { recorder.isRecording = true; }),
+    stop: jest.fn(async () => { recorder.isRecording = false; recorder.uri = 'file:///speech.m4a'; }) };
+  return {
+    useAudioPlayer: () => ({ play: jest.fn(), pause: jest.fn() }), useAudioPlayerStatus: () => ({ playing: false }), createAudioPlayer, played,
+    useAudioRecorder: () => recorder, recorder,
+    requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })), setAudioModeAsync: jest.fn(async () => undefined),
+    AudioQuality: { MIN: 0, LOW: 32, MEDIUM: 64, HIGH: 96, MAX: 127 }, IOSOutputFormat: { MPEG4AAC: 'aac ' },
+  };
 });
 jest.mock('expo-image-manipulator', () => ({ SaveFormat: { JPEG: 'jpeg' }, ImageManipulator: { manipulate: () => ({ resize: () => ({ renderAsync: async () => ({ saveAsync: async () => ({ uri: 'file:///small.jpg' }) }) }) }) } }));
 jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn(), getAvailableVoicesAsync: jest.fn(async () => [{ language: 'en-ZA' }]) }));

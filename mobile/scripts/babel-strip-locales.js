@@ -26,9 +26,25 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.explore.', 'sim.talk.ring', '
   'auth.forgot', 'auth.useRecovery', 'auth.recovery', 'auth.sendLink', 'auth.backToSignIn', 'auth.linkSent'];
 /**
  * C5: single web-only keys inside shared prefixes, matched exactly (a prefix like 'sim.at' would also catch a
- * future 'sim.atRisk'): the 3D tip and parts toggles, Explore the bench, and the web runner's extra lines.
+ * future 'sim.atRisk'): the 3D tip and parts toggles, Explore the bench, and the web runner's extra lines; and (M1)
+ * web pages' words the app never shows (sharing management, the join page, web home, empty states, class set-up). A test checks
+ * that no key the app uses is ever stripped (test/strip.test.ts).
  */
-const WEB_ONLY_EXACT = new Set(['sim.right', 'sim.customer', 'sim.at', 'sim.nowPractise', 'sim.tip3d', 'sim.tapHere', 'sim.partsShow', 'sim.partsHide']);
+const WEB_ONLY_EXACT = new Set([
+  'sim.right', 'sim.customer', 'sim.at', 'sim.nowPractise', 'sim.tip3d', 'sim.tapHere', 'sim.partsShow',
+  'sim.partsHide', 'common.search', 'common.saving', 'common.loading', 'common.retry', 'common.builtIn',
+  'common.custom', 'common.assigned', 'common.noAccess.title', 'common.noAccess.body', 'common.notFound.title',
+  'common.notFound.body', 'common.goHome', 'rw.streakHelp', 'rw.streakToday', 'rw.streakKeep', 'auth.tabPhone',
+  'auth.tabEmail', 'auth.useCode', 'home.quickLinks', 'home.statsSoon', 'home.learnEmpty', 'common.done',
+  'join.title', 'join.lead', 'join.toHome', 'lh.started', 'lh.back', 'lv.noPicture', 'lp.optional', 'lp.best',
+  'lp.dataSaver', 'jr.share.label', 'jr.share.labelPh', 'jr.share.make', 'jr.share.send', 'jr.share.copied',
+  'jr.share.stopped', 'jr.share.noLabel', 'jr.share.meta', 'jr.share.stop', 'as.resume', 'as.start', 'ck.present',
+  'ck.late', 'ck.absent', 'ex.role', 'ex.replay', 'av.trainer', 'fc.comesBack',
+  // Class register: making classes, the big-screen QR and exports are web pages; the app marks the register.
+  'at.lead', 'at.new', 'at.class', 'at.topic', 'at.topicHint', 'at.length', 'at.hours', 'at.online', 'at.start',
+  'at.placeOnline', 'at.placeCentre', 'at.grace', 'at.closedMsg', 'at.bigScreen', 'at.smaller', 'at.noLearners',
+  'at.saved', 'at.pdf', 'at.export', 'at.from', 'at.to', 'at.csv', 'at.noSelfie',
+]);
 
 /** Shared prefixes where the app uses only a few keys: everything else under them is web-only. */
 const APP_KEEPS = {
@@ -41,6 +57,9 @@ const webOnlyInShared = (name) => {
 };
 const LOCALE_FILE = /packages[\\/]core[\\/]src[\\/]locales[\\/](en|af|zu|xh)\.ts$/;
 
+/** Whether a text key is left out of the app (exported for test/strip.test.ts). */
+const isWebOnly = (name) => WEB_ONLY.has(name.split('.')[0]) || WEB_ONLY_EXACT.has(name) || WEB_ONLY_KEYS.some((k) => name.startsWith(k)) || webOnlyInShared(name);
+
 module.exports = function stripWebOnlyLocales() {
   return {
     name: 'strip-web-only-locales',
@@ -49,8 +68,9 @@ module.exports = function stripWebOnlyLocales() {
         if (!LOCALE_FILE.test(state.filename ?? '')) return;
         const key = path.node.key;
         const name = key.type === 'StringLiteral' ? key.value : key.type === 'Identifier' ? key.name : null;
-        if (name && (WEB_ONLY.has(name.split('.')[0]) || WEB_ONLY_EXACT.has(name) || WEB_ONLY_KEYS.some((k) => name.startsWith(k)) || webOnlyInShared(name))) path.remove();
+        if (name && isWebOnly(name)) path.remove();
       },
     },
   };
 };
+module.exports.isWebOnly = isWebOnly;

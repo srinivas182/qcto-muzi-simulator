@@ -9,6 +9,7 @@ import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
 import { readParts, stopReading } from '../../../../src/lib/reader';
+import { SayIt } from '../../../../src/sim/SayIt';
 import { Talk } from '../../../../src/sim/Talk';
 import { useI18n } from '../../../../src/lib/i18n';
 import { BookOpen, Briefcase, Check, Clock, Dumbbell, Hand, Lightbulb, MessageCircleQuestion, Radio, ShieldAlert, UserRound, Volume2, Wifi, WifiOff, X, Star } from '../../../../src/ui/icons';
@@ -269,6 +270,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
       {talk && sc.roleplay && aiState === 'down' ? <View style={[styles.note, { backgroundColor: c.surface2 }]}><T style={{ flex: 1 }}>{t('sim.talk.aiDown')}</T></View> : null}
       {step.type === 'choose' && canSay && !showReplies ? null : step.type === 'choose' ? (
         <View style={{ gap: space.sm }}>
+          {talk && online ? <SayIt key={step.id} replies={step.options} onPick={(i) => dispatch({ type: 'choose', index: i, t: at() })} /> : null}
           {step.options.map((o, i) => (
             <Pressable key={i} accessibilityRole="button" onPress={() => dispatch({ type: 'choose', index: i, t: at() })} style={[styles.option, { borderColor: c.line, backgroundColor: c.surface }]}><T>{o}</T></Pressable>
           ))}

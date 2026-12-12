@@ -63,3 +63,4 @@ export { default as Pause } from 'lucide-react-native/icons/pause';
 export { default as ChevronLeft } from 'lucide-react-native/icons/chevron-left';
 export { default as Gamepad2 } from 'lucide-react-native/icons/gamepad-2';
 export { default as Play } from 'lucide-react-native/icons/play';
+export { default as Mic } from 'lucide-react-native/icons/mic';
