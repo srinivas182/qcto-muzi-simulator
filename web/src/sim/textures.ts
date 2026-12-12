@@ -458,6 +458,44 @@ const painters: Record<string, Painter> = {
       g.fillRect(w * 0.51, h * 0.78, w * 0.42 * (arg === 'charging' ? 0.64 : 0.23), h * 0.04);
       return;
     }
+    // C3b: a graphics stress test running (the power supply job), and Device Manager with the new parts (the upgrade job).
+    if (arg === 'stress') {
+      g.fillStyle = '#0b1020';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#e2e8f0';
+      g.font = font(h * 0.07, 600);
+      g.textAlign = 'left';
+      g.textBaseline = 'top';
+      g.fillText('Graphics stress test: running', w * 0.06, h * 0.08);
+      const rows: [string, number, string][] = [['GPU load', 0.98, '#f97316'], ['GPU temperature  71 °C', 0.71, '#facc15'], ['Power draw  410 W', 0.92, '#ef4444']];
+      rows.forEach(([label, v, c], i) => {
+        const y = h * (0.3 + i * 0.2);
+        g.font = font(h * 0.055, 500);
+        g.fillStyle = '#cbd5e1';
+        g.fillText(label, w * 0.06, y);
+        g.fillStyle = '#1e293b';
+        g.fillRect(w * 0.06, y + h * 0.08, w * 0.88, h * 0.05);
+        g.fillStyle = c;
+        g.fillRect(w * 0.06, y + h * 0.08, w * 0.88 * v, h * 0.05);
+      });
+      return;
+    }
+    if (arg === 'devices' || arg === 'devices-nossd') {
+      g.fillStyle = '#f8fafc';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#0f172a';
+      g.font = font(h * 0.065, 600);
+      g.textAlign = 'left';
+      g.textBaseline = 'top';
+      g.fillText('Device Manager', w * 0.05, h * 0.06);
+      g.font = font(h * 0.052, 400);
+      const disks = arg === 'devices' ? ['      SSD 1 TB (new)   ✓ working', '      HDD 500 GB (old)   ✓ working'] : ['      HDD 500 GB (old)   ✓ working'];
+      ['▾ Display adapters', '      GX 4060 8 GB graphics card   ✓ working', '▾ Disk drives', ...disks].forEach((t, i) => {
+        g.fillStyle = t.includes('✓') ? '#166534' : '#0f172a';
+        g.fillText(t, w * 0.05, h * (0.22 + i * 0.12));
+      });
+      return;
+    }
     if (arg === 'beeps') {
       g.fillStyle = '#000';
       g.fillRect(0, 0, w, h);

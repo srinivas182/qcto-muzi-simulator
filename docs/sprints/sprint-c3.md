@@ -19,14 +19,14 @@ Part of `programme-technical-support.md` (approved 12 Dec 2026). Delivered as sm
     wrist strap on the PC bench.
   - Models fit per axis when asked (`fitScales`).
   - The bench is 2.3 MB on the Detailed and Cinematic looks, fetched once on Wi-Fi.
-- **C3b — two new simulators on the PC bench:**
+- **C3b — two new simulators on the PC bench** (TS-S28, TS-S29, in the "Real 3D repairs" family, each with two causes):
   - **"The PC that dies under load":** prove the shutdown, check the power supply's rating against the graphics card,
     swap in a known-good unit (substitution), test, replace, and record it (TS-2.2, TS-2.3).
   - **"A faster PC for the design team":** back up with consent, fit a 2.5-inch SSD in the drive cage (the MCS SSD
     model) with SATA data and power, change the graphics card and its power lead, start up, and confirm both are
     seen (TS-2.3, TS-3.4, TS-2.1).
   - Part names when tapped: "DIMM slot A1", "24-pin ATX", "PCIe x16 slot", "SATA port".
-- **C3c — recheck the six existing hardware simulators** on the new benches (S01, S07, S10, S11, S12, S26), with
+- **C3c — recheck the existing hardware simulators** on the new benches (S01, S07, S10, S11, S12, S26, S27), with
   screenshots, and fix anything the new models hide or move.
 
 ## Gaps we fill and best recommendations

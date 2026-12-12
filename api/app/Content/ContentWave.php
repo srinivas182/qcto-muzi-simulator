@@ -18,6 +18,7 @@ use Database\Seeders\Content\Showcase3dPc;
 use Database\Seeders\Content\Showcase3dPhone;
 use Database\Seeders\Content\TechnicalSupport;
 use Database\Seeders\Content\TechnicalSupport25;
+use Database\Seeders\Content\TechnicalSupportHardware;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -37,6 +38,7 @@ final class ContentWave
         ['technical-support', TechnicalSupport25::class], // CW2: 25 simulators
         ['cellphone-repair', CellphoneRepair25::class], // CW3: 25 simulators
         ['cellphone-repair', Showcase3dPhone::class], ['technical-support', Showcase3dPc::class], // R1: real 3D showcase jobs
+        ['technical-support', TechnicalSupportHardware::class], // C3b: the power supply and upgrade jobs
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}

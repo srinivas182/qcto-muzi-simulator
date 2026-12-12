@@ -14,7 +14,7 @@ export interface SceneInfo { id: string; title: string; programmes: string[]; ki
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
 export const SCENE_INFO: Record<string, SceneInfo> = {
-  'pc-bench': { id: 'pc-bench', title: 'PC repair bench', programmes: ['technical-support', 'laptop-pc-repair'], detail_kb: 2306, objects: {
+  'pc-bench': { id: 'pc-bench', title: 'PC repair bench', programmes: ['technical-support', 'laptop-pc-repair'], detail_kb: 2495, objects: {
     'pc-power': o('idle', 'PC power button', 'Inkinobho yokuvula i-PC', 'Iqhosha lokuvula i-PC', 'Rekenaar se aan-knoppie'),
     'wall-switch': o('on', 'Wall socket switch', 'Iswishi yesokhethi lodonga', 'Iswitshi yesokethi eludongeni', 'Muurprop-skakelaar'),
     strap: o('off', 'Antistatic wrist strap', 'Ibhande lesihlakala elivimbela ugesi omile', 'Ibhanti lesihlahla elithintela umbane ongashukumiyo', 'Antistatiese polsband'),
@@ -25,6 +25,18 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     monitor: o('off', 'Monitor', 'Isikrini', 'Isikrini', 'Monitor', true),
     screwdriver: o('bench', 'Screwdriver', 'Isikulufo', 'Isikrufu', 'Skroewedraaier'),
     'psu-cable': o('in', 'Power cable at the back', 'Ikhebuli lamandla ngemuva', 'Intambo yombane ngasemva', 'Kragkabel agter'),
+    // C3b: parts for the power supply and upgrade jobs. The spares start as 'none' (not on the bench); a job brings them
+    // out with its variant's start states, so the earlier jobs on this bench look exactly as before.
+    psu: o('in', 'Power supply in the case (400 W)', 'Ugesi ophakela ekhesini (400 W)', 'Isixhobo sombane ekhesini (400 W)', 'Kragbron in die kas (400 W)'),
+    'psu-bay': o('full', 'Power supply bay', 'Indawo yokuhlala kwe-power supply', 'Indawo yesixhobo sombane', 'Kragbron-vak'),
+    'psu-new': o('none', 'Known-good power supply (650 W)', 'Ugesi ophakela owaziwa ukuthi uyasebenza (650 W)', 'Isixhobo sombane esaziwa ukuba siyasebenza (650 W)', 'Bekende goeie kragbron (650 W)'),
+    gpu: o('in', 'Graphics card', 'Ikhadi lezithombe', 'Ikhadi lemifanekiso', 'Grafiese kaart'),
+    'pcie-x16': o('full', 'PCIe x16 slot', 'Isikhala se-PCIe x16', 'Isithuba se-PCIe x16', 'PCIe x16-gleuf'),
+    'gpu-new': o('none', 'New graphics card', 'Ikhadi lezithombe elisha', 'Ikhadi lemifanekiso elitsha', 'Nuwe grafiese kaart'),
+    'gpu-power': o('in', 'Graphics card power lead (8-pin)', 'Ikhebuli lamandla lekhadi lezithombe (8-pin)', 'Intambo yombane yekhadi lemifanekiso (8-pin)', 'Grafiese kaart se kragkabel (8-pen)'),
+    'drive-bay': o('full', 'Drive cage', 'Ikheji yama-drive', 'Ikheyiji yee-drive', 'Aandrywerhok'),
+    'ssd-new': o('none', 'New SSD (2.5-inch)', 'I-SSD entsha (2.5-intshi)', 'I-SSD entsha (2.5-intshi)', 'Nuwe SSD (2,5-duim)'),
+    'sata-cable': o('none', 'SATA data and power cables', 'Amakhebuli e-SATA edatha namandla', 'Iintambo ze-SATA zedatha nezombane', 'SATA-data- en kragkabels'),
   } },
   'laptop-bench': { id: 'laptop-bench', title: 'Laptop repair bench', programmes: ['laptop-pc-repair', 'technical-support'], objects: {
     'wall-switch': o('on', 'Wall socket switch', 'Iswishi yesokhethi lodonga', 'Iswitshi yesokethi eludongeni', 'Muurprop-skakelaar'),

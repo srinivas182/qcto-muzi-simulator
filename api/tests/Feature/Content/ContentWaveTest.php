@@ -42,8 +42,9 @@ final class ContentWaveTest extends TestCase
             $this->assertSame(['Hardware', 'tough'], [$added->firstWhere('code', 'TS-S07')?->family, $added->firstWhere('code', 'TS-S07')?->difficulty]);
             // CW2: Technical Support has 25 simulators, five families of five, so the rotation always has three different jobs.
             $ts = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'technical-support'))->get();
-            // R1: plus the showcase 3D jobs in their own family.
-            $this->assertCount(27, $ts);
+            // R1: plus the showcase 3D jobs in their own family; C3b adds the power supply and upgrade jobs to it.
+            $this->assertCount(29, $ts);
+            $this->assertSame(['TS-S26', 'TS-S27', 'TS-S28', 'TS-S29'], $ts->where('family', 'Real 3D repairs')->pluck('code')->sort()->values()->all());
             $this->assertSame([5, 5, 5, 5, 5], $ts->where('family', '!=', 'Real 3D repairs')->groupBy('family')->map->count()->values()->all());
             // CW3: Cellphone Repair too.
             $cpr = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'cellphone-repair'))->get();
@@ -71,6 +72,6 @@ final class ContentWaveTest extends TestCase
         }, platform: true);
 
         // Running it again changes nothing (HQ may have edited what it loaded).
-        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 37 already there')->assertSuccessful();
+        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 39 already there')->assertSuccessful();
     }
 }
