@@ -89,8 +89,12 @@ final class ProgrammeVersions
                 ->get()
                 ->each(function (ProgrammeVersion $old) use ($version): void {
                     $old->update(['status' => ProgrammeVersion::RETIRED, 'retired_at' => now()]);
-                    LessonStudio::carryForward($old, $version); // lessons and scenarios move to the new version
-                    AssessmentPlans::carryForward($old, $version); // then the assessment plan
+                    // B2: a version imported "fresh" starts empty: the old content stays on the retired version (with
+                    // the cohorts and learner records on it) instead of attaching to new outcomes by matching codes.
+                    if (! (bool) ($version->source['fresh'] ?? false)) {
+                        LessonStudio::carryForward($old, $version); // lessons and scenarios move to the new version
+                        AssessmentPlans::carryForward($old, $version); // then the assessment plan
+                    }
                 });
 
             $version->update(['status' => ProgrammeVersion::PUBLISHED, 'published_by' => $actor?->id, 'published_at' => now()]);

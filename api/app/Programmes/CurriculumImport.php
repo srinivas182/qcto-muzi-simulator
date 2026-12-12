@@ -28,6 +28,11 @@ final class CurriculumImport
 {
     public const MAX_KB = 20 * 1024;
 
+    /** B2: unit-standard qualifications run to 15–30 units, each a module of its own. */
+    public const MAX_AREAS = 30;
+
+    public const MAX_OUTCOMES = 25;
+
     public function __construct(
         private readonly Claude $ai,
         private readonly ProgrammeVersions $versions,
@@ -71,15 +76,17 @@ final class CurriculumImport
             .'"qualifications":[{"kind":"occupational certificate|part qualification|skills programme","title":"...","saqa_id":"digits or empty","nqf_level":5,"credits":120}],'
             .'"duty_areas":[{"title":"module or work activity area, as named in the curriculum","outcomes":[{"statement":"the learning outcome or work activity, in the curriculum\'s words","plain_words":"the same in short plain English for a second-language learner"}],'
             .'"evidence":[{"description":"what the learner must show or submit","type":"document|photo|observation|sign_off|feedback|record"}]}],'
-            .'"to_confirm":["anything unclear or missing"]}. Group outcomes the way the curriculum groups them (knowledge, practical and workplace modules). 3 to 12 duty areas.',
-            16000,
+            .'"to_confirm":["anything unclear or missing"]}. Group outcomes the way the curriculum groups them (knowledge, practical and workplace modules). '
+            .'Where the curriculum is built from unit standards, make one duty area per unit standard, titled "US <id>: <title>", with its specific outcomes as the outcomes. '
+            .'3 to '.self::MAX_AREAS.' duty areas.',
+            32000,
             $documents,
         );
 
         $areas = [];
-        foreach (array_slice(array_values(array_filter((array) ($data['duty_areas'] ?? []), 'is_array')), 0, 12) as $d) {
+        foreach (array_slice(array_values(array_filter((array) ($data['duty_areas'] ?? []), 'is_array')), 0, self::MAX_AREAS) as $d) {
             $outcomes = [];
-            foreach (array_slice(array_values(array_filter((array) ($d['outcomes'] ?? []), 'is_array')), 0, 20) as $o) {
+            foreach (array_slice(array_values(array_filter((array) ($d['outcomes'] ?? []), 'is_array')), 0, self::MAX_OUTCOMES) as $o) {
                 $statement = trim((string) ($o['statement'] ?? ''));
                 if ($statement !== '') {
                     $outcomes[] = ['statement' => Str::limit($statement, 1000, ''), 'plain_words' => Str::limit(trim((string) ($o['plain_words'] ?? '')), 300, '') ?: null];
@@ -122,14 +129,14 @@ final class CurriculumImport
 
     /**
      * Saves a previewed structure as the programme's next version. A platform admin may publish it straight away;
-     * otherwise it is sent for review. Outcome codes follow the programme's prefix (TS-1.1, TS-1.2, …), so content
+     * otherwise it is sent for review. With $fresh (B2) the new version starts with no content: nothing carries over. Outcome codes follow the programme's prefix (TS-1.1, TS-1.2, …), so content
      * already linked to the same codes carries over to the new version.
      *
      * @param  array<string, mixed>  $structure
      */
-    public function apply(Programme $programme, array $structure, bool $publish, User $actor): ProgrammeVersion
+    public function apply(Programme $programme, array $structure, bool $publish, User $actor, bool $fresh = false): ProgrammeVersion
     {
-        return $this->context->runAs(null, function () use ($programme, $structure, $publish, $actor): ProgrammeVersion {
+        return $this->context->runAs(null, function () use ($programme, $structure, $publish, $actor, $fresh): ProgrammeVersion {
             if ($programme->openDraft()->exists()) {
                 throw ValidationException::withMessages(['draft' => 'This programme already has a draft. Finish or discard it in Programmes first.']);
             }
@@ -155,7 +162,7 @@ final class CurriculumImport
                 ], array_values(($structure['qualifications'] ?? []) !== [] ? (array) $structure['qualifications'] : ($base['qualifications'] ?? []))),
                 'duty_areas' => $areas,
             ];
-            $draft = $this->versions->createDraft($programme, $content, ['imported_from' => $structure['file'] ?? 'curriculum', 'imported_at' => now()->toIso8601String()], $actor, 'Imported from the curriculum document '.($structure['file'] ?? ''));
+            $draft = $this->versions->createDraft($programme, $content, ['imported_from' => $structure['file'] ?? 'curriculum', 'imported_at' => now()->toIso8601String(), 'fresh' => $fresh], $actor, 'Imported from the curriculum document '.($structure['file'] ?? ''));
             $this->audit->record('programmes.curriculum_imported', $draft, null, ['duty_areas' => count($areas), 'outcomes' => array_sum(array_map(fn ($a) => count($a['outcomes']), $areas))], $actor);
             $this->studio->submit($programme, 'Imported from the curriculum document.', $actor);
             if ($publish && $actor->hasPermission('roles.manage_platform')) {

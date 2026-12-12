@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Studio;
 
 use App\Jobs\BuildProgrammeItem;
+use App\Learning\ActivityCatalogue;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
 use App\Models\Programme;
@@ -15,6 +16,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
@@ -126,5 +128,38 @@ final class ProgrammeBuildTest extends AccessTestCase
         $this->assertGreaterThanOrEqual(3, $res['waiting']);
         $this->assertSame(0, Activity::query()->where('code', $row['lesson']['code'])->where('status', 'published')->count());
         $this->assertSame(0, AssessmentTask::query()->where('code', $row['assessment']['code'])->where('status', 'published')->count());
+    }
+
+    public function test_b2_a_fresh_import_of_a_unit_standard_curriculum_starts_empty_and_videos_wait_until_asked(): void
+    {
+        $p = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        $old = $p->published()->firstOrFail();
+        $code = (string) DB::table('outcomes')->where('programme_version_id', $old->id)->value('code');
+        app(TenantContext::class)->runAs(null, fn () => app(ActivityCatalogue::class)->create($old, ['kind' => Activity::LESSON, 'code' => 'TS-L99', 'title' => 'Old lesson', 'summary' => 'From the old curriculum', 'weight' => 1], [$code], $this->adminUser), platform: true);
+        $before = Activity::query()->where('programme_version_id', $old->id)->count();
+        $this->assertGreaterThan(0, $before);
+
+        // A unit-standard qualification: one module per unit standard, more than the old limit of 12.
+        $units = array_map(fn ($n) => ['title' => "US 149{$n}: Unit {$n}", 'outcomes' => [['statement' => "Specific outcome of unit {$n}", 'plain_words' => "Do unit {$n}"]], 'evidence' => []], range(10, 27));
+        $this->ai(['summary' => 'Technical support.', 'purpose' => 'Support users.', 'qualifications' => [['kind' => 'national certificate', 'title' => 'FETC: IT: Technical Support', 'saqa_id' => '78964', 'nqf_level' => 4, 'credits' => 163]], 'duty_areas' => $units, 'to_confirm' => []]);
+        $file = UploadedFile::fake()->createWithContent('technical-support-78964.md', str_repeat('US 14919 Resolve computer user problems. Specific outcome 1: receive the problem. ', 10));
+        $preview = $this->fresh()->post($this->url('/platform/programmes/technical-support/curriculum/read', self::HQ), ['file' => $file], $this->bearer($this->admin) + ['Accept' => 'application/json'])->assertOk()->json('data');
+        $this->assertCount(18, $preview['duty_areas']);
+        Http::assertSent(fn ($r) => str_contains((string) json_encode($r->data()), 'one duty area per unit standard'));
+
+        $this->hq('POST', '/programmes/technical-support/curriculum', ['structure' => $preview, 'publish' => true, 'fresh' => true])->assertCreated();
+        $new = $p->published()->firstOrFail();
+        $this->assertNotSame($old->id, $new->id);
+        $this->assertSame(0, Activity::query()->where('programme_version_id', $new->id)->count()); // nothing carried over
+        $this->assertSame($before, Activity::query()->where('programme_version_id', $old->id)->count()); // the old content stays on the retired version
+        $this->assertSame(['lesson' => 18, 'simulator' => 18, 'assessment' => 18], app(ProgrammeBuild::class)->board($p)['missing']);
+
+        // Generate without presenter videos: the lessons wait for a reviewed script before any video is made.
+        config(['services.heygen.key' => 'x']);
+        Bus::fake();
+        $state = $this->hq('POST', '/programmes/technical-support/build', ['kinds' => ['lesson'], 'videos' => false])->assertAccepted()->json('data');
+        $this->assertFalse($state['videos']);
+        Bus::assertChained(array_fill(0, 18, BuildProgrammeItem::class));
+        $this->assertFalse((new \ReflectionProperty(BuildProgrammeItem::class, 'videos'))->getValue(new BuildProgrammeItem($p->id, 'TS-1.1', 'lesson', $this->adminUser->id, false)));
     }
 }

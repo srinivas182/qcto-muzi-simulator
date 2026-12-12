@@ -41,6 +41,7 @@ final class ProgrammeBuildController extends Controller
     {
         $data = $request->validate([
             'publish' => ['boolean'],
+            'fresh' => ['sometimes', 'boolean'], // B2: start the new version empty (nothing carries over)
             'structure' => ['required', 'array'],
             'structure.summary' => ['nullable', 'string', 'max:1000'],
             'structure.purpose' => ['nullable', 'string', 'max:2000'],
@@ -54,9 +55,9 @@ final class ProgrammeBuildController extends Controller
             'structure.qualifications.*.nqf_level' => ['nullable', 'integer', 'between:1,10'],
             'structure.qualifications.*.credits' => ['nullable', 'integer', 'between:1,1000'],
             'structure.qualifications.*.source_text' => ['nullable', 'string', 'max:1000'],
-            'structure.duty_areas' => ['required', 'array', 'min:1', 'max:12'],
+            'structure.duty_areas' => ['required', 'array', 'min:1', 'max:'.CurriculumImport::MAX_AREAS],
             'structure.duty_areas.*.title' => ['required', 'string', 'max:200'],
-            'structure.duty_areas.*.outcomes' => ['required', 'array', 'min:1', 'max:20'],
+            'structure.duty_areas.*.outcomes' => ['required', 'array', 'min:1', 'max:'.CurriculumImport::MAX_OUTCOMES],
             'structure.duty_areas.*.outcomes.*.statement' => ['required', 'string', 'max:1000'],
             'structure.duty_areas.*.outcomes.*.plain_words' => ['nullable', 'string', 'max:300'],
             'structure.duty_areas.*.evidence' => ['array', 'max:10'],
@@ -66,7 +67,7 @@ final class ProgrammeBuildController extends Controller
         ]);
         /** @var User $actor */
         $actor = $request->user();
-        $version = $this->import->apply($programme, $data['structure'], (bool) ($data['publish'] ?? false), $actor);
+        $version = $this->import->apply($programme, $data['structure'], (bool) ($data['publish'] ?? false), $actor, (bool) ($data['fresh'] ?? false));
 
         return response()->json(['data' => ProgrammePresenter::studio($version)], 201);
     }
@@ -74,11 +75,11 @@ final class ProgrammeBuildController extends Controller
     /** Starts generating what is missing, for every outcome. */
     public function start(Request $request, Programme $programme): JsonResponse
     {
-        $data = $request->validate(['kinds' => ['required', 'array', 'min:1'], 'kinds.*' => [Rule::in(ProgrammeBuild::KINDS)]]);
+        $data = $request->validate(['kinds' => ['required', 'array', 'min:1'], 'kinds.*' => [Rule::in(ProgrammeBuild::KINDS)], 'videos' => ['sometimes', 'boolean']]);
         /** @var User $actor */
         $actor = $request->user();
 
-        return response()->json(['data' => $this->build->start($programme, array_values(array_unique($data['kinds'])), $actor)], 202);
+        return response()->json(['data' => $this->build->start($programme, array_values(array_unique($data['kinds'])), $actor, (bool) ($data['videos'] ?? true))], 202);
     }
 
     /** Publishes every item a subject expert has reviewed. */
