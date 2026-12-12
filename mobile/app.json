@@ -26,10 +26,10 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
     },
@@ -58,7 +58,13 @@
           "isIosBackgroundLocationEnabled": false
         }
       ],
-      "./plugins/withReleaseSize"
+      "./plugins/withReleaseSize",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Say your reply in a simulator, or ask a question, instead of typing. Your voice is turned into words once and not kept."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

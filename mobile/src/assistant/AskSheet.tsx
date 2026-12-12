@@ -5,8 +5,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { AskAnswer, AskStatus, AskTurn } from '@simuwork/core';
 import { api, ApiError } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { useMic } from '../lib/mic';
 import { readParts, stopReading } from '../lib/reader';
-import { Sparkles, Volume2 } from '../ui/icons';
+import { Mic, Sparkles, Square, Volume2 } from '../ui/icons';
 import { Button, radius, Sheet, space, T, useTheme } from '../ui';
 
 /** The app's own screen for a web path the assistant links to, or null when the app has no such screen. */
@@ -43,6 +44,9 @@ function AskSheet({ open, onClose, left: start, learner }: { open: boolean; onCl
     onSuccess: (r, q) => { setTurns((x) => [...x, { q, a: r.data.answer, links: r.data.links }]); setLeft(r.data.left); setText(''); },
   });
   const send = (q: string) => { const v = q.trim(); if (v.length >= 2 && !ask.isPending) ask.mutate(v); };
+  // M1: speak the question; the words fill the box, and the learner sends them (or edits first).
+  const mic = useMic('/assistant/listen', locale, (words) => setText(words));
+  const listening = mic.state === 'listening';
   const ideas = learner ? (['ask.s.learner1', 'ask.s.learner2', 'ask.s.learner3'] as const) : (['ask.s.staff1', 'ask.s.staff2', 'ask.s.staff3'] as const);
   return (
     <Sheet open={open} onClose={onClose} title={t('ask.title')}>
@@ -71,7 +75,16 @@ function AskSheet({ open, onClose, left: start, learner }: { open: boolean; onCl
       {ask.isError && <T style={{ color: c.danger, marginTop: space.sm }}>{ask.error instanceof ApiError ? ask.error.message : t('ask.unavailable')}</T>}
       <TextInput value={text} onChangeText={setText} maxLength={600} placeholder={t('ask.placeholder')} placeholderTextColor={c.muted} accessibilityLabel={t('ask.placeholder')}
         style={[styles.input, { borderColor: c.line, color: c.text, backgroundColor: c.surface }]} />
-      <Button title={t('ask.send')} loading={ask.isPending} disabled={text.trim().length < 2} onPress={() => send(text)} />
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={listening ? t('sim.say.stop') : t('ask.mic')} disabled={mic.state === 'sending'}
+          onPress={() => { if (listening) mic.stop(); else void mic.start(); }} style={[styles.mic, { borderColor: c.brand, backgroundColor: listening ? c.brand : c.surface }]}>
+          {listening ? <Square size={16} color="#FFFFFF" /> : <Mic size={18} color={c.brand} />}
+        </Pressable>
+        <View style={{ flex: 1 }}><Button title={t('ask.send')} loading={ask.isPending} disabled={text.trim().length < 2} onPress={() => send(text)} /></View>
+      </View>
+      {listening ? <T variant="caption" tone="muted">{t('sim.say.listening')}</T> : null}
+      {mic.state === 'blocked' ? <T variant="caption" style={{ color: c.danger }}>{t('sim.say.blocked')}</T> : null}
+      {mic.state === 'failed' ? <T variant="caption" style={{ color: c.danger }}>{mic.error ?? t('sim.say.failed')}</T> : null}
       <T variant="caption" tone="muted" style={{ marginTop: 6 }}>{`${t('ask.private')} ${t('ask.left', { n: left })}`}</T>
     </Sheet>
   );
@@ -82,5 +95,6 @@ const styles = StyleSheet.create({
   idea: { borderWidth: 1, borderRadius: radius.lg, padding: space.md, marginTop: space.sm, minHeight: 48, justifyContent: 'center' },
   answer: { borderRadius: radius.lg, padding: space.md },
   link: { borderWidth: 1, borderColor: 'transparent', borderRadius: radius.md, paddingHorizontal: 10, minHeight: 36, justifyContent: 'center' },
+  mic: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   input: { borderWidth: 1.5, borderRadius: radius.md, padding: space.md, fontSize: 16, marginVertical: space.sm, minHeight: 48 },
 });
