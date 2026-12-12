@@ -89,4 +89,23 @@ describe('Presenter picker (A5)', () => {
     expect(await screen.findByText('Zola')).toBeInTheDocument();
     expect(screen.getByLabelText('Standard quality only')).not.toBeChecked();
   });
+
+  it('P5: a close spelling still finds the presenter, exact matches first', async () => {
+    const { matchScore } = await import('../pages/hq/PresenterPicker');
+    expect(matchScore(' jeyla office educator', 'jyle')).toBe(1);
+    expect(matchScore(' jeyla office', 'jayla')).toBe(1);
+    expect(matchScore(' jeyla office', 'jela')).toBe(1);
+    expect(matchScore(' jeyla office', 'jeyla')).toBe(0);
+    expect(matchScore(' jeyla office', 'tom')).toBe(-1);
+    expect(matchScore(' jeyla office', 'xyzw')).toBe(-1);
+    mockApi({ '/platform/settings/avatar/catalogue': { data: {
+      avatars: [{ id: 'j1', name: 'Jeyla Office', gender: 'female', image: null, video: null, engines: ['avatar_iii'], group: 'g_j', tags: [], voice: null },
+        { id: 'r1', name: 'Rhea Studio', gender: 'female', image: null, video: null, engines: ['avatar_iii'], group: 'g_r', tags: [], voice: null }],
+      voices: [],
+    } } });
+    render(<Providers client={createQueryClient()}><Hq><PresenterPicker name="Thandi" gender="female" open onClose={() => {}} current={null} onUse={() => {}} saving={false} /></Hq></Providers>);
+    fireEvent.change(await screen.findByLabelText('Search by name or tag (e.g. teacher)'), { target: { value: 'jyle' } });
+    expect(await screen.findByText('Jeyla')).toBeInTheDocument();
+    expect(screen.queryByText('Rhea')).not.toBeInTheDocument();
+  });
 });
