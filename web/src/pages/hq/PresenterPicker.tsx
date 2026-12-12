@@ -6,6 +6,38 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 export type Who = 'thandi' | 'sipho';
+
+/** Edit distance with swaps (Damerau-Levenshtein, optimal string alignment). */
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+
+/**
+ * P5: how well a search matches a presenter's name and tags: 0 = contains it, 1 = close spelling ("jyle" finds
+ * "Jeyla"), -1 = no match. Names are often unfamiliar, so one slip in 3 letters and two from 4 letters are allowed.
+ */
+export function matchScore(text: string, search: string): number {
+  if (!search) return 0;
+  if (text.includes(search)) return 0;
+  const allowed = search.length >= 4 ? 2 : search.length === 3 ? 1 : 0;
+  if (!allowed) return -1;
+  for (const word of text.split(/[^a-z0-9]+/)) {
+    if (word.length < 2) continue;
+    for (const n of [search.length - 1, search.length, search.length + 1]) {
+      if (n > 0 && distance(search, word.slice(0, n)) <= allowed) return 1;
+    }
+  }
+  return -1;
+}
 type AvatarItem = { id: string; name: string; gender: string; image: string | null; video: string | null; engines?: string[]; own?: boolean; group?: string | null; tags?: string[]; voice?: string | null };
 type VoiceItem = { id: string; name: string; language: string; gender: string; sample: string | null; own?: boolean };
 export type Catalogue = { avatars: AvatarItem[]; voices: VoiceItem[]; complete?: boolean };
@@ -69,7 +101,7 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
     for (const x of q.data?.avatars ?? []) {
       if (!ok(x)) continue;
       if (standardOnly && !standard(x)) {
-        if (search && `${x.name} ${(x.tags ?? []).join(' ')}`.toLowerCase().includes(search)) hidden++;
+        if (search && matchScore(`${x.name} ${(x.tags ?? []).join(' ')}`.toLowerCase(), search) >= 0) hidden++;
         continue;
       }
       const key = x.group ?? x.name.split(' ')[0] ?? x.id;
@@ -78,7 +110,10 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
       g.text += ` ${x.name} ${(x.tags ?? []).join(' ')}`.toLowerCase();
       map.set(key, g);
     }
-    return { people: [...map.values()].filter((g) => !search || g.text.includes(search)).sort((a, b) => Number(b.own) - Number(a.own)), hidden };
+    const scored = [...map.values()].map((g) => ({ g, score: matchScore(g.text, search) })).filter((x) => x.score >= 0);
+    // Exact matches before close spellings; your own copies first within each.
+    scored.sort((a, b) => a.score - b.score || Number(b.g.own) - Number(a.g.own));
+    return { people: scored.map((x) => x.g), hidden };
   }, [q.data, gender, standardOnly, search]);
   const open1 = person ? people.find((g) => g.key === person) ?? null : null;
   const chosenLook = q.data?.avatars.find((x) => x.id === avatar);
