@@ -67,6 +67,16 @@ export async function api<T>(path: string, { method = 'GET', body, signal, heade
   return data as T;
 }
 
+/** J3a: POST JSON and get a binary answer back (the Ask assistant reading an answer aloud). */
+export async function apiBlob(path: string, body: unknown): Promise<Blob> {
+  const headers: Record<string, string> = { Accept: 'audio/mpeg, application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Client': 'web' };
+  const devTenant = import.meta.env.VITE_DEV_TENANT as string | undefined;
+  if (devTenant) headers['X-Tenant'] = devTenant;
+  const res = await fetch(API_BASE + path, { method: 'POST', headers, credentials: 'same-origin', body: JSON.stringify(body) });
+  if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status})`);
+  return res.blob();
+}
+
 /** Download a file (e.g. an invoice PDF) from the API with the signed-in cookie, and save it in the browser. */
 export async function downloadFile(path: string, filename: string): Promise<void> {
   const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest', 'X-Client': 'web' };

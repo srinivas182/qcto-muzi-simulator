@@ -495,3 +495,21 @@ describe('J1 learning path', () => {
     expect(JSON.parse(String(calls.find((c) => c.path === '/learn/enrolments/e1/practice/practice/1' && c.init.method === 'POST')!.init.body))).toEqual({ answers: [{ key: 'a1:b2', choice: 1 }] });
   });
 });
+
+describe('J3a Ask', () => {
+  it('answers from the home screen and opens the linked screen in the app', async () => {
+    await seed({ signedIn: true });
+    const calls = mockApi({
+      '/session': { data: session() }, '/learn/home': { data: home },
+      '/assistant': { data: { enabled: true, available: true, left: 30, listen: [], speak: [] } },
+      '/assistant/ask': { data: { answer: 'Start with unit 1.', links: [{ path: '/learn/enrolments/e1', label: 'My programme' }, { path: '/admin', label: 'Not in the app' }], left: 29 } },
+    });
+    await renderRouter('./app', { initialUrl: '/home' });
+    await act(async () => fireEvent.press(await screen.findByRole('button', { name: 'Ask' })));
+    await act(async () => fireEvent.press(screen.getByText('What should I do next?')));
+    expect(await screen.findByText('Start with unit 1.')).toBeOnTheScreen();
+    expect(screen.queryByText('Not in the app')).toBeNull();
+    expect(JSON.parse(String(calls.find((c) => c.path === '/assistant/ask')!.init.body))).toMatchObject({ question: 'What should I do next?', locale: 'en' });
+    expect(screen.getByText(/29 questions left today/)).toBeOnTheScreen();
+  });
+});

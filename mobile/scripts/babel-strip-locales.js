@@ -14,7 +14,18 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'rw.rushTop', 'rw.improved',
   'pth.upNext', 'pth.start', 'pth.continue', 'pth.allDone', 'pth.recapDo', 'pth.nextPractice', 'pth.nextRecap', 'pth.other', 'pth.thinking', 'pth.today', 'pth.cards', 'pth.week',
   // Web-only screens inside shared prefixes: HQ sign-in, admin home set-up, the mentor and public record pages,
   // the 3D scene look picker and the web simulator sections.
-  'auth.hq', 'auth.hero', 'home.setup', 'home.adminLead', 'home.hqLead', 'jr.public.', 'as.mt.', 'sim.look', 'lp.sec.'];
+  'auth.hq', 'auth.hero', 'home.setup', 'home.adminLead', 'home.hqLead', 'jr.public.', 'as.mt.', 'sim.look', 'lp.sec.',
+  // J3a: HQ suggestions, the provider card and the web-only microphone texts.
+  'ask.s.hq', 'ask.card.', 'ask.speak', 'ask.stop', 'ask.listening', 'ask.transcribing', 'ask.noMic', 'ask.noVoice', 'ask.stopReading', 'ask.new', 'ask.try', 'ask.lead', 'ask.off'];
+/** Shared prefixes where the app uses only a few keys: everything else under them is web-only. */
+const APP_KEEPS = {
+  rw: ['rw.starsCount', 'rw.starsOf', 'rw.streak', 'rw.level.'], // the app shows stars, streak and level; leagues and badges are web pages
+  nav: ['nav.learn'], // the app's tabs; staff and HQ menus are web only
+};
+const webOnlyInShared = (name) => {
+  const keep = APP_KEEPS[name.split('.')[0]];
+  return keep !== undefined && !keep.some((k) => name.startsWith(k));
+};
 const LOCALE_FILE = /packages[\\/]core[\\/]src[\\/]locales[\\/](en|af|zu|xh)\.ts$/;
 
 module.exports = function stripWebOnlyLocales() {
@@ -25,7 +36,7 @@ module.exports = function stripWebOnlyLocales() {
         if (!LOCALE_FILE.test(state.filename ?? '')) return;
         const key = path.node.key;
         const name = key.type === 'StringLiteral' ? key.value : key.type === 'Identifier' ? key.name : null;
-        if (name && (WEB_ONLY.has(name.split('.')[0]) || WEB_ONLY_KEYS.some((k) => name.startsWith(k)))) path.remove();
+        if (name && (WEB_ONLY.has(name.split('.')[0]) || WEB_ONLY_KEYS.some((k) => name.startsWith(k)) || webOnlyInShared(name))) path.remove();
       },
     },
   };

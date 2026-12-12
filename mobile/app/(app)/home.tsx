@@ -12,6 +12,7 @@ import { useAuth } from '../../src/lib/auth';
 import { useI18n } from '../../src/lib/i18n';
 import { isLearner } from '../../src/lib/roles';
 import { StaffHome } from '../../src/staff/StaffHome';
+import { AskButton } from '../../src/assistant/AskSheet';
 import { greetingKey } from '../../src/lib/time';
 import { Button, Card, Field, haptics, radius, Screen, space, T, useTheme } from '../../src/ui';
 
@@ -42,6 +43,7 @@ export default function Home() {
             <T variant="overline" style={{ color: c.accent }}>{name.toUpperCase()}</T>
             <T variant="display" tone="inverse" style={{ marginTop: 6 }} accessibilityRole="header">{t(greetingKey(hour), { name: first })}</T>
             <T tone="inverse" style={{ opacity: 0.8, marginTop: 4 }}>{session && isLearner(session) ? t('home.learnLead') : t('home.lead')}</T>
+            {session && <AskButton learner={isLearner(session)} />}
           </View>
         </LinearGradient>
       }

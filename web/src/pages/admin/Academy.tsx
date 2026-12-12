@@ -5,6 +5,7 @@ import type { ProviderDetails } from '@simuwork/core';
 import { ProviderDetailsForm } from '../../components/ProviderDetailsForm';
 import { CameraChecksCard } from '../../components/assessment/CameraChecksCard';
 import { RoleplayCard } from '../../components/assessment/RoleplayCard';
+import { AssistantCard } from '../../components/assistant/AssistantCard';
 import { AttendanceCard } from '../../components/assessment/AttendanceCard';
 import { ModerationRateCard } from '../../components/assessment/ModerationRateCard';
 import { StorageCard } from '../../components/assessment/StorageCard';
@@ -48,6 +49,7 @@ export default function Academy() {
       {p ? <ProviderDetailsForm key={p.id} provider={p} scope="provider" editable onSave={save} errors={errors} /> : <Skeleton className="h-96" />}
       <CameraChecksCard />
       <RoleplayCard />
+      <AssistantCard />
       <AttendanceCard />
       <ModerationRateCard />
       <StorageCard />

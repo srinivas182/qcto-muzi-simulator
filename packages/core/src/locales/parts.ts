@@ -6,7 +6,7 @@
  * English ships whole with the app. The source stays one file per language (translators and the mobile app
  * see no change); the split happens when the web app is built.
  */
-export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'join', 'consent', 'shell', 'palette', 'section', 'hold', 'qd', 'lv', 'lp', 'jr', 'off', 'as', 'rw', 'ck', 'rep', 'ex', 'av', 'fc', 'rc', 'rush', 'tour'] as const;
+export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'join', 'consent', 'shell', 'palette', 'section', 'hold', 'qd', 'lv', 'lp', 'jr', 'off', 'as', 'rw', 'ck', 'rep', 'ex', 'av', 'fc', 'rc', 'rush', 'tour', 'ask'] as const;
 
 /**
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
