@@ -25,3 +25,4 @@ export * from './explainer';
 export * from './site';
 export * from './deskWords';
 export * from './spoken';
+export * from './assistant';

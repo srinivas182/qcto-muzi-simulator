@@ -10,6 +10,7 @@ import { homePath, useSignOut } from '../../lib/session';
 import { applyTheme, isDark } from '../../lib/theme';
 import type { NavItem, Session } from '@simuwork/core';
 import { Avatar, cx, Drawer, Kbd } from '../ui';
+import { AskButton } from '../assistant/AskButton';
 import { CommandPalette } from './CommandPalette';
 import { ConsentGate } from './ConsentGate';
 import { LanguageMenu, MenuItem, Popover, ThemeMenu, useChangeLocale } from './Menus';
@@ -283,6 +284,7 @@ export function AppShell({ session }: { session: Session }) {
               <span className="hidden flex-1 text-left sm:inline">{t('common.search')}…</span>
               <span className="hidden items-center gap-0.5 sm:flex"><Kbd>{isMac ? '⌘' : 'Ctrl'}</Kbd><Kbd>K</Kbd></span>
             </button>
+            <AskButton session={session} />
             <LanguageMenu signedIn compact />
             <ThemeMenu />
             <Popover

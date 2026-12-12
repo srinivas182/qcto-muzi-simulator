@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Learning;
 
+use App\Assistant\Assistant;
 use App\Avatar\HeyGen;
 use App\Jobs\MakeAvatarVideo;
 use App\Jobs\MakeTrainerVideo;
@@ -1064,6 +1065,87 @@ final class AttemptSyncTest extends AccessTestCase
         $saved = $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['thandi' => 'Abigail_2024|v_en_f'], $this->bearer($hq))->assertOk()->json('data');
         $this->assertSame(['Abigail_2024|v_en_f', true], [$saved['looks']['thandi'], $saved['ready']]);
         $this->assertStringNotContainsString('hg_test_key', (string) json_encode($saved));
+    }
+
+    public function test_j3a_ask_answers_from_the_persons_own_facts_hides_names_and_respects_limits_and_switches(): void
+    {
+        $ask = fn (string $token, array $body = [], string $host = 'ubuntu.simuwork.test') => $this->fresh()->postJson($this->url('/assistant/ask', $host), $body + ['question' => 'What should I do next?', 'page' => '/learn', 'locale' => 'en'], $this->bearer($token));
+        $eid = $this->enrolment->id;
+        $sent = fn ($r) => (string) ($r->data()['messages'][0]['content'] ?? '');
+        $learnerName = app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->enrolment->learner->first_names.' '.$this->enrolment->learner->surname);
+
+        // Without the AI key: a clear "not available".
+        config(['services.anthropic.key' => '']);
+        $ask($this->token)->assertStatus(503);
+        $this->fresh()->getJson($this->url('/assistant'), $this->bearer($this->token))->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.enabled', true);
+
+        config(['services.anthropic.key' => 'test-key']);
+        $reply = [];
+        Http::fake(['api.anthropic.com/*' => function () use (&$reply) {
+            return Http::response(['content' => [['type' => 'text', 'text' => (string) json_encode($reply)]]]);
+        }]);
+        $last = fn () => $sent(Http::recorded()->last()[0]);
+        $reply = [
+            'answer' => 'Learner 1 has not started yet. Open the class to send a reminder.',
+            'links' => [['path' => "/learn/enrolments/{$eid}", 'label' => 'My programme'], ['path' => '/hq/settings', 'label' => 'Not mine'], ['path' => '/admin/cohorts/'.$this->enrolment->cohort_id, 'label' => 'Open the class']],
+        ];
+
+        // A learner: their own path is in the facts, only their own screens can be linked, and no limit reached yet.
+        $data = $ask($this->token)->assertOk()->json('data');
+        $this->assertSame([['path' => "/learn/enrolments/{$eid}", 'label' => 'My programme']], $data['links']); // HQ and class pages are not theirs
+        $this->assertSame(Assistant::DAILY_LEARNER - 1, $data['left']);
+        Http::assertSent(fn ($r) => str_contains($sent($r), '"my_programmes"') && str_contains($sent($r), "/learn/enrolments/{$eid}"));
+        // Never on an assessment screen.
+        $ask($this->token, ['page' => "/learn/enrolments/{$eid}/assessments"])->assertForbidden();
+
+        // A facilitator of the class: the class facts with learner names replaced, and the names put back in the answer.
+        [$trainer, $trainerToken] = $this->person($this->ubuntu, 'facilitator');
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => Cohort::query()->findOrFail($this->enrolment->cohort_id)->facilitators()->attach($trainer->id, ['tenant_id' => $this->ubuntu->id]));
+        $reply = ['answer' => 'Learner 1 has not started yet.', 'links' => [['path' => '/admin/cohorts/'.$this->enrolment->cohort_id, 'label' => 'Open the class']]];
+        $data = $ask($trainerToken, ['question' => "Who is quiet? Is {$learnerName} stuck?", 'page' => '/teach'])->assertOk()->json('data');
+        $this->assertSame($learnerName.' has not started yet.', $data['answer']);
+        $this->assertSame('/admin/cohorts/'.$this->enrolment->cohort_id, $data['links'][0]['path']);
+        $this->assertStringContainsString('quiet_7_days', $last());
+        $this->assertStringNotContainsString('Ndlovu', $last()); // neither from the class facts nor from the question
+        $this->assertStringNotContainsString('Sipho', $last());
+        $this->assertAudited('assistant.asked');
+
+        // Another provider's admin sees nothing of this class.
+        [, $otherAdmin] = $this->person($this->lebone, 'tp_admin');
+        $reply = ['answer' => 'ok', 'links' => []];
+        $ask($otherAdmin, ['page' => '/admin'], 'lebone.simuwork.test')->assertOk();
+        $this->assertStringNotContainsString((string) $this->enrolment->cohort_id, $last());
+
+        // HQ staff: their own menu and help.
+        [, $hq] = $this->person(null, 'super_admin');
+        $this->fresh()->postJson($this->url('/platform/assistant/ask', self::HQ), ['question' => 'How do I build a programme?', 'page' => '/hq'], $this->bearer($hq))->assertOk();
+        $this->assertStringContainsString('import the curriculum document', $last());
+
+        // The daily limit.
+        Cache::put('ask:'.app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->enrolment->learner->user_id).':'.now()->toDateString(), Assistant::DAILY_LEARNER, now()->endOfDay());
+        $ask($this->token)->assertStatus(429);
+
+        // The provider can switch Ask off for its people.
+        [, $admin] = $this->person($this->ubuntu, 'tp_admin');
+        $this->fresh()->patchJson($this->url('/academy/assessment'), ['assistant' => false], $this->bearer($admin))->assertOk()->assertJsonPath('data.assistant.on', false);
+        $ask($trainerToken)->assertForbidden();
+        $this->fresh()->getJson($this->url('/assistant'), $this->bearer($trainerToken))->assertJsonPath('data.enabled', false);
+        $this->fresh()->patchJson($this->url('/academy/assessment'), ['assistant' => true], $this->bearer($admin))->assertOk()->assertJsonPath('data.assistant.on', true);
+
+        // Speaking a question and hearing an answer: sent to the speech service once, nothing stored.
+        config(['speech.azure.key' => 'azure-key-1234']);
+        Http::fake([
+            '*.api.cognitive.microsoft.com/speechtotext/*' => Http::response(['combinedPhrases' => [['text' => 'Ngifuna ukwazi ngamakhredithi ami']]]),
+            '*.tts.speech.microsoft.com/*' => Http::response('MP3DATA', 200),
+        ]);
+        $heard = $this->fresh()->post($this->url('/assistant/listen'), ['audio' => UploadedFile::fake()->createWithContent('q.webm', 'AUDIO'), 'locale' => 'zu'], $this->bearer($trainerToken) + ['Accept' => 'application/json']);
+        $heard->assertOk()->assertJsonPath('data.text', 'Ngifuna ukwazi ngamakhredithi ami');
+        $this->fresh()->post($this->url('/assistant/listen'), ['audio' => UploadedFile::fake()->createWithContent('q.webm', 'AUDIO'), 'locale' => 'xh'], $this->bearer($trainerToken) + ['Accept' => 'application/json'])->assertUnprocessable(); // no Xhosa speech recognition
+        $spoken = $this->fresh()->postJson($this->url('/assistant/speak'), ['text' => 'Sawubona', 'locale' => 'zu'], $this->bearer($trainerToken));
+        $spoken->assertOk()->assertHeader('Content-Type', 'audio/mpeg');
+        $this->assertSame('MP3DATA', $spoken->getContent());
+        $this->assertSame(0, DB::table('speech_clips')->count());
+        config(['services.anthropic.key' => '']);
     }
 
     public function test_j1_the_learning_path_groups_units_with_practice_tests_recaps_today_and_the_coach(): void

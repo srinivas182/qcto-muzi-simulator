@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Assessment\AssessorController;
 use App\Http\Controllers\Api\V1\Assessment\ModerationController;
 use App\Http\Controllers\Api\V1\Assessment\ResultsController;
 use App\Http\Controllers\Api\V1\Assessment\TestController;
+use App\Http\Controllers\Api\V1\Assistant\AssistantController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
@@ -104,6 +105,14 @@ $authRoutes = function (bool $platform): void {
     });
 };
 
+/** J3a: the Ask assistant, for every signed-in person (provider staff, learners and HQ). */
+$assistantRoutes = function (): void {
+    Route::get('/assistant', [AssistantController::class, 'show'])->name('assistant.show');
+    Route::post('/assistant/ask', [AssistantController::class, 'ask'])->middleware('throttle:15,1')->name('assistant.ask');
+    Route::post('/assistant/listen', [AssistantController::class, 'listen'])->middleware('throttle:12,1')->name('assistant.listen');
+    Route::post('/assistant/speak', [AssistantController::class, 'speak'])->middleware('throttle:20,1')->name('assistant.speak');
+};
+
 /** Roles, permissions and people's roles (a provider's, or HQ's own when $platform). */
 $accessRoutes = function (bool $platform): void {
     $manage = $platform ? 'permission:roles.manage_platform' : 'permission:roles.manage_tenant';
@@ -119,7 +128,7 @@ $accessRoutes = function (bool $platform): void {
     Route::put('/users/{user}/roles', [UserRoleController::class, 'update'])->middleware($platform ? $manage : 'permission:staff.manage')->name('users.roles.update');
 };
 
-Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $accessRoutes): void {
+Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $accessRoutes, $assistantRoutes): void {
     Route::get('/health', HealthController::class)->name('health');
 
     // Edge server asks this before issuing an HTTPS certificate for a host.
@@ -137,7 +146,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
     });
 
     // Training provider context (provider sub-domain, custom domain, or X-Tenant on platform hosts).
-    Route::middleware(['tenant', 'support'])->group(function () use ($authRoutes, $accessRoutes): void {
+    Route::middleware(['tenant', 'support'])->group(function () use ($authRoutes, $accessRoutes, $assistantRoutes): void {
         Route::get('/tenant', CurrentTenantController::class)->name('tenant.current');
         Route::get('/site/taster', [TasterController::class, 'show'])->middleware('throttle:30,1')->name('site.taster'); // W6.2: public, no sign-in
 
@@ -156,8 +165,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
 
         $authRoutes(false);
 
-        Route::middleware(['auth:sanctum', 'active', 'consented', 'provider.open'])->group(function () use ($accessRoutes): void {
+        Route::middleware(['auth:sanctum', 'active', 'consented', 'provider.open'])->group(function () use ($accessRoutes, $assistantRoutes): void {
             $accessRoutes(false);
+            $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
             Route::get('/reports/provider', [ReportsController::class, 'provider'])->middleware('permission:reports.view')->name('reports.provider');
@@ -369,11 +379,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
     });
 
     // HQ (Super Admin and platform team) on platform hosts only.
-    Route::prefix('platform')->name('platform.')->middleware('platform')->group(function () use ($authRoutes, $accessRoutes): void {
+    Route::prefix('platform')->name('platform.')->middleware('platform')->group(function () use ($authRoutes, $accessRoutes, $assistantRoutes): void {
         $authRoutes(true);
 
-        Route::middleware(['auth:sanctum', 'platform.staff', 'active'])->group(function () use ($accessRoutes): void {
+        Route::middleware(['auth:sanctum', 'platform.staff', 'active'])->group(function () use ($accessRoutes, $assistantRoutes): void {
             $accessRoutes(true);
+            $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_all')->name('audit.index');
             // HQ reports (Sprint 9.3): counts across providers and content analytics, never learner names.
             Route::middleware('permission:providers.view')->group(function (): void {
