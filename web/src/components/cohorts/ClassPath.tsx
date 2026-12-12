@@ -8,7 +8,7 @@ type Row = { number: number; title: string | null; here: number; quiet: number; 
 /** J1 trainer view: where the class is on the learning path, per unit (counts only; names stay on the progress page). */
 export function ClassPath({ cohortId }: { cohortId: string }) {
   const { t } = useI18n();
-  const q = useQuery({ queryKey: ['cohort-path', cohortId], queryFn: async () => (await api<{ data: Row[] }>(`/cohorts/${cohortId}/path`)).data });
+  const q = useQuery({ queryKey: ['cohort-path', cohortId], queryFn: async () => (await api<{ data: { units: Row[] } }>(`/cohorts/${cohortId}/path`)).data.units });
   const rows = q.data ?? [];
   if (rows.length === 0) return null;
   const max = Math.max(1, ...rows.map((r) => r.here + r.done));

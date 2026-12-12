@@ -52,6 +52,16 @@ describe('Cohorts', () => {
     await waitFor(() => expect(bodyOf(calls, '/cohorts/c1/enrolments')).toEqual({ learner_ids: ['l2'] }));
   });
 
+  it('J1: shows where the class is on the learning path, per unit (the API sends { units })', async () => {
+    mockApi({ '/cohorts/c1': { data: detail }, '/cohorts/c1/qcto-check': { data: check },
+      '/cohorts/c1/path': { data: { units: [{ number: 1, title: 'US 14913: Safety', here: 3, quiet: 1, done: 2 }, { number: 0, title: null, here: 1, quiet: 0, done: 0 }] } } },
+    admin(['classes.view', 'learners.view']));
+    renderAt('/admin/cohorts/c1');
+    expect(await screen.findByText('Where learners are on the path')).toBeInTheDocument();
+    expect(screen.getByText('1. US 14913: Safety')).toBeInTheDocument();
+    expect(screen.getByText('More practice')).toBeInTheDocument();
+  });
+
   it('facilitators see the cohort but cannot enrol, move or withdraw', async () => {
     mockApi({ '/cohorts/c1': { data: detail }, '/cohorts/c1/qcto-check': { data: check } }, admin(['classes.view', 'classes.manage', 'learners.view']));
     renderAt('/admin/cohorts/c1');
