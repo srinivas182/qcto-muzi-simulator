@@ -75,6 +75,13 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   const [parts, setParts] = useState<boolean>(() => { try { return localStorage.getItem(PARTS_KEY) === 'open'; } catch { return false; } });
   const toggleParts = () => setParts((p) => { try { localStorage.setItem(PARTS_KEY, p ? 'closed' : 'open'); } catch { /* this visit only */ } return !p; });
   const [tip, setTip] = useState(false);
+  // C3b: the name of the part just tapped, shown briefly on the 3D view, so learners learn what each part is called.
+  const [tapped, setTapped] = useState<{ id: string; key: number } | null>(null);
+  useEffect(() => {
+    if (!tapped) return;
+    const h = setTimeout(() => setTapped(null), 1800);
+    return () => clearTimeout(h);
+  }, [tapped]);
   useEffect(() => {
     if (view !== '3d' || !once(TIP_KEY)) return;
     setTip(true);
@@ -159,6 +166,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   }, [mode, content.job?.minutes]);
 
   const act = (object: string) => {
+    setTapped({ id: object, key: now() });
     const next = simReducer(s, { type: 'tap', object, t: secondsSince(started.current) });
     if (next.feedback?.kind === 'wrong') setEffect({ kind: next.feedback.effect, key: now() });
     dispatch({ type: 'tap', object, t: secondsSince(started.current) });
@@ -332,6 +340,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
               closer={closer} focusBack={backKey} onFocus={onFocus} guide={target} showMe={showMe} />
               </Suspense>
               {tip && <p role="status" className="pointer-events-none absolute inset-x-3 top-3 rounded-xl bg-black/70 px-3 py-2 text-center text-[14px] font-semibold text-white">{t('sim.tip3d')}</p>}
+              {tapped && <p key={tapped.key} aria-live="polite" className="sw-in pointer-events-none absolute bottom-3 left-3 max-w-[80%] rounded-lg bg-black/70 px-2.5 py-1 text-[13px] font-semibold text-white">{name(tapped.id)}</p>}
             </div>
           )}
           {view === '3d' && (

@@ -9,7 +9,17 @@
     "slot-a1": "full",
     "monitor": "off",
     "screwdriver": "bench",
-    "psu-cable": "in"
+    "psu-cable": "in",
+    "psu": "in",
+    "psu-bay": "full",
+    "psu-new": "none",
+    "gpu": "in",
+    "pcie-x16": "full",
+    "gpu-new": "none",
+    "gpu-power": "in",
+    "drive-bay": "full",
+    "ssd-new": "none",
+    "sata-cable": "none"
   },
   "laptop-bench": {
     "wall-switch": "on",

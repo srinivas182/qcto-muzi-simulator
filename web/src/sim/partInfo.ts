@@ -24,6 +24,17 @@ export const PART_INFO: Record<string, Record<string, string>> = {
     monitor: 'Shows whether the PC gets as far as a picture when it starts.',
     screwdriver: 'For the case screws. Keep screws on the mat so none fall into the PC.',
     'psu-cable': 'Brings mains power into the power supply. Unplug it before you work inside.',
+    // C3b: the power supply and upgrade jobs.
+    psu: 'Turns mains power into the voltages the PC uses. Its label says how many watts it can give: a graphics card needs enough.',
+    'psu-bay': 'Where the power supply sits, fan down, screwed in at the back of the case.',
+    'psu-new': 'A power supply from the spares shelf, tested and known to be good. Swapping it in proves whether the old one was the cause.',
+    gpu: 'The graphics card. It draws a lot of power when it works hard, for 3D drawings or video.',
+    'pcie-x16': 'The long slot for the graphics card. A latch at the end holds the card; press it before you lift a card out.',
+    'gpu-new': 'The new graphics card for the upgrade. Hold it by the edges, never the gold contacts.',
+    'gpu-power': 'The graphics card’s own 8-pin power lead from the power supply. It must click fully home.',
+    'drive-bay': 'The drive cage. Hard drives and 2.5-inch SSDs are screwed in here.',
+    'ssd-new': 'A new 2.5-inch SSD. It needs two leads: SATA data to the board and SATA power from the supply.',
+    'sata-cable': 'The red SATA data cable and the black SATA power lead. Each plug fits only one way.',
   },
   'laptop-bench': {
     ...meter,
