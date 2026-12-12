@@ -87,6 +87,36 @@ final class CohortController extends Controller
         return response()->json(['data' => ['units' => LearningPath::forClass($cohort)]])->header('Cache-Control', 'private, no-cache');
     }
 
+    /**
+     * J3b "My classes": the classes this person facilitates (managers with no classes of their own see the running
+     * ones), with progress, quiet learners and where they are on the learning path.
+     */
+    public function mine(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $base = Cohort::query()->with(['programme', 'centre'])->whereNull('archived_at')->orderByDesc('starts_on');
+        $cohorts = (clone $base)->whereHas('facilitators', fn ($q) => $q->where('users.id', $user->id))->limit(12)->get();
+        $own = $cohorts->isNotEmpty();
+        if (! $own && $user->hasPermission('learners.view')) {
+            $cohorts = $base->limit(12)->get();
+        }
+        $enrolments = Enrolment::query()->whereIn('cohort_id', $cohorts->pluck('id'))->whereIn('status', Enrolment::CURRENT)->get(['id', 'cohort_id', 'progress', 'last_activity_at'])->groupBy('cohort_id');
+        $quietSince = now()->subDays(7);
+
+        return response()->json(['data' => ['own' => $own, 'classes' => $cohorts->map(function (Cohort $c) use ($enrolments, $quietSince): array {
+            $list = $enrolments->get($c->id, collect());
+
+            return [
+                'id' => $c->id, 'name' => $c->name, 'programme' => $c->programme->title, 'centre' => $c->centre->name,
+                'starts_on' => $c->starts_on->toDateString(), 'ends_on' => $c->ends_on?->toDateString(),
+                'learners' => $list->count(), 'progress' => $list->isEmpty() ? 0 : (int) round((float) $list->avg('progress')),
+                'quiet' => $list->filter(fn (Enrolment $e) => $e->last_activity_at === null || $e->last_activity_at->lt($quietSince))->count(),
+                'units' => LearningPath::forClass($c),
+            ];
+        })->values()->all()]]);
+    }
+
     /** Class mode: start a simulator for the whole class (ends any class still running). */
     public function startClass(Request $request, Cohort $cohort, ClassMode $classes): JsonResponse
     {

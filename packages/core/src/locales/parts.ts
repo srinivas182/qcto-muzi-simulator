@@ -22,7 +22,7 @@ export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs
  * website builder and applications inbox (Sprint 10). Loaded with the staff part (both are for provider staff);
  * kept apart so neither file grows past its 15 KB budget.
  */
-export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth'] as const;
+export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc'] as const;
 
 export type LocalePart = 'learner' | 'play' | 'staff' | 'qa' | 'hq';
 export const LOCALE_PARTS: LocalePart[] = ['learner', 'play', 'staff', 'qa', 'hq'];

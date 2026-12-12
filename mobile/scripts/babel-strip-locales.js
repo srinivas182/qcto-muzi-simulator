@@ -6,7 +6,7 @@
  */
 const WEB_ONLY = new Set([
   'acad', 'action', 'hold', 'palette', 'qd', 'rep', 'rp', 'shell', 'ap', 'audit', 'bill', 'branding', 'cat', 'cm', 'coh', 'cov', 'cs', 'gal', 'guide', 'gw', 'inv', 'lic', 'lrn', 'ls',
-  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush', 'try', 'tour', 'tad', 'bd', 'hs', 'pt', 'ptr', 'tpa', 'tph', 'cpth',
+  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush', 'try', 'tour', 'tad', 'bd', 'hs', 'pt', 'ptr', 'tpa', 'tph', 'cpth', 'mc',
 ]);
 /** Web-only keys inside shared prefixes: speaking replies and AR are in the browser for now (W5). */
 const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'rw.rushTop', 'rw.improved',
@@ -16,7 +16,7 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'rw.rushTop', 'rw.improved',
   // the 3D scene look picker and the web simulator sections.
   'auth.hq', 'auth.hero', 'home.setup', 'home.adminLead', 'home.hqLead', 'jr.public.', 'as.mt.', 'sim.look', 'lp.sec.',
   // J3a: HQ suggestions, the provider card and the web-only microphone texts.
-  'ask.s.hq', 'ask.card.', 'ask.speak', 'ask.stop', 'ask.listening', 'ask.transcribing', 'ask.noMic', 'ask.noVoice', 'ask.stopReading', 'ask.new', 'ask.try', 'ask.lead', 'ask.off'];
+  'ask.s.hq', 'ask.card.', 'ask.speak', 'ask.stop', 'ask.listening', 'ask.transcribing', 'ask.noMic', 'ask.noVoice', 'ask.stopReading', 'ask.new', 'ask.try', 'ask.lead', 'ask.off', 'ask.action.'];
 /** Shared prefixes where the app uses only a few keys: everything else under them is web-only. */
 const APP_KEEPS = {
   rw: ['rw.starsCount', 'rw.starsOf', 'rw.streak', 'rw.level.'], // the app shows stars, streak and level; leagues and badges are web pages

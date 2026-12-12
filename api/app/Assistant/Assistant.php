@@ -51,7 +51,7 @@ final class Assistant
     /**
      * @param  list<string>  $permissions
      * @param  list<array{q: string, a: string}>  $history  the last turns from the open panel (not stored)
-     * @return array{answer: string, links: list<array{path: string, label: string}>, left: int}|null null at the daily limit
+     * @return array{answer: string, links: list<array{path: string, label: string}>, actions: list<array{type: string, enrolment_id: string, learner: string}>, left: int}|null null at the daily limit
      */
     public function ask(User $user, string $area, array $permissions, string $question, string $page, string $locale, array $history = []): ?array
     {
@@ -77,7 +77,7 @@ final class Assistant
             .'Be brief, friendly and practical: at most 6 short sentences or a short list. '
             ."Write in {$language}, in plain words for someone who may be new to computers. "
             .'Learners appear as "Learner 1", "Learner 2"…: use those labels exactly. '
-            .'You never take actions: suggest the next step and point to the right screen. Never help with answers to a real assessment or test. '
+            .'You never take actions yourself: suggest the next step and point to the right screen; where FACTS list actions_you_may_suggest, you may add an action card that the person confirms. Never help with answers to a real assessment or test. Amounts are in South African rand. '
             .'For "links", choose up to 3 paths ONLY from the allowed list, most useful first.';
         $prompt = json_encode([
             'page_the_person_is_on' => $page,
@@ -86,7 +86,8 @@ final class Assistant
             'allowed_links' => array_keys($context->links),
             'earlier_in_this_chat' => $turns,
             'question' => $names->hide($question),
-            'answer_format' => ['answer' => 'text', 'links' => [['path' => 'one of allowed_links', 'label' => 'short button text']]],
+            'answer_format' => ['answer' => 'text', 'links' => [['path' => 'one of allowed_links', 'label' => 'short button text']],
+                'actions' => [['type' => 'remind', 'learner' => 'Learner N (only when actions_you_may_suggest allows it and it helps)']]],
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
 
         $data = $this->ai->json($system, $prompt, 1200);
@@ -99,6 +100,17 @@ final class Assistant
                 $links[] = ['path' => $path, 'label' => mb_substr(trim((string) ($l['label'] ?? '')) ?: $context->links[$path], 0, 60)];
             }
         }
+        // J3b: action cards. Only the reminder, only for staff who may send it, only for learners in their facts.
+        $actions = [];
+        if (in_array('learners.manage', $permissions, true)) {
+            foreach ((array) ($data['actions'] ?? []) as $a) {
+                $alias = is_array($a) ? (string) ($a['learner'] ?? '') : '';
+                $eid = $context->enrolments[$alias] ?? null;
+                if (is_array($a) && ($a['type'] ?? '') === 'remind' && $eid !== null && ! in_array($eid, array_column($actions, 'enrolment_id'), true) && count($actions) < 5) {
+                    $actions[] = ['type' => 'remind', 'enrolment_id' => $eid, 'learner' => $names->restore($alias)];
+                }
+            }
+        }
         if ($built['role'] !== 'learner') {
             // Staff questions are audited (who, where, which facts were used), never the question or the answer.
             $this->audit->record('assistant.asked', null, null, ['page' => mb_substr($page, 0, 120), 'facts' => $context->tools], $user);
@@ -107,6 +119,7 @@ final class Assistant
         return [
             'answer' => $names->restore(trim((string) ($data['answer'] ?? ''))),
             'links' => $links,
+            'actions' => $actions,
             'left' => max(0, $daily - $used - 1),
         ];
     }
