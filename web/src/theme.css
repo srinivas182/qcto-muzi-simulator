@@ -127,3 +127,15 @@ body {
 @media (max-width: 1023px) {
   html[data-tabbar] body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
 }
+
+/* P1: the side menu scrolls quietly: a thin bar that shows on hover, soft edges when there is more above or below. */
+.sw-menu-scroll { scrollbar-width: thin; scrollbar-color: transparent transparent; scrollbar-gutter: stable; }
+.sw-menu-scroll:hover, .sw-menu-scroll:focus-within { scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+.sw-menu-scroll::-webkit-scrollbar { width: 6px; }
+.sw-menu-scroll::-webkit-scrollbar-track { background: transparent; }
+.sw-menu-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+.sw-menu-scroll:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); }
+.sw-menu-scroll::-webkit-scrollbar-button { display: none; height: 0; }
+.sw-fade-top { mask-image: linear-gradient(to bottom, transparent 0, #000 24px); }
+.sw-fade-bottom { mask-image: linear-gradient(to top, transparent 0, #000 24px); }
+.sw-fade-top.sw-fade-bottom { mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%); }

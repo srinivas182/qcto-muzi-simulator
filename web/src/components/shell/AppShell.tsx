@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { AccessGuard } from '../../app/access';
 import { activeItem, sections } from '@simuwork/core';
-import { ChevronsLeft, ChevronsRight, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
+import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
 import { AREA } from '../../lib/area';
 import { navIcon } from '../../lib/icons';
 import { LOCALES, sectionKey, useI18n, type Locale } from '../../lib/i18n';
@@ -52,49 +52,83 @@ function revealInMenu(el: HTMLElement | null) {
   }
 }
 
+const FOLDED_KEY = 'sw.menu.folded';
+function readFolded(): string[] {
+  try { return JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as string[]; } catch { return []; }
+}
+
+/**
+ * The side menu. Groups fold (remembered on this device; the group with the current page always stays open), and
+ * the menu scrolls on its own with a thin scrollbar that shows only on hover, plus soft edges when there is more.
+ */
 function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed: boolean; onNavigate?: () => void }) {
   const { tx } = useI18n();
   const location = useLocation();
   const current = activeItem(items, location.pathname);
+  const [folded, setFolded] = useState<string[]>(readFolded);
+  const toggle = (section: string) => setFolded((f) => {
+    const next = f.includes(section) ? f.filter((x) => x !== section) : [...f, section];
+    try { localStorage.setItem(FOLDED_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
+  const [edges, setEdges] = useState({ top: false, bottom: false });
+  const measure = (el: HTMLElement | null) => {
+    if (!el) return;
+    const top = el.scrollTop > 2;
+    const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+    setEdges((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
+  };
 
   return (
-    <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4">
-      {sections(items).map(([section, list]) => (
-        <div key={section} className="mt-3 first:mt-0">
-          {!collapsed && (
-            <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white/45">{tx(sectionKey(section), section)}</div>
-          )}
-          <ul className="space-y-0.5">
-            {list.map((item) => {
-              const Icon = navIcon(item.icon);
-              const label = tx('nav.' + item.id, item.label);
-              const active = current?.id === item.id;
-              return (
-                <li key={item.id}>
-                  <NavLink
-                    to={item.path}
-                    end
-                    data-tour={`nav:${item.id}`}
-                    ref={active ? revealInMenu : undefined}
-                    onClick={onNavigate}
-                    title={collapsed ? label : undefined}
-                    aria-current={active ? 'page' : undefined}
-                    className={cx(
-                      'group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition',
-                      active ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/[0.07] hover:text-white',
-                      collapsed && 'justify-center px-0',
-                    )}
-                  >
-                    {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-accent" />}
-                    <Icon className="size-[18px] shrink-0" aria-hidden />
-                    {!collapsed && <span className="truncate">{label}</span>}
-                  </NavLink>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label="Main" ref={measure} onScroll={(e) => measure(e.currentTarget)}
+      className={cx('sw-menu-scroll flex-1 overflow-y-auto px-3 pb-4', edges.top && 'sw-fade-top', edges.bottom && 'sw-fade-bottom')}>
+      {sections(items).map(([section, list]) => {
+        const hasCurrent = list.some((i) => i.id === current?.id);
+        const open = collapsed || hasCurrent || !folded.includes(section);
+        const title = tx(sectionKey(section), section);
+        return (
+          <div key={section} className="mt-3 first:mt-0">
+            {!collapsed && (
+              <button type="button" onClick={() => toggle(section)} aria-expanded={open} disabled={hasCurrent}
+                className="group/sec flex w-full items-center justify-between rounded-lg px-3 pb-1 pt-0.5 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-white/45 hover:text-white/70 disabled:hover:text-white/45">
+                <span>{title}</span>
+                {!hasCurrent && <ChevronDown aria-hidden className={cx('size-3.5 opacity-0 transition group-hover/sec:opacity-100', !open && '-rotate-90 opacity-100')} />}
+              </button>
+            )}
+            {open && (
+              <ul className="space-y-0.5">
+                {list.map((item) => {
+                  const Icon = navIcon(item.icon);
+                  const label = tx('nav.' + item.id, item.label);
+                  const active = current?.id === item.id;
+                  return (
+                    <li key={item.id}>
+                      <NavLink
+                        to={item.path}
+                        end
+                        data-tour={`nav:${item.id}`}
+                        ref={active ? revealInMenu : undefined}
+                        onClick={onNavigate}
+                        title={collapsed ? label : undefined}
+                        aria-current={active ? 'page' : undefined}
+                        className={cx(
+                          'group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition',
+                          active ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/[0.07] hover:text-white',
+                          collapsed && 'justify-center px-0',
+                        )}
+                      >
+                        {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-accent" />}
+                        <Icon className="size-[18px] shrink-0" aria-hidden />
+                        {!collapsed && <span className="truncate">{label}</span>}
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }

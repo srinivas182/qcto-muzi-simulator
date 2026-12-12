@@ -18,6 +18,24 @@ describe('app shell', () => {
     expect(screen.queryByRole('link', { name: 'Billing' })).not.toBeInTheDocument();
   });
 
+  it('P1: menu groups fold and stay folded; the group with the current page stays open', async () => {
+    localStorage.removeItem('sw.menu.folded');
+    const items = [
+      { id: 'admin', section: 'Overview', label: 'Dashboard', icon: 'house', path: '/admin' },
+      { id: 'admin.billing', section: 'Business', label: 'Billing', icon: 'house', path: '/admin/billing' },
+    ];
+    mockApi({}, session({ navigation: items }));
+    renderAt('/admin');
+    const group = (await screen.findAllByRole('button', { name: /business/i }))[0]!;
+    expect(screen.getAllByRole('link', { name: 'Billing' })).not.toHaveLength(0);
+    fireEvent.click(group);
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem('sw.menu.folded')).toBe('["Business"]');
+    expect((await screen.findAllByRole('button', { name: /overview/i }))[0]).toBeDisabled();
+    fireEvent.click(group);
+    expect(group).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('blocks pages outside the menu', async () => {
     mockApi({}, session({ navigation: nav('teach') }));
     renderAt('/admin/billing');
