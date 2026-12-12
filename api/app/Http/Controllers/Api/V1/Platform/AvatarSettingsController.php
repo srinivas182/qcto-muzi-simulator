@@ -40,6 +40,16 @@ final class AvatarSettingsController extends Controller
         }
     }
 
+    /** P6: a presenter just made in HeyGen shows at once, without waiting for the daily read. */
+    public function refreshOwn(): JsonResponse
+    {
+        try {
+            return response()->json(['data' => $this->heygen->refreshOwn()]);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
     public function update(Request $request): JsonResponse
     {
         $id = self::ID;

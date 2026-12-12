@@ -408,6 +408,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/settings/avatar', [AvatarSettingsController::class, 'show'])->name('settings.avatar.show');
                 Route::put('/settings/avatar', [AvatarSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.avatar.update');
                 Route::get('/settings/avatar/catalogue', [AvatarSettingsController::class, 'catalogue'])->middleware('throttle:20,1')->name('settings.avatar.catalogue'); // A5
+                Route::post('/settings/avatar/catalogue/refresh', [AvatarSettingsController::class, 'refreshOwn'])->middleware('throttle:10,1')->name('settings.avatar.catalogue.refresh'); // P6
                 // A3: presenter trial, HeyGen and Synthesia side by side.
                 Route::get('/presenter-trials', [PresenterTrialController::class, 'index'])->name('presenter-trials.index');
                 // A4: academies' trainer presenters (HQ checks consent and makes each copy).

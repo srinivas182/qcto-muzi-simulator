@@ -1096,6 +1096,18 @@ final class AttemptSyncTest extends AccessTestCase
         Queue::assertPushed(WarmHeyGenCatalogue::class, 1);
         app(HeyGen::class)->refreshCatalogue();
         $this->assertTrue($this->fresh()->getJson($cat, $this->bearer($hq))->assertOk()->json('data.complete'));
+
+        // P6: a presenter just made in HeyGen shows at once ("Refresh from HeyGen"), at the top, without a full read.
+        Http::swap(new Factory);
+        Http::fake([
+            'api.heygen.com/v3/avatars/looks?ownership=private*' => Http::response(['data' => [
+                ['id' => 'look_thandi', 'name' => 'Thandi', 'gender' => 'female', 'status' => 'completed', 'supported_api_engines' => ['avatar_iv']],
+            ], 'has_more' => false]),
+            'api.heygen.com/v3/models/audio/voices?type=private*' => Http::response(['data' => [], 'has_more' => false]),
+        ]);
+        $fresh = $this->fresh()->postJson($this->url('/platform/settings/avatar/catalogue/refresh', self::HQ), [], $this->bearer($hq))->assertOk()->json('data');
+        $this->assertSame(['look_thandi', true], [$fresh['avatars'][0]['id'], $fresh['avatars'][0]['own']]);
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'ownership=public'));
     }
 
     public function test_j3a_ask_answers_from_the_persons_own_facts_hides_names_and_respects_limits_and_switches(): void
