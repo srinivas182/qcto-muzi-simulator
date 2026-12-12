@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Box, Briefcase, Clock, Dumbbell, MessagesSquare, Monitor, RotateCcw, Shuffle, Target } from 'lucide-react';
@@ -6,13 +6,15 @@ import { scoreRun, type ScenarioAudio, type ScenarioContent, type SimMode, type 
 import { SimRunner } from '../../components/sim/SimRunner';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
+import { can, useSession } from '../../lib/session';
 import { useI18n } from '../../lib/i18n';
+import { ReviewPanel, ReviewProgress, StatusBadge, StatusFilter, type ReviewStatus, type SimReview } from '../hq/SimulatorReview';
 
 /**
  * The Simulator gallery (Sprint C1.1): every programme's published simulators, for HQ and provider admins to try
  * without enrolling. Nothing is saved: it is for seeing, showing and judging the simulators.
  */
-interface GallerySim { id: string; code: string; title: string; summary: string | null; minutes: number; scene: string; kit: 'bench' | 'desk' | 'talk'; variants: number; outcomes: string[]; reviewed_by: string | null }
+interface GallerySim { id: string; code: string; title: string; summary: string | null; minutes: number; scene: string; kit: 'bench' | 'desk' | 'talk'; variants: number; outcomes: string[]; reviewed_by: string | null; review?: SimReview }
 interface GalleryProgramme { code: string; prefix: string; title: string; simulators: GallerySim[] }
 interface GalleryPlay { id: string; code: string; title: string; summary: string | null; minutes: number; locale: string; content: ScenarioContent; audio: ScenarioAudio | []; programme: { code: string; title: string } | null }
 
@@ -37,10 +39,13 @@ function Gallery() {
   const base = useBase();
   const q = useQuery({ queryKey: ['sim-gallery', base.api], queryFn: () => api<{ data: GalleryProgramme[] }>(base.api) });
   const [only, setOnly] = useState<string | null>(null);
+  const [status, setStatus] = useState<ReviewStatus | null>(null);
   if (!q.data) return <div className="space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-64 rounded-2xl" /></div>;
   const all = q.data.data;
   const total = all.reduce((n, p) => n + p.simulators.length, 0);
   const shown = all.filter((p) => (only ? p.code === only : true));
+  // V1: HQ content staff see each simulator's review status, progress per programme, and can filter by status.
+  const reviewing = all.some((p) => p.simulators.some((s) => s.review));
   return (
     <div className="sw-in space-y-6">
       <header>
@@ -55,19 +60,22 @@ function Gallery() {
           </button>
         ))}
       </div>
+      {reviewing && <StatusFilter value={status} onChange={setStatus} />}
       {shown.map((p) => {
         const hue = HUES[all.indexOf(p) % HUES.length]!;
+        const sims = status ? p.simulators.filter((s) => s.review?.status === status) : p.simulators;
         return (
           <section key={p.code} aria-labelledby={`p-${p.code}`}>
             <div className="mb-3 flex items-center gap-3">
               <span className="grid size-10 place-items-center rounded-xl text-[12px] font-bold text-white" style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 45%), hsl(${hue + 30} 70% 35%))` }}>{p.prefix}</span>
               <h2 id={`p-${p.code}`} className="text-[18px] font-bold text-ink">{p.title}</h2>
             </div>
-            {p.simulators.length === 0 ? (
+            {reviewing && <ReviewProgress reviews={p.simulators.flatMap((s) => (s.review ? [s.review] : []))} />}
+            {sims.length === 0 ? (
               <p className="rounded-xl bg-surface-2 px-4 py-3 text-[14px] text-muted">{t('gal.none')}</p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {p.simulators.map((s) => {
+                {sims.map((s) => {
                   const Icon = KIT_ICON[s.kit];
                   return (
                     <Link key={s.id} to={`${base.page}/${s.id}`} className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand hover:shadow-md">
@@ -84,7 +92,7 @@ function Gallery() {
                           <span className="flex items-center gap-1"><Target className="size-3.5" />{t('gal.outcomes', { n: s.outcomes.length })}</span>
                           {s.variants > 1 && <span className="flex items-center gap-1"><Shuffle className="size-3.5" />{t('gal.variants', { n: s.variants })}</span>}
                         </span>
-                        <span className="pt-1">{s.reviewed_by ? <Badge tone="success">{t('gal.reviewed', { by: s.reviewed_by })}</Badge> : <Badge tone="warning">{t('gal.awaitingSme')}</Badge>}</span>
+                        <span className="pt-1">{s.review ? <StatusBadge review={s.review} /> : s.reviewed_by ? <Badge tone="success">{t('gal.reviewed', { by: s.reviewed_by })}</Badge> : <Badge tone="warning">{t('gal.awaitingSme')}</Badge>}</span>
                       </div>
                     </Link>
                   );
@@ -102,14 +110,19 @@ const chip = (on: boolean) => cx('rounded-full border px-3 py-1.5 text-[13px] fo
 
 function Play({ id }: { id: string }) {
   const { t, locale } = useI18n();
+  const { data: session } = useSession();
   const base = useBase();
   const q = useQuery({ queryKey: ['sim-gallery-play', id, locale], queryFn: () => api<{ data: GalleryPlay }>(`${base.api}/${id}?locale=${locale}`) });
   const [run, setRun] = useState<{ mode: SimMode; n: number } | null>(null);
   const [score, setScore] = useState<SimScore | null>(null);
+  // V1: HQ content staff review from here; the step they are on goes with a report.
+  const reviewing = base.api.startsWith('/platform') && (can(session, 'content.review') || can(session, 'content.author') || can(session, 'content.publish'));
+  const [step, setStep] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   if (q.isError) return <p className="py-10 text-center text-muted">{t('sim.notFound')}</p>;
   if (!q.data) return <div className="mx-auto max-w-3xl space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-96 rounded-2xl" /></div>;
   const sc = q.data.data;
-  const start = (mode: SimMode) => { setScore(null); setRun((r) => ({ mode, n: (r?.n ?? 0) + 1 })); };
+  const start = (mode: SimMode) => { setScore(null); setStep(sc.content.steps[0]?.id ?? null); setRun((r) => ({ mode, n: (r?.n ?? 0) + 1 })); };
   return (
     <div className="sw-in mx-auto max-w-4xl space-y-4">
       <Link to={base.page} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('gal.back')}</Link>
@@ -119,10 +132,13 @@ function Play({ id }: { id: string }) {
         {sc.summary && <p className="mt-1 text-[15px] text-muted">{sc.summary}</p>}
         <p className="mt-2 rounded-xl bg-surface-2 px-3 py-2 text-[13px] text-ink">{t('gal.nothingSaved')}</p>
       </header>
+      {reviewing && run && <ReviewPanel id={sc.id} content={sc.content} step={step} root={root} running />}
       {run ? (
-        <SimRunner key={`${run.mode}-${run.n}`} content={sc.content} mode={run.mode} customer={sc.content.job?.customer ?? null} audio={sc.audio}
-          onMove={() => undefined} onQuit={() => setRun(null)}
-          onDone={(s) => { setScore(scoreRun(sc.content, s.events, s.mode, s.variant)); setRun(null); }} />
+        <div ref={root}>
+          <SimRunner key={`${run.mode}-${run.n}`} content={sc.content} mode={run.mode} customer={sc.content.job?.customer ?? null} audio={sc.audio}
+            onMove={(s) => setStep(s.steps[s.step]?.id ?? null)} onQuit={() => setRun(null)}
+            onDone={(s) => { setScore(scoreRun(sc.content, s.events, s.mode, s.variant)); setRun(null); }} />
+        </div>
       ) : (
         <Card className="p-6">
           {score && (
@@ -138,6 +154,7 @@ function Play({ id }: { id: string }) {
           {sc.content.job?.customer && <p className="mt-4 text-[14px] text-muted">{sc.content.job.customer}</p>}
         </Card>
       )}
+      {reviewing && !run && <ReviewPanel id={sc.id} content={sc.content} step={null} root={root} running={false} />}
     </div>
   );
 }

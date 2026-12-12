@@ -82,6 +82,6 @@ final class ReviewQueue
     public static function present(ContentComment $c): array
     {
         return ['id' => $c->id, 'ref' => $c->ref, 'body' => $c->body, 'author' => $c->author_name, 'at' => $c->created_at->toIso8601String(),
-            'resolved' => $c->resolved_at !== null, 'resolved_by' => $c->resolved_by];
+            'resolved' => $c->resolved_at !== null, 'resolved_by' => $c->resolved_by, 'shot' => $c->shot !== null]; // V1: a picture of the reviewer's view
     }
 }

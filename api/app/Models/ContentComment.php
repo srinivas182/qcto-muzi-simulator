@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $author_name
  * @property Carbon|null $resolved_at
  * @property string|null $resolved_by
+ * @property string|null $shot
  * @property Carbon $created_at
  */
 class ContentComment extends Model
@@ -28,7 +29,7 @@ class ContentComment extends Model
 
     public const SUBJECTS = ['activity', 'task'];
 
-    protected $fillable = ['subject_type', 'subject_id', 'ref', 'body', 'author_id', 'author_name', 'resolved_at', 'resolved_by'];
+    protected $fillable = ['subject_type', 'subject_id', 'ref', 'body', 'author_id', 'author_name', 'resolved_at', 'resolved_by', 'shot'];
 
     protected function casts(): array
     {
