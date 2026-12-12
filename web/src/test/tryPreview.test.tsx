@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderAt } from './harness';
 
@@ -26,8 +26,40 @@ describe('Try page: more jobs to try', () => {
     expect(screen.getByText('You are on this one')).toBeInTheDocument();
     // The guided taster stays at the programme's address; the free one says how it opens; the locked one leads to applying.
     expect(screen.getByRole('link', { name: 'Try it' })).toHaveAttribute('href', '/try/cellphone-repair');
-    expect(screen.getByText('Free with sign-up, opening soon')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign up free to play' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Enrol to unlock' })).toHaveAttribute('href', '/apply/cellphone-repair?from=try');
     expect(screen.getByRole('heading', { name: 'Screens' })).toBeInTheDocument();
+  });
+
+  it('C6b: a visitor signs up free with a first name, email and consent; the free job opens and the key stays in this browser', async () => {
+    localStorage.clear();
+    let body: Record<string, unknown> | null = null;
+    const fetchMock = mockApi({
+      '/site/taster': (init?: RequestInit) => {
+        const keyed = new Headers(init?.headers).get('X-Preview-Key') === 'k'.repeat(64);
+        return { data: { academy: 'Ubuntu Skills Academy', programme: { title: 'Cellphone Repair', slug: 'cellphone-repair' }, featured: 'CPR-S02', catalogue,
+          me: keyed ? { name: 'Thandi', confirmed: false, runs: { 'CPR-S04': { score: 80, stars: 2, plays: 1 } } } : null, scenario: scenario('CPR-S02', 'A phone that won’t charge') } };
+      },
+      '/site/preview/signups': (init?: RequestInit) => { body = JSON.parse(String(init?.body)) as Record<string, unknown>; return { data: { key: 'k'.repeat(64), me: { name: 'Thandi', confirmed: false, runs: {} } } }; },
+    });
+    renderAt('/try/cellphone-repair');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign up free to play' }));
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Thandi' } });
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'thandi@example.com' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Ubuntu Skills Academy may keep my first name and email/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up and play' }));
+    await waitFor(() => expect(body).toEqual({ programme: 'cellphone-repair', name: 'Thandi', email: 'thandi@example.com', consent: true, locale: 'en' }));
+
+    // Signed up: the free job plays, the best result shows, and the key is kept for this programme only.
+    expect(await screen.findByText(/Signed up as Thandi/)).toBeInTheDocument();
+    expect(screen.getByText('Your best: 80%')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Try it' }).map((a) => a.getAttribute('href'))).toContain('/try/cellphone-repair?sim=CPR-S04');
+    expect(localStorage.getItem('sw.preview.cellphone-repair')).toBe('k'.repeat(64));
+    expect(fetchMock.mock.calls.some(([u, i]) => String(u).includes('/site/taster') && new Headers((i as RequestInit | undefined)?.headers).get('X-Preview-Key') === 'k'.repeat(64))).toBe(true);
+
+    // "Not you?" forgets the key in this browser.
+    fireEvent.click(screen.getByRole('button', { name: 'Not you?' }));
+    expect(await screen.findByRole('button', { name: 'Sign up free to play' })).toBeInTheDocument();
+    expect(localStorage.getItem('sw.preview.cellphone-repair')).toBeNull();
   });
 });

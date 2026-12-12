@@ -64,6 +64,7 @@ use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Sites\ApplicationController;
+use App\Http\Controllers\Api\V1\Sites\PreviewSignupController;
 use App\Http\Controllers\Api\V1\Sites\SiteAdminController;
 use App\Http\Controllers\Api\V1\Sites\TasterController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
@@ -152,6 +153,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
     Route::middleware(['tenant', 'support'])->group(function () use ($authRoutes, $accessRoutes, $assistantRoutes): void {
         Route::get('/tenant', CurrentTenantController::class)->name('tenant.current');
         Route::get('/site/taster', [TasterController::class, 'show'])->middleware('throttle:30,1')->name('site.taster'); // W6.2: public, no sign-in
+        // C6b: free sign-up on the Try page (public, keyed by the visitor's private key).
+        Route::post('/site/preview/signups', [PreviewSignupController::class, 'store'])->middleware('throttle:10,1,preview-signup')->name('site.preview.signup');
+        Route::post('/site/preview/runs', [PreviewSignupController::class, 'run'])->middleware('throttle:30,1,preview-run')->name('site.preview.run');
+        Route::post('/site/preview/confirm', [PreviewSignupController::class, 'confirm'])->middleware('throttle:10,1,preview-confirm')->name('site.preview.confirm');
 
         Route::middleware('throttle:auth')->group(function (): void {
             Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
@@ -191,6 +196,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::middleware('permission:learners.manage')->group(function (): void { // Sprint 10.3: applications from the website
                 Route::get('/applications', [ApplicationController::class, 'index'])->name('applications.index');
+                Route::get('/preview-signups', [PreviewSignupController::class, 'index'])->name('preview-signups.index'); // C6b: free sign-ups from the Try page
                 Route::get('/applications.csv', [ApplicationController::class, 'csv'])->middleware('throttle:20,1')->name('applications.csv');
                 Route::patch('/applications/{application}', [ApplicationController::class, 'update'])->whereUuid('application')->name('applications.update');
                 Route::post('/applications/{application}/accept', [ApplicationController::class, 'accept'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.accept');

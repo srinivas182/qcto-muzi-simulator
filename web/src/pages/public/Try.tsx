@@ -1,5 +1,5 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle2, Compass, CircleDashed, Clock, LifeBuoy, ListChecks, Lock, Play, RotateCcw, ShieldCheck, Trophy, UserPlus } from 'lucide-react';
 import { useParams, useSearchParams } from 'react-router';
 import { scoreRun, starsFor, type LearnScenario, type SimScore, type SimState } from '@simuwork/core';
@@ -7,7 +7,7 @@ import { Confetti, Stars } from '../../components/rewards/Rewards';
 import { SimRunner } from '../../components/sim/SimRunner';
 import { canExplore, Explore } from '../../components/sim/Explore';
 import { Card, Skeleton } from '../../components/ui';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { usePublicTenant } from '../../lib/session';
 
@@ -16,6 +16,18 @@ interface Taster {
   academy: string; programme: { title: string; slug: string }; others?: { title: string; slug: string }[]; scenario: LearnScenario;
   /** C6a: the taster's code, and the programme's jobs by skill family with what a visitor may do with each. */
   featured?: string; catalogue?: { family: string; sims: CatalogueSim[] }[];
+  /** C6b: the visitor's free sign-up for this programme, when this browser has its key. */
+  me?: Me | null;
+}
+interface Me { name: string; confirmed: boolean; runs: Record<string, { score: number; stars: number; plays: number }> }
+
+// C6b: the free sign-up's private key for a programme, kept in this browser only (it can fail in private modes).
+const keyName = (slug: string) => `sw.preview.${slug}`;
+function readKey(slug: string): string | null {
+  try { return localStorage.getItem(keyName(slug)); } catch { return null; }
+}
+function writeKey(slug: string, key: string | null): void {
+  try { if (key) localStorage.setItem(keyName(slug), key); else localStorage.removeItem(keyName(slug)); } catch { /* nothing to keep */ }
 }
 type Result = { score: number; stars: number; completed: boolean; passed: boolean; steps: SimScore['steps']; guided: boolean };
 
@@ -32,9 +44,27 @@ export default function Try() {
   const tenant = usePublicTenant();
   const { slug } = useParams();
   // C6a: ?sim=<code> plays another job of the programme that HQ offers without sign-up.
-  const sim = useSearchParams()[0].get('sim') ?? '';
-  const q = useQuery({ queryKey: ['taster', locale, slug ?? '', sim], retry: false,
-    queryFn: () => api<{ data: Taster }>(`/site/taster?locale=${locale}${slug ? `&programme=${encodeURIComponent(slug)}` : ''}${slug && sim ? `&sim=${encodeURIComponent(sim)}` : ''}`) });
+  const [params] = useSearchParams();
+  const sim = params.get('sim') ?? '';
+  // C6b: the emailed link carries the key (?key=…): keep it in this browser, confirm the address, and tidy the address bar.
+  const linkKey = params.get('key');
+  const [key, setKey] = useState<string | null>(() => (slug ? linkKey ?? readKey(slug) : null));
+  useEffect(() => {
+    if (!slug || !linkKey) return;
+    writeKey(slug, linkKey);
+    void api('/site/preview/confirm', { method: 'POST', headers: { 'X-Preview-Key': linkKey } }).catch(() => undefined);
+    window.history.replaceState(null, '', sim ? `?sim=${encodeURIComponent(sim)}` : window.location.pathname);
+  }, [slug, linkKey, sim]);
+  const keyed = key ? { 'X-Preview-Key': key } : undefined;
+  const qc = useQueryClient();
+  const queryKey = useMemo(() => ['taster', locale, slug ?? '', sim, key ?? ''], [locale, slug, sim, key]);
+  const q = useQuery({ queryKey, retry: false,
+    queryFn: () => api<{ data: Taster }>(`/site/taster?locale=${locale}${slug ? `&programme=${encodeURIComponent(slug)}` : ''}${slug && sim ? `&sim=${encodeURIComponent(sim)}` : ''}`, { headers: keyed }) });
+  const [saved, setSaved] = useState(false);
+  // A key this academy no longer knows (deleted after a year, or from another site) is forgotten.
+  const stale = key !== null && q.data !== undefined && q.data.data.me === null;
+  useEffect(() => { if (stale && slug) { writeKey(slug, null); setKey(null); } }, [stale, slug]);
+  const signedUp = (k: string | null) => { if (slug) writeKey(slug, k); setKey(k); };
   const [run, setRun] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [guided, setGuided] = useState(true);
@@ -44,10 +74,18 @@ export default function Try() {
   const onDone = useCallback((s: SimState) => {
     if (!sc) return;
     const r = scoreRun(sc.content, s.events, 'practice', s.variant);
-    setDone({ score: r.score, stars: starsFor(r.completed, r.passed, r.score, r.critical), completed: r.completed, passed: r.passed, steps: r.steps, guided });
+    const stars = starsFor(r.completed, r.passed, r.score, r.critical);
+    setDone({ score: r.score, stars, completed: r.completed, passed: r.passed, steps: r.steps, guided });
     setPlaying(false);
+    // C6b: a signed-up visitor's result on their own (not guided) is kept, best score per job.
+    setSaved(false);
+    if (key && q.data?.data.me && !guided && r.completed) {
+      void api<{ data: Me }>('/site/preview/runs', { method: 'POST', headers: { 'X-Preview-Key': key }, body: { sim: sc.code, score: r.score, stars } })
+        .then((res) => { setSaved(true); qc.setQueryData<{ data: Taster }>(queryKey, (old) => (old ? { data: { ...old.data, me: res.data } } : old)); })
+        .catch(() => undefined);
+    }
     window.scrollTo({ top: 0 });
-  }, [sc, guided]);
+  }, [sc, guided, key, q.data, qc, queryKey]);
   const noop = useCallback(() => undefined, []);
   const start = (withGuide: boolean) => { setExploring(false); setGuided(withGuide); setDone(null); setRun((n) => n + 1); setPlaying(true); window.scrollTo({ top: 0 }); };
   const explore = () => { setDone(null); setExploring(true); window.scrollTo({ top: 0 }); };
@@ -102,7 +140,7 @@ export default function Try() {
     </section>
   );
 
-  const more = <MoreJobs d={d} playing={sc.code} apply={apply} />;
+  const more = <MoreJobs d={d} playing={sc.code} apply={apply} onKey={signedUp} />;
 
   if (done?.guided) {
     return (
@@ -167,6 +205,7 @@ export default function Try() {
               <h1 className="mt-1 text-[30px] font-bold leading-tight md:text-[38px]">{heading}</h1>
               <div className="mt-3"><Stars n={done.stars} pop /></div>
               <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/85">{t('try.res.body', { score: done.score, mark: sc.content.pass_mark })}</p>
+              {saved && <p role="status" className="mt-2 text-[14px] font-semibold text-white">{t('try.res.saved')}</p>}
             </div>
           </div>
         </section>
@@ -261,33 +300,50 @@ export default function Try() {
 
 /**
  * C6a: the programme's other jobs, by skill family. Open ones play here (practice, nothing saved); the rest show a
- * one-line preview with what unlocks them. Only HQ-validated simulators are ever open.
+ * one-line preview with what unlocks them. Only HQ-validated simulators are ever open or free.
+ * C6b: free ones play after a free sign-up (first name, email, consent), and a signed-up visitor sees their best results.
  */
-function MoreJobs({ d, playing, apply }: { d: Taster; playing: string; apply: string }) {
+function MoreJobs({ d, playing, apply, onKey }: { d: Taster; playing: string; apply: string; onKey: (key: string | null) => void }) {
   const { t } = useI18n();
+  const [signing, setSigning] = useState(false);
   const families = d.catalogue ?? [];
   if (families.reduce((n, f) => n + f.sims.length, 0) < 2) return null;
   const base = `/try/${d.programme.slug}`;
+  const me = d.me ?? null;
+  const hasFree = families.some((f) => f.sims.some((s) => s.level === 'free'));
   return (
     <section aria-labelledby="try-more" className="mx-auto w-full max-w-5xl px-5 pb-12">
-      <h2 id="try-more" className="text-[22px] font-bold text-ink">{t('try.cat.title')}</h2>
-      <p className="mt-1 text-[14px] text-muted">{t('try.cat.lead')}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="try-more" className="text-[22px] font-bold text-ink">{t('try.cat.title')}</h2>
+          <p className="mt-1 text-[14px] text-muted">{t('try.cat.lead')}</p>
+        </div>
+        {me && (
+          <p className="text-[13px] text-muted">{t('try.su.as', { name: me.name })} · <button type="button" onClick={() => onKey(null)} className="font-semibold text-ink underline-offset-2 hover:underline">{t('try.su.notYou')}</button></p>
+        )}
+      </div>
+      {signing && !me && hasFree && <SignUp d={d} onKey={(k) => { setSigning(false); onKey(k); }} onCancel={() => setSigning(false)} />}
       {families.map((f) => (
         <div key={f.family} className="mt-6">
           <h3 className="text-[15px] font-bold text-ink">{f.family}</h3>
           <ul className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {f.sims.map((s) => {
               const featured = s.code === d.featured;
-              const open = s.level === 'open' || featured;
+              const playable = s.level === 'open' || featured || (s.level === 'free' && me !== null);
+              const best = me?.runs[s.code];
               return (
-                <li key={s.code} className={`flex flex-col rounded-xl border bg-surface p-4 ${open ? 'border-line' : 'border-dashed border-line'}`}>
+                <li key={s.code} className={`flex flex-col rounded-xl border bg-surface p-4 ${playable ? 'border-line' : 'border-dashed border-line'}`}>
                   <span className="text-[15px] font-semibold text-ink">{s.title}</span>
                   {s.summary && <span className="mt-1 line-clamp-2 text-[13px] text-muted">{s.summary}</span>}
-                  <span className="mt-2 flex items-center gap-1.5 text-[12.5px] text-muted"><Clock aria-hidden className="size-3.5" />{t('try.meta.minutes', { minutes: s.minutes })}</span>
+                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
+                    <span className="inline-flex items-center gap-1.5"><Clock aria-hidden className="size-3.5" />{t('try.meta.minutes', { minutes: s.minutes })}</span>
+                    {s.level === 'free' && <span className="inline-flex items-center gap-1.5 font-semibold text-ink"><UserPlus aria-hidden className="size-3.5 text-brand" />{t('try.cat.free')}</span>}
+                    {best && <span className="font-semibold text-ink">{t('try.cat.best', { score: best.score })}</span>}
+                  </span>
                   <span className="mt-auto pt-3">
                     {s.code === playing ? <span className="text-[13px] font-semibold text-brand">{t('try.cat.here')}</span>
-                      : open ? <a href={featured ? base : `${base}?sim=${encodeURIComponent(s.code)}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-[14px] font-semibold text-white hover:opacity-95"><Play aria-hidden className="size-3.5 fill-current" />{t('try.cat.try')}</a>
-                        : s.level === 'free' ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink"><UserPlus aria-hidden className="size-4 text-brand" />{t('try.cat.free')}</span>
+                      : playable ? <a href={featured ? base : `${base}?sim=${encodeURIComponent(s.code)}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-[14px] font-semibold text-white hover:opacity-95"><Play aria-hidden className="size-3.5 fill-current" />{t('try.cat.try')}</a>
+                        : s.level === 'free' ? <button type="button" onClick={() => setSigning(true)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-brand px-4 text-[14px] font-semibold text-brand hover:bg-brand-soft"><UserPlus aria-hidden className="size-4" />{t('try.cat.signup')}</button>
                           : <a href={apply} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:text-brand"><Lock aria-hidden className="size-4 text-muted" />{t('try.cat.locked')}</a>}
                   </span>
                 </li>
@@ -297,6 +353,49 @@ function MoreJobs({ d, playing, apply }: { d: Taster; playing: string; apply: st
         </div>
       ))}
     </section>
+  );
+}
+
+/** C6b: the free sign-up form: a first name, an email and one consent tick. An email already signed up gets a link. */
+function SignUp({ d, onKey, onCancel }: { d: Taster; onKey: (key: string) => void; onCancel: () => void }) {
+  const { t, locale } = useI18n();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setNote(null);
+    api<{ data: { key?: string; emailed?: boolean } }>('/site/preview/signups', { method: 'POST', body: { programme: d.programme.slug, name: name.trim(), email: email.trim(), consent, locale } })
+      .then((r) => { if (r.data.key) onKey(r.data.key); else setNote({ ok: true, text: t('try.su.emailed') }); })
+      .catch((err: unknown) => setNote({ ok: false, text: err instanceof ApiError ? Object.values(err.errors)[0]?.[0] ?? err.message : t('common.error') }))
+      .finally(() => setBusy(false));
+  };
+  const field = 'h-11 w-full rounded-lg border-[1.5px] border-line bg-surface px-3 text-[15px] text-ink focus:border-brand focus:outline-none';
+  return (
+    <form onSubmit={submit} aria-labelledby="try-su" className="mt-5 grid gap-3 rounded-xl border border-brand/40 bg-surface p-5 sm:grid-cols-2">
+      <div className="sm:col-span-2">
+        <h3 id="try-su" className="text-[17px] font-bold text-ink">{t('try.su.title')}</h3>
+        <p className="mt-1 text-[14px] text-muted">{t('try.su.lead')}</p>
+      </div>
+      <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('try.su.name')}
+        <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} autoComplete="given-name" className={field} />
+      </label>
+      <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('try.su.email')}
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={190} autoComplete="email" className={field} />
+      </label>
+      <label className="flex items-start gap-2.5 text-[13px] leading-relaxed text-ink sm:col-span-2">
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]" />
+        {t('try.su.consent', { academy: d.academy })}
+      </label>
+      {note && <p role={note.ok ? 'status' : 'alert'} className={`text-[14px] sm:col-span-2 ${note.ok ? 'text-ink' : 'text-[#B42318]'}`}>{note.text}</p>}
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <button type="submit" disabled={busy} className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-5 text-[15px] font-semibold text-white hover:opacity-95 disabled:opacity-60"><UserPlus aria-hidden className="size-4" />{t('try.su.submit')}</button>
+        <button type="button" onClick={onCancel} className="inline-flex h-11 items-center px-3 text-[14px] font-medium text-muted hover:text-ink">{t('common.cancel')}</button>
+      </div>
+    </form>
   );
 }
 

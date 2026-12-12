@@ -10,6 +10,7 @@ use App\Learning\ScenarioContent;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Programmes\WebsitePreview;
+use App\Sites\PreviewSignups;
 use App\Sites\ProviderSite;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ use Illuminate\Support\Str;
  */
 final class TasterController extends Controller
 {
-    public function __construct(private readonly TenantContext $context, private readonly ProviderSite $sites, private readonly WebsitePreview $preview) {}
+    public function __construct(private readonly TenantContext $context, private readonly ProviderSite $sites, private readonly WebsitePreview $preview, private readonly PreviewSignups $signups) {}
 
     public function show(Request $request): JsonResponse
     {
@@ -38,10 +39,15 @@ final class TasterController extends Controller
         abort_if($activity === null, 404);
         // C6a: another job of this programme that HQ offers without sign-up (validated, practice only, nothing saved).
         $featured = $activity->code;
+        // C6b: a free sign-up's key (from this browser or the emailed link) also opens the jobs offered with sign-up.
+        $signup = $wanted === null ? null : $this->signups->byKey($request->header('X-Preview-Key'));
+        if ($signup !== null && $signup->programme_id !== $wanted->id) {
+            $signup = null;
+        }
         $sim = $request->query('sim');
         if (is_string($sim) && $sim !== '') {
             abort_if($wanted === null, 404);
-            $activity = $this->preview->open($wanted, $sim);
+            $activity = $this->preview->open($wanted, $sim) ?? ($signup !== null ? $this->signups->playable($signup, $wanted, $sim) : null);
             abort_if($activity === null, 404);
         }
         $locale = LearnContent::locale($request->query('locale'));
@@ -59,11 +65,12 @@ final class TasterController extends Controller
             // C6a: the programme's jobs by skill family, each open (play now), free (with sign-up) or locked.
             'featured' => $featured,
             'catalogue' => $this->preview->catalogue($programme),
+            'me' => $signup !== null ? $this->signups->me($signup) : null,
             'scenario' => [
                 'id' => $activity->id, 'code' => $activity->code, 'title' => $activity->title, 'summary' => $activity->summary, 'minutes' => $activity->minutes,
                 'content_version' => $activity->content_version, 'locale' => $served, 'content' => $content, 'audio' => LearnContent::audio($content, $served),
                 'lessons' => [], 'results' => ['practice' => null, 'job' => null], 'roleplay' => false,
             ],
-        ]])->header('Cache-Control', 'public, max-age=300');
+        ]])->header('Cache-Control', $signup !== null ? 'private, no-store' : 'public, max-age=300')->setVary('X-Preview-Key');
     }
 }
