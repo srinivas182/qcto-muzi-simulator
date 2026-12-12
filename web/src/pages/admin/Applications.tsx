@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
+import { Download, Mail, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { APPLICATION_STATUSES, whatsappLink, type ApplicationsPage, type ApplicationStatus, type SiteApplication } from '@simuwork/core';
 import { useSignedIn } from '../../app/access';
@@ -60,6 +60,7 @@ export default function Applications() {
         </Card>
       )}
       {current && <ApplicationDrawer app={current} classes={q.data!.classes} onClose={() => setOpen(null)} />}
+      <FreeSignups />
     </div>
   );
 }
@@ -140,5 +141,39 @@ function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; cl
         {error && <p role="alert" className="text-[13px] font-medium text-[#C92A2F]">{error.field('cohort_id') ?? error.message}</p>}
       </div>
     </Drawer>
+  );
+}
+
+interface FreeSignup { id: string; name: string; email: string; confirmed: boolean; programme: { code: string; title: string; slug: string }; jobs: number; best: number | null; signed_up_at: string; last_seen_at: string }
+
+/**
+ * C6b: visitors who signed up free on the Try page to play more jobs. Each is a lead: how far they got, and a ready
+ * email inviting them to apply. Shown once there is at least one; deleted 12 months after the last visit (POPIA).
+ */
+function FreeSignups() {
+  const { t, locale } = useI18n();
+  const q = useQuery({ queryKey: ['preview-signups'], queryFn: () => api<{ data: FreeSignup[] }>('/preview-signups') });
+  const list = q.data?.data ?? [];
+  if (list.length === 0) return null;
+  return (
+    <section aria-labelledby="apl-fs" className="mt-8">
+      <h2 id="apl-fs" className="text-[18px] font-bold text-ink">{t('apl.fs.title')} <span className="text-muted">{list.length}</span></h2>
+      <p className="mb-3 mt-1 text-[14px] text-muted">{t('apl.fs.lead')}</p>
+      <Card className="divide-y divide-line">
+        {list.map((f) => {
+          const invite = `mailto:${f.email}?subject=${encodeURIComponent(t('apl.fs.inviteSubject', { programme: f.programme.title }))}&body=${encodeURIComponent(t('apl.fs.inviteBody', { name: f.name, url: `${window.location.origin}/apply/${f.programme.slug}?from=preview` }))}`;
+          return (
+            <div key={f.id} className="flex flex-wrap items-center gap-3 p-4">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">{f.name} <span className="font-normal text-muted">· {f.email}</span></div>
+                <div className="text-[13px] text-muted">{f.programme.title} · {t('apl.fs.played', { n: f.jobs })}{f.best !== null ? ` · ${t('apl.fs.best', { score: f.best })}` : ''} · {t('apl.fs.seen', { when: relativeTime(f.last_seen_at, locale) })}</div>
+              </div>
+              <Badge tone={f.confirmed ? 'success' : 'neutral'}>{t(f.confirmed ? 'apl.fs.confirmed' : 'apl.fs.unconfirmed')}</Badge>
+              <a href={invite} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink hover:border-brand"><Mail className="size-4" />{t('apl.fs.invite')}</a>
+            </div>
+          );
+        })}
+      </Card>
+    </section>
   );
 }

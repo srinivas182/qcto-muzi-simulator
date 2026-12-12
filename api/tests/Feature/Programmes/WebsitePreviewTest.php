@@ -10,15 +10,18 @@ use App\Models\Activity;
 use App\Models\Centre;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\PreviewSignup;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
+use App\Notifications\PreviewLink;
 use App\Programmes\GuideImporter;
 use App\Programmes\SimulatorReviews;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Access\AccessTestCase;
 
-/** Sprint C6a: HQ offers validated simulators on the academies' websites before enrolment, within per-family limits. */
+/** Sprints C6a and C6b: HQ offers validated simulators on the academies' websites before enrolment, within per-family limits. */
 final class WebsitePreviewTest extends AccessTestCase
 {
     private const TRY = 'http://ubuntu.simuwork.test/api/v1/site/taster?programme=technical-support';
@@ -95,6 +98,68 @@ final class WebsitePreviewTest extends AccessTestCase
 
         // Back to enrolled only.
         $level('TS-S90', null, $manager)->assertOk()->assertJsonPath('data.preview', null);
+    }
+
+    public function test_c6b_a_visitor_signs_up_free_plays_the_free_jobs_and_keeps_the_best_result_as_a_lead_for_the_academy(): void
+    {
+        Notification::fake();
+        [$expertUser] = $this->person(null, 'sme_reviewer', ['email' => 'nomsa@muzhi.test', 'name' => 'Nomsa Dube']);
+        $this->validate($expertUser, ['TS-S90', 'TS-S91', 'TS-S92']);
+        DB::table('programmes')->where('code', 'technical-support')->update(['preview' => json_encode(['TS-S90' => 'open', 'TS-S91' => 'free'])]);
+        $this->publishSite();
+        $host = 'http://ubuntu.simuwork.test/api/v1';
+        $form = ['programme' => 'technical-support', 'name' => 'Thandi', 'email' => 'Thandi@Example.com', 'locale' => 'zu'];
+
+        // Consent is required; nothing is stored without it.
+        $this->fresh()->postJson("{$host}/site/preview/signups", $form)->assertUnprocessable()->assertJsonValidationErrors('consent');
+        $key = $this->fresh()->postJson("{$host}/site/preview/signups", $form + ['consent' => true])->assertCreated()
+            ->assertJsonPath('data.me.name', 'Thandi')->json('data.key');
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $key);
+        $row = $this->in(fn () => PreviewSignup::query()->firstOrFail());
+        $this->assertSame(['thandi@example.com', '2026-12', 'zu'], [$row->email, $row->consent_version, $row->locale]);
+        $this->assertNotSame($key, $row->key_hash); // only the hash is kept
+        Notification::assertSentOnDemand(PreviewLink::class, fn (PreviewLink $n) => str_ends_with($n->url, "/try/technical-support?key={$key}"));
+
+        // The same address again: the link goes by email, no key in the page.
+        $this->fresh()->postJson("{$host}/site/preview/signups", $form + ['consent' => true, 'name' => 'Someone else'])->assertStatus(202)->assertJsonMissingPath('data.key');
+        Notification::assertSentOnDemandTimes(PreviewLink::class, 2);
+
+        // With the key: the free job plays; a locked one doesn't; without the key the free one is refused.
+        $k = ['X-Preview-Key' => $key];
+        $this->fresh()->getJson(self::TRY.'&sim=TS-S91')->assertNotFound();
+        $this->fresh()->getJson(self::TRY.'&sim=TS-S91', $k)->assertOk()->assertJsonPath('data.scenario.code', 'TS-S91')->assertJsonPath('data.me.name', 'Thandi')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->fresh()->getJson(self::TRY.'&sim=TS-S92', $k)->assertNotFound();
+
+        // Results: the best is kept and the plays counted; a locked job can't be recorded; a wrong key is refused.
+        $this->fresh()->postJson("{$host}/site/preview/runs", ['sim' => 'TS-S91', 'score' => 80, 'stars' => 2], $k)->assertOk();
+        $this->fresh()->postJson("{$host}/site/preview/runs", ['sim' => 'TS-S91', 'score' => 60, 'stars' => 1], $k)->assertOk()
+            ->assertJsonPath('data.runs.TS-S91', ['score' => 80, 'stars' => 2, 'plays' => 2]);
+        $this->fresh()->postJson("{$host}/site/preview/runs", ['sim' => 'TS-S92', 'score' => 90, 'stars' => 3], $k)->assertNotFound();
+        $this->fresh()->postJson("{$host}/site/preview/runs", ['sim' => 'TS-S91', 'score' => 90, 'stars' => 3], ['X-Preview-Key' => str_repeat('a', 64)])->assertUnauthorized();
+
+        // The emailed link confirms the address.
+        $this->fresh()->postJson("{$host}/site/preview/confirm", [], $k)->assertOk()->assertJsonPath('data.confirmed', true);
+
+        // The academy sees the lead; another academy sees nothing of it.
+        [, $admin] = $this->fresh()->person($this->ubuntu, 'tp_admin', ['email' => 'admin2@ubuntu.test']);
+        $lead = $this->fresh()->getJson($this->url('/preview-signups'), $this->bearer($admin))->assertOk()->json('data.0');
+        $this->assertSame(['Thandi', 'thandi@example.com', true, 1, 80], [$lead['name'], $lead['email'], $lead['confirmed'], $lead['jobs'], $lead['best']]);
+        [, $other] = $this->fresh()->person($this->lebone, 'tp_admin', ['email' => 'admin@lebone.test']);
+        $this->fresh()->getJson($this->url('/preview-signups', 'lebone.simuwork.test'), $this->bearer($other))->assertOk()->assertJsonPath('data', []);
+
+        // POPIA: deleted 12 months after the last visit.
+        $this->in(fn () => PreviewSignup::query()->update(['last_seen_at' => now()->subMonths(13)]));
+        $this->artisan('applications:purge')->assertSuccessful();
+        $this->assertSame(0, $this->in(fn () => PreviewSignup::query()->count()));
+    }
+
+    private function in(callable $fn): mixed
+    {
+        $r = app(TenantContext::class)->runAs($this->ubuntu, $fn);
+        app(TenantContext::class)->clear();
+
+        return $r;
     }
 
     /** @param list<string> $codes */

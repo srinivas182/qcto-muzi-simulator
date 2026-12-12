@@ -53,6 +53,42 @@ Part of `programme-technical-support.md` (approved 12 Dec 2026). Built as four s
   - the change is audited.
 - Web: the HQ level picker, and the Try page catalogue (play an open job; locked cards link to apply).
 
+## C6b — free sign-up level
+
+1. **Sign up free on the Try page.** A "Free with sign-up" job shows **Sign up free to play**. The form asks for:
+   - a first name;
+   - an email address;
+   - one POPIA consent tick: the academy may keep these details and contact the visitor about the programme.
+   Nothing else is asked: no ID number and no phone. Applying still asks for those, as before.
+2. **Progress is saved.**
+   - The browser keeps a private key, and the best score and stars for each job are kept on the server.
+   - "Signed up as Thandi · Not you?" clears the key from that browser.
+   - An email link opens the same progress on another device, and clicking it confirms the address.
+   - An email address that already signed up gets the link by email instead of a new account. Nobody can see
+     another person's progress by typing their address.
+3. **Every sign-up is a lead for the academy.**
+   - Applications gets a **Free sign-ups** list: name, email, programme, jobs played, best score, and when they were
+     last on.
+   - It also shows whether the email was confirmed, and an **Invite to apply** link to the programme's application.
+4. **Free jobs are only those HQ offers as free, and still validated (C6a).** Open jobs stay open to everyone.
+5. **POPIA.**
+   - Minimal data, with the consent version recorded.
+   - Each academy's data is behind row-level security.
+   - A sign-up is deleted 12 months after its last visit (`applications:purge` handles both).
+   - The visitor's key is stored only as a hash.
+
+### Tests
+
+- API:
+  - sign-up needs consent;
+  - a repeat email gets a link, not a key;
+  - a key plays free jobs and not locked ones;
+  - runs keep the best score;
+  - another academy can't see the sign-ups (RLS);
+  - the email link confirms the address;
+  - purge after 12 months.
+- Web: sign up on the Try page, then a free job plays and its result is saved; the provider's Free sign-ups list.
+
 ## Gaps we fill and best recommendations
 
 | Gap | Recommendation | When |

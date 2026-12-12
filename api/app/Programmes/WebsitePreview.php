@@ -104,7 +104,17 @@ final class WebsitePreview
     /** The published simulator a visitor may play without signing up, or null. */
     public function open(Programme $programme, string $code): ?Activity
     {
-        if (($programme->preview[$code] ?? null) !== self::OPEN) {
+        return $this->playable($programme, $code, [self::OPEN]);
+    }
+
+    /**
+     * The published, validated simulator with one of these levels, or null (C6b: a free sign-up plays open and free).
+     *
+     * @param  list<string>  $levels
+     */
+    public function playable(Programme $programme, string $code, array $levels): ?Activity
+    {
+        if (! in_array($programme->preview[$code] ?? null, $levels, true)) {
             return null;
         }
         $a = $this->simulators($programme)->first(fn (Activity $s) => $s->code === $code);

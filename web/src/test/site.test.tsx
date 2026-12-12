@@ -58,6 +58,21 @@ describe('Provider website (Sprint 10)', () => {
     vi.useRealTimers();
   });
 
+  it('C6b: lists the free sign-ups from the Try page as leads, with an email inviting each to apply', async () => {
+    mockApi({
+      '/applications': page,
+      '/preview-signups': { data: [{ id: 's1', name: 'Thandi', email: 'thandi@example.com', confirmed: true, programme: { code: 'technical-support', title: 'Technical Support', slug: 'technical-support' },
+        jobs: 2, best: 85, signed_up_at: new Date().toISOString(), last_seen_at: new Date().toISOString() }] },
+    }, session({ permissions: ['learners.manage'], navigation: nav('admin', 'admin.applications') }));
+    renderAt('/admin/applications');
+    expect(await screen.findByRole('heading', { name: /Free sign-ups/ })).toBeInTheDocument();
+    expect(screen.getByText(/2 jobs played · best 85%/)).toBeInTheDocument();
+    expect(screen.getByText('Email confirmed')).toBeInTheDocument();
+    const invite = screen.getByRole('link', { name: 'Invite to apply' }).getAttribute('href') ?? '';
+    expect(invite).toMatch(/^mailto:thandi@example\.com\?subject=/);
+    expect(decodeURIComponent(invite)).toContain('/apply/technical-support?from=preview');
+  });
+
   it('works through an application: call, WhatsApp, and accept into a class with the invitation to share', async () => {
     const calls = mockApi({
       '/applications': page,
