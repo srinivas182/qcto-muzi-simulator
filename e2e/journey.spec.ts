@@ -30,6 +30,20 @@ async function openProgramme(page: Page, programme: string) {
   await page.locator('div').filter({ has: page.getByRole('heading', { name: programme, exact: true }) }).filter({ has: all }).last().getByRole('link', { name: 'See all lessons and simulators' }).click();
 }
 
+/** J1: open a lesson or simulator from the learning path, opening its unit first when it is folded. */
+async function openOnPath(page: Page, name: RegExp) {
+  const path = page.getByRole('list', { name: 'My programme' });
+  await expect(path).toBeVisible();
+  const link = path.getByRole('link', { name });
+  if (!(await link.first().isVisible())) {
+    for (const unit of await path.locator('button[aria-expanded="false"]').all()) {
+      await unit.click();
+      if (await link.first().isVisible()) break;
+    }
+  }
+  await link.first().click();
+}
+
 async function signIn(page: Page, base: string, email: string) {
   await page.addInitScript(() => { try { localStorage.setItem('sw.tour.off', '1'); } catch { /* ignore */ } }); // the first-run tour has its own test
   await page.goto(`${base}/sign-in`);
@@ -72,7 +86,7 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await learner.goto(`${provider}/learn`);
   // Thandiwe is in two classes: open the one by its programme name.
   await openProgramme(learner, 'Technical Support');
-  await learner.getByRole('link', { name: /A caller can’t print/ }).last().click(); // the recap card may also suggest it
+  await openOnPath(learner, /A caller can’t print/);
   const start = learner.getByRole('button', { name: 'Start' });
   const job = learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last();
   await job.getByRole('button', { name: 'Start' }).click();
@@ -191,7 +205,7 @@ test('courses: presenter intro, animated explainer, and the Daily review', async
   await signIn(learner, provider, 'learner@ubuntu.demo');
   await learner.goto(`${provider}/learn`);
   await learner.getByRole('link', { name: 'See all lessons and simulators' }).first().click();
-  await learner.getByRole('link', { name: /Working safely inside a PC/ }).first().click();
+  await openOnPath(learner, /Working safely inside a PC/);
   await expect(learner.getByText('Sipho says')).toBeVisible();
   await expect(learner.getByLabel('Scene 1 of 5')).toBeVisible();
   await learner.getByRole('button', { name: 'Next scene' }).click();
