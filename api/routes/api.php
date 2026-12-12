@@ -54,6 +54,7 @@ use App\Http\Controllers\Api\V1\Programmes\ProviderProgrammeController;
 use App\Http\Controllers\Api\V1\Programmes\ReferencePageController;
 use App\Http\Controllers\Api\V1\Programmes\ReviewQueueController;
 use App\Http\Controllers\Api\V1\Programmes\SimulatorGalleryController;
+use App\Http\Controllers\Api\V1\Programmes\SimulatorReviewController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Providers\TrainerPresenterController;
@@ -449,6 +450,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/content-comments', [ReviewQueueController::class, 'store'])->middleware('throttle:60,1')->name('content-comments.store');
                 Route::patch('/content-comments/{comment}', [ReviewQueueController::class, 'resolve'])->whereUuid('comment')->name('content-comments.resolve');
                 Route::get('/activities/{activity}', [LessonStudioController::class, 'show'])->whereUuid('activity')->name('activities.show');
+                // V1: experts validate published simulators from the gallery.
+                Route::get('/simulators/{activity}/review', [SimulatorReviewController::class, 'show'])->whereUuid('activity')->name('simulators.review');
+                Route::post('/simulators/{activity}/reports', [SimulatorReviewController::class, 'report'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.reports');
+                Route::get('/review-shots/{comment}', [SimulatorReviewController::class, 'shot'])->whereUuid('comment')->name('review-shots.show');
+            });
+            Route::middleware('permission:content.review')->group(function (): void {
+                Route::post('/simulators/{activity}/validate', [SimulatorReviewController::class, 'approve'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.validate');
+                Route::post('/simulators/{activity}/request-changes', [SimulatorReviewController::class, 'requestChanges'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.request-changes');
             });
             Route::middleware('permission:content.author')->group(function (): void {
                 Route::post('/programmes/{programme}/activities', [LessonStudioController::class, 'store'])->name('programmes.activities.store');

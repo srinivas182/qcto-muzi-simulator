@@ -638,6 +638,19 @@ export class SceneView {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /**
+   * V1: a JPEG of what is on screen now, for a reviewer's report. It draws the frame and reads it back in the same
+   * task, so the drawing buffer need not be preserved (which would slow every frame).
+   */
+  snapshot(): string | null {
+    try {
+      this.render();
+      return this.renderer.domElement.toDataURL('image/jpeg', 0.8);
+    } catch {
+      return null;
+    }
+  }
+
   dispose() {
     cancelAnimationFrame(this.pumpFrame);
     cancelAnimationFrame(this.settleFrame);

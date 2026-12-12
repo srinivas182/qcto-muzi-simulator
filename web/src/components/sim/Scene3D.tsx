@@ -1,3 +1,4 @@
+import { registerSnapshot } from '../../sim/snapshot';
 import { useEffect, useRef, useState } from 'react';
 import type { SimEffect } from '@simuwork/core';
 import { SCENE_DEFS } from '../../sim/scenes';
@@ -67,7 +68,8 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
     });
     view.apply(first.current.scene, first.current.holding);
     world.current = view;
-    return () => { view.dispose(); world.current = null; };
+    const unregister = registerSnapshot(canvas.current, () => view.snapshot());
+    return () => { unregister(); view.dispose(); world.current = null; };
   }, [sceneId, quality]);
   useEffect(() => { first.current = { scene, holding }; world.current?.apply(scene, holding); }, [scene, holding]);
   useEffect(() => { if (effect) world.current?.flash(effect.kind); }, [effect]);

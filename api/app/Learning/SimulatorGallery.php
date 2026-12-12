@@ -7,6 +7,7 @@ namespace App\Learning;
 use App\Models\Activity;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
+use App\Programmes\SimulatorReviews;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,18 +16,24 @@ use Illuminate\Support\Facades\DB;
  */
 final class SimulatorGallery
 {
-    /** @return list<array<string, mixed>> */
-    public function index(): array
+    public function __construct(private readonly SimulatorReviews $reviews) {}
+
+    /**
+     * @param  bool  $withReview  V1: HQ content staff also see each simulator's review status and open reports.
+     * @return list<array<string, mixed>>
+     */
+    public function index(bool $withReview = false): array
     {
         $versions = ProgrammeVersion::query()->where('status', 'published')->get(['id', 'programme_id'])->keyBy('programme_id');
         $sims = Activity::query()->whereIn('programme_version_id', $versions->pluck('id'))->where('kind', Activity::SCENARIO)
             ->where('status', Activity::PUBLISHED)->orderBy('position')->get();
         $outcomes = DB::table('activity_outcomes')->whereIn('activity_id', $sims->pluck('id'))->orderBy('outcome_code')->get()->groupBy('activity_id');
+        $review = $withReview ? $this->reviews->statuses($sims) : [];
         $sims = $sims->groupBy('programme_version_id');
         $kits = ScenarioContent::sceneKits();
 
         return Programme::query()->where('status', 'active')->orderBy('position')->get(['id', 'code', 'prefix', 'title'])
-            ->map(function (Programme $p) use ($versions, $sims, $kits, $outcomes): array {
+            ->map(function (Programme $p) use ($versions, $sims, $kits, $outcomes, $review): array {
                 $list = $sims->get($versions->get($p->id)?->id, collect());
 
                 return ['code' => $p->code, 'prefix' => $p->prefix, 'title' => $p->title,
@@ -37,7 +44,7 @@ final class SimulatorGallery
                         'outcomes' => $outcomes->get($a->id, collect())->pluck('outcome_code')->values()->all(),
                         // Honest about sign-off: only a named subject expert's review counts.
                         'reviewed_by' => $a->content['review']['en']['by'] ?? null,
-                    ])->values()->all()];
+                    ] + (isset($review[$a->id]) ? ['review' => $review[$a->id]] : []))->values()->all()];
             })->values()->all();
     }
 
