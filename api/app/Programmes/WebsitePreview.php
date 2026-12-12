@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Programmes;
+
+use App\Audit\AuditLogger;
+use App\Models\Activity;
+use App\Models\Programme;
+use App\Models\ProgrammeVersion;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Sprint C6a: what an academy's website may show of a programme before enrolment. HQ gives each simulator a level:
+ *  - open: anyone plays it in practice mode, without signing up, and nothing is saved;
+ *  - free: playable after a free sign-up (C6b);
+ *  - no level: enrolled learners only (the default).
+ * Only a simulator an expert has validated (V1) can be offered, and each skill family offers at most one open and two
+ * free ones, so the paid programme stays worth enrolling for. A simulator that changes after validation drops off
+ * the website until it is validated again.
+ */
+final class WebsitePreview
+{
+    public const OPEN = 'open';
+
+    public const FREE = 'free';
+
+    public const LEVELS = [self::OPEN, self::FREE];
+
+    /** At most this many simulators per skill family at each level. */
+    public const LIMITS = [self::OPEN => 1, self::FREE => 2];
+
+    public function __construct(private readonly SimulatorReviews $reviews, private readonly AuditLogger $audit) {}
+
+    /** The level HQ chose for a simulator, whether or not it is shown right now. */
+    public function chosen(Activity $a): ?string
+    {
+        $level = $this->programmeOf($a)->preview[$a->code] ?? null;
+
+        return in_array($level, self::LEVELS, true) ? $level : null;
+    }
+
+    /** HQ sets (or clears, with null) a simulator's website level. */
+    public function set(Activity $a, ?string $level, User $actor): void
+    {
+        abort_if($a->kind !== Activity::SCENARIO || $a->status !== Activity::PUBLISHED, 404);
+        $programme = $this->programmeOf($a);
+        if ($level !== null) {
+            if (! in_array($level, self::LEVELS, true)) {
+                throw ValidationException::withMessages(['level' => 'Choose no sign-up, free sign-up or enrolled only.']);
+            }
+            if ($this->reviews->status($a)['status'] !== 'validated') {
+                throw ValidationException::withMessages(['level' => 'Only a simulator an expert has validated can be offered on the website.']);
+            }
+            $family = $this->familyOf($a);
+            $same = $this->simulators($programme)->filter(fn (Activity $o) => $o->code !== $a->code && $this->familyOf($o) === $family
+                && ($programme->preview[$o->code] ?? null) === $level)->count();
+            if ($same >= self::LIMITS[$level]) {
+                throw ValidationException::withMessages(['level' => $level === self::OPEN
+                    ? 'This skill family already has a job anyone can try. Change that one first.'
+                    : 'This skill family already has two jobs for free sign-up. Change one of those first.']);
+            }
+        }
+        $before = $programme->preview[$a->code] ?? null;
+        $preview = (array) $programme->preview;
+        if ($level === null) {
+            unset($preview[$a->code]);
+        } else {
+            $preview[$a->code] = $level;
+        }
+        $programme->forceFill(['preview' => $preview])->save();
+        $this->audit->record('simulators.preview', $a, ['level' => [$before, $level]], ['programme' => $programme->code], $actor);
+    }
+
+    /**
+     * The website catalogue of a programme: its published simulators by skill family, each with the level a visitor
+     * meets (open, free or locked). Only titles and one line: a locked job's steps never leave the server.
+     *
+     * @return list<array{family: string, sims: list<array{code: string, title: string, summary: string|null, minutes: int, scene: string, level: string}>}>
+     */
+    public function catalogue(Programme $programme): array
+    {
+        $sims = $this->simulators($programme);
+        $status = $this->reviews->statuses($sims);
+        $families = [];
+        foreach ($sims as $a) {
+            $level = $programme->preview[$a->code] ?? null;
+            $shown = in_array($level, self::LEVELS, true) && ($status[$a->id]['status'] ?? null) === 'validated' ? $level : 'locked';
+            $families[$this->familyOf($a)][] = ['code' => $a->code, 'title' => $a->title, 'summary' => $a->summary, 'minutes' => (int) $a->minutes,
+                'scene' => (string) ($a->content['scene'] ?? ''), 'level' => $shown];
+        }
+        $order = ['open' => 0, 'free' => 1, 'locked' => 2];
+        $out = [];
+        foreach ($families as $family => $list) {
+            usort($list, fn ($x, $y) => $order[$x['level']] <=> $order[$y['level']]);
+            $out[] = ['family' => (string) $family, 'sims' => $list];
+        }
+
+        return $out;
+    }
+
+    /** The published simulator a visitor may play without signing up, or null. */
+    public function open(Programme $programme, string $code): ?Activity
+    {
+        if (($programme->preview[$code] ?? null) !== self::OPEN) {
+            return null;
+        }
+        $a = $this->simulators($programme)->first(fn (Activity $s) => $s->code === $code);
+
+        return $a !== null && $this->reviews->status($a)['status'] === 'validated' ? $a : null;
+    }
+
+    /**
+     * How many jobs of each programme a visitor can play without signing up (for the platform landing page).
+     *
+     * @return array<string, int>
+     */
+    public function openCounts(): array
+    {
+        $out = [];
+        foreach (Programme::query()->where('status', 'active')->get() as $p) {
+            $n = 0;
+            foreach ($this->catalogue($p) as $family) {
+                $n += count(array_filter($family['sims'], fn (array $s) => $s['level'] === self::OPEN));
+            }
+            $out[$p->code] = $n;
+        }
+
+        return $out;
+    }
+
+    /** @return Collection<int, Activity> */
+    private function simulators(Programme $programme): Collection
+    {
+        $version = ProgrammeVersion::query()->where('programme_id', $programme->id)->where('status', ProgrammeVersion::PUBLISHED)->value('id');
+
+        return $version === null ? collect() : Activity::query()->where('programme_version_id', $version)->where('kind', Activity::SCENARIO)
+            ->where('status', Activity::PUBLISHED)->orderBy('position')->get();
+    }
+
+    private function programmeOf(Activity $a): Programme
+    {
+        return Programme::query()->findOrFail(ProgrammeVersion::query()->whereKey($a->programme_version_id)->value('programme_id'));
+    }
+
+    private function familyOf(Activity $a): string
+    {
+        return trim((string) $a->family) !== '' ? (string) $a->family : 'Other jobs';
+    }
+}

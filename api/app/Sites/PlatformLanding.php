@@ -8,6 +8,7 @@ use App\Branding\BrandingService;
 use App\Learning\SimulatorGallery;
 use App\Models\Programme;
 use App\Models\Tenant;
+use App\Programmes\WebsitePreview;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Str;
@@ -18,7 +19,7 @@ use Illuminate\Support\Str;
  */
 final class PlatformLanding
 {
-    public function __construct(private readonly SimulatorGallery $gallery, private readonly ProviderSite $sites, private readonly TenantContext $context) {}
+    public function __construct(private readonly SimulatorGallery $gallery, private readonly ProviderSite $sites, private readonly TenantContext $context, private readonly WebsitePreview $preview) {}
 
     /** @return array<string, mixed> */
     public function data(): array
@@ -26,8 +27,11 @@ final class PlatformLanding
         $programmes = array_map(fn (array $p) => ['code' => $p['code'], 'title' => $p['title'], 'sims' => count($p['simulators']),
             'first' => $p['simulators'][0] ?? null], $this->gallery->index());
         $show = $this->showcase();
+        $open = $this->preview->openCounts();
         foreach ($programmes as $i => $p) {
             $programmes[$i]['try'] = $show['per'][$p['code']] ?? null;
+            // C6a: more jobs a visitor can play on that page without signing up (HQ's validated open previews).
+            $programmes[$i]['open'] = $programmes[$i]['try'] !== null ? ($open[$p['code']] ?? 0) : 0;
         }
         // The hero carousel (W7): one job card for each programme with simulators; W8: each links to its guided taster.
         $stack = [];

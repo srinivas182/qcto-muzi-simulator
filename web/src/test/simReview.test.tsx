@@ -64,6 +64,28 @@ describe('Expert review of simulators (V1)', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => String(u).endsWith('/validate') && (i as RequestInit | undefined)?.method === 'POST')).toBe(true));
   });
 
+  it('C6a: HQ chooses how far the websites offer a validated simulator; an unvalidated one stays enrolled only', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    let review: { status: string; preview: string | null } = { status: 'in_review', preview: null };
+    const sent: unknown[] = [];
+    mockApi({
+      [`/platform/simulators/${id}`]: { data: { id, code: 'CPR-S01', title: 'A cracked screen', summary: null, minutes: 5, locale: 'en', content, audio: [], programme: { code: 'cellphone-repair', title: 'Cellphone Repair' } } },
+      [`/platform/simulators/${id}/review`]: () => ({ data: { ...review, by: null, at: null, open: 0, reports: [] } }),
+      [`/platform/simulators/${id}/preview`]: (init?: RequestInit) => { const b = JSON.parse(String(init?.body)) as { level: string | null }; sent.push(b); review = { ...review, preview: b.level }; return { data: {} }; },
+    }, hq(['content.publish']));
+    const { unmount } = renderAt(`/hq/simulators/${id}`);
+    expect(await screen.findByText(/Only a simulator an expert has validated/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Anyone, no sign-up' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Enrolled only' })).toBeChecked();
+    unmount();
+
+    review = { status: 'validated', preview: null };
+    renderAt(`/hq/simulators/${id}`);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Anyone, no sign-up' }));
+    await waitFor(() => expect(sent).toEqual([{ level: 'open' }]));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Anyone, no sign-up' })).toBeChecked());
+  });
+
   it('providers see the gallery without any review tools', async () => {
     mockApi({ '/simulators': { data: [{ code: 'cellphone-repair', prefix: 'CPR', title: 'Cellphone Repair', simulators: [{ ...sim('11111111-1111-4111-8111-111111111111', 'CPR-S01', {}), review: undefined }] }] } },
       session({ permissions: ['catalogue.view'], navigation: nav('admin.simulators') }));

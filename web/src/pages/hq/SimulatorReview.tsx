@@ -1,6 +1,6 @@
 import { useState, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Flag, ImageIcon, MessageSquareWarning, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Check, Flag, Globe, ImageIcon, MessageSquareWarning, RotateCcw, ShieldCheck } from 'lucide-react';
 import type { ScenarioContent } from '@simuwork/core';
 import { Badge, Button, Card, cx, useToast } from '../../components/ui';
 import { api, API_BASE, ApiError } from '../../lib/api';
@@ -15,6 +15,8 @@ import { snapshotIn } from '../../sim/snapshot';
  */
 export type ReviewStatus = 'not_reviewed' | 'in_review' | 'changes' | 'validated';
 export interface SimReview { status: ReviewStatus; by: string | null; at: string | null; open: number }
+/** C6a: how far an academy's website may show a simulator before enrolment (null: enrolled learners only). */
+export type PreviewLevel = 'open' | 'free' | null;
 interface Report { id: string; ref: string | null; body: string; author: string; at: string; resolved: boolean; resolved_by: string | null; shot: boolean }
 
 const TONE: Record<ReviewStatus, 'neutral' | 'brand' | 'warning' | 'success'> = { not_reviewed: 'neutral', in_review: 'brand', changes: 'warning', validated: 'success' };
@@ -89,7 +91,7 @@ export function ReviewPanel({ id, content, step, root, running }: {
   const author = can(session, 'content.author') || can(session, 'content.publish');
   const qc = useQueryClient();
   const key = ['sim-review', id];
-  const q = useQuery({ queryKey: key, queryFn: () => api<{ data: SimReview & { reports: Report[] } }>(`/platform/simulators/${id}/review`) });
+  const q = useQuery({ queryKey: key, queryFn: () => api<{ data: SimReview & { reports: Report[]; preview: PreviewLevel } }>(`/platform/simulators/${id}/review`) });
   const refresh = () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ['sim-gallery'] }); };
   const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
 
@@ -108,6 +110,10 @@ export function ReviewPanel({ id, content, step, root, running }: {
     mutationFn: (d: { action: 'validate' } | { action: 'request-changes'; note: string }) =>
       api(`/platform/simulators/${id}/${d.action}`, { method: 'POST', body: d.action === 'validate' ? {} : { note: d.note.trim() || null } }),
     onSuccess: (_r, d) => { setNote(null); toast(t(d.action === 'validate' ? 'svr.validated' : 'svr.changesSent')); refresh(); }, onError: fail,
+  });
+  const level = useMutation({
+    mutationFn: (to: PreviewLevel) => api(`/platform/simulators/${id}/preview`, { method: 'PUT', body: { level: to } }),
+    onSuccess: () => { toast(t('svr.web.saved')); refresh(); }, onError: fail,
   });
   const resolve = useMutation({
     mutationFn: (r: Report) => api(`/platform/content-comments/${r.id}`, { method: 'PATCH', body: { resolved: !r.resolved } }),
@@ -196,6 +202,8 @@ export function ReviewPanel({ id, content, step, root, running }: {
         </ul>
       )}
 
+      {can(session, 'content.publish') && <WebsiteLevel value={r.preview} validated={r.status === 'validated'} busy={level.isPending} onChange={(to) => level.mutate(to)} />}
+
       {expert && (
         note !== null ? (
           <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); decide.mutate({ action: 'request-changes', note }); }}>
@@ -219,5 +227,32 @@ export function ReviewPanel({ id, content, step, root, running }: {
         )
       )}
     </Card>
+  );
+}
+
+/**
+ * C6a: HQ chooses whether the academies' websites offer this simulator before enrolment. Only a validated simulator
+ * can be offered; each skill family allows one with no sign-up and two with free sign-up (the server says when full).
+ */
+function WebsiteLevel({ value, validated, busy, onChange }: { value: PreviewLevel; validated: boolean; busy: boolean; onChange: (to: PreviewLevel) => void }) {
+  const { t } = useI18n();
+  const options: { to: PreviewLevel; key: 'enrolled' | 'free' | 'open' }[] = [{ to: null, key: 'enrolled' }, { to: 'free', key: 'free' }, { to: 'open', key: 'open' }];
+  return (
+    <fieldset className="grid gap-2 border-t border-line pt-4" disabled={busy}>
+      <legend className="flex items-center gap-2 text-[14px] font-bold text-ink"><Globe className="size-4 text-muted" />{t('svr.web.title')}</legend>
+      <div role="radiogroup" aria-label={t('svr.web.title')} className="flex flex-wrap gap-2">
+        {options.map((o) => {
+          const on = value === o.to;
+          const allowed = o.to === null || validated;
+          return (
+            <button key={o.key} type="button" role="radio" aria-checked={on} disabled={!allowed || on} onClick={() => onChange(o.to)}
+              className={cx('rounded-full border px-3 py-1.5 text-[13px] font-medium', on ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-ink hover:border-brand', !allowed && 'cursor-not-allowed opacity-50')}>
+              {t(`svr.web.${o.key}`)}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[12px] text-muted">{t(validated ? 'svr.web.hint' : 'svr.web.notValidated')}</p>
+    </fieldset>
   );
 }

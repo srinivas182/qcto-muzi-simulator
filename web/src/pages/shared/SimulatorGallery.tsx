@@ -1,20 +1,20 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Box, Briefcase, Clock, Dumbbell, MessagesSquare, Monitor, RotateCcw, Shuffle, Target } from 'lucide-react';
+import { ArrowLeft, Box, Briefcase, Clock, Dumbbell, Globe, MessagesSquare, Monitor, RotateCcw, Shuffle, Target } from 'lucide-react';
 import { scoreRun, type ScenarioAudio, type ScenarioContent, type SimMode, type SimScore } from '@simuwork/core';
 import { SimRunner } from '../../components/sim/SimRunner';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { can, useSession } from '../../lib/session';
 import { useI18n } from '../../lib/i18n';
-import { ReviewPanel, ReviewProgress, StatusBadge, StatusFilter, type ReviewStatus, type SimReview } from '../hq/SimulatorReview';
+import { ReviewPanel, ReviewProgress, StatusBadge, StatusFilter, type PreviewLevel, type ReviewStatus, type SimReview } from '../hq/SimulatorReview';
 
 /**
  * The Simulator gallery (Sprint C1.1): every programme's published simulators, for HQ and provider admins to try
  * without enrolling. Nothing is saved: it is for seeing, showing and judging the simulators.
  */
-interface GallerySim { id: string; code: string; title: string; summary: string | null; minutes: number; scene: string; kit: 'bench' | 'desk' | 'talk'; variants: number; outcomes: string[]; reviewed_by: string | null; review?: SimReview }
+interface GallerySim { id: string; code: string; title: string; summary: string | null; minutes: number; scene: string; kit: 'bench' | 'desk' | 'talk'; variants: number; outcomes: string[]; reviewed_by: string | null; review?: SimReview; preview?: PreviewLevel }
 interface GalleryProgramme { code: string; prefix: string; title: string; simulators: GallerySim[] }
 interface GalleryPlay { id: string; code: string; title: string; summary: string | null; minutes: number; locale: string; content: ScenarioContent; audio: ScenarioAudio | []; programme: { code: string; title: string } | null }
 
@@ -92,7 +92,8 @@ function Gallery() {
                           <span className="flex items-center gap-1"><Target className="size-3.5" />{t('gal.outcomes', { n: s.outcomes.length })}</span>
                           {s.variants > 1 && <span className="flex items-center gap-1"><Shuffle className="size-3.5" />{t('gal.variants', { n: s.variants })}</span>}
                         </span>
-                        <span className="pt-1">{s.review ? <StatusBadge review={s.review} /> : s.reviewed_by ? <Badge tone="success">{t('gal.reviewed', { by: s.reviewed_by })}</Badge> : <Badge tone="warning">{t('gal.awaitingSme')}</Badge>}</span>
+                        <span className="flex flex-wrap gap-1.5 pt-1">{s.review ? <StatusBadge review={s.review} /> : s.reviewed_by ? <Badge tone="success">{t('gal.reviewed', { by: s.reviewed_by })}</Badge> : <Badge tone="warning">{t('gal.awaitingSme')}</Badge>}
+                          {s.preview && <Badge tone="brand"><Globe className="size-3.5" />{t(`svr.web.${s.preview}`)}</Badge>}</span>
                       </div>
                     </Link>
                   );

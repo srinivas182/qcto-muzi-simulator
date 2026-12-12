@@ -19,12 +19,19 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $family
  * @property int $position
  * @property string $status
+ * @property array<string, string> $preview Sprint C6a: website preview level per simulator code
  */
 class Programme extends Model
 {
     use HasUuids;
 
     protected $fillable = ['code', 'prefix', 'title', 'family', 'position', 'status'];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['preview' => 'array'];
+    }
 
     public function getRouteKeyName(): string
     {

@@ -32,7 +32,7 @@ final class SimulatorGallery
         $sims = $sims->groupBy('programme_version_id');
         $kits = ScenarioContent::sceneKits();
 
-        return Programme::query()->where('status', 'active')->orderBy('position')->get(['id', 'code', 'prefix', 'title'])
+        return Programme::query()->where('status', 'active')->orderBy('position')->get(['id', 'code', 'prefix', 'title', 'preview'])
             ->map(function (Programme $p) use ($versions, $sims, $kits, $outcomes, $review): array {
                 $list = $sims->get($versions->get($p->id)?->id, collect());
 
@@ -44,7 +44,7 @@ final class SimulatorGallery
                         'outcomes' => $outcomes->get($a->id, collect())->pluck('outcome_code')->values()->all(),
                         // Honest about sign-off: only a named subject expert's review counts.
                         'reviewed_by' => $a->content['review']['en']['by'] ?? null,
-                    ] + (isset($review[$a->id]) ? ['review' => $review[$a->id]] : []))->values()->all()];
+                    ] + (isset($review[$a->id]) ? ['review' => $review[$a->id], 'preview' => $p->preview[$a->code] ?? null] : []))->values()->all()];
             })->values()->all();
     }
 
