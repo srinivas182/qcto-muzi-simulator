@@ -43,6 +43,16 @@ export interface Look {
 /** When object `o` is in one of the states `is`, use these looks. Later rules win. */
 export interface Rule extends Look { o: string; is: string | string[] }
 export interface PropNode extends Look { s?: Shape; id?: string; kids?: PropNode[]; when?: Rule[]; /** see-through (0–1), for perspex guards and glass */ see?: number; /** what it is made of */ m?: Finish; /** how long it takes to move to a new state, in ms (default 450) */ t?: number; /** Detailed look: model file under /scenes/models/ (built by `npm run models`, checked in models.test.ts) */ model?: string;
+  /**
+   * C2: fit the model into this prop's shape: turn it by this rotation first (radians), then scale it evenly so it
+   * fills the shape's box and centre it there. For bought and AI models, which come in their own size and direction.
+   * Without it, the model must already have the shape's centre, size and direction (the code-built models).
+   */
+  fit?: Vec;
+  /** C2: fit into this box (size, in the prop's own space) instead of the shape's, e.g. a screwdriver's handle and shaft together */
+  fitBox?: Vec;
+  /** C2: where that box's centre is, in the prop's own space (default: the prop's centre) */
+  fitAt?: Vec;
   /** R1: a cable from a fixed point (scene space) to wherever object `to` is, e.g. a multimeter probe lead */
   wire?: { from: Vec; to: string; c: number; /** where on `to` it joins, in its own space */ end?: Vec };
   /** R1: the textured face: top (+y, default), front (+z), side (+x) or bottom (−y) */
@@ -54,6 +64,29 @@ export interface SceneDef {
   /** where sparks and flashes come from */ light: Vec;
   background?: number;
   props: PropNode[];
+}
+
+/** C2: the size of a shape's box (x, y, z), as three.js draws it. */
+export function shapeSize(s: Shape): Vec {
+  switch (s[0]) {
+    case 'box': case 'rbox': return [s[1], s[2], s[3]];
+    case 'cyl': { const d = 2 * Math.max(s[1], s[2]); return [d, s[3], d]; }
+    case 'sphere': return [2 * s[1], 2 * s[1], 2 * s[1]];
+    case 'cone': return [2 * s[1], s[2], 2 * s[1]];
+    case 'dome': return [2 * s[1], s[2], 2 * s[1]];
+    case 'torus': { const d = 2 * (s[1] + s[2]); return [d, d, 2 * s[2]]; }
+  }
+}
+
+/**
+ * C2: how much to scale a model of this size so it fits a box of that size (the tightest axis wins). An axis where
+ * the box is very thin (a board, a panel, a RAM stick) is left out, so the parts standing on it are not squashed.
+ */
+export function fitScale(model: Vec, box: Vec): number {
+  const big = Math.max(...box);
+  const k = [0, 1, 2].map((i) => (model[i]! > 1e-6 && box[i]! >= 0.2 * big ? box[i]! / model[i]! : Infinity));
+  const s = Math.min(...k);
+  return Number.isFinite(s) ? s : 1;
 }
 
 export interface ResolvedLook { p: Vec; r: Vec; c: number | undefined; v: boolean; glow: number; tex: string | undefined; spin: number }
