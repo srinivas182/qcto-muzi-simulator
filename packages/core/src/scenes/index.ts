@@ -22,7 +22,7 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     'ram-old': o('in', 'Faulty RAM stick', 'I-RAM enephutha', 'I-RAM enempazamo', 'Foutiewe RAM-stokkie'),
     'ram-new': o('bench', 'New RAM stick', 'I-RAM entsha', 'I-RAM entsha', 'Nuwe RAM-stokkie'),
     'slot-a1': o('full', 'Memory slot A1', 'Isikhala sememori A1', 'Indawo yememori A1', 'Geheuegleuf A1'),
-    monitor: o('off', 'Monitor', 'Isikrini', 'Isikrini', 'Monitor', true),
+    monitor: o('off', 'Monitor', 'Isikrini', 'Isikrini', 'Monitor'), // touchable since C3b: TS-S28 starts the stress test on it
     screwdriver: o('bench', 'Screwdriver', 'Isikulufo', 'Isikrufu', 'Skroewedraaier'),
     'psu-cable': o('in', 'Power cable at the back', 'Ikhebuli lamandla ngemuva', 'Intambo yombane ngasemva', 'Kragkabel agter'),
     // C3b: parts for the power supply and upgrade jobs. The spares start as 'none' (not on the bench); a job brings them
