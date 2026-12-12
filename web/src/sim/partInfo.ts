@@ -36,6 +36,17 @@ export const PART_INFO: Record<string, Record<string, string>> = {
     'ssd-new': 'A new 2.5-inch SSD. It needs two leads: SATA data to the board and SATA power from the supply.',
     'sata-cable': 'The red SATA data cable and the black SATA power lead. Each plug fits only one way.',
   },
+  // C4: the office network corner.
+  'net-corner': {
+    'wall-switch': wall,
+    laptop: 'The IT laptop: the router’s admin page, the printer settings and the Wi-Fi test all run on it.',
+    router: 'Gives the meeting room its Wi-Fi. Change its factory password first, and keep guests on their own network.',
+    'wall-port': 'Network point D14-A. Its cable runs to the patch panel in the comms room; a cable tester shows if it is live.',
+    'wall-port-b': 'Network point D14-B, the second port on the same wall plate.',
+    'patch-cable': 'A short network cable from a device to the wall point. Each end clicks into the port.',
+    tester: 'Shows whether a wall point has a working link back to the switch, before you blame the device.',
+    'printer-power': 'Switches the printer on. Its display then shows the network address it got.',
+  },
   'laptop-bench': {
     ...meter,
     'tp-dc': 'The charger plug’s centre pin, the + side. A healthy 19 V charger reads about 19 V here.',

@@ -1,5 +1,6 @@
 {
   "pc-bench": "bench",
+  "net-corner": "bench",
   "laptop-bench": "bench",
   "phone-bench": "bench",
   "server-room": "bench",

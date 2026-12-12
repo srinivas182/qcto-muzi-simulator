@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { SCENE_INFO, SCENES, touchableIn } from '@simuwork/core';
 import { idsIn, look } from '../sim/kit';
 import { SCENE_DEFS } from '../sim/scenes';
+import { loadSceneDef, SCENE_IDS } from '../sim/scenes/load';
 import { deskIds } from '../sim/desk/kit';
 import { DESK_SCENES } from '../sim/desk/scenes';
 
@@ -45,6 +46,12 @@ describe('3D scene kit', () => {
     const mark = part('board').kids!.find((k) => k.when?.some((r) => r.is === 'marked'))!;
     expect(look(mark, start).v).toBe(false);
     expect(look(mark, { ...start, board: 'marked' }).v).toBe(true);
+  });
+
+  it('C4: every 3D scene loads on its own, and the loaded definition is the same one', async () => {
+    expect([...SCENE_IDS].sort()).toEqual(Object.keys(SCENE_DEFS).sort());
+    for (const id of SCENE_IDS) expect(await loadSceneDef(id)).toBe(SCENE_DEFS[id]);
+    expect(await loadSceneDef('nope')).toBeUndefined();
   });
 
   it('shown-only objects (screens, lamps) are not offered as buttons', () => {
