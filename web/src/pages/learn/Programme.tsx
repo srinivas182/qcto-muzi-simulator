@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ClipboardCheck, ListChecks, CalendarCheck, Flame, Trophy } from 'lucide-react';
 import type { LearnActivity, LearnPath } from '@simuwork/core';
+import { BadgeList } from '../../components/course/BadgeList';
 import { LearningPathView } from '../../components/course/LearningPath';
 import { Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -36,6 +37,7 @@ export default function Programme() {
             </p>
           </div>
           <LearningPathView eid={eid} path={p} />
+          <BadgeList eid={eid} />
         </>
       )}
       <>

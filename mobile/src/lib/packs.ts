@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
-import type { ContentAssetItem, LearnLesson, LearnScenario } from '@simuwork/core';
+import type { ContentAssetItem, LearnActivity, LearnLesson, LearnPath, LearnScenario, PackPractice, PathStop } from '@simuwork/core';
 import { api, ApiError } from './api';
 import { clipUrl } from './reader';
 
@@ -23,6 +23,8 @@ export interface Pack {
   assets: ContentAssetItem[];
   /** The offline 3D view, and (Sprint 6.2) the offline desktop view. */
   runtime: { url: string; desk_url?: string; scenes: string[] };
+  /** J2: practice tests and recaps offline (packs made before J2 have none). */
+  practice?: PackPractice;
 }
 export interface PackInfo { version: string; locale: string; bytes: number; saved_at: string; has3d: boolean }
 
@@ -121,6 +123,27 @@ export async function removePack(eid: string): Promise<void> {
   const all = await index();
   delete all[eid];
   await AsyncStorage.setItem(INDEX, JSON.stringify(all));
+}
+
+/** J2: the learning path built from the pack, for when the phone is offline (statuses show again once online). */
+export function packPath(p: Pack): LearnPath | undefined {
+  if (!p.practice) return undefined;
+  const item = (id: string, kind: 'lesson' | 'scenario'): LearnActivity | null => {
+    const a = kind === 'lesson' ? p.lessons[id] : p.scenarios[id];
+    return a ? { id, kind, code: a.code, title: a.title, summary: null, minutes: a.minutes, required: true, content_version: 1, outcomes: [], status: 'new', best_score: null, attempts: 0 } : null;
+  };
+  const units = Object.entries(p.practice.units).map(([n, u]) => ({ n: Number(n), u }));
+  const stops: PathStop[] = [];
+  for (const { n, u } of units) {
+    const lessons = u.lessons.map((id) => item(id, 'lesson')).filter((x): x is LearnActivity => x !== null);
+    const simulators = u.simulators.map((id) => item(id, 'scenario')).filter((x): x is LearnActivity => x !== null);
+    stops.push({ type: 'unit', number: n, title: u.title, credits: u.credits, outcomes: 0, lessons, simulators,
+      check: u.questions.length > 0 ? { questions: Math.min(10, u.questions.length), best: null, done: false } : null,
+      minutes: [...lessons, ...simulators].reduce((m, a) => m + a.minutes, 0), done: false, started: false, percent: 0 });
+    const recap = Object.entries(p.practice.recaps).find(([, r]) => r.covers[r.covers.length - 1] === n);
+    if (recap) stops.push({ type: 'recap', number: Number(recap[0]), covers: recap[1].covers, questions: Math.min(10, recap[1].questions.length), best: null, done: false });
+  }
+  return { progress: 0, credits: { earned: 0, total: units.reduce((s, x) => s + (x.u.credits ?? 0), 0) }, stops, next: null, units_done: 0, units: units.length };
 }
 
 /** Online first; when there is no connection, use the pack on the phone. */

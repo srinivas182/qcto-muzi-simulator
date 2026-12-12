@@ -16,7 +16,14 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'rw.rushTop', 'rw.improved',
   // the 3D scene look picker and the web simulator sections.
   'auth.hq', 'auth.hero', 'home.setup', 'home.adminLead', 'home.hqLead', 'jr.public.', 'as.mt.', 'sim.look', 'lp.sec.',
   // J3a: HQ suggestions, the provider card and the web-only microphone texts.
-  'ask.s.hq', 'ask.card.', 'ask.speak', 'ask.stop', 'ask.listening', 'ask.transcribing', 'ask.noMic', 'ask.noVoice', 'ask.stopReading', 'ask.new', 'ask.try', 'ask.lead', 'ask.off', 'ask.action.'];
+  'ask.s.hq', 'ask.card.', 'ask.speak', 'ask.stop', 'ask.listening', 'ask.transcribing', 'ask.noMic', 'ask.noVoice', 'ask.stopReading', 'ask.new', 'ask.try', 'ask.lead', 'ask.off', 'ask.action.',
+  // J2: the public badge page and the badge list are on the web.
+  'pth.badge',
+  // Web-only parts of shared prefixes (checked against every app screen): guided-mode picker, sound and voice
+  // toggles, talk transcript, results downloads, logbook statement, account recovery.
+  'sim.guide.choose', 'sim.guide.thisOne', 'sim.guide.why', 'sim.guided', 'sim.showMe', 'sim.watched', 'sim.talk.transcript', 'sim.talk.reply', 'sim.sound', 'sim.voice',
+  'sim.loading3d', 'sim.no3d', 'sim.backToBench', 'as.sr.', 'as.lb.open', 'as.lb.photoSize', 'as.lb.saved', 'as.lb.statement', 'lh.detailsPage', 'lh.detailsLead', 'lh.notRegistered',
+  'auth.forgot', 'auth.useRecovery', 'auth.recovery', 'auth.sendLink', 'auth.backToSignIn', 'auth.linkSent'];
 /** Shared prefixes where the app uses only a few keys: everything else under them is web-only. */
 const APP_KEEPS = {
   rw: ['rw.starsCount', 'rw.starsOf', 'rw.streak', 'rw.level.'], // the app shows stars, streak and level; leagues and badges are web pages

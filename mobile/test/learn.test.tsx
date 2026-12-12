@@ -272,6 +272,41 @@ describe('offline packs', () => {
     expect(await screen.findByTestId('webview')).toBeOnTheScreen();
     expect(screen.getByText('3D view')).toBeOnTheScreen();
   });
+  it('J2: practice tests work offline from the pack, are marked on the phone and sent once online', async () => {
+    await seed({ signedIn: true });
+    const q = { key: 'l1:b9', prompt: 'What do you do first?', options: ['Open the case', 'Switch off and unplug'], answer: 1, explain: 'Power first.', hint: null, lesson: 'Working safely' };
+    const withPractice = { ...pack, version: 'v2', practice: { units: { 1: { title: 'US 14913: Safety', credits: 5, lessons: ['l1'], simulators: ['s1'], questions: [q, { ...q, key: 'l1:b8' }, { ...q, key: 'l1:b7' }] } }, recaps: {} } };
+    mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/activities': { data: { progress: 0, activities: [] } }, '/learn/enrolments/e1/pack?locale=en': { data: withPractice } });
+    await renderRouter('./app', { initialUrl: '/learn/e1' });
+    const { Alert } = jest.requireActual<typeof import('react-native')>('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await act(async () => fireEvent.press(await screen.findByText('Download')));
+    await act(async () => (alert.mock.calls[0]![2] as { onPress?: () => void }[])[1]!.onPress!());
+    await settle();
+
+    // No connection: the path and its practice test come from the pack.
+    global.fetch = jest.fn(async () => { throw new TypeError('Network request failed'); }) as typeof fetch;
+    await renderRouter('./app', { initialUrl: '/learn/e1' });
+    expect(await screen.findByText('US 14913: Safety')).toBeOnTheScreen();
+    await renderRouter('./app', { initialUrl: '/learn/e1/practice/practice/1' });
+    expect(await screen.findByText("You're offline: this test is marked on your phone.")).toBeOnTheScreen();
+    for (let i = 0; i < 3; i++) {
+      await act(async () => fireEvent.press((await screen.findAllByText('Switch off and unplug'))[0]!));
+      await act(async () => fireEvent.press(screen.getByRole('button', { name: i < 2 ? 'Next question' : 'See my score' })));
+    }
+    expect(await screen.findByText('100%')).toBeOnTheScreen();
+    expect(screen.getByText("Saved on this phone. It will be sent when you're online.")).toBeOnTheScreen();
+    const queued = JSON.parse((await AsyncStorage.getItem('sw.practice.queue'))!) as { n: number; answers: unknown[]; done_at: string }[];
+    expect(queued).toHaveLength(1);
+    expect(queued[0]!.answers).toHaveLength(3);
+
+    // Back online: sent with when it was taken, then the queue is empty.
+    const calls = mockApi({ '/learn/enrolments/e1/practice/practice/1': { data: { score: 100 } } });
+    const { syncPractice } = jest.requireActual<typeof import('../src/lib/practiceQueue')>('../src/lib/practiceQueue');
+    expect(await syncPractice()).toBe(1);
+    expect(JSON.parse(String(calls[0]!.init.body))).toMatchObject({ done_at: queued[0]!.done_at });
+    expect(JSON.parse((await AsyncStorage.getItem('sw.practice.queue'))!)).toEqual([]);
+  });
 });
 
 describe('courses (W4)', () => {

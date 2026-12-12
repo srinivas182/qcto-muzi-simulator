@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Lightbulb, PartyPopper, RotateCcw, Share2, X } from 'lucide-react';
 import { PASS_PRACTICE, PASS_RECAP, type LearnPath, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
 import { AskCoach } from '../../components/course/AskCoach';
+import { shareBadge } from '../../lib/share';
 import { Button, Card, Skeleton, cx } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -34,7 +35,7 @@ export default function Practice() {
   const [hint, setHint] = useState(false);
   const submit = useMutation({
     mutationFn: (qs: PracticeQuestion[]) => api<{ data: PracticeResult }>(`/learn/enrolments/${eid}/practice/${kind}/${number}`, { method: 'POST', body: { answers: qs.map((x) => ({ key: x.key, choice: chosen[x.key] ?? -1 })).filter((a) => a.choice >= 0) } }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learn-path', eid] }); void qc.invalidateQueries({ queryKey: ['learn-today'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learn-path', eid] }); void qc.invalidateQueries({ queryKey: ['learn-today'] }); void qc.invalidateQueries({ queryKey: ['badges', eid] }); },
   });
   const again = () => { setRound((r) => r + 1); setI(0); setChosen({}); setHint(false); submit.reset(); };
   const back = `/learn/enrolments/${eid}`;
@@ -116,13 +117,7 @@ function Question({ q, n, total, chosen, hint, onHint, onChoose, onNext, last, b
 function Result({ r, isRecap, unit, back, onAgain }: { r: PracticeResult; isRecap: boolean; unit: string; back: string; onAgain: () => void }) {
   const { t } = useI18n();
   const pass = isRecap ? PASS_RECAP : PASS_PRACTICE;
-  const text = t('pth.shareText', { unit });
-  const share = async () => {
-    try {
-      if (navigator.share) { await navigator.share({ text }); return; }
-    } catch { /* the learner closed the share sheet */ }
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-  };
+  const share = () => shareBadge(t('pth.shareText', { unit }), r.badge?.url ?? null);
   if (r.unit_done) {
     return (
       <Card className="sw-pop mt-5 overflow-hidden p-0 text-center">

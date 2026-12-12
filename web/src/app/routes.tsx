@@ -24,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: 'phone-check', lazy: page(() => import('../pages/public/PhoneCheck')) }, // public: how well this phone runs the 3D
       { path: 'try', lazy: page(() => import('../pages/public/Try')) }, // public (W6.2): try a simulator from the academy's website
       { path: 'presenter-trial/:token', lazy: page(() => import('../pages/public/PresenterTrialReview')) }, // public (A3): the prospect's blind presenter trial
+      { path: 'badge/:token', lazy: page(() => import('../pages/public/Badge')) }, // public (J2): a learner's shared unit badge
       { path: 'try/:slug', lazy: page(() => import('../pages/public/Try')) }, // public (W8): each programme's guided taster
       {
         element: <RequireSession />,
