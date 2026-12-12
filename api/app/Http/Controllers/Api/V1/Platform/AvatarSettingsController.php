@@ -8,6 +8,7 @@ use App\Avatar\AvatarVideos;
 use App\Avatar\HeyGen;
 use App\Avatar\Synthesia;
 use App\Http\Controllers\Controller;
+use App\Jobs\WarmHeyGenCatalogue;
 use App\Models\User;
 use App\Platform\PlatformSettings;
 use Illuminate\Http\JsonResponse;
@@ -56,6 +57,8 @@ final class AvatarSettingsController extends Controller
         $actor = $request->user();
         array_key_exists('provider', $data) && $this->settings->put(AvatarVideos::SETTING_PROVIDER, $data['provider'], $actor);
         array_key_exists('key', $data) && $this->settings->put(HeyGen::SETTING_KEY, $data['key'] !== null ? trim($data['key']) : null, $actor);
+        // P3: the picker's list is ready by the time HQ opens it (only with a real queue: on "sync" it would hold up saving).
+        ($data['key'] ?? null) !== null && config('queue.default') !== 'sync' && WarmHeyGenCatalogue::dispatch();
         array_key_exists('synthesia_key', $data) && $this->settings->put(Synthesia::SETTING_KEY, $data['synthesia_key'] !== null ? trim($data['synthesia_key']) : null, $actor);
         array_key_exists('heygen_engine', $data) && $this->settings->put(HeyGen::SETTING_ENGINE, $data['heygen_engine'], $actor);
         foreach (HeyGen::PRESENTERS as $who => $setting) {

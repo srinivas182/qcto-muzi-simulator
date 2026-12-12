@@ -41,4 +41,29 @@ describe('Presenter picker (A5)', () => {
     fireEvent.click(use);
     expect(onUse).toHaveBeenCalledWith('Abigail_2024|v_f');
   });
+
+  it('P3: one card per person, search by name or tag, Standard-quality looks only, and the person\'s own voice picked', async () => {
+    const look = (id: string, name: string, extra: object = {}) => ({ id, name, gender: 'female', image: null, video: null, engines: ['avatar_iii', 'avatar_iv'], group: 'g_jeyla', tags: ['educator'], voice: 'v_jeyla', ...extra });
+    mockApi({ '/platform/settings/avatar/catalogue': { data: {
+      avatars: [look('j1', 'Jeyla Office'), look('j2', 'Jeyla Studio'), look('j3', 'Jeyla Lifelike', { engines: ['avatar_iv'] }),
+        { id: 'a1', name: 'Agustina L1 Side', gender: 'female', image: null, video: null, engines: ['avatar_iv'], group: 'g_ag', tags: [], voice: null }],
+      voices: [{ id: 'v_f', name: 'Lerato', language: 'en', gender: 'female', sample: null }, { id: 'v_jeyla', name: 'Jeyla voice', language: 'en', gender: 'female', sample: null }],
+    } } });
+    const onUse = vi.fn();
+    render(<Providers client={createQueryClient()}><Hq><PresenterPicker name="Thandi" gender="female" open onClose={() => {}} current={null} onUse={onUse} saving={false} /></Hq></Providers>);
+    // Agustina has only Lifelike looks, so she is hidden by default; Jeyla is one card with her 2 Standard looks.
+    expect(await screen.findByText('2 looks')).toBeInTheDocument();
+    expect(screen.queryByText('Agustina')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search by name or tag (e.g. teacher)'), { target: { value: 'educator' } });
+    fireEvent.click(await screen.findByRole('button', { name: /Jeyla.*2 looks/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Jeyla Studio/ }));
+    expect(screen.getByText("This presenter's own voice")).toBeInTheDocument();
+    const use = screen.getByRole('button', { name: 'Use for Thandi' });
+    await waitFor(() => expect(use).toBeEnabled());
+    fireEvent.click(use);
+    expect(onUse).toHaveBeenCalledWith('j2|v_jeyla');
+    fireEvent.click(screen.getByLabelText('Standard quality only'));
+    fireEvent.change(screen.getByLabelText('Search by name or tag (e.g. teacher)'), { target: { value: '' } });
+    expect(await screen.findByText('Agustina')).toBeInTheDocument();
+  });
 });
