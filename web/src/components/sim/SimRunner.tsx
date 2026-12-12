@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
-import { Bell, BellOff, Box, CheckCircle2, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
+import { Bell, BellOff, Box, CheckCircle2, Headset, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
 import { shuffledOrder, simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
@@ -126,14 +126,20 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   const [voice, setVoice] = useState(savedVoice);
   const clips = (Array.isArray(audio) ? {} : audio) as ScenarioAudio;
   const phone = content.scene === 'phone-call';
+  // C5: a phone call starts at the agent's desk: the phone rings, and the learner puts on the headset to answer.
+  // Rush hour (one clock, calls back to back) goes straight in.
+  const gated = phone && !clockless;
+  const [answered, setAnswered] = useState(!gated);
+  useEffect(() => { if (!answered && sound) play(['ring']); }, [answered, sound]);
   const lineClip = step?.type === 'choose' && step.line ? clips[step.id]?.line ?? null : null;
   useEffect(() => {
-    if (!voice || !lineClip || s.done) return;
+    if (!voice || !lineClip || s.done || !answered) return;
     const first = s.step === 0 && s.events.length === 0;
-    if (first && phone && sound) play(['ring']);
-    const wait = setTimeout(() => void playClip(lineClip, { phone }), first && phone ? 1400 : 250);
+    const ring = first && phone && sound && !gated; // a gated call already rang while the learner reached for the headset
+    if (ring) play(['ring']);
+    const wait = setTimeout(() => void playClip(lineClip, { phone }), ring ? 1400 : 250);
     return () => { clearTimeout(wait); stopClip(); };
-  }, [lineClip, voice, phone, sound, s.done, s.step, s.events.length]);
+  }, [lineClip, voice, phone, sound, gated, answered, s.done, s.step, s.events.length]);
   useEffect(() => () => stopClip(), []);
   const switchVoice = () => { const on = !voice; setVoice(on); if (!on) stopClip(); try { localStorage.setItem(VOICE_KEY, on ? 'on' : 'off'); } catch { /* this visit only */ } };
   /** The read-aloud button: the natural clip when there is one, else the device's voice. */
@@ -259,6 +265,15 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
 
       {mode === 'job' && customer && <p className="flex items-start gap-2 rounded-xl bg-[#FFF4E5] px-3 py-2 text-[14px] text-[#7A4B00]"><UserRound className="mt-0.5 size-4 shrink-0" /><span><b>{t('sim.customer')}: </b>{customer}</span></p>}
 
+      {!answered ? (
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+          <img src="/scenes/stills/agent-ring.webp" alt={t('sim.talk.ringAlt')} width={960} height={400} className="aspect-[12/5] w-full object-cover" />
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+            <p className="flex items-center gap-2 text-[15px] font-semibold text-ink"><Headset className="size-5 text-brand" />{t('sim.talk.ringing')}</p>
+            <Button icon={<Headset className="size-4" />} onClick={() => setAnswered(true)}>{t('sim.talk.answer')}</Button>
+          </div>
+        </div>
+      ) : (<>
       <div className="rounded-2xl bg-nav p-4 text-white">
         <div className="flex items-start gap-3">
           <p className="flex-1 text-[17px] font-semibold leading-snug" aria-live="polite">{step.prompt}</p>
@@ -381,6 +396,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           </div>}
         </>
       )}
+      </>)}
 
       {lookOpen && !desk && !talk && canWebGL() && (
         <LookPicker current={currentLook} looks={looks} detailKb={detailKb} dataSaver={dataSaver.get()} onPick={(l) => {

@@ -18,6 +18,7 @@ use Database\Seeders\Content\Showcase3dPc;
 use Database\Seeders\Content\Showcase3dPhone;
 use Database\Seeders\Content\TechnicalSupport;
 use Database\Seeders\Content\TechnicalSupport25;
+use Database\Seeders\Content\TechnicalSupportDesk;
 use Database\Seeders\Content\TechnicalSupportHardware;
 use Database\Seeders\Content\TechnicalSupportNetwork;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,7 @@ final class ContentWave
         ['cellphone-repair', Showcase3dPhone::class], ['technical-support', Showcase3dPc::class], // R1: real 3D showcase jobs
         ['technical-support', TechnicalSupportHardware::class], // C3b: the power supply and upgrade jobs
         ['technical-support', TechnicalSupportNetwork::class], // C4: the printer and Wi-Fi jobs
+        ['technical-support', TechnicalSupportDesk::class], // C5b: multi-factor recovery and the knowledge article
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}

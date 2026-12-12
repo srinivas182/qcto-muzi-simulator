@@ -194,6 +194,15 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     term: o('ready', 'Command prompt', 'Umyalo', 'Umyalelo', 'Opdragprompt'),
     'user-unlock': o('locked', 'Unlock user account', 'Vula i-akhawunti yomsebenzisi', 'Vula iakhawunti yomsebenzisi', 'Ontsluit gebruikersrekening'),
     'user-reset': o('ready', 'Reset user password', 'Setha kabusha iphasiwedi', 'Seta kwakhona igama lokugqitha', 'Herstel gebruikerswagwoord'),
+    // C5b: multi-factor recovery (hidden unless a job opens the case) and the knowledge base.
+    'mfa-case': o('none', 'Multi-factor case', 'Icala lokungena ngezinyathelo eziningi', 'Ityala lokungena ngamanyathelo amaninzi', 'Multifaktor-saak', true),
+    'mfa-verify': o('ready', 'Call back on the HR record number', 'Shayela emuva enombolweni ye-HR', 'Tsalela umva kwinombolo ye-HR', 'Bel terug op die HR-nommer'),
+    'mfa-remove': o('ready', 'Remove old authenticator', 'Susa i-authenticator endala', 'Susa i-authenticator endala', 'Verwyder ou verifieerder'),
+    'mfa-enrol': o('ready', 'Send enrolment link', 'Thumela isixhumanisi sokubhalisa', 'Thumela ikhonkco lokubhalisa', 'Stuur inskrywingskakel'),
+    'sec-report': o('ready', 'Report to security lead', 'Bika kumholi wezokuphepha', 'Xela kwinkokeli yezokhuseleko', 'Rapporteer aan sekuriteitshoof'),
+    'kb-draft': o('none', 'Knowledge article draft', 'Uhlaka lwe-athikili yolwazi', 'Uyilo lwenqaku lolwazi', 'Kennisartikel-konsep', true),
+    'kb-new': o('ready', 'New knowledge article', 'I-athikili yolwazi entsha', 'Inqaku lolwazi elitsha', 'Nuwe kennisartikel'),
+    'kb-publish': o('ready', 'Send article for review', 'Thumela i-athikili ukuze ibuyekezwe', 'Thumela inqaku ukuze lihlolwe', 'Stuur artikel vir hersiening'),
   } },
   'soc-desk': { id: 'soc-desk', title: 'Security operations desk (alerts, response, notes)', kit: 'desk', programmes: ['cybersecurity-defender'], objects: {
     'alert-bruteforce': o('new', 'Alert: many failed sign-ins', 'Isexwayiso: ukungena okuningi okuhlulekile', 'Isilumkiso: ukungena okuninzi okungaphumelelanga', 'Waarskuwing: baie mislukte aanmeldings'),

@@ -1808,6 +1808,10 @@ const en = {
   'ss.addAnswer': "Add an answer",
   // Sprint 6.3: conversation kit (learner)
   'sim.talk.call': "Phone call",
+  'sim.talk.ringing': "A customer is calling the IT service desk.",
+  'sim.talk.answer': "Put on your headset and answer",
+  'sim.talk.ringAlt': "Your desk: the desk phone is ringing and your headset lies next to the keyboard.",
+  'sim.talk.liveAlt': "Your desk during the call: headset on, the caller’s details on the screen.",
   'sim.talk.counter': "Customer at the counter",
   'sim.talk.feels': "The customer feels {mood}.",
   'sim.talk.mood0': "angry",

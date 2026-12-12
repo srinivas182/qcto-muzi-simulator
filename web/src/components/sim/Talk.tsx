@@ -18,6 +18,8 @@ export function Talk({ scene, state, line }: { scene: string; state: SimState; l
   const Icon = scene === 'phone-call' ? Headset : Store;
   return (
     <div className="rounded-2xl border border-line bg-surface p-3">
+      {/* C5: the agent's desk during the call, headset on (a 10 KB photo of the 3D desk). */}
+      {scene === 'phone-call' && <img src="/scenes/stills/agent-live.webp" alt={t('sim.talk.liveAlt')} width={960} height={400} loading="lazy" className="mb-3 h-24 w-full rounded-xl object-cover sm:h-32" />}
       <div className="mb-3 flex items-center gap-3">
         <Face mood={mood} />
         <div className="min-w-0 flex-1">

@@ -1810,6 +1810,10 @@ const zu: Messages = {
   'ss.addAnswer': "Engeza impendulo",
   // Sprint 6.3: conversation kit (learner)
   'sim.talk.call': "Ucingo",
+  'sim.talk.ringing': "Ikhasimende lishayela idesiki yosizo lwe-IT.",
+  'sim.talk.answer': "Faka i-headset yakho bese uphendula",
+  'sim.talk.ringAlt': "Idesiki yakho: ifoni yedesiki iyakhala futhi i-headset yakho iseduze kwekhibhodi.",
+  'sim.talk.liveAlt': "Idesiki yakho ngesikhathi socingo: i-headset ifakiwe, imininingwane yofonayo isesikrinini.",
   'sim.talk.counter': "Ikhasimende ekhawuntareni",
   'sim.talk.feels': "Ikhasimende lizizwa {mood}.",
   'sim.talk.mood0': "lithukuthele",

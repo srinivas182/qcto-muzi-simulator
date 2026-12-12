@@ -9,7 +9,7 @@ const WEB_ONLY = new Set([
   'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush', 'try', 'tour', 'tad', 'bd', 'hs', 'pt', 'ptr', 'tpa', 'tph', 'cpth', 'mc', 'svr', 'hqt',
 ]);
 /** Web-only keys inside shared prefixes: speaking replies and AR are in the browser for now (W5). */
-const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'rw.rushTop', 'rw.improved',
+const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.explore.', 'sim.talk.ring', 'sim.talk.answer', 'sim.talk.liveAlt', 'rw.rushTop', 'rw.improved',
   // J1: the path's "Up next" and Today cards are on the web learner home; the app shows the units and tests.
   'pth.upNext', 'pth.start', 'pth.continue', 'pth.allDone', 'pth.recapDo', 'pth.nextPractice', 'pth.nextRecap', 'pth.other', 'pth.thinking', 'pth.today', 'pth.cards', 'pth.week',
   // Web-only screens inside shared prefixes: HQ sign-in, admin home set-up, the mentor and public record pages,
@@ -24,6 +24,12 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'rw.rushTop', 'rw.improved',
   'sim.guide.choose', 'sim.guide.thisOne', 'sim.guide.why', 'sim.guided', 'sim.showMe', 'sim.watched', 'sim.talk.transcript', 'sim.talk.reply', 'sim.sound', 'sim.voice',
   'sim.loading3d', 'sim.no3d', 'sim.backToBench', 'as.sr.', 'as.lb.open', 'as.lb.photoSize', 'as.lb.saved', 'as.lb.statement', 'lh.detailsPage', 'lh.detailsLead', 'lh.notRegistered',
   'auth.forgot', 'auth.useRecovery', 'auth.recovery', 'auth.sendLink', 'auth.backToSignIn', 'auth.linkSent'];
+/**
+ * C5: single web-only keys inside shared prefixes, matched exactly (a prefix like 'sim.at' would also catch a
+ * future 'sim.atRisk'): the 3D tip and parts toggles, Explore the bench, and the web runner's extra lines.
+ */
+const WEB_ONLY_EXACT = new Set(['sim.right', 'sim.customer', 'sim.at', 'sim.nowPractise', 'sim.tip3d', 'sim.tapHere', 'sim.partsShow', 'sim.partsHide']);
+
 /** Shared prefixes where the app uses only a few keys: everything else under them is web-only. */
 const APP_KEEPS = {
   rw: ['rw.starsCount', 'rw.starsOf', 'rw.streak', 'rw.level.'], // the app shows stars, streak and level; leagues and badges are web pages
@@ -43,7 +49,7 @@ module.exports = function stripWebOnlyLocales() {
         if (!LOCALE_FILE.test(state.filename ?? '')) return;
         const key = path.node.key;
         const name = key.type === 'StringLiteral' ? key.value : key.type === 'Identifier' ? key.name : null;
-        if (name && (WEB_ONLY.has(name.split('.')[0]) || WEB_ONLY_KEYS.some((k) => name.startsWith(k)) || webOnlyInShared(name))) path.remove();
+        if (name && (WEB_ONLY.has(name.split('.')[0]) || WEB_ONLY_EXACT.has(name) || WEB_ONLY_KEYS.some((k) => name.startsWith(k)) || webOnlyInShared(name))) path.remove();
       },
     },
   };

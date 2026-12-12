@@ -1810,6 +1810,10 @@ const xh: Messages = {
   'ss.addAnswer': "Yongeza impendulo",
   // Sprint 6.3: conversation kit (learner)
   'sim.talk.call': "Umnxeba",
+  'sim.talk.ringing': "Umthengi utsalela idesika yenkonzo ye-IT.",
+  'sim.talk.answer': "Faka i-headset yakho uze uphendule",
+  'sim.talk.ringAlt': "Idesika yakho: ifowuni yedesika iyakhala kwaye i-headset yakho isecaleni kwekhibhodi.",
+  'sim.talk.liveAlt': "Idesika yakho ngexesha lomnxeba: i-headset ifakiwe, iinkcukacha zomtsalele zisesikrinini.",
   'sim.talk.counter': "Umthengi ekhawuntareni",
   'sim.talk.feels': "Umthengi uziva {mood}.",
   'sim.talk.mood0': "enomsindo",

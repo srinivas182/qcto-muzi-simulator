@@ -80,8 +80,11 @@ describe('workshop sounds (W2.1)', () => {
     const audio = { greet: { line: '/storage/speech/en/a/greet.mp3', prompt: '/storage/speech/en/b/prompt.mp3' } };
     const { SimRunner } = await import('../components/sim/SimRunner');
     render(<I18nProvider><SimRunner content={call} mode="practice" customer={null} audio={audio} onMove={() => undefined} onDone={() => undefined} onQuit={() => undefined} /></I18nProvider>);
+    // C5: it rings at the agent's desk; the customer speaks once the learner puts on the headset and answers.
+    await waitFor(() => expect(played[0]).toEqual(['ring']));
+    expect(clips).toEqual([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Put on your headset and answer' }));
     await waitFor(() => expect(clips).toEqual([{ url: '/storage/speech/en/a/greet.mp3', phone: true }]), { timeout: 2500 });
-    expect(played[0]).toEqual(['ring']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Read aloud' }));
     expect(clips.at(-1)).toEqual({ url: '/storage/speech/en/b/prompt.mp3', phone: false });

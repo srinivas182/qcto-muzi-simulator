@@ -45,6 +45,24 @@ const helpdesk: DeskScene = { id: 'helpdesk-desk', apps: [
   { id: 'dir', title: 'Directory', icon: 'user', blocks: [
     { kind: 'detail', title: 'Sipho Dlamini (Finance)', lines: ['Account: sdlamini', 'Status: locked after 5 failed sign-ins', 'Identity check: confirm employee number before any change'], when: [{ o: 'user-unlock', is: 'unlocked', text: 'Status: active' }] },
     { kind: 'buttons', items: [{ id: 'user-unlock', label: 'Unlock account', when: [{ o: 'user-unlock', is: 'unlocked', badge: 'Unlocked', tone: 'good' }] }, { id: 'user-reset', label: 'Reset password' }] },
+    // C5b: multi-factor sign-in for one user (shown only in the job that needs it, through its start states).
+    { kind: 'detail', id: 'mfa-case', title: 'Multi-factor sign-in: Thandeka Mokoena (Sales)', lines: ['Authenticator app: on her old phone (reported lost)', 'HR record phone: 082 555 0187', 'Rule: verify identity and call back before any change'], hidden: true,
+      when: [{ o: 'mfa-case', is: ['open', 'verified', 'failed', 'removed', 'sent', 'reported'], hidden: false }, { o: 'mfa-case', is: 'verified', badge: 'Identity confirmed', tone: 'good' }, { o: 'mfa-case', is: 'failed', badge: 'Call-back failed', tone: 'bad' }, { o: 'mfa-case', is: 'removed', badge: 'Old authenticator removed', tone: 'info' }, { o: 'mfa-case', is: 'sent', badge: 'Enrolment link sent', tone: 'good' }, { o: 'mfa-case', is: 'reported', badge: 'Reported to security', tone: 'warn' }] },
+    { kind: 'buttons', hidden: true, when: [{ o: 'mfa-case', is: ['open', 'verified', 'failed', 'removed', 'sent', 'reported'], hidden: false }], items: [
+      { id: 'mfa-verify', label: 'Call back on the HR record number' },
+      { id: 'mfa-remove', label: 'Remove old authenticator' },
+      { id: 'mfa-enrol', label: 'Send enrolment link' },
+      { id: 'sec-report', label: 'Report to security lead', tone: 'bad' },
+    ] },
+  ] },
+  // C5b: the knowledge base. The articles are there in every job; writing one is the job "Write it up once".
+  { id: 'kb', title: 'Knowledge base', icon: 'book', blocks: [
+    { kind: 'list', title: 'Articles', head: ['Title', 'For'], rows: [
+      { cells: ['Unlock an account after leave', 'IT staff'] },
+      { cells: ['Connect to VPN from home', 'Staff'] },
+      { id: 'kb-draft', cells: ['Printer: PC gets a 169.254 address and can’t print', 'IT staff'], hidden: true, when: [{ o: 'kb-draft', is: ['draft', 'review'], hidden: false }, { o: 'kb-draft', is: 'draft', badge: 'Draft', tone: 'neutral' }, { o: 'kb-draft', is: 'review', badge: 'Waiting for review', tone: 'info' }] },
+    ] },
+    { kind: 'buttons', items: [{ id: 'kb-new', label: 'New article' }, { id: 'kb-publish', label: 'Send for review', hidden: true, when: [{ o: 'kb-draft', is: 'draft', hidden: false }] }] },
   ] },
 ] };
 
