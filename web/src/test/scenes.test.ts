@@ -48,7 +48,8 @@ describe('3D scene kit', () => {
   });
 
   it('shown-only objects (screens, lamps) are not offered as buttons', () => {
-    expect(touchableIn('pc-bench')).not.toContain('monitor');
+    expect(touchableIn('phone-bench')).not.toContain('display');
+    expect(touchableIn('pc-bench')).toContain('monitor'); // C3b: the stress-test step taps the monitor, also in the No 3D view
     expect(touchableIn('robot-cell')).not.toContain('lamp');
     expect(touchableIn('robot-cell')).toContain('padlock');
   });
