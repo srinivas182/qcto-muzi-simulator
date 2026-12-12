@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRightLeft, Briefcase, Clock, LayoutGrid, Printer, Radio, RefreshCw, Search, UserPlus } from 'lucide-react';
 import type { CohortDetail as Detail, CohortItem, EnrolmentItem, EnrolmentStatus, LearnerItem } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
+import { ClassPath } from '../../components/cohorts/ClassPath';
 import { QrCode } from '../../components/cohorts/QrCode';
 import { QctoCohortCard } from '../../components/qcto/QctoCohortCard';
 import { Badge, Button, Card, cx, Drawer, inputClass, Skeleton, Switch, useToast } from '../../components/ui';
@@ -70,6 +71,7 @@ export default function CohortDetail() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+        <div className="min-w-0">
         <Card className="overflow-hidden p-0">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 className="text-[15px] font-bold text-ink">{t('coh.learners', { n: current.length })}</h2>
@@ -103,6 +105,9 @@ export default function CohortDetail() {
             </details>
           )}
         </Card>
+        {/* J1 */}
+        <ClassPath cohortId={c.id} />
+        </div>
 
         <div className="space-y-5">
           <QctoCohortCard cohort={c} manage={manage && !c.archived} download={can(session, 'learners.reveal_id')} onPatch={(body) => patch.mutate(body)} />

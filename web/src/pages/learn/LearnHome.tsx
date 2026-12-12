@@ -7,6 +7,7 @@ import { useSignedIn } from '../../app/access';
 import { RewardStrip } from '../../components/rewards/Rewards';
 import { Button, Card, inputClass, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
+import { TodayCard } from '../../components/course/TodayCard';
 import { useI18n } from '../../lib/i18n';
 import { greetingKey } from '../../lib/time';
 
@@ -99,6 +100,7 @@ function ProgrammeCard({ e }: { e: LearnEnrolment }) {
             {e.seat_returns_on && <p className="mt-2 text-[13px] text-muted">{t('lh.startBy', { date: date(e.seat_returns_on) })}</p>}
           </>
         )}
+        {e.started && <TodayCard eid={e.id} />}
         <Link to={`/learn/enrolments/${e.id}`} className="mt-4 inline-block text-[14px] font-semibold text-brand hover:underline">{t('lh.seeAll')}</Link>
       </div>
     </Card>

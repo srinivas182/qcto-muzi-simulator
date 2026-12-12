@@ -466,3 +466,32 @@ describe('knowledge tests', () => {
     expect(JSON.parse(String(post.init.body))).toEqual({ subject_type: 'decision', subject_id: 'd1', text: 'I switched off at the wall first.' });
   });
 });
+
+describe('J1 learning path', () => {
+  const a = (id: string, kind: 'lesson' | 'scenario', title: string, status: string) => ({ id, kind, code: id, title, summary: null, minutes: 5, required: true, content_version: 1, outcomes: [], status, best_score: null, attempts: 0 });
+  const path = { progress: 40, credits: { earned: 0, total: 5 }, units_done: 0, units: 1, next: null, stops: [
+    { type: 'unit', number: 1, title: 'US 14913: Safety', credits: 5, outcomes: 2, lessons: [a('a1', 'lesson', 'Working safely inside a PC', 'done')], simulators: [a('s1', 'scenario', 'A PC won’t boot', 'new')], check: { questions: 1, best: null, done: false }, minutes: 20, done: false, started: true, percent: 40 },
+    { type: 'recap', number: 1, covers: [1], questions: 1, best: null, done: false },
+  ] };
+
+  it('shows units with credits and runs a practice test with instant feedback', async () => {
+    await seed({ signedIn: true });
+    const calls = mockApi({
+      '/session': { data: session() },
+      '/learn/enrolments/e1/activities': { data: { progress: 40, activities: [] } },
+      '/learn/enrolments/e1/path': { data: path },
+      '/learn/enrolments/e1/practice/practice/1?locale=en': { data: { questions: [{ key: 'a1:b2', prompt: 'What do you do first?', options: ['Open the case', 'Switch off and unplug'], answer: 1, explain: 'Power first.', hint: null, lesson: 'Safety' }] } },
+      '/learn/enrolments/e1/practice/practice/1': { data: { score: 100, passed: true, correct: 1, total: 1, results: [], unit_done: true } },
+    });
+    await renderRouter('./app', { initialUrl: '/learn/e1' });
+    expect(await screen.findByText('US 14913: Safety')).toBeOnTheScreen();
+    expect(screen.getByText('0 of 5 credits · 0 of 1 units done')).toBeOnTheScreen();
+    expect(screen.getByText('Recap checkpoint 1')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByText('Practice test (1 questions)')));
+    await act(async () => fireEvent.press(await screen.findByText('Switch off and unplug')));
+    expect(screen.getByText('Correct!')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'See my score' })));
+    expect(await screen.findByText('100%')).toBeOnTheScreen();
+    expect(JSON.parse(String(calls.find((c) => c.path === '/learn/enrolments/e1/practice/practice/1' && c.init.method === 'POST')!.init.body))).toEqual({ answers: [{ key: 'a1:b2', choice: 1 }] });
+  });
+});

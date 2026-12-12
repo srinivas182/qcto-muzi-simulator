@@ -1,0 +1,73 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { PracticeQuestion } from '@simuwork/core';
+import { mockApi, nav, renderAt, session } from './harness';
+
+const learner = () => session({ permissions: ['learning.use'], navigation: nav('learn') });
+const q = (key: string, prompt: string, answer: number): PracticeQuestion => ({ key, prompt, options: ['Open the case', 'Switch off and unplug', 'Call the user'], answer, explain: 'Power first.', hint: 'Think about electricity.', lesson: 'Safety' });
+const path = { data: { progress: 60, credits: { earned: 0, total: 5 }, units_done: 0, units: 1, next: null, stops: [{ type: 'unit', number: 1, title: 'US 14913: Safety', credits: 5, outcomes: 2, lessons: [], simulators: [], check: { questions: 2, best: null, done: false }, minutes: 10, done: false, started: true, percent: 60 }] } };
+
+describe('J1 learning path', () => {
+  it('practice test: instant feedback, a hint before answering, a score from the server, and a unit-done celebration to share', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const fetch = mockApi({
+      '/learn/enrolments/e1/path': path,
+      '/learn/enrolments/e1/practice/practice/1': (init?: RequestInit) => init?.method === 'POST'
+        ? { data: { score: 50, passed: false, correct: 1, total: 2, results: [], unit_done: true } }
+        : { data: { questions: [q('a:b1', 'What do you do first?', 1), q('a:b2', 'Who logs the call?', 2)] } },
+    }, learner());
+    renderAt('/learn/enrolments/e1/practice/practice/1');
+    expect(await screen.findByText('What do you do first?')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'US 14913: Safety' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Hint/i }));
+    expect(screen.getByText('Think about electricity.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Switch off and unplug/ }));
+    expect(screen.getByText('Correct!')).toBeInTheDocument();
+    expect(screen.getByText('Power first.')).toBeInTheDocument();
+    // An answer can't be changed once given.
+    expect(screen.getByRole('button', { name: /Open the case/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Open the case/ }));
+    expect(screen.getByText('Not quite.')).toBeInTheDocument();
+    expect(screen.getByText('The answer: Call the user')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See my score' }));
+    expect(await screen.findByText('Unit complete!')).toBeInTheDocument();
+    const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')!;
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ answers: [{ key: 'a:b1', choice: 1 }, { key: 'a:b2', choice: 0 }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Share on WhatsApp' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(expect.stringContaining('https://wa.me/?text=I%20just%20completed'), '_blank', 'noopener'));
+    open.mockRestore();
+  });
+
+  it('a score below the pass mark asks to try again', async () => {
+    mockApi({
+      '/learn/enrolments/e1/path': path,
+      '/learn/enrolments/e1/practice/recap/1': (init?: RequestInit) => init?.method === 'POST'
+        ? { data: { score: 40, passed: false, correct: 0, total: 1, results: [], unit_done: false } }
+        : { data: { questions: [q('a:b1', 'What do you do first?', 1)] } },
+    }, learner());
+    renderAt('/learn/enrolments/e1/practice/recap/1');
+    expect(await screen.findByRole('heading', { name: 'Recap checkpoint 1' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Open the case/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'See my score' }));
+    expect(await screen.findByText('40%')).toBeInTheDocument();
+    expect(screen.getByText(/You need 60% to complete it/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('the coach answers about the unit and shows the questions left today', async () => {
+    const fetch = mockApi({
+      '/learn/enrolments/e1/path': path,
+      '/learn/enrolments/e1/practice/practice/1': { data: { questions: [q('a:b1', 'What do you do first?', 1)] } },
+      '/learn/enrolments/e1/ask': { data: { answer: 'Always switch off and unplug first.', left: 29 } },
+    }, learner());
+    renderAt('/learn/enrolments/e1/practice/practice/1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask the coach' }));
+    fireEvent.change(await screen.findByLabelText('Type your question…'), { target: { value: 'Why unplug first?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByText('Always switch off and unplug first.')).toBeInTheDocument();
+    expect(screen.getByText('29 questions left today')).toBeInTheDocument();
+    const post = fetch.mock.calls.find(([u]) => String(u).endsWith('/ask'))!;
+    expect(JSON.parse(post[1]!.body as string)).toMatchObject({ question: 'Why unplug first?', unit: 1, lesson_id: null });
+  });
+});

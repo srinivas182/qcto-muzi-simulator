@@ -112,6 +112,9 @@ body {
 /* W6.1 micro-animations (all switched off by "reduce motion" below). */
 @keyframes sw-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .sw-grow { transform-origin: left center; animation: sw-grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both; }
+/* J1: a finished unit pops in once. */
+@keyframes sw-pop { 0% { transform: scale(0.92); opacity: 0; } 60% { transform: scale(1.02); opacity: 1; } 100% { transform: scale(1); } }
+.sw-pop { animation: sw-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: no-preference) {
   button:not(:disabled):active, a.btn:active { transform: scale(0.97); transition: transform 0.08s ease; }
 }

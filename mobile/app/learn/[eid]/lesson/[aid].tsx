@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lessonScore, type LearnHomeData, type LearnLesson } from '@simuwork/core';
@@ -9,7 +9,8 @@ import { onlineOrPack } from '../../../../src/lib/packs';
 import { useI18n } from '../../../../src/lib/i18n';
 import { useSettings } from '../../../../src/lib/settings';
 import { LessonView } from '../../../../src/lesson/LessonView';
-import { Sparkles, Wifi, WifiOff } from '../../../../src/ui/icons';
+import { CoachSheet } from '../../../../src/course/CoachSheet';
+import { MessageCircleQuestion, Sparkles, Wifi, WifiOff } from '../../../../src/ui/icons';
 import { Button, Card, EmptyState, haptics, Screen, space, T, useTheme } from '../../../../src/ui';
 
 const now = () => Date.now();
@@ -31,6 +32,7 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
   const qc = useQueryClient();
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
   const [finished, setFinished] = useState<{ synced: boolean } | null>(null);
+  const [coach, setCoach] = useState(false);
   const attempt = useRef<Promise<string> | null>(null);
   const started = useRef(0);
   const s = lessonScore(l.blocks, answers);
@@ -86,6 +88,10 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
           <Button title={t('lp.finish')} disabled={s.answered < s.checks} onPress={() => void finish()} />
         </View>
       }>
+      <Pressable accessibilityRole="button" onPress={() => setCoach(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
+        <MessageCircleQuestion size={18} color={c.brand} /><T style={{ fontWeight: '700', color: c.brand }}>{t('pth.ask')}</T>
+      </Pressable>
+      <CoachSheet eid={eid} unit={null} lessonId={l.id} open={coach} onClose={() => setCoach(false)} />
       <Card style={{ padding: 0, backgroundColor: 'transparent', borderWidth: 0 }}>
         <LessonView blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={dataSaver} audio={l.audio} locale={l.locale}
           onAnswer={answer} onTry={(code) => { const sc = l.scenarios[code]; if (sc) router.push(`/learn/${eid}/simulator/${sc.id}`); }} />

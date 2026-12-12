@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, PartyPopper, Wifi, WifiOff } from 'lucide-react';
 import { lessonScore, type LearnHomeData, type LearnLesson } from '@simuwork/core';
+import { AskCoach } from '../../components/course/AskCoach';
 import { LessonView } from '../../components/lesson/LessonView';
 import { Button, Card, Skeleton, Switch } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -84,6 +85,7 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
       <h1 className="text-[26px] font-bold tracking-tight text-ink">{l.title}</h1>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted">
         <span>{t('lp.minutes', { n: l.minutes })}{appLocale !== 'en' && l.locale === 'en' ? ` · ${t('lp.inEnglish')}` : ''}</span>
+        <AskCoach eid={eid} lessonId={l.id} />
         <label className="flex items-center gap-2 font-medium text-ink">{t('lp.dataSaver')}<Switch checked={saver} onChange={(v) => { setSaver(v); dataSaver.set(v); }} label={t('lp.dataSaver')} /></label>
       </div>
       <div className="mt-5"><LessonView blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={saver} onAnswer={answer} audio={l.audio} locale={l.locale} readAloud

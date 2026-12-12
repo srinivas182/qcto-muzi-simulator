@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PASS_PRACTICE, PASS_RECAP, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
+import { api, ApiError } from '../../../../../src/lib/api';
+import { useI18n } from '../../../../../src/lib/i18n';
+import { CoachSheet } from '../../../../../src/course/CoachSheet';
+import { Check, Lightbulb, MessageCircleQuestion, Share2, Sparkles, X } from '../../../../../src/ui/icons';
+import { Button, Card, haptics, radius, Screen, space, T, useTheme } from '../../../../../src/ui';
+
+/** J1 on the phone: a unit's practice test or a recap checkpoint, with instant feedback and the coach. */
+export default function PracticeScreen() {
+  const { eid, kind, n } = useLocalSearchParams<{ eid: string; kind: 'practice' | 'recap'; n: string }>();
+  const { t, locale } = useI18n();
+  const { c } = useTheme();
+  const qc = useQueryClient();
+  const isRecap = kind === 'recap';
+  const [round, setRound] = useState(0);
+  const [i, setI] = useState(0);
+  const [chosen, setChosen] = useState<Record<string, number>>({});
+  const [hint, setHint] = useState(false);
+  const [coach, setCoach] = useState(false);
+  const q = useQuery({ queryKey: ['practice', eid, kind, n, round, locale], staleTime: Infinity, retry: false,
+    queryFn: async () => (await api<{ data: { questions: PracticeQuestion[] } }>(`/learn/enrolments/${eid}/practice/${kind}/${n}?locale=${locale}`)).data.questions });
+  const submit = useMutation({
+    mutationFn: (qs: PracticeQuestion[]) => api<{ data: PracticeResult }>(`/learn/enrolments/${eid}/practice/${kind}/${n}`, { method: 'POST', body: { answers: qs.filter((x) => x.key in chosen).map((x) => ({ key: x.key, choice: chosen[x.key] })) } }),
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['learn-path', eid] }); if (r.data.passed) haptics.success(); },
+  });
+  const title = isRecap ? t('pth.recap', { n: Number(n) }) : t('pth.unit', { n: Number(n) });
+  const r = submit.data?.data;
+  const qs = q.data;
+  const cur = qs?.[i];
+  const answered = cur ? cur.key in chosen : false;
+  const again = () => { setRound((x) => x + 1); setI(0); setChosen({}); setHint(false); submit.reset(); };
+
+  return (
+    <Screen title={title}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <T variant="caption" tone="muted" style={{ flex: 1 }}>{t('pth.practiceNote')}</T>
+        <Pressable accessibilityRole="button" onPress={() => setCoach(true)} style={[styles.coach, { borderColor: c.line }]}>
+          <MessageCircleQuestion size={18} color={c.brand} /><T style={{ fontWeight: '700', color: c.brand }}>{t('pth.ask')}</T>
+        </Pressable>
+      </View>
+      {q.isError && <Card style={{ marginTop: space.lg }}><T tone="muted">{q.error instanceof ApiError ? q.error.message : t('common.error')}</T></Card>}
+      {r ? (
+        <Card style={{ marginTop: space.lg, alignItems: 'center', gap: space.sm }}>
+          {r.unit_done && <Sparkles size={40} color={c.brand} />}
+          <T style={{ fontSize: 40, fontWeight: '800', color: r.passed ? c.success : c.text }}>{`${r.score}%`}</T>
+          <T tone="muted">{t('pth.score', { correct: r.correct, total: r.total })}</T>
+          <T style={{ textAlign: 'center' }}>{r.unit_done ? `${t('pth.unitDone')} ${t('pth.unitDoneLead')}` : r.passed ? t('pth.passed', { n: r.score }) : t('pth.needed', { n: isRecap ? PASS_RECAP : PASS_PRACTICE })}</T>
+          {r.unit_done && <Button title={t('pth.share')} icon={<Share2 size={18} color="#FFFFFF" />} onPress={() => void Share.share({ message: t('pth.shareText', { unit: title }) })} />}
+          <Button title={t('pth.tryAgain')} variant="secondary" onPress={again} />
+          <Button title={t('pth.back')} variant="ghost" onPress={() => router.back()} />
+        </Card>
+      ) : cur && qs ? (
+        <Card style={{ marginTop: space.lg, gap: space.sm }}>
+          <T variant="caption" tone="muted">{t('pth.q', { n: i + 1, total: qs.length })}</T>
+          <T style={{ fontSize: 17, fontWeight: '700' }}>{cur.prompt}</T>
+          {cur.options.map((o, k) => {
+            const ok = answered && k === cur.answer;
+            const bad = answered && chosen[cur.key] === k && k !== cur.answer;
+            return (
+              <Pressable key={k} accessibilityRole="button" disabled={answered} onPress={() => { setChosen((x) => ({ ...x, [cur.key]: k })); if (k === cur.answer) haptics.success(); else haptics.warn(); }}
+                style={[styles.opt, { borderColor: ok ? c.success : bad ? c.danger : c.line, backgroundColor: ok ? `${c.success}22` : bad ? `${c.danger}1A` : c.surface }]}>
+                {ok ? <Check size={18} color={c.success} /> : bad ? <X size={18} color={c.danger} /> : <T style={{ fontWeight: '700', width: 18 }}>{String.fromCharCode(65 + k)}</T>}
+                <T style={{ flex: 1 }}>{o}</T>
+              </Pressable>
+            );
+          })}
+          {!answered && cur.hint && (hint
+            ? <View style={styles.hint}><Lightbulb size={16} color="#B25E00" /><T style={{ flex: 1 }}>{cur.hint}</T></View>
+            : <Pressable accessibilityRole="button" onPress={() => setHint(true)} style={styles.hint}><Lightbulb size={16} color={c.brand} /><T style={{ color: c.brand, fontWeight: '700' }}>{t('pth.hint')}</T></Pressable>)}
+          {answered && (
+            <>
+              <T style={{ fontWeight: '800' }}>{t(chosen[cur.key] === cur.answer ? 'pth.right' : 'pth.wrong')}</T>
+              {chosen[cur.key] !== cur.answer && <T>{t('pth.answerWas', { answer: cur.options[cur.answer] ?? '' })}</T>}
+              {!!cur.explain && <T tone="muted">{cur.explain}</T>}
+              <Button title={t(i === qs.length - 1 ? 'pth.finish' : 'pth.next')} loading={submit.isPending}
+                onPress={() => { if (i === qs.length - 1) submit.mutate(qs); else { setI(i + 1); setHint(false); } }} />
+            </>
+          )}
+        </Card>
+      ) : null}
+      <CoachSheet eid={eid} unit={isRecap ? null : Number(n)} open={coach} onClose={() => setCoach(false)} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  coach: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: space.md, minHeight: 44 },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderWidth: 1.5, borderRadius: radius.lg, padding: space.md, minHeight: 52 },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+});

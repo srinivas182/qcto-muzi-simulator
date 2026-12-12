@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Recap } from '../../../src/course/Recap';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import type { LearnActivity } from '@simuwork/core';
+import type { LearnActivity, LearnPath } from '@simuwork/core';
+import { PathList } from '../../../src/course/PathList';
 import { api } from '../../../src/lib/api';
 import { onlineOrPack } from '../../../src/lib/packs';
 import { OfflineCard } from '../../../src/learn/OfflineCard';
@@ -20,13 +21,18 @@ export default function ProgrammeScreen() {
     data: { progress: 0, activities: [...Object.values(p.lessons).map((l) => ({ id: l.id, kind: 'lesson' as const, code: l.code, title: l.title, minutes: l.minutes })), ...Object.values(p.scenarios).map((s) => ({ id: s.id, kind: 'scenario' as const, code: s.code, title: s.title, minutes: s.minutes }))]
       .map((a) => ({ ...a, summary: null, required: true, content_version: 1, outcomes: [], status: 'new' as const, best_score: null, attempts: 0 })) },
   })) });
+  // J1: the path (units, practice tests, recaps) when online; the flat list from the pack when offline.
+  const path = useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`), retry: 1 });
   const d = data.data?.data;
+  const p = path.data?.data;
   return (
     <Screen title={t('lp.title')} refreshing={data.isRefetching} onRefresh={() => void data.refetch()}>
       {d && (
         <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontWeight: '700' }}>{t('lh.progress')}</T><T tone="muted">{`${d.progress}%`}</T></View>
-          <View style={[styles.bar, { backgroundColor: c.line }]}><View style={{ width: `${d.progress}%`, height: '100%', backgroundColor: c.brand }} /></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontWeight: '700' }}>{t('lh.progress')}</T><T tone="muted">{`${p?.progress ?? d.progress}%`}</T></View>
+          <View style={[styles.bar, { backgroundColor: c.line }]}><View style={{ width: `${p?.progress ?? d.progress}%`, height: '100%', backgroundColor: c.brand }} /></View>
+          {p && p.credits.total > 0 && <T variant="caption" style={{ marginTop: 4 }}>{`${t('pth.credits', { earned: p.credits.earned, total: p.credits.total })} · ${t('pth.units', { done: p.units_done, total: p.units })}`}</T>}
+          {p && <PathList eid={eid} path={p} />}
           <OfflineCard eid={eid} />
           <Recap eid={eid} />
           <Pressable accessibilityRole="link" onPress={() => router.push(`/learn/${eid}/attendance`)} style={[styles.row, { marginTop: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }]}>
@@ -44,7 +50,7 @@ export default function ProgrammeScreen() {
             <View style={{ flex: 1 }}><T style={{ fontWeight: '700' }}>{t('as.title')}</T><T variant="caption" tone="muted">{t('as.cardLead')}</T></View>
             <ChevronRight size={18} color={c.muted} />
           </Pressable>
-          <Card style={{ padding: 0, marginTop: space.lg }}>
+          {!p && <Card style={{ padding: 0, marginTop: space.lg }}>
             {d.activities.map((a, i) => (
               <Pressable key={a.id} accessibilityRole="button" onPress={() => router.push(`/learn/${eid}/${a.kind === 'lesson' ? 'lesson' : 'simulator'}/${a.id}`)}
                 style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
@@ -58,7 +64,7 @@ export default function ProgrammeScreen() {
                 <ChevronRight size={18} color={c.muted} />
               </Pressable>
             ))}
-          </Card>
+          </Card>}
         </>
       )}
     </Screen>

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $programme_version_id
  * @property int $number
  * @property string $title
+ * @property int|null $credits
  */
 class DutyArea extends Model
 {

@@ -10,6 +10,7 @@ use App\Cohorts\Enrolments;
 use App\Http\Controllers\Controller;
 use App\Learning\ClassMode;
 use App\Learning\CohortProgress;
+use App\Learning\LearningPath;
 use App\Learning\PilotMeasures;
 use App\Models\Centre;
 use App\Models\ClassSession;
@@ -78,6 +79,12 @@ final class CohortController extends Controller
     public function progress(Cohort $cohort, CohortProgress $progress): JsonResponse
     {
         return response()->json(['data' => $progress->board($cohort)])->header('Cache-Control', 'private, no-cache');
+    }
+
+    /** J1: where the class's learners are on the learning path, and who has been quiet for a week (counts only). */
+    public function path(Cohort $cohort): JsonResponse
+    {
+        return response()->json(['data' => ['units' => LearningPath::forClass($cohort)]])->header('Cache-Control', 'private, no-cache');
     }
 
     /** Class mode: start a simulator for the whole class (ends any class still running). */

@@ -63,6 +63,7 @@ final class ProgrammePresenter
             'duty_areas' => $version->dutyAreas->map(fn (DutyArea $d) => [
                 'number' => $d->number,
                 'title' => $d->title,
+                'credits' => $d->credits !== null ? (int) $d->credits : null, // J1
                 'outcomes' => $d->outcomes->map(fn (Outcome $o) => ['code' => $o->code, 'statement' => $o->statement, 'plain_words' => $o->plain_words])->all(),
                 'evidence' => $d->evidence->map(fn (EvidenceRequirement $e) => ['id' => $e->id, 'description' => $e->description, 'type' => $e->type, 'min_count' => $e->min_count])->all(),
             ])->all(),
