@@ -13,6 +13,11 @@ const start = Object.fromEntries(Object.entries(SCENE_INFO[scene]?.objects ?? {}
 const state = { ...start, ...(JSON.parse(q.get('state') ?? '{}') as Record<string, string>) };
 const view = new SceneView(document.getElementById('c') as HTMLCanvasElement, SCENE_DEFS[scene]!, () => undefined, {
   quality: (q.get('quality') ?? 'standard') as Quality, motion: false,
+  // C2: the Detailed and Cinematic looks load the scene's models, as in the app.
+  loadModel: async (url: string) => {
+    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js')]);
+    return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene;
+  },
   onFrames: () => { (window as unknown as { shotReady: boolean }).shotReady = true; },
 });
 view.apply(state, q.get('holding'));

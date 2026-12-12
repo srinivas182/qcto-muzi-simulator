@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { FINISHES, finishOf } from '../sim/kit';
-import { isSlow, loadsModels, medianFrameMs, parseChoice, startQuality, stepDown } from '../sim/quality';
+import { isSlow, loadsModels, medianFrameMs, onWifi, parseChoice, startQuality, stepDown } from '../sim/quality';
 
 const device = { dataSaver: false, hasModels: true, webgl2: true };
 
 describe('3D quality (W1.1)', () => {
-  it('auto starts at Standard, which downloads nothing, so data saver (on by default) does not hold it back', () => {
-    expect(startQuality('auto', device)).toBe('standard');
-    expect(startQuality('auto', { ...device, dataSaver: true })).toBe('standard');
+  it('C2: auto starts at Cinematic for everyone; its models come on Wi-Fi or without data saver, never over mobile data with it on', () => {
+    expect(startQuality('auto', device)).toBe('cinematic');
+    expect(startQuality('auto', { ...device, dataSaver: true })).toBe('cinematic');
+    expect(loadsModels('cinematic', true, true)).toBe(true); // data saver, but on Wi-Fi
+    expect(onWifi({ connection: { type: 'wifi' } })).toBe(true);
+    expect(onWifi({ connection: { type: 'cellular' } })).toBe(false);
+    expect(onWifi({})).toBe(false);
   });
 
   it('Detailed needs models and no data saver; otherwise it is Standard', () => {
     expect(startQuality('detailed', device)).toBe('detailed');
     expect(startQuality('detailed', { ...device, dataSaver: true })).toBe('standard');
+    expect(startQuality('detailed', { ...device, dataSaver: true, wifi: true })).toBe('detailed');
     expect(startQuality('detailed', { ...device, hasModels: false })).toBe('standard');
   });
 
@@ -22,7 +27,7 @@ describe('3D quality (W1.1)', () => {
     expect(loadsModels('cinematic', true)).toBe(false);
     expect(loadsModels('detailed', false)).toBe(true);
     expect(loadsModels('standard', false)).toBe(false);
-    expect(stepDown('cinematic')).toBe('detailed');
+    expect(stepDown('cinematic')).toBe('standard');
     expect(parseChoice('cinematic')).toBe('cinematic');
     expect(startQuality('cinematic', { ...device, webgl2: false })).toBe('simple');
   });

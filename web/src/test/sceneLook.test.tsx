@@ -23,16 +23,16 @@ describe('3D look (No 3D / Simple / Standard / Detailed / Cinematic, W1.1 and C1
   beforeEach(() => { localStorage.clear(); seen.length = 0; });
   afterEach(() => { delete SCENE_INFO['robot-cell']!.detail_kb; });
 
-  it('starts realistic (Standard) with data saver on, previews every look with its data cost, and keeps the object buttons', async () => {
+  it('C2: starts on Cinematic with data saver on, previews every look with its data cost, and keeps the object buttons', async () => {
     await run();
-    expect(await screen.findByText('3D robot-cell standard')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Look: Standard' })).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByText('3D robot-cell cinematic')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Look: Cinematic' })).toHaveAttribute('aria-expanded', 'false');
     openLooks();
     const look = screen.getByRole('group', { name: '3D look' });
     expect([...look.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['No 3D', 'Simple', 'Standard', 'Cinematic']); // no models here: no Detailed
     expect(look).toHaveTextContent('Big buttons. Works on any phone, any signal.');
     expect(look).not.toHaveTextContent('KB download'); // nothing here downloads anything
-    expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Cinematic' })).toHaveAttribute('aria-pressed', 'true');
     // W10: in 3D the bench comes first; the parts list is one tap away (and remembered).
     expect(screen.queryByRole('button', { name: 'Emergency stop' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'List of parts' }));
@@ -45,7 +45,7 @@ describe('3D look (No 3D / Simple / Standard / Detailed / Cinematic, W1.1 and C1
     SCENE_INFO['robot-cell']!.detail_kb = 240;
     localStorage.setItem('sw.dataSaver', 'off');
     await run();
-    await screen.findByText('3D robot-cell standard');
+    await screen.findByText('3D robot-cell cinematic');
     openLooks();
     expect(screen.getByRole('button', { name: 'Detailed' })).toHaveTextContent('+240 KB download');
     fireEvent.click(screen.getByRole('button', { name: 'Detailed' }));
@@ -56,7 +56,10 @@ describe('3D look (No 3D / Simple / Standard / Detailed / Cinematic, W1.1 and C1
 
   it('Cinematic is chosen like any look; No 3D switches to big buttons and back', async () => {
     await run();
-    await screen.findByText('3D robot-cell standard');
+    await screen.findByText('3D robot-cell cinematic');
+    openLooks();
+    fireEvent.click(screen.getByRole('button', { name: 'Simple' }));
+    expect(await screen.findByText('3D robot-cell simple')).toBeInTheDocument();
     openLooks();
     fireEvent.click(screen.getByRole('button', { name: 'Cinematic' }));
     expect(await screen.findByText('3D robot-cell cinematic')).toBeInTheDocument();
@@ -76,9 +79,11 @@ describe('3D look (No 3D / Simple / Standard / Detailed / Cinematic, W1.1 and C1
     expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('on auto, a phone that cannot keep up steps down to Simple and says so; a look the learner picked is kept', async () => {
+  it('on auto, a phone that cannot keep up steps down (Cinematic, Standard, Simple) and says so; a look the learner picked is kept', async () => {
     await run();
-    await screen.findByText('3D robot-cell standard');
+    await screen.findByText('3D robot-cell cinematic');
+    act(() => seen.at(-1)!.onFrames!(Array(24).fill(80)));
+    expect(await screen.findByText('3D robot-cell standard')).toBeInTheDocument();
     act(() => seen.at(-1)!.onFrames!(Array(24).fill(80)));
     expect(await screen.findByText('3D robot-cell simple')).toBeInTheDocument();
     expect(screen.getByText(/simpler look/)).toBeInTheDocument();
@@ -93,7 +98,7 @@ describe('3D look (No 3D / Simple / Standard / Detailed / Cinematic, W1.1 and C1
 
   it('Look closer: the next tap zooms instead of acting; Back to the bench returns', async () => {
     await run();
-    await screen.findByText('3D robot-cell standard');
+    await screen.findByText('3D robot-cell cinematic');
     fireEvent.click(screen.getByRole('button', { name: 'Look closer' }));
     expect(seen.at(-1)?.closer).toBe(true);
     expect(screen.getByText('Tap a part to zoom in.')).toBeInTheDocument();

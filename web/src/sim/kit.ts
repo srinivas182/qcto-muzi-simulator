@@ -129,8 +129,10 @@ export const socket = (x = 1.0): PropNode[] => [
 export const strap = (x = 0.85, z = 0.25): PropNode => ({
   s: ['torus', 0.06, 0.015], m: 'fabric', id: 'strap', c: 0x2563eb, p: [x, 0.8, z], r: [Math.PI / 2, 0, 0], when: [{ o: 'strap', is: 'on', c: 0x16a34a, p: [x, 0.9, z] }],
 });
-export const driver = (x = 0, z = 0.35, color = 0xf59e0b, id = 'screwdriver'): PropNode => ({
+export const driver = (x = 0, z = 0.35, color = 0xf59e0b, id = 'screwdriver', model?: string): PropNode => ({
   s: ['cyl', 0.012, 0.012, 0.13], id, c: color, p: [x, 0.8, z], r: [0, 0, Math.PI / 2],
+  // C2: a real screwdriver on the Detailed and Cinematic looks, handle and shaft together.
+  ...(model ? { model, fit: [Math.PI, 0, 0] as Vec, fitBox: [0.03, 0.23, 0.03] as Vec, fitAt: [0, -0.048, 0] as Vec } : {}),
   kids: [{ s: ['cyl', 0.003, 0.003, 0.1], c: 0xc0c4c8, m: 'chrome', p: [0, -0.11, 0] }],
 });
 
