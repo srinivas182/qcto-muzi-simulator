@@ -18,6 +18,9 @@ use RuntimeException;
  */
 final class HeyGen
 {
+    /** P3: pages of public looks read for the picker (50 each): the whole library, cached for a day. */
+    public const PUBLIC_PAGES = 120;
+
     public const SETTING_KEY = 'avatar.heygen_key';
 
     /** @var array<string, string> presenter => setting with its HeyGen avatar id and voice id ("avatar|voice") */
@@ -99,7 +102,7 @@ final class HeyGen
      * A5 and A6: the looks and English voices this key can use, for HQ's picker: HeyGen's own presenters and any
      * copies recorded in this account. Cached for six hours per key; only names, ids and preview links.
      *
-     * @return array{avatars: list<array{id: string, name: string, gender: string, image: string|null, video: string|null, engines: list<string>, own: bool}>, voices: list<array{id: string, name: string, language: string, gender: string, sample: string|null, own: bool}>}
+     * @return array{avatars: list<array{id: string, name: string, gender: string, image: string|null, video: string|null, engines: list<string>, own: bool, group: string|null, tags: list<string>, voice: string|null}>, voices: list<array{id: string, name: string, language: string, gender: string, sample: string|null, own: bool}>}
      */
     public function catalogue(): array
     {
@@ -108,27 +111,39 @@ final class HeyGen
             throw new RuntimeException('Save your HeyGen key first.');
         }
 
-        return Cache::remember($this->cacheKey(), now()->addHours(6), function (): array {
-            $look = fn (array $x, bool $own) => [
-                'id' => (string) $x['id'], 'name' => (string) ($x['name'] ?? $x['id']), 'gender' => strtolower((string) ($x['gender'] ?? '')),
-                'image' => $x['preview_image_url'] ?? null, 'video' => $x['preview_video_url'] ?? null,
-                'engines' => array_values(array_filter((array) ($x['supported_api_engines'] ?? []), 'is_string')), 'own' => $own,
-            ];
-            $avatars = collect($this->pages('/avatars/looks', ['ownership' => 'private', 'limit' => 50], 4))
-                ->filter(fn ($x) => ($x['status'] ?? 'completed') === 'completed')->map(fn ($x) => $look($x, true))
-                ->concat(collect($this->pages('/avatars/looks', ['ownership' => 'public', 'limit' => 50], 12))->map(fn ($x) => $look($x, false)))
-                ->unique('id')->take(600)->values()->all();
-            $voice = fn (array $x, bool $own) => [
-                'id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => (string) ($x['language'] ?? ($own ? '' : 'English')),
-                'gender' => strtolower((string) ($x['gender'] ?? '')), 'sample' => $x['preview_audio_url'] ?? null, 'own' => $own,
-            ];
-            $voices = collect($this->pages('/models/audio/voices', ['type' => 'private', 'limit' => 100], 2, 'voice_id'))
-                ->filter(fn ($x) => strtoupper((string) ($x['status'] ?? 'ACTIVE')) === 'ACTIVE')->map(fn ($x) => $voice($x, true))
-                ->concat(collect($this->publicEnglishVoices())->map(fn ($x) => $voice($x, false)))
-                ->unique('id')->take(400)->values()->all();
+        @set_time_limit(180); // the first read of the whole library can take a minute (normally the background job did it)
 
-            return ['avatars' => $avatars, 'voices' => $voices];
-        });
+        return Cache::remember($this->cacheKey(), now()->addHours(24), fn (): array => $this->readLibrary());
+    }
+
+    /** @return array{avatars: list<array<string, mixed>>, voices: list<array<string, mixed>>} */
+    private function readLibrary(): array
+    {
+        // P3: the whole public library (HeyGen has no name search, and pages of at most 50), with each look's
+        // group (one person), tags and default voice, so HQ can find a presenter by name or tag.
+        $look = fn (array $x, bool $own) => [
+            'id' => (string) $x['id'], 'name' => (string) ($x['name'] ?? $x['id']), 'gender' => strtolower((string) ($x['gender'] ?? '')),
+            'image' => $x['preview_image_url'] ?? null, 'video' => $x['preview_video_url'] ?? null,
+            'engines' => array_values(array_filter((array) ($x['supported_api_engines'] ?? []), 'is_string')), 'own' => $own,
+            'group' => is_string($x['group_id'] ?? null) ? $x['group_id'] : null,
+            'tags' => array_values(array_filter((array) ($x['tags'] ?? []), 'is_string')),
+            'voice' => is_string($x['default_voice_id'] ?? null) ? $x['default_voice_id'] : null,
+        ];
+        $avatars = collect($this->pages('/avatars/looks', ['ownership' => 'private', 'limit' => 50], 4))
+            ->filter(fn ($x) => ($x['status'] ?? 'completed') === 'completed')->map(fn ($x) => $look($x, true))
+            ->concat(collect($this->pages('/avatars/looks', ['ownership' => 'public', 'limit' => 50], self::PUBLIC_PAGES))->map(fn ($x) => $look($x, false)))
+            ->unique('id')->values()->all();
+        $voice = fn (array $x, bool $own) => [
+            'id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => (string) ($x['language'] ?? ($own ? '' : 'English')),
+            'gender' => strtolower((string) ($x['gender'] ?? '')), 'sample' => $x['preview_audio_url'] ?? null, 'own' => $own,
+        ];
+        $voices = collect($this->pages('/models/audio/voices', ['type' => 'private', 'limit' => 100], 2, 'voice_id'))
+            ->filter(fn ($x) => strtoupper((string) ($x['status'] ?? 'ACTIVE')) === 'ACTIVE')->map(fn ($x) => $voice($x, true))
+            ->concat(collect($this->publicEnglishVoices())->map(fn ($x) => $voice($x, false)))
+            ->unique('id')->take(400)->values()->all();
+
+        return ['avatars' => $avatars, 'voices' => $voices];
+
     }
 
     /**
@@ -145,6 +160,14 @@ final class HeyGen
             $all = $this->pages('/models/audio/voices', ['type' => 'public', 'limit' => 100], 12, 'voice_id');
 
             return array_values(array_filter($all, fn (array $x) => preg_match('/^(en\b|en-|english)/i', (string) ($x['language'] ?? $x['locale'] ?? '')) === 1));
+        }
+    }
+
+    /** P3: read the library again now (the background job), replacing the cached copy. */
+    public function refreshCatalogue(): void
+    {
+        if ($this->key() !== '') {
+            Cache::put($this->cacheKey(), $this->readLibrary(), now()->addHours(24)); // the old list stays until the new one is ready
         }
     }
 

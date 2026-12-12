@@ -1042,7 +1042,7 @@ final class AttemptSyncTest extends AccessTestCase
                 ['id' => 'look_half', 'name' => 'Still processing', 'status' => 'processing'],
             ], 'has_more' => false, 'next_token' => null]),
             'api.heygen.com/v3/avatars/looks?ownership=public*' => Http::sequence()
-                ->push(['data' => [['id' => 'Abigail_2024', 'name' => 'Abigail', 'gender' => 'Female', 'preview_image_url' => 'https://cdn.heygen.test/a.jpg', 'preview_video_url' => 'https://cdn.heygen.test/a.mp4', 'supported_api_engines' => ['avatar_iii', 'avatar_iv']]], 'has_more' => true, 'next_token' => 'p2'])
+                ->push(['data' => [['id' => 'Abigail_2024', 'name' => 'Abigail', 'gender' => 'Female', 'preview_image_url' => 'https://cdn.heygen.test/a.jpg', 'preview_video_url' => 'https://cdn.heygen.test/a.mp4', 'supported_api_engines' => ['avatar_iii', 'avatar_iv'], 'group_id' => 'g_abigail', 'tags' => ['professional'], 'default_voice_id' => 'v_en_f']], 'has_more' => true, 'next_token' => 'p2'])
                 ->push(['data' => [['id' => 'Josh_2024', 'name' => 'Josh', 'gender' => 'Male', 'preview_image_url' => null]], 'has_more' => false, 'next_token' => null]),
             'api.heygen.com/v3/models/audio/voices?type=private*' => Http::response(['data' => [['voice_id' => 'v_dlamini', 'name' => 'Mr Dlamini voice', 'status' => 'ACTIVE']], 'has_more' => false]),
             'api.heygen.com/v3/models/audio/voices?type=public*' => Http::response(['data' => [
@@ -1054,6 +1054,8 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame(['look_dlamini', 'Abigail_2024', 'Josh_2024'], array_column($list['avatars'], 'id'));
         $this->assertSame(['female', 'https://cdn.heygen.test/a.jpg', ['avatar_iii', 'avatar_iv'], false], [$list['avatars'][1]['gender'], $list['avatars'][1]['image'], $list['avatars'][1]['engines'], $list['avatars'][1]['own']]);
         $this->assertTrue($list['avatars'][0]['own']);
+        // P3: each look's person (group), tags and default voice, for grouping, tag search and picking the voice.
+        $this->assertSame(['g_abigail', ['professional'], 'v_en_f'], [$list['avatars'][1]['group'], $list['avatars'][1]['tags'], $list['avatars'][1]['voice']]);
         $this->assertSame(['v_dlamini', 'v_en_f'], array_column($list['voices'], 'id'));
         Http::assertSent(fn ($r) => str_contains($r->url(), 'type=public') && str_contains($r->url(), 'language=en&'));
         $this->fresh()->getJson($cat, $this->bearer($hq))->assertOk();
