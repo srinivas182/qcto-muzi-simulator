@@ -30,7 +30,7 @@ export default function SimulatorGallery() {
 
 const KIT_ICON = { bench: Box, desk: Monitor, talk: MessagesSquare } as const;
 // Photographs of the 3D benches in the Cinematic look (made with `npm run shots`, a few KB each, loaded lazily).
-const THUMBS = new Set(['phone-bench', 'pc-bench', 'laptop-bench', 'server-room', 'robot-cell', 'drone-bench']);
+const THUMBS = new Set(['phone-bench', 'pc-bench', 'laptop-bench', 'server-room', 'robot-cell', 'drone-bench', 'net-corner']);
 // A colour per programme, so the gallery reads at a glance; drawn in CSS, nothing to download.
 const HUES = [222, 262, 190, 28, 340, 160, 12, 205, 95, 300, 45, 175, 245];
 

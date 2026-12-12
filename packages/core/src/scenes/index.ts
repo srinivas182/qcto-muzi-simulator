@@ -38,6 +38,18 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     'ssd-new': o('none', 'New SSD (2.5-inch)', 'I-SSD entsha (2.5-intshi)', 'I-SSD entsha (2.5-intshi)', 'Nuwe SSD (2,5-duim)'),
     'sata-cable': o('none', 'SATA data and power cables', 'Amakhebuli e-SATA edatha namandla', 'Iintambo ze-SATA zedatha nezombane', 'SATA-data- en kragkabels'),
   } },
+  // C4: an office desk with the router, switch, a network wall point and the new printer (Technical Support).
+  'net-corner': { id: 'net-corner', title: 'Office network corner', programmes: ['technical-support'], detail_kb: 929, objects: {
+    'wall-switch': o('on', 'Wall socket switch', 'Iswishi yesokhethi lodonga', 'Iswitshi yesokethi eludongeni', 'Muurprop-skakelaar'),
+    laptop: o('desktop', 'IT laptop', 'I-laptop ye-IT', 'I-laptop ye-IT', 'IT-skootrekenaar'),
+    router: o('off', 'Office router', 'I-router yehhovisi', 'I-router yeofisi', 'Kantoorroeteerder'),
+    'wall-port': o('live', 'Wall network port D14-A', 'Isikhala senethiwekhi eludongeni D14-A', 'Isithuba sothungelwano eludongeni D14-A', 'Muurnetwerkpoort D14-A'),
+    'wall-port-b': o('live', 'Wall network port D14-B', 'Isikhala senethiwekhi eludongeni D14-B', 'Isithuba sothungelwano eludongeni D14-B', 'Muurnetwerkpoort D14-B'),
+    'patch-cable': o('bench', 'Blue patch cable', 'Ikhebuli eliluhlaza lokuxhuma', 'Intambo eluhlaza yokudibanisa', 'Blou koppelkabel'),
+    tester: o('bench', 'Cable tester', 'Isihloli sekhebuli', 'Isixhobo sokuvavanya iintambo', 'Kabeltoetser'),
+    printer: o('off', 'Printer display', 'Isibonisi sephrinta', 'Umboniso weprinta', 'Drukkerskerm', true),
+    'printer-power': o('off', 'Printer power button', 'Inkinobho yamandla yephrinta', 'Iqhosha lombane leprinta', 'Drukker se aan-knoppie'),
+  } },
   'laptop-bench': { id: 'laptop-bench', title: 'Laptop repair bench', programmes: ['laptop-pc-repair', 'technical-support'], objects: {
     'wall-switch': o('on', 'Wall socket switch', 'Iswishi yesokhethi lodonga', 'Iswitshi yesokethi eludongeni', 'Muurprop-skakelaar'),
     charger: o('in', 'Laptop charger', 'Ishaja ye-laptop', 'Itshaja ye-laptop', 'Skootrekenaarlaaier'),

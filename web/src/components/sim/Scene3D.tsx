@@ -1,7 +1,7 @@
 import { registerSnapshot } from '../../sim/snapshot';
 import { useEffect, useRef, useState } from 'react';
 import type { SimEffect } from '@simuwork/core';
-import { SCENE_DEFS } from '../../sim/scenes';
+import { loadSceneDef } from '../../sim/scenes/load';
 import { loadsModels, medianFrameMs, onWifi, type Quality } from '../../sim/quality';
 import { dataSaver } from '../../lib/attempts';
 import { SceneView } from '../../sim/view';
@@ -33,6 +33,8 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
   const frames = useRef(onFrames);
   const focused = useRef(onFocus);
   const first = useRef({ scene, holding });
+  const latest = useRef({ closer, guide });
+  useEffect(() => { latest.current = { closer, guide }; }, [closer, guide]);
   const [fps, setFps] = useState<number | null>(null);
   const { t } = useI18n();
   // W5.2: AR on phones that support it (checked once; no download until it starts).
@@ -51,25 +53,34 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
   useEffect(() => { tap.current = onTap; frames.current = onFrames; focused.current = onFocus; }, [onTap, onFrames, onFocus]);
 
   useEffect(() => {
-    const def = SCENE_DEFS[sceneId];
-    if (!def || !canvas.current) return;
-    const loadModel = loadsModels(quality, dataSaver.get(), onWifi())
-      ? async (url: string) => {
-        const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-          import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-        ]);
-        return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene;
-      }
-      : undefined;
-    const view = new SceneView(canvas.current, def, (id) => tap.current(id), {
-      quality, loadModel,
-      onFrames: (ms) => { const m = medianFrameMs(ms); setFps(m > 0 ? Math.round(1000 / m) : null); frames.current?.(ms); },
-      onFocus: (id) => focused.current?.(id),
+    let live = true;
+    let stop: (() => void) | undefined;
+    // C4: the scene's definition loads on its own, so the view starts a moment later than the page.
+    void loadSceneDef(sceneId).then((def) => {
+      if (!live || !def || !canvas.current) return;
+      const loadModel = loadsModels(quality, dataSaver.get(), onWifi())
+        ? async (url: string) => {
+          const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+            import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+          ]);
+          return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene;
+        }
+        : undefined;
+      const view = new SceneView(canvas.current, def, (id) => tap.current(id), {
+        quality, loadModel,
+        onFrames: (ms) => { const m = medianFrameMs(ms); setFps(m > 0 ? Math.round(1000 / m) : null); frames.current?.(ms); },
+        onFocus: (id) => focused.current?.(id),
+      });
+      view.apply(first.current.scene, first.current.holding);
+      world.current = view;
+      const unregister = registerSnapshot(canvas.current, () => view.snapshot());
+      // What the other effects set before the view existed.
+      view.setFocusMode(latest.current.closer);
+      view.guide(latest.current.guide);
+      if (latest.current.guide) view.focus(latest.current.guide);
+      stop = () => { unregister(); view.dispose(); world.current = null; };
     });
-    view.apply(first.current.scene, first.current.holding);
-    world.current = view;
-    const unregister = registerSnapshot(canvas.current, () => view.snapshot());
-    return () => { unregister(); view.dispose(); world.current = null; };
+    return () => { live = false; stop?.(); };
   }, [sceneId, quality]);
   useEffect(() => { first.current = { scene, holding }; world.current?.apply(scene, holding); }, [scene, holding]);
   useEffect(() => { if (effect) world.current?.flash(effect.kind); }, [effect]);

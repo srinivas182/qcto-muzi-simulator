@@ -520,6 +520,70 @@ const painters: Record<string, Painter> = {
     g.fillText('Welcome back', w / 2, h * 0.45);
   },
 
+  /**
+   * C4: the IT laptop's pages in the office network corner: the router's admin page, Wi-Fi tests and printer settings.
+   */
+  net: (g, w, h, arg) => {
+    const page = (title: string, bar = '#1e3a8a') => {
+      g.fillStyle = '#f8fafc';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = bar;
+      g.fillRect(0, 0, w, h * 0.14);
+      g.fillStyle = '#fff';
+      g.font = font(h * 0.07, 600);
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillText(title, w * 0.04, h * 0.07);
+      g.textBaseline = 'top';
+    };
+    const lines = (rows: [string, string?][], top = 0.22) => rows.forEach(([t, c], i) => {
+      g.fillStyle = c ?? '#0f172a';
+      g.font = font(h * 0.058, t.startsWith('▸') ? 600 : 400);
+      g.fillText(t, w * 0.05, h * (top + i * 0.11));
+    });
+    if (arg === 'login') {
+      page('Router admin  ·  http://192.168.0.1');
+      lines([['▸ Sign in'], ['User: admin   Password: admin'], ['⚠ Factory password still in use', '#b45309'], ['Firmware 2.0.14  ·  update available', '#475569']]);
+    } else if (arg === 'wifi') {
+      page('Router admin  ·  Wireless');
+      lines([['▸ Office Wi-Fi: MeetingRoom'], ['Security: WPA2/WPA3   Passphrase: ••••••••••••••'], ['▸ Guest network: MeetingRoom-Guest'], ['Isolated from the office network: ON', '#166534'], ['Admin password: changed ✓', '#166534']]);
+    } else if (arg === 'saved') {
+      page('Router admin  ·  Saved', '#166534');
+      lines([['Settings saved. The router is restarting…'], ['Wi-Fi will be back in about a minute.', '#475569']]);
+    } else if (arg === 'weak' || arg === 'good' || arg === 'nowifi') {
+      page('Wi-Fi and network test', '#0f172a');
+      const rows: Record<string, [string, string?][]> = {
+        weak: [['MeetingRoom  ▂▁▁▁  weak signal'], ['Speed: 2 Mbit/s   Drops every few minutes', '#b91c1c'], ['ping 10.20.4.1: 3 of 4 replies, 180–900 ms', '#b91c1c']],
+        good: [['MeetingRoom  ▂▄▆█  connected'], ['Speed: 180 Mbit/s', '#166534'], ['ping 10.20.4.1: 4 of 4 replies, 2 ms', '#166534'], ['Intranet opens ✓', '#166534']],
+        nowifi: [['No Wi-Fi network called MeetingRoom'], ['The router is not connected to the office network yet', '#b45309']],
+      };
+      lines(rows[arg]!);
+    } else if (arg === 'printers') {
+      page('Settings  ·  Printers & scanners');
+      lines([['▸ Add a printer by IP address'], ['Address: 10.20.4.50'], ['Driver: Office Laser MFP (from the approved list)'], ['Name: PRN-2F-RECEPTION']]);
+    } else if (arg === 'added' || arg === 'testpage') {
+      page('Settings  ·  Printers & scanners');
+      lines([['PRN-2F-RECEPTION  ·  10.20.4.50'], ['Status: ready ✓', '#166534'], ...(arg === 'testpage' ? [['Test page sent ✓', '#166534'] as [string, string]] : [])]);
+    }
+  },
+
+  /** C4: the printer's small status display. */
+  prn: (g, w, h, arg) => {
+    g.fillStyle = '#0b2530';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = arg === 'nolink' ? '#fca5a5' : '#a7f3d0';
+    g.font = font(h * 0.2, 600);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const text: Record<string, [string, string]> = {
+      nolink: ['No network cable', 'Check the port'], dhcp: ['IP 10.20.4.88', '(automatic)'], fixed: ['IP 10.20.4.50', 'Reserved ✓'], printing: ['Printing…', 'Test page'],
+    };
+    const [a, b] = text[arg] ?? ['Ready', ''];
+    g.fillText(a, w / 2, h * 0.36);
+    g.font = font(h * 0.16, 400);
+    g.fillText(b, w / 2, h * 0.68);
+  },
+
   /** Vents punched in a metal panel. */
   vents: (g, w, h) => {
     g.fillStyle = '#3a424b';

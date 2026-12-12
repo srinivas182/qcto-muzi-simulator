@@ -21,6 +21,17 @@
     "ssd-new": "none",
     "sata-cable": "none"
   },
+  "net-corner": {
+    "wall-switch": "on",
+    "laptop": "desktop",
+    "router": "off",
+    "wall-port": "live",
+    "wall-port-b": "live",
+    "patch-cable": "bench",
+    "tester": "bench",
+    "printer": "off",
+    "printer-power": "off"
+  },
   "laptop-bench": {
     "wall-switch": "on",
     "charger": "in",
