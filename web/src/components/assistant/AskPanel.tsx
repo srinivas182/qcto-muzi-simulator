@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Mic, Send, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
-import type { AskAnswer, AskStatus, AskTurn } from '@simuwork/core';
+import { ArrowRight, BellRing, Check, Mic, Send, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
+import type { AskAction, AskAnswer, AskStatus, AskTurn } from '@simuwork/core';
 import { Button, Drawer, cx } from '../ui';
 import { api, apiBlob, ApiError } from '../../lib/api';
 import { areaPrefix } from '../../lib/area';
@@ -31,7 +31,7 @@ export default function AskPanel({ open, onClose, status, role }: { open: boolea
     mutationFn: (question: string) => api<{ data: AskAnswer }>(`${areaPrefix()}/assistant/ask`, { method: 'POST', body: {
       question, page: pathname, locale, history: turns.slice(-6).map((x) => ({ q: x.q, a: x.a })),
     } }),
-    onSuccess: (r, q) => { setTurns((x) => [...x, { q, a: r.data.answer, links: r.data.links }]); setLeft(r.data.left); setText(''); setError(null); void qc.invalidateQueries({ queryKey: ['ask-status'] }); },
+    onSuccess: (r, q) => { setTurns((x) => [...x, { q, a: r.data.answer, links: r.data.links, actions: r.data.actions ?? [] }]); setLeft(r.data.left); setText(''); setError(null); void qc.invalidateQueries({ queryKey: ['ask-status'] }); },
     onError: (e) => setError(e instanceof ApiError ? e.message : t('ask.unavailable')),
   });
   const send = (q = text) => { const v = q.trim(); if (v.length >= 2 && !ask.isPending) ask.mutate(v); };
@@ -80,6 +80,7 @@ export default function AskPanel({ open, onClose, status, role }: { open: boolea
                   {status.speak.includes(locale) && <ReadAloud text={x.a} />}
                 </div>
               )}
+              {(x.actions ?? []).map((a) => <ActionCard key={a.enrolment_id} action={a} />)}
             </div>
           </div>
         ))}
@@ -88,6 +89,30 @@ export default function AskPanel({ open, onClose, status, role }: { open: boolea
         <div ref={end} />
       </div>
     </Drawer>
+  );
+}
+
+/** J3b: an action Ask suggests. Nothing happens until the person confirms; the normal permission checks apply. */
+function ActionCard({ action }: { action: AskAction }) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState(false);
+  const send = useMutation({ mutationFn: () => api(`/enrolments/${action.enrolment_id}/nudge`, { method: 'POST' }) });
+  if (send.isSuccess) return <p role="status" className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-[#1E7A46]"><Check className="size-4" />{t('ask.action.sent', { name: action.learner })}</p>;
+  if (send.isError) return <p role="status" className="mt-2 text-[13px] text-[#B42328]">{t('ask.action.failed', { name: action.learner })}</p>;
+  return (
+    <div className="mt-2 rounded-xl border border-line bg-surface p-2.5">
+      {!asking ? (
+        <button type="button" onClick={() => setAsking(true)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline">
+          <BellRing className="size-4" />{t('ask.action.remind', { name: action.learner })}
+        </button>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px] text-ink">{t('ask.action.remind', { name: action.learner })}?</span>
+          <Button size="sm" loading={send.isPending} onClick={() => send.mutate()}>{t('ask.action.confirm')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>{t('ask.action.cancel')}</Button>
+        </div>
+      )}
+    </div>
   );
 }
 

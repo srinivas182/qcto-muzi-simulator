@@ -238,6 +238,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/cohorts/options', [CohortController::class, 'options'])->name('cohorts.options');
                 Route::get('/cohorts/{cohort}', [CohortController::class, 'show'])->whereUuid('cohort')->name('cohorts.show');
                 Route::get('/cohorts/{cohort}/progress', [CohortController::class, 'progress'])->whereUuid('cohort')->name('cohorts.progress');
+                Route::get('/teach/classes', [CohortController::class, 'mine'])->name('teach.classes'); // J3b: My classes
                 Route::get('/cohorts/{cohort}/path', [CohortController::class, 'path'])->whereUuid('cohort')->name('cohorts.path'); // J1: learners per unit, quiet ones
                 Route::get('/cohorts/{cohort}/pilot', [CohortController::class, 'pilot'])->whereUuid('cohort')->name('cohorts.pilot');
                 Route::get('/cohorts/{cohort}/class', [CohortController::class, 'liveClass'])->whereUuid('cohort')->middleware('throttle:120,1')->name('cohorts.class');

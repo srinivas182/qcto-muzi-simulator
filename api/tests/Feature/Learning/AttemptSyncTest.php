@@ -1148,6 +1148,57 @@ final class AttemptSyncTest extends AccessTestCase
         config(['services.anthropic.key' => '']);
     }
 
+    public function test_j3b_ask_knows_the_business_suggests_confirmed_reminders_and_trainers_get_my_classes(): void
+    {
+        $sent = fn ($r) => (string) ($r->data()['messages'][0]['content'] ?? '');
+        $last = fn () => $sent(Http::recorded()->last()[0]);
+        $reply = [];
+        config(['services.anthropic.key' => 'test-key']);
+        Http::fake(['api.anthropic.com/*' => function () use (&$reply) {
+            return Http::response(['content' => [['type' => 'text', 'text' => (string) json_encode($reply)]]]);
+        }]);
+        $ask = fn (string $token, string $host = 'ubuntu.simuwork.test', string $prefix = '') => $this->fresh()->postJson($this->url($prefix.'/assistant/ask', $host), ['question' => 'How are we doing?', 'page' => '/admin'], $this->bearer($token));
+        $name = app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->enrolment->learner->fullName());
+
+        // The owner: seats and the class, and a reminder card for a quiet learner, which the owner must confirm.
+        [, $owner] = $this->person($this->ubuntu, 'tp_admin');
+        $reply = ['answer' => 'Learner 1 has not started. Send a reminder?', 'links' => [], 'actions' => [['type' => 'remind', 'learner' => 'Learner 1'], ['type' => 'remind', 'learner' => 'Learner 99'], ['type' => 'delete', 'learner' => 'Learner 1']]];
+        $data = $ask($owner)->assertOk()->json('data');
+        $this->assertStringContainsString('"seats"', $last());
+        $this->assertStringContainsString('actions_you_may_suggest', $last());
+        $this->assertSame([['type' => 'remind', 'enrolment_id' => $this->enrolment->id, 'learner' => $name]], $data['actions']); // unknown learners and other actions dropped
+        $this->assertSame($name.' has not started. Send a reminder?', $data['answer']);
+
+        // A facilitator who may not send reminders gets no action card.
+        [$trainer, $trainerToken] = $this->person($this->ubuntu, 'facilitator');
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => Cohort::query()->findOrFail($this->enrolment->cohort_id)->facilitators()->attach($trainer->id, ['tenant_id' => $this->ubuntu->id]));
+        $this->assertSame([], $ask($trainerToken)->assertOk()->json('data.actions'));
+        $this->assertStringNotContainsString('"seats"', $last());
+
+        // An assessor: the work waiting (nothing yet), without failing.
+        [, $assessor] = $this->person($this->ubuntu, 'assessor');
+        $ask($assessor)->assertOk();
+
+        // HQ: providers' health and the content waiting for experts, counts only.
+        [, $hq] = $this->person(null, 'super_admin');
+        $ask($hq, self::HQ, '/platform')->assertOk();
+        $this->assertStringContainsString('"providers"', $last());
+        $this->assertStringNotContainsString('Ndlovu', $last());
+
+        // My classes: the trainer's own class with where learners are on the path; another provider sees none of it.
+        $mine = $this->fresh()->getJson($this->url('/teach/classes'), $this->bearer($trainerToken))->assertOk()->json('data');
+        $this->assertTrue($mine['own']);
+        $this->assertSame($this->enrolment->cohort_id, $mine['classes'][0]['id']);
+        $this->assertSame(1, $mine['classes'][0]['learners']);
+        $this->assertSame(1, $mine['classes'][0]['quiet']);
+        $this->assertIsArray($mine['classes'][0]['units']);
+        [, $other] = $this->person($this->lebone, 'tp_admin');
+        $this->assertSame([], $this->fresh()->getJson($this->url('/teach/classes', 'lebone.simuwork.test'), $this->bearer($other))->assertOk()->json('data.classes'));
+        [, $learnerOnly] = $this->person($this->ubuntu, 'learner');
+        $this->fresh()->getJson($this->url('/teach/classes'), $this->bearer($learnerOnly))->assertForbidden();
+        config(['services.anthropic.key' => '']);
+    }
+
     public function test_j1_the_learning_path_groups_units_with_practice_tests_recaps_today_and_the_coach(): void
     {
         $check = fn (int $n) => ['id' => "chk{$n}", 'type' => 'check', 'prompt' => "Question {$n}: what do you check first?", 'options' => ['The cable', 'The motherboard'], 'answer' => 0, 'explain' => 'Start with the simple thing.'];

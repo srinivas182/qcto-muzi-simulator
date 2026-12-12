@@ -51,6 +51,7 @@ export const routes: RouteObject[] = [
           { path: 'admin/programmes/:code', lazy: page(() => import('../pages/provider/ProgrammeView')) },
           { path: 'admin/simulators', lazy: page(() => import('../pages/shared/SimulatorGallery')) },
           { path: 'admin/simulators/:id', lazy: page(() => import('../pages/shared/SimulatorGallery')) },
+          { path: 'teach', lazy: page(() => import('../pages/admin/MyClasses')) }, // J3b
           { path: 'teach/attendance', lazy: page(() => import('../pages/admin/Attendance')) },
           { path: 'teach/attendance/:id', lazy: page(() => import('../pages/admin/Attendance')) },
           { path: 'admin/guide', lazy: page(() => import('../pages/provider/Guide')) },
