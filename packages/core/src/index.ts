@@ -11,6 +11,7 @@ export * from './learners';
 export * from './cohorts';
 export * from './qcto';
 export * from './attempts';
+export * from './path';
 export * from './scenario';
 export * from './scenes';
 export * from './assessment';

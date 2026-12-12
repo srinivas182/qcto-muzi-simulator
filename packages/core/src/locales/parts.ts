@@ -12,7 +12,7 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'jo
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
  * (a learner and a website visitor both play), kept apart so neither file grows past its 15 KB budget.
  */
-export const PLAY_PREFIXES = ['sim', 'rp', 'try'] as const;
+export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth'] as const;
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph'] as const;
@@ -22,7 +22,7 @@ export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs
  * website builder and applications inbox (Sprint 10). Loaded with the staff part (both are for provider staff);
  * kept apart so neither file grows past its 15 KB budget.
  */
-export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa'] as const;
+export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth'] as const;
 
 export type LocalePart = 'learner' | 'play' | 'staff' | 'qa' | 'hq';
 export const LOCALE_PARTS: LocalePart[] = ['learner', 'play', 'staff', 'qa', 'hq'];

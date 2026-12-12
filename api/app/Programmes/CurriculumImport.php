@@ -74,10 +74,10 @@ final class CurriculumImport
             .($text !== '' ? "Curriculum text:\n".mb_substr($text, 0, 180000)."\n\n" : "The curriculum is the attached document.\n\n")
             .'Return {"summary":"two sentences on what the qualification prepares people for","purpose":"the purpose statement, shortened",'
             .'"qualifications":[{"kind":"occupational certificate|part qualification|skills programme","title":"...","saqa_id":"digits or empty","nqf_level":5,"credits":120}],'
-            .'"duty_areas":[{"title":"module or work activity area, as named in the curriculum","outcomes":[{"statement":"the learning outcome or work activity, in the curriculum\'s words","plain_words":"the same in short plain English for a second-language learner"}],'
+            .'"duty_areas":[{"title":"module or work activity area, as named in the curriculum","credits":5,"outcomes":[{"statement":"the learning outcome or work activity, in the curriculum\'s words","plain_words":"the same in short plain English for a second-language learner"}],'
             .'"evidence":[{"description":"what the learner must show or submit","type":"document|photo|observation|sign_off|feedback|record"}]}],'
             .'"to_confirm":["anything unclear or missing"]}. Group outcomes the way the curriculum groups them (knowledge, practical and workplace modules). '
-            .'Where the curriculum is built from unit standards, make one duty area per unit standard, titled "US <id>: <title>", with its specific outcomes as the outcomes. '
+            .'Where the curriculum is built from unit standards, make one duty area per unit standard, titled "US <id>: <title>", with its specific outcomes as the outcomes and its credits in "credits" (null if not stated). '
             .'3 to '.self::MAX_AREAS.' duty areas.',
             32000,
             $documents,
@@ -101,7 +101,7 @@ final class CurriculumImport
             }
             $title = trim((string) ($d['title'] ?? ''));
             if ($title !== '' && $outcomes !== []) {
-                $areas[] = ['title' => Str::limit($title, 200, ''), 'outcomes' => $outcomes, 'evidence' => $evidence];
+                $areas[] = ['title' => Str::limit($title, 200, ''), 'credits' => is_numeric($d['credits'] ?? null) ? max(1, min(200, (int) $d['credits'])) : null, 'outcomes' => $outcomes, 'evidence' => $evidence];
             }
         }
         if ($areas === []) {
@@ -146,7 +146,7 @@ final class CurriculumImport
             foreach (array_values((array) ($structure['duty_areas'] ?? [])) as $i => $d) {
                 $n = $i + 1;
                 $areas[] = [
-                    'number' => $n, 'title' => (string) $d['title'],
+                    'number' => $n, 'title' => (string) $d['title'], 'credits' => isset($d['credits']) && is_numeric($d['credits']) ? max(1, min(200, (int) $d['credits'])) : null,
                     'outcomes' => array_map(fn (array $o, int $k) => ['code' => "{$programme->prefix}-{$n}.".($k + 1), 'statement' => (string) $o['statement'], 'plain_words' => $o['plain_words'] ?? null], array_values((array) $d['outcomes']), array_keys(array_values((array) $d['outcomes']))),
                     'evidence' => array_values((array) ($d['evidence'] ?? [])),
                 ];

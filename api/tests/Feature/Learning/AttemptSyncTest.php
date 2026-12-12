@@ -10,6 +10,7 @@ use App\Jobs\MakeTrainerVideo;
 use App\Jobs\MakeTrialVideo;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
+use App\Learning\LearnCoach;
 use App\Learning\LearnerNudges;
 use App\Learning\LessonContent;
 use App\Learning\LessonStudio;
@@ -38,6 +39,7 @@ use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -1062,6 +1064,77 @@ final class AttemptSyncTest extends AccessTestCase
         $saved = $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['thandi' => 'Abigail_2024|v_en_f'], $this->bearer($hq))->assertOk()->json('data');
         $this->assertSame(['Abigail_2024|v_en_f', true], [$saved['looks']['thandi'], $saved['ready']]);
         $this->assertStringNotContainsString('hg_test_key', (string) json_encode($saved));
+    }
+
+    public function test_j1_the_learning_path_groups_units_with_practice_tests_recaps_today_and_the_coach(): void
+    {
+        $check = fn (int $n) => ['id' => "chk{$n}", 'type' => 'check', 'prompt' => "Question {$n}: what do you check first?", 'options' => ['The cable', 'The motherboard'], 'answer' => 0, 'explain' => 'Start with the simple thing.'];
+        [$blocks] = LessonContent::clean([['id' => 'txt1', 'type' => 'text', 'body' => 'Always check the power cable first.'], $check(1), $check(2), $check(3), $check(4)]);
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L1']->update(['content' => ['blocks' => $blocks, 'i18n' => [], 'review' => ['en' => ['by' => 'HQ']]]]), platform: true);
+        $l1Code = $this->a['L1']->outcomeCodes()[0];
+        $unit = (int) DB::table('duty_areas')->join('outcomes', 'outcomes.duty_area_id', '=', 'duty_areas.id')->where('outcomes.programme_version_id', $this->version->id)->where('outcomes.code', $l1Code)->value('duty_areas.number');
+        $eid = $this->enrolment->id;
+        $get = fn (string $path) => $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}{$path}"), $this->bearer($this->token));
+
+        // The path: units in curriculum order, each with its lessons, simulators and a practice test where there are questions.
+        $path = $get('/path')->assertOk()->json('data');
+        $stop = collect($path['stops'])->first(fn ($s) => $s['type'] === 'unit' && $s['number'] === $unit);
+        $this->assertContains($this->a['L1']->id, array_column($stop['lessons'], 'id'));
+        $this->assertSame(['questions' => 4, 'best' => null, 'done' => false], $stop['check']);
+        $this->assertArrayHasKey('credits', $stop); // set from the curriculum import (ProgrammeBuildTest)
+        $this->assertSame(0, $path['credits']['earned']);
+        $this->assertNotNull($path['next']);
+        $this->assertNotContains($this->a['X1']->id, collect($path['stops'])->pluck('lessons')->flatten(1)->where('required', true)->pluck('id')->all()); // optional stays optional
+
+        // Practice test: unlimited, graded on the server, never counts towards competence.
+        $qs = $get("/practice/practice/{$unit}")->assertOk()->json('data.questions');
+        $this->assertCount(4, $qs);
+        $post = fn (int $choice) => $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/practice/practice/{$unit}"), ['answers' => array_map(fn ($q) => ['key' => $q['key'], 'choice' => $choice], $qs)], $this->bearer($this->token));
+        $this->assertSame([0, false], array_values(array_intersect_key($post(1)->assertCreated()->json('data'), ['score' => 0, 'passed' => 0])));
+        $this->assertSame([100, true], array_values(array_intersect_key($post(0)->assertCreated()->json('data'), ['score' => 0, 'passed' => 0])));
+        $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/practice/practice/{$unit}"), ['answers' => [['key' => 'made-up:key', 'choice' => 0]]], $this->bearer($this->token))->assertUnprocessable();
+        $stop = collect($get('/path')->json('data.stops'))->first(fn ($s) => $s['type'] === 'unit' && $s['number'] === $unit);
+        $this->assertSame([100, true], [$stop['check']['best'], $stop['check']['done']]);
+        $this->assertSame(0, app(TenantContext::class)->runAs($this->ubuntu, fn () => Attempt::query()->where('enrolment_id', $eid)->count())); // practice is not an attempt
+        $other = collect($get('/path')->json('data.stops'))->first(fn ($s) => $s['type'] === 'unit' && $s['check'] === null && $s['number'] > 0);
+        if ($other !== null) {
+            $get("/practice/practice/{$other['number']}")->assertUnprocessable(); // no questions yet
+        }
+
+        // A recap checkpoint after every three units, from the units it covers.
+        $recap = collect($get('/path')->json('data.stops'))->firstWhere('type', 'recap');
+        if ($recap !== null && in_array($unit, $recap['covers'], true)) {
+            $this->assertSame(1, $recap['number']);
+            $this->assertCount(4, $get('/practice/recap/1')->assertOk()->json('data.questions'));
+        }
+
+        // Only the learner's own path.
+        [, $someone] = $this->person($this->ubuntu, 'learner');
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/path"), $this->bearer($someone))->assertNotFound();
+
+        // Today: next step, cards due and this week in numbers.
+        $today = $get('/today')->assertOk()->json('data');
+        $this->assertSame(50, $today['week']['practice']); // the week's average of the two tries
+        $this->assertArrayHasKey('cards_due', $today);
+
+        // The coach: only the lesson and the question go to the AI; a daily limit; unavailable without a key.
+        config(['services.anthropic.key' => 'test-key']);
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => '{"answer":"Check the cable before opening the case."}']]])]);
+        $ask = fn () => $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/ask"), ['question' => 'Why the cable first?', 'lesson_id' => $this->a['L1']->id], $this->bearer($this->token));
+        $this->assertSame('Check the cable before opening the case.', $ask()->assertOk()->json('data.answer'));
+        $learnerName = app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->enrolment->learner->surname);
+        Http::assertSent(fn ($r) => str_contains((string) json_encode($r->data()), 'Always check the power cable first.') && ! str_contains((string) json_encode($r->data()), (string) $learnerName));
+        Cache::put('coach:'.$eid.':'.now()->toDateString(), LearnCoach::DAILY, now()->endOfDay());
+        $ask()->assertStatus(429);
+        Cache::forget('coach:'.$eid.':'.now()->toDateString());
+        config(['services.anthropic.key' => '']);
+        $ask()->assertStatus(503);
+
+        // Trainer view: learners per unit and who is quiet (counts only).
+        [, $trainer] = $this->person($this->ubuntu, 'tp_admin');
+        $units = $this->fresh()->getJson($this->url("/cohorts/{$this->enrolment->cohort_id}/path"), $this->bearer($trainer))->assertOk()->json('data.units');
+        $this->assertSame(1, array_sum(array_column($units, 'here')));
+        $this->assertArrayNotHasKey('learners', $units[0]);
     }
 
     /** A real MP4 upload (a fake file has no video content to sniff). */

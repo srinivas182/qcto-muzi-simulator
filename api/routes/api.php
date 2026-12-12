@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\DomainAllowedController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Learn\FlashcardController;
 use App\Http\Controllers\Api\V1\Learn\LearnController;
+use App\Http\Controllers\Api\V1\Learn\PathController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
@@ -227,6 +228,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/cohorts/options', [CohortController::class, 'options'])->name('cohorts.options');
                 Route::get('/cohorts/{cohort}', [CohortController::class, 'show'])->whereUuid('cohort')->name('cohorts.show');
                 Route::get('/cohorts/{cohort}/progress', [CohortController::class, 'progress'])->whereUuid('cohort')->name('cohorts.progress');
+                Route::get('/cohorts/{cohort}/path', [CohortController::class, 'path'])->whereUuid('cohort')->name('cohorts.path'); // J1: learners per unit, quiet ones
                 Route::get('/cohorts/{cohort}/pilot', [CohortController::class, 'pilot'])->whereUuid('cohort')->name('cohorts.pilot');
                 Route::get('/cohorts/{cohort}/class', [CohortController::class, 'liveClass'])->whereUuid('cohort')->middleware('throttle:120,1')->name('cohorts.class');
                 Route::get('/sittings/{sitting}', [TestController::class, 'review'])->whereUuid('sitting')->middleware('permission:assessments.review')->name('sittings.review');
@@ -283,6 +285,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/home', [LearnController::class, 'home'])->name('learn.home');
                 Route::post('/learn/enrolments/{enrolment}/start', [LearnController::class, 'start'])->whereUuid('enrolment')->name('learn.start');
                 Route::get('/learn/enrolments/{enrolment}/activities', [LearnController::class, 'activities'])->whereUuid('enrolment')->name('learn.activities');
+                // J1: the learning path (units, practice tests, recaps, Today, the coach).
+                Route::get('/learn/enrolments/{enrolment}/path', [PathController::class, 'path'])->whereUuid('enrolment')->name('learn.path');
+                Route::get('/learn/enrolments/{enrolment}/today', [PathController::class, 'today'])->whereUuid('enrolment')->name('learn.today');
+                Route::get('/learn/enrolments/{enrolment}/practice/{kind}/{number}', [PathController::class, 'questions'])->whereUuid('enrolment')->whereIn('kind', ['practice', 'recap'])->whereNumber('number')->middleware('throttle:60,1')->name('learn.practice');
+                Route::post('/learn/enrolments/{enrolment}/practice/{kind}/{number}', [PathController::class, 'submit'])->whereUuid('enrolment')->whereIn('kind', ['practice', 'recap'])->whereNumber('number')->middleware('throttle:30,1')->name('learn.practice.submit');
+                Route::post('/learn/enrolments/{enrolment}/ask', [PathController::class, 'coach'])->whereUuid('enrolment')->middleware('throttle:10,1')->name('learn.ask');
                 Route::get('/learn/enrolments/{enrolment}/lessons/{activity}', [LearnController::class, 'lesson'])->whereUuid(['enrolment', 'activity'])->name('learn.lesson');
                 Route::get('/learn/enrolments/{enrolment}/assessments', [TestController::class, 'index'])->whereUuid('enrolment')->name('learn.assessments');
                 Route::get('/learn/enrolments/{enrolment}/readiness', [ResultsController::class, 'mine'])->whereUuid('enrolment')->name('learn.readiness');

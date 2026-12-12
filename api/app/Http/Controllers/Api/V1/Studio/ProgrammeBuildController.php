@@ -57,6 +57,7 @@ final class ProgrammeBuildController extends Controller
             'structure.qualifications.*.source_text' => ['nullable', 'string', 'max:1000'],
             'structure.duty_areas' => ['required', 'array', 'min:1', 'max:'.CurriculumImport::MAX_AREAS],
             'structure.duty_areas.*.title' => ['required', 'string', 'max:200'],
+            'structure.duty_areas.*.credits' => ['nullable', 'integer', 'between:1,200'], // J1
             'structure.duty_areas.*.outcomes' => ['required', 'array', 'min:1', 'max:'.CurriculumImport::MAX_OUTCOMES],
             'structure.duty_areas.*.outcomes.*.statement' => ['required', 'string', 'max:1000'],
             'structure.duty_areas.*.outcomes.*.plain_words' => ['nullable', 'string', 'max:300'],

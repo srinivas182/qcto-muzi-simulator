@@ -57,10 +57,10 @@ final class ProgrammeVersions
                 ]);
             }
 
-            /** @var list<array{number: int, title: string, outcomes: list<array{code: string, statement: string, plain_words?: string|null}>, evidence: list<array{description: string, type: string, min_count?: int}>}> $dutyAreas */
+            /** @var list<array{number: int, title: string, credits?: int|null, outcomes: list<array{code: string, statement: string, plain_words?: string|null}>, evidence: list<array{description: string, type: string, min_count?: int}>}> $dutyAreas */
             $dutyAreas = $content['duty_areas'];
             foreach ($dutyAreas as $d) {
-                $area = $version->dutyAreas()->create(['number' => $d['number'], 'title' => $d['title']]);
+                $area = $version->dutyAreas()->create(['number' => $d['number'], 'title' => $d['title'], 'credits' => $d['credits'] ?? null]); // J1: credits towards the qualification
                 foreach ($d['outcomes'] as $i => $o) {
                     $area->outcomes()->create([
                         'programme_version_id' => $version->id, 'code' => $o['code'], 'position' => $i + 1,

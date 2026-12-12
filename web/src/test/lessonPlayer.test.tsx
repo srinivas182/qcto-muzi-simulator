@@ -79,14 +79,22 @@ describe('Course player', () => {
         { id: 'a1', kind: 'lesson', code: 'TS-L01', title: 'Logging a request', summary: null, minutes: 4, required: true, content_version: 1, outcomes: [], status: 'done', best_score: 100, attempts: 1 },
         { id: 's1', kind: 'scenario', code: 'TS-S01', title: 'A PC won’t boot', summary: null, minutes: 12, required: true, content_version: 1, outcomes: [], status: 'new', best_score: null, attempts: 0 },
       ] } },
+      '/learn/enrolments/e1/path': { data: { progress: 25, credits: { earned: 0, total: 12 }, units_done: 0, units: 2, next: { kind: 'scenario', id: 's1', title: 'A PC won’t boot', minutes: 12, started: false, unit: 1 },
+        stops: [
+          { type: 'unit', number: 1, title: 'US 114636: Logging requests', credits: 5, outcomes: ['TS-1'], lessons: [{ id: 'a1', kind: 'lesson', code: 'TS-L01', title: 'Logging a request', summary: null, minutes: 4, required: true, content_version: 1, outcomes: [], status: 'done', best_score: 100, attempts: 1 }], simulators: [{ id: 's1', kind: 'scenario', code: 'TS-S01', title: 'A PC won’t boot', summary: null, minutes: 12, required: true, content_version: 1, outcomes: [], status: 'new', best_score: null, attempts: 0 }], check: { questions: 10, best: null, done: false }, minutes: 26, done: false, started: true, percent: 50 },
+          { type: 'recap', number: 1, covers: [1], questions: 10, best: null, done: false },
+        ] } },
     }, learner());
     renderAt('/learn/enrolments/e1/lessons/a1');
     expect(await screen.findByRole('switch', { name: 'Data saver' })).toBeChecked();
     fireEvent.click(screen.getByRole('link', { name: 'All lessons' }));
-    expect(await screen.findByText('1. Logging a request')).toBeInTheDocument();
-    expect(screen.getByLabelText('Done')).toBeInTheDocument();
+    // J1: the path opens on the current unit, in the rhythm watch, practise, check.
+    expect(await screen.findByText('Logging a request')).toBeInTheDocument();
+    expect(screen.getByText('0 of 12 credits')).toBeInTheDocument();
     expect(screen.getByText(/best 100%/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /2\. A PC won’t boot/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
+    expect(screen.getAllByRole('link', { name: /A PC won’t boot/ })[0]).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
+    expect(screen.getByRole('link', { name: /Practice test \(10 questions\)/ })).toHaveAttribute('href', '/learn/enrolments/e1/practice/practice/1');
+    expect(screen.getByRole('link', { name: /Recap checkpoint 1/ })).toHaveAttribute('href', '/learn/enrolments/e1/practice/recap/1');
     // W9: the simulators section starts with Guided for a learner who hasn't practised yet.
     expect(screen.getByRole('tab', { name: 'Guided', selected: true })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /A PC won’t boot.*Picked for you/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?run=guided');
