@@ -86,6 +86,8 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   const start = learner.getByRole('button', { name: 'Start' });
   const job = learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last();
   await job.getByRole('button', { name: 'Start' }).click();
+  // C5: the phone rings at the agent's desk; the learner answers before the customer speaks.
+  await learner.getByRole('button', { name: 'Put on your headset and answer' }).click();
   for (const answer of EXPERT_CALL) {
     await learner.getByRole('button', { name: answer }).click();
   }
