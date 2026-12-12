@@ -17,6 +17,7 @@ use App\Learning\LessonContent;
 use App\Learning\LessonStudio;
 use App\Learning\Rewards;
 use App\Learning\ScenarioContent;
+use App\Learning\UnitBadges;
 use App\Models\Activity;
 use App\Models\Attempt;
 use App\Models\AttendanceMark;
@@ -28,6 +29,7 @@ use App\Models\FlashcardState;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\PracticeRun;
 use App\Models\PresenterTrial;
 use App\Models\PresenterVideo;
 use App\Models\ProgrammeVersion;
@@ -1197,6 +1199,49 @@ final class AttemptSyncTest extends AccessTestCase
         [, $learnerOnly] = $this->person($this->ubuntu, 'learner');
         $this->fresh()->getJson($this->url('/teach/classes'), $this->bearer($learnerOnly))->assertForbidden();
         config(['services.anthropic.key' => '']);
+    }
+
+    public function test_j2_practice_works_offline_from_the_pack_and_unit_badges_can_be_shared_and_checked(): void
+    {
+        $check = fn (int $n) => ['id' => "chk{$n}", 'type' => 'check', 'prompt' => "Question {$n}?", 'options' => ['Yes', 'No'], 'answer' => 0, 'explain' => 'Because.'];
+        [$blocks] = LessonContent::clean([['id' => 'txt1', 'type' => 'text', 'body' => 'Text.'], $check(1), $check(2), $check(3)]);
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L1']->update(['content' => ['blocks' => $blocks, 'i18n' => [], 'review' => ['en' => ['by' => 'HQ']]]]), platform: true);
+        $eid = $this->enrolment->id;
+
+        // The offline pack carries each unit's lessons, simulators and practice questions (no progress, so it stays cached).
+        $pack = $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/pack"), $this->bearer($this->token))->assertOk()->json('data');
+        $unit = collect($pack['practice']['units'])->search(fn ($u) => in_array($this->a['L1']->id, $u['lessons'], true));
+        $this->assertNotFalse($unit);
+        $questions = $pack['practice']['units'][$unit]['questions'];
+        $this->assertCount(3, $questions);
+        $this->assertStringStartsWith($this->a['L1']->id.':', $questions[0]['key']);
+        $again = $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/pack"), $this->bearer($this->token))->json('data.version');
+        $this->assertSame($pack['version'], $again);
+
+        // A test taken offline is sent later with when it was taken; too old or in the future is refused.
+        $answers = array_map(fn ($q) => ['key' => $q['key'], 'choice' => 0], $questions);
+        $post = fn (array $extra) => $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/practice/practice/{$unit}"), ['answers' => $answers] + $extra, $this->bearer($this->token));
+        $post(['done_at' => now()->subDays(2)->toIso8601String()])->assertCreated()->assertJsonPath('data.score', 100);
+        $this->assertSame(now()->subDays(2)->toDateString(), app(TenantContext::class)->runAs($this->ubuntu, fn () => PracticeRun::query()->where('enrolment_id', $eid)->latest('created_at')->value('created_at')?->toDateString()));
+        $post(['done_at' => now()->subDays(30)->toIso8601String()])->assertUnprocessable();
+        $post(['done_at' => now()->addDay()->toIso8601String()])->assertUnprocessable();
+
+        // Unit badges: the learner sees and shares theirs; the public link shows first name and initial only.
+        $badge = app(TenantContext::class)->runAs($this->ubuntu, fn () => UnitBadges::issue($this->enrolment, (int) $unit, 'US 14913: Safety', 5));
+        $this->assertSame($badge->id, app(TenantContext::class)->runAs($this->ubuntu, fn () => UnitBadges::issue($this->enrolment, (int) $unit, 'again', 5))->id); // one per unit
+        $mine = $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/badges"), $this->bearer($this->token))->assertOk()->json('data');
+        $this->assertSame([['US 14913: Safety', 5, true]], array_map(fn ($b) => [$b['title'], $b['credits'], $b['shared']], $mine));
+        $this->assertStringEndsWith('/badge/'.$badge->token, $mine[0]['url']);
+        $public = $this->fresh()->getJson($this->url('/badges/'.$badge->token))->assertOk()->json('data');
+        $this->assertSame(['Sipho N.', 'US 14913: Safety', 5], [$public['learner'], $public['title'], $public['credits']]);
+        $this->assertArrayNotHasKey('surname', $public);
+        $this->fresh()->getJson($this->url('/badges/'.$badge->token, 'lebone.simuwork.test'))->assertNotFound(); // another academy's address
+        [, $someone] = $this->person($this->ubuntu, 'learner');
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/badges"), $this->bearer($someone))->assertNotFound();
+        $this->fresh()->patchJson($this->url("/learn/enrolments/{$eid}/badges/{$badge->id}"), ['shared' => false], $this->bearer($this->token))->assertOk()->assertJsonPath('data.shared', false);
+        $this->fresh()->getJson($this->url('/badges/'.$badge->token))->assertNotFound();
+        $this->fresh()->patchJson($this->url("/learn/enrolments/{$eid}/badges/{$badge->id}"), ['shared' => true], $this->bearer($this->token))->assertOk();
+        $this->fresh()->getJson($this->url('/badges/'.$badge->token))->assertOk();
     }
 
     public function test_j1_the_learning_path_groups_units_with_practice_tests_recaps_today_and_the_coach(): void

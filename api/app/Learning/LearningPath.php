@@ -10,6 +10,7 @@ use App\Models\Cohort;
 use App\Models\DutyArea;
 use App\Models\Enrolment;
 use App\Models\PracticeRun;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -129,9 +130,9 @@ final class LearningPath
      * Grades a finished practice test or recap on the server (the English answer key) and records it.
      *
      * @param  list<array{key: string, choice: int}>  $answers
-     * @return array{score: int, passed: bool, correct: int, total: int, results: list<array{key: string, correct: bool, answer: int}>, unit_done: bool}
+     * @return array{score: int, passed: bool, correct: int, total: int, results: list<array{key: string, correct: bool, answer: int}>, unit_done: bool, badge: array<string, mixed>|null}
      */
-    public static function submit(Enrolment $e, string $kind, int $number, array $answers): array
+    public static function submit(Enrolment $e, string $kind, int $number, array $answers, ?\DateTimeInterface $doneAt = null): array
     {
         $key = self::poolFor($e, $kind, $number, 'en')->keyBy('key');
         $results = [];
@@ -145,18 +146,25 @@ final class LearningPath
         $correct = count(array_filter($results, fn ($r) => $r['correct']));
         $total = max(1, count($results));
         $score = (int) round($correct * 100 / $total);
-        PracticeRun::query()->create([
+        $run = new PracticeRun([
             'enrolment_id' => $e->id, 'kind' => $kind, 'unit' => $number, 'score' => $score, 'questions' => $total,
             'wrong' => array_values(array_map(fn ($r) => $r['key'], array_filter($results, fn ($r) => ! $r['correct']))),
         ]);
+        // J2: a test taken offline keeps the moment it was taken.
+        $run->created_at = $doneAt === null ? now() : Carbon::instance($doneAt);
+        $run->save();
         $passed = $score >= ($kind === 'recap' ? self::PASS_RECAP : self::PASS_PRACTICE);
         $unitDone = false;
+        $badge = null;
         if ($kind === 'practice' && $passed) {
             $stop = collect(self::for($e)['stops'])->first(fn ($s) => $s['type'] === 'unit' && $s['number'] === $number);
             $unitDone = (bool) ($stop['done'] ?? false);
+            // J2: a unit done earns a badge the learner can share; it can be checked by its link.
+            $badge = $unitDone && is_array($stop) ? UnitBadges::issue($e, $number, (string) ($stop['title'] ?? ''), $stop['credits'] ?? null) : null;
         }
 
-        return ['score' => $score, 'passed' => $passed, 'correct' => $correct, 'total' => count($results), 'results' => $results, 'unit_done' => $unitDone];
+        return ['score' => $score, 'passed' => $passed, 'correct' => $correct, 'total' => count($results), 'results' => $results, 'unit_done' => $unitDone,
+            'badge' => $badge === null ? null : UnitBadges::present($badge)];
     }
 
     /**
@@ -219,6 +227,44 @@ final class LearningPath
         }
 
         return array_values($rows);
+    }
+
+    /**
+     * J2: everything the phone needs to run practice tests and recaps with no signal: each unit's and each recap's
+     * questions. Only content (no progress), so the offline pack changes only when the content changes.
+     *
+     * @return array{units: array<int, array{title: string, credits: int|null, lessons: list<string>, simulators: list<string>, questions: list<array<string, mixed>>}>, recaps: array<int, array{covers: list<int>, questions: list<array<string, mixed>>}>}
+     */
+    public static function offline(Enrolment $e, string $locale): array
+    {
+        $activities = Progress::activities($e);
+        [$areas, $unitOf] = self::units($e);
+        $byUnit = $activities->groupBy(fn (Activity $a) => self::unitFor($a, $unitOf));
+        $units = [];
+        foreach ($areas as $area) {
+            $mine = $byUnit->get($area->number, collect());
+            $pool = self::pool($mine->where('kind', Activity::LESSON), $locale);
+            $units[$area->number] = [
+                'title' => $area->title, 'credits' => $area->credits,
+                'lessons' => $mine->where('kind', Activity::LESSON)->pluck('id')->values()->all(),
+                'simulators' => $mine->where('kind', Activity::SCENARIO)->pluck('id')->values()->all(),
+                'questions' => $pool->count() >= self::MIN_POOL ? $pool->all() : [],
+            ];
+        }
+        // Recaps where the path has them: after every few units, not after the last one.
+        $numbers = $areas->pluck('number')->all();
+        $recaps = [];
+        foreach ($numbers as $i => $n) {
+            if (($i + 1) % self::RECAP_EVERY === 0 && isset($numbers[$i + 1])) {
+                $covers = array_slice($numbers, $i + 1 - self::RECAP_EVERY, self::RECAP_EVERY);
+                $pool = collect($covers)->flatMap(fn ($c) => $units[$c]['questions'] ?? []);
+                if ($pool->count() >= self::MIN_POOL) {
+                    $recaps[intdiv($i + 1, self::RECAP_EVERY)] = ['covers' => $covers, 'questions' => $pool->values()->all()];
+                }
+            }
+        }
+
+        return ['units' => $units, 'recaps' => $recaps];
     }
 
     /**

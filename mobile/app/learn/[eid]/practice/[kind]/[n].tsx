@@ -4,6 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PASS_PRACTICE, PASS_RECAP, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
 import { api, ApiError } from '../../../../../src/lib/api';
+import { loadPack } from '../../../../../src/lib/packs';
+import { markLocally, queueRun } from '../../../../../src/lib/practiceQueue';
 import { useI18n } from '../../../../../src/lib/i18n';
 import { CoachSheet } from '../../../../../src/course/CoachSheet';
 import { Check, Lightbulb, MessageCircleQuestion, Share2, Sparkles, X } from '../../../../../src/ui/icons';
@@ -21,10 +23,39 @@ export default function PracticeScreen() {
   const [chosen, setChosen] = useState<Record<string, number>>({});
   const [hint, setHint] = useState(false);
   const [coach, setCoach] = useState(false);
+  // J2: with no signal, the questions come from the offline pack and the phone marks the test.
+  const [offline, setOffline] = useState(false);
   const q = useQuery({ queryKey: ['practice', eid, kind, n, round, locale], staleTime: Infinity, retry: false,
-    queryFn: async () => (await api<{ data: { questions: PracticeQuestion[] } }>(`/learn/enrolments/${eid}/practice/${kind}/${n}?locale=${locale}`)).data.questions });
+    queryFn: async () => {
+      try {
+        const qs = (await api<{ data: { questions: PracticeQuestion[] } }>(`/learn/enrolments/${eid}/practice/${kind}/${n}?locale=${locale}`)).data.questions;
+        setOffline(false);
+        return qs;
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 0) throw e;
+        const pack = await loadPack(eid);
+        const pool = (kind === 'recap' ? pack?.practice?.recaps[n]?.questions : pack?.practice?.units[n]?.questions) ?? [];
+        if (pool.length === 0) throw e;
+        setOffline(true);
+        return [...pool].sort(() => Math.random() - 0.5).slice(0, 10);
+      }
+    } });
   const submit = useMutation({
-    mutationFn: (qs: PracticeQuestion[]) => api<{ data: PracticeResult }>(`/learn/enrolments/${eid}/practice/${kind}/${n}`, { method: 'POST', body: { answers: qs.filter((x) => x.key in chosen).map((x) => ({ key: x.key, choice: chosen[x.key] })) } }),
+    mutationFn: async (qs: PracticeQuestion[]): Promise<{ data: PracticeResult; saved?: boolean }> => {
+      const answers = qs.filter((x) => x.key in chosen).map((x) => ({ key: x.key, choice: chosen[x.key]! }));
+      const local = async () => {
+        await queueRun({ eid, kind, n: Number(n), answers, done_at: new Date().toISOString() });
+        const m = markLocally(qs, chosen);
+        return { data: { ...m, passed: m.score >= (isRecap ? PASS_RECAP : PASS_PRACTICE), results: [], unit_done: false, badge: null }, saved: true };
+      };
+      if (offline) return local();
+      try {
+        return await api<{ data: PracticeResult }>(`/learn/enrolments/${eid}/practice/${kind}/${n}`, { method: 'POST', body: { answers } });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 0) return local(); // the signal dropped during the test
+        throw e;
+      }
+    },
     onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['learn-path', eid] }); if (r.data.passed) haptics.success(); },
   });
   const title = isRecap ? t('pth.recap', { n: Number(n) }) : t('pth.unit', { n: Number(n) });
@@ -37,7 +68,7 @@ export default function PracticeScreen() {
   return (
     <Screen title={title}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T variant="caption" tone="muted" style={{ flex: 1 }}>{t('pth.practiceNote')}</T>
+        <T variant="caption" tone="muted" style={{ flex: 1 }}>{offline ? t('pth.offlineNote') : t('pth.practiceNote')}</T>
         <Pressable accessibilityRole="button" onPress={() => setCoach(true)} style={[styles.coach, { borderColor: c.line }]}>
           <MessageCircleQuestion size={18} color={c.brand} /><T style={{ fontWeight: '700', color: c.brand }}>{t('pth.ask')}</T>
         </Pressable>
@@ -49,7 +80,8 @@ export default function PracticeScreen() {
           <T style={{ fontSize: 40, fontWeight: '800', color: r.passed ? c.success : c.text }}>{`${r.score}%`}</T>
           <T tone="muted">{t('pth.score', { correct: r.correct, total: r.total })}</T>
           <T style={{ textAlign: 'center' }}>{r.unit_done ? `${t('pth.unitDone')} ${t('pth.unitDoneLead')}` : r.passed ? t('pth.passed', { n: r.score }) : t('pth.needed', { n: isRecap ? PASS_RECAP : PASS_PRACTICE })}</T>
-          {r.unit_done && <Button title={t('pth.share')} icon={<Share2 size={18} color="#FFFFFF" />} onPress={() => void Share.share({ message: t('pth.shareText', { unit: title }) })} />}
+          {submit.data?.saved && <T tone="muted" style={{ textAlign: 'center' }}>{t('pth.offlineSaved')}</T>}
+          {r.unit_done && <Button title={t('pth.share')} icon={<Share2 size={18} color="#FFFFFF" />} onPress={() => void Share.share({ message: `${t('pth.shareText', { unit: r.badge?.title ?? title })}${r.badge?.url ? ` ${r.badge.url}` : ''}` })} />}
           <Button title={t('pth.tryAgain')} variant="secondary" onPress={again} />
           <Button title={t('pth.back')} variant="ghost" onPress={() => router.back()} />
         </Card>

@@ -149,7 +149,8 @@ final class LearnContent
         $assets = collect($lessonData)->flatMap(fn ($l) => array_values($l['assets']))->unique('id')->values()->all();
         $host = 'https://'.DomainService::primaryHost($tenant);
         $runtime = ['url' => $host.'/embed/sim-3d.html', 'desk_url' => $host.'/embed/sim-desk.html', 'scenes' => array_keys(ScenarioContent::scenes())];
-        $body = ['lessons' => $lessonData, 'scenarios' => $scenarioData, 'assets' => $assets, 'runtime' => $runtime];
+        // J2: practice tests and recaps work offline too (questions only; the phone marks and syncs later).
+        $body = ['lessons' => $lessonData, 'scenarios' => $scenarioData, 'assets' => $assets, 'runtime' => $runtime, 'practice' => LearningPath::offline($e, $locale)];
 
         return [
             'format' => self::PACK_FORMAT, 'enrolment_id' => $e->id, 'locale' => $locale,

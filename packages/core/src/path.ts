@@ -70,6 +70,36 @@ export interface PracticeResult {
   total: number;
   results: { key: string; correct: boolean; answer: number }[];
   unit_done: boolean;
+  /** J2: the badge earned when this test completed the unit. */
+  badge?: UnitBadgeItem | null;
+}
+
+/** J2: a unit badge the learner earned (a practice milestone, not a QCTO result). */
+export interface UnitBadgeItem {
+  id: string;
+  unit: number;
+  title: string;
+  credits: number | null;
+  issued_on: string;
+  shared: boolean;
+  url: string | null;
+}
+
+/** J2: what anyone with a badge link sees. */
+export interface UnitBadgeCheck {
+  learner: string;
+  academy: string | null;
+  programme: string;
+  unit: number;
+  title: string;
+  credits: number | null;
+  issued_on: string;
+}
+
+/** J2: what the offline pack carries for practice tests and recaps. */
+export interface PackPractice {
+  units: Record<string, { title: string; credits: number | null; lessons: string[]; simulators: string[]; questions: PracticeQuestion[] }>;
+  recaps: Record<string, { covers: number[]; questions: PracticeQuestion[] }>;
 }
 
 export const PASS_PRACTICE = 70;

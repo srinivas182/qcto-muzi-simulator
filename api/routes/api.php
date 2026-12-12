@@ -153,6 +153,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
         Route::middleware('throttle:auth')->group(function (): void {
             Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
             Route::get('/checklists/{token}', [ShareController::class, 'show'])->name('checklists.show'); // read-only link a learner shared
+            Route::get('/badges/{token}', [PathController::class, 'checkBadge'])->where('token', '[A-Za-z0-9]{32}')->name('badges.check'); // J2: a learner's shared unit badge
             // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
             Route::get('/mentor/{token}', [MentorController::class, 'open'])->name('mentor.open');
             Route::post('/mentor/{token}/code', [MentorController::class, 'code'])->name('mentor.code');
@@ -301,6 +302,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/today', [PathController::class, 'today'])->whereUuid('enrolment')->name('learn.today');
                 Route::get('/learn/enrolments/{enrolment}/practice/{kind}/{number}', [PathController::class, 'questions'])->whereUuid('enrolment')->whereIn('kind', ['practice', 'recap'])->whereNumber('number')->middleware('throttle:60,1')->name('learn.practice');
                 Route::post('/learn/enrolments/{enrolment}/practice/{kind}/{number}', [PathController::class, 'submit'])->whereUuid('enrolment')->whereIn('kind', ['practice', 'recap'])->whereNumber('number')->middleware('throttle:30,1')->name('learn.practice.submit');
+                Route::get('/learn/enrolments/{enrolment}/badges', [PathController::class, 'badges'])->whereUuid('enrolment')->name('learn.badges'); // J2
+                Route::patch('/learn/enrolments/{enrolment}/badges/{badge}', [PathController::class, 'shareBadge'])->whereUuid(['enrolment', 'badge'])->name('learn.badges.share');
                 Route::post('/learn/enrolments/{enrolment}/ask', [PathController::class, 'coach'])->whereUuid('enrolment')->middleware('throttle:10,1')->name('learn.ask');
                 Route::get('/learn/enrolments/{enrolment}/lessons/{activity}', [LearnController::class, 'lesson'])->whereUuid(['enrolment', 'activity'])->name('learn.lesson');
                 Route::get('/learn/enrolments/{enrolment}/assessments', [TestController::class, 'index'])->whereUuid('enrolment')->name('learn.assessments');

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Recap } from '../../../src/course/Recap';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -5,7 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { LearnActivity, LearnPath } from '@simuwork/core';
 import { PathList } from '../../../src/course/PathList';
 import { api } from '../../../src/lib/api';
-import { onlineOrPack } from '../../../src/lib/packs';
+import { onlineOrPack, packPath } from '../../../src/lib/packs';
+import { syncPractice } from '../../../src/lib/practiceQueue';
 import { OfflineCard } from '../../../src/learn/OfflineCard';
 import { useI18n } from '../../../src/lib/i18n';
 import { Box, CalendarCheck, Check, ChevronRight, ClipboardCheck, ListChecks, PlayCircle } from '../../../src/ui/icons';
@@ -22,9 +24,13 @@ export default function ProgrammeScreen() {
       .map((a) => ({ ...a, summary: null, required: true, content_version: 1, outcomes: [], status: 'new' as const, best_score: null, attempts: 0 })) },
   })) });
   // J1: the path (units, practice tests, recaps) when online; the flat list from the pack when offline.
-  const path = useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`), retry: 1 });
+  const path = useQuery({ queryKey: ['learn-path', eid], retry: 1,
+    queryFn: () => onlineOrPack(eid, () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`), (p) => { const x = packPath(p); return x ? { data: x } : undefined; }) });
   const d = data.data?.data;
   const p = path.data?.data;
+  // J2: send practice tests taken offline, then show the path with them counted.
+  const refetchPath = path.refetch;
+  useEffect(() => { void syncPractice().then((n) => { if (n > 0) void refetchPath(); }); }, [refetchPath]);
   return (
     <Screen title={t('lp.title')} refreshing={data.isRefetching} onRefresh={() => void data.refetch()}>
       {d && (

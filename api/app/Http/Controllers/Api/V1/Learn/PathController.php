@@ -8,12 +8,15 @@ use App\Http\Controllers\Controller;
 use App\Learning\LearnCoach;
 use App\Learning\LearnContent;
 use App\Learning\LearningPath;
+use App\Learning\UnitBadges;
 use App\Models\Activity;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\UnitBadge;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -53,9 +56,41 @@ final class PathController extends Controller
             'answers' => ['required', 'array', 'min:1', 'max:'.LearningPath::QUESTIONS],
             'answers.*.key' => ['required', 'string', 'max:90'],
             'answers.*.choice' => ['required', 'integer', 'between:0,9'],
+            // J2: a test taken offline is sent later with the moment it was taken (up to two weeks back).
+            'done_at' => ['sometimes', 'nullable', 'date', 'before_or_equal:now', 'after:-15 days'],
         ]);
+        $doneAt = isset($data['done_at']) ? Carbon::parse($data['done_at']) : null;
 
-        return response()->json(['data' => LearningPath::submit($enrolment, $kind, $number, array_values($data['answers']))], 201);
+        return response()->json(['data' => LearningPath::submit($enrolment, $kind, $number, array_values($data['answers']), $doneAt)], 201);
+    }
+
+    /** J2: the learner's unit badges. */
+    public function badges(Request $request, Enrolment $enrolment): JsonResponse
+    {
+        $this->own($request, $enrolment);
+
+        return response()->json(['data' => UnitBadge::query()->where('enrolment_id', $enrolment->id)->orderBy('unit')->get()
+            ->map(fn (UnitBadge $b) => UnitBadges::present($b))->values()->all()]);
+    }
+
+    /** J2: share a badge's link, or stop sharing it. */
+    public function shareBadge(Request $request, Enrolment $enrolment, UnitBadge $badge): JsonResponse
+    {
+        $this->own($request, $enrolment);
+        abort_unless($badge->enrolment_id === $enrolment->id, 404);
+        $data = $request->validate(['shared' => ['required', 'boolean']]);
+        $badge->update(['hidden_at' => $data['shared'] ? null : now()]);
+
+        return response()->json(['data' => UnitBadges::present($badge)]);
+    }
+
+    /** J2: the public check of a badge link (no sign-in). */
+    public function checkBadge(string $token): JsonResponse
+    {
+        $badge = UnitBadges::check($token);
+
+        return $badge === null ? response()->json(['message' => 'This badge link is not valid, or the learner stopped sharing it.'], 404)
+            : response()->json(['data' => $badge])->header('Cache-Control', 'no-store');
     }
 
     /** "Ask the coach" about a lesson or a unit. 503 when the AI is not available. */

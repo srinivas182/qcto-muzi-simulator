@@ -70,4 +70,25 @@ describe('J1 learning path', () => {
     const post = fetch.mock.calls.find(([u]) => String(u).endsWith('/ask'))!;
     expect(JSON.parse(post[1]!.body as string)).toMatchObject({ question: 'Why unplug first?', unit: 1, lesson_id: null });
   });
+
+  it('J2: a unit badge shares its link, and the public page shows first name and initial with a plain note', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    mockApi({
+      '/learn/enrolments/e1/path': path, '/learn/enrolments/e1/activities': { data: { progress: 60, activities: [] } },
+      '/learn/enrolments/e1/badges': { data: [{ id: 'b1', unit: 1, title: 'US 14913: Safety', credits: 5, issued_on: '2027-03-01', shared: true, url: 'https://ubuntu.example/badge/tok' }] },
+    }, learner());
+    renderAt('/learn/enrolments/e1');
+    expect(await screen.findByRole('region', { name: 'My badges' })).toHaveTextContent('US 14913: Safety');
+    fireEvent.click(screen.getByRole('button', { name: 'Share: US 14913: Safety' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(expect.stringContaining(encodeURIComponent('https://ubuntu.example/badge/tok')), '_blank', 'noopener'));
+    open.mockRestore();
+  });
+
+  it('J2: the public badge page', async () => {
+    mockApi({ '/badges/tok': { data: { learner: 'Sipho N.', academy: 'Muzhi Academy', programme: 'Technical Support', unit: 1, title: 'US 14913: Safety', credits: 5, issued_on: '2027-03-01' } } });
+    renderAt('/badge/tok');
+    expect(await screen.findByRole('heading', { name: 'US 14913: Safety' })).toBeInTheDocument();
+    expect(screen.getByText('Sipho N. completed')).toBeInTheDocument();
+    expect(screen.getByText(/It is not a QCTO assessment result/)).toBeInTheDocument();
+  });
 });
