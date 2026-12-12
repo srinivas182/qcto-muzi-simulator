@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, CheckCircle2, Compass, CircleDashed, Clock, LifeBuoy, ListChecks, Play, RotateCcw, ShieldCheck, Trophy } from 'lucide-react';
-import { useParams } from 'react-router';
+import { ArrowLeft, ArrowRight, CheckCircle2, Compass, CircleDashed, Clock, LifeBuoy, ListChecks, Lock, Play, RotateCcw, ShieldCheck, Trophy, UserPlus } from 'lucide-react';
+import { useParams, useSearchParams } from 'react-router';
 import { scoreRun, starsFor, type LearnScenario, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, Stars } from '../../components/rewards/Rewards';
 import { SimRunner } from '../../components/sim/SimRunner';
@@ -11,7 +11,12 @@ import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { usePublicTenant } from '../../lib/session';
 
-interface Taster { academy: string; programme: { title: string; slug: string }; others?: { title: string; slug: string }[]; scenario: LearnScenario }
+interface CatalogueSim { code: string; title: string; summary: string | null; minutes: number; scene: string; level: 'open' | 'free' | 'locked' }
+interface Taster {
+  academy: string; programme: { title: string; slug: string }; others?: { title: string; slug: string }[]; scenario: LearnScenario;
+  /** C6a: the taster's code, and the programme's jobs by skill family with what a visitor may do with each. */
+  featured?: string; catalogue?: { family: string; sims: CatalogueSim[] }[];
+}
 type Result = { score: number; stars: number; completed: boolean; passed: boolean; steps: SimScore['steps']; guided: boolean };
 
 /**
@@ -26,7 +31,10 @@ export default function Try() {
   const { t, locale } = useI18n();
   const tenant = usePublicTenant();
   const { slug } = useParams();
-  const q = useQuery({ queryKey: ['taster', locale, slug ?? ''], queryFn: () => api<{ data: Taster }>(`/site/taster?locale=${locale}${slug ? `&programme=${encodeURIComponent(slug)}` : ''}`), retry: false });
+  // C6a: ?sim=<code> plays another job of the programme that HQ offers without sign-up.
+  const sim = useSearchParams()[0].get('sim') ?? '';
+  const q = useQuery({ queryKey: ['taster', locale, slug ?? '', sim], retry: false,
+    queryFn: () => api<{ data: Taster }>(`/site/taster?locale=${locale}${slug ? `&programme=${encodeURIComponent(slug)}` : ''}${slug && sim ? `&sim=${encodeURIComponent(sim)}` : ''}`) });
   const [run, setRun] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [guided, setGuided] = useState(true);
@@ -94,6 +102,8 @@ export default function Try() {
     </section>
   );
 
+  const more = <MoreJobs d={d} playing={sc.code} apply={apply} />;
+
   if (done?.guided) {
     return (
       <>
@@ -136,6 +146,7 @@ export default function Try() {
             </div>
           </aside>
         </div>
+        {more}
         {tryOthers}
       </>
     );
@@ -192,6 +203,7 @@ export default function Try() {
             </div>
           </aside>
         </div>
+        {more}
         {tryOthers}
       </>
     );
@@ -241,8 +253,50 @@ export default function Try() {
           ))}
         </ol>
       </section>
+      {more}
       {tryOthers}
     </>
+  );
+}
+
+/**
+ * C6a: the programme's other jobs, by skill family. Open ones play here (practice, nothing saved); the rest show a
+ * one-line preview with what unlocks them. Only HQ-validated simulators are ever open.
+ */
+function MoreJobs({ d, playing, apply }: { d: Taster; playing: string; apply: string }) {
+  const { t } = useI18n();
+  const families = d.catalogue ?? [];
+  if (families.reduce((n, f) => n + f.sims.length, 0) < 2) return null;
+  const base = `/try/${d.programme.slug}`;
+  return (
+    <section aria-labelledby="try-more" className="mx-auto w-full max-w-5xl px-5 pb-12">
+      <h2 id="try-more" className="text-[22px] font-bold text-ink">{t('try.cat.title')}</h2>
+      <p className="mt-1 text-[14px] text-muted">{t('try.cat.lead')}</p>
+      {families.map((f) => (
+        <div key={f.family} className="mt-6">
+          <h3 className="text-[15px] font-bold text-ink">{f.family}</h3>
+          <ul className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {f.sims.map((s) => {
+              const featured = s.code === d.featured;
+              const open = s.level === 'open' || featured;
+              return (
+                <li key={s.code} className={`flex flex-col rounded-xl border bg-surface p-4 ${open ? 'border-line' : 'border-dashed border-line'}`}>
+                  <span className="text-[15px] font-semibold text-ink">{s.title}</span>
+                  {s.summary && <span className="mt-1 line-clamp-2 text-[13px] text-muted">{s.summary}</span>}
+                  <span className="mt-2 flex items-center gap-1.5 text-[12.5px] text-muted"><Clock aria-hidden className="size-3.5" />{t('try.meta.minutes', { minutes: s.minutes })}</span>
+                  <span className="mt-auto pt-3">
+                    {s.code === playing ? <span className="text-[13px] font-semibold text-brand">{t('try.cat.here')}</span>
+                      : open ? <a href={featured ? base : `${base}?sim=${encodeURIComponent(s.code)}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-[14px] font-semibold text-white hover:opacity-95"><Play aria-hidden className="size-3.5 fill-current" />{t('try.cat.try')}</a>
+                        : s.level === 'free' ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink"><UserPlus aria-hidden className="size-4 text-brand" />{t('try.cat.free')}</span>
+                          : <a href={apply} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:text-brand"><Lock aria-hidden className="size-4 text-muted" />{t('try.cat.locked')}</a>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 

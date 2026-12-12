@@ -468,6 +468,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/simulators/{activity}/validate', [SimulatorReviewController::class, 'approve'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.validate');
                 Route::post('/simulators/{activity}/request-changes', [SimulatorReviewController::class, 'requestChanges'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.request-changes');
             });
+            // C6a: which validated simulators the academies' websites may offer before enrolment.
+            Route::put('/simulators/{activity}/preview', [SimulatorReviewController::class, 'setPreview'])->whereUuid('activity')->middleware(['permission:content.publish', 'throttle:30,1'])->name('simulators.preview');
             Route::middleware('permission:content.author')->group(function (): void {
                 Route::post('/programmes/{programme}/activities', [LessonStudioController::class, 'store'])->name('programmes.activities.store');
                 Route::patch('/activities/{activity}', [LessonStudioController::class, 'update'])->whereUuid('activity')->name('activities.update');
