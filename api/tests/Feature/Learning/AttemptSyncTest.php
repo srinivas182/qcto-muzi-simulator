@@ -9,6 +9,7 @@ use App\Avatar\HeyGen;
 use App\Jobs\MakeAvatarVideo;
 use App\Jobs\MakeTrainerVideo;
 use App\Jobs\MakeTrialVideo;
+use App\Jobs\WarmHeyGenCatalogue;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
 use App\Learning\LearnCoach;
@@ -1083,6 +1084,18 @@ final class AttemptSyncTest extends AccessTestCase
             ], 'has_more' => false]),
         ]);
         $this->assertSame(['v_en', 'v_en2'], array_column($this->fresh()->getJson($cat, $this->bearer($hq))->assertOk()->json('data.voices'), 'id'));
+
+        // P4: with a queue worker, the first open answers at once with the first pages (marked incomplete) and starts
+        // the full read in the background once; when that is done, the full list is served.
+        Cache::flush();
+        Queue::fake();
+        config(['queue.default' => 'redis']);
+        $quick = $this->fresh()->getJson($cat, $this->bearer($hq))->assertOk()->json('data');
+        $this->assertFalse($quick['complete']);
+        $this->fresh()->getJson($cat, $this->bearer($hq))->assertOk();
+        Queue::assertPushed(WarmHeyGenCatalogue::class, 1);
+        app(HeyGen::class)->refreshCatalogue();
+        $this->assertTrue($this->fresh()->getJson($cat, $this->bearer($hq))->assertOk()->json('data.complete'));
     }
 
     public function test_j3a_ask_answers_from_the_persons_own_facts_hides_names_and_respects_limits_and_switches(): void
