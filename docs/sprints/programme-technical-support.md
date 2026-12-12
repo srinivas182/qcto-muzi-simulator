@@ -5,8 +5,9 @@ then reported. Each sprint below gets its own short spec in `docs/sprints/` befo
 
 ## Where we start
 
-- **25 simulators already exist** (content waves CW1–CW2), five skill families of five, written by MCS and **not yet
-  reviewed by a subject expert**.
+- **27 simulators already exist**: 25 from content waves CW1–CW2 in five skill families of five, plus two "Real 3D
+  repairs" (TS-S26 PC memory, TS-S27 laptop battery, R1). They were written by MCS and are **not yet reviewed by a subject
+  expert**.
 - **All 24 workplace outcomes** in the Workplace Practical Expectations guide (TS-1.1 … TS-6.4) are practised by at
   least one simulator.
 - Three outcomes are thin, with one simulator each:
@@ -125,7 +126,8 @@ then reported. Each sprint below gets its own short spec in `docs/sprints/` befo
 
 ## Total
 
-25 existing plus 6 new: **31 simulators**, six or seven per family. All of them are cinematic, work offline in the app,
+27 existing plus 6 new: **33 simulators**. The two new 3D hardware jobs (TS-S28, TS-S29) join "Real 3D repairs", so the
+five families of five that the W9 rotation relies on stay as they are. All of them are cinematic, work offline in the app,
 and are validated by an expert before they appear on the website.
 
 ## Gaps we fill and best recommendations

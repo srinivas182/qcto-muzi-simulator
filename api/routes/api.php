@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AvatarSettingsController;
+use App\Http\Controllers\Api\V1\Platform\HqTeamController;
 use App\Http\Controllers\Api\V1\Platform\MailSettingsController;
 use App\Http\Controllers\Api\V1\Platform\PresenterTrialController;
 use App\Http\Controllers\Api\V1\Platform\SetupController;
@@ -391,6 +392,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(true);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_all')->name('audit.index');
+            // V1b: the HQ team, and inviting people to it by email (they choose their own password).
+            Route::middleware('permission:roles.manage_platform')->group(function (): void {
+                Route::get('/team', [HqTeamController::class, 'index'])->name('team.index');
+                Route::post('/team', [HqTeamController::class, 'invite'])->middleware('throttle:20,1')->name('team.invite');
+                Route::post('/team/{user}/resend', [HqTeamController::class, 'resend'])->whereUuid('user')->middleware('throttle:10,1')->name('team.resend');
+            });
             // HQ reports (Sprint 9.3): counts across providers and content analytics, never learner names.
             Route::middleware('permission:providers.view')->group(function (): void {
                 Route::get('/reports', [ReportsController::class, 'hq'])->name('reports.index');

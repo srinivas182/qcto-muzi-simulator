@@ -9,6 +9,7 @@ import { navIcon } from '../../lib/icons';
 import { sectionKey, useI18n } from '../../lib/i18n';
 import { can } from '../../lib/session';
 import type { PermissionGroup, Role, RolePreview } from '@simuwork/core';
+import { HqTeam } from '../hq/HqTeam';
 import { sections } from '@simuwork/core';
 
 const base = () => areaPrefix();
@@ -38,6 +39,8 @@ export default function Roles() {
         <Card><EmptyState icon={<ShieldCheck className="size-6" />} title={t('common.error')} action={<Button variant="secondary" onClick={() => roles.refetch()}>{t('common.retry')}</Button>} /></Card>
       ) : (
         <>
+          {/* V1b: HQ's own team, and inviting people to it by email. */}
+          {session.area === 'platform' && manage && <HqTeam roles={roles.data} />}
           {custom.length > 0 && <RoleGrid title={t('common.custom')} roles={custom} onOpen={setPreviewing} />}
           <RoleGrid title={t('common.builtIn')} roles={builtIn} onOpen={setPreviewing} />
         </>
