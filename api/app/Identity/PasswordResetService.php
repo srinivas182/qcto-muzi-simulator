@@ -7,6 +7,7 @@ namespace App\Identity;
 use App\Audit\AuditLogger;
 use App\Models\PasswordReset;
 use App\Models\User;
+use App\Notifications\HqWelcome;
 use App\Notifications\ResetPasswordLink;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -38,6 +39,19 @@ final class PasswordResetService
         $reset->save();
 
         $user->notify(new ResetPasswordLink(rtrim($baseUrl, '/').'/reset-password?token='.$token));
+    }
+
+    /**
+     * V1b: a new HQ team member's first link: the same one-time reset, valid for days rather than minutes, so the
+     * invitation can wait in their inbox. Choosing the password signs them in for the first time.
+     */
+    public function welcome(User $user, string $baseUrl, string $role, string $inviter, int $days = 7): void
+    {
+        $token = Str::random(48);
+        $reset = new PasswordReset(['user_id' => $user->id, 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays($days)]);
+        $reset->tenant_id = $user->tenant_id;
+        $reset->save();
+        $user->notify(new HqWelcome($role, $inviter, rtrim($baseUrl, '/').'/reset-password?token='.$token, $days));
     }
 
     public function reset(string $token, string $password): void

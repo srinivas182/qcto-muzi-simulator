@@ -31,6 +31,15 @@ Part of the Technical Support programme plan (`programme-technical-support.md`).
    - Providers see only the expert's name, never HQ's review workings.
 6. Audit entries: `simulators.reported`, `simulators.validated`, `simulators.changes_requested`.
 
+## V1b — inviting reviewers
+
+HQ had no screen to add a person; the only way was a server command that printed a password. Now:
+- "Roles & staff" shows the **HQ team** (name, email, HQ roles, joined or invited).
+- **Invite a person** takes a name, an email and an HQ role only. It creates the account with a random password that
+  nobody knows, and emails a link valid for 7 days (`PasswordResetService::welcome`) to choose their own password.
+- **Send again** works for people who have not joined yet.
+- Audit entries: `platform.staff_invited`, `platform.staff_invite_resent`.
+
 ## Gaps we fill and best recommendations
 
 | Gap | Recommendation | When |
