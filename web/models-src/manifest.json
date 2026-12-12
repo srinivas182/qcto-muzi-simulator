@@ -1,9 +1,61 @@
 {
-  "about": "Every model the Detailed look serves, with where it came from and its licence. CI rejects a model without an entry. Licences: CC0-1.0 (no attribution needed), CC-BY-4.0 (author and url required, shown in the credits), own (made by Mayura Consultancy Services), commissioned (bought with full rights; contract reference required).",
+  "about": "Every model the Detailed and Cinematic looks serve, with where it came from and its licence. CI rejects a model without an entry. Licences: CC0-1.0 (no attribution needed), CC-BY-4.0 (author and url required, shown in the credits), own (made by Mayura Consultancy Services, including models MCS generated with an AI tool), commissioned (bought with full rights; contract reference required), royalty-free (bought from a marketplace under its Royalty Free licence: url required; the marketplace's 'no AI' term means the files are never used to train AI).",
   "models": {
-    "suction-cup.glb": { "licence": "own", "author": "Mayura Consultancy Services", "source": "Built in code: models-src/make.mjs" },
-    "spudger.glb": { "licence": "own", "author": "Mayura Consultancy Services", "source": "Built in code: models-src/make.mjs" },
-    "usb-meter.glb": { "licence": "own", "author": "Mayura Consultancy Services", "source": "Built in code: models-src/make.mjs" },
-    "screw-tray.glb": { "licence": "own", "author": "Mayura Consultancy Services", "source": "Built in code: models-src/make.mjs" }
+    "suction-cup.glb": {
+      "licence": "own",
+      "author": "Mayura Consultancy Services",
+      "source": "Built in code: models-src/make.mjs"
+    },
+    "spudger.glb": {
+      "licence": "own",
+      "author": "Mayura Consultancy Services",
+      "source": "Built in code: models-src/make.mjs"
+    },
+    "usb-meter.glb": {
+      "licence": "own",
+      "author": "Mayura Consultancy Services",
+      "source": "Built in code: models-src/make.mjs"
+    },
+    "screw-tray.glb": {
+      "licence": "own",
+      "author": "Mayura Consultancy Services",
+      "source": "Built in code: models-src/make.mjs"
+    },
+    "pc-motherboard.glb": {
+      "licence": "royalty-free",
+      "author": "CGTrader seller",
+      "url": "https://www.cgtrader.com/3d-models/electronics/computer/atx-motherboard-rigged-animated-game-ready-pbr",
+      "note": "Bought by MCS on CGTrader (Essentials subscription), 12 Dec 2026"
+    },
+    "ram-ddr4.glb": {
+      "licence": "royalty-free",
+      "author": "CGTrader seller",
+      "url": "https://www.cgtrader.com/3d-models/electronics/computer/black-ddr4-memory-stick-with-heat-spreader",
+      "note": "Bought by MCS on CGTrader (Essentials subscription), 12 Dec 2026"
+    },
+    "pc-psu.glb": {
+      "licence": "royalty-free",
+      "author": "CGTrader seller",
+      "url": "https://www.cgtrader.com/3d-models/electronics/computer/power-supply-unit",
+      "note": "Bought by MCS on CGTrader (Essentials subscription), 12 Dec 2026"
+    },
+    "screwdriver-phillips.glb": {
+      "licence": "royalty-free",
+      "author": "Dendrobyte",
+      "url": "https://www.cgtrader.com/3d-models/industrial/tool/modern-screwdriver-3d-model",
+      "note": "Bought by MCS on CGTrader (Essentials subscription), 12 Dec 2026; the medium Phillips screwdriver of the set"
+    },
+    "desk-keyboard.glb": {
+      "licence": "royalty-free",
+      "author": "CGTrader seller",
+      "url": "https://www.cgtrader.com/3d-models/electronics/computer/wireles-computer-set-keyboard-mouse-monitor-black-white-version",
+      "note": "Keyboard of the same set"
+    },
+    "desk-mouse.glb": {
+      "licence": "royalty-free",
+      "author": "CGTrader seller",
+      "url": "https://www.cgtrader.com/3d-models/electronics/computer/wireles-computer-set-keyboard-mouse-monitor-black-white-version",
+      "note": "Mouse of the same set"
+    }
   }
 }

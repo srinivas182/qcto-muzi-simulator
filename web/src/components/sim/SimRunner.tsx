@@ -7,7 +7,7 @@ import { useI18n } from '../../lib/i18n';
 import { canWebGL, canWebGL2 } from '../../lib/webgl';
 import { buzz, play, playClip, stopClip } from '../../sim/audio';
 import { buzzFor, soundsFor } from '../../sim/sounds';
-import { isSlow, parseChoice, startQuality, stepDown, type Quality, type QualityChoice } from '../../sim/quality';
+import { isSlow, onWifi, parseChoice, startQuality, stepDown, type Quality, type QualityChoice } from '../../sim/quality';
 import { LookPicker, name as lookName, type Look } from './LookPicker';
 import { SpeakReply } from './SpeakReply';
 import { Talk } from './Talk';
@@ -82,7 +82,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     return () => clearTimeout(id);
   }, [view]);
   const detailKb = SCENE_INFO[content.scene]?.detail_kb ?? 0;
-  const lookFor = (c: QualityChoice): Quality => startQuality(c, { dataSaver: dataSaver.get(), hasModels: detailKb > 0, webgl2: canWebGL2() });
+  const lookFor = (c: QualityChoice): Quality => startQuality(c, { dataSaver: dataSaver.get(), hasModels: detailKb > 0, webgl2: canWebGL2(), wifi: onWifi() });
   const [choice, setChoice] = useState(savedLook);
   const [quality, setQuality] = useState(() => lookFor(choice));
   const [stepped, setStepped] = useState(false);

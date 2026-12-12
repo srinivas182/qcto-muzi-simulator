@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SimEffect } from '@simuwork/core';
 import { SCENE_DEFS } from '../../sim/scenes';
-import { loadsModels, medianFrameMs, type Quality } from '../../sim/quality';
+import { loadsModels, medianFrameMs, onWifi, type Quality } from '../../sim/quality';
 import { dataSaver } from '../../lib/attempts';
 import { SceneView } from '../../sim/view';
 import { useI18n } from '../../lib/i18n';
@@ -52,7 +52,7 @@ export default function Scene3D({ sceneId, scene, holding, effect, onTap, label,
   useEffect(() => {
     const def = SCENE_DEFS[sceneId];
     if (!def || !canvas.current) return;
-    const loadModel = loadsModels(quality, dataSaver.get())
+    const loadModel = loadsModels(quality, dataSaver.get(), onWifi())
       ? async (url: string) => {
         const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
           import('three/examples/jsm/loaders/GLTFLoader.js'), import('three/examples/jsm/libs/meshopt_decoder.module.js'),

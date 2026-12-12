@@ -9,14 +9,15 @@ import { SCENE_DEFS } from '../sim/scenes';
  * The model rules (Sprint W1.3), checked on every change:
  *  - every served model has a licence on record;
  *  - every model a scene asks for exists;
- *  - a scene's models stay within 300 KB, and the size shown on the Detailed button is the real one;
+ *  - a scene's models stay within 3 MB (C2), and the size shown on the Detailed button is the real one;
  *  - models are compressed (meshopt), and any texture is WebP or JPEG.
  */
 const SERVED = join(__dirname, '../../public/scenes/models');
 const MANIFEST = JSON.parse(readFileSync(join(__dirname, '../../models-src/manifest.json'), 'utf8')) as {
   models: Record<string, { licence: string; author?: string; url?: string; contract?: string }>;
 };
-const BUDGET_KB = 300;
+/** C2 (Srini, 12 Dec 2026): a scene's models may total 3 MB; fetched once on Wi-Fi (or without data saver) and kept. */
+const BUDGET_KB = 3072;
 const served = readdirSync(SERVED).filter((f) => f.endsWith('.glb'));
 const modelsOf = (props: PropNode[]): string[] => props.flatMap((n) => [...(n.model ? [n.model] : []), ...modelsOf(n.kids ?? [])]);
 
@@ -32,7 +33,8 @@ describe('Detailed-look models (W1.3)', () => {
     for (const f of served) {
       const entry = MANIFEST.models[f];
       expect(entry, `${f} has no entry in models-src/manifest.json`).toBeDefined();
-      expect(['CC0-1.0', 'CC-BY-4.0', 'own', 'commissioned']).toContain(entry!.licence);
+      expect(['CC0-1.0', 'CC-BY-4.0', 'own', 'commissioned', 'royalty-free']).toContain(entry!.licence);
+      if (entry!.licence === 'royalty-free') expect(entry!.url, `${f}: royalty-free needs the marketplace url`).toBeTruthy();
       if (entry!.licence === 'CC-BY-4.0') expect(entry!.author && entry!.url, `${f}: CC-BY needs author and url`).toBeTruthy();
       if (entry!.licence === 'commissioned') expect(entry!.contract, `${f}: commissioned needs a contract reference`).toBeTruthy();
     }
