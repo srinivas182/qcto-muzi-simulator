@@ -167,7 +167,7 @@ const en = {
   'nav.hq.billing': 'Billing',
   'nav.hq.support': 'Support',
   'nav.hq.roles': 'Roles & staff',
-  'nav.hq.settings': 'Settings',
+  'nav.hq.settings': 'Integrations',
   'nav.hq.audit': 'Audit log',
 
   'auth.welcome': 'Welcome back',
@@ -1916,8 +1916,8 @@ const en = {
   'rq.reopen': "Reopen",
   'rq.resolvedBy': "resolved by {name}",
   // Sprint 6.5a: HQ settings, AI provider key
-  'set.title': "Settings",
-  'set.lead': "Platform-wide settings for SimuWork HQ.",
+  'set.title': "Integrations",
+  'set.lead': "Connect the services SimuWork uses: AI, voices, presenter videos and email. Keys are stored encrypted and never shown again.",
   'set.v.title': "Voices (Azure Speech and ReadSpeaker)",
   'set.v.lead': "Natural South African voices for instructions and customers: Azure Speech for English, Afrikaans and isiZulu; ReadSpeaker for isiXhosa. Each sentence is made once and reused by every learner. Without a key, the app reads with the phone's own voice.",
   'set.v.usage': "Characters made into speech this month: Azure {azure} · ReadSpeaker {rs}",

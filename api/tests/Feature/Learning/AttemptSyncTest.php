@@ -40,6 +40,7 @@ use App\Reports\MostImproved;
 use App\Speech\SpeechTexts;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -1054,7 +1055,7 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame(['female', 'https://cdn.heygen.test/a.jpg', ['avatar_iii', 'avatar_iv'], false], [$list['avatars'][1]['gender'], $list['avatars'][1]['image'], $list['avatars'][1]['engines'], $list['avatars'][1]['own']]);
         $this->assertTrue($list['avatars'][0]['own']);
         $this->assertSame(['v_dlamini', 'v_en_f'], array_column($list['voices'], 'id'));
-        Http::assertSent(fn ($r) => str_contains($r->url(), 'type=public') && str_contains($r->url(), 'language=English'));
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'type=public') && str_contains($r->url(), 'language=en&'));
         $this->fresh()->getJson($cat, $this->bearer($hq))->assertOk();
         Http::assertSentCount(5); // cached: HeyGen is asked once (2 pages of public looks)
 
@@ -1067,6 +1068,19 @@ final class AttemptSyncTest extends AccessTestCase
         $saved = $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['thandi' => 'Abigail_2024|v_en_f'], $this->bearer($hq))->assertOk()->json('data');
         $this->assertSame(['Abigail_2024|v_en_f', true], [$saved['looks']['thandi'], $saved['ready']]);
         $this->assertStringNotContainsString('hg_test_key', (string) json_encode($saved));
+
+        // HeyGen refusing the language filter ("Unsupported language code"): list all public voices, keep English.
+        Cache::flush();
+        Http::swap(new Factory);
+        Http::fake([
+            'api.heygen.com/v3/avatars/looks*' => Http::response(['data' => [], 'has_more' => false]),
+            'api.heygen.com/v3/models/audio/voices?type=private*' => Http::response(['data' => [], 'has_more' => false]),
+            'api.heygen.com/v3/models/audio/voices?type=public&language=*' => Http::response(['error' => ['code' => 'invalid_parameter', 'message' => 'Value error, Unsupported language code']], 400),
+            'api.heygen.com/v3/models/audio/voices?type=public*' => Http::response(['data' => [
+                ['voice_id' => 'v_en', 'name' => 'Lerato', 'language' => 'en-ZA'], ['voice_id' => 'v_fr', 'name' => 'Amélie', 'language' => 'fr'], ['voice_id' => 'v_en2', 'name' => 'Sam', 'language' => 'English'],
+            ], 'has_more' => false]),
+        ]);
+        $this->assertSame(['v_en', 'v_en2'], array_column($this->fresh()->getJson($cat, $this->bearer($hq))->assertOk()->json('data.voices'), 'id'));
     }
 
     public function test_j3a_ask_answers_from_the_persons_own_facts_hides_names_and_respects_limits_and_switches(): void

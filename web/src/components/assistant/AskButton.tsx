@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Sparkles } from 'lucide-react';
+import { MessageCircle, Sparkles } from 'lucide-react';
 import { askBlockedOn, type AskStatus, type Session } from '@simuwork/core';
 import { api } from '../../lib/api';
 import { areaPrefix } from '../../lib/area';
@@ -11,7 +11,7 @@ import type { AskRole } from './AskPanel';
 const AskPanel = lazy(() => import('./AskPanel'));
 
 /**
- * J3a: the "Ask" button in every top bar (and Ctrl+J). The panel itself loads only when first opened, so the
+ * J3a: the "Ask" chat bubble at the bottom right of every screen (and Ctrl+J). The panel itself loads only when first opened, so the
  * app's first load stays small. Hidden when the provider switched Ask off, and for learners during assessments.
  */
 export function AskButton({ session }: { session: Session }) {
@@ -38,11 +38,15 @@ export function AskButton({ session }: { session: Session }) {
   if (!show) return null;
   return (
     <>
-      <button type="button" onClick={() => { setUsed(true); setOpen(true); }} aria-label={t('ask.button')} title={`${t('ask.button')} (Ctrl+J)`}
-        className="flex h-9 items-center gap-1.5 rounded-xl bg-brand px-2.5 text-[13px] font-semibold text-white shadow-xs hover:brightness-110 sm:px-3">
-        <Sparkles className="size-4" aria-hidden />
-        <span className="hidden sm:inline">{t('ask.button')}</span>
-      </button>
+      {/* A chat bubble at the bottom right, above the learner's tab bar on phones; hidden while the panel is open. */}
+      {!open && (
+        <button type="button" onClick={() => { setUsed(true); setOpen(true); }} aria-label={t('ask.button')} title={`${t('ask.button')} (Ctrl+J)`}
+          className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-2 rounded-full bg-brand pl-4 pr-5 text-[15px] font-semibold text-white shadow-[0_8px_24px_rgba(13,18,48,0.28)] transition hover:-translate-y-0.5 hover:brightness-110 sw-ask-bubble print:hidden">
+          <MessageCircle className="size-6" aria-hidden />
+          <span className="hidden sm:inline">{t('ask.button')}</span>
+          <Sparkles className="absolute -right-0.5 -top-0.5 size-4 rounded-full bg-accent p-0.5 text-white" aria-hidden />
+        </button>
+      )}
       {used && <Suspense fallback={null}><AskPanel open={open} onClose={() => setOpen(false)} status={s} role={role} /></Suspense>}
     </>
   );

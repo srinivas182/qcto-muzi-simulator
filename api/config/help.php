@@ -58,6 +58,6 @@ return [
     'hq.billing' => 'Billing shows invoices and payments across providers.',
     'hq.support' => 'Support lists providers\' support tickets.',
     'hq.roles' => 'Roles & staff manage HQ staff and what each role can do.',
-    'hq.settings' => 'Settings hold the platform keys and options: AI, email, messages, voices and presenters. Keys are write-only; only the last 4 characters show.',
+    'hq.settings' => 'Integrations hold the platform keys and options: AI, email, messages, voices and presenters. Keys are write-only; only the last 4 characters show.',
     'hq.audit' => 'The Audit log records sensitive actions across the platform.',
 ];

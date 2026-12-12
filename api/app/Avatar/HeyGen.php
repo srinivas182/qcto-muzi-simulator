@@ -124,11 +124,28 @@ final class HeyGen
             ];
             $voices = collect($this->pages('/models/audio/voices', ['type' => 'private', 'limit' => 100], 2, 'voice_id'))
                 ->filter(fn ($x) => strtoupper((string) ($x['status'] ?? 'ACTIVE')) === 'ACTIVE')->map(fn ($x) => $voice($x, true))
-                ->concat(collect($this->pages('/models/audio/voices', ['type' => 'public', 'language' => 'English', 'limit' => 50], 8, 'voice_id'))->map(fn ($x) => $voice($x, false)))
+                ->concat(collect($this->publicEnglishVoices())->map(fn ($x) => $voice($x, false)))
                 ->unique('id')->take(400)->values()->all();
 
             return ['avatars' => $avatars, 'voices' => $voices];
         });
+    }
+
+    /**
+     * HeyGen's public English voices. The v3 list takes a language code ("en"), not a name; an older account may
+     * not accept the filter at all, so then we list every public voice and keep the English ones ourselves.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function publicEnglishVoices(): array
+    {
+        try {
+            return $this->pages('/models/audio/voices', ['type' => 'public', 'language' => 'en', 'limit' => 50], 8, 'voice_id');
+        } catch (RuntimeException) {
+            $all = $this->pages('/models/audio/voices', ['type' => 'public', 'limit' => 100], 12, 'voice_id');
+
+            return array_values(array_filter($all, fn (array $x) => preg_match('/^(en\b|en-|english)/i', (string) ($x['language'] ?? $x['locale'] ?? '')) === 1));
+        }
     }
 
     /** @return array{status: string, url: string|null} status: pending · processing · completed · failed */

@@ -169,7 +169,7 @@ const af: Messages = {
   'nav.hq.billing': 'Fakturering',
   'nav.hq.support': 'Ondersteuning',
   'nav.hq.roles': 'Rolle en personeel',
-  'nav.hq.settings': 'Instellings',
+  'nav.hq.settings': 'Integrasies',
   'nav.hq.audit': 'Ouditlog',
 
   'auth.welcome': 'Welkom terug',
@@ -1918,8 +1918,8 @@ const af: Messages = {
   'rq.reopen': "Heropen",
   'rq.resolvedBy': "opgelos deur {name}",
   // Sprint 6.5a: HQ settings, AI provider key
-  'set.title': "Instellings",
-  'set.lead': "Platformwye instellings vir SimuWork HQ.",
+  'set.title': "Integrasies",
+  'set.lead': "Koppel die dienste wat SimuWork gebruik: KI, stemme, aanbiedervideo's en e-pos. Sleutels word geënkripteer gestoor en nooit weer gewys nie.",
   'set.v.title': "Stemme (Azure Speech en ReadSpeaker)",
   'set.v.lead': "Natuurlike Suid-Afrikaanse stemme vir instruksies en kliënte: Azure Speech vir Engels, Afrikaans en isiZulu; ReadSpeaker vir isiXhosa. Elke sin word een keer gemaak en deur elke leerder hergebruik. Sonder ’n sleutel lees die toepassing met die foon se eie stem.",
   'set.v.usage': "Karakters hierdie maand in spraak omgesit: Azure {azure} · ReadSpeaker {rs}",

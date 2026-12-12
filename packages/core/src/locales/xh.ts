@@ -169,7 +169,7 @@ const xh: Messages = {
   'nav.hq.billing': 'Intlawulo',
   'nav.hq.support': 'Inkxaso',
   'nav.hq.roles': 'Iindima nabasebenzi',
-  'nav.hq.settings': 'Useto',
+  'nav.hq.settings': 'Unxibelelwano',
   'nav.hq.audit': 'Irekhodi lophicotho',
 
   'auth.welcome': 'Wamkelekile kwakhona',
@@ -1918,8 +1918,8 @@ const xh: Messages = {
   'rq.reopen': "Vula kwakhona",
   'rq.resolvedBy': "kusonjululwe ngu-{name}",
   // Sprint 6.5a: HQ settings, AI provider key
-  'set.title': "Iisetingi",
-  'set.lead': "Iisetingi zeqonga lonke le-SimuWork HQ.",
+  'set.title': "Unxibelelwano",
+  'set.lead': "Qhagamshela iinkonzo ezisetyenziswa yi-SimuWork: i-AI, amazwi, iividiyo zabazisi ne-imeyile. Izitshixo zigcinwa ngokufihlwa kwaye azinakuphinda ziboniswe.",
   'set.v.title': "Amazwi (Azure Speech neReadSpeaker)",
   'set.v.lead': "Amazwi endalo aseMzantsi Afrika emiyalelweni nakubathengi: iAzure Speech yesiNgesi, isiBhulu nesiZulu; iReadSpeaker yesiXhosa. Isivakalisi ngasinye senziwa kanye size sisetyenziswe ngabo bonke abafundi. Xa kungekho sitshixo, inkqubo ifunda ngelizwi lefowuni ngokwayo.",
   'set.v.usage': "Oonobumba abenziwe intetho kule nyanga: Azure {azure} · ReadSpeaker {rs}",
