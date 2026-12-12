@@ -103,7 +103,7 @@ final class ProgrammeBuild
      * @param  list<string>  $kinds
      * @return array<string, mixed>
      */
-    public function start(Programme $programme, array $kinds, User $actor): array
+    public function start(Programme $programme, array $kinds, User $actor, bool $videos = true): array
     {
         $running = Cache::get(self::key($programme->id));
         if (is_array($running) && ($running['status'] ?? '') === 'running' && now()->diffInMinutes($running['at'] ?? now()) < 30) {
@@ -122,23 +122,23 @@ final class ProgrammeBuild
         if ($items === []) {
             throw ValidationException::withMessages(['build' => 'Everything you chose already exists for every outcome.']);
         }
-        $state = ['status' => 'running', 'total' => count($items), 'done' => 0, 'failed' => 0, 'items' => $items, 'at' => now()->toIso8601String(), 'by' => $actor->name];
+        $state = ['status' => 'running', 'total' => count($items), 'done' => 0, 'failed' => 0, 'items' => $items, 'at' => now()->toIso8601String(), 'by' => $actor->name, 'videos' => $videos];
         Cache::put(self::key($programme->id), $state, now()->addDays(3));
         $this->context->runAs(null, fn () => $this->audit->record('programmes.build_started', $programme, null, ['items' => count($items), 'kinds' => $kinds], $actor), platform: true);
-        Bus::chain(array_map(fn (array $i) => new BuildProgrammeItem($programme->id, $i['outcome'], $i['kind'], $actor->id), $items))->dispatch();
+        Bus::chain(array_map(fn (array $i) => new BuildProgrammeItem($programme->id, $i['outcome'], $i['kind'], $actor->id, $videos), $items))->dispatch();
 
         return $state;
     }
 
     /** One item of the plan; any failure is recorded and the build carries on with the next. */
-    public function make(Programme $programme, string $outcome, string $kind, User $actor): void
+    public function make(Programme $programme, string $outcome, string $kind, User $actor, bool $videos = true): void
     {
         $code = null;
         $ok = true;
         try {
             $code = $this->context->runAs(null, fn () => match ($kind) {
                 'simulator' => $this->simulator($programme, $outcome, $actor),
-                'lesson' => $this->lesson($programme, $outcome, $actor),
+                'lesson' => $this->lesson($programme, $outcome, $actor, $videos),
                 default => $this->assessment($programme, $outcome, $actor),
             }, platform: true);
         } catch (Throwable $e) {
@@ -185,14 +185,15 @@ final class ProgrammeBuild
         return $a->code;
     }
 
-    private function lesson(Programme $programme, string $code, User $actor): string
+    private function lesson(Programme $programme, string $code, User $actor, bool $videos = true): string
     {
         $version = $programme->published()->firstOrFail();
         $o = $this->outcome($version, $code);
         $a = $this->catalogue->create($version, ['kind' => Activity::LESSON, 'code' => $this->nextCode($version, $programme), 'title' => Str::limit((string) ($o->plain_words ?: $o->statement), 140, ''), 'summary' => Str::limit((string) $o->statement, 480, '…'), 'weight' => 1], [$code], $actor);
         $a = $this->lessons->aiDraft($a, $actor);
-        // The presenter video, made in the background when the avatar service is set up.
-        if ($this->avatar->configured()) {
+        // The presenter video, made in the background when the avatar service is set up and HQ asked for videos now
+        // (B2: or later, per lesson in Studio, once the expert has reviewed the script).
+        if ($videos && $this->avatar->configured()) {
             $block = collect(LessonStudio::draftOf($a)['blocks'])->firstWhere('type', 'avatar');
             if (is_array($block)) {
                 MakeAvatarVideo::dispatch($a->id, (string) $block['id'], $actor->id);

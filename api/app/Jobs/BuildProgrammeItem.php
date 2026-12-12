@@ -22,14 +22,14 @@ final class BuildProgrammeItem implements ShouldQueue
 
     public int $timeout = 600;
 
-    public function __construct(public readonly string $programmeId, public readonly string $outcome, public readonly string $kind, public readonly string $actorId) {}
+    public function __construct(public readonly string $programmeId, public readonly string $outcome, public readonly string $kind, public readonly string $actorId, public readonly bool $videos = true) {}
 
     public function handle(ProgrammeBuild $build): void
     {
         $programme = Programme::query()->find($this->programmeId);
         $actor = User::query()->find($this->actorId);
         if ($programme instanceof Programme && $actor instanceof User) {
-            $build->make($programme, $this->outcome, $this->kind, $actor);
+            $build->make($programme, $this->outcome, $this->kind, $actor, $this->videos);
         }
     }
 }

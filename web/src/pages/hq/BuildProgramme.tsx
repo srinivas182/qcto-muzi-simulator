@@ -72,15 +72,16 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
   const session = useSignedIn();
   const file = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<Structure | null>(null);
-  useEffect(() => setPreview(null), [code]);
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => { setPreview(null); setFresh(false); }, [code]);
   const read = useMutation({
     mutationFn: (f: File) => { const body = new FormData(); body.append('file', f); return api<{ data: Structure }>(`/platform/programmes/${code}/curriculum/read`, { method: 'POST', body }); },
     onSuccess: (r) => setPreview(r.data),
     onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
   });
   const apply = useMutation({
-    mutationFn: (publish: boolean) => api(`/platform/programmes/${code}/curriculum`, { method: 'POST', body: { structure: preview, publish } }),
-    onSuccess: (_r, publish) => { toast(t(publish ? 'bd.published' : 'bd.sentForReview')); setPreview(null); void qc.invalidateQueries({ queryKey: ['hq-programmes'] }); void qc.invalidateQueries({ queryKey: ['build', code] }); },
+    mutationFn: (publish: boolean) => api(`/platform/programmes/${code}/curriculum`, { method: 'POST', body: { structure: preview, publish, fresh } }),
+    onSuccess: (_r, publish) => { toast(t(publish ? (fresh ? 'bd.publishedFresh' : 'bd.published') : 'bd.sentForReview')); setPreview(null); void qc.invalidateQueries({ queryKey: ['hq-programmes'] }); void qc.invalidateQueries({ queryKey: ['build', code] }); },
     onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
   });
   const outcomes = preview?.duty_areas.reduce((n, d) => n + d.outcomes.length, 0) ?? 0;
@@ -120,6 +121,11 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
               </li>
             ))}
           </ol>
+          {/* B2: start the new version empty, so old content can't attach to new outcomes that share a code. */}
+          <label className="mt-4 flex gap-2.5 rounded-xl border-[1.5px] border-line p-3 text-[14px] text-ink">
+            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--color-brand)]" checked={fresh} onChange={(e) => setFresh(e.target.checked)} />
+            <span><span className="font-semibold">{t('bd.fresh')}</span><span className="block text-[13px] text-muted">{t('bd.freshHint')}</span></span>
+          </label>
           <div className="mt-4 flex flex-wrap gap-2">
             {can(session, 'roles.manage_platform')
               ? <Button loading={apply.isPending} onClick={() => apply.mutate(true)}>{t('bd.usePublish')}</Button>
@@ -143,8 +149,9 @@ function BuildSteps({ code }: { code: string }) {
     refetchInterval: (q) => (q.state.data?.progress?.status === 'running' ? 5000 : false),
   });
   const [kinds, setKinds] = useState<Kind[]>(KINDS);
+  const [videos, setVideos] = useState(false);
   const start = useMutation({
-    mutationFn: () => api(`/platform/programmes/${code}/build`, { method: 'POST', body: { kinds } }),
+    mutationFn: () => api(`/platform/programmes/${code}/build`, { method: 'POST', body: { kinds, videos } }),
     onSuccess: () => { toast(t('bd.started')); void qc.invalidateQueries({ queryKey: ['build', code] }); },
     onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
   });
@@ -187,6 +194,12 @@ function BuildSteps({ code }: { code: string }) {
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${Math.round(((p.done + p.failed) / Math.max(1, p.total)) * 100)}%` }} /></div>
           </div>
+        )}
+        {b.avatar && kinds.includes('lesson') && (
+          <label className="mt-3 flex gap-2.5 text-[14px] text-ink">
+            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--color-brand)]" checked={videos} disabled={running} onChange={(e) => setVideos(e.target.checked)} />
+            <span><span className="font-semibold">{t('bd.videos', { min: Math.max(1, Math.round(b.missing.lesson * 0.75)) })}</span><span className="block text-[13px] text-muted">{t('bd.videosHint')}</span></span>
+          </label>
         )}
         {can(session, 'content.author') && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
