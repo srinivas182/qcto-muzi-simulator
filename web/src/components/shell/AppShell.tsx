@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { AccessGuard } from '../../app/access';
 import { activeItem, sections } from '@simuwork/core';
@@ -44,8 +44,8 @@ function BrandMark({ session, collapsed }: { session: Session; collapsed: boolea
 }
 
 /** Scroll only the menu (never the page) so the current item is visible. */
-function revealInMenu(el: HTMLElement | null) {
-  const menu = el?.closest('nav');
+function revealInMenu(menu: HTMLElement | null) {
+  const el = menu?.querySelector<HTMLElement>('[aria-current="page"]');
   if (!el || !menu || menu.scrollHeight <= menu.clientHeight) return;
   const top = el.offsetTop - menu.offsetTop;
   if (top < menu.scrollTop || top + el.offsetHeight > menu.scrollTop + menu.clientHeight) {
@@ -73,15 +73,18 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
     return next;
   });
   const [edges, setEdges] = useState({ top: false, bottom: false });
+  const nav = useRef<HTMLElement | null>(null);
   const measure = (el: HTMLElement | null) => {
     if (!el) return;
     const top = el.scrollTop > 2;
     const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
     setEdges((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
-  };
+  };  // Bring the current page into view only when the page changes, never while the person is scrolling the menu.
+  useEffect(() => { revealInMenu(nav.current); measure(nav.current); }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   return (
-    <nav aria-label="Main" ref={measure} onScroll={(e) => measure(e.currentTarget)}
+    <nav aria-label="Main" ref={nav} onScroll={(e) => measure(e.currentTarget)}
       className={cx('sw-menu-scroll flex-1 overflow-y-auto px-3 pb-4', edges.top && 'sw-fade-top', edges.bottom && 'sw-fade-bottom')}>
       {sections(items).map(([section, list]) => {
         const hasCurrent = list.some((i) => i.id === current?.id);
@@ -108,7 +111,6 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
                         to={item.path}
                         end
                         data-tour={`nav:${item.id}`}
-                        ref={active ? revealInMenu : undefined}
                         onClick={onNavigate}
                         title={collapsed ? label : undefined}
                         aria-current={active ? 'page' : undefined}
