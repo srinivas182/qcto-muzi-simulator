@@ -26,7 +26,7 @@ describe('language parts', () => {
 
   it('every text a learner screen uses is in the learner part', () => {
     const dir = `${process.cwd()}/src`;
-    const files = [...readdirSync(`${dir}/pages/learn`).map((f) => `${dir}/pages/learn/${f}`), `${dir}/components/qcto/QctoDetailsDrawer.tsx`];
+    const files = [...readdirSync(`${dir}/pages/learn`, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx')).map((f) => `${dir}/pages/learn/${f}`), `${dir}/components/qcto/QctoDetailsDrawer.tsx`];
     const keys = files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\bt\('([a-z][\w.]+)'/g)].map((m) => m[1]!));
     expect(keys.length).toBeGreaterThan(20);
     expect(keys.filter((k) => partOf(k) !== 'learner' && partOf(k) !== 'play')).toEqual([]); // both always load
