@@ -61,11 +61,14 @@ describe('Scenario Studio', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
   });
 
-  it('the Scenario Studio menu opens a list of scenarios by programme', async () => {
+  it('the Scenario Studio menu shows programme cards, and a card opens that programme\'s scenarios', async () => {
     const d = detail();
     mockApi({ '/platform/activities': { data: [{ code: 'technical-support', title: 'Technical Support', activities: [d] }, { code: 'call-centre', title: 'Call Centre Agent', activities: [] }] } }, session({ area: 'platform', tenant: null, permissions: ['programmes.view', 'content.author'], navigation: nav('hq', 'hq.studio.scenarios') }));
     renderAt('/hq/studio/scenarios');
+    const card = await screen.findByRole('link', { name: /Technical Support/ });
+    expect(card).toHaveAttribute('href', '/hq/studio/scenarios/technical-support');
+    expect(screen.getByRole('link', { name: /Call Centre Agent/ })).toHaveTextContent('0 simulators');
+    fireEvent.click(card);
     expect(await screen.findByRole('link', { name: /A PC won’t boot/ })).toHaveAttribute('href', '/hq/programmes/technical-support/scenarios/s1');
-    expect(screen.getByText('Nothing here yet.')).toBeInTheDocument();
   });
 });

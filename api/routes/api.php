@@ -480,6 +480,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::put('/simulators/{activity}/preview', [SimulatorReviewController::class, 'setPreview'])->whereUuid('activity')->middleware(['permission:content.publish', 'throttle:30,1'])->name('simulators.preview');
             Route::middleware('permission:content.author')->group(function (): void {
                 Route::post('/programmes/{programme}/activities', [LessonStudioController::class, 'store'])->name('programmes.activities.store');
+                Route::put('/programmes/{programme}/activities/order', [LessonStudioController::class, 'order'])->middleware('throttle:60,1')->name('programmes.activities.order');
                 Route::patch('/activities/{activity}', [LessonStudioController::class, 'update'])->whereUuid('activity')->name('activities.update');
                 Route::post('/programmes/{programme}/production/draft', [ProductionController::class, 'draft'])->middleware('throttle:10,1')->name('programmes.production.draft');
                 Route::post('/activities/{activity}/avatar', [LessonStudioController::class, 'avatar'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.avatar');

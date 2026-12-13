@@ -89,4 +89,34 @@ describe('Course Studio', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Working safely inside a PC' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Draft with AI' })).not.toBeInTheDocument();
   });
+
+  it('13 Dec: Course Studio shows one card per programme, and a card opens its lessons to filter, add and reorder', async () => {
+    const row = (id: string, code: string, title: string, over: Partial<StudioActivityDetail> = {}) => ({ ...lesson({ id, code, title, status: 'published', has_draft: false, ...over }), draft: undefined });
+    const groups = [
+      { code: 'technical-support', title: 'Technical Support', prefix: 'TS', outcomes: 60, covered: 42, activities: [
+        row('a1', 'TS-L01', 'Working safely inside a PC', { has_video: true }),
+        row('a2', 'TS-L02', 'Working a ticket to the end', { awaiting_review: true }),
+        row('a3', 'TS-L03', 'When Windows misbehaves', { status: 'draft' }),
+      ] },
+      { code: 'cellphone-repair', title: 'Cellphone Repair', prefix: 'CPR', outcomes: 20, covered: 5, activities: [] },
+    ];
+    const calls = mockApi({ '/platform/activities': { data: groups }, '/platform/programmes/technical-support/activities/order': { data: { ok: true } } },
+      session({ area: 'platform', tenant: null, permissions: ['programmes.view', 'content.author'], navigation: nav('hq', 'hq.studio.courses') }));
+    renderAt('/hq/studio/courses');
+    const card = await screen.findByRole('link', { name: /Technical Support/ });
+    expect(card).toHaveTextContent('3 lessons');
+    expect(card).toHaveTextContent('42 of 60 outcomes have a lesson');
+    expect(card).toHaveTextContent('1 of 3 with a presenter video');
+    expect(within(card).getByRole('meter')).toHaveAttribute('aria-valuenow', '70');
+
+    fireEvent.click(card);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Technical Support' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'No video yet' }));
+    expect(screen.queryByText('Working safely inside a PC')).not.toBeInTheDocument();
+    expect(screen.getByText('Working a ticket to the end')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move When Windows misbehaves up' }));
+    await waitFor(() => expect(sent(calls, '/activities/order', 'PUT')).toEqual({ kind: 'lesson', ids: ['a1', 'a3', 'a2'] }));
+    expect(screen.getByRole('button', { name: 'New lesson' })).toBeInTheDocument();
+  });
 });

@@ -52,13 +52,43 @@ final class LessonStudioController extends Controller
     public function all(Request $request): JsonResponse
     {
         $kind = $request->validate(['kind' => ['required', Rule::in([Activity::LESSON, Activity::SCENARIO])]])['kind'];
-        $versions = ProgrammeVersion::query()->where('status', ProgrammeVersion::PUBLISHED)->with('programme:id,code,title')->get()->keyBy('id');
+        $versions = ProgrammeVersion::query()->where('status', ProgrammeVersion::PUBLISHED)->with('programme:id,code,title,prefix')->get()->keyBy('id');
         $activities = Activity::query()->whereIn('programme_version_id', $versions->keys())->where('kind', $kind)->orderBy('position')->get();
 
+        // Studio cards (13 Dec 2026): per programme, its outcomes and how many have content of this kind.
+        $outcomes = DB::table('outcomes')->whereIn('programme_version_id', $versions->keys())->select('programme_version_id', DB::raw('count(*) as n'))->groupBy('programme_version_id')->pluck('n', 'programme_version_id');
+        $covered = DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')
+            ->whereIn('activities.programme_version_id', $versions->keys())->where('activities.kind', $kind)->where('activities.status', '<>', 'retired')
+            ->select('activities.programme_version_id', DB::raw('count(distinct activity_outcomes.outcome_code) as n'))->groupBy('activities.programme_version_id')->pluck('n', 'programme_version_id');
+
         return response()->json(['data' => $versions->sortBy(fn (ProgrammeVersion $v) => $v->programme->title)->values()->map(fn (ProgrammeVersion $v) => [
-            'code' => $v->programme->code, 'title' => $v->programme->title,
+            'code' => $v->programme->code, 'title' => $v->programme->title, 'prefix' => $v->programme->prefix,
+            'outcomes' => (int) ($outcomes[$v->id] ?? 0), 'covered' => (int) ($covered[$v->id] ?? 0),
             'activities' => $activities->where('programme_version_id', $v->id)->values()->map(fn (Activity $a) => $this->summary($a))->all(),
         ])->all()]);
+    }
+
+    /**
+     * Studio (13 Dec 2026): HQ drags lessons (or simulators) into the order learners meet them. Only the positions of
+     * the items named change, among themselves; other kinds keep theirs.
+     */
+    public function order(Request $request, Programme $programme): JsonResponse
+    {
+        $version = $this->publishedVersion($programme);
+        $data = $request->validate(['kind' => ['required', Rule::in([Activity::LESSON, Activity::SCENARIO])], 'ids' => ['required', 'array', 'min:1', 'max:500'], 'ids.*' => ['uuid']]);
+        $items = Activity::query()->where('programme_version_id', $version->id)->where('kind', $data['kind'])->whereIn('id', $data['ids'])->get()->keyBy('id');
+        if ($items->count() !== count(array_unique($data['ids']))) {
+            throw ValidationException::withMessages(['ids' => 'Reorder only this programme\'s items.']);
+        }
+        $slots = $items->pluck('position')->sort()->values();
+        DB::transaction(function () use ($data, $items, $slots): void {
+            foreach (array_values($data['ids']) as $i => $id) {
+                $items[$id]->forceFill(['position' => $slots[$i]])->save();
+            }
+        });
+        app(AuditLogger::class)->record('activities.reordered', $programme, null, ['kind' => $data['kind'], 'count' => count($data['ids'])], $this->actor($request));
+
+        return response()->json(['data' => ['ok' => true]]);
     }
 
     public function store(Request $request, Programme $programme): JsonResponse
@@ -196,7 +226,10 @@ final class LessonStudioController extends Controller
             'id' => $a->id, 'kind' => $a->kind, 'code' => $a->code, 'title' => $a->title, 'summary' => $a->summary, 'minutes' => $a->minutes,
             'weight' => $a->weight, 'required' => $a->required, 'status' => $a->status, 'content_version' => $a->content_version,
             'has_draft' => $a->draft !== null && empty($a->draft['live']), 'blocks' => count($draft['blocks']),
-            'awaiting_review' => $a->status === Activity::PUBLISHED && ! isset(((array) $a->content)['review']['en']['by']), 'steps' => count($draft['scenario']['steps'] ?? []), 'outcomes' => $a->outcomeCodes(),
+            'awaiting_review' => $a->status === Activity::PUBLISHED && ! isset(((array) $a->content)['review']['en']['by']),
+            // A lesson with a presenter (avatar) video made, live or in its draft.
+            'has_video' => $a->kind === Activity::LESSON && collect([...(((array) $a->content)['blocks'] ?? []), ...(((array) $a->draft)['blocks'] ?? [])])
+                ->contains(fn ($b) => is_array($b) && ($b['type'] ?? '') === 'avatar' && ! empty($b['video_asset_id'])), 'steps' => count($draft['scenario']['steps'] ?? []), 'outcomes' => $a->outcomeCodes(),
             'family' => $a->family, 'difficulty' => $a->difficulty, 'level' => $a->kind === Activity::SCENARIO ? $a->level() : null,
             'review' => array_map(fn ($r) => isset($r['by']) ? 'reviewed' : 'ai', $draft['review']),
             'published_at' => $a->published_at?->toIso8601String(),
