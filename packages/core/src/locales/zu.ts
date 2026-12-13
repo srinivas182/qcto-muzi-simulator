@@ -2469,6 +2469,7 @@ const zu: Messages = {
   'set.av.step2': "2. Izwi",
   'set.av.search': "Sesha ngegama",
   'set.av.all': "Konke",
+  'set.av.mine': "Okwami ({n})",
   'set.av.women': "Abesifazane",
   'set.av.men': "Abesilisa",
   'set.av.use': "Sebenzisa ku-{name}",

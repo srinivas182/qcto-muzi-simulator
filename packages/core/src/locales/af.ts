@@ -2469,6 +2469,7 @@ const af: Messages = {
   'set.av.step2': "2. Stem",
   'set.av.search': "Soek op naam",
   'set.av.all': "Almal",
+  'set.av.mine': "Myne ({n})",
   'set.av.women': "Vroue",
   'set.av.men': "Mans",
   'set.av.use': "Gebruik vir {name}",
