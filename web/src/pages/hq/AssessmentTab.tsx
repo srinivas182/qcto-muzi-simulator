@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { ClipboardCheck, Plus } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ClipboardCheck, Plus, Sparkles } from 'lucide-react';
 import { KINDS_BY_COMPONENT, type AssessmentComponent, type AssessmentKind, type AssessmentPlan, type AssessmentTaskItem, type StudioActivity } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, cx, Drawer, EmptyState, Field, inputClass, Skeleton, useToast } from '../../components/ui';
@@ -17,6 +17,14 @@ export function AssessmentTab({ code, published }: { code: string; published: bo
   const { t } = useI18n();
   const { data: session } = useSession();
   const [adding, setAdding] = useState(false);
+  const toast = useToast();
+  const qc = useQueryClient();
+  // C6e: the final practical, one real job per skill family plus an AI-drafted workplace observation checklist.
+  const final = useMutation({
+    mutationFn: () => api<{ data: { tasks: number; families: string[]; observation: boolean } }>(`/platform/programmes/${code}/final-practical`, { method: 'POST', body: {} }),
+    onSuccess: (r) => { toast(r.data.tasks === 0 ? t('ap.finalHad') : t('ap.finalAdded', { n: r.data.tasks })); void qc.invalidateQueries({ queryKey: ['assessment-plan', code] }); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
   const plan = useQuery({ queryKey: ['assessment-plan', code], queryFn: () => api<{ data: AssessmentPlan }>(`/platform/programmes/${code}/assessment`), enabled: published });
   if (!published) return <Card><EmptyState icon={<ClipboardCheck className="size-6" />} title={t('cs.notPublished')} body={t('cs.notPublishedBody')} /></Card>;
   if (!plan.data) return <Skeleton className="h-64 rounded-2xl" />;
@@ -26,7 +34,12 @@ export function AssessmentTab({ code, published }: { code: string; published: bo
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[14px] text-muted">{p.uncovered === 0 ? t('ap.allCovered') : t('ap.uncovered', { n: p.uncovered })}</p>
-        {can(session, 'content.author') && <Button icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>{t('ap.newTask')}</Button>}
+        {can(session, 'content.author') && (
+          <span className="flex flex-wrap gap-2">
+            <Button variant="secondary" icon={<Sparkles className="size-4" />} loading={final.isPending} onClick={() => final.mutate()}>{t('ap.final')}</Button>
+            <Button icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>{t('ap.newTask')}</Button>
+          </span>
+        )}
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         {COMPONENTS.map((c) => (

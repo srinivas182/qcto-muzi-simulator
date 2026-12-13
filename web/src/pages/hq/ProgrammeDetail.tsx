@@ -472,7 +472,7 @@ function PilotSwitch({ code, on, canSet }: { code: string; on: boolean; canSet: 
 }
 
 type LaunchStep = { status: 'waiting' | 'running' | 'done' | 'failed'; note: string | null };
-type LaunchState = { status: 'running' | 'done' | 'partial'; by?: string; videos?: boolean; steps: Partial<Record<'live' | 'link' | 'gaps' | 'web' | 'videos', LaunchStep>> } | null;
+type LaunchState = { status: 'running' | 'done' | 'partial'; by?: string; videos?: boolean; steps: Partial<Record<'live' | 'link' | 'gaps' | 'final' | 'web' | 'videos', LaunchStep>> } | null;
 
 /**
  * One-click launch (13 Dec 2026): everything live, content linked to the curriculum by the AI (awaiting an expert),
@@ -513,7 +513,7 @@ function LaunchCard({ code }: { code: string }) {
       </div>
       {state && (
         <ol className="mt-3 grid gap-1.5" aria-label={t('launch.title')}>
-          {(['live', 'link', 'gaps', 'web', 'videos'] as const).map((k) => {
+          {(['live', 'link', 'gaps', 'final', 'web', 'videos'] as const).map((k) => {
             const st = state.steps[k];
             if (!st) return null;
             return (

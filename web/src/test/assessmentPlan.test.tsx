@@ -41,7 +41,7 @@ describe('Assessment plan', () => {
     const plan: AssessmentPlan = { version: 1, uncovered: 1, tasks: [task()],
       coverage: [{ code: 'TS-2.2', statement: 'Diagnose memory faults', components: ['knowledge'] }, { code: 'TS-3.2', statement: 'Replace memory', components: [] }] };
     const content = { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'IT' }, version: 1, status: 'published', summary: '', purpose: '', occupations: [], workplace_requirements: [], tools: [], to_confirm: [], source: null, change_notes: null, published_at: '2026-11-27T10:00:00Z', qualifications: [], duty_areas: [] };
-    mockApi({ '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'IT', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },
+    const calls = mockApi({ '/platform/programmes/technical-support/final-practical': { data: { tasks: 5, families: ['Hardware'], observation: true } }, '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'IT', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },
       '/platform/programmes/technical-support/assessment': { data: plan } }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support');
     fireEvent.click(await screen.findByRole('tab', { name: 'Assessment' }));
@@ -49,5 +49,9 @@ describe('Assessment plan', () => {
     expect(screen.getByRole('link', { name: /Knowledge test: PC repair/ })).toHaveAttribute('href', '/hq/programmes/technical-support/assessment/t1');
     const row = screen.getByText('TS-3.2').closest('tr')!;
     expect(within(row).getByTitle('Knowledge')).not.toHaveClass('bg-[#E6F4EC]');
+    // C6e: one click adds the final practical.
+    fireEvent.click(screen.getByRole('button', { name: 'Build final practical' }));
+    expect(await screen.findByText('Final practical: 5 tasks added.')).toBeInTheDocument();
+    expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/final-practical') && (i as RequestInit | undefined)?.method === 'POST')).toBe(true);
   });
 });

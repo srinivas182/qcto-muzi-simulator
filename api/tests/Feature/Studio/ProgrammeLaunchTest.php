@@ -50,7 +50,7 @@ final class ProgrammeLaunchTest extends AccessTestCase
         $this->assertGreaterThan(0, Activity::query()->where('programme_version_id', $new->id)->whereNotNull('source_outcomes')->count());
         // The AI maps every earlier outcome to the first curriculum outcome (enough to prove the links are applied).
         $sources = array_column($this->hq('GET', '/programmes/technical-support/crosswalk')->json('data.sources'), 'code');
-        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['links' => array_map(fn ($c) => ['from' => $c, 'to' => ['TS-M1.1'], 'why' => 'Same work.'], $sources)])]]])]);
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['links' => array_map(fn ($c) => ['from' => $c, 'to' => ['TS-M1.1'], 'why' => 'Same work.'], $sources), 'items' => ['Switches off and unplugs before opening a PC'], 'outcomes' => ['TS-M1.1']])]]])]);
         Bus::fake([BuildProgrammeItem::class]);
 
         [, $sme] = $this->fresh()->person(null, 'sme_reviewer', ['email' => 'nomsa@muzhi.test']);
@@ -59,7 +59,8 @@ final class ProgrammeLaunchTest extends AccessTestCase
 
         $state = $this->hq('GET', '/programmes/technical-support/launch')->assertOk()->json('data');
         $this->assertSame('done', $state['status'], (string) json_encode($state));
-        $this->assertSame(['done', 'done', 'done', 'done'], array_column($state['steps'], 'status'));
+        $this->assertSame(['done', 'done', 'done', 'done', 'done'], array_column($state['steps'], 'status'));
+        $this->assertStringContainsString('workplace observation', (string) $state['steps']['final']['note']);
         // 1. Live.
         $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
         $this->assertTrue($programme->pilot_live);
@@ -90,7 +91,7 @@ final class ProgrammeLaunchTest extends AccessTestCase
         $done = $lessons->first();
         $blocks = [['id' => 'avdone01', 'type' => 'avatar', 'script' => 'Hello.', 'presenter' => 'thandi', 'video_asset_id' => (string) Str::uuid()], ...(array) $done->content['blocks']];
         $done->forceFill(['content' => ['blocks' => $blocks] + (array) $done->content, 'draft' => null])->save();
-        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['script' => 'Hi, I am Thandi. Let us start.', 'links' => []])]]])]);
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['script' => 'Hi, I am Thandi. Let us start.', 'links' => [], 'items' => ['Greets the user']])]]])]);
         Bus::fake([BuildProgrammeItem::class, MakeAvatarVideo::class]);
 
         $this->hq('POST', '/programmes/technical-support/launch', ['videos' => true])->assertAccepted();

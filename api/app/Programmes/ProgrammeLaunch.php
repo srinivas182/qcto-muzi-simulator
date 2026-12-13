@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Programmes;
 
+use App\Assessment\FinalPractical;
 use App\Avatar\AvatarVideos;
 use App\Jobs\LaunchProgramme;
 use App\Models\OutcomeCrosswalk;
@@ -22,13 +23,14 @@ use Throwable;
  *     as "linked by AI" (an expert confirms or removes them later; nobody is recorded as having confirmed);
  *  3. gaps: every outcome still missing a lesson, simulator or questions gets an AI draft, published as it is made
  *     (ProgrammeBuild, one item at a time);
+ *  3b. final: the final practical (FinalPractical): a real job per skill family and a workplace observation;
  *  4. web: the academies' websites offer a preview per skill family (1 open, 2 free) where HQ has not chosen;
  *  5. videos (when asked): every live lesson gets a presenter intro written by AI and its video (PresenterIntros).
  * Each step that fails is recorded and the launch carries on; running it again only does what is still missing.
  */
 final class ProgrammeLaunch
 {
-    public const STEPS = ['live', 'link', 'gaps', 'web'];
+    public const STEPS = ['live', 'link', 'gaps', 'final', 'web'];
 
     /** 13 Dec 2026: with "presenter videos" ticked, every live lesson also gets its intro and video. */
     public const VIDEO_STEP = 'videos';
@@ -39,6 +41,7 @@ final class ProgrammeLaunch
         private readonly ProgrammeBuild $build,
         private readonly WebsitePreview $preview,
         private readonly PresenterIntros $intros,
+        private readonly FinalPractical $final,
         private readonly AvatarVideos $avatar,
         private readonly TenantContext $context,
     ) {}
@@ -102,6 +105,12 @@ final class ProgrammeLaunch
             } catch (ValidationException $e) {
                 return (string) collect($e->errors())->flatten()->first();
             }
+        });
+        $this->step($programme, 'final', function () use ($programme, $actor): string {
+            $r = $this->final->build($programme, $actor);
+
+            return $r['tasks'] === 0 ? 'The final practical is already in the assessment plan.'
+                : 'Added: '.implode(', ', array_map(fn (string $f) => "a real job for {$f}", $r['families'])).($r['observation'] ? ($r['families'] === [] ? '' : '; ').'the workplace observation checklist' : '').'.';
         });
         $this->step($programme, 'web', fn (): string => $this->preview->autoOffer($programme).' simulators offered on the academies\' websites.');
         if ($videos) {
