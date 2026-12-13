@@ -53,7 +53,7 @@ export function AvatarIntro({ b, assets, clips = [], lang, dataSaver }: { b: B; 
   if (video && !(dataSaver && !b.low_asset_id)) {
     return (
       <figure>
-        <video controls preload="metadata" playsInline src={video.url} className="mx-auto max-h-[70vh] w-full rounded-2xl bg-black" aria-label={b.script.slice(0, 80)} />
+        <video controls preload="metadata" playsInline src={video.url} className="mx-auto aspect-video max-h-[70vh] w-full rounded-2xl bg-black object-contain" aria-label={b.script.slice(0, 80)} />
         {b.presenter_name && <figcaption className="mt-2 text-center text-[13px] font-semibold text-muted">{t('av.trainer', { name: b.presenter_name })}</figcaption>}
       </figure>
     );

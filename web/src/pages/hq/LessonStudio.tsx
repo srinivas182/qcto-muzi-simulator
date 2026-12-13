@@ -37,9 +37,12 @@ const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? Obj
 export default function LessonStudio() {
   const { id = '', code = '' } = useParams();
   const { t } = useI18n();
-  const detail = useQuery({ queryKey: ['studio-activity', id], queryFn: () => api<{ data: StudioActivityDetail }>(`/platform/activities/${id}`) });
+  // 13 Dec 2026: no reload when the window gets focus again, and the editor starts over only when the lesson itself
+  // changed (a save, a publish, a new video), not on every refetch: that made the page jump and dropped unsaved edits.
+  const detail = useQuery({ queryKey: ['studio-activity', id], queryFn: () => api<{ data: StudioActivityDetail }>(`/platform/activities/${id}`), refetchOnWindowFocus: false });
   if (!detail.data) return <div className="space-y-4"><Skeleton className="h-10 w-80" /><Skeleton className="h-[480px] rounded-2xl" /></div>;
-  return <Editor key={detail.dataUpdatedAt} code={code} a={detail.data.data} t={t} />;
+  const a = detail.data.data;
+  return <Editor key={`${a.id}:${a.status}:${a.content_version}:${JSON.stringify(a.draft)}`} code={code} a={a} t={t} />;
 }
 
 function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: ReturnType<typeof useI18n>['t'] }) {
@@ -276,7 +279,7 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
           : video?.status === 'failed'
             ? <p role="alert" className="text-[12px] font-semibold text-[#B42318]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>
             : <p className="text-[12px] text-muted">{b.video_asset_id ? t('ls.avatarMade') : t('ls.avatarNarrator')}</p>}
-        {b.video_asset_id && assets[b.video_asset_id]?.url && <video src={assets[b.video_asset_id]!.url} controls preload="metadata" className="max-h-72 rounded-lg bg-black" aria-label={t('ls.avatarPreview')} />}
+        {b.video_asset_id && assets[b.video_asset_id]?.url && <video src={assets[b.video_asset_id]!.url} controls preload="metadata" className="aspect-video w-full max-w-xl rounded-lg bg-black object-contain" aria-label={t('ls.avatarPreview')} />}
         {!readOnly && onAvatar && video?.status !== 'making' && <Button size="sm" variant="secondary" icon={<Clapperboard className="size-4" />} loading={videoBusy} disabled={!b.script.trim()} onClick={() => onAvatar(b.id)}>{t(b.video_asset_id ? 'ls.avatarRemake' : 'ls.avatarMake')}</Button>}
       </div>
     );
