@@ -167,6 +167,10 @@ function CrosswalkPanel({ code }: { code: string }) {
     mutationFn: () => api<{ data: CrosswalkView; proposed: number }>(`/platform/programmes/${code}/crosswalk/propose`, { method: 'POST' }),
     onSuccess: (r) => { done(r.data); toast(t('cw.proposed', { n: r.proposed })); }, onError: fail,
   });
+  const confirmAll = useMutation({
+    mutationFn: () => api<{ data: CrosswalkView; confirmed: number }>(`/platform/programmes/${code}/crosswalk/confirm-all`, { method: 'POST' }),
+    onSuccess: (r) => { done(r.data); toast(t('cw.confirmedAll', { n: r.confirmed })); }, onError: fail,
+  });
   const decide = useMutation({
     mutationFn: ({ from, to, ok }: { from: string; to: string; ok: boolean }) =>
       api<{ data: CrosswalkView }>(`/platform/programmes/${code}/crosswalk`, { method: ok ? 'PUT' : 'DELETE', body: { from, to } }),
@@ -182,7 +186,12 @@ function CrosswalkPanel({ code }: { code: string }) {
           <p className="mt-1 text-[13px] text-muted">{t('cw.lead')}</p>
           {v.unconfirmed > 0 && <p className="mt-2 text-[13px] font-semibold text-[#8A5A00] dark:text-[#F5C46B]">{t('cw.waiting', { n: v.unconfirmed })}</p>}
         </div>
-        {proposer && <Button variant="secondary" loading={propose.isPending} onClick={() => propose.mutate()}><Sparkles className="size-4" />{t('cw.propose')}</Button>}
+        <div className="flex flex-wrap gap-2">
+          {proposer && <Button variant="secondary" loading={propose.isPending} onClick={() => propose.mutate()}><Sparkles className="size-4" />{t('cw.propose')}</Button>}
+          {expert && v.sources.some((s) => s.links.some((l) => l.status === 'proposed')) && (
+            <Button loading={confirmAll.isPending} onClick={() => confirmAll.mutate()}><Check className="size-4" />{t('cw.confirmAll')}</Button>
+          )}
+        </div>
       </div>
       <ul className="mt-4 divide-y divide-line">
         {v.sources.map((s) => (

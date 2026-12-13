@@ -470,6 +470,8 @@ const en = {
   'cw.confirmed': "Confirmed",
   'cw.proposedBadge': "Proposed",
   'cw.confirm': "Confirm",
+  'cw.confirmAll': "Confirm all proposed",
+  'cw.confirmedAll': "{n} links confirmed under your name.",
   'cw.reject': "Reject",
   'cw.remove': "Remove",
   'cw.addFor': "Add a link for {code}",

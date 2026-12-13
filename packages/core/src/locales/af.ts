@@ -472,6 +472,8 @@ const af: Messages = {
   'cw.confirmed': "Bevestig",
   'cw.proposedBadge': "Voorgestel",
   'cw.confirm': "Bevestig",
+  'cw.confirmAll': "Bevestig alle voorstelle",
+  'cw.confirmedAll': "{n} skakels onder jou naam bevestig.",
   'cw.reject': "Verwerp",
   'cw.remove': "Verwyder",
   'cw.addFor': "Voeg 'n skakel vir {code} by",

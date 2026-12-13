@@ -39,6 +39,13 @@ final class CrosswalkController extends Controller
         return $this->show($programme);
     }
 
+    public function confirmAll(Request $request, Programme $programme): JsonResponse
+    {
+        $n = $this->crosswalk->confirmAll($programme, $this->actor($request));
+
+        return response()->json(['data' => $this->crosswalk->view($programme), 'confirmed' => $n]);
+    }
+
     public function reject(Request $request, Programme $programme): JsonResponse
     {
         $data = $this->pair($request);
