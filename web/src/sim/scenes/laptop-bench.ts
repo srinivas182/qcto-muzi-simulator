@@ -9,6 +9,9 @@ import { driver, multimeter, room, socket, strap, type PropNode, type SceneDef, 
  * h the height above the cover side. The whole laptop is one group that turns half a circle about its long axis.
  */
 const TOP = 0.79; // the bench top
+/** 13 Dec 2026: the models of a laptop memory stick and an M.2 drive (laid flat: long side along x, thin along y). */
+const SODIMM = { model: 'laptop-sodimm.glb', fit: [0, 0, 0] as Vec, fitStretch: true };
+const M2 = { model: 'ssd-m2.glb', fit: [0, 0, 0] as Vec, fitStretch: true };
 const LAPTOP: Vec = [-0.12, TOP, 0.02];
 /** A point under the laptop, given as it looks once the laptop is turned over. */
 const under = (x: number, h: number, z: number): Vec => [-x, -h, z];
@@ -114,16 +117,17 @@ export const laptopBench: SceneDef = {
           when: [{ o: 'paste', is: 'cleaned', c: 0xc8ccd2 }, { o: 'paste', is: 'new', c: 0xe5e7eb }],
         },
         // Memory and the M.2 drive.
-        { s: ['box', 0.14, 0.003, 0.035], c: 0x0f5132, m: 'board', p: under(0.19, 0.009, 0.06), tex: 'ram', face: 'bottom' },
-        { s: ['box', 0.14, 0.003, 0.035], c: 0x0f5132, m: 'board', p: under(0.19, 0.009, 0.1), tex: 'ram', face: 'bottom' },
+        // 13 Dec 2026: on the Detailed and Cinematic looks, MCS-made models of the SO-DIMMs and the M.2 drive.
+        { s: ['box', 0.14, 0.003, 0.035], c: 0x0f5132, m: 'board', p: under(0.19, 0.009, 0.06), tex: 'ram', face: 'bottom', ...SODIMM },
+        { s: ['box', 0.14, 0.003, 0.035], c: 0x0f5132, m: 'board', p: under(0.19, 0.009, 0.1), tex: 'ram', face: 'bottom', ...SODIMM },
         { s: ['box', 0.03, 0.01, 0.025], id: 'm2-slot', c: 0x111111, p: under(0.08, 0.009, -0.0) },
-        { s: ['box', 0.12, 0.003, 0.022], id: 'ssd-old', c: 0x0b3b2a, m: 'board', tex: 'ssd', face: 'bottom', p: under(0.16, 0.008, -0.0), when: [{ o: 'ssd-old', is: 'out', p: beside(-0.5, 0.42), r: [0, 0.6, 0] }] },
+        { s: ['box', 0.12, 0.003, 0.022], id: 'ssd-old', c: 0x0b3b2a, m: 'board', tex: 'ssd', face: 'bottom', ...M2, p: under(0.16, 0.008, -0.0), when: [{ o: 'ssd-old', is: 'out', p: beside(-0.5, 0.42), r: [0, 0.6, 0] }] },
       ],
     },
 
     // On the mat: new parts, cleaning kit and tools.
     {
-      s: ['box', 0.12, 0.003, 0.022], id: 'ssd-new', c: 0x0b3b2a, m: 'board', p: [0.32, 0.797, 0.32], t: 600, tex: 'ssd:new',
+      s: ['box', 0.12, 0.003, 0.022], id: 'ssd-new', c: 0x0b3b2a, m: 'board', p: [0.32, 0.797, 0.32], t: 600, tex: 'ssd:new', ...M2,
       when: [{ o: 'ssd-new', is: 'in', p: [LAPTOP[0] + 0.16, TOP + 0.038, LAPTOP[2]] }],
     },
     {
