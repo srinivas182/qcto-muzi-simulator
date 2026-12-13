@@ -34,7 +34,7 @@ describe('Course Studio', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a block' }));
     fireEvent.click(screen.getByRole('button', { name: 'Key points' }));
     fireEvent.change(screen.getByLabelText('Point 1'), { target: { value: 'Wear an antistatic strap' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]!);
     await waitFor(() => expect(sent(calls, '/platform/activities/a1', 'PATCH')).toBeDefined());
     const body = sent(calls, '/platform/activities/a1', 'PATCH');
     expect(body.blocks).toHaveLength(2);
@@ -58,6 +58,32 @@ describe('Course Studio', () => {
     expect(screen.getByRole('button', { name: 'Make presenter video' })).toBeInTheDocument();
   });
 
+  it('13 Dec: a presenter intro goes to the top, AI writes its words, and Make video saves first', async () => {
+    const calls = mockApi({
+      '/platform/activities/a1': { data: lesson() },
+      '/platform/activities/a1/avatar-script': { data: { script: 'Hi, I am Thandi. Today you open a PC safely.' } },
+      '/platform/activities/a1/avatar': { data: { queued: true } },
+    }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support/lessons/a1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a block' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Presenter intro' }));
+    expect(screen.getAllByText(/^\d\. /)[0]).toHaveTextContent('1. Presenter intro');
+    expect(screen.getByRole('status')).toHaveTextContent('You have unsaved changes.');
+    expect(screen.getByRole('button', { name: 'Make presenter video' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Write with AI' }));
+    expect(await screen.findByDisplayValue('Hi, I am Thandi. Today you open a PC safely.')).toBeInTheDocument();
+    expect(sent(calls, '/avatar-script', 'POST')).toEqual({ presenter: 'thandi' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make presenter video' }));
+    await waitFor(() => expect(sent(calls, '/a1/avatar', 'POST')).toMatchObject({ block_id: expect.any(String) }));
+    const order = calls.mock.calls.map(([u, i]) => `${(i as RequestInit | undefined)?.method ?? 'GET'} ${String(u).split('/v1')[1]}`);
+    const saved = order.indexOf('PATCH /platform/activities/a1');
+    expect(saved).toBeGreaterThan(-1);
+    expect(saved).toBeLessThan(order.indexOf('POST /platform/activities/a1/avatar'));
+    expect(sent(calls, '/platform/activities/a1', 'PATCH').blocks[0]).toMatchObject({ type: 'avatar', script: 'Hi, I am Thandi. Today you open a PC safely.' });
+  });
+
   it('translates beside the English text and only subject experts can mark a language reviewed', async () => {
     const calls = mockApi({ '/platform/activities/a1': { data: lesson() } }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support/lessons/a1');
@@ -66,7 +92,7 @@ describe('Course Studio', () => {
     expect(screen.getAllByText('What do you do first?')).toHaveLength(2); // English source above the box, and the preview
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Wenzani kuqala?' } });
     expect(screen.queryByText('Mark this language as reviewed')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]!);
     await waitFor(() => expect(sent(calls, '/platform/activities/a1', 'PATCH')?.i18n).toEqual({ zu: { b1: { prompt: 'Wenzani kuqala?' } } }));
   });
 

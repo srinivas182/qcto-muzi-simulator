@@ -484,6 +484,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::patch('/activities/{activity}', [LessonStudioController::class, 'update'])->whereUuid('activity')->name('activities.update');
                 Route::post('/programmes/{programme}/production/draft', [ProductionController::class, 'draft'])->middleware('throttle:10,1')->name('programmes.production.draft');
                 Route::post('/activities/{activity}/avatar', [LessonStudioController::class, 'avatar'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.avatar');
+                Route::post('/activities/{activity}/avatar-script', [LessonStudioController::class, 'avatarScript'])->whereUuid('activity')->middleware('throttle:20,1')->name('activities.avatar-script');
                 Route::post('/activities/{activity}/ai-draft', [LessonStudioController::class, 'aiDraft'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.ai-draft');
                 Route::post('/programmes/{programme}/simulators/describe', [LessonStudioController::class, 'describe'])->middleware('throttle:10,1')->name('programmes.simulators.describe'); // W11
                 Route::post('/activities/{activity}/ai-improve', [LessonStudioController::class, 'improve'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.ai-improve'); // W11

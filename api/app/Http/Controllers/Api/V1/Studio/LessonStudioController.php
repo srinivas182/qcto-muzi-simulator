@@ -164,6 +164,17 @@ final class LessonStudioController extends Controller
         return response()->json(['data' => $this->detail($this->studio->aiDraft($activity, $this->actor($request)))]);
     }
 
+    /** 13 Dec 2026: "Write with AI" for a presenter block; the author reads it, edits it and saves. */
+    public function avatarScript(Request $request, Activity $activity): JsonResponse
+    {
+        $this->lessonOnly($activity);
+        $data = $request->validate(['presenter' => ['nullable', Rule::in(LessonContent::PRESENTERS)]]);
+        $script = $this->studio->avatarScript($activity, $data['presenter'] ?? 'thandi');
+        app(AuditLogger::class)->record('activities.avatar_script_drafted', $activity, null, [], $this->actor($request));
+
+        return response()->json(['data' => ['script' => $script]]);
+    }
+
     /** W11: a whole simulator from one description; created as an AI draft for preview, review and publishing. */
     public function describe(Request $request, Programme $programme): JsonResponse
     {

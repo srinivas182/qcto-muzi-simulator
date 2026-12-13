@@ -64,6 +64,24 @@ final class LessonStudioTest extends AccessTestCase
         ['type' => 'check', 'prompt' => 'What do you do first?', 'options' => ['Open the case', 'Switch off and unplug'], 'answer' => 1, 'explain' => 'Power can hurt you and the PC.', 'outcome' => 'TS-2.2'],
     ];
 
+    public function test_ai_writes_the_presenter_intro_from_the_lesson_and_saves_nothing(): void
+    {
+        $id = $this->lesson();
+        $this->hq('PATCH', "/activities/{$id}", ['blocks' => self::BLOCKS])->assertOk();
+        Http::fake(['api.anthropic.com/*' => Http::response(self::aiAnswer(['script' => "Hi, I'm Sipho.\n\nToday you learn to open a PC safely."]))]);
+        $this->hq('POST', "/activities/{$id}/avatar-script", ['presenter' => 'sipho'])->assertOk()
+            ->assertJsonPath('data.script', "Hi, I'm Sipho. Today you learn to open a PC safely.");
+        Http::assertSent(function (HttpRequest $r): bool {
+            $body = (string) json_encode($r->data());
+
+            return str_contains($body, 'You are Sipho') && str_contains($body, 'Wear an antistatic strap') && ! str_contains($body, '@');
+        });
+        $this->assertAudited('activities.avatar_script_drafted');
+        // The author decides: nothing is added to the lesson until they save.
+        $this->assertCount(3, (array) $this->hq('GET', "/activities/{$id}")->json('data.draft.blocks'));
+        $this->hq('POST', "/activities/{$id}/avatar-script", ['presenter' => 'bob'])->assertUnprocessable();
+    }
+
     public function test_ai_drafts_a_lesson_from_its_outcomes_and_only_programme_content_is_sent(): void
     {
         $id = $this->lesson();

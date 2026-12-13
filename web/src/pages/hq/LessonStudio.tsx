@@ -90,6 +90,33 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
   });
   const save = () => call.mutate({ path: '', method: 'PATCH', body: { blocks, i18n }, msg: t('ls.saved') });
   const guard = (fn: () => void) => () => (dirty ? toast(t('ls.saveFirst'), 'error') : fn());
+  // 13 Dec 2026: "Make presenter video" saves unsaved edits first, so nobody is told to save and click again.
+  const [savingFor, setSavingFor] = useState<string | null>(null);
+  const makeVideo = async (blockId: string) => {
+    const saved = dirty;
+    if (saved) {
+      setSavingFor(blockId);
+      try {
+        await api(`/platform/activities/${a.id}`, { method: 'PATCH', body: { blocks, i18n } });
+      } catch (e) {
+        toast(errorText(e, t('common.error')), 'error');
+        return;
+      } finally {
+        setSavingFor(null);
+      }
+    }
+    avatar.mutate(blockId, { onSuccess: () => { if (saved) void qc.invalidateQueries({ queryKey: ['studio-activity', a.id] }); } });
+  };
+  // 13 Dec 2026: the presenter's words drafted by AI from the lesson; the author reads and edits them before saving.
+  const script = useMutation({
+    mutationFn: ({ presenter }: { blockId: string; presenter: string }) => api<{ data: { script: string } }>(`/platform/activities/${a.id}/avatar-script`, { method: 'POST', body: { presenter } }),
+    onSuccess: (r, v) => { setBlocks((all) => all.map((x) => (x.id === v.blockId && x.type === 'avatar' ? { ...x, script: r.data.script } : x))); toast(t('ls.aiScriptDone')); },
+    onError: (e) => toast(errorText(e, t('common.error')), 'error'),
+  });
+  const writeScript = (b: LessonBlock) => {
+    if (b.type !== 'avatar' || (b.script.trim() && !window.confirm(t('ls.aiScriptReplace')))) return;
+    script.mutate({ blockId: b.id, presenter: b.presenter });
+  };
 
   const setBlock = (i: number, b: LessonBlock) => setBlocks((all) => all.map((x, j) => (j === i ? b : x)));
   const move = (i: number, d: -1 | 1) => setBlocks((all) => { const n = [...all]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x!); return n; });
@@ -155,15 +182,24 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
                 )}
               </div>
               {locale === 'en'
-                ? <BlockEditor b={b} onChange={(x) => setBlock(i, x)} readOnly={!author} assets={assets} onAsset={(x) => setAssets((all) => ({ ...all, [x.id]: x }))} scenarios={a.scenarios} outcomes={a.outcome_details} onAvatar={(blockId) => guard(() => avatar.mutate(blockId))()} video={status[b.id]} />
+                ? <BlockEditor b={b} onChange={(x) => setBlock(i, x)} readOnly={!author} assets={assets} onAsset={(x) => setAssets((all) => ({ ...all, [x.id]: x }))} scenarios={a.scenarios} outcomes={a.outcome_details} onAvatar={(blockId) => void makeVideo(blockId)} video={status[b.id]}
+                    videoBusy={savingFor === b.id || (avatar.isPending && avatar.variables === b.id)}
+                    onScript={a.ai_ready ? () => writeScript(b) : undefined} scripting={script.isPending && script.variables?.blockId === b.id} />
                 : <TranslationEditor b={b} tr={i18n[locale as 'zu']?.[b.id] ?? {}} onChange={(f, v) => setTr(b.id, f, v)} readOnly={!author} />}
             </Card>
           ))}
           {author && locale === 'en' && (adding ? (
             <Card className="flex flex-wrap gap-2 p-4">
-              {TYPES.map((ty) => <Button key={ty} size="sm" variant="secondary" onClick={() => { setBlocks((all) => [...all, blank(ty)]); setAdding(false); }}>{t(`ls.type.${ty}` as MessageKey)}</Button>)}
+              {/* A presenter intro opens the lesson, so it goes to the top; everything else is added at the end. */}
+              {TYPES.map((ty) => <Button key={ty} size="sm" variant="secondary" onClick={() => { setBlocks((all) => (ty === 'avatar' ? [blank(ty), ...all] : [...all, blank(ty)])); setAdding(false); }}>{t(`ls.type.${ty}` as MessageKey)}</Button>)}
             </Card>
           ) : <Button variant="secondary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>{t('ls.addBlock')}</Button>)}
+          {author && dirty && (
+            <div role="status" className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-lg">
+              <span className="text-[13px] font-semibold text-ink">{t('ls.unsaved')}</span>
+              <Button size="sm" icon={<Save className="size-4" />} loading={call.isPending && call.variables?.method === 'PATCH'} onClick={save}>{t('common.save')}</Button>
+            </div>
+          )}
         </div>
 
         <div className="xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
@@ -217,10 +253,11 @@ function Upload_({ kind, label, assetId, assets, onUploaded, readOnly }: { kind:
   );
 }
 
-function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, onAvatar, video }: {
+function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, onAvatar, video, videoBusy, onScript, scripting }: {
   b: LessonBlock; onChange: (b: LessonBlock) => void; readOnly: boolean; assets: Record<string, ContentAssetItem>; onAsset: (a: ContentAssetItem) => void;
   scenarios: { code: string; title: string }[]; outcomes: { code: string; statement: string }[]; onAvatar?: (blockId: string) => void;
   video?: { status: 'making' | 'ready' | 'failed'; at: string; error?: string };
+  videoBusy?: boolean; onScript?: () => void; scripting?: boolean;
 }) {
   const { t, locale } = useI18n();
   switch (b.type) {
@@ -232,14 +269,15 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
             <option value="thandi">{t('av.name.thandi')}</option><option value="sipho">{t('av.name.sipho')}</option>
           </select>
         </label>
-        <Text label={t('ls.f.presenterSays')} rows={3} value={b.script} readOnly={readOnly} onChange={(script) => onChange({ ...b, script })} />
+        <Text label={t('ls.f.presenterSays')} rows={4} value={b.script} readOnly={readOnly} onChange={(script) => onChange({ ...b, script })} />
+        {!readOnly && onScript && <Button size="sm" variant="secondary" icon={<Sparkles className="size-4" />} loading={scripting} onClick={onScript}>{t('ls.aiScript')}</Button>}
         {video?.status === 'making'
           ? <p role="status" className="flex items-center gap-1.5 text-[12px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('ls.avatarMaking', { since: relativeTime(video.at, locale) })}</p>
           : video?.status === 'failed'
             ? <p role="alert" className="text-[12px] font-semibold text-[#B42318]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>
             : <p className="text-[12px] text-muted">{b.video_asset_id ? t('ls.avatarMade') : t('ls.avatarNarrator')}</p>}
         {b.video_asset_id && assets[b.video_asset_id]?.url && <video src={assets[b.video_asset_id]!.url} controls preload="metadata" className="max-h-72 rounded-lg bg-black" aria-label={t('ls.avatarPreview')} />}
-        {!readOnly && onAvatar && video?.status !== 'making' && <Button size="sm" variant="secondary" icon={<Clapperboard className="size-4" />} onClick={() => onAvatar(b.id)}>{t(b.video_asset_id ? 'ls.avatarRemake' : 'ls.avatarMake')}</Button>}
+        {!readOnly && onAvatar && video?.status !== 'making' && <Button size="sm" variant="secondary" icon={<Clapperboard className="size-4" />} loading={videoBusy} disabled={!b.script.trim()} onClick={() => onAvatar(b.id)}>{t(b.video_asset_id ? 'ls.avatarRemake' : 'ls.avatarMake')}</Button>}
       </div>
     );
     case 'explainer': return (
