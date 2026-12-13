@@ -6,6 +6,7 @@ namespace Tests\Feature\Studio;
 
 use App\Content\ContentWave;
 use App\Jobs\BuildProgrammeItem;
+use App\Jobs\MakeAvatarVideo;
 use App\Learning\ActivityCatalogue;
 use App\Models\Activity;
 use App\Models\OutcomeCrosswalk;
@@ -19,6 +20,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
 
@@ -75,6 +77,40 @@ final class ProgrammeLaunchTest extends AccessTestCase
         // An expert still confirms or removes each AI link; Confirm all includes them.
         $this->hq('POST', '/programmes/technical-support/crosswalk/confirm-all', [], $sme)->assertOk();
         $this->assertSame(0, OutcomeCrosswalk::query()->where('status', OutcomeCrosswalk::AI)->count());
+    }
+
+    public function test_launch_with_presenter_videos_gives_every_live_lesson_an_ai_intro_at_the_top_and_its_video(): void
+    {
+        config(['services.heygen.key' => 'x']);
+        $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        $version = $programme->published()->firstOrFail();
+        $lessons = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::LESSON)->orderBy('position')->get();
+        $this->assertGreaterThan(1, $lessons->count());
+        // One lesson already has its video: it is left alone.
+        $done = $lessons->first();
+        $blocks = [['id' => 'avdone01', 'type' => 'avatar', 'script' => 'Hello.', 'presenter' => 'thandi', 'video_asset_id' => (string) Str::uuid()], ...(array) $done->content['blocks']];
+        $done->forceFill(['content' => ['blocks' => $blocks] + (array) $done->content, 'draft' => null])->save();
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['script' => 'Hi, I am Thandi. Let us start.', 'links' => []])]]])]);
+        Bus::fake([BuildProgrammeItem::class, MakeAvatarVideo::class]);
+
+        $this->hq('POST', '/programmes/technical-support/launch', ['videos' => true])->assertAccepted();
+        $state = $this->hq('GET', '/programmes/technical-support/launch')->assertOk()->json('data');
+        $this->assertSame('done', $state['steps']['videos']['status'], (string) json_encode($state));
+        $this->assertStringContainsString(($lessons->count() - 1).' lessons', (string) $state['steps']['videos']['note']);
+
+        Bus::assertDispatchedTimes(MakeAvatarVideo::class, $lessons->count() - 1);
+        foreach ($lessons->skip(1) as $l) {
+            $l->refresh();
+            // The intro is at the top and live at once (pilot), and the lesson stays in the experts' queue.
+            $this->assertSame(['avatar', 'Hi, I am Thandi. Let us start.'], [$l->content['blocks'][0]['type'], $l->content['blocks'][0]['script']]);
+            $this->assertSame(Activity::PUBLISHED, $l->status);
+        }
+        $this->assertNull($done->refresh()->draft);
+
+        // Running again starts nothing new: every lesson's video is made or being made.
+        $this->hq('POST', '/programmes/technical-support/launch', ['videos' => true])->assertAccepted();
+        Bus::assertDispatchedTimes(MakeAvatarVideo::class, $lessons->count() - 1);
+        $this->assertStringContainsString('already has', (string) $this->hq('GET', '/programmes/technical-support/launch')->json('data.steps.videos.note'));
     }
 
     public function test_an_ai_drafted_lesson_goes_live_with_its_content_and_stays_in_the_review_queue(): void

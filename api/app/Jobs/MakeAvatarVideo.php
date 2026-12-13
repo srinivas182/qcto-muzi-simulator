@@ -10,6 +10,7 @@ use App\Learning\ContentAssets;
 use App\Learning\LessonStudio;
 use App\Models\Activity;
 use App\Models\User;
+use App\Programmes\PilotLive;
 use App\Tenancy\TenantContext;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -20,11 +21,13 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Makes a lesson's presenter video (Sprint W4.1): starts it at HeyGen or Synthesia (Sprint A2), checks back every minute (videos take a few
  * minutes), then stores it as a content asset and puts it in the lesson draft's avatar block. HQ publishes the
- * lesson as usual afterwards; until then learners keep seeing the animated narrator.
+ * lesson as usual afterwards (in a pilot programme a live lesson is published again at once); until then learners
+ * keep seeing the animated narrator.
  */
 final class MakeAvatarVideo implements ShouldQueue
 {
@@ -107,8 +110,16 @@ final class MakeAvatarVideo implements ShouldQueue
             @unlink((string) $tmp);
             $draft = LessonStudio::draftOf($a);
             $blocks = array_map(fn ($b) => $b['id'] === $this->blockId ? ['video_asset_id' => $asset->id] + $b : $b, $draft['blocks']);
-            $studio->save($a, ['blocks' => $blocks], $actor);
+            $a = $studio->save($a, ['blocks' => $blocks], $actor);
             $audit->record('activities.avatar_made', $a, null, ['block' => $this->blockId, 'asset' => $asset->id], $actor);
+            // 13 Dec 2026: in a pilot programme a live lesson shows its new video straight away.
+            if ($a->status === Activity::PUBLISHED && PilotLive::allows($a)) {
+                try {
+                    $studio->publish($a, $actor);
+                } catch (ValidationException $e) {
+                    Log::info('Presenter video made; the lesson could not be published again', ['activity' => $a->id, 'errors' => $e->errors()]);
+                }
+            }
             $this->mark('ready');
         }, platform: true);
     }

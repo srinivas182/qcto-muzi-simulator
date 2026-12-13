@@ -462,6 +462,8 @@ const af: Messages = {
   'launch.step.link': "Inhoud deur KI aan die kurrikulum gekoppel",
   'launch.step.gaps': "Ontbrekende items deur KI opgestel",
   'launch.step.web': "Webwerfvoorskoue aangebied",
+  'launch.withVideos': "met aanbiedervideo's",
+  'launch.step.videos': "Aanbiederinleiding en video vir elke les",
   'launch.status.waiting': "wag",
   'launch.status.running': "besig",
   'launch.status.done': "klaar",

@@ -289,17 +289,20 @@ describe('HQ coverage and providers', () => {
 
   it('launch: one click runs the launch and shows each step as it finishes', async () => {
     let state: unknown = null;
-    const done = { status: 'done', steps: { live: { status: 'done', note: '10 lessons, 33 simulators and 6 tests went live.' }, link: { status: 'done', note: '24 links applied by AI, awaiting an expert.' }, gaps: { status: 'done', note: '40 items being drafted by AI.' }, web: { status: 'done', note: '5 simulators offered.' } } };
+    const done = { status: 'done', steps: { live: { status: 'done', note: '10 lessons, 33 simulators and 6 tests went live.' }, link: { status: 'done', note: '24 links applied by AI, awaiting an expert.' }, gaps: { status: 'done', note: '40 items being drafted by AI.' }, web: { status: 'done', note: '5 simulators offered.' }, videos: { status: 'done', note: '9 lessons: the AI writes each presenter intro.' } } };
     const calls = mockApi({
       '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active', pilot_live: false }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },
       '/platform/programmes/technical-support/launch': (init?: RequestInit) => { if (init?.method === 'POST') state = done; return { data: state }; },
     }, hq(['programmes.view', 'roles.manage_platform']));
     renderAt('/hq/programmes/technical-support');
+    expect(await screen.findByRole('checkbox', { name: 'with presenter videos' })).toBeChecked();
     fireEvent.click(await screen.findByRole('button', { name: 'Launch' }));
     expect(await screen.findByText(/24 links applied by AI/)).toBeInTheDocument();
+    expect(screen.getByText('Presenter intro and video for every lesson')).toBeInTheDocument();
     expect(screen.getByText('Missing items drafted by AI')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run again' })).toBeInTheDocument();
-    expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/launch') && (i as RequestInit | undefined)?.method === 'POST')).toBe(true);
+    const post = calls.mock.calls.find(([u, i]) => String(u).endsWith('/launch') && (i as RequestInit | undefined)?.method === 'POST');
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ videos: true });
   });
 
   it('lets provider managers switch additions on for one provider', async () => {

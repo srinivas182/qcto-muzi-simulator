@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Programmes;
 
+use App\Avatar\AvatarVideos;
 use App\Jobs\LaunchProgramme;
 use App\Models\OutcomeCrosswalk;
 use App\Models\Programme;
@@ -21,18 +22,24 @@ use Throwable;
  *     as "linked by AI" (an expert confirms or removes them later; nobody is recorded as having confirmed);
  *  3. gaps: every outcome still missing a lesson, simulator or questions gets an AI draft, published as it is made
  *     (ProgrammeBuild, one item at a time);
- *  4. web: the academies' websites offer a preview per skill family (1 open, 2 free) where HQ has not chosen.
+ *  4. web: the academies' websites offer a preview per skill family (1 open, 2 free) where HQ has not chosen;
+ *  5. videos (when asked): every live lesson gets a presenter intro written by AI and its video (PresenterIntros).
  * Each step that fails is recorded and the launch carries on; running it again only does what is still missing.
  */
 final class ProgrammeLaunch
 {
     public const STEPS = ['live', 'link', 'gaps', 'web'];
 
+    /** 13 Dec 2026: with "presenter videos" ticked, every live lesson also gets its intro and video. */
+    public const VIDEO_STEP = 'videos';
+
     public function __construct(
         private readonly PilotLive $pilot,
         private readonly Crosswalk $crosswalk,
         private readonly ProgrammeBuild $build,
         private readonly WebsitePreview $preview,
+        private readonly PresenterIntros $intros,
+        private readonly AvatarVideos $avatar,
         private readonly TenantContext $context,
     ) {}
 
@@ -60,7 +67,7 @@ final class ProgrammeLaunch
             throw ValidationException::withMessages(['launch' => 'Publish a version of the programme first.']);
         }
         $state = ['status' => 'running', 'at' => now()->toIso8601String(), 'by' => $actor->name, 'videos' => $videos,
-            'steps' => array_fill_keys(self::STEPS, ['status' => 'waiting', 'note' => null])];
+            'steps' => array_fill_keys($videos ? [...self::STEPS, self::VIDEO_STEP] : self::STEPS, ['status' => 'waiting', 'note' => null])];
         Cache::put(self::key($programme->id), $state, now()->addDays(3));
         LaunchProgramme::dispatch($programme->id, $actor->id, $videos);
 
@@ -97,6 +104,18 @@ final class ProgrammeLaunch
             }
         });
         $this->step($programme, 'web', fn (): string => $this->preview->autoOffer($programme).' simulators offered on the academies\' websites.');
+        if ($videos) {
+            $this->step($programme, self::VIDEO_STEP, function () use ($programme, $actor): string {
+                $n = $this->intros->forProgramme($programme, $actor);
+                if ($n === 0) {
+                    return 'Every live lesson already has its presenter video.';
+                }
+
+                return $this->avatar->configured()
+                    ? "{$n} lessons: the AI writes each presenter intro, then the video is made and published (a few minutes each; new lessons get theirs as they are drafted)."
+                    : "{$n} lessons got a presenter intro written by AI (the narrator speaks it). Add the HeyGen or Synthesia key in HQ Settings, then run again for the videos.";
+            });
+        }
         $state = $this->state($programme) ?? [];
         /** @var array<string, array{status: string, note: string|null}> $steps */
         $steps = (array) ($state['steps'] ?? []);

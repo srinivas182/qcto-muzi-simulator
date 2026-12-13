@@ -200,6 +200,8 @@ final class ProgrammeBuild
         if ($videos && $this->avatar->configured()) {
             $block = collect(LessonStudio::draftOf($a)['blocks'])->firstWhere('type', 'avatar');
             if (is_array($block)) {
+                // Marked as being made at once, so "with presenter videos" on Launch does not start a second one.
+                Cache::put(MakeAvatarVideo::statusKey($a->id, (string) $block['id']), ['status' => 'making', 'at' => now()->toIso8601String()], now()->addDays(7));
                 MakeAvatarVideo::dispatch($a->id, (string) $block['id'], $actor->id);
             }
         }

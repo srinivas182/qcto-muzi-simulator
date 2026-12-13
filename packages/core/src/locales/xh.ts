@@ -462,6 +462,8 @@ const xh: Messages = {
   'launch.step.link': "Umxholo udityaniswe nekharityhulam yi-AI",
   'launch.step.gaps': "Izinto ezingekhoyo zibhalwe yi-AI",
   'launch.step.web': "Imiboniso yewebhusayithi inikiwe",
+  'launch.withVideos': "neevidiyo zomboniso",
+  'launch.step.videos': "Intshayelelo nevidiyo yomboniso kwisifundo ngasinye",
   'launch.status.waiting': "kulindile",
   'launch.status.running': "kuyaqhubeka",
   'launch.status.done': "kugqityiwe",

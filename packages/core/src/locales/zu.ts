@@ -462,6 +462,8 @@ const zu: Messages = {
   'launch.step.link': "Okuqukethwe kuxhunywe nohlelo lwezifundo yi-AI",
   'launch.step.gaps': "Izinto ezingekho zibhalwe yi-AI",
   'launch.step.web': "Ukubuka kuqala kwewebhusayithi kunikeziwe",
+  'launch.withVideos': "namavidiyo omethuli",
+  'launch.step.videos': "Isingeniso nevidiyo yomethuli kuso sonke isifundo",
   'launch.status.waiting': "kulindile",
   'launch.status.running': "kuyaqhubeka",
   'launch.status.done': "kuqediwe",

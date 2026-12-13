@@ -472,7 +472,7 @@ function PilotSwitch({ code, on, canSet }: { code: string; on: boolean; canSet: 
 }
 
 type LaunchStep = { status: 'waiting' | 'running' | 'done' | 'failed'; note: string | null };
-type LaunchState = { status: 'running' | 'done' | 'partial'; by?: string; steps: Record<'live' | 'link' | 'gaps' | 'web', LaunchStep> } | null;
+type LaunchState = { status: 'running' | 'done' | 'partial'; by?: string; videos?: boolean; steps: Partial<Record<'live' | 'link' | 'gaps' | 'web' | 'videos', LaunchStep>> } | null;
 
 /**
  * One-click launch (13 Dec 2026): everything live, content linked to the curriculum by the AI (awaiting an expert),
@@ -487,8 +487,10 @@ function LaunchCard({ code }: { code: string }) {
     queryKey: key, queryFn: async () => (await api<{ data: LaunchState }>(`/platform/programmes/${code}/launch`)).data,
     refetchInterval: (query) => (query.state.data?.status === 'running' ? 3000 : false),
   });
+  // 13 Dec 2026: ticked by default; every lesson's presenter intro and video are made in the same launch.
+  const [videos, setVideos] = useState(true);
   const start = useMutation({
-    mutationFn: () => api<{ data: LaunchState }>(`/platform/programmes/${code}/launch`, { method: 'POST', body: {} }),
+    mutationFn: () => api<{ data: LaunchState }>(`/platform/programmes/${code}/launch`, { method: 'POST', body: { videos } }),
     onSuccess: (r) => { qc.setQueryData(key, r.data); void qc.invalidateQueries({ queryKey: programmeKey(code) }); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
@@ -501,14 +503,19 @@ function LaunchCard({ code }: { code: string }) {
           <p className="text-[14px] font-bold text-ink">{t('launch.title')}</p>
           <p className="text-[13px] text-muted">{t('launch.lead')}</p>
         </div>
+        <label className="flex items-center gap-2 text-[13px] font-medium text-ink">
+          <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={videos} disabled={running} onChange={(e) => setVideos(e.target.checked)} />
+          {t('launch.withVideos')}
+        </label>
         <Button icon={<Rocket className="size-4" />} loading={start.isPending || running} onClick={() => start.mutate()}>
           {t(state ? 'launch.again' : 'launch.go')}
         </Button>
       </div>
       {state && (
         <ol className="mt-3 grid gap-1.5" aria-label={t('launch.title')}>
-          {(['live', 'link', 'gaps', 'web'] as const).map((k) => {
+          {(['live', 'link', 'gaps', 'web', 'videos'] as const).map((k) => {
             const st = state.steps[k];
+            if (!st) return null;
             return (
               <li key={k} className="flex items-start gap-2 text-[13px]">
                 <span aria-hidden className={cx('mt-0.5 size-4 shrink-0 rounded-full', st.status === 'done' ? 'bg-[#0B7A5C]' : st.status === 'failed' ? 'bg-[#B42328]' : st.status === 'running' ? 'animate-pulse bg-brand' : 'bg-line')} />
