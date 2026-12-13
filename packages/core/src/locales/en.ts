@@ -2986,6 +2986,7 @@ const en = {
   'try.cat.lead': "Try the open ones now. Nothing is saved.",
   'try.cat.try': "Try it",
   'try.cat.here': "You are on this one",
+  'try.cat.3d': "3D workbench",
   'try.cat.free': "Free with sign-up",
   'try.cat.signup': "Sign up free to play",
   'try.cat.best': "Your best: {score}%",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Programmes;
 
 use App\Audit\AuditLogger;
+use App\Learning\ScenarioContent;
 use App\Models\Activity;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
@@ -90,14 +91,17 @@ final class WebsitePreview
             $level = $programme->preview[$a->code] ?? null;
             $shown = in_array($level, self::LEVELS, true) && (($status[$a->id]['status'] ?? null) === 'validated' || $programme->pilot_live) ? $level : 'locked';
             $families[$this->familyOf($a)][] = ['code' => $a->code, 'title' => $a->title, 'summary' => $a->summary, 'minutes' => (int) $a->minutes,
-                'scene' => (string) ($a->content['scene'] ?? ''), 'level' => $shown];
+                'scene' => (string) ($a->content['scene'] ?? ''), 'level' => $shown, 'three_d' => $this->is3d($a)];
         }
         $order = ['open' => 0, 'free' => 1, 'locked' => 2];
         $out = [];
         foreach ($families as $family => $list) {
-            usort($list, fn ($x, $y) => $order[$x['level']] <=> $order[$y['level']]);
+            usort($list, fn ($x, $y) => [$order[$x['level']], $x['three_d'] ? 0 : 1] <=> [$order[$y['level']], $y['three_d'] ? 0 : 1]);
             $out[] = ['family' => (string) $family, 'sims' => $list];
         }
+        // Families whose open job is in 3D come first: the visitor's first try is the real workbench.
+        $first3d = fn (array $f): bool => $f['sims'] !== [] && $f['sims'][0]['level'] === self::OPEN && $f['sims'][0]['three_d'];
+        usort($out, fn ($x, $y) => $first3d($y) <=> $first3d($x));
 
         return $out;
     }
@@ -113,6 +117,8 @@ final class WebsitePreview
         $preview = (array) $programme->preview;
         $n = 0;
         foreach ($sims->groupBy(fn (Activity $a) => $this->familyOf($a)) as $family) {
+            // 14 Dec 2026: a 3D job first, so the one anyone can try shows the real workbench.
+            $family = $family->sortBy(fn (Activity $a) => $this->is3d($a) ? 0 : 1)->values();
             $taken = [self::OPEN => 0, self::FREE => 0];
             foreach ($family as $a) {
                 isset($preview[$a->code], $taken[$preview[$a->code]]) && $taken[$preview[$a->code]]++;
@@ -133,6 +139,45 @@ final class WebsitePreview
         $n > 0 && $programme->forceFill(['preview' => $preview])->save();
 
         return $n;
+    }
+
+    /**
+     * 14 Dec 2026 (Srini: "unlock a couple of 3D simulators for visitors"): in a family whose open job is not in 3D
+     * but which has a 3D job, the first 3D job becomes the open one and the old one moves to free sign-up (if there
+     * is room). Run for pilot programmes, whose levels Launch chose (not HQ).
+     *
+     * @return int how many families changed
+     */
+    public function prefer3d(Programme $programme): int
+    {
+        $preview = (array) $programme->preview;
+        $n = 0;
+        foreach ($this->simulators($programme)->groupBy(fn (Activity $a) => $this->familyOf($a)) as $family) {
+            $open = $family->first(fn (Activity $a) => ($preview[$a->code] ?? null) === self::OPEN);
+            $three = $family->first(fn (Activity $a) => $this->is3d($a));
+            if ($three === null || ($open !== null && $this->is3d($open))) {
+                continue;
+            }
+            if ($open !== null) {
+                $free = $family->filter(fn (Activity $a) => ($preview[$a->code] ?? null) === self::FREE && $a->code !== $three->code)->count();
+                if ($free < self::LIMITS[self::FREE]) {
+                    $preview[$open->code] = self::FREE;
+                } else {
+                    unset($preview[$open->code]);
+                }
+            }
+            $preview[$three->code] = self::OPEN;
+            $n++;
+        }
+        $n > 0 && $programme->forceFill(['preview' => $preview])->save();
+
+        return $n;
+    }
+
+    /** A job on a 3D workbench (not a desk screen or a conversation). */
+    public function is3d(Activity $a): bool
+    {
+        return (ScenarioContent::sceneKits()[(string) ($a->content['scene'] ?? '')] ?? 'desk') === 'bench';
     }
 
     /** The published simulator a visitor may play without signing up, or null. */

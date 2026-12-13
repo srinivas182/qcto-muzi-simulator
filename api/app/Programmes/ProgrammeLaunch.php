@@ -138,7 +138,12 @@ final class ProgrammeLaunch
             return $r['tasks'] === 0 ? 'The final practical is already in the assessment plan.'
                 : 'Added: '.implode(', ', array_map(fn (string $f) => "a real job for {$f}", $r['families'])).($r['observation'] ? ($r['families'] === [] ? '' : '; ').'the workplace observation checklist' : '').'.';
         });
-        $this->step($programme, 'web', fn (): string => $this->preview->autoOffer($programme).' simulators offered on the academies\' websites.');
+        $this->step($programme, 'web', function () use ($programme): string {
+            $n = $this->preview->autoOffer($programme);
+            $this->preview->prefer3d($programme); // a 3D job is the one anyone can try (14 Dec 2026)
+
+            return $n.' simulators offered on the academies\' websites.';
+        });
         if ($videos) {
             $this->step($programme, self::VIDEO_STEP, function () use ($programme, $actor): string {
                 $n = $this->intros->forProgramme($programme, $actor);

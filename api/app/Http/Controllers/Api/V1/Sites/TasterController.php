@@ -32,7 +32,7 @@ final class TasterController extends Controller
         abort_if($tenant === null, 404);
         // W8: /try/<programme> plays that programme's guided taster; /try plays the site's featured one.
         $slug = $request->query('programme');
-        $offered = Programme::query()->whereIn('code', $this->sites->offered())->orderBy('position')->get(['id', 'code', 'title', 'preview']);
+        $offered = Programme::query()->whereIn('code', $this->sites->offered())->orderBy('position')->get(['id', 'code', 'title', 'preview', 'pilot_live']);
         $wanted = is_string($slug) && $slug !== '' ? $offered->first(fn (Programme $p) => Str::slug($p->title) === $slug) : null;
         abort_if(is_string($slug) && $slug !== '' && $wanted === null, 404);
         $activity = $this->sites->taster($tenant, $wanted?->code);

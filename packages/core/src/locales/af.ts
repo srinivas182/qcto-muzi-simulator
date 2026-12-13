@@ -2988,6 +2988,7 @@ const af: Messages = {
   'try.cat.lead': "Probeer die oop take nou. Niks word gestoor nie.",
   'try.cat.try': "Probeer dit",
   'try.cat.here': "Jy is op hierdie een",
+  'try.cat.3d': "3D-werkbank",
   'try.cat.free': "Gratis met registrasie",
   'try.cat.signup': "Registreer gratis om te speel",
   'try.cat.best': "Jou beste: {score}%",
