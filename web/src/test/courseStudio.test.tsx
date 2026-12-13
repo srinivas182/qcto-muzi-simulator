@@ -42,6 +42,22 @@ describe('Course Studio', () => {
     expect(body.blocks[1]).toMatchObject({ type: 'keypoints', items: ['Wear an antistatic strap'] });
   });
 
+  it('13 Dec: a presenter video shows that it is being made, and Make is hidden until it is ready or failed', async () => {
+    const block = { id: 'av1', type: 'avatar' as const, script: 'Hi, I am Thandi.', presenter: 'thandi' as const, video_asset_id: null, low_asset_id: null };
+    mockApi({ '/platform/activities/a1': { data: lesson({ draft: { blocks: [block], i18n: {}, review: {} }, videos: { av1: { status: 'making', at: new Date().toISOString() } } }) } }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support/lessons/a1');
+    expect(await screen.findByText(/Being made by the video service/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make presenter video' })).not.toBeInTheDocument();
+  });
+
+  it('13 Dec: a failed presenter video says why, and can be made again', async () => {
+    const block = { id: 'av1', type: 'avatar' as const, script: 'Hi, I am Thandi.', presenter: 'thandi' as const, video_asset_id: null, low_asset_id: null };
+    mockApi({ '/platform/activities/a1': { data: lesson({ draft: { blocks: [block], i18n: {}, review: {} }, videos: { av1: { status: 'failed', at: new Date().toISOString(), error: 'Insufficient credits' } } }) } }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support/lessons/a1');
+    expect(await screen.findByText('The video could not be made: Insufficient credits')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Make presenter video' })).toBeInTheDocument();
+  });
+
   it('translates beside the English text and only subject experts can mark a language reviewed', async () => {
     const calls = mockApi({ '/platform/activities/a1': { data: lesson() } }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support/lessons/a1');

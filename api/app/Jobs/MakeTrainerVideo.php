@@ -31,9 +31,15 @@ final class MakeTrainerVideo implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 30;
+    /** One step per run; waiting is a new job carrying the video's ref (13 Dec 2026: release() lost it and re-started). */
+    public int $tries = 1;
 
-    public function __construct(public readonly string $videoId, public readonly string $tenantId, public ?string $ref = null) {}
+    public function __construct(public readonly string $videoId, public readonly string $tenantId, public ?string $ref = null, public int $polls = 0) {}
+
+    private function later(): void
+    {
+        self::dispatch($this->videoId, $this->tenantId, $this->ref, $this->polls + 1)->delay(60);
+    }
 
     public function handle(AvatarVideos $videos, TenantContext $context, ContentAssets $assets): void
     {
@@ -59,7 +65,7 @@ final class MakeTrainerVideo implements ShouldQueue
                     }
                     $this->ref = $videos->startLook((string) $presenter->service, $script, $presenter->look);
                     $video->forceFill(['ref' => $this->ref])->save();
-                    $this->release(60);
+                    $this->later();
 
                     return;
                 }
@@ -76,7 +82,7 @@ final class MakeTrainerVideo implements ShouldQueue
                 return;
             }
             if ($s['status'] !== 'completed' || $s['url'] === null) {
-                $this->release(60);
+                $this->polls >= MakeAvatarVideo::MAX_POLLS ? $video->forceFill(['status' => 'failed'])->save() : $this->later();
 
                 return;
             }

@@ -22,6 +22,7 @@ use App\Models\ProgrammeVersion;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -112,8 +113,14 @@ final class LessonStudioController extends Controller
         if (! $heygen->configured()) {
             throw ValidationException::withMessages(['block_id' => 'Add the HeyGen or Synthesia key in HQ Settings first. Until then, learners see the animated narrator.']);
         }
+        // One video per click: a second click while it is being made would pay for another (13 Dec 2026).
+        $now = MakeAvatarVideo::statusOf($activity->id, $data['block_id']);
+        if (($now['status'] ?? null) === 'making' && now()->diffInMinutes($now['at']) < 70) {
+            throw ValidationException::withMessages(['block_id' => 'This video is already being made. It appears here when it is ready.']);
+        }
         /** @var User $actor */
         $actor = $request->user();
+        Cache::put(MakeAvatarVideo::statusKey($activity->id, $data['block_id']), ['status' => 'making', 'at' => now()->toIso8601String()], now()->addDays(7));
         MakeAvatarVideo::dispatch($activity->id, $data['block_id'], $actor->id);
         app(AuditLogger::class)->record('activities.avatar_requested', $activity, null, ['block' => $data['block_id']], $actor);
 
@@ -216,7 +223,7 @@ final class LessonStudioController extends Controller
             ];
         }
         $draft = LessonStudio::draftOf($a);
-        $assetIds = collect($draft['blocks'])->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null])->filter()->unique()->values();
+        $assetIds = collect($draft['blocks'])->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null, $b['video_asset_id'] ?? null])->filter()->unique()->values();
 
         return $this->summary($a) + [
             'draft' => $draft,
@@ -226,6 +233,8 @@ final class LessonStudioController extends Controller
             'scenarios' => Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::SCENARIO)->orderBy('position')->get(['code', 'title'])->all(),
             'assets' => ContentAsset::query()->whereIn('id', $assetIds->filter(fn ($id) => preg_match('/^[0-9a-f-]{36}$/', (string) $id) === 1))->get()->mapWithKeys(fn (ContentAsset $x) => [$x->id => $x->present()]),
             'ai_ready' => app(Claude::class)->configured(),
+            // Presenter videos: making (since when), ready, or failed with the service's reason, per avatar block.
+            'videos' => (object) collect($draft['blocks'])->where('type', 'avatar')->mapWithKeys(fn ($b) => [$b['id'] => MakeAvatarVideo::statusOf($a->id, (string) $b['id'])])->filter()->all(),
         ];
     }
 

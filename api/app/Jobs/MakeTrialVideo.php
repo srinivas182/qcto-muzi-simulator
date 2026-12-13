@@ -28,9 +28,15 @@ final class MakeTrialVideo implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 30;
+    /** One step per run; waiting is a new job carrying the video's ref (13 Dec 2026: release() lost it and re-started). */
+    public int $tries = 1;
 
-    public function __construct(public readonly string $trialId, public readonly string $provider, public readonly string $actorId, public ?string $ref = null) {}
+    public function __construct(public readonly string $trialId, public readonly string $provider, public readonly string $actorId, public ?string $ref = null, public int $polls = 0) {}
+
+    private function later(): void
+    {
+        self::dispatch($this->trialId, $this->provider, $this->actorId, $this->ref, $this->polls + 1)->delay(60);
+    }
 
     public function handle(AvatarVideos $videos, PresenterTrials $trials, TenantContext $context, ContentAssets $assets, AuditLogger $audit): void
     {
@@ -44,7 +50,7 @@ final class MakeTrialVideo implements ShouldQueue
                 if ($this->ref === null) {
                     $this->ref = $videos->startWith($this->provider, $trial->script, $trial->presenter);
                     $trials->setSide($trial, $this->provider, ['status' => 'making', 'ref' => $this->ref]);
-                    $this->release(60);
+                    $this->later();
 
                     return;
                 }
@@ -61,7 +67,7 @@ final class MakeTrialVideo implements ShouldQueue
                 return;
             }
             if ($s['status'] !== 'completed' || $s['url'] === null) {
-                $this->release(60);
+                $this->polls >= MakeAvatarVideo::MAX_POLLS ? $trials->setSide($trial, $this->provider, ['status' => 'failed', 'ref' => $this->ref]) : $this->later();
 
                 return;
             }
