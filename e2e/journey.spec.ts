@@ -26,18 +26,18 @@ const SCREEN_REPAIR = [
 
 /** On the learner's home, opens one programme's lessons and simulators (the learner may be in several classes). */
 async function openProgramme(page: Page, programme: string) {
-  const all = page.getByRole('link', { name: 'See all lessons and simulators' });
-  await page.locator('div').filter({ has: page.getByRole('heading', { name: programme, exact: true }) }).filter({ has: all }).last().getByRole('link', { name: 'See all lessons and simulators' }).click();
+  // 13 Dec 2026: the learner home has one card per programme; it opens the course player.
+  await page.locator('a').filter({ has: page.getByRole('heading', { name: programme, exact: true }) }).first().click();
+  await expect(page.getByRole('complementary', { name: 'Course contents' })).toBeVisible();
 }
 
-/** J1: open a lesson or simulator from the learning path, opening folded units until it shows. */
+/** Open a lesson or simulator from the course contents, expanding every module first. */
 async function openOnPath(page: Page, kind: 'lessons' | 'simulators', name: RegExp) {
-  const path = page.getByRole('list', { name: 'My programme' });
-  await expect(path).toBeVisible();
-  const link = path.locator(`a[href*="/${kind}/"]`).filter({ hasText: name }).first();
-  const folded = path.locator('button[aria-expanded="false"]');
-  while (!(await link.isVisible()) && (await folded.count()) > 0) await folded.first().click();
-  await link.click();
+  const contents = page.getByRole('complementary', { name: 'Course contents' });
+  await expect(contents).toBeVisible();
+  const expand = contents.getByRole('button', { name: 'Expand all' });
+  if (await expand.isVisible()) await expand.click();
+  await contents.locator(`a[href*="/${kind}/"]`).filter({ hasText: name }).first().click();
 }
 
 async function signIn(page: Page, base: string, email: string) {
@@ -202,7 +202,7 @@ test('courses: presenter intro, animated explainer, and the Daily review', async
   const learner = await (await browser.newContext()).newPage();
   await signIn(learner, provider, 'learner@ubuntu.demo');
   await learner.goto(`${provider}/learn`);
-  await learner.getByRole('link', { name: 'See all lessons and simulators' }).first().click();
+  await openProgramme(learner, 'Technical Support');
   await openOnPath(learner, 'lessons', /Working safely inside a PC/);
   await expect(learner.getByText('Sipho says')).toBeVisible();
   await expect(learner.getByLabel('Scene 1 of 5')).toBeVisible();
