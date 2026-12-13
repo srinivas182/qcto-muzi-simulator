@@ -127,12 +127,24 @@ describe('Presenter picker (A5)', () => {
     mockApi({ '/platform/settings/avatar/catalogue': { data: { avatars: [{ id: 'r1', name: 'Rhea', gender: 'female', image: null, video: null, engines: ['avatar_iii'], group: 'g_r', tags: [], voice: null }, own], voices: [] } } });
     render(<Providers client={createQueryClient()}><Hq><PresenterPicker name="Thandi" gender="female" open onClose={() => {}} current={null} onUse={() => {}} saving={false} /></Hq></Providers>);
     expect(await screen.findByText('Thandi')).toBeInTheDocument(); // not "Professional"
-    fireEvent.change(screen.getByRole('textbox', { name: /Search/ }), { target: { value: 'thandi' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Search by name or tag/ }), { target: { value: 'thandi' } });
     await waitFor(() => expect(screen.queryByText('Rhea')).not.toBeInTheDocument());
-    fireEvent.change(screen.getByRole('textbox', { name: /Search/ }), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Search by name or tag/ }), { target: { value: '' } });
     expect(await screen.findByText('Rhea')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Mine (1)' }));
     await waitFor(() => expect(screen.queryByText('Rhea')).not.toBeInTheDocument());
     expect(screen.getByText('Thandi')).toBeInTheDocument();
+  });
+
+  it('13 Dec: voices can be searched by name or accent', async () => {
+    mockApi({ '/platform/settings/avatar/catalogue': { data: { avatars: [], voices: [
+      { id: 'v1', name: 'Annie - Lifelike', language: 'en', gender: 'female', sample: null },
+      { id: 'v2', name: 'Zanele - South African', language: 'en-ZA', gender: 'female', sample: null },
+    ] } } });
+    render(<Providers client={createQueryClient()}><Hq><PresenterPicker name="Thandi" gender="female" open onClose={() => {}} current={null} onUse={() => {}} saving={false} /></Hq></Providers>);
+    expect(await screen.findByText('Annie - Lifelike')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: /Search voices/ }), { target: { value: 'south africa' } });
+    await waitFor(() => expect(screen.queryByText('Annie - Lifelike')).not.toBeInTheDocument());
+    expect(screen.getByText('Zanele - South African')).toBeInTheDocument();
   });
 });

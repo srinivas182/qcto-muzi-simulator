@@ -2506,6 +2506,8 @@ const xh: Messages = {
   'set.av.yours': "Ezakho",
   'set.av.lifeOnly': "Efana nobomi kuphela",
   'set.av.searchTags': "Khangela ngegama okanye ithegi (umz. utitshala)",
+  'set.av.searchVoices': "Khangela amazwi ngegama, ulwimi okanye isimbo sokuthetha (umz. South Africa)",
+  'set.av.noVoices': "Akukho lizwi lihambelanayo. Zama elinye igama.",
   'set.av.standardOnly': "Umgangatho oqhelekileyo kuphela",
   'hqt.title': "Iqela le-HQ",
   'hqt.lead': "Wonke umntu ofikelela kwi-HQ. Mema iingcali njengabahloli: bazikhethela igama lokugqitha kwi-imeyile.",

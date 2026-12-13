@@ -2504,6 +2504,8 @@ const en = {
   'set.av.yours': "Yours",
   'set.av.lifeOnly': "Lifelike only",
   'set.av.searchTags': "Search by name or tag (e.g. teacher)",
+  'set.av.searchVoices': "Search voices by name, language or accent (e.g. South Africa)",
+  'set.av.noVoices': "No voice matches. Try another word.",
   'set.av.standardOnly': "Standard quality only",
   'hqt.title': "HQ team",
   'hqt.lead': "Everyone with access to HQ. Invite subject experts as reviewers: they choose their own password from the email.",
