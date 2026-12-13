@@ -79,6 +79,23 @@ final class PilotLiveTest extends AccessTestCase
         $this->assertSame(7, $tests()->where('status', 'published')->count());
     }
 
+    public function test_a_test_carried_onto_a_curriculum_goes_live_with_its_questions_on_the_earlier_outcomes(): void
+    {
+        // As in production on 13 Dec: the tests came across to the curriculum version unlinked, their questions still
+        // tagged with the earlier workplace outcomes (kept as source outcomes until the crosswalk is confirmed).
+        $version = Programme::query()->where('code', 'technical-support')->firstOrFail()->published()->firstOrFail();
+        app(TenantContext::class)->runAs(null, function () use ($version): void {
+            foreach (AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->get() as $t) {
+                $t->forceFill(['source_outcomes' => $t->outcomeCodes()])->save();
+                DB::table('assessment_task_outcomes')->where('assessment_task_id', $t->id)->delete();
+            }
+        }, platform: true);
+        app(TenantContext::class)->clear();
+
+        $done = $this->hq('PUT', '/programmes/technical-support/pilot', ['on' => true])->assertOk()->json('published');
+        $this->assertSame([6, []], [$done['tests'], $done['held']]);
+    }
+
     /** @param array<string, mixed> $body */
     private function hq(string $method, string $path, array $body = [], ?string $token = null): TestResponse
     {
