@@ -133,9 +133,11 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
   // A voice copy may have no gender set: it stays in the list. The chosen presenter's own voice comes first.
   const voices = useMemo(() => {
     // 13 Dec: search voices by name or language/accent ("South Africa", "ZA"), close spellings too; best matches first.
-    const list = (q.data?.voices ?? []).filter((x) => !gender || !x.gender || x.gender === gender)
-      .map((x) => ({ x, score: matchScore(`${x.name} ${x.language}`.toLowerCase(), voiceSearch) })).filter((r) => r.score >= 0)
-      .sort((a, b) => (voiceSearch ? a.score - b.score : 0)).map((r) => r.x);
+    const scored = (q.data?.voices ?? []).filter((x) => !gender || !x.gender || x.gender === gender)
+      .map((x) => ({ x, score: matchScore(`${x.name} ${x.language}`.toLowerCase(), voiceSearch) })).filter((r) => r.score >= 0);
+    // Close spellings only when nothing matches exactly ("south" must not bring "Smooth" when it finds South Africa).
+    const exact = scored.filter((r) => r.score === 0);
+    const list = (voiceSearch && exact.length > 0 ? exact : scored).sort((a, b) => (voiceSearch ? a.score - b.score : 0)).map((r) => r.x);
     const own = chosenLook?.voice;
     return own ? [...list.filter((x) => x.id === own), ...list.filter((x) => x.id !== own)] : list;
   }, [q.data, gender, chosenLook, voiceSearch]);
