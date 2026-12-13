@@ -35,6 +35,7 @@ async function openProgramme(page: Page, programme: string) {
 async function openOnPath(page: Page, kind: 'lessons' | 'simulators', name: RegExp) {
   const contents = page.getByRole('complementary', { name: 'Course contents' });
   await expect(contents).toBeVisible();
+  await expect(contents.getByRole('radiogroup', { name: 'Show' })).toBeVisible(); // the modules have loaded
   const expand = contents.getByRole('button', { name: 'Expand all' });
   if (await expand.isVisible()) await expand.click();
   const folded = contents.locator('button[aria-expanded="false"]');
