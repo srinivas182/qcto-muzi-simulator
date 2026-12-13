@@ -131,6 +131,11 @@ final class CrosswalkTest extends AccessTestCase
         $this->assertSame(['TS-1.1', 'TS-2.1', 'TS-2.2'], DB::table('outcomes')->where('programme_version_id', $new->id)->orderBy('code')->pluck('code')->all()); // untouched
         $this->assertSame(['TS-M1.1', 'TS-M2.1', 'TS-M2.2'], DB::table('outcomes')->where('programme_version_id', $fixed->id)->orderBy('code')->pluck('code')->all());
         $this->assertSame(['TS-1.1'], $this->item($fixed, 'TS-S01')->source_outcomes);
+        // The earlier outcome's wording comes from the guide (version 1) the content was tagged under, not from the
+        // curriculum import that reused the code with another meaning (version 2).
+        $guide = (string) DB::table('outcomes')->where('programme_version_id', $old->id)->where('code', 'TS-1.1')->value('statement');
+        $this->assertNotSame('Receive and log a user\'s problem', $guide);
+        $this->assertSame($guide, collect($this->hq('GET', '/programmes/technical-support/crosswalk')->json('data.sources'))->firstWhere('code', 'TS-1.1')['statement']);
         // Idempotent: a second run changes nothing.
         $this->artisan('programmes:carry-across', ['programme' => 'technical-support'])->assertSuccessful()->expectsOutputToContain('0 simulators and lessons');
         $this->assertSame($fixed->id, $this->ts()->published()->firstOrFail()->id);
