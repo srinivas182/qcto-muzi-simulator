@@ -60,7 +60,7 @@ export function ContentTab({ code, published }: { code: string; published: boole
   );
 }
 
-function NewActivity({ code, kind, outcomes, onClose }: { code: string; kind: 'lesson' | 'scenario'; outcomes: { code: string; statement: string }[]; onClose: () => void }) {
+export function NewActivity({ code, kind, outcomes, onClose }: { code: string; kind: 'lesson' | 'scenario'; outcomes: { code: string; statement: string }[]; onClose: () => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const navigate = useNavigate();

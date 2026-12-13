@@ -226,6 +226,8 @@ export interface StudioActivity {
   has_draft: boolean;
   /** Live before an expert's review (pilot go-live). */
   awaiting_review?: boolean;
+  /** A lesson with a presenter video made. */
+  has_video?: boolean;
   blocks: number;
   outcomes: string[];
   review: Partial<Record<ContentLocale, 'ai' | 'reviewed'>>;
