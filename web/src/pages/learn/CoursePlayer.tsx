@@ -50,7 +50,7 @@ export default function CoursePlayer() {
               </>
             ) : <Skeleton className="mt-3 h-8" />}
           </div>
-          {p ? <Contents eid={eid} path={p} current={aid ?? null} /> : <div className="space-y-2 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>}
+          {p ? <Contents key={eid} eid={eid} path={p} current={aid ?? null} /> : <div className="space-y-2 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>}
         </aside>
         <section className="min-w-0">
           <Outlet />

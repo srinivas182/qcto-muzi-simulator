@@ -37,6 +37,8 @@ async function openOnPath(page: Page, kind: 'lessons' | 'simulators', name: RegE
   await expect(contents).toBeVisible();
   const expand = contents.getByRole('button', { name: 'Expand all' });
   if (await expand.isVisible()) await expand.click();
+  const folded = contents.locator('button[aria-expanded="false"]');
+  while ((await folded.count()) > 0) await folded.first().click();
   await contents.locator(`a[href*="/${kind}/"]`).filter({ hasText: name }).first().click();
 }
 
