@@ -2489,6 +2489,8 @@ const zu: Messages = {
   'set.av.yours': "Okwakho",
   'set.av.lifeOnly': "Efana nempilo kuphela",
   'set.av.searchTags': "Sesha ngegama noma ithegi (isb. uthisha)",
+  'set.av.searchVoices': "Sesha amazwi ngegama, ulimi noma indlela yokukhuluma (isb. South Africa)",
+  'set.av.noVoices': "Alikho izwi elifanayo. Zama elinye igama.",
   'set.av.standardOnly': "Ikhwalithi evamile kuphela",
   'hqt.title': "Ithimba le-HQ",
   'hqt.lead': "Wonke umuntu onokufinyelela ku-HQ. Mema ochwepheshe njengababuyekezi: bazikhethela iphasiwedi yabo ku-imeyili.",

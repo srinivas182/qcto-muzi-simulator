@@ -2489,6 +2489,8 @@ const af: Messages = {
   'set.av.yours': "Joune",
   'set.av.lifeOnly': "Net lewensgetrou",
   'set.av.searchTags': "Soek op naam of etiket (bv. onderwyser)",
+  'set.av.searchVoices': "Soek stemme volgens naam, taal of aksent (bv. Suid-Afrika)",
+  'set.av.noVoices': "Geen stem pas nie. Probeer 'n ander woord.",
   'set.av.standardOnly': "Net standaardgehalte",
   'hqt.title': "HK-span",
   'hqt.lead': "Almal met toegang tot HK. Nooi vakkundiges as nagaanders: hulle kies self hul wagwoord uit die e-pos.",

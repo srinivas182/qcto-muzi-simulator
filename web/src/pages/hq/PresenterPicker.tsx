@@ -96,6 +96,8 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
   const search = useDeferredValue(typed.trim().toLowerCase());
   const [standardOnly, setStandardOnly] = useState(true);
   const [mine, setMine] = useState(false);
+  const [voiceTyped, setVoiceTyped] = useState('');
+  const voiceSearch = useDeferredValue(voiceTyped.trim().toLowerCase());
   const [person, setPerson] = useState<string | null>(null);
   const [shown, setShown] = useState(48);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -130,10 +132,13 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
   const chosenLook = q.data?.avatars.find((x) => x.id === avatar);
   // A voice copy may have no gender set: it stays in the list. The chosen presenter's own voice comes first.
   const voices = useMemo(() => {
-    const list = (q.data?.voices ?? []).filter((x) => !gender || !x.gender || x.gender === gender);
+    // 13 Dec: search voices by name or language/accent ("South Africa", "ZA"), close spellings too; best matches first.
+    const list = (q.data?.voices ?? []).filter((x) => !gender || !x.gender || x.gender === gender)
+      .map((x) => ({ x, score: matchScore(`${x.name} ${x.language}`.toLowerCase(), voiceSearch) })).filter((r) => r.score >= 0)
+      .sort((a, b) => (voiceSearch ? a.score - b.score : 0)).map((r) => r.x);
     const own = chosenLook?.voice;
     return own ? [...list.filter((x) => x.id === own), ...list.filter((x) => x.id !== own)] : list;
-  }, [q.data, gender, chosenLook]);
+  }, [q.data, gender, chosenLook, voiceSearch]);
   const pickLook = (x: AvatarItem) => {
     setAvatar(x.id);
     if (!voiceTouched && x.voice && q.data?.voices.some((v) => v.id === x.voice)) setVoice(x.voice);
@@ -233,6 +238,12 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
           </section>
           <section>
             <h3 className="mb-2 text-[14px] font-bold text-ink">{t('set.av.step2')}</h3>
+            <label className="relative mb-2 block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+              <input value={voiceTyped} onChange={(e) => setVoiceTyped(e.target.value)} placeholder={t('set.av.searchVoices')} aria-label={t('set.av.searchVoices')}
+                className="h-10 w-full rounded-lg border-[1.5px] border-line bg-surface pl-9 pr-3 text-[14px] text-ink focus:border-brand focus:outline-none" />
+            </label>
+            {voices.length === 0 && <p className="text-[13px] text-muted">{t('set.av.noVoices')}</p>}
             <ul className="grid gap-1.5 sm:grid-cols-2">
               {voices.map((v) => (
                 <li key={v.id} className={cx('flex items-center gap-2 rounded-xl border-[1.5px] p-2', voice === v.id ? 'border-brand bg-brand-soft/40' : 'border-line')}>
