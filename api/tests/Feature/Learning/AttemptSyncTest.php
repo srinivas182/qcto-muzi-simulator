@@ -137,6 +137,24 @@ final class AttemptSyncTest extends AccessTestCase
         return app(TenantContext::class)->runAs($this->ubuntu, fn () => Attempt::query()->count());
     }
 
+    public function test_classes_that_have_not_started_move_to_the_newest_version_and_started_ones_stay(): void
+    {
+        // This learner has learned something (a lesson run); a second class has only just enrolled.
+        $this->sync([$this->item('L1')])->assertOk();
+        [, $fresh] = $this->enrolled($this->ubuntu, Package::query()->where('code', 'ts')->firstOrFail());
+        $this->version->forceFill(['status' => ProgrammeVersion::RETIRED])->save();
+        $v2 = $this->version->replicate();
+        $v2->forceFill(['number' => $this->version->number + 1, 'status' => ProgrammeVersion::PUBLISHED])->save();
+
+        $this->artisan('cohorts:move-to-latest', ['programme' => 'technical-support'])->assertSuccessful();
+        app(TenantContext::class)->runAs(null, function () use ($fresh, $v2): void {
+            $this->assertSame($v2->id, DB::table('enrolments')->where('id', $fresh->id)->value('programme_version_id'));
+            $this->assertSame($v2->id, DB::table('cohorts')->where('id', $fresh->cohort_id)->value('programme_version_id'));
+            $this->assertSame($this->version->id, DB::table('enrolments')->where('id', $this->enrolment->id)->value('programme_version_id'));
+        }, platform: true);
+        $this->assertAudited('cohorts.moved_to_latest');
+    }
+
     public function test_publishing_links_the_outcome_on_the_coverage_map(): void
     {
         $this->assertSame('linked', DB::table('outcome_coverage')->where('channel', 'simulator')->where('title', 'Activity S1')->value('status'));
@@ -875,7 +893,7 @@ final class AttemptSyncTest extends AccessTestCase
         Http::assertSentCount(3); // one start, one status check, one download: never a second start
         $this->assertSame('ready', MakeAvatarVideo::statusOf($this->a['L2']->id, 'avataraa')['status'] ?? null);
         Http::assertSent(fn ($r) => $r->url() === 'https://api.heygen.com/v3/videos' && $r['script'] === 'Welcome to fault finding.' && $r['avatar_id'] === 'av_sipho'
-            && $r['type'] === 'avatar' && $r['aspect_ratio'] === '9:16' && $r['engine'] === ['type' => 'avatar_iii']); // A6: v3 API, cheapest engine by default
+            && $r['type'] === 'avatar' && $r['aspect_ratio'] === '16:9' && $r['engine'] === ['type' => 'avatar_iii']); // A6: v3 API, cheapest engine by default
         $draft = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf($this->a['L2']->refresh()), platform: true);
         $this->assertNotNull($draft['blocks'][0]['video_asset_id']);
         $this->assertAudited('activities.avatar_made');

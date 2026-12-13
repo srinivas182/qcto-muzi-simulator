@@ -78,21 +78,22 @@ final class HeyGen
     }
 
     /**
-     * A4 and A6: start a portrait video with a given look (stock presenter or an academy trainer's copy) through
+     * A4 and A6: start a video with a given look (stock presenter or an academy trainer's copy) through
      * HeyGen's v3 API; returns its video id. Uses HQ's engine where the look supports it, otherwise the look's own.
      */
     public function startLook(string $script, string $avatar, string $voice): string
     {
         $engine = $this->engineFor($avatar);
+        $aspect = $this->aspectFor($avatar);
         $r = $this->http()->post(self::API.'/videos', [
             'type' => 'avatar', 'avatar_id' => $avatar, 'script' => $script, 'voice_id' => $voice, 'title' => 'Lesson intro',
-            'resolution' => '720p', 'aspect_ratio' => '9:16', 'engine' => ['type' => $engine],
+            'resolution' => '720p', 'aspect_ratio' => $aspect, 'engine' => ['type' => $engine],
         ]);
         if ($r->status() === 400 && $engine !== 'avatar_iv' && str_contains(strtolower((string) $r->body()), 'engine')) {
             // The look doesn't support the cheaper engine: HeyGen refused before making anything, so ask once more.
             $r = $this->http()->post(self::API.'/videos', [
                 'type' => 'avatar', 'avatar_id' => $avatar, 'script' => $script, 'voice_id' => $voice, 'title' => 'Lesson intro',
-                'resolution' => '720p', 'aspect_ratio' => '9:16', 'engine' => ['type' => 'avatar_iv'],
+                'resolution' => '720p', 'aspect_ratio' => $aspect, 'engine' => ['type' => 'avatar_iv'],
             ]);
         }
         $id = (string) $r->json('data.video_id');
@@ -304,6 +305,31 @@ final class HeyGen
         }
 
         return $out;
+    }
+
+    /**
+     * 13 Dec 2026: the video takes the shape of the look's own picture. A landscape photo (Thandi in the computer lab)
+     * in a portrait video came out small with white bands above and below. Portrait only for a portrait look (a
+     * trainer filmed on a phone); landscape (16:9) otherwise, which fills the lesson's width on phones and laptops.
+     */
+    private function aspectFor(string $avatar): string
+    {
+        $cached = Cache::get($this->cacheKey());
+        $look = is_array($cached) ? collect((array) ($cached['avatars'] ?? []))->firstWhere('id', $avatar) : null;
+        $image = is_array($look) && is_string($look['image'] ?? null) ? (string) $look['image'] : null;
+        if ($image === null || ! str_starts_with($image, 'https://')) {
+            return '16:9';
+        }
+
+        return Cache::remember('heygen-aspect:'.hash('sha256', $image), now()->addDays(30), function () use ($image): string {
+            try {
+                $size = @getimagesizefromstring((string) Http::timeout(10)->get($image)->body());
+            } catch (Throwable) {
+                $size = false;
+            }
+
+            return is_array($size) && $size[1] > $size[0] ? '9:16' : '16:9';
+        });
     }
 
     /** HQ's engine if this look supports it (as far as the cached list says), else the look's first supported one. */

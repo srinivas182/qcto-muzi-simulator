@@ -79,7 +79,7 @@ final class ProgrammeVersions
         });
     }
 
-    /** Publish a draft: the previous published version is retired; cohorts on it keep it. */
+    /** Publish a draft: the previous published version is retired; classes that have started learning keep it, the others move. */
     public function publish(ProgrammeVersion $version, ?User $actor = null): ProgrammeVersion
     {
         DB::transaction(function () use ($version, $actor): void {
@@ -100,6 +100,8 @@ final class ProgrammeVersions
         });
 
         $this->catalogue->forgetList();
+        // 13 Dec 2026: classes that have not started learning move to the new version (CohortUpgrade).
+        app(CohortUpgrade::class)->afterPublish($version);
         // Catalogue changes are HQ events: recorded in the platform part of the audit log.
         $this->context->runAs(null, fn () => $this->audit->record('programmes.published', $version, null, ['programme' => $version->programme->code, 'version' => $version->number], $actor), platform: true);
 
