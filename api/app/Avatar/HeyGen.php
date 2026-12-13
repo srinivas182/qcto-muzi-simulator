@@ -151,7 +151,7 @@ final class HeyGen
             ->unique('id')->values()->all();
         $voices = collect($this->ownVoices())
             ->concat(collect($this->publicEnglishVoices())->map(fn ($x) => $this->voiceRow($x, false)))
-            ->unique('id')->take(400)->values()->all();
+            ->unique('id')->take(1000)->values()->all();
 
         return ['avatars' => $avatars, 'voices' => $voices];
     }
@@ -261,9 +261,9 @@ final class HeyGen
     private function publicEnglishVoices(): array
     {
         try {
-            return $this->pages('/models/audio/voices', ['type' => 'public', 'language' => 'en', 'limit' => 50], 8, 'voice_id');
+            return $this->pages('/models/audio/voices', ['type' => 'public', 'language' => 'en', 'limit' => 50], 20, 'voice_id');
         } catch (RuntimeException) {
-            $all = $this->pages('/models/audio/voices', ['type' => 'public', 'limit' => 100], 12, 'voice_id');
+            $all = $this->pages('/models/audio/voices', ['type' => 'public', 'limit' => 100], 30, 'voice_id');
 
             return array_values(array_filter($all, fn (array $x) => preg_match('/^(en\b|en-|english)/i', (string) ($x['language'] ?? $x['locale'] ?? '')) === 1));
         }
@@ -365,7 +365,7 @@ final class HeyGen
 
     private function cacheKey(): string
     {
-        return 'heygen-catalogue-v5:'.substr(hash('sha256', $this->key()), 0, 16);
+        return 'heygen-catalogue-v6:'.substr(hash('sha256', $this->key()), 0, 16);
     }
 
     private function error(Response $r): string

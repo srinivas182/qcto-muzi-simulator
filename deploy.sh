@@ -202,6 +202,13 @@ cmd_update() {
   if [ -z "$tag" ]; then
     say "Getting the latest code…"
     git pull --ff-only
+    # 13 Dec 2026: this script itself may have changed in the pull. Run the new copy, so new update steps (moving
+    # classes to the newest version, content waves) happen on this deploy, not the next one.
+    if [ "${DEPLOY_REEXEC:-}" != 1 ] && [ -n "$from" ]; then
+      local changed=0
+      git diff --quiet "$from" HEAD -- deploy.sh 2>/dev/null || changed=$?
+      if [ "$changed" = 1 ]; then say "deploy.sh changed: running the new copy…"; DEPLOY_REEXEC=1 exec "$0" update; fi
+    fi
     tag="$(git rev-parse --short HEAD)"
     [ "$tag" = "$from" ] && { ok "Already on $tag. Nothing to do."; return; }
     build "$tag"
