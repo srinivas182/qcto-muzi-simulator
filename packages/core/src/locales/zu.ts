@@ -2988,6 +2988,7 @@ const zu: Messages = {
   'try.cat.lead': "Zama evulekile manje. Akukho okulondolozwayo.",
   'try.cat.try': "Zama",
   'try.cat.here': "Ukulona manje",
+  'try.cat.3d': "Ibhentshi le-3D",
   'try.cat.free': "Mahhala ngokubhalisa",
   'try.cat.signup': "Bhalisa mahhala ukuze udlale",
   'try.cat.best': "Okuhle kakhulu kwakho: {score}%",

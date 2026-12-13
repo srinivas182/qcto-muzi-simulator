@@ -11,11 +11,13 @@ use App\Models\Centre;
 use App\Models\LicencePool;
 use App\Models\Package;
 use App\Models\PreviewSignup;
+use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Notifications\PreviewLink;
 use App\Programmes\GuideImporter;
 use App\Programmes\SimulatorReviews;
+use App\Programmes\WebsitePreview;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -152,6 +154,34 @@ final class WebsitePreviewTest extends AccessTestCase
         $this->in(fn () => PreviewSignup::query()->update(['last_seen_at' => now()->subMonths(13)]));
         $this->artisan('applications:purge')->assertSuccessful();
         $this->assertSame(0, $this->in(fn () => PreviewSignup::query()->count()));
+    }
+
+    public function test_a_3d_job_is_the_one_anyone_can_try_and_comes_first_on_the_website(): void
+    {
+        // TS-S91 is a desk job; the other Hardware jobs are on the 3D PC bench.
+        $this->in(function (): void {
+            $a = Activity::query()->findOrFail($this->ids['TS-S91']);
+            $a->update(['content' => ScenarioContent::clean(['scene' => 'helpdesk-desk', 'pass_mark' => 70, 'job' => null, 'steps' => [
+                ['id' => 'look', 'type' => 'choose', 'prompt' => 'What first?', 'options' => ['Ask', 'Guess'], 'answer' => 0, 'why' => 'Ask before you act.'],
+            ]])[0]]);
+        });
+        $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        // Launch had offered the desk job to everyone.
+        $programme->forceFill(['pilot_live' => true, 'preview' => ['TS-S91' => 'open', 'TS-S93' => 'open']])->save();
+        $preview = app(WebsitePreview::class);
+        $this->assertSame(1, $preview->prefer3d($programme->refresh()));
+        $this->assertEquals(['TS-S91' => 'free', 'TS-S93' => 'open', 'TS-S90' => 'open'], $programme->refresh()->preview);
+        $this->assertSame(0, $preview->prefer3d($programme)); // nothing more to change
+        $catalogue = $preview->catalogue($programme);
+        $hardware = collect($catalogue)->firstWhere('family', 'Hardware');
+        $this->assertSame(['TS-S90', true, 'open'], [$hardware['sims'][0]['code'], $hardware['sims'][0]['three_d'], $hardware['sims'][0]['level']]);
+        $this->assertTrue($catalogue[0]['sims'][0]['three_d']);
+
+        // Visitors play it on the academy's website while the programme is in pilot, before any expert review.
+        $this->publishSite();
+        $try = $this->fresh()->getJson(self::TRY)->assertOk();
+        $this->assertSame(['TS-S90', 'open', true], [$try->json('data.catalogue.0.sims.0.code'), $try->json('data.catalogue.0.sims.0.level'), $try->json('data.catalogue.0.sims.0.three_d')]);
+        $this->fresh()->getJson(self::TRY.'&sim=TS-S90')->assertOk();
     }
 
     private function in(callable $fn): mixed

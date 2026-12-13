@@ -61,9 +61,10 @@ export default function Desk({ sceneId, state, holding, onTap, onType, text, gui
       {guide && <style>{`[data-obj="${CSS.escape(guide)}"]{outline:3px solid #F59E0B;outline-offset:2px;border-radius:12px;box-shadow:0 0 0 6px rgba(245,158,11,.25)}@media(prefers-reduced-motion:no-preference){[data-obj="${CSS.escape(guide)}"]{animation:sw-guide 1.4s ease-in-out infinite}}@keyframes sw-guide{50%{box-shadow:0 0 0 10px rgba(245,158,11,.08)}}`}</style>}
       <div role="tablist" aria-label={words.apps} className="flex gap-1 overflow-x-auto border-b border-line bg-surface-2 p-1">
         {scene.apps.map((a) => (
-          <button key={a.id} role="tab" type="button" aria-selected={a.id === open.id} onClick={() => setApp(a.id)}
+          // 14 Dec 2026: on a phone the other apps show as icons only, so every tab fits without scrolling.
+          <button key={a.id} role="tab" type="button" aria-selected={a.id === open.id} aria-label={a.title} title={a.title} onClick={() => setApp(a.id)}
             className={cx('flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold', a.id === open.id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>
-            {ICONS[a.icon]}{a.title}
+            {ICONS[a.icon]}<span className={cx(a.id !== open.id && 'hidden sm:inline')}>{a.title}</span>
           </button>
         ))}
       </div>
@@ -96,7 +97,14 @@ function BlockView({ b, state, holding, typed, cell, onTap, send }: {
                 <li key={row.id ?? i}>
                   <button type="button" data-obj={row.id} disabled={!row.id} onClick={() => pick(row.id)} aria-pressed={row.id !== undefined && holding === row.id}
                     className={cx('flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-[13px]', row.id && 'hover:bg-surface-2', holding === row.id && 'bg-brand-soft')}>
-                    {row.cells.map((c, j) => <span key={j} className={cx(j === 0 ? 'font-semibold text-ink' : 'text-ink', j === row.cells.length - 1 && 'min-w-0 flex-1')}>{c}</span>)}
+                    {/* 14 Dec 2026: the main text takes the room; with three or more cells the last one (who, where) goes
+                        on its own line on a phone instead of being squeezed. */}
+                    {row.cells.map((c, j) => {
+                      const n = row.cells.length;
+                      const main = n > 2 ? j === 1 : j === n - 1;
+                      const aside = n > 2 && j === n - 1;
+                      return <span key={j} className={cx(j === 0 ? 'shrink-0 font-semibold text-ink' : 'text-ink', main && 'min-w-0 flex-1', aside && 'basis-full text-[12px] text-muted sm:basis-auto sm:text-[13px]')}>{c}</span>;
+                    })}
                     <Badge text={x.badge} tone={x.tone} />
                   </button>
                 </li>

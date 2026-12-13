@@ -2988,6 +2988,7 @@ const xh: Messages = {
   'try.cat.lead': "Zama evulekileyo ngoku. Akukho nto igcinwayo.",
   'try.cat.try': "Zama",
   'try.cat.here': "Ukulo ngoku",
+  'try.cat.3d': "Ibhentshi ye-3D",
   'try.cat.free': "Simahla ngokubhalisa",
   'try.cat.signup': "Bhalisa simahla ukuze udlale",
   'try.cat.best': "Eyona yakho ilungileyo: {score}%",

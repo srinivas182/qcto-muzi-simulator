@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, CheckCircle2, Compass, CircleDashed, Clock, LifeBuoy, ListChecks, Lock, Play, RotateCcw, ShieldCheck, Trophy, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Box, CheckCircle2, Compass, CircleDashed, Clock, LifeBuoy, ListChecks, Lock, Play, RotateCcw, ShieldCheck, Trophy, UserPlus } from 'lucide-react';
 import { useParams, useSearchParams } from 'react-router';
 import { scoreRun, starsFor, type LearnScenario, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, Stars } from '../../components/rewards/Rewards';
@@ -11,7 +11,7 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { usePublicTenant } from '../../lib/session';
 
-interface CatalogueSim { code: string; title: string; summary: string | null; minutes: number; scene: string; level: 'open' | 'free' | 'locked' }
+interface CatalogueSim { code: string; title: string; summary: string | null; minutes: number; scene: string; level: 'open' | 'free' | 'locked'; three_d?: boolean }
 interface Taster {
   academy: string; programme: { title: string; slug: string }; others?: { title: string; slug: string }[]; scenario: LearnScenario;
   /** C6a: the taster's code, and the programme's jobs by skill family with what a visitor may do with each. */
@@ -336,6 +336,7 @@ function MoreJobs({ d, playing, apply, onKey }: { d: Taster; playing: string; ap
                   <span className="text-[15px] font-semibold text-ink">{s.title}</span>
                   {s.summary && <span className="mt-1 line-clamp-2 text-[13px] text-muted">{s.summary}</span>}
                   <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted">
+                    {s.three_d && <span className="inline-flex items-center gap-1.5 font-semibold text-ink"><Box aria-hidden className="size-3.5 text-brand" />{t('try.cat.3d')}</span>}
                     <span className="inline-flex items-center gap-1.5"><Clock aria-hidden className="size-3.5" />{t('try.meta.minutes', { minutes: s.minutes })}</span>
                     {s.level === 'free' && <span className="inline-flex items-center gap-1.5 font-semibold text-ink"><UserPlus aria-hidden className="size-3.5 text-brand" />{t('try.cat.free')}</span>}
                     {best && <span className="font-semibold text-ink">{t('try.cat.best', { score: best.score })}</span>}

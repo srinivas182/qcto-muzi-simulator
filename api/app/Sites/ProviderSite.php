@@ -92,7 +92,7 @@ final class ProviderSite
     /**
      * W6.2: simulators a visitor may try without signing up (the provider's programmes, shortest first).
      *
-     * @return list<array{code: string, title: string, programme: string, programme_code: string, minutes: int}>
+     * @return list<array{code: string, title: string, programme: string, programme_code: string, minutes: int, three_d: bool}>
      */
     public function tasterChoices(): array
     {
@@ -103,10 +103,12 @@ final class ProviderSite
                 continue;
             }
             foreach ($p['simulators'] as $sim) {
-                $out[] = ['code' => (string) $sim['code'], 'title' => (string) $sim['title'], 'programme' => (string) $p['title'], 'programme_code' => (string) $p['code'], 'minutes' => (int) $sim['minutes']];
+                $out[] = ['code' => (string) $sim['code'], 'title' => (string) $sim['title'], 'programme' => (string) $p['title'], 'programme_code' => (string) $p['code'], 'minutes' => (int) $sim['minutes'],
+                    'three_d' => ($sim['kit'] ?? null) === 'bench'];
             }
         }
-        usort($out, fn ($a, $b) => $a['minutes'] <=> $b['minutes'] ?: strcmp($a['code'], $b['code']));
+        // 14 Dec 2026: where the academy has not picked one, a visitor's first try is a 3D workbench job (shortest first).
+        usort($out, fn ($a, $b) => [$a['three_d'] ? 0 : 1, $a['minutes'], $a['code']] <=> [$b['three_d'] ? 0 : 1, $b['minutes'], $b['code']]);
 
         return $out;
     }
