@@ -10,8 +10,11 @@ import { greetingKey } from '../../lib/time';
 
 // W11: HQ's set-up checklist, loaded only for HQ staff who manage settings.
 const SetupChecklist = lazy(() => import('../hq/SetupChecklist'));
+// R1–R2 (13 Dec 2026): what each role has to do today, HQ's platform at a glance.
+const HqToday = lazy(() => import('../hq/HqToday'));
+const StaffToday = lazy(async () => ({ default: (await import('./StaffToday')).StaffToday }));
 
-/** HQ and provider home: greeting, set-up checklist and every area this person can open. */
+/** HQ and provider home: greeting, today's work for this person's roles, set-up checklist and every area they can open. */
 export default function Dashboard() {
   const session = useSignedIn();
   const { t, tx } = useI18n();
@@ -30,13 +33,13 @@ export default function Dashboard() {
 
   return (
     <div className="sw-in">
-      <div className="relative mb-8 overflow-hidden rounded-3xl bg-nav px-7 py-8 text-white ring-1 ring-white/5 sm:px-10 sm:py-10">
-        <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-brand opacity-50 blur-[90px]" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 right-40 size-64 rounded-full bg-accent opacity-30 blur-[90px]" />
-        <p className="relative text-[13px] font-semibold uppercase tracking-[0.14em] text-accent">{hq ? t('auth.hqTitle') : academy}</p>
-        <h1 className="relative mt-2 text-[30px] font-bold tracking-tight sm:text-[34px]">{t(greetingKey(hour), { name: first })}</h1>
-        <p className="relative mt-1.5 max-w-xl text-[15px] text-white/75">{hq ? t('home.hqLead') : t('home.adminLead', { academy })}</p>
+      <div className="mb-6">
+        <p className="text-[13px] font-semibold text-muted">{hq ? t('auth.hqTitle') : academy}</p>
+        <h1 className="mt-1 text-[28px] font-bold tracking-tight text-ink">{t(greetingKey(hour), { name: first })}</h1>
+        <p className="mt-1 max-w-xl text-[14px] text-muted">{hq ? t('home.hqLead') : t('home.adminLead', { academy })}</p>
       </div>
+
+      <Suspense fallback={null}>{hq ? <HqToday /> : <StaffToday />}</Suspense>
 
       {hq && can(session, 'settings.manage') && <Suspense fallback={null}><SetupChecklist /></Suspense>}
 
@@ -63,7 +66,6 @@ export default function Dashboard() {
       <section>
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-[13px] font-bold uppercase tracking-[0.12em] text-muted">{t('home.quickLinks')}</h2>
-          <p className="hidden text-[13px] text-muted sm:block">{t('home.statsSoon')}</p>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {areas.map((item) => {
