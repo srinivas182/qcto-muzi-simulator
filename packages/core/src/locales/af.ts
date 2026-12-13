@@ -462,6 +462,7 @@ const af: Messages = {
   'launch.step.link': "Inhoud deur KI aan die kurrikulum gekoppel",
   'launch.step.gaps': "Ontbrekende items deur KI opgestel",
   'launch.step.web': "Webwerfvoorskoue aangebied",
+  'launch.stalled': "Hierdie bekendstelling het gestop voor dit klaar was (niks het 20 minute lank gebeur nie). Druk Hardloop weer: dit doen net wat nog ontbreek.",
   'launch.step.final': "Finale praktiese assessering in die assesseringsplan",
   'launch.withVideos': "met aanbiedervideo's",
   'launch.step.videos': "Aanbiederinleiding en video vir elke les",

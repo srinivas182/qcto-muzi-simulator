@@ -6,6 +6,7 @@ namespace Tests\Feature\Studio;
 
 use App\Content\ContentWave;
 use App\Jobs\BuildProgrammeItem;
+use App\Jobs\LaunchProgramme;
 use App\Jobs\MakeAvatarVideo;
 use App\Learning\ActivityCatalogue;
 use App\Models\Activity;
@@ -16,6 +17,7 @@ use App\Models\User;
 use App\Programmes\CurriculumImport;
 use App\Programmes\GuideImporter;
 use App\Programmes\PilotLive;
+use App\Programmes\ProgrammeLaunch;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +114,23 @@ final class ProgrammeLaunchTest extends AccessTestCase
         $this->hq('POST', '/programmes/technical-support/launch', ['videos' => true])->assertAccepted();
         Bus::assertDispatchedTimes(MakeAvatarVideo::class, $lessons->count() - 1);
         $this->assertStringContainsString('already has', (string) $this->hq('GET', '/programmes/technical-support/launch')->json('data.steps.videos.note'));
+    }
+
+    public function test_a_launch_that_never_moved_shows_as_stopped_and_can_run_again_and_a_crash_says_so(): void
+    {
+        Bus::fake([LaunchProgramme::class]);
+        $this->hq('POST', '/programmes/technical-support/launch')->assertAccepted();
+        $this->hq('POST', '/programmes/technical-support/launch')->assertUnprocessable(); // still running
+        $this->travel(ProgrammeLaunch::STALL_MINUTES + 1)->minutes();
+        $this->assertSame('stalled', $this->hq('GET', '/programmes/technical-support/launch')->json('data.status'));
+        $this->hq('POST', '/programmes/technical-support/launch')->assertAccepted(); // the button works again
+        Bus::assertDispatchedTimes(LaunchProgramme::class, 2);
+
+        $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        (new LaunchProgramme($programme->id, $this->adminUser->id))->failed(new \RuntimeException('boom'));
+        $state = $this->hq('GET', '/programmes/technical-support/launch')->json('data');
+        $this->assertSame('partial', $state['status']);
+        $this->assertSame('failed', $state['steps']['live']['status']);
     }
 
     public function test_an_ai_drafted_lesson_goes_live_with_its_content_and_stays_in_the_review_queue(): void

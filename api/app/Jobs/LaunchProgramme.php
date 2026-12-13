@@ -24,6 +24,12 @@ final class LaunchProgramme implements ShouldQueue
 
     public function __construct(public readonly string $programmeId, public readonly string $actorId, public readonly bool $videos = false) {}
 
+    /** 13 Dec 2026: a crash shows on the Launch card instead of leaving it "running". */
+    public function failed(?\Throwable $e): void
+    {
+        app(ProgrammeLaunch::class)->crashed($this->programmeId, 'The launch stopped unexpectedly. Press Run again; it only does what is still missing.');
+    }
+
     public function handle(ProgrammeLaunch $launch): void
     {
         $programme = Programme::query()->find($this->programmeId);

@@ -11,6 +11,7 @@ use App\Models\OutcomeCrosswalk;
 use App\Models\Programme;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -51,25 +52,50 @@ final class ProgrammeLaunch
         return "programme-launch:{$programmeId}";
     }
 
+    /** A launch with no progress for this long has stopped (the worker restarted or the job crashed): it can run again. */
+    public const STALL_MINUTES = 20;
+
     /** @return array<string, mixed>|null */
     public function state(Programme $programme): ?array
     {
         $s = Cache::get(self::key($programme->id));
+        if (! is_array($s)) {
+            return null;
+        }
+        // 13 Dec 2026: a launch that never moved stayed "running" for hours and the button could not be pressed.
+        $last = $s['touched'] ?? $s['at'] ?? null;
+        if (($s['status'] ?? '') === 'running' && is_string($last) && Carbon::parse($last)->diffInMinutes(now()) >= self::STALL_MINUTES) {
+            $s['status'] = 'stalled';
+        }
 
-        return is_array($s) ? $s : null;
+        return $s;
+    }
+
+    /** The background job crashed (LaunchProgramme::failed): say so on the card instead of spinning. */
+    public function crashed(string $programmeId, string $reason): void
+    {
+        $s = Cache::get(self::key($programmeId));
+        if (is_array($s)) {
+            foreach ((array) ($s['steps'] ?? []) as $k => $st) {
+                if (in_array($st['status'] ?? '', ['waiting', 'running'], true)) {
+                    $s['steps'][$k] = ['status' => 'failed', 'note' => $reason];
+                }
+            }
+            Cache::put(self::key($programmeId), ['status' => 'partial', 'touched' => now()->toIso8601String()] + $s, now()->addDays(3));
+        }
     }
 
     /** @return array<string, mixed> */
     public function start(Programme $programme, User $actor, bool $videos = false): array
     {
         $running = $this->state($programme);
-        if (($running['status'] ?? '') === 'running' && now()->diffInMinutes($running['at'] ?? now()) < 30) {
+        if (($running['status'] ?? '') === 'running') {
             throw ValidationException::withMessages(['launch' => 'This programme is already launching.']);
         }
         if ($programme->published()->first() === null) {
             throw ValidationException::withMessages(['launch' => 'Publish a version of the programme first.']);
         }
-        $state = ['status' => 'running', 'at' => now()->toIso8601String(), 'by' => $actor->name, 'videos' => $videos,
+        $state = ['status' => 'running', 'at' => now()->toIso8601String(), 'touched' => now()->toIso8601String(), 'by' => $actor->name, 'videos' => $videos,
             'steps' => array_fill_keys($videos ? [...self::STEPS, self::VIDEO_STEP] : self::STEPS, ['status' => 'waiting', 'note' => null])];
         Cache::put(self::key($programme->id), $state, now()->addDays(3));
         LaunchProgramme::dispatch($programme->id, $actor->id, $videos);
@@ -148,6 +174,7 @@ final class ProgrammeLaunch
     {
         $state = $this->state($programme) ?? ['status' => 'running', 'steps' => []];
         $state['steps'][$step] = ['status' => $status, 'note' => $note];
+        $state['touched'] = now()->toIso8601String();
         Cache::put(self::key($programme->id), $state, now()->addDays(3));
     }
 }

@@ -472,7 +472,7 @@ function PilotSwitch({ code, on, canSet }: { code: string; on: boolean; canSet: 
 }
 
 type LaunchStep = { status: 'waiting' | 'running' | 'done' | 'failed'; note: string | null };
-type LaunchState = { status: 'running' | 'done' | 'partial'; by?: string; videos?: boolean; steps: Partial<Record<'live' | 'link' | 'gaps' | 'final' | 'web' | 'videos', LaunchStep>> } | null;
+type LaunchState = { status: 'running' | 'done' | 'partial' | 'stalled'; by?: string; videos?: boolean; steps: Partial<Record<'live' | 'link' | 'gaps' | 'final' | 'web' | 'videos', LaunchStep>> } | null;
 
 /**
  * One-click launch (13 Dec 2026): everything live, content linked to the curriculum by the AI (awaiting an expert),
@@ -511,6 +511,7 @@ function LaunchCard({ code }: { code: string }) {
           {t(state ? 'launch.again' : 'launch.go')}
         </Button>
       </div>
+      {state?.status === 'stalled' && <p role="alert" className="mt-3 rounded-xl bg-[#FFF7E6] px-3 py-2 text-[13px] font-semibold text-[#7A4A00] dark:bg-[#9A5B00]/20 dark:text-[#F5C26B]">{t('launch.stalled')}</p>}
       {state && (
         <ol className="mt-3 grid gap-1.5" aria-label={t('launch.title')}>
           {(['live', 'link', 'gaps', 'final', 'web', 'videos'] as const).map((k) => {
