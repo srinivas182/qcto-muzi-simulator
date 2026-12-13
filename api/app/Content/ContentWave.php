@@ -10,8 +10,10 @@ use App\Learning\LessonContent;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
+use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Programmes\Crosswalk;
+use App\Programmes\PilotLive;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\CellphoneRepair;
 use Database\Seeders\Content\CellphoneRepair25;
@@ -63,6 +65,11 @@ final class ContentWave
                 $c = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);
                 $prev = $out[$code] ?? ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0];
                 $out[$code] = ['lessons' => $prev['lessons'] + $c['lessons'], 'scenarios' => $prev['scenarios'] + $c['scenarios'], 'tests' => $prev['tests'] + $c['tests'], 'skipped' => $prev['skipped'] + $c['skipped']];
+            }
+            // A programme in pilot go-live puts what was just loaded live (tests too, without an expert's sign-off).
+            foreach (array_keys($out) as $code) {
+                $programme = Programme::query()->where('code', $code)->first();
+                $programme?->pilot_live && app(PilotLive::class)->publishAll($programme);
             }
         });
 

@@ -170,7 +170,8 @@ export interface ProgrammeVersionContent {
 }
 
 export interface ProgrammeStudioData {
-  programme: { code: string; prefix: string; title: string; family: string; status: string };
+  /** pilot_live: the programme's content is live before the experts' review (they review afterwards). */
+  programme: { code: string; prefix: string; title: string; family: string; status: string; pilot_live?: boolean };
   versions: { version: number; status: VersionStatus; change_notes: string | null; published_at: string | null; created_at: string | null }[];
   current: ProgrammeVersionContent | null;
 }

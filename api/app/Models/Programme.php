@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $position
  * @property string $status
  * @property array<string, string> $preview Sprint C6a: website preview level per simulator code
+ * @property bool $pilot_live content goes live before the experts' review (they review afterwards)
  */
 class Programme extends Model
 {
@@ -30,7 +31,7 @@ class Programme extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['preview' => 'array'];
+        return ['preview' => 'array', 'pilot_live' => 'boolean'];
     }
 
     public function getRouteKeyName(): string

@@ -19,7 +19,8 @@ use Illuminate\Validation\ValidationException;
  *  - no level: enrolled learners only (the default).
  * Only a simulator an expert has validated (V1) can be offered, and each skill family offers at most one open and two
  * free ones, so the paid programme stays worth enrolling for. A simulator that changes after validation drops off
- * the website until it is validated again.
+ * the website until it is validated again. A programme in pilot go-live (PilotLive) may offer simulators before
+ * validation.
  */
 final class WebsitePreview
 {
@@ -51,7 +52,7 @@ final class WebsitePreview
             if (! in_array($level, self::LEVELS, true)) {
                 throw ValidationException::withMessages(['level' => 'Choose no sign-up, free sign-up or enrolled only.']);
             }
-            if ($this->reviews->status($a)['status'] !== 'validated') {
+            if ($this->reviews->status($a)['status'] !== 'validated' && ! $programme->pilot_live) {
                 throw ValidationException::withMessages(['level' => 'Only a simulator an expert has validated can be offered on the website.']);
             }
             $family = $this->familyOf($a);
@@ -87,7 +88,7 @@ final class WebsitePreview
         $families = [];
         foreach ($sims as $a) {
             $level = $programme->preview[$a->code] ?? null;
-            $shown = in_array($level, self::LEVELS, true) && ($status[$a->id]['status'] ?? null) === 'validated' ? $level : 'locked';
+            $shown = in_array($level, self::LEVELS, true) && (($status[$a->id]['status'] ?? null) === 'validated' || $programme->pilot_live) ? $level : 'locked';
             $families[$this->familyOf($a)][] = ['code' => $a->code, 'title' => $a->title, 'summary' => $a->summary, 'minutes' => (int) $a->minutes,
                 'scene' => (string) ($a->content['scene'] ?? ''), 'level' => $shown];
         }
@@ -119,7 +120,7 @@ final class WebsitePreview
         }
         $a = $this->simulators($programme)->first(fn (Activity $s) => $s->code === $code);
 
-        return $a !== null && $this->reviews->status($a)['status'] === 'validated' ? $a : null;
+        return $a !== null && ($programme->pilot_live || $this->reviews->status($a)['status'] === 'validated') ? $a : null;
     }
 
     /**

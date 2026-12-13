@@ -215,11 +215,13 @@ final class AssessmentPlans
         return $t;
     }
 
-    public function publish(AssessmentTask $t, User $actor): AssessmentTask
+    public function publish(AssessmentTask $t, ?User $actor = null): AssessmentTask
     {
         $d = self::draftOf($t);
         $problems = self::problems($t);
-        if ($t->kind === 'test' && ! isset($d['review']['en']['by'])) {
+        $unreviewed = $t->kind === 'test' && ! isset($d['review']['en']['by']);
+        // A pilot programme goes live before the experts' review; nothing is marked as reviewed (pilot go-live).
+        if ($unreviewed && ! (bool) $t->version->programme->pilot_live) {
             $problems[] = 'A subject expert must review the English questions before the test is published.';
         }
         if ($t->kind === 'simulator' && $t->activity?->status !== Activity::PUBLISHED) {
@@ -231,10 +233,11 @@ final class AssessmentPlans
         $content = $t->kind === 'test' ? ['questions' => $d['questions'], 'i18n' => $d['i18n'], 'review' => $d['review']] : [];
         $changed = $content !== $t->content || $d['settings'] !== $t->settings;
         $t->fill([
-            'content' => $content, 'settings' => $d['settings'], 'draft' => null, 'status' => 'published', 'published_at' => now(),
+            // Live before review: the draft stays, so the test remains in the experts' review queue until one signs off.
+            'content' => $content, 'settings' => $d['settings'], 'draft' => $unreviewed ? $d : null, 'status' => 'published', 'published_at' => now(),
             'content_version' => $t->status === 'published' && $changed ? $t->content_version + 1 : $t->content_version,
         ])->save();
-        $this->audit->record('assessment_tasks.published', $t, null, ['code' => $t->code, 'version' => $t->content_version], $actor);
+        $this->audit->record('assessment_tasks.published', $t, null, ['code' => $t->code, 'version' => $t->content_version, 'expert_reviewed' => ! $unreviewed], $actor);
         // Natural voices for read-aloud (W2.4): made once in the background; without a key the device voice reads.
         $t->kind === 'test' && MakeSpeech::dispatch((string) $t->id, 'test')->afterCommit();
 
