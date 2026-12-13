@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Studio;
 
 use App\Ai\Claude;
 use App\Assessment\AssessmentPlans;
+use App\Assessment\FinalPractical;
 use App\Assessment\QuestionBank;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
@@ -41,6 +42,12 @@ final class AssessmentPlanController extends Controller
         $task = $this->plans->create($this->published($programme), $data, $outcomes, $this->actor($request));
 
         return response()->json(['data' => $this->detail($task)], 201);
+    }
+
+    /** C6e: the final practical, one real job per skill family plus a workplace observation (FinalPractical). */
+    public function finalPractical(Request $request, Programme $programme, FinalPractical $final): JsonResponse
+    {
+        return response()->json(['data' => $final->build($programme, $this->actor($request))]);
     }
 
     public function show(AssessmentTask $task): JsonResponse

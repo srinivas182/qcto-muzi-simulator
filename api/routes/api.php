@@ -506,6 +506,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::middleware('permission:content.author')->group(function (): void {
                 Route::post('/programmes/{programme}/assessment-tasks', [AssessmentPlanController::class, 'store'])->name('programmes.assessment-tasks.store');
+                Route::post('/programmes/{programme}/final-practical', [AssessmentPlanController::class, 'finalPractical'])->middleware('throttle:5,1')->name('programmes.final-practical');
                 Route::patch('/assessment-tasks/{task}', [AssessmentPlanController::class, 'update'])->whereUuid('task')->name('assessment-tasks.update');
                 Route::post('/assessment-tasks/{task}/ai-draft', [AssessmentPlanController::class, 'aiDraft'])->whereUuid('task')->middleware('throttle:10,1')->name('assessment-tasks.ai-draft');
                 Route::post('/assessment-tasks/{task}/translate', [AssessmentPlanController::class, 'translate'])->whereUuid('task')->middleware('throttle:10,1')->name('assessment-tasks.translate');
