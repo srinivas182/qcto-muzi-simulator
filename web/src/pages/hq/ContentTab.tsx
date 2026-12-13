@@ -48,7 +48,7 @@ export function ContentTab({ code, published }: { code: string; published: boole
                   <span className="flex gap-1">
                     {LOCALES.map((l) => <span key={l} title={t(`cs.review.${a.review[l] ?? 'none'}` as 'cs.review.none')} className={cx('rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase', a.review[l] === 'reviewed' ? 'bg-[#E6F4EC] text-[#1E7A46]' : a.review[l] === 'ai' ? 'bg-[#FFF4E0] text-[#9A5B00]' : 'bg-surface-2 text-muted')}>{l}</span>)}
                   </span>
-                  <Badge tone={a.status === 'published' ? (a.has_draft ? 'warning' : 'success') : 'neutral'}>{t(a.status === 'published' ? (a.has_draft ? 'cs.status.changed' : 'cs.status.published') : 'cs.status.draft')}</Badge>
+                  <Badge tone={a.status === 'published' ? (a.has_draft ? 'warning' : a.awaiting_review ? 'brand' : 'success') : 'neutral'}>{t(a.status === 'published' ? (a.has_draft ? 'cs.status.changed' : a.awaiting_review ? 'cs.status.awaiting' : 'cs.status.published') : 'cs.status.draft')}</Badge>
                 </Link>
               </li>
             ))}

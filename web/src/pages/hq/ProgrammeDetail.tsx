@@ -94,6 +94,7 @@ export default function ProgrammeDetail() {
       </div>
 
       <Banner current={current} viewingPublished={viewPublished || !isOpen} />
+      {publishedNumber && can(session, 'roles.manage_platform') && <LaunchCard code={code} />}
       {publishedNumber && <PilotSwitch code={code} on={!!data.data?.programme.pilot_live} canSet={can(session, 'roles.manage_platform')} />}
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -465,6 +466,59 @@ function PilotSwitch({ code, on, canSet }: { code: string; on: boolean; canSet: 
           className={cx('relative h-7 w-12 shrink-0 rounded-full transition', on ? 'bg-[#0B7A5C]' : 'bg-line')}>
           <span className={cx('absolute top-1 size-5 rounded-full bg-white shadow transition-all', on ? 'left-6' : 'left-1')} />
         </button>
+      )}
+    </Card>
+  );
+}
+
+type LaunchStep = { status: 'waiting' | 'running' | 'done' | 'failed'; note: string | null };
+type LaunchState = { status: 'running' | 'done' | 'partial'; by?: string; steps: Record<'live' | 'link' | 'gaps' | 'web', LaunchStep> } | null;
+
+/**
+ * One-click launch (13 Dec 2026): everything live, content linked to the curriculum by the AI (awaiting an expert),
+ * the gaps drafted by AI and published, previews offered on the websites. A checklist shows each step as it runs.
+ */
+function LaunchCard({ code }: { code: string }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const key = ['launch', code] as const;
+  const q = useQuery({
+    queryKey: key, queryFn: async () => (await api<{ data: LaunchState }>(`/platform/programmes/${code}/launch`)).data,
+    refetchInterval: (query) => (query.state.data?.status === 'running' ? 3000 : false),
+  });
+  const start = useMutation({
+    mutationFn: () => api<{ data: LaunchState }>(`/platform/programmes/${code}/launch`, { method: 'POST', body: {} }),
+    onSuccess: (r) => { qc.setQueryData(key, r.data); void qc.invalidateQueries({ queryKey: programmeKey(code) }); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
+  const state = q.data ?? null;
+  const running = state?.status === 'running';
+  return (
+    <Card className="mb-4 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] font-bold text-ink">{t('launch.title')}</p>
+          <p className="text-[13px] text-muted">{t('launch.lead')}</p>
+        </div>
+        <Button icon={<Rocket className="size-4" />} loading={start.isPending || running} onClick={() => start.mutate()}>
+          {t(state ? 'launch.again' : 'launch.go')}
+        </Button>
+      </div>
+      {state && (
+        <ol className="mt-3 grid gap-1.5" aria-label={t('launch.title')}>
+          {(['live', 'link', 'gaps', 'web'] as const).map((k) => {
+            const st = state.steps[k];
+            return (
+              <li key={k} className="flex items-start gap-2 text-[13px]">
+                <span aria-hidden className={cx('mt-0.5 size-4 shrink-0 rounded-full', st.status === 'done' ? 'bg-[#0B7A5C]' : st.status === 'failed' ? 'bg-[#B42328]' : st.status === 'running' ? 'animate-pulse bg-brand' : 'bg-line')} />
+                <span className="min-w-0"><span className="font-semibold text-ink">{t(`launch.step.${k}`)}</span>
+                  {st.note && <span className="text-muted"> · {st.note}</span>}
+                  <span className="sr-only"> ({t(`launch.status.${st.status}`)})</span></span>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </Card>
   );

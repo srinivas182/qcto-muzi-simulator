@@ -224,6 +224,8 @@ export interface StudioActivity {
   status: 'draft' | 'published' | 'retired';
   content_version: number;
   has_draft: boolean;
+  /** Live before an expert's review (pilot go-live). */
+  awaiting_review?: boolean;
   blocks: number;
   outcomes: string[];
   review: Partial<Record<ContentLocale, 'ai' | 'reviewed'>>;

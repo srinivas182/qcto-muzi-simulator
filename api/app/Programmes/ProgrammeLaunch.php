@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Programmes;
+
+use App\Jobs\LaunchProgramme;
+use App\Models\OutcomeCrosswalk;
+use App\Models\Programme;
+use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * One-click "Launch programme" (Srini, 13 Dec 2026: "it's very very difficult to launch a programme, so many manual
+ * steps"). In the background, with a checklist HQ can watch:
+ *  1. live: pilot go-live: every lesson, simulator and knowledge test goes live (PilotLive);
+ *  2. link: content tagged with earlier outcomes is linked to the curriculum: the AI proposes, the links are applied
+ *     as "linked by AI" (an expert confirms or removes them later; nobody is recorded as having confirmed);
+ *  3. gaps: every outcome still missing a lesson, simulator or questions gets an AI draft, published as it is made
+ *     (ProgrammeBuild, one item at a time);
+ *  4. web: the academies' websites offer a preview per skill family (1 open, 2 free) where HQ has not chosen.
+ * Each step that fails is recorded and the launch carries on; running it again only does what is still missing.
+ */
+final class ProgrammeLaunch
+{
+    public const STEPS = ['live', 'link', 'gaps', 'web'];
+
+    public function __construct(
+        private readonly PilotLive $pilot,
+        private readonly Crosswalk $crosswalk,
+        private readonly ProgrammeBuild $build,
+        private readonly WebsitePreview $preview,
+        private readonly TenantContext $context,
+    ) {}
+
+    public static function key(string $programmeId): string
+    {
+        return "programme-launch:{$programmeId}";
+    }
+
+    /** @return array<string, mixed>|null */
+    public function state(Programme $programme): ?array
+    {
+        $s = Cache::get(self::key($programme->id));
+
+        return is_array($s) ? $s : null;
+    }
+
+    /** @return array<string, mixed> */
+    public function start(Programme $programme, User $actor, bool $videos = false): array
+    {
+        $running = $this->state($programme);
+        if (($running['status'] ?? '') === 'running' && now()->diffInMinutes($running['at'] ?? now()) < 30) {
+            throw ValidationException::withMessages(['launch' => 'This programme is already launching.']);
+        }
+        if ($programme->published()->first() === null) {
+            throw ValidationException::withMessages(['launch' => 'Publish a version of the programme first.']);
+        }
+        $state = ['status' => 'running', 'at' => now()->toIso8601String(), 'by' => $actor->name, 'videos' => $videos,
+            'steps' => array_fill_keys(self::STEPS, ['status' => 'waiting', 'note' => null])];
+        Cache::put(self::key($programme->id), $state, now()->addDays(3));
+        LaunchProgramme::dispatch($programme->id, $actor->id, $videos);
+
+        return $state;
+    }
+
+    /** The launch itself (run by the LaunchProgramme job). */
+    public function run(Programme $programme, User $actor, bool $videos): void
+    {
+        $this->step($programme, 'live', function () use ($programme, $actor): string {
+            $r = $this->pilot->set($programme, true, $actor);
+
+            return "{$r['lessons']} lessons, {$r['simulators']} simulators and {$r['tests']} tests went live".($r['held'] === [] ? '.' : '; held: '.implode(', ', $r['held']).'.');
+        });
+        $this->step($programme, 'link', function () use ($programme, $actor): string {
+            $view = $this->crosswalk->view($programme);
+            if ($view['sources'] === []) {
+                return 'Nothing to link: all content is tagged with this curriculum.';
+            }
+            $this->crosswalk->propose($programme, $actor);
+            $n = $this->crosswalk->applyProposed($programme, $actor);
+            $left = $this->crosswalk->view($programme)['sources'];
+            $none = count(array_filter($left, fn (array $s) => ! array_intersect(OutcomeCrosswalk::LINKING, array_column($s['links'], 'status'))));
+
+            return "{$n} links applied by AI, awaiting an expert".($none > 0 ? "; {$none} earlier outcomes matched nothing." : '.');
+        });
+        $this->step($programme, 'gaps', function () use ($programme, $actor, $videos): string {
+            try {
+                $s = $this->build->start($programme, ProgrammeBuild::KINDS, $actor, $videos);
+
+                return "{$s['total']} items being drafted by AI and published one by one (see the Production tab).";
+            } catch (ValidationException $e) {
+                return (string) collect($e->errors())->flatten()->first();
+            }
+        });
+        $this->step($programme, 'web', fn (): string => $this->preview->autoOffer($programme).' simulators offered on the academies\' websites.');
+        $state = $this->state($programme) ?? [];
+        /** @var array<string, array{status: string, note: string|null}> $steps */
+        $steps = (array) ($state['steps'] ?? []);
+        $failed = in_array('failed', array_column($steps, 'status'), true);
+        Cache::put(self::key($programme->id), ['status' => $failed ? 'partial' : 'done'] + $state, now()->addDays(3));
+    }
+
+    private function step(Programme $programme, string $step, callable $do): void
+    {
+        $this->mark($programme, $step, 'running', null);
+        try {
+            $note = $this->context->runAs(null, fn () => $do(), platform: true);
+            $this->mark($programme, $step, 'done', (string) $note);
+        } catch (Throwable $e) {
+            report($e);
+            $this->mark($programme, $step, 'failed', $e instanceof ValidationException ? (string) collect($e->errors())->flatten()->first() : 'Something went wrong; try again.');
+        }
+    }
+
+    private function mark(Programme $programme, string $step, string $status, ?string $note): void
+    {
+        $state = $this->state($programme) ?? ['status' => 'running', 'steps' => []];
+        $state['steps'][$step] = ['status' => $status, 'note' => $note];
+        Cache::put(self::key($programme->id), $state, now()->addDays(3));
+    }
+}

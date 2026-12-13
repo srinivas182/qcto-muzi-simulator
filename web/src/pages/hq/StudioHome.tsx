@@ -45,7 +45,7 @@ export default function StudioHome({ kind }: { kind: 'scenario' | 'lesson' }) {
                             <span className="flex items-center gap-1.5 font-semibold text-ink">{a.title}{a.review?.en === 'ai' && a.status !== 'published' && <Sparkles className="size-3.5 text-brand" aria-label={t('ss.ai.badgeShort')} />}</span>
                             <span className="block text-[12px] text-muted">{a.code} · {a.outcomes.join(', ')}</span>
                           </span>
-                          <Badge tone={a.status === 'published' ? (a.has_draft ? 'warning' : 'success') : 'neutral'}>{t(a.status === 'published' ? (a.has_draft ? 'cs.status.changed' : 'cs.status.published') : 'cs.status.draft')}</Badge>
+                          <Badge tone={a.status === 'published' ? (a.has_draft ? 'warning' : a.awaiting_review ? 'brand' : 'success') : 'neutral'}>{t(a.status === 'published' ? (a.has_draft ? 'cs.status.changed' : a.awaiting_review ? 'cs.status.awaiting' : 'cs.status.published') : 'cs.status.draft')}</Badge>
                           <ChevronRight className="size-4 text-muted" />
                         </Link>
                       </li>

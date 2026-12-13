@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $programme_id
  * @property string $from_code
  * @property string $to_code
- * @property string $status
+ * @property string $status proposed · ai (linked, awaiting an expert) · confirmed
  * @property string|null $reason
  * @property string|null $confirmed_by
  * @property Carbon|null $confirmed_at
@@ -28,6 +28,12 @@ class OutcomeCrosswalk extends Model
     public const PROPOSED = 'proposed';
 
     public const CONFIRMED = 'confirmed';
+
+    /** Launch (pilot): applied as the AI proposed it, linking content now; an expert still confirms or removes it. */
+    public const AI = 'ai';
+
+    /** Statuses that link content. */
+    public const LINKING = [self::CONFIRMED, self::AI];
 
     protected $fillable = ['programme_id', 'from_code', 'to_code', 'status', 'reason', 'confirmed_by', 'confirmed_at'];
 

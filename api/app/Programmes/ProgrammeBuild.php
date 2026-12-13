@@ -145,6 +145,10 @@ final class ProgrammeBuild
             report($e);
             $ok = false;
         }
+        // Pilot go-live (launch): what was just drafted goes live now; the experts review it afterwards.
+        if ($ok && $programme->refresh()->pilot_live) {
+            app(PilotLive::class)->publishAll($programme);
+        }
         $state = Cache::get(self::key($programme->id));
         if (! is_array($state)) {
             return;

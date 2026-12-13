@@ -44,7 +44,7 @@ final class Crosswalk
             return [];
         }
         $have = Outcome::query()->where('programme_version_id', $version->id)->pluck('code')->flip();
-        $mapped = OutcomeCrosswalk::query()->where('programme_id', $version->programme_id)->where('status', OutcomeCrosswalk::CONFIRMED)
+        $mapped = OutcomeCrosswalk::query()->where('programme_id', $version->programme_id)->whereIn('status', OutcomeCrosswalk::LINKING)
             ->whereIn('from_code', $codes)->pluck('to_code')->all();
         $links = array_values(array_unique(array_filter(array_merge($codes, $mapped), fn (string $c) => $have->has($c))));
         sort($links);
@@ -164,13 +164,7 @@ final class Crosswalk
         DB::transaction(function () use ($programme, $version, $from, $to, $actor): void {
             OutcomeCrosswalk::query()->updateOrCreate(['programme_id' => $programme->id, 'from_code' => $from, 'to_code' => $to],
                 ['status' => OutcomeCrosswalk::CONFIRMED, 'confirmed_by' => $actor->id, 'confirmed_at' => now()]);
-            foreach ($this->carrying(Activity::class, $version, $from) as $id) {
-                DB::table('activity_outcomes')->insertOrIgnore(['activity_id' => $id, 'outcome_code' => $to]);
-            }
-            foreach ($this->carrying(AssessmentTask::class, $version, $from) as $id) {
-                DB::table('assessment_task_outcomes')->insertOrIgnore(['assessment_task_id' => $id, 'outcome_code' => $to]);
-            }
-            self::syncCoverage($version);
+            $this->link($version, $from, $to);
         });
         $this->record('programmes.crosswalk_confirmed', $programme, ['from' => $from, 'to' => $to], $actor);
     }
@@ -181,12 +175,43 @@ final class Crosswalk
      */
     public function confirmAll(Programme $programme, User $actor): int
     {
-        $rows = OutcomeCrosswalk::query()->where('programme_id', $programme->id)->where('status', OutcomeCrosswalk::PROPOSED)->get(['from_code', 'to_code']);
+        $rows = OutcomeCrosswalk::query()->where('programme_id', $programme->id)->whereIn('status', [OutcomeCrosswalk::PROPOSED, OutcomeCrosswalk::AI])->get(['from_code', 'to_code']);
         foreach ($rows as $r) {
             $this->confirm($programme, $r->from_code, $r->to_code, $actor);
         }
 
         return $rows->count();
+    }
+
+    /**
+     * Launch (pilot): every proposed link is applied as "linked by AI", so the content counts against the curriculum
+     * now. Nobody is recorded as having confirmed it; an expert confirms or removes each later.
+     */
+    public function applyProposed(Programme $programme, ?User $actor = null): int
+    {
+        $version = $this->published($programme);
+        $rows = OutcomeCrosswalk::query()->where('programme_id', $programme->id)->where('status', OutcomeCrosswalk::PROPOSED)->get();
+        DB::transaction(function () use ($rows, $version): void {
+            foreach ($rows as $r) {
+                $r->update(['status' => OutcomeCrosswalk::AI]);
+                $this->link($version, $r->from_code, $r->to_code);
+            }
+        });
+        $rows->isNotEmpty() && $this->record('programmes.crosswalk_ai_linked', $programme, ['links' => $rows->count()], $actor);
+
+        return $rows->count();
+    }
+
+    /** Links content carrying an earlier outcome to a curriculum outcome, and updates coverage. */
+    private function link(ProgrammeVersion $version, string $from, string $to): void
+    {
+        foreach ($this->carrying(Activity::class, $version, $from) as $id) {
+            DB::table('activity_outcomes')->insertOrIgnore(['activity_id' => $id, 'outcome_code' => $to]);
+        }
+        foreach ($this->carrying(AssessmentTask::class, $version, $from) as $id) {
+            DB::table('assessment_task_outcomes')->insertOrIgnore(['assessment_task_id' => $id, 'outcome_code' => $to]);
+        }
+        self::syncCoverage($version);
     }
 
     /** An expert rejects a link: removes it, and only the content links that came from it. */
@@ -196,9 +221,9 @@ final class Crosswalk
         $row = OutcomeCrosswalk::query()->where(['programme_id' => $programme->id, 'from_code' => $from, 'to_code' => $to])->first();
         abort_if($row === null, 404);
         DB::transaction(function () use ($programme, $version, $row, $from, $to): void {
-            $wasConfirmed = $row->status === OutcomeCrosswalk::CONFIRMED;
+            $wasLinking = in_array($row->status, OutcomeCrosswalk::LINKING, true);
             $row->delete();
-            if (! $wasConfirmed) {
+            if (! $wasLinking) {
                 return;
             }
             $unlinked = [];
@@ -207,7 +232,7 @@ final class Crosswalk
                     /** @var list<string> $sources */
                     $sources = (array) $model::query()->whereKey($id)->value('source_outcomes');
                     // Still justified by another confirmed entry from one of its earlier outcomes? Then the link stays.
-                    if (OutcomeCrosswalk::query()->where('programme_id', $programme->id)->where('status', OutcomeCrosswalk::CONFIRMED)
+                    if (OutcomeCrosswalk::query()->where('programme_id', $programme->id)->whereIn('status', OutcomeCrosswalk::LINKING)
                         ->whereIn('from_code', $sources)->where('to_code', $to)->exists()) {
                         continue;
                     }

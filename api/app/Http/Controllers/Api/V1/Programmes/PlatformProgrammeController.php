@@ -9,6 +9,7 @@ use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Programmes\PilotLive;
+use App\Programmes\ProgrammeLaunch;
 use App\Programmes\ProgrammePresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,21 @@ final class PlatformProgrammeController extends Controller
         $result = $pilot->set($programme, $on, $actor);
 
         return response()->json(['data' => ['pilot_live' => $on], 'published' => $result]);
+    }
+
+    /** One-click launch (ProgrammeLaunch): its checklist while it runs, and starting it. */
+    public function launchState(Programme $programme, ProgrammeLaunch $launch): JsonResponse
+    {
+        return response()->json(['data' => $launch->state($programme)]);
+    }
+
+    public function launch(Request $request, Programme $programme, ProgrammeLaunch $launch): JsonResponse
+    {
+        $videos = (bool) ($request->validate(['videos' => ['sometimes', 'boolean']])['videos'] ?? false);
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return response()->json(['data' => $launch->start($programme, $actor, $videos)], 202);
     }
 
     public function show(Programme $programme): JsonResponse

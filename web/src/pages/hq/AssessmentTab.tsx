@@ -68,7 +68,7 @@ function TaskRow({ code, x }: { code: string; x: AssessmentTaskItem }) {
       <Link to={`/hq/programmes/${code}/assessment/${x.id}`} className="block px-4 py-3 hover:bg-surface-2">
         <span className="flex items-center justify-between gap-2">
           <span className="font-semibold text-ink">{x.title}</span>
-          <Badge tone={x.status === 'published' ? (x.has_draft ? 'warning' : 'success') : 'neutral'}>{t(x.status === 'published' ? (x.has_draft ? 'cs.status.changed' : 'cs.status.published') : 'cs.status.draft')}</Badge>
+          <Badge tone={x.status === 'published' ? (x.has_draft ? 'warning' : x.awaiting_review ? 'brand' : 'success') : 'neutral'}>{t(x.status === 'published' ? (x.has_draft ? 'cs.status.changed' : x.awaiting_review ? 'cs.status.awaiting' : 'cs.status.published') : 'cs.status.draft')}</Badge>
         </span>
         <span className="mt-0.5 block text-[12px] text-muted">{`${x.code} · ${t(`ap.kind.${x.kind}` as MessageKey)}${x.kind === 'test' ? ` · ${t('ap.questionsN', { n: x.questions })}` : ''} · ${x.outcomes.join(', ')}`}</span>
       </Link>
