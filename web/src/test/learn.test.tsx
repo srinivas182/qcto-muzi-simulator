@@ -54,4 +54,17 @@ describe('Learner home', () => {
     await waitFor(() => expect(sent(calls, '/learn/me/qcto', 'PATCH')).toBeDefined());
     expect(JSON.parse(String((sent(calls, '/learn/me/qcto', 'PATCH')![1] as RequestInit).body))).toMatchObject({ title: 'Mr' });
   });
+
+  it('13 Dec: the Courses and Simulate menus show my lessons and simulators, not "On the way"', async () => {
+    const act = (id: string, kind: 'lesson' | 'scenario', title: string, status: 'new' | 'started' | 'done') => ({ id, kind, code: id, title, summary: null, minutes: 5, required: true, content_version: 1, outcomes: [], status, best_score: null, attempts: 0 });
+    mockApi({ '/learn/home': { data: home }, '/learn/enrolments/e1/activities': { data: { progress: 10, activities: [act('l1', 'lesson', 'Logging a support request', 'done'), act('l2', 'lesson', 'Working a ticket to the end', 'new'), act('s1', 'scenario', 'A PC won’t boot', 'new')] } } },
+      session({ permissions: ['learning.use'], navigation: nav('learn', 'learn.courses', 'learn.simulate') }));
+    renderAt('/learn/courses');
+    expect(await screen.findByText('1 of 2 lessons done')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Working a ticket to the end/ })).toHaveAttribute('href', '/learn/enrolments/e1/lessons/l2');
+    expect(screen.queryByText('On the way')).not.toBeInTheDocument();
+    renderAt('/learn/simulate');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Simulate' })).toBeInTheDocument();
+    expect(screen.queryByText('On the way')).not.toBeInTheDocument();
+  });
 });

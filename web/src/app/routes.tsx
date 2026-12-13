@@ -91,6 +91,10 @@ export const routes: RouteObject[] = [
           { path: 'assess/observe/:eid/:tid', lazy: page(() => import('../pages/assess/Observe')) },
           { path: 'assess/sittings/:id', lazy: page(() => import('../pages/assess/Sitting')) },
           { path: 'learn', lazy: page(() => import('../pages/learn/LearnHome')) },
+          // 13 Dec 2026: the learner menu's Simulate, Courses and Progress (they showed "On the way").
+          { path: 'learn/simulate', lazy: page(() => import('../pages/learn/sections/Simulate')) },
+          { path: 'learn/courses', lazy: page(() => import('../pages/learn/sections/Courses')) },
+          { path: 'learn/progress', lazy: page(() => import('../pages/learn/sections/Progress')) },
           { path: 'learn/join/:code', lazy: page(() => import('../pages/learn/JoinCohort')) },
           { path: 'learn/details', lazy: page(() => import('../pages/learn/MyDetails')) },
           { path: 'learn/enrolments/:eid', lazy: page(() => import('../pages/learn/Programme')) },
