@@ -22,7 +22,7 @@ final class ActivityCatalogue
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
-     * @param  array{kind: string, code: string, title: string, summary?: string|null, required?: bool, weight?: int, minutes?: int, content?: array<string, mixed>}  $input
+     * @param  array{kind: string, code: string, title: string, summary?: string|null, required?: bool, weight?: int, minutes?: int, content?: array<string, mixed>, source_outcomes?: list<string>|null}  $input
      * @param  list<string>  $outcomeCodes
      */
     public function create(ProgrammeVersion $version, array $input, array $outcomeCodes, ?User $actor = null): Activity

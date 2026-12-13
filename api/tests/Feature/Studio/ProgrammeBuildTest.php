@@ -76,7 +76,7 @@ final class ProgrammeBuildTest extends AccessTestCase
         $this->assertSame('published', $v['status']);
         $p = Programme::query()->where('code', 'systems-support')->firstOrFail();
         $board = app(ProgrammeBuild::class)->board($p);
-        $this->assertSame(['SS-1.1', 'SS-2.1', 'SS-2.2'], array_column($board['outcomes'], 'code'));
+        $this->assertSame(['SS-M1.1', 'SS-M2.1', 'SS-M2.2'], array_column($board['outcomes'], 'code')); // C6c: numbered by module
         $this->assertSame(['lesson' => 3, 'simulator' => 3, 'assessment' => 3], $board['missing']);
 
         // Someone without the right can't import.
@@ -130,7 +130,7 @@ final class ProgrammeBuildTest extends AccessTestCase
         $this->assertSame(0, AssessmentTask::query()->where('code', $row['assessment']['code'])->where('status', 'published')->count());
     }
 
-    public function test_b2_a_fresh_import_of_a_unit_standard_curriculum_starts_empty_and_videos_wait_until_asked(): void
+    public function test_b2_c6c_a_unit_standard_curriculum_import_numbers_by_module_brings_the_content_across_and_videos_wait_until_asked(): void
     {
         $p = Programme::query()->where('code', 'technical-support')->firstOrFail();
         $old = $p->published()->firstOrFail();
@@ -150,8 +150,17 @@ final class ProgrammeBuildTest extends AccessTestCase
         $this->hq('POST', '/programmes/technical-support/curriculum', ['structure' => $preview, 'publish' => true, 'fresh' => true])->assertCreated();
         $new = $p->published()->firstOrFail();
         $this->assertNotSame($old->id, $new->id);
-        $this->assertSame(0, Activity::query()->where('programme_version_id', $new->id)->count()); // nothing carried over
-        $this->assertSame($before, Activity::query()->where('programme_version_id', $old->id)->count()); // the old content stays on the retired version
+        // C6c: outcomes are numbered by module, so no code means two things; the content comes across (B2's "fresh"
+        // tick no longer leaves the programme empty) and keeps its earlier codes until an expert confirms the crosswalk.
+        $codes = DB::table('outcomes')->where('programme_version_id', $new->id)->pluck('code')->all();
+        $this->assertContains('TS-M1.1', $codes);
+        $this->assertContains('TS-M18.1', $codes);
+        $this->assertSame([], preg_grep('/^TS-\d/', $codes));
+        $this->assertSame($before, Activity::query()->where('programme_version_id', $new->id)->count());
+        $this->assertSame($before, Activity::query()->where('programme_version_id', $old->id)->count()); // cohorts on the old version keep it
+        $carried = Activity::query()->where('programme_version_id', $new->id)->where('code', 'TS-L99')->firstOrFail();
+        $this->assertSame([$code], $carried->source_outcomes);
+        $this->assertSame([], $carried->outcomeCodes());
         $this->assertSame(['lesson' => 18, 'simulator' => 18, 'assessment' => 18], app(ProgrammeBuild::class)->board($p)['missing']);
         $this->assertSame(5, (int) DB::table('duty_areas')->where('programme_version_id', $new->id)->where('number', 1)->value('credits')); // J1: credits per unit
 

@@ -11,6 +11,7 @@ use App\Models\Activity;
 use App\Models\AssessmentTask;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
+use App\Programmes\Crosswalk;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -259,7 +260,6 @@ final class AssessmentPlans
      */
     public static function carryForward(ProgrammeVersion $from, ProgrammeVersion $to): int
     {
-        $codes = DB::table('outcomes')->where('programme_version_id', $to->id)->pluck('code')->flip();
         $n = 0;
         foreach (AssessmentTask::query()->where('programme_version_id', $from->id)->where('status', '<>', 'retired')->get() as $old) {
             if (AssessmentTask::query()->where('programme_version_id', $to->id)->where('code', $old->code)->exists()) {
@@ -268,9 +268,11 @@ final class AssessmentPlans
             $copy = $old->replicate();
             $copy->programme_version_id = $to->id;
             $copy->activity_id = $old->activity === null ? null : Activity::query()->where('programme_version_id', $to->id)->where('code', $old->activity->code)->value('id');
+            // C6c: as for lessons and simulators: links the new version has, confirmed crosswalk links, the rest kept as sources.
+            $codes = array_values(array_unique(array_merge((array) $old->source_outcomes, $old->outcomeCodes())));
+            $copy->source_outcomes = Crosswalk::sourcesFor($to, $codes);
             $copy->save();
-            $links = array_values(array_filter($old->outcomeCodes(), fn ($c) => $codes->has($c)));
-            DB::table('assessment_task_outcomes')->insert(array_map(fn ($c) => ['assessment_task_id' => $copy->id, 'outcome_code' => $c], $links));
+            DB::table('assessment_task_outcomes')->insert(array_map(fn ($c) => ['assessment_task_id' => $copy->id, 'outcome_code' => $c], Crosswalk::linksFor($to, $codes)));
             $n++;
         }
 

@@ -72,16 +72,15 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
   const session = useSignedIn();
   const file = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<Structure | null>(null);
-  const [fresh, setFresh] = useState(false);
-  useEffect(() => { setPreview(null); setFresh(false); }, [code]);
+  useEffect(() => { setPreview(null); }, [code]);
   const read = useMutation({
     mutationFn: (f: File) => { const body = new FormData(); body.append('file', f); return api<{ data: Structure }>(`/platform/programmes/${code}/curriculum/read`, { method: 'POST', body }); },
     onSuccess: (r) => setPreview(r.data),
     onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
   });
   const apply = useMutation({
-    mutationFn: (publish: boolean) => api(`/platform/programmes/${code}/curriculum`, { method: 'POST', body: { structure: preview, publish, fresh } }),
-    onSuccess: (_r, publish) => { toast(t(publish ? (fresh ? 'bd.publishedFresh' : 'bd.published') : 'bd.sentForReview')); setPreview(null); void qc.invalidateQueries({ queryKey: ['hq-programmes'] }); void qc.invalidateQueries({ queryKey: ['build', code] }); },
+    mutationFn: (publish: boolean) => api(`/platform/programmes/${code}/curriculum`, { method: 'POST', body: { structure: preview, publish } }),
+    onSuccess: (_r, publish) => { toast(t(publish ? 'bd.published' : 'bd.sentForReview')); setPreview(null); void qc.invalidateQueries({ queryKey: ['hq-programmes'] }); void qc.invalidateQueries({ queryKey: ['build', code] }); },
     onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
   });
   const outcomes = preview?.duty_areas.reduce((n, d) => n + d.outcomes.length, 0) ?? 0;
@@ -115,17 +114,16 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
                 <p className="text-[14px] font-semibold text-ink">{i + 1}. {d.title}</p>
                 <ul className="mt-1.5 space-y-1">
                   {d.outcomes.map((o, k) => (
-                    <li key={o.statement} className="text-[13px] text-ink"><span className="font-mono text-[12px] text-muted">{i + 1}.{k + 1}</span> {o.statement}{o.plain_words && <span className="block pl-7 text-muted">{o.plain_words}</span>}</li>
+                    <li key={o.statement} className="text-[13px] text-ink"><span className="font-mono text-[12px] text-muted">M{i + 1}.{k + 1}</span> {o.statement}{o.plain_words && <span className="block pl-7 text-muted">{o.plain_words}</span>}</li>
                   ))}
                 </ul>
               </li>
             ))}
           </ol>
-          {/* B2: start the new version empty, so old content can't attach to new outcomes that share a code. */}
-          <label className="mt-4 flex gap-2.5 rounded-xl border-[1.5px] border-line p-3 text-[14px] text-ink">
-            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--color-brand)]" checked={fresh} onChange={(e) => setFresh(e.target.checked)} />
-            <span><span className="font-semibold">{t('bd.fresh')}</span><span className="block text-[13px] text-muted">{t('bd.freshHint')}</span></span>
-          </label>
+          {/* C6c: content always comes across; outcomes are numbered by module and linked through the confirmed crosswalk. */}
+          <p className="mt-4 rounded-xl border-[1.5px] border-line p-3 text-[14px] text-ink">
+            <span className="font-semibold">{t('bd.carry')}</span><span className="block text-[13px] text-muted">{t('bd.carryHint')}</span>
+          </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {can(session, 'roles.manage_platform')
               ? <Button loading={apply.isPending} onClick={() => apply.mutate(true)}>{t('bd.usePublish')}</Button>

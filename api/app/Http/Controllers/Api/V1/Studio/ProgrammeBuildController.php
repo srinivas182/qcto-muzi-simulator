@@ -41,7 +41,7 @@ final class ProgrammeBuildController extends Controller
     {
         $data = $request->validate([
             'publish' => ['boolean'],
-            'fresh' => ['sometimes', 'boolean'], // B2: start the new version empty (nothing carries over)
+            'fresh' => ['sometimes', 'boolean'], // B2, retired in C6c: accepted for older clients; content always comes across
             'structure' => ['required', 'array'],
             'structure.summary' => ['nullable', 'string', 'max:1000'],
             'structure.purpose' => ['nullable', 'string', 'max:2000'],

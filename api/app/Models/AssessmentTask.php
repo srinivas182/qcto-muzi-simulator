@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\DB;
  * @property string $status
  * @property int $content_version
  * @property Carbon|null $published_at
+ * @property list<string>|null $source_outcomes C6c: outcome codes it was tagged with before it came across
  * @property-read Activity|null $activity
  * @property-read ProgrammeVersion $version
  */
@@ -41,11 +42,11 @@ class AssessmentTask extends Model
     /** Which kinds of task each component allows. */
     public const KINDS = ['knowledge' => ['test'], 'practical' => ['simulator', 'observation'], 'workplace' => ['logbook']];
 
-    protected $fillable = ['programme_version_id', 'code', 'title', 'component', 'kind', 'activity_id', 'position', 'required', 'settings', 'content', 'draft', 'draft_updated_at', 'status', 'content_version', 'published_at', 'updated_by'];
+    protected $fillable = ['programme_version_id', 'code', 'title', 'component', 'kind', 'activity_id', 'position', 'required', 'settings', 'content', 'draft', 'draft_updated_at', 'status', 'content_version', 'published_at', 'updated_by', 'source_outcomes'];
 
     protected function casts(): array
     {
-        return ['required' => 'boolean', 'settings' => 'array', 'content' => 'array', 'draft' => 'array', 'draft_updated_at' => 'datetime', 'published_at' => 'datetime'];
+        return ['required' => 'boolean', 'settings' => 'array', 'content' => 'array', 'draft' => 'array', 'draft_updated_at' => 'datetime', 'published_at' => 'datetime', 'source_outcomes' => 'array'];
     }
 
     /** @return BelongsTo<Activity, $this> */

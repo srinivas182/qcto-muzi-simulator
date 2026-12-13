@@ -9,6 +9,7 @@ use App\Audit\AuditLogger;
 use App\Models\Activity;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
+use App\Programmes\Crosswalk;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -192,19 +193,21 @@ final class LessonStudio
      */
     public static function carryForward(ProgrammeVersion $from, ProgrammeVersion $to): int
     {
-        $codes = DB::table('outcomes')->where('programme_version_id', $to->id)->pluck('code')->flip();
         $n = 0;
         foreach (Activity::query()->where('programme_version_id', $from->id)->where('status', '<>', 'retired')->get() as $old) {
             if (Activity::query()->where('programme_version_id', $to->id)->where('code', $old->code)->exists()) {
                 continue;
             }
+            // C6c: links the new version has are kept, plus confirmed crosswalk links; the other codes stay as sources.
+            $codes = array_values(array_unique(array_merge((array) $old->source_outcomes, $old->outcomeCodes())));
             $copy = $old->replicate();
             $copy->programme_version_id = $to->id;
+            $copy->source_outcomes = Crosswalk::sourcesFor($to, $codes);
             $copy->save();
-            $links = array_values(array_filter($old->outcomeCodes(), fn ($c) => $codes->has($c)));
-            DB::table('activity_outcomes')->insert(array_map(fn ($c) => ['activity_id' => $copy->id, 'outcome_code' => $c], $links));
+            DB::table('activity_outcomes')->insert(array_map(fn ($c) => ['activity_id' => $copy->id, 'outcome_code' => $c], Crosswalk::linksFor($to, $codes)));
             $n++;
         }
+        Crosswalk::syncCoverage($to);
 
         return $n;
     }

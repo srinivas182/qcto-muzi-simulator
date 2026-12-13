@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\DB;
  * @property Carbon|null $published_at
  * @property array<string, mixed>|null $draft
  * @property Carbon|null $draft_updated_at
+ * @property list<string>|null $source_outcomes C6c: outcome codes it was tagged with before it came across to this version
  * @property-read ProgrammeVersion $version
  */
 class Activity extends Model
@@ -41,11 +42,11 @@ class Activity extends Model
 
     public const PUBLISHED = 'published';
 
-    protected $fillable = ['programme_version_id', 'kind', 'code', 'title', 'summary', 'position', 'required', 'weight', 'minutes', 'status', 'content_version', 'content', 'published_at', 'updated_by', 'draft', 'draft_updated_at', 'family', 'difficulty'];
+    protected $fillable = ['programme_version_id', 'kind', 'code', 'title', 'summary', 'position', 'required', 'weight', 'minutes', 'status', 'content_version', 'content', 'published_at', 'updated_by', 'draft', 'draft_updated_at', 'family', 'difficulty', 'source_outcomes'];
 
     protected function casts(): array
     {
-        return ['required' => 'boolean', 'weight' => 'integer', 'minutes' => 'integer', 'content_version' => 'integer', 'content' => 'array', 'published_at' => 'datetime', 'draft' => 'array', 'draft_updated_at' => 'datetime'];
+        return ['required' => 'boolean', 'weight' => 'integer', 'minutes' => 'integer', 'content_version' => 'integer', 'content' => 'array', 'published_at' => 'datetime', 'draft' => 'array', 'draft_updated_at' => 'datetime', 'source_outcomes' => 'array'];
     }
 
     /** @return BelongsTo<ProgrammeVersion, $this> */

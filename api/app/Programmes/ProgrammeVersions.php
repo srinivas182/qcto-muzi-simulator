@@ -89,12 +89,11 @@ final class ProgrammeVersions
                 ->get()
                 ->each(function (ProgrammeVersion $old) use ($version): void {
                     $old->update(['status' => ProgrammeVersion::RETIRED, 'retired_at' => now()]);
-                    // B2: a version imported "fresh" starts empty: the old content stays on the retired version (with
-                    // the cohorts and learner records on it) instead of attaching to new outcomes by matching codes.
-                    if (! (bool) ($version->source['fresh'] ?? false)) {
-                        LessonStudio::carryForward($old, $version); // lessons and scenarios move to the new version
-                        AssessmentPlans::carryForward($old, $version); // then the assessment plan
-                    }
+                    // C6c: content always comes across (B2's "start fresh" left the live programme empty). Links to
+                    // outcomes the new version has are kept; others wait as source outcomes for the expert-confirmed
+                    // crosswalk. Cohorts on the old version keep it, with their learner records.
+                    LessonStudio::carryForward($old, $version); // lessons and scenarios move to the new version
+                    AssessmentPlans::carryForward($old, $version); // then the assessment plan
                 });
 
             $version->update(['status' => ProgrammeVersion::PUBLISHED, 'published_by' => $actor?->id, 'published_at' => now()]);
