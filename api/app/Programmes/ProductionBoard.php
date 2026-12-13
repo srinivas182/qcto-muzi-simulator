@@ -131,7 +131,7 @@ final class ProductionBoard
 
         return [
             'id' => $a->id, 'kind' => $a->kind, 'code' => $a->code, 'title' => $a->title,
-            'status' => $a->status === Activity::PUBLISHED ? ($a->draft !== null ? 'published_changes' : 'published') : ($a->draft !== null || $a->content !== [] ? 'draft' : 'empty'),
+            'status' => $a->status === Activity::PUBLISHED ? ($a->draft !== null && empty($a->draft['live']) ? 'published_changes' : 'published') : ($a->draft !== null || $a->content !== [] ? 'draft' : 'empty'),
             'reviewed_by' => $review['en']['by'] ?? null, 'ai' => (bool) ($review['en']['ai'] ?? false) || (bool) ($d['ai'] ?? false),
             'outcomes' => $outcomes, 'step_outcomes' => array_values(array_unique($stepOutcomes)), 'languages' => $languages,
             'gates' => $gates, 'ready' => $gates === [],

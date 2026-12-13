@@ -276,7 +276,7 @@ final class ProgrammeBuild
         $review = (array) (($d ?: $c)['review']['en'] ?? []);
 
         return [
-            'id' => $id, 'code' => $code, 'title' => $title, 'status' => $status, 'changed' => ! empty($d),
+            'id' => $id, 'code' => $code, 'title' => $title, 'status' => $status, 'changed' => ! empty($d) && empty($d['live']), // a pilot's "live" review copy is not a change
             'ai' => ($review['ai'] ?? false) === true, 'reviewed' => isset($review['by']),
         ];
     }

@@ -10,6 +10,7 @@ use App\Models\Activity;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Programmes\Crosswalk;
+use App\Programmes\PilotLive;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -145,8 +146,17 @@ final class LessonStudio
         } else {
             unset($draft['review'][$locale]);
         }
+        $live = ! empty($a->draft['live']);
         $a->update(['draft' => $draft]);
         $this->audit->record($reviewed ? 'activities.reviewed' : 'activities.review_withdrawn', $a, null, ['locale' => $locale], $actor);
+        // Pilot go-live: the lesson is already live, so an expert's review of its review copy takes effect at once.
+        if ($live) {
+            try {
+                $this->publish($a->refresh(), $actor);
+            } catch (ValidationException) {
+                $a->update(['draft' => (array) $a->draft + ['live' => true]]);
+            }
+        }
 
         return $a;
     }
@@ -157,7 +167,8 @@ final class LessonStudio
         $draft = self::draftOf($a);
         [$blocks, $problems] = LessonContent::clean($draft['blocks']);
         $reviewed = fn (string $l) => isset($draft['review'][$l]['by']);
-        if (! $reviewed('en')) {
+        $pilot = PilotLive::allows($a);
+        if (! $reviewed('en') && ! $pilot) {
             $problems[] = 'A subject expert must review the English lesson before it is published.';
         }
         foreach ($blocks as $b) {
@@ -171,7 +182,8 @@ final class LessonStudio
         // Every translation is kept (so review can continue); learners see only reviewed ones (LessonContent::localise).
         $content = ['blocks' => $blocks, 'i18n' => $draft['i18n'], 'review' => $draft['review']];
         $changed = $content !== $a->content;
-        $a->fill(['content' => $content, 'draft' => null, 'content_version' => $a->status === Activity::PUBLISHED && $changed ? $a->content_version + 1 : $a->content_version])->save();
+        // Pilot go-live: an unreviewed lesson keeps its draft, so it stays in the experts' review queue.
+        $a->fill(['content' => $content, 'draft' => $reviewed('en') ? null : $draft + ['live' => true], 'content_version' => $a->status === Activity::PUBLISHED && $changed ? $a->content_version + 1 : $a->content_version])->save();
         $this->catalogue->publish($a, $actor);
 
         return $a;

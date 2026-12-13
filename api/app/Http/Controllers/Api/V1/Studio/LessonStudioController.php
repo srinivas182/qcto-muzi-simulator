@@ -188,7 +188,8 @@ final class LessonStudioController extends Controller
         return [
             'id' => $a->id, 'kind' => $a->kind, 'code' => $a->code, 'title' => $a->title, 'summary' => $a->summary, 'minutes' => $a->minutes,
             'weight' => $a->weight, 'required' => $a->required, 'status' => $a->status, 'content_version' => $a->content_version,
-            'has_draft' => $a->draft !== null, 'blocks' => count($draft['blocks']), 'steps' => count($draft['scenario']['steps'] ?? []), 'outcomes' => $a->outcomeCodes(),
+            'has_draft' => $a->draft !== null && empty($a->draft['live']), 'blocks' => count($draft['blocks']),
+            'awaiting_review' => $a->status === Activity::PUBLISHED && ! isset(((array) $a->content)['review']['en']['by']), 'steps' => count($draft['scenario']['steps'] ?? []), 'outcomes' => $a->outcomeCodes(),
             'family' => $a->family, 'difficulty' => $a->difficulty, 'level' => $a->kind === Activity::SCENARIO ? $a->level() : null,
             'review' => array_map(fn ($r) => isset($r['by']) ? 'reviewed' : 'ai', $draft['review']),
             'published_at' => $a->published_at?->toIso8601String(),
