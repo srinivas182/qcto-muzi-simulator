@@ -265,6 +265,7 @@ describe('HQ coverage and providers', () => {
     expect(await screen.findByText('1 earlier outcomes still need a confirmed link.')).toBeInTheDocument();
     expect(screen.getByText('Both are about logging.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Propose links with AI' })).not.toBeInTheDocument(); // experts confirm; HQ content staff propose
+    expect(screen.getByRole('button', { name: 'Confirm all proposed' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(sent[0]).toEqual({ method: 'PUT', body: { from: 'TS-1.1', to: 'TS-1.2' } }));
     expect(await screen.findByText('Confirmed')).toBeInTheDocument();

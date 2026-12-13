@@ -175,6 +175,20 @@ final class Crosswalk
         $this->record('programmes.crosswalk_confirmed', $programme, ['from' => $from, 'to' => $to], $actor);
     }
 
+    /**
+     * Confirms every proposed link at once, recorded under the person who clicks (never on someone else's behalf).
+     * Each still goes through confirm(), so content and coverage update exactly as for one link.
+     */
+    public function confirmAll(Programme $programme, User $actor): int
+    {
+        $rows = OutcomeCrosswalk::query()->where('programme_id', $programme->id)->where('status', OutcomeCrosswalk::PROPOSED)->get(['from_code', 'to_code']);
+        foreach ($rows as $r) {
+            $this->confirm($programme, $r->from_code, $r->to_code, $actor);
+        }
+
+        return $rows->count();
+    }
+
     /** An expert rejects a link: removes it, and only the content links that came from it. */
     public function reject(Programme $programme, string $from, string $to, User $actor): void
     {

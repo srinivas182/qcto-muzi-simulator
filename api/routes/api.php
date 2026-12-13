@@ -517,6 +517,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // C6c: the AI proposes crosswalk links; only an expert's own click confirms or rejects one.
             Route::post('/programmes/{programme}/crosswalk/propose', [CrosswalkController::class, 'propose'])
                 ->middleware(['permission:programmes.manage|content.publish', 'throttle:5,1'])->name('programmes.crosswalk.propose');
+            Route::post('/programmes/{programme}/crosswalk/confirm-all', [CrosswalkController::class, 'confirmAll'])->middleware(['permission:content.review', 'throttle:10,1'])->name('programmes.crosswalk.confirm-all');
             Route::put('/programmes/{programme}/crosswalk', [CrosswalkController::class, 'confirm'])->middleware(['permission:content.review', 'throttle:120,1'])->name('programmes.crosswalk.confirm');
             Route::delete('/programmes/{programme}/crosswalk', [CrosswalkController::class, 'reject'])->middleware(['permission:content.review', 'throttle:120,1'])->name('programmes.crosswalk.reject');
 

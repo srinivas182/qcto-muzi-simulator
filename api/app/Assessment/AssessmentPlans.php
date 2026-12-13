@@ -109,7 +109,7 @@ final class AssessmentPlans
     public static function problems(AssessmentTask $t): array
     {
         $d = self::draftOf($t);
-        [, $qProblems] = QuestionBank::clean($d['questions'], $t->outcomeCodes());
+        [, $qProblems] = QuestionBank::clean($d['questions'], $t->questionOutcomes());
         [, $sProblems] = QuestionBank::settings($t->kind, $d['settings'], count($d['questions']));
 
         return $t->kind === 'test' ? [...$qProblems, ...$sProblems] : $sProblems;
@@ -120,7 +120,7 @@ final class AssessmentPlans
     {
         $d = self::draftOf($t);
         if (array_key_exists('questions', $input) && $t->kind === 'test') {
-            [$questions] = QuestionBank::clean($input['questions'], $t->outcomeCodes());
+            [$questions] = QuestionBank::clean($input['questions'], $t->questionOutcomes());
             if ($questions !== $d['questions']) {
                 $d['review'] = []; // the English changed: every language needs another look
             }

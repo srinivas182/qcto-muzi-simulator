@@ -66,6 +66,9 @@ final class CrosswalkTest extends AccessTestCase
         $this->assertSame(2, OutcomeCrosswalk::query()->where('status', 'proposed')->count());
         $this->assertSame([], $this->item($new, 'TS-S01')->outcomeCodes());
 
+        // Confirm all at once: only for reviewers (tested on a copy of the state, then undone below by rejecting).
+        $this->hq('POST', '/programmes/technical-support/crosswalk/confirm-all', [], $designer)->assertForbidden();
+
         // Only an expert confirms: S01 and S02 (both carry TS-1.1) link to TS-M1.1, and the coverage map shows it.
         [$expertUser, $sme] = $this->fresh()->person(null, 'sme_reviewer', ['email' => 'nomsa@muzhi.test']);
         $this->hq('PUT', '/programmes/technical-support/crosswalk', ['from' => 'TS-1.1', 'to' => 'TS-M1.1'], $designer)->assertForbidden();
@@ -92,6 +95,13 @@ final class CrosswalkTest extends AccessTestCase
 
         // A later version of the same curriculum keeps the confirmed links by code, and the sources still travel.
         $this->assertSame(['TS-1.1', 'TS-4.1'], $this->item($new, 'TS-S02')->source_outcomes);
+
+        // "Confirm all proposed" confirms what is left proposed, under the clicker's name.
+        $this->assertSame(1, OutcomeCrosswalk::query()->where('status', 'proposed')->count()); // TS-4.1 → TS-M2.2
+        $this->hq('POST', '/programmes/technical-support/crosswalk/confirm-all', [], $sme)->assertOk()->assertJsonPath('confirmed', 1);
+        $this->assertSame(0, OutcomeCrosswalk::query()->where('status', 'proposed')->count());
+        $this->assertContains('TS-M2.2', $this->item($new, 'TS-L01')->outcomeCodes());
+        $this->assertSame($expertUser->id, OutcomeCrosswalk::query()->where('to_code', 'TS-M2.2')->value('confirmed_by'));
     }
 
     public function test_the_repair_renumbers_an_empty_fresh_curriculum_brings_the_content_across_and_content_waves_follow_the_crosswalk(): void

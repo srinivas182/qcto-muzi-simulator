@@ -472,6 +472,8 @@ const zu: Messages = {
   'cw.confirmed': "Kuqinisekisiwe",
   'cw.proposedBadge': "Kuphakanyisiwe",
   'cw.confirm': "Qinisekisa",
+  'cw.confirmAll': "Qinisekisa konke okuphakanyisiwe",
+  'cw.confirmedAll': "Izixhumanisi ezingu-{n} ziqinisekiswe ngegama lakho.",
   'cw.reject': "Yenqaba",
   'cw.remove': "Susa",
   'cw.addFor': "Engeza isixhumanisi se-{code}",

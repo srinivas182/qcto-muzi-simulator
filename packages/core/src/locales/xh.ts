@@ -472,6 +472,8 @@ const xh: Messages = {
   'cw.confirmed': "Kuqinisekisiwe",
   'cw.proposedBadge': "Kucetyisiwe",
   'cw.confirm': "Qinisekisa",
+  'cw.confirmAll': "Qinisekisa konke okucetyisiweyo",
+  'cw.confirmedAll': "Amakhonkco ali-{n} aqinisekiswe ngegama lakho.",
   'cw.reject': "Yala",
   'cw.remove': "Susa",
   'cw.addFor': "Yongeza ikhonkco le-{code}",

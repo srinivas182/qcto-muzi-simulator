@@ -66,4 +66,15 @@ class AssessmentTask extends Model
     {
         return DB::table('assessment_task_outcomes')->where('assessment_task_id', $this->id)->orderBy('outcome_code')->pluck('outcome_code')->all();
     }
+
+    /**
+     * The outcomes a question may be tagged with: the task's own, and (C6c) the earlier outcomes it carried across from a
+     * previous framework, so a carried-over test stays valid until the crosswalk links it to the curriculum.
+     *
+     * @return list<string>
+     */
+    public function questionOutcomes(): array
+    {
+        return array_values(array_unique([...$this->outcomeCodes(), ...array_map('strval', (array) $this->source_outcomes)]));
+    }
 }
