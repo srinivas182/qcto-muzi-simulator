@@ -128,9 +128,19 @@ final class CurriculumImport
     }
 
     /**
+     * C6c: curriculum outcomes are numbered by module (TS-M1.1), never like the workplace-outcome guide (TS-1.1), so a
+     * code never means two things across versions.
+     */
+    public static function code(Programme $programme, int $module, int $n): string
+    {
+        return "{$programme->prefix}-M{$module}.{$n}";
+    }
+
+    /**
      * Saves a previewed structure as the programme's next version. A platform admin may publish it straight away;
-     * otherwise it is sent for review. With $fresh (B2) the new version starts with no content: nothing carries over. Outcome codes follow the programme's prefix (TS-1.1, TS-1.2, …), so content
-     * already linked to the same codes carries over to the new version.
+     * otherwise it is sent for review. Outcomes are numbered by module (TS-M1.1). On publishing, the programme's content
+     * comes across with its earlier outcome codes kept as sources, to be linked through the expert-confirmed crosswalk
+     * (C6c). $fresh is kept for older callers and no longer changes anything: content is never left behind.
      *
      * @param  array<string, mixed>  $structure
      */
@@ -147,7 +157,7 @@ final class CurriculumImport
                 $n = $i + 1;
                 $areas[] = [
                     'number' => $n, 'title' => (string) $d['title'], 'credits' => isset($d['credits']) && is_numeric($d['credits']) ? max(1, min(200, (int) $d['credits'])) : null,
-                    'outcomes' => array_map(fn (array $o, int $k) => ['code' => "{$programme->prefix}-{$n}.".($k + 1), 'statement' => (string) $o['statement'], 'plain_words' => $o['plain_words'] ?? null], array_values((array) $d['outcomes']), array_keys(array_values((array) $d['outcomes']))),
+                    'outcomes' => array_map(fn (array $o, int $k) => ['code' => self::code($programme, $n, $k + 1), 'statement' => (string) $o['statement'], 'plain_words' => $o['plain_words'] ?? null], array_values((array) $d['outcomes']), array_keys(array_values((array) $d['outcomes']))),
                     'evidence' => array_values((array) ($d['evidence'] ?? [])),
                 ];
             }

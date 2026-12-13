@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box, PlayCircle } from 'lucide-react';
+import { Box, Check, GitMerge, PlayCircle, Sparkles, X } from 'lucide-react';
 import type { CoverageChannel, CoverageStatus, ProgrammeCoverage, ProgrammeVersionContent } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
-import { Card, cx, Skeleton, useToast } from '../../components/ui';
+import { Badge, Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { ReadinessRing } from './ReadinessRing';
+import { useSignedIn } from '../../app/access';
+import { can } from '../../lib/session';
 
 const STATUSES: CoverageStatus[] = ['planned', 'in_production', 'linked'];
 const TONE: Record<CoverageStatus | 'none', string> = {
@@ -56,6 +58,8 @@ export function CoverageTab({ code, content, editable }: { code: string; content
           <p className="col-span-3 text-[13px] text-muted">{t('cov.explain')}</p>
         </div>
       </Card>
+
+      <CrosswalkPanel code={code} />
 
       <div role="radiogroup" aria-label={t('cov.filter')} className="inline-flex rounded-xl bg-surface-2 p-1">
         {(['all', 'gaps', 'planned', 'ready'] as Filter[]).map((f) => (
@@ -132,5 +136,94 @@ function StatusPicker({ channel, outcome, value, title, editable, onChange }: {
         {STATUSES.map((s) => <option key={s} value={s}>{t(`cov.status.${s}` as MessageKey)}</option>)}
       </select>
     </label>
+  );
+}
+
+interface CrosswalkLink { to: string; statement: string | null; status: 'proposed' | 'confirmed'; reason: string | null }
+interface CrosswalkView {
+  sources: { code: string; statement: string | null; items: number; links: CrosswalkLink[] }[];
+  outcomes: { code: string; statement: string; area: string }[];
+  unconfirmed: number;
+}
+
+/**
+ * C6c: content that came across from an earlier outcome framework keeps the codes it was tagged with. Here the AI
+ * proposes which curriculum outcomes each earlier one serves, and an expert confirms, rejects or adds each link: only
+ * confirmed links reach the content and the readiness above. Shown only while some content carries earlier codes.
+ */
+function CrosswalkPanel({ code }: { code: string }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const session = useSignedIn();
+  const expert = can(session, 'content.review');
+  const proposer = can(session, 'programmes.manage') || can(session, 'content.publish');
+  const key = ['hq-crosswalk', code] as const;
+  const q = useQuery({ queryKey: key, queryFn: async () => (await api<{ data: CrosswalkView }>(`/platform/programmes/${code}/crosswalk`)).data });
+  const [adding, setAdding] = useState<Record<string, string>>({});
+  const done = (data: CrosswalkView) => { qc.setQueryData(key, data); void qc.invalidateQueries({ queryKey: coverageKey(code) }); };
+  const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
+  const propose = useMutation({
+    mutationFn: () => api<{ data: CrosswalkView; proposed: number }>(`/platform/programmes/${code}/crosswalk/propose`, { method: 'POST' }),
+    onSuccess: (r) => { done(r.data); toast(t('cw.proposed', { n: r.proposed })); }, onError: fail,
+  });
+  const decide = useMutation({
+    mutationFn: ({ from, to, ok }: { from: string; to: string; ok: boolean }) =>
+      api<{ data: CrosswalkView }>(`/platform/programmes/${code}/crosswalk`, { method: ok ? 'PUT' : 'DELETE', body: { from, to } }),
+    onSuccess: (r) => done(r.data), onError: fail,
+  });
+  const v = q.data;
+  if (!v || v.sources.length === 0) return null;
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-2xl">
+          <h3 className="flex items-center gap-2 text-[16px] font-bold text-ink"><GitMerge aria-hidden className="size-4.5 text-brand" />{t('cw.title')}</h3>
+          <p className="mt-1 text-[13px] text-muted">{t('cw.lead')}</p>
+          {v.unconfirmed > 0 && <p className="mt-2 text-[13px] font-semibold text-[#8A5A00] dark:text-[#F5C46B]">{t('cw.waiting', { n: v.unconfirmed })}</p>}
+        </div>
+        {proposer && <Button variant="secondary" loading={propose.isPending} onClick={() => propose.mutate()}><Sparkles className="size-4" />{t('cw.propose')}</Button>}
+      </div>
+      <ul className="mt-4 divide-y divide-line">
+        {v.sources.map((s) => (
+          <li key={s.code} className="grid gap-2 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <div>
+              <span className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-bold text-muted">{s.code}</span>
+              <p className="mt-1 text-[14px] text-ink">{s.statement ?? t('cw.noStatement')}</p>
+              <p className="text-[12px] text-muted">{t('cw.items', { n: s.items })}</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              {s.links.length === 0 && <p className="text-[13px] text-muted">{t('cw.none')}</p>}
+              {s.links.map((l) => (
+                <div key={l.to} className={cx('rounded-lg border p-2.5', l.status === 'confirmed' ? 'border-[#0B7A5C]/40' : 'border-dashed border-line')}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] font-bold text-muted">{l.to}</span>
+                    <span className="min-w-0 flex-1 text-[13px] text-ink">{l.statement}</span>
+                    {l.status === 'confirmed' ? <Badge tone="success">{t('cw.confirmed')}</Badge> : <Badge tone="warning">{t('cw.proposedBadge')}</Badge>}
+                  </div>
+                  {l.reason && <p className="mt-1 text-[12px] text-muted">{l.reason}</p>}
+                  {expert && (
+                    <div className="mt-2 flex gap-2">
+                      {l.status !== 'confirmed' && <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate({ from: s.code, to: l.to, ok: true })}><Check className="size-3.5" />{t('cw.confirm')}</Button>}
+                      <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate({ from: s.code, to: l.to, ok: false })}><X className="size-3.5" />{t(l.status === 'confirmed' ? 'cw.remove' : 'cw.reject')}</Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {expert && (
+                <div className="flex gap-2">
+                  <select aria-label={t('cw.addFor', { code: s.code })} value={adding[s.code] ?? ''} onChange={(e) => setAdding({ ...adding, [s.code]: e.target.value })}
+                    className="h-9 min-w-0 flex-1 rounded-lg border-[1.5px] border-line bg-surface px-2 text-[13px] text-ink">
+                    <option value="">{t('cw.choose')}</option>
+                    {v.outcomes.filter((o) => !s.links.some((l) => l.to === o.code)).map((o) => <option key={o.code} value={o.code}>{o.code}: {o.statement}</option>)}
+                  </select>
+                  <Button size="sm" variant="secondary" disabled={!adding[s.code] || decide.isPending} onClick={() => { decide.mutate({ from: s.code, to: adding[s.code]!, ok: true }); setAdding({ ...adding, [s.code]: '' }); }}>{t('cw.add')}</Button>
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

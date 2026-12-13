@@ -241,6 +241,38 @@ describe('HQ coverage and providers', () => {
     expect(screen.queryByText('Log each request as a ticket with accurate details.')).not.toBeInTheDocument();
   });
 
+  it('C6c: an expert confirms the AI-proposed links from earlier outcomes to the curriculum, or adds one', async () => {
+    let view = {
+      sources: [{ code: 'TS-1.1', statement: 'Receive and log a request', items: 3, links: [{ to: 'TS-1.2', statement: 'Log each request as a ticket with accurate details.', status: 'proposed', reason: 'Both are about logging.' }] }],
+      outcomes: [{ code: 'TS-1.1', statement: 'Greet the user', area: 'Service desk' }, { code: 'TS-1.2', statement: 'Log each request as a ticket with accurate details.', area: 'Service desk' }],
+      unconfirmed: 1,
+    };
+    const sent: { method?: string; body: unknown }[] = [];
+    mockApi({
+      '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },
+      '/platform/programmes/technical-support/coverage': { data: coverage },
+      '/platform/programmes/technical-support/crosswalk': (init?: RequestInit) => {
+        if (init?.method && init.method !== 'GET') {
+          const body = JSON.parse(String(init.body)) as { from: string; to: string };
+          sent.push({ method: init.method, body });
+          if (init.method === 'PUT') view = { ...view, unconfirmed: 0, sources: [{ ...view.sources[0]!, links: [{ ...view.sources[0]!.links[0]!, to: body.to, status: 'confirmed' }] }] };
+        }
+        return { data: view };
+      },
+    }, hq(['programmes.view', 'content.review']));
+    renderAt('/hq/programmes/technical-support');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Coverage' }));
+    expect(await screen.findByText('1 earlier outcomes still need a confirmed link.')).toBeInTheDocument();
+    expect(screen.getByText('Both are about logging.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Propose links with AI' })).not.toBeInTheDocument(); // experts confirm; HQ content staff propose
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(sent[0]).toEqual({ method: 'PUT', body: { from: 'TS-1.1', to: 'TS-1.2' } }));
+    expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add a link for TS-1.1' }), { target: { value: 'TS-1.1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(sent[1]).toEqual({ method: 'PUT', body: { from: 'TS-1.1', to: 'TS-1.1' } }));
+  });
+
   it('lets provider managers switch additions on for one provider', async () => {
     const calls = mockApi({
       '/platform/providers': { data: [{ id: 'p-1', name: 'Ubuntu Skills Academy', slug: 'ubuntu', status: 'active', programme_additions: false }] },

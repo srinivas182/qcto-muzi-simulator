@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\V1\Platform\TrainerPresenterAdminController;
 use App\Http\Controllers\Api\V1\PresenterTrialReviewController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
 use App\Http\Controllers\Api\V1\Programmes\CoverageController;
+use App\Http\Controllers\Api\V1\Programmes\CrosswalkController;
 use App\Http\Controllers\Api\V1\Programmes\PlatformProgrammeController;
 use App\Http\Controllers\Api\V1\Programmes\ProductionController;
 use App\Http\Controllers\Api\V1\Programmes\ProgrammeStudioController;
@@ -451,6 +452,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/simulators', [SimulatorGalleryController::class, 'index'])->name('simulators.index');
                 Route::get('/simulators/{activity}', [SimulatorGalleryController::class, 'show'])->whereUuid('activity')->name('simulators.show');
                 Route::get('/programmes/{programme}/coverage', [CoverageController::class, 'show'])->name('programmes.coverage');
+                Route::get('/programmes/{programme}/crosswalk', [CrosswalkController::class, 'show'])->name('programmes.crosswalk'); // C6c
                 Route::get('/reference-pages', [ReferencePageController::class, 'index'])->name('reference-pages.index');
                 Route::get('/reference-pages/{page}', [ReferencePageController::class, 'show'])->name('reference-pages.show');
             });
@@ -510,6 +512,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::post('/assessment-tasks/{task}/publish', [AssessmentPlanController::class, 'publish'])->whereUuid('task')->middleware('permission:content.publish')->name('assessment-tasks.publish');
             Route::put('/programmes/{programme}/coverage/{code}', [CoverageController::class, 'update'])
                 ->middleware('permission:programmes.manage|content.author')->name('programmes.coverage.update');
+            // C6c: the AI proposes crosswalk links; only an expert's own click confirms or rejects one.
+            Route::post('/programmes/{programme}/crosswalk/propose', [CrosswalkController::class, 'propose'])
+                ->middleware(['permission:programmes.manage|content.publish', 'throttle:5,1'])->name('programmes.crosswalk.propose');
+            Route::put('/programmes/{programme}/crosswalk', [CrosswalkController::class, 'confirm'])->middleware(['permission:content.review', 'throttle:120,1'])->name('programmes.crosswalk.confirm');
+            Route::delete('/programmes/{programme}/crosswalk', [CrosswalkController::class, 'reject'])->middleware(['permission:content.review', 'throttle:120,1'])->name('programmes.crosswalk.reject');
 
             Route::middleware('permission:billing.view')->prefix('/billing')->name('billing.')->group(function (): void {
                 Route::get('/summary', [PlatformBillingController::class, 'summary'])->name('summary');

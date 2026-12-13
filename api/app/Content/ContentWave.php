@@ -11,6 +11,7 @@ use App\Learning\ScenarioContent;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
 use App\Models\ProgrammeVersion;
+use App\Programmes\Crosswalk;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\CellphoneRepair;
 use Database\Seeders\Content\CellphoneRepair25;
@@ -98,7 +99,8 @@ final class ContentWave
                     throw new RuntimeException("{$s['code']}: ".implode(' ', $problems));
                 }
                 $a = $this->catalogue->create($version, ['kind' => Activity::SCENARIO, 'code' => $s['code'], 'title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'],
-                    'weight' => $s['weight'], 'family' => $s['family'], 'difficulty' => $s['difficulty'], 'content' => $content + ['i18n' => [], 'review' => []]], $s['outcomes']);
+                    'weight' => $s['weight'], 'family' => $s['family'], 'difficulty' => $s['difficulty'], 'content' => $content + ['i18n' => [], 'review' => []],
+                    'source_outcomes' => Crosswalk::sourcesFor($version, $s['outcomes'])], Crosswalk::linksFor($version, $s['outcomes']));
                 $this->catalogue->publish($a);
                 $count['scenarios']++;
             }
@@ -114,7 +116,8 @@ final class ContentWave
                     throw new RuntimeException("{$l['code']}: ".implode(' ', $problems));
                 }
                 $a = $this->catalogue->create($version, ['kind' => Activity::LESSON, 'code' => $l['code'], 'title' => $l['title'], 'summary' => $l['summary'], 'minutes' => $l['minutes'],
-                    'weight' => 1, 'content' => ['blocks' => $clean, 'i18n' => [], 'review' => []]], $l['outcomes']);
+                    'weight' => 1, 'content' => ['blocks' => $clean, 'i18n' => [], 'review' => []], 'source_outcomes' => Crosswalk::sourcesFor($version, $l['outcomes'])],
+                    Crosswalk::linksFor($version, $l['outcomes']));
                 $this->catalogue->publish($a);
                 $count['lessons']++;
             }
@@ -133,9 +136,9 @@ final class ContentWave
                 $task = AssessmentTask::query()->create([
                     'programme_version_id' => $version->id, 'code' => $t['code'], 'title' => $t['title'], 'component' => 'knowledge', 'kind' => 'test', 'required' => true,
                     'position' => (int) AssessmentTask::query()->where('programme_version_id', $version->id)->max('position') + 1,
-                    'settings' => $settings, 'content' => [], 'draft' => ['questions' => $clean, 'settings' => $settings, 'i18n' => [], 'review' => []], 'draft_updated_at' => now(),
+                    'settings' => $settings, 'content' => [], 'draft' => ['questions' => $clean, 'settings' => $settings, 'i18n' => [], 'review' => []], 'draft_updated_at' => now(), 'source_outcomes' => Crosswalk::sourcesFor($version, $t['outcomes']),
                 ]);
-                DB::table('assessment_task_outcomes')->insert(array_map(fn (string $c) => ['assessment_task_id' => $task->id, 'outcome_code' => $c], $t['outcomes']));
+                DB::table('assessment_task_outcomes')->insert(array_map(fn (string $c) => ['assessment_task_id' => $task->id, 'outcome_code' => $c], Crosswalk::linksFor($version, $t['outcomes'])));
                 $count['tests']++;
             }
         });
