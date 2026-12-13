@@ -218,6 +218,8 @@ cmd_update() {
     # anything already there, or edited by HQ, is left as it is. On a curriculum version the jobs link through the
     # expert-confirmed crosswalk (C6c). Question banks stay drafts until an SME reviews them; nothing is marked reviewed.
     artisan content:wave1 || say "Content wave not loaded (see above); the update itself is fine."
+    # Every class follows the newest published version of its programme, keeping its learners' records (13 Dec 2026).
+    artisan cohorts:move-to-latest || say "Classes not moved to the newest version (see above); the update itself is fine."
     ok "Updated to $tag."
   else
     printf '\033[1;31m✗ Release %s failed its checks. Rolling back to %s…\033[0m\n' "$tag" "$from" >&2

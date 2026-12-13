@@ -178,9 +178,10 @@ final class CurriculumImport
             if ($publish && $actor->hasPermission('roles.manage_platform')) {
                 $this->studio->approve($programme, 'Checked on import.', $actor);
                 $published = $this->studio->publish($programme, $actor);
-                // A programme in pilot go-live launches by itself: content linked, gaps drafted, all live (ProgrammeLaunch).
-                if ($programme->refresh()->pilot_live) {
-                    app(ProgrammeLaunch::class)->start($programme, $actor);
+                // Import is the only click (Srini, 13 Dec 2026): the programme launches by itself: everything live,
+                // content linked to the curriculum, gaps drafted, the final practical, presenter videos and previews.
+                if ((bool) config('content.auto_launch')) {
+                    app(ProgrammeLaunch::class)->start($programme->refresh(), $actor, videos: true);
                 }
 
                 return $published;

@@ -70,6 +70,10 @@ final class HeyGen
 
     private const API = 'https://api.heygen.com/v3';
 
+    /** Accent names for voice locales, so "South Africa" finds en-ZA voices. */
+    private const REGIONS = ['ZA' => 'South Africa', 'US' => 'United States', 'GB' => 'United Kingdom', 'AU' => 'Australia', 'IN' => 'India', 'NG' => 'Nigeria',
+        'KE' => 'Kenya', 'IE' => 'Ireland', 'CA' => 'Canada', 'NZ' => 'New Zealand', 'GH' => 'Ghana', 'ZW' => 'Zimbabwe'];
+
     public function engine(): string
     {
         $e = (string) ($this->settings->get(self::SETTING_ENGINE) ?? 'avatar_iii');
@@ -234,8 +238,16 @@ final class HeyGen
      */
     private function voiceRow(array $x, bool $own): array
     {
+        $language = (string) ($x['language'] ?? ($own ? '' : 'English'));
+        // 13 Dec 2026: the accent too, so HQ can search "South Africa" (from HeyGen's accent or locale, e.g. en-ZA).
+        $region = is_string($x['locale'] ?? null) && preg_match('/[-_]([A-Za-z]{2})$/', (string) $x['locale'], $m) === 1 ? (self::REGIONS[strtoupper($m[1])] ?? strtoupper($m[1])) : null;
+        $accent = is_string($x['accent'] ?? null) && trim((string) $x['accent']) !== '' ? trim((string) $x['accent']) : $region;
+        if ($accent !== null && ! str_contains(strtolower($language), strtolower($accent))) {
+            $language = trim("{$language} ({$accent})");
+        }
+
         return [
-            'id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => (string) ($x['language'] ?? ($own ? '' : 'English')),
+            'id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => $language,
             'gender' => self::gender($x['gender'] ?? null), 'sample' => $x['preview_audio_url'] ?? null, 'own' => $own,
         ];
     }
@@ -353,7 +365,7 @@ final class HeyGen
 
     private function cacheKey(): string
     {
-        return 'heygen-catalogue-v4:'.substr(hash('sha256', $this->key()), 0, 16);
+        return 'heygen-catalogue-v5:'.substr(hash('sha256', $this->key()), 0, 16);
     }
 
     private function error(Response $r): string
