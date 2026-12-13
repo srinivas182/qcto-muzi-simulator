@@ -863,11 +863,17 @@ final class AttemptSyncTest extends AccessTestCase
         Queue::fake();
         $make()->assertStatus(202);
         Queue::assertPushed(MakeAvatarVideo::class);
-        // Run it: start, then (a minute later) fetch the finished video.
+        // Run it: start, then (a minute later) a NEW job carrying the video's id fetches the finished video. 13 Dec 2026:
+        // waiting used release(), which re-queued the job without the id, so every retry started another paid video.
         $job = new MakeAvatarVideo($this->a['L2']->id, 'avataraa', $hqUser->id);
         app()->call([$job, 'handle']);
-        $this->assertSame('vid123', $job->videoId);
-        app()->call([$job, 'handle']);
+        $next = Queue::pushed(MakeAvatarVideo::class)->last();
+        $this->assertSame(['vid123', 1], [$next->videoId, $next->polls]);
+        $this->assertSame('making', MakeAvatarVideo::statusOf($this->a['L2']->id, 'avataraa')['status'] ?? null);
+        $make()->assertUnprocessable(); // a second click while it is being made would pay for another video
+        app()->call([$next, 'handle']);
+        Http::assertSentCount(3); // one start, one status check, one download: never a second start
+        $this->assertSame('ready', MakeAvatarVideo::statusOf($this->a['L2']->id, 'avataraa')['status'] ?? null);
         Http::assertSent(fn ($r) => $r->url() === 'https://api.heygen.com/v3/videos' && $r['script'] === 'Welcome to fault finding.' && $r['avatar_id'] === 'av_sipho'
             && $r['type'] === 'avatar' && $r['aspect_ratio'] === '9:16' && $r['engine'] === ['type' => 'avatar_iii']); // A6: v3 API, cheapest engine by default
         $draft = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf($this->a['L2']->refresh()), platform: true);
@@ -893,11 +899,15 @@ final class AttemptSyncTest extends AccessTestCase
             'api.synthesia.io/v2/videos/syn-vid-1' => Http::sequence()->push(['id' => 'syn-vid-1', 'status' => 'in_progress'])->push(['id' => 'syn-vid-1', 'status' => 'complete', 'download' => 'https://files.synthesia.test/v.mp4']),
             'files.synthesia.test/*' => Http::response(file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
         ]);
+        Queue::fake();
         $job = new MakeAvatarVideo($this->a['L2']->id, 'avataraa', $hqUser->id);
         app()->call([$job, 'handle']);
-        $this->assertSame('synthesia:syn-vid-1', $job->videoId);
-        app()->call([$job, 'handle']); // still rendering or in moderation: check again later
-        app()->call([$job, 'handle']);
+        $next = Queue::pushed(MakeAvatarVideo::class)->last();
+        $this->assertSame('synthesia:syn-vid-1', $next->videoId);
+        app()->call([$next, 'handle']); // still rendering or in moderation: check again later, in another new job
+        $again = Queue::pushed(MakeAvatarVideo::class)->last();
+        $this->assertSame(['synthesia:syn-vid-1', 2], [$again->videoId, $again->polls]);
+        app()->call([$again, 'handle']);
         Http::assertSent(fn ($r) => $r->url() === 'https://api.synthesia.io/v2/videos' && $r->method() === 'POST' && $r->header('Authorization')[0] === 'syn_test_key_abcdef9876'
             && $r['input'][0]['scriptText'] === 'Welcome to fault finding.' && $r['input'][0]['avatar'] === 'anna_costume1_cameraA' && $r['aspectRatio'] === '9:16' && $r['visibility'] === 'private');
         $draft = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf($this->a['L2']->refresh()), platform: true);
@@ -928,7 +938,9 @@ final class AttemptSyncTest extends AccessTestCase
         ]);
         $job = new MakeTrialVideo($first['id'], 'heygen', $hqUser->id);
         app()->call([$job, 'handle']);
-        app()->call([$job, 'handle']);
+        $next = Queue::pushed(MakeTrialVideo::class)->last();
+        $this->assertNotNull($next->ref); // carried to the next check: never a second start
+        app()->call([$next, 'handle']);
         Http::assertSent(fn ($r) => $r->url() === 'https://api.heygen.com/v3/videos' && $r['script'] === $topics[0]['script']);
         $this->fresh()->post($this->url("/platform/presenter-trials/{$first['id']}/upload", self::HQ), ['service' => 'synthesia', 'file' => $this->mp4Copy()], $this->bearer($hq) + ['Accept' => 'application/json'])->assertOk();
         $board = $this->fresh()->getJson($base, $this->bearer($hq))->assertOk()->json('data');
@@ -1002,7 +1014,9 @@ final class AttemptSyncTest extends AccessTestCase
         ]);
         $job = new MakeTrainerVideo($videoId, $this->ubuntu->id);
         app()->call([$job, 'handle']);
-        app()->call([$job, 'handle']);
+        $next = Queue::pushed(MakeTrainerVideo::class)->last();
+        $this->assertNotNull($next->ref); // the next check carries the video's ref: never a second start
+        app()->call([$next, 'handle']);
         Http::assertSent(fn ($r) => $r->url() === 'https://api.heygen.com/v3/videos' && $r['avatar_id'] === 'av_dlamini' && $r['script'] === 'Welcome to fault finding.');
 
         // This academy's learner sees the trainer; the block names them.

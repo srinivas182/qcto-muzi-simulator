@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clapperboard, Image as ImageIcon, Languages, Plus, Save, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clapperboard, Image as ImageIcon, Languages, Loader2, Plus, Save, Sparkles, Trash2, Upload } from 'lucide-react';
 import { EXPLAINER_ICONS, localiseBlocks, type ContentAssetItem, type ContentLocale, type LessonBlock, type LessonBlockType, type LessonI18n, type StudioActivityDetail } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { LessonView } from '../../components/lesson/LessonView';
@@ -9,6 +9,7 @@ import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../c
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
+import { relativeTime } from '../../lib/time';
 
 const LOCALES: ContentLocale[] = ['en', 'zu', 'xh', 'af'];
 const TYPES: LessonBlockType[] = ['avatar', 'explainer', 'narration', 'text', 'keypoints', 'cards', 'image', 'check', 'video', 'try'];
@@ -66,9 +67,25 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
     onSuccess: (r, v) => done(r, v.msg),
     onError: (e) => toast(errorText(e, t('common.error')), 'error'),
   });
+  // Presenter videos take minutes: their status is checked every 20 s while one is being made, and the lesson reloads
+  // when it is ready (unless there are unsaved edits).
+  const [making, setMaking] = useState(() => Object.values(a.videos ?? {}).some((v) => v?.status === 'making'));
+  const videos = useQuery({
+    queryKey: ['studio-videos', a.id], enabled: making, refetchInterval: 20_000,
+    queryFn: async () => (await api<{ data: StudioActivityDetail }>(`/platform/activities/${a.id}`)).data.videos ?? {},
+  });
+  const status = videos.data ?? a.videos ?? {};
+  useEffect(() => {
+    if (!videos.data) return;
+    const still = Object.values(videos.data).some((v) => v?.status === 'making');
+    if (!still) {
+      setMaking(false);
+      if (!dirty) void qc.invalidateQueries({ queryKey: ['studio-activity', a.id] });
+    }
+  }, [videos.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const avatar = useMutation({
     mutationFn: (blockId: string) => api(`/platform/activities/${a.id}/avatar`, { method: 'POST', body: { block_id: blockId } }),
-    onSuccess: () => toast(t('ls.avatarQueued')),
+    onSuccess: () => { toast(t('ls.avatarQueued')); setMaking(true); void videos.refetch(); },
     onError: (e) => toast(errorText(e, t('common.error')), 'error'),
   });
   const save = () => call.mutate({ path: '', method: 'PATCH', body: { blocks, i18n }, msg: t('ls.saved') });
@@ -138,7 +155,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
                 )}
               </div>
               {locale === 'en'
-                ? <BlockEditor b={b} onChange={(x) => setBlock(i, x)} readOnly={!author} assets={assets} onAsset={(x) => setAssets((all) => ({ ...all, [x.id]: x }))} scenarios={a.scenarios} outcomes={a.outcome_details} onAvatar={(blockId) => guard(() => avatar.mutate(blockId))()} />
+                ? <BlockEditor b={b} onChange={(x) => setBlock(i, x)} readOnly={!author} assets={assets} onAsset={(x) => setAssets((all) => ({ ...all, [x.id]: x }))} scenarios={a.scenarios} outcomes={a.outcome_details} onAvatar={(blockId) => guard(() => avatar.mutate(blockId))()} video={status[b.id]} />
                 : <TranslationEditor b={b} tr={i18n[locale as 'zu']?.[b.id] ?? {}} onChange={(f, v) => setTr(b.id, f, v)} readOnly={!author} />}
             </Card>
           ))}
@@ -200,11 +217,12 @@ function Upload_({ kind, label, assetId, assets, onUploaded, readOnly }: { kind:
   );
 }
 
-function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, onAvatar }: {
+function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, onAvatar, video }: {
   b: LessonBlock; onChange: (b: LessonBlock) => void; readOnly: boolean; assets: Record<string, ContentAssetItem>; onAsset: (a: ContentAssetItem) => void;
   scenarios: { code: string; title: string }[]; outcomes: { code: string; statement: string }[]; onAvatar?: (blockId: string) => void;
+  video?: { status: 'making' | 'ready' | 'failed'; at: string; error?: string };
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   switch (b.type) {
     case 'avatar': return (
       <div className="space-y-3">
@@ -215,8 +233,13 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
           </select>
         </label>
         <Text label={t('ls.f.presenterSays')} rows={3} value={b.script} readOnly={readOnly} onChange={(script) => onChange({ ...b, script })} />
-        <p className="text-[12px] text-muted">{b.video_asset_id ? t('ls.avatarMade') : t('ls.avatarNarrator')}</p>
-        {!readOnly && onAvatar && <Button size="sm" variant="secondary" icon={<Clapperboard className="size-4" />} onClick={() => onAvatar(b.id)}>{t(b.video_asset_id ? 'ls.avatarRemake' : 'ls.avatarMake')}</Button>}
+        {video?.status === 'making'
+          ? <p role="status" className="flex items-center gap-1.5 text-[12px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('ls.avatarMaking', { since: relativeTime(video.at, locale) })}</p>
+          : video?.status === 'failed'
+            ? <p role="alert" className="text-[12px] font-semibold text-[#B42318]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>
+            : <p className="text-[12px] text-muted">{b.video_asset_id ? t('ls.avatarMade') : t('ls.avatarNarrator')}</p>}
+        {b.video_asset_id && assets[b.video_asset_id]?.url && <video src={assets[b.video_asset_id]!.url} controls preload="metadata" className="max-h-72 rounded-lg bg-black" aria-label={t('ls.avatarPreview')} />}
+        {!readOnly && onAvatar && video?.status !== 'making' && <Button size="sm" variant="secondary" icon={<Clapperboard className="size-4" />} onClick={() => onAvatar(b.id)}>{t(b.video_asset_id ? 'ls.avatarRemake' : 'ls.avatarMake')}</Button>}
       </div>
     );
     case 'explainer': return (

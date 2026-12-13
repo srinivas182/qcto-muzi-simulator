@@ -243,6 +243,8 @@ export interface StudioActivityDetail extends StudioActivity {
   scenarios: { code: string; title: string }[];
   assets: Record<string, ContentAssetItem>;
   ai_ready: boolean;
+  /** Presenter videos per avatar block: being made (since), ready, or failed with the service's reason. */
+  videos?: Record<string, { status: 'making' | 'ready' | 'failed'; at: string; error?: string }>;
 }
 
 /** Apply a language's translation to blocks (fields missing in the translation stay in English). */
