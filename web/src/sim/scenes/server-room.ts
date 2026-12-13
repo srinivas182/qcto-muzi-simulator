@@ -50,6 +50,19 @@ const unit = (x: number, y: number, c: number, ok: boolean): PropNode => ({
   ],
 });
 
+/** The second rack as one node: the drawn frame and servers, replaced by the rack model on the Detailed look. */
+const SECOND: [number, number, number] = [-0.68, 1.0, RACK_Z - 0.02];
+const at = (p: [number, number, number] | undefined, base: [number, number, number] = [0, 0, 0]): [number, number, number] =>
+  [(p?.[0] ?? 0) + base[0] - SECOND[0], (p?.[1] ?? 0) + base[1] - SECOND[1], (p?.[2] ?? 0) + base[2] - SECOND[2]];
+const secondRack = (): PropNode => ({
+  s: ['box', 0.001, 0.001, 0.001], c: 0x111827, p: SECOND, model: 'server-rack-42u.glb', fit: [0, 0, 0], fitBox: [0.62, 2.0, 0.76], fitStretch: true,
+  kids: [
+    ...rackFrame(SECOND[0]).map((k) => ({ ...k, p: at(k.p as [number, number, number]) })),
+    ...Array.from({ length: 14 }, (_, i) => unit(SECOND[0], 0.42 + i * 0.1, i % 4 === 2 ? 0x475569 : 0x334155, i % 5 !== 3))
+      .flatMap((u) => (u.kids ?? []).map((k) => ({ ...k, p: at(k.p as [number, number, number], u.p as [number, number, number]) }))),
+  ],
+});
+
 export const serverRoom: SceneDef = {
   id: 'server-room',
   camera: { at: [0.3, 1.05, -0.1], height: 1.45, dist: 2.9, narrow: 3.5 },
@@ -67,9 +80,9 @@ export const serverRoom: SceneDef = {
     { s: ['box', 0.3, 0.3, 0.12], c: 0xdc2626, p: [-1.3, 0.9, -0.9] }, // gas suppression panel
     // The rack: an open frame (sides, top, plinth, back) so the equipment shows through the glass door.
     ...rackFrame(0),
-    // A second, locked rack beside it, full of running servers: the room feels real.
-    ...rackFrame(-0.68),
-    ...Array.from({ length: 14 }, (_, i) => unit(-0.68, 0.42 + i * 0.1, i % 4 === 2 ? 0x475569 : 0x334155, i % 5 !== 3)),
+    // A second, locked rack beside it, full of running servers: the room feels real. 13 Dec 2026: on the Detailed and
+    // Cinematic looks an MCS-made 42U rack model takes its place (its frame and servers are this node's decoration).
+    secondRack(),
     { s: ['box', 0.6, 1.96, 0.012], c: 0x93c5fd, see: 0.8, m: 'glass', p: [-0.68, 1.0, FRONT + 0.05] },
     {
       s: ['box', 0.6, 1.96, 0.012], id: 'rack-door', c: 0x93c5fd, see: 0.78, m: 'glass', p: [0, 1.0, FRONT + 0.05], t: 600,
@@ -80,7 +93,8 @@ export const serverRoom: SceneDef = {
     { s: ['box', 0.48, 0.044, 0.05], c: 0x111827, m: 'metal', p: [0, 1.82, FRONT - 0.02] },
     ...ports(1.82, false),
     { s: ['box', 0.026, 0.02, 0.012], id: 'port-14', c: 0x374151, p: [-0.2 + 12 * 0.034 - 0.17, 1.775, FRONT + 0.006], when: [{ o: 'port-14', is: ['found', 'patched'], c: 0x2563eb, glow: 0x0a2a6b }] },
-    { s: ['box', 0.48, 0.044, 0.3], c: 0x334155, m: 'metal', p: [0, 1.72, FRONT - 0.15] },
+    // 13 Dec 2026: an MCS-made 24-port switch model on the Detailed and Cinematic looks (its ports face the room).
+    { s: ['box', 0.48, 0.044, 0.3], c: 0x334155, m: 'metal', p: [0, 1.72, FRONT - 0.15], model: 'net-switch-24.glb', fit: [0, Math.PI, 0], fitStretch: true },
     ...ports(1.72, true),
     { s: ['box', 0.022, 0.016, 0.012], id: 'switch-port', c: 0x111827, p: [0.21, 1.72, FRONT + 0.006], when: [{ o: 'switch-port', is: 'up', c: 0x16a34a, glow: 0x0b6b2b }] },
     // The file server (2U) with six disk bays; bay 3 has failed.

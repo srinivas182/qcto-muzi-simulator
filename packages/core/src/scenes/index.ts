@@ -50,7 +50,7 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     printer: o('off', 'Printer display', 'Isibonisi sephrinta', 'Umboniso weprinta', 'Drukkerskerm', true),
     'printer-power': o('off', 'Printer power button', 'Inkinobho yamandla yephrinta', 'Iqhosha lombane leprinta', 'Drukker se aan-knoppie'),
   } },
-  'laptop-bench': { id: 'laptop-bench', title: 'Laptop repair bench', programmes: ['laptop-pc-repair', 'technical-support'], objects: {
+  'laptop-bench': { id: 'laptop-bench', title: 'Laptop repair bench', programmes: ['laptop-pc-repair', 'technical-support'], detail_kb: 542, objects: {
     'wall-switch': o('on', 'Wall socket switch', 'Iswishi yesokhethi lodonga', 'Iswitshi yesokethi eludongeni', 'Muurprop-skakelaar'),
     charger: o('in', 'Laptop charger', 'Ishaja ye-laptop', 'Itshaja ye-laptop', 'Skootrekenaarlaaier'),
     strap: o('off', 'Antistatic wrist strap', 'Ibhande lesihlakala elivimbela ugesi omile', 'Ibhanti lesihlahla elithintela umbane ongashukumiyo', 'Antistatiese polsband'),
@@ -116,7 +116,7 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     'tp-vbat': o('free', 'Battery + pad (VBAT)', 'Iphedi + yebhethri (VBAT)', 'Iphedi + yebhetri (VBAT)', 'Battery + kontak (VBAT)'),
     'tp-gnd': o('free', 'Battery − pad (GND)', 'Iphedi − yebhethri (GND)', 'Iphedi − yebhetri (GND)', 'Battery − kontak (GND)'),
   } },
-  'server-room': { id: 'server-room', title: 'Server room', programmes: ['systems-support'], objects: {
+  'server-room': { id: 'server-room', title: 'Server room', programmes: ['systems-support'], detail_kb: 1036, objects: {
     change: o('pending', 'Change request', 'Isicelo soshintsho', 'Isicelo senguqu', 'Veranderingsversoek'),
     console: o('closed', 'RAID manager on the laptop', 'Isiphathi se-RAID ku-laptop', 'Umlawuli we-RAID kwi-laptop', 'RAID-bestuurder op die skootrekenaar'),
     raid: o('degraded', 'RAID status', 'Isimo se-RAID', 'Imeko ye-RAID', 'RAID-status', true),
