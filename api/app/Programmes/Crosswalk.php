@@ -254,7 +254,10 @@ final class Crosswalk
     }
 
     /**
-     * The statement of each earlier code, from the newest other version of the programme that has it.
+     * The statement of each earlier code, from the EARLIEST version of the programme that has it: content keeps the
+     * codes it was first tagged with, and before C6c a curriculum import could reuse a code with another meaning
+     * (13 Dec 2026: TS-1.1 in version 2 was a curriculum outcome, while the content's TS-1.1 is the guide's from
+     * version 1). Curriculum codes are numbered by module now, so this cannot recur.
      *
      * @param  list<string>  $codes
      * @return array<string, string>
@@ -263,7 +266,7 @@ final class Crosswalk
     {
         return Outcome::query()->join('programme_versions', 'programme_versions.id', '=', 'outcomes.programme_version_id')
             ->where('programme_versions.programme_id', $programme->id)->where('programme_versions.id', '<>', $version->id)->whereIn('outcomes.code', $codes)
-            ->orderBy('programme_versions.number')->get(['outcomes.code', 'outcomes.statement'])->pluck('statement', 'code')->all();
+            ->orderByDesc('programme_versions.number')->get(['outcomes.code', 'outcomes.statement'])->pluck('statement', 'code')->all(); // pluck keeps the last: the earliest
     }
 
     private function check(ProgrammeVersion $version, string $from, string $to): void
