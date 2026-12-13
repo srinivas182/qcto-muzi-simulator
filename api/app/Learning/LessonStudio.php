@@ -101,6 +101,38 @@ final class LessonStudio
     }
 
     /**
+     * 13 Dec 2026: the presenter's spoken intro for a lesson, written from the lesson itself (title, aim, outcomes
+     * and the teaching text), about 30 to 40 seconds when spoken. Only lesson content is sent: no learner data.
+     */
+    public function avatarScript(Activity $a, string $presenter = 'thandi'): string
+    {
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $a->programme_version_id)->whereIn('code', $a->outcomeCodes())
+            ->orderBy('position')->pluck('statement');
+        $teaching = collect(self::draftOf($a)['blocks'])->map(fn (array $b) => match ($b['type']) {
+            'text' => (string) ($b['body'] ?? ''),
+            'keypoints' => implode('; ', (array) ($b['items'] ?? [])),
+            'narration' => (string) ($b['script'] ?? ''),
+            'explainer' => implode(' ', (array) ($b['captions'] ?? [])),
+            default => '',
+        })->filter()->implode("\n");
+        $name = ucfirst(in_array($presenter, LessonContent::PRESENTERS, true) ? $presenter : 'thandi');
+        $system = "You are {$name}, a warm, encouraging South African workplace trainer who introduces short lessons on video for learners on QCTO occupational programmes. "
+            .'Many learners read English as a second language: use plain words and short sentences that are easy to say aloud. '
+            .'No headings, lists, emojis, stage directions or sound effects. Never invent facts about laws or standards.';
+        $prompt = "Programme: {$a->version->programme->title}\nLesson: {$a->title}\nAim: ".($a->summary ?? '')
+            ."\nOutcomes:\n".$outcomes->map(fn ($o) => "- {$o}")->implode("\n")
+            ."\nWhat the lesson teaches:\n".mb_substr($teaching, 0, 4000)
+            ."\n\nWrite what you say at the start of this lesson, 60 to 90 words: greet the learner and say your name once, say why this matters at work with one real South African example, "
+            .'say what they will be able to do by the end, and invite them to start. Return {"script": "..."}.';
+        $script = trim((string) ($this->ask($system, $prompt)['script'] ?? ''));
+        if ($script === '') {
+            throw ValidationException::withMessages(['ai' => 'The AI did not write a script. Try again.']);
+        }
+
+        return mb_substr(preg_replace('/\s+/', ' ', $script) ?? $script, 0, 1200);
+    }
+
+    /**
      * Draft translations of the current English text. They are marked as AI drafts until reviewed.
      *
      * @param  list<string>  $locales
