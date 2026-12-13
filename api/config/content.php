@@ -5,6 +5,10 @@ declare(strict_types=1);
 /** Learning content (Sprint 4). Limits keep lessons light on learners' data. */
 return [
     'disk' => env('CONTENT_DISK', 'public'),
+
+    // 13 Dec 2026: importing a curriculum launches the programme by itself (ProgrammeLaunch). Off only in tests
+    // that check the import on its own.
+    'auto_launch' => (bool) env('CONTENT_AUTO_LAUNCH', true),
     'limits' => [
         // kind => [max KB, allowed MIME types]
         'image' => [400, ['image/jpeg', 'image/png', 'image/webp']],

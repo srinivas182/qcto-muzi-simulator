@@ -137,14 +137,16 @@ final class ProgrammeLaunchTest extends AccessTestCase
         $this->assertSame([false, true], [$row['has_draft'], $row['awaiting_review']]);
     }
 
-    public function test_a_curriculum_imported_into_a_pilot_programme_launches_by_itself(): void
+    public function test_an_imported_curriculum_launches_by_itself_even_before_pilot(): void
     {
-        Programme::query()->where('code', 'technical-support')->update(['pilot_live' => true]);
+        config(['content.auto_launch' => true]);
         Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['links' => []])]]])]);
         Bus::fake([BuildProgrammeItem::class]);
         $this->importCurriculum();
         $state = $this->hq('GET', '/programmes/technical-support/launch')->assertOk()->json('data');
         $this->assertSame('done', $state['steps']['live']['status']);
+        $this->assertTrue((bool) $state['videos']); // presenter videos are part of the one click
+        $this->assertTrue(Programme::query()->where('code', 'technical-support')->firstOrFail()->pilot_live);
     }
 
     private function importCurriculum(): ProgrammeVersion

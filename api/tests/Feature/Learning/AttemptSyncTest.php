@@ -137,22 +137,41 @@ final class AttemptSyncTest extends AccessTestCase
         return app(TenantContext::class)->runAs($this->ubuntu, fn () => Attempt::query()->count());
     }
 
-    public function test_classes_that_have_not_started_move_to_the_newest_version_and_started_ones_stay(): void
+    public function test_every_class_follows_the_newest_version_and_keeps_what_its_learners_did(): void
     {
-        // This learner has learned something (a lesson run); a second class has only just enrolled.
+        // This learner has done lesson L1; a second class has only just enrolled.
         $this->sync([$this->item('L1')])->assertOk();
         [, $fresh] = $this->enrolled($this->ubuntu, Package::query()->where('code', 'ts')->firstOrFail());
+        $before = app(TenantContext::class)->runAs(null, fn () => DB::table('enrolments')->where('id', $this->enrolment->id)->value('progress'), platform: true);
+        $this->assertGreaterThan(0, $before);
+        // Version 2 has the same items (as carried forward on publish), with new ids.
         $this->version->forceFill(['status' => ProgrammeVersion::RETIRED])->save();
         $v2 = $this->version->replicate();
         $v2->forceFill(['number' => $this->version->number + 1, 'status' => ProgrammeVersion::PUBLISHED])->save();
+        $copies = app(TenantContext::class)->runAs(null, function () use ($v2): array {
+            $out = [];
+            foreach ($this->a as $code => $a) {
+                $copy = $a->replicate();
+                $copy->forceFill(['programme_version_id' => $v2->id])->save();
+                $out[$code] = $copy;
+            }
+
+            return $out;
+        }, platform: true);
 
         $this->artisan('cohorts:move-to-latest', ['programme' => 'technical-support'])->assertSuccessful();
-        app(TenantContext::class)->runAs(null, function () use ($fresh, $v2): void {
-            $this->assertSame($v2->id, DB::table('enrolments')->where('id', $fresh->id)->value('programme_version_id'));
-            $this->assertSame($v2->id, DB::table('cohorts')->where('id', $fresh->cohort_id)->value('programme_version_id'));
-            $this->assertSame($this->version->id, DB::table('enrolments')->where('id', $this->enrolment->id)->value('programme_version_id'));
+        app(TenantContext::class)->runAs(null, function () use ($fresh, $v2, $copies, $before): void {
+            foreach ([$fresh->id, $this->enrolment->id] as $id) {
+                $this->assertSame($v2->id, DB::table('enrolments')->where('id', $id)->value('programme_version_id'));
+            }
+            $this->assertSame($v2->id, DB::table('cohorts')->where('id', $this->enrolment->cohort_id)->value('programme_version_id'));
+            // The lesson done in version 1 counts in version 2: same code, same progress.
+            $this->assertSame(1, DB::table('attempts')->where('enrolment_id', $this->enrolment->id)->where('activity_id', $copies['L1']->id)->count());
+            $this->assertSame($before, DB::table('enrolments')->where('id', $this->enrolment->id)->value('progress'));
         }, platform: true);
         $this->assertAudited('cohorts.moved_to_latest');
+        // Nothing left to move.
+        $this->artisan('cohorts:move-to-latest', ['programme' => 'technical-support'])->expectsOutput('Every class is already on the newest version.')->assertSuccessful();
     }
 
     public function test_publishing_links_the_outcome_on_the_coverage_map(): void
