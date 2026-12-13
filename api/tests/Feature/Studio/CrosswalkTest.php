@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Programmes\CurriculumImport;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -137,6 +138,32 @@ final class CrosswalkTest extends AccessTestCase
         $this->assertGreaterThan(0, $linkedToPrinter);
         $this->assertSame(0, DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')
             ->where('activities.programme_version_id', $new->id)->where('outcome_code', 'like', 'TS-_.%')->count()); // never an old-framework code
+    }
+
+    public function test_the_repair_puts_back_untouched_originals_and_missing_items_from_a_chosen_version(): void
+    {
+        $old = $this->ts()->published()->firstOrFail();
+        $this->content($old, [['TS-S01', Activity::SCENARIO, ['TS-1.1']], ['TS-S02', Activity::SCENARIO, ['TS-1.1']], ['TS-L01', Activity::LESSON, ['TS-4.1']]]);
+        $new = $this->importCurriculum();
+        // What production had on 13 Dec: fresh copies from a half-finished content load, one edited since, one missing.
+        app(TenantContext::class)->runAs(null, function () use ($new): void {
+            Activity::query()->where('programme_version_id', $new->id)->where('code', 'TS-S01')->update(['title' => 'Fresh copy']);
+            Activity::query()->where('programme_version_id', $new->id)->where('code', 'TS-S02')->update(['title' => 'Edited by HQ', 'content_version' => 2]);
+            $l01 = Activity::query()->where('programme_version_id', $new->id)->where('code', 'TS-L01')->firstOrFail();
+            DB::table('activity_outcomes')->where('activity_id', $l01->id)->delete();
+            $l01->delete();
+        }, platform: true);
+        app(TenantContext::class)->clear();
+
+        $this->assertSame(0, Artisan::call('programmes:carry-across', ['programme' => 'technical-support', '--from' => $old->number]));
+        $out = Artisan::output();
+        $this->assertStringContainsString('Put back 1 originals from version 1', $out);
+        $this->assertStringContainsString('Kept (edited or in use): TS-S02.', $out);
+        $this->assertStringContainsString('Brought across from version 1: 2 simulators and lessons', $out);
+        $this->assertSame('Job TS-S01', $this->item($new, 'TS-S01')->title); // the original is back
+        $this->assertSame('Edited by HQ', $this->item($new, 'TS-S02')->title); // HQ's edit stays
+        $this->assertSame(['TS-4.1'], $this->item($new, 'TS-L01')->source_outcomes); // the missing one came across
+        $this->assertSame(3, Activity::query()->where('programme_version_id', $new->id)->count());
     }
 
     private function ts(): Programme

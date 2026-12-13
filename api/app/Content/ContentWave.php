@@ -54,14 +54,17 @@ final class ContentWave
     public function load(?string $only = null): array
     {
         $out = [];
-        foreach (self::PACKS as [$code, $pack]) {
-            if ($only !== null && $only !== $code) {
-                continue;
+        // All or nothing (13 Dec 2026): a pack that fails used to leave the packs before it loaded, half a wave.
+        DB::transaction(function () use ($only, &$out): void {
+            foreach (self::PACKS as [$code, $pack]) {
+                if ($only !== null && $only !== $code) {
+                    continue;
+                }
+                $c = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);
+                $prev = $out[$code] ?? ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0];
+                $out[$code] = ['lessons' => $prev['lessons'] + $c['lessons'], 'scenarios' => $prev['scenarios'] + $c['scenarios'], 'tests' => $prev['tests'] + $c['tests'], 'skipped' => $prev['skipped'] + $c['skipped']];
             }
-            $c = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);
-            $prev = $out[$code] ?? ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0];
-            $out[$code] = ['lessons' => $prev['lessons'] + $c['lessons'], 'scenarios' => $prev['scenarios'] + $c['scenarios'], 'tests' => $prev['tests'] + $c['tests'], 'skipped' => $prev['skipped'] + $c['skipped']];
-        }
+        });
 
         return $out;
     }

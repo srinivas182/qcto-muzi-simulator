@@ -214,9 +214,10 @@ cmd_update() {
   compose_tag "$tag" up -d app worker scheduler
   if healthy "$tag" && artisan migrate --force && artisan config:cache >/dev/null && artisan route:cache >/dev/null && artisan ops:check >/dev/null; then
     compose_tag "$tag" restart worker scheduler >/dev/null
-    # A demo server (staging) gets new content waves straight away; a production server loads them on purpose
-    # (./deploy.sh artisan content:wave1), because they are drafts that wait for the SMEs' review.
-    [ "$(getenv APP_ENV)" = staging ] && { artisan content:wave1 || say "Content wave not loaded (see above); the update itself is fine."; }
+    # New content waves load on every update (Srini, 13 Dec 2026: no commands to run by hand). Loading is idempotent:
+    # anything already there, or edited by HQ, is left as it is. On a curriculum version the jobs link through the
+    # expert-confirmed crosswalk (C6c). Question banks stay drafts until an SME reviews them; nothing is marked reviewed.
+    artisan content:wave1 || say "Content wave not loaded (see above); the update itself is fine."
     ok "Updated to $tag."
   else
     printf '\033[1;31m✗ Release %s failed its checks. Rolling back to %s…\033[0m\n' "$tag" "$from" >&2

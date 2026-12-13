@@ -26,7 +26,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class ProgrammesCarryAcross extends Command
 {
-    protected $signature = 'programmes:carry-across {programme : The programme code, e.g. technical-support}';
+    protected $signature = 'programmes:carry-across {programme : The programme code, e.g. technical-support}
+        {--from= : Bring content from this version number (e.g. 1), putting its originals back in place of untouched, unused copies}';
 
     protected $description = 'Bring a programme\'s content across to its published curriculum version (C6c repair).';
 
@@ -42,9 +43,14 @@ final class ProgrammesCarryAcross extends Command
             }
             DB::transaction(function () use ($programme, &$published, $versions): void {
                 $published = $this->renumbered($programme, $published, $versions);
+                $chosen = $this->option('from');
                 $from = ProgrammeVersion::query()->where('programme_id', $programme->id)->where('id', '<>', $published->id)
+                    ->when($chosen !== null, fn ($q) => $q->where('number', (int) $chosen))
                     ->whereExists(fn ($q) => $q->from('activities')->whereColumn('activities.programme_version_id', 'programme_versions.id'))
                     ->orderByDesc('number')->first();
+                if ($chosen !== null && $from !== null) {
+                    $this->preferOriginals($from, $published);
+                }
                 if ($from === null) {
                     $this->info('No earlier version with content: nothing to bring across.');
 
@@ -90,5 +96,37 @@ final class ProgrammesCarryAcross extends Command
         $this->info("Published version {$new->number}: the same curriculum, {$n} outcomes numbered by module ({$programme->prefix}-M1.1 …).");
 
         return $new;
+    }
+
+    /**
+     * The originals of the chosen version go back in place of copies made from the content packs (13 Dec 2026: a
+     * half-finished content load put fresh copies in). Only a copy nobody has edited and nothing refers to (no
+     * attempts, reviews, sessions, tasks, presenters: any table pointing at activities) is replaced; the rest stay.
+     */
+    private function preferOriginals(ProgrammeVersion $from, ProgrammeVersion $to): void
+    {
+        $refs = collect(DB::select("SELECT tc.table_name AS t, kcu.column_name AS c FROM information_schema.table_constraints tc
+            JOIN information_schema.key_column_usage kcu ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema
+            JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
+            WHERE tc.constraint_type = 'FOREIGN KEY' AND ccu.table_name = 'activities' AND tc.table_name <> 'activity_outcomes'"))
+            ->map(fn (object $r) => [(string) $r->t, (string) $r->c]);
+        $originals = Activity::query()->where('programme_version_id', $from->id)->where('status', '<>', 'retired')->pluck('code')->flip();
+        $replaced = 0;
+        $kept = [];
+        foreach (Activity::query()->where('programme_version_id', $to->id)->get() as $copy) {
+            if (! $originals->has($copy->code)) {
+                continue; // only in the newer content (e.g. TS-S28 to TS-S33): stays
+            }
+            $used = $refs->contains(fn (array $r) => DB::table($r[0])->where($r[1], $copy->id)->exists());
+            if ($used || $copy->content_version > 1 || $copy->draft !== null) {
+                $kept[] = $copy->code;
+
+                continue;
+            }
+            DB::table('activity_outcomes')->where('activity_id', $copy->id)->delete();
+            $copy->delete();
+            $replaced++;
+        }
+        $this->info("Put back {$replaced} originals from version {$from->number} in place of untouched copies.".($kept === [] ? '' : ' Kept (edited or in use): '.implode(', ', $kept).'.'));
     }
 }

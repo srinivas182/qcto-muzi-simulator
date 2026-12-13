@@ -88,7 +88,7 @@ A **production** server (answer **n** at install) has no demo data and refuses `
 
 | Command | What it does |
 |---|---|
-| `./deploy.sh update` | Gets the latest code, builds, backs up the database, migrates, restarts and checks. **If anything fails, it rolls back by itself.** |
+| `./deploy.sh update` | Gets the latest code, builds, backs up the database, migrates, restarts and checks. **If anything fails, it rolls back by itself.** It then loads any new content waves (`content:wave1`, all or nothing, idempotent); no command to run by hand. |
 | `./deploy.sh rollback` | Goes back to the previous release. |
 | `./deploy.sh status` | Shows the containers and the current release. |
 | `./deploy.sh logs [app\|worker\|scheduler]` | Follows the logs. Sign-in codes appear here while `MESSAGING_DRIVER=log`. |
@@ -189,3 +189,16 @@ Problems are emailed to `ALERT_EMAIL`, at most once an hour per problem. Without
 ```
 
 Everything made is an **AI draft**. It waits in HQ → Review queue for Muzi's SMEs, and nothing is published until they sign it off. Batch 2 works the same way with `--batch=2`.
+
+## Curriculum imports (C6c)
+
+Importing a curriculum in HQ → Build a programme and publishing it needs **no server command**:
+- the new version's outcomes are numbered by module (`TS-M1.1`), so no code means two things;
+- every simulator, lesson and assessment task comes across, keeping its earlier outcome codes;
+- in HQ → Programme → Coverage → *Earlier outcomes → this curriculum*, press **Propose links with AI**, then an expert
+  confirms each link; confirmed links reach the content and the coverage map;
+- new content waves load on the next deploy and link through the confirmed crosswalk.
+
+`./deploy.sh artisan programmes:carry-across <programme> [--from=<version>]` is only a repair for the 13 Dec 2026 state
+(a curriculum published before C6c). `--from` puts that version's originals back in place of untouched, unused copies
+and brings across anything missing.
