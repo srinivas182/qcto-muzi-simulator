@@ -22,6 +22,7 @@ use App\Models\ProgrammeVersion;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -145,7 +146,7 @@ final class LessonStudioController extends Controller
         }
         // One video per click: a second click while it is being made would pay for another (13 Dec 2026).
         $now = MakeAvatarVideo::statusOf($activity->id, $data['block_id']);
-        if (($now['status'] ?? null) === 'making' && now()->diffInMinutes($now['at']) < 70) {
+        if (($now['status'] ?? null) === 'making' && Carbon::parse($now['at'])->diffInMinutes(now()) < 70) {
             throw ValidationException::withMessages(['block_id' => 'This video is already being made. It appears here when it is ready.']);
         }
         /** @var User $actor */

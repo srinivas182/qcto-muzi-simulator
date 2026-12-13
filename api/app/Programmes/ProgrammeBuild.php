@@ -18,6 +18,7 @@ use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -106,7 +107,7 @@ final class ProgrammeBuild
     public function start(Programme $programme, array $kinds, User $actor, bool $videos = true): array
     {
         $running = Cache::get(self::key($programme->id));
-        if (is_array($running) && ($running['status'] ?? '') === 'running' && now()->diffInMinutes($running['at'] ?? now()) < 30) {
+        if (is_array($running) && ($running['status'] ?? '') === 'running' && Carbon::parse($running['at'] ?? now())->diffInMinutes(now()) < 30) {
             throw ValidationException::withMessages(['build' => 'A build is already running for this programme.']);
         }
         $board = $this->board($programme);
