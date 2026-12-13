@@ -36,7 +36,7 @@ export default function HqToday() {
   );
   return (
     <div className="mb-10 grid gap-6">
-      <section aria-label={t('r1.numbers')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label={t('r1.numbers')} className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
         {r && tile(Building2, t('r2.providers'), String(providers.length), '/hq/providers')}
         {r && tile(Users, t('r2.seats'), `${used} / ${seats}`, '/hq/reports')}
         {r && tile(Clock, t('r2.activeWeek'), String(active), '/hq/reports')}
