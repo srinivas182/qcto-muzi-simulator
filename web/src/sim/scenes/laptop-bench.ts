@@ -119,13 +119,17 @@ export const laptopBench: SceneDef = {
         // Memory and the M.2 drive.
         // 13 Dec 2026: on the Detailed and Cinematic looks, MCS-made models of the SO-DIMMs and the M.2 drive.
         { s: ['box', 0.14, 0.003, 0.035], c: 0x0f5132, m: 'board', p: under(0.19, 0.009, 0.06), tex: 'ram', face: 'bottom', ...SODIMM },
-        { s: ['box', 0.14, 0.003, 0.035], c: 0x0f5132, m: 'board', p: under(0.19, 0.009, 0.1), tex: 'ram', face: 'bottom', ...SODIMM },
+        // TS-S34: slot B can be empty (one slot free) or hold a stick the learner swaps.
+        { s: ['box', 0.14, 0.003, 0.035], id: 'ram-b', c: 0x0f5132, m: 'board', p: under(0.19, 0.009, 0.1), tex: 'ram', face: 'bottom', ...SODIMM, t: 500,
+          when: [{ o: 'ram-b', is: 'empty', v: false }] },
         { s: ['box', 0.03, 0.01, 0.025], id: 'm2-slot', c: 0x111111, p: under(0.08, 0.009, -0.0) },
         { s: ['box', 0.12, 0.003, 0.022], id: 'ssd-old', c: 0x0b3b2a, m: 'board', tex: 'ssd', face: 'bottom', ...M2, p: under(0.16, 0.008, -0.0), when: [{ o: 'ssd-old', is: 'out', p: beside(-0.5, 0.42), r: [0, 0.6, 0] }] },
       ],
     },
 
     // On the mat: new parts, cleaning kit and tools.
+    // TS-S34: the new 8 GB SO-DIMM (only in that job; it goes into slot B).
+    { s: ['box', 0.14, 0.003, 0.035], id: 'ram-new', c: 0x0f5132, m: 'board', p: [0.34, 0.797, 0.42], tex: 'ram:new', ...SODIMM, when: [{ o: 'ram-new', is: ['none', 'in'], v: false }] },
     {
       s: ['box', 0.12, 0.003, 0.022], id: 'ssd-new', c: 0x0b3b2a, m: 'board', p: [0.32, 0.797, 0.32], t: 600, tex: 'ssd:new', ...M2,
       when: [{ o: 'ssd-new', is: 'in', p: [LAPTOP[0] + 0.16, TOP + 0.038, LAPTOP[2]] }],

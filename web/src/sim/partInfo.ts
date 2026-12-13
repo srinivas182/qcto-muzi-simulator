@@ -46,6 +46,8 @@ export const PART_INFO: Record<string, Record<string, string>> = {
     'patch-cable': 'A short network cable from a device to the wall point. Each end clicks into the port.',
     tester: 'Shows whether a wall point has a working link back to the switch, before you blame the device.',
     'printer-power': 'Switches the printer on. Its display then shows the network address it got.',
+    'cable-new': 'Cat6 network cable off the reel. Strip the jacket, order the eight wires to T568B, and crimp an RJ45 plug on each end.',
+    crimper: 'Cuts and strips the cable, and squeezes the RJ45 plug’s gold pins onto the wires so they can’t pull out.',
   },
   'laptop-bench': {
     ...meter,
@@ -62,6 +64,8 @@ export const PART_INFO: Record<string, Record<string, string>> = {
     battery: 'Disconnect the internal battery first: a laptop is never fully off while it is connected.',
     'ssd-old': 'The drive that is failing. Back up the customer’s data before it gets worse.',
     'ssd-new': 'The replacement drive. Match the size (2280) and the M.2 key to the slot.',
+    'ram-b': 'Memory slot B. A laptop SO-DIMM goes in at an angle and clicks down under two side clips.',
+    'ram-new': 'A new 8 GB DDR4 SO-DIMM. Check the laptop takes this type and speed; hold it by the edges.',
     'm2-slot': 'Holds the SSD at an angle; one small screw keeps it flat.',
     screwdriver: 'A small driver for laptop screws. The wrong size strips the screw heads.',
     multimeter: 'Measures volts, amps and resistance, to prove where a fault is instead of guessing.',
