@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LearnHomeData, LearnLesson } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -31,8 +31,10 @@ describe('Course player', () => {
   it('the Continue card opens the next activity', async () => {
     mockApi({ '/learn/home': { data: home } }, learner());
     renderAt('/learn');
-    const card = await screen.findByRole('link', { name: /Continue.*Working safely inside a PC/ });
-    expect(card).toHaveAttribute('href', '/learn/enrolments/e1/lessons/a1');
+    const hero = await screen.findByRole('region', { name: 'Continue' });
+    expect(hero).toHaveTextContent('Working safely inside a PC');
+    expect(within(hero).getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/learn/enrolments/e1/lessons/a1');
+    expect(within(hero).getByRole('link', { name: 'Open course' })).toHaveAttribute('href', '/learn/enrolments/e1');
   });
 
   it('counts the first answer to each check, finishes only when all are answered, and syncs the result', async () => {
@@ -87,23 +89,29 @@ describe('Course player', () => {
     }, learner());
     renderAt('/learn/enrolments/e1/lessons/a1');
     expect(await screen.findByRole('switch', { name: 'Data saver' })).toBeChecked();
+    // 13 Dec: the course player: the contents beside the lesson, the module of the open lesson expanded.
+    const contents = await screen.findByRole('complementary', { name: 'Course contents' });
+    expect(await within(contents).findByRole('link', { name: /Logging a request/ })).toHaveAttribute('aria-current', 'page');
+    expect(contents).toHaveTextContent('0 / 12 cr');
+    expect(within(contents).getByRole('link', { name: /A PC won’t boot/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
+    expect(within(contents).getByRole('link', { name: /Practice test \(10 questions\)/ })).toHaveAttribute('href', '/learn/enrolments/e1/practice/practice/1');
+    expect(within(contents).getByRole('link', { name: /Recap checkpoint 1/ })).toHaveAttribute('href', '/learn/enrolments/e1/practice/recap/1');
+    // Filters and collapse.
+    fireEvent.click(within(contents).getByRole('radio', { name: 'Simulators' }));
+    expect(within(contents).queryByRole('link', { name: /Logging a request/ })).not.toBeInTheDocument();
+    fireEvent.click(within(contents).getByRole('radio', { name: 'All' }));
+    fireEvent.click(within(contents).getByRole('button', { name: /US 114636/ }));
+    expect(within(contents).queryByRole('link', { name: /Logging a request/ })).not.toBeInTheDocument();
+    // The overview: up next, and the rest of the programme.
     fireEvent.click(screen.getByRole('link', { name: 'All lessons' }));
-    // J1: the path opens on the current unit, in the rhythm watch, practise, check.
-    expect(await screen.findByText('Logging a request')).toBeInTheDocument();
-    expect(screen.getByText('0 of 12 credits')).toBeInTheDocument();
-    expect(screen.getByText(/best 100%/)).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /A PC won’t boot/ })[0]).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
-    expect(screen.getByRole('link', { name: /Practice test \(10 questions\)/ })).toHaveAttribute('href', '/learn/enrolments/e1/practice/practice/1');
-    expect(screen.getByRole('link', { name: /Recap checkpoint 1/ })).toHaveAttribute('href', '/learn/enrolments/e1/practice/recap/1');
-    // W9: the simulators section starts with Guided for a learner who hasn't practised yet.
-    expect(screen.getByRole('tab', { name: 'Guided', selected: true })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /A PC won’t boot.*Picked for you/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?run=guided');
+    expect(await screen.findByText('A PC won’t boot', { selector: 'span' })).toBeInTheDocument();
   });
 
   it('W9: guided, practice and real job pick different scenarios, and real jobs open after a practice pass', async () => {
     const sim = (id: string, title: string, extra: object = {}) => ({ id, kind: 'scenario', code: id, title, summary: null, minutes: 6, required: true, content_version: 1, outcomes: [], status: 'new', best_score: null, attempts: 0, family: '', difficulty: 'easy', practice: null, job: null, ...extra });
-    mockApi({ '/learn/enrolments/e1/activities': { data: { progress: 0, activities: [sim('s1', 'Dead phone'), sim('s2', 'Cracked screen'), sim('s3', 'Water damage', { difficulty: 'tough' })] } } }, learner());
-    renderAt('/learn/enrolments/e1');
+    mockApi({ '/learn/home': { data: home }, '/learn/enrolments/e1/activities': { data: { progress: 0, activities: [sim('s1', 'Dead phone'), sim('s2', 'Cracked screen'), sim('s3', 'Water damage', { difficulty: 'tough' })] } } },
+      session({ permissions: ['learning.use'], navigation: nav('learn', 'learn.simulate') }));
+    renderAt('/learn/simulate');
     const pickedIn = async (tab: string) => {
       fireEvent.click(await screen.findByRole('tab', { name: tab }));
       return screen.getAllByRole('link').filter((l) => /Picked for you/.test(l.textContent ?? '')).map((l) => (l.textContent ?? '').replace('Picked for you', '').split('6 min')[0]);

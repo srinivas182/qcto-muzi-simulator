@@ -80,7 +80,7 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
   }
 
   return (
-    <div className="sw-in mx-auto max-w-2xl pb-28">
+    <div className="sw-in mx-auto max-w-3xl">
       <Link to={`/learn/enrolments/${eid}`} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>
       <h1 className="text-[26px] font-bold tracking-tight text-ink">{l.title}</h1>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted">
@@ -91,8 +91,9 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
       <div className="mt-5"><LessonView blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={saver} onAnswer={answer} audio={l.audio} locale={l.locale} readAloud
         onTry={(code) => { const sc = l.scenarios[code]; if (sc) void navigate(`/learn/enrolments/${eid}/simulators/${sc.id}`); }} /></div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md">
-        <div className="mx-auto flex max-w-2xl items-center gap-3">
+      {/* 13 Dec 2026: inside the course player, so the bar stays under the lesson (not across the contents). */}
+      <div className="sticky bottom-0 z-20 -mx-4 mt-8 rounded-t-2xl border-t border-line bg-surface/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md">
+        <div className="mx-auto flex max-w-3xl items-center gap-3">
           <span className="flex-1 text-[13px] text-muted">{s.checks > 0 ? t('lp.checksDone', { done: s.answered, n: s.checks }) : t('lp.readAll')}</span>
           <Button size="lg" disabled={s.answered < s.checks} onClick={() => void finish()}>{t('lp.finish')}</Button>
         </div>

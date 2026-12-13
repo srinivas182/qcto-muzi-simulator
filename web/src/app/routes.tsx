@@ -97,7 +97,11 @@ export const routes: RouteObject[] = [
           { path: 'learn/progress', lazy: page(() => import('../pages/learn/sections/Progress')) },
           { path: 'learn/join/:code', lazy: page(() => import('../pages/learn/JoinCohort')) },
           { path: 'learn/details', lazy: page(() => import('../pages/learn/MyDetails')) },
-          { path: 'learn/enrolments/:eid', lazy: page(() => import('../pages/learn/Programme')) },
+          // 13 Dec 2026: the course player: contents on the left, the open lesson on the right.
+          { path: 'learn/enrolments/:eid', lazy: page(() => import('../pages/learn/CoursePlayer')), children: [
+            { index: true, lazy: async () => ({ Component: (await import('../pages/learn/CoursePlayer')).CourseOverview }) },
+            { path: 'lessons/:aid', lazy: page(() => import('../pages/learn/Lesson')) },
+          ] },
           { path: 'learn/enrolments/:eid/checklist', lazy: page(() => import('../pages/learn/Checklist')) },
           { path: 'learn/enrolments/:eid/cards', lazy: page(() => import('../pages/learn/Cards')) },
           { path: 'learn/enrolments/:eid/report', lazy: page(() => import('../pages/learn/Report')) },
@@ -107,7 +111,6 @@ export const routes: RouteObject[] = [
           { path: 'learn/enrolments/:eid/attendance', lazy: page(() => import('../pages/learn/Attendance')) },
           { path: 'learn/enrolments/:eid/logbook', lazy: page(() => import('../pages/learn/Logbook')) },
           { path: 'learn/enrolments/:eid/tests/:tid', lazy: page(() => import('../pages/learn/Test')) },
-          { path: 'learn/enrolments/:eid/lessons/:aid', lazy: page(() => import('../pages/learn/Lesson')) },
           { path: 'learn/enrolments/:eid/simulators/:aid', lazy: page(() => import('../pages/learn/Simulator')) },
           { path: 'learn/enrolments/:eid/rush', lazy: page(() => import('../pages/learn/Rush')) },
           { path: 'learn/enrolments/:eid/practice/:kind/:n', lazy: page(() => import('../pages/learn/Practice')) }, // J1

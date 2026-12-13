@@ -6,7 +6,7 @@
  */
 const WEB_ONLY = new Set([
   'acad', 'action', 'hold', 'palette', 'qd', 'rep', 'rp', 'shell', 'ap', 'audit', 'bill', 'branding', 'cat', 'cm', 'coh', 'cov', 'cs', 'gal', 'guide', 'gw', 'inv', 'lic', 'lrn', 'ls',
-  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush', 'try', 'tour', 'tad', 'bd', 'hs', 'pt', 'ptr', 'tpa', 'tph', 'cpth', 'mc', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'lsec',
+  'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush', 'try', 'tour', 'tad', 'bd', 'hs', 'pt', 'ptr', 'tpa', 'tph', 'cpth', 'mc', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'lsec', 'lh2', 'cp',
 ]);
 /** Web-only keys inside shared prefixes: speaking replies and AR are in the browser for now (W5). */
 const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.explore.', 'sim.talk.ring', 'sim.talk.answer', 'sim.talk.liveAlt', 'rw.rushTop', 'rw.improved',

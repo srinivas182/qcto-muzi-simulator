@@ -79,7 +79,7 @@ describe('app shell', () => {
   it('gives learners a bottom tab bar instead of the admin sidebar', async () => {
     mockApi({}, session({ navigation: nav('learn', 'learn.simulate', 'learn.courses', 'learn.progress') }));
     renderAt('/learn');
-    await screen.findByText(/Ready to practise/);
+    await screen.findByRole('heading', { level: 1 });
     await waitFor(() => expect(document.documentElement.dataset.tabbar).toBe(''));
     expect(screen.queryByRole('button', { name: 'Open menu' })).not.toBeInTheDocument();
   });
