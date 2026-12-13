@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, FileText, GitCompareArrows, Lock, Plus, Send, Trash2, Undo2, Upload, X } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, CircleAlert, FileText, GitCompareArrows, Lock, Plus, Rocket, Send, Trash2, Undo2, Upload, X } from 'lucide-react';
 import type { DutyAreaItem, EvidenceType, ProgrammeStudioData, ProgrammeVersionContent, VersionChange } from '@simuwork/core';
 import { useSignedIn } from '../../app/access';
 import { NotFound } from '../../app/states';
@@ -94,6 +94,7 @@ export default function ProgrammeDetail() {
       </div>
 
       <Banner current={current} viewingPublished={viewPublished || !isOpen} />
+      {publishedNumber && <PilotSwitch code={code} on={!!data.data?.programme.pilot_live} canSet={can(session, 'roles.manage_platform')} />}
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" className="inline-flex rounded-xl bg-surface-2 p-1">
@@ -431,5 +432,40 @@ function ReviewDialog({ mode, onClose, onSubmit, initial }: { mode: 'submit' | '
       <textarea id="review-text" value={value} onChange={(e) => setText(e.target.value)} rows={6} className={cx(inputClass, 'h-auto py-3')} />
       {mode === 'submit' && <p className="mt-1.5 text-[13px] text-muted">{t('prog.changeNotesHint')}</p>}
     </Drawer>
+  );
+}
+
+/**
+ * Pilot go-live (13 Dec 2026): a platform admin puts every lesson, simulator and knowledge test of the programme live
+ * before the experts' review; they review afterwards and HQ fixes what they report. Nothing is marked as reviewed.
+ */
+function PilotSwitch({ code, on, canSet }: { code: string; on: boolean; canSet: boolean }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const set = useMutation({
+    mutationFn: (to: boolean) => api<{ data: { pilot_live: boolean }; published: { lessons: number; simulators: number; tests: number; held: string[] } }>(`/platform/programmes/${code}/pilot`, { method: 'PUT', body: { on: to } }),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: programmeKey(code) });
+      const p = r.published;
+      toast(r.data.pilot_live ? t('pilot.done', { lessons: p.lessons, simulators: p.simulators, tests: p.tests }) + (p.held.length ? ` ${t('pilot.held', { codes: p.held.join(', ') })}` : '') : t('pilot.offDone'));
+    },
+    onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
+  });
+  if (!on && !canSet) return null;
+  return (
+    <Card className={cx('mb-5 flex flex-wrap items-center gap-4 p-4', on && 'border-[#0B7A5C]/40')}>
+      <Rocket aria-hidden className={cx('size-5 shrink-0', on ? 'text-[#0B7A5C]' : 'text-muted')} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-bold text-ink">{t(on ? 'pilot.on' : 'pilot.title')}</p>
+        <p className="text-[13px] text-muted">{t(on ? 'pilot.onLead' : 'pilot.lead')}</p>
+      </div>
+      {canSet && (
+        <button type="button" role="switch" aria-checked={on} aria-label={t('pilot.title')} disabled={set.isPending} onClick={() => set.mutate(!on)}
+          className={cx('relative h-7 w-12 shrink-0 rounded-full transition', on ? 'bg-[#0B7A5C]' : 'bg-line')}>
+          <span className={cx('absolute top-1 size-5 rounded-full bg-white shadow transition-all', on ? 'left-6' : 'left-1')} />
+        </button>
+      )}
+    </Card>
   );
 }

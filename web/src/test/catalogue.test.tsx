@@ -273,6 +273,19 @@ describe('HQ coverage and providers', () => {
     await waitFor(() => expect(sent[1]).toEqual({ method: 'PUT', body: { from: 'TS-1.1', to: 'TS-1.1' } }));
   });
 
+  it('pilot go-live: a platform admin puts the programme live before the experts review', async () => {
+    let on = false;
+    const calls = mockApi({
+      '/platform/programmes/technical-support': () => ({ data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active', pilot_live: on }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } }),
+      '/platform/programmes/technical-support/pilot': (init?: RequestInit) => { on = (JSON.parse(String(init?.body)) as { on: boolean }).on; return { data: { pilot_live: on }, published: { lessons: 0, simulators: 6, tests: 6, held: [] } }; },
+    }, hq(['programmes.view', 'roles.manage_platform']));
+    renderAt('/hq/programmes/technical-support');
+    fireEvent.click(await screen.findByRole('switch', { name: "Pilot: go live before the experts' review" }));
+    expect(await screen.findByText('Live now: 0 lessons, 6 simulators and 6 tests.')).toBeInTheDocument();
+    expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/pilot') && (i as RequestInit).body === JSON.stringify({ on: true }))).toBe(true);
+    expect(await screen.findByText("Pilot is on: everything is live before the experts' review")).toBeInTheDocument();
+  });
+
   it('lets provider managers switch additions on for one provider', async () => {
     const calls = mockApi({
       '/platform/providers': { data: [{ id: 'p-1', name: 'Ubuntu Skills Academy', slug: 'ubuntu', status: 'active', programme_additions: false }] },
