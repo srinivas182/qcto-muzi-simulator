@@ -47,8 +47,9 @@ final class LessonStudio
         $draft = self::draftOf($a);
         if (array_key_exists('blocks', $input)) {
             [$blocks] = LessonContent::clean($input['blocks']);
-            if ($blocks !== $draft['blocks']) {
-                $draft['review'] = []; // the English text changed: every language needs another look
+            $words = fn (array $all) => array_map(fn (array $x) => array_diff_key($x, ['video_asset_id' => 1, 'low_asset_id' => 1]), $all);
+            if ($words($blocks) !== $words($draft['blocks'])) {
+                $draft['review'] = []; // the English text changed: every language needs another look (a new video is not new text)
             }
             $draft['blocks'] = $blocks;
             $draft['i18n'] = LessonContent::cleanI18n($draft['i18n'], $blocks);

@@ -460,6 +460,8 @@ const en = {
   'launch.step.link': "Content linked to the curriculum by AI",
   'launch.step.gaps': "Missing items drafted by AI",
   'launch.step.web': "Website previews offered",
+  'launch.withVideos': "with presenter videos",
+  'launch.step.videos': "Presenter intro and video for every lesson",
   'launch.status.waiting': "waiting",
   'launch.status.running': "running",
   'launch.status.done': "done",
