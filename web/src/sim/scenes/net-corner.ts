@@ -7,7 +7,8 @@ import { room, socket, type PropNode, type SceneDef, type Vec } from '../kit';
  * status display. Models: the bought router and switch, the MCS AI-made printer and laptop; everything else in code.
  *
  * States: laptop (screen pages), router (off · on · wifi), wall ports (live · dead · linked), patch cable (bench ·
- * printer · router), tester (bench · dead · live), printer (off · nolink · dhcp · fixed · printing), printer-power.
+ * printer · router), tester (bench · dead · live), printer (off · nolink · dhcp · fixed · printing), printer-power;
+ * TS-S38: cable-new (none · bench · stripped · crimped · tested) and crimper (none · bench).
  */
 const DESK = 0.79;
 const LAPTOP: Vec = [-0.2, DESK, 0.05];
@@ -59,6 +60,18 @@ export const netCorner: SceneDef = {
     },
     { s: ['cyl', 0.005, 0.005, 0.62], c: 0x2563eb, m: 'rubber', p: [0.57, 0.9, -0.36], r: [0.25, 0, 1.25], v: false, when: [{ o: 'patch-cable', is: 'printer', v: true }] },
     { s: ['cyl', 0.005, 0.005, 0.34], c: 0x2563eb, m: 'rubber', p: [0.41, 0.905, -0.485], r: [0.9, 0, 0.75], v: false, when: [{ o: 'patch-cable', is: 'router', v: true }] },
+    // TS-S38: a length of new Cat6 cable and an RJ45 crimping tool (only in that job). Once crimped, a clear plug
+    // shows on the cable's end; tested, it lies beside the tester.
+    {
+      s: ['torus', 0.06, 0.007], id: 'cable-new', c: 0x9ca3af, m: 'rubber', p: [0.12, DESK + 0.008, 0.27], r: [Math.PI / 2, 0, 0], t: 500,
+      when: [{ o: 'cable-new', is: 'none', v: false }, { o: 'cable-new', is: 'tested', p: [0.48, DESK + 0.008, 0.27] }],
+      kids: [{ s: ['box', 0.012, 0.025, 0.01], c: 0xe5e7eb, see: 0.35, p: [0.066, 0, 0], v: false, when: [{ o: 'cable-new', is: ['crimped', 'tested'], v: true }] }],
+    },
+    {
+      s: ['box', 0.17, 0.018, 0.045], id: 'crimper', c: 0xdc2626, m: 'rubber', p: [-0.08, DESK + 0.01, 0.3], r: [0, 0.3, 0],
+      when: [{ o: 'crimper', is: 'none', v: false }],
+      kids: [{ s: ['box', 0.05, 0.02, 0.04], c: 0x6b7280, m: 'metal', p: [0.1, 0, 0] }],
+    },
     // The cable tester, a handheld box: on the wall point it shows a red light (no link) or a green one (link).
     {
       s: ['box', 0.07, 0.025, 0.11], id: 'tester', c: 0xf59e0b, m: 'rubber', p: [0.6, DESK + 0.013, 0.28], when: [{ o: 'tester', is: ['dead', 'live'], p: [0.36, 0.86, -0.5], r: [0.4, 0, 0] }],

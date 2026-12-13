@@ -44,7 +44,67 @@ final class TechnicalSupportHardware
     /** @return list<array<string, mixed>> */
     public static function scenarios(): array
     {
-        return [self::diesUnderLoad(), self::upgrade()];
+        return [self::diesUnderLoad(), self::upgrade(), self::laptopMemory()];
+    }
+
+    /**
+     * 13 Dec 2026: a laptop memory upgrade on the laptop bench, with the MCS-made SO-DIMM model. Two cases: a free slot
+     * (add a stick), or both slots full (swap the small stick for the bigger one). Checking compatibility comes first.
+     *
+     * @return array<string, mixed>
+     */
+    private static function laptopMemory(): array
+    {
+        return [
+            'code' => 'TS-S34', 'title' => 'More memory for a slow laptop', 'summary' => 'A field laptop crawls with only 8 GB. Check what memory it takes, then fit an 8 GB SO-DIMM safely and prove the upgrade worked.', 'minutes' => 10, 'weight' => 1,
+            'family' => Showcase3d::FAMILY, 'difficulty' => 'medium', 'outcomes' => ['TS-2.1', 'TS-2.3', 'TS-2.4'],
+            'content' => ['scene' => 'laptop-bench', 'pass_mark' => 70,
+                'variants' => [
+                    ['id' => 'free', 'label' => 'One memory slot free', 'start' => ['ram-b' => 'empty', 'ram-new' => 'bench']],
+                    ['id' => 'full', 'label' => 'Both slots full with 4 GB sticks', 'start' => ['ram-new' => 'bench']],
+                ],
+                'job' => ['minutes' => 10, 'customer' => 'Sizwe, a field technician: his laptop freezes when he has the job app, maps and email open. The spares shelf has an 8 GB DDR4-3200 SO-DIMM.'],
+                'steps' => [
+                    ['id' => 'look', 'type' => 'tap', 'target' => 'laptop-power', 'prompt' => 'Switch the laptop on and open Task Manager to see the memory in use.', 'sets' => ['laptop-power' => 'on', 'screen' => 'ok'], 'outcome' => 'TS-2.1',
+                        'hints' => ['The power button above the keyboard.'], 'why' => 'Prove the cause before you open anything.'],
+                    ['id' => 'cause', 'type' => 'choose', 'prompt' => 'Memory shows 94% in use with his three apps open, and the disk light flickers non-stop. What does that tell you?', 'answer' => 0, 'outcome' => 'TS-2.1',
+                        'options' => ['It has run out of memory and is swapping to the disk: more RAM will help', 'The screen is faulty', 'It has a virus, so reinstall Windows', 'The battery is weak'],
+                        'hints' => ['Nearly all memory in use, and the disk working hard.'], 'why' => 'When memory is full, Windows uses the much slower disk instead.'],
+                    ['id' => 'fits', 'type' => 'choose', 'prompt' => 'Before opening it, how do you know the 8 GB stick on the shelf will work in this laptop?', 'answer' => 0, 'outcome' => 'TS-2.4',
+                        'options' => ['Check the laptop’s model specs: DDR4 SO-DIMM, 3200 MHz, and the most memory it supports', 'Any memory stick will fit', 'Desktop memory is the same, just longer'],
+                        'hints' => ['Laptops take the short SO-DIMM, and each model has limits.'], 'why' => 'The wrong type won’t fit or won’t start; the specs tell you before you waste a part.'],
+                    ['id' => 'off', 'type' => 'tap', 'target' => 'laptop-power', 'prompt' => 'Shut the laptop down properly.', 'sets' => ['laptop-power' => 'off', 'screen' => 'off'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The power button.'], 'why' => 'Never open a laptop that is on or asleep.'],
+                    ['id' => 'unplug', 'type' => 'tap', 'target' => 'charger', 'prompt' => 'Unplug the charger.', 'sets' => ['charger' => 'out'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The black charger brick.'], 'why' => 'No power in, while you work inside.'],
+                    ['id' => 'flip', 'type' => 'tap', 'target' => 'laptop-lid', 'prompt' => 'Close the lid and turn the laptop over on the mat.', 'sets' => ['laptop-lid' => 'closed'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The lid.'], 'why' => 'The memory is under the bottom cover.'],
+                    ['id' => 'strap', 'type' => 'tap', 'target' => 'strap', 'prompt' => 'Put on the antistatic strap.', 'sets' => ['strap' => 'on'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The strap on the mat.'], 'why' => 'Memory chips are easily killed by static you can’t feel.'],
+                    ['id' => 'cover', 'type' => 'place', 'target' => 'screwdriver', 'slot' => 'bottom-panel', 'prompt' => 'Take the Phillips screwdriver, undo the cover screws and lift the bottom cover off.', 'sets' => ['bottom-panel' => 'open'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The blue screwdriver, then the cover.'], 'why' => 'Keep the screws in order on the mat.'],
+                    ['id' => 'disc', 'type' => 'tap', 'target' => 'battery', 'critical' => true, 'prompt' => 'Disconnect the battery connector first.', 'sets' => ['battery' => 'disconnected'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The white connector at the edge of the battery.'], 'why' => 'The battery still powers the board, even when the laptop is off.'],
+                    // Both slots full: take the 4 GB stick out of slot B first.
+                    ['id' => 'release', 'type' => 'tap', 'target' => 'ram-b', 'only' => ['full'], 'prompt' => 'Both slots are full with 4 GB sticks. Spread the two clips on slot B and lift that stick out at an angle.', 'sets' => ['ram-b' => 'empty'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The second memory stick.'], 'why' => 'Swapping a 4 GB for the 8 GB gives 12 GB; keep the old stick in an antistatic bag.'],
+                    ['id' => 'fit', 'type' => 'place', 'target' => 'ram-new', 'slot' => 'ram-b', 'prompt' => 'Hold the new stick by its edges, line its notch up with the slot, push it in at an angle, then press it down until both clips click.', 'sets' => ['ram-b' => 'in', 'ram-new' => 'in'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The green stick on the mat, then the empty slot.'], 'why' => 'The notch only lines up one way; a stick that is not clipped in won’t be seen.'],
+                    ['id' => 'reconnect', 'type' => 'tap', 'target' => 'battery', 'prompt' => 'Reconnect the battery.', 'sets' => ['battery' => 'connected'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The connector.'], 'why' => 'Straight in, no angle.'],
+                    ['id' => 'shut', 'type' => 'tap', 'target' => 'bottom-panel', 'prompt' => 'Refit the bottom cover and every screw.', 'sets' => ['bottom-panel' => 'closed'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The cover on the mat.'], 'why' => 'Each screw back in its own hole.'],
+                    ['id' => 'open', 'type' => 'tap', 'target' => 'laptop-lid', 'prompt' => 'Turn it back over and open the lid.', 'sets' => ['laptop-lid' => 'open'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The laptop.'], 'why' => 'Now prove it.'],
+                    ['id' => 'charge', 'type' => 'tap', 'target' => 'charger', 'prompt' => 'Plug the charger back in.', 'sets' => ['charger' => 'in'], 'outcome' => 'TS-2.3',
+                        'hints' => ['The charger brick.'], 'why' => 'The first start after new memory can take longer; don’t let it die.'],
+                    ['id' => 'test', 'type' => 'tap', 'target' => 'laptop-power', 'prompt' => 'Switch on and open Task Manager again.', 'sets' => ['laptop-power' => 'on', 'screen' => 'ok'], 'outcome' => 'TS-2.1',
+                        'hints' => ['The power button.'], 'why' => 'The proof is in what Windows sees.'],
+                    ['id' => 'prove', 'type' => 'choose', 'prompt' => 'What do you check before you hand it back to Sizwe?', 'answer' => 0, 'outcome' => 'TS-2.1',
+                        'options' => ['Task Manager shows the new total, his three apps run together without freezing, and you record the upgrade on the ticket and asset register', 'That the laptop switches on', 'Nothing: new memory always works'],
+                        'hints' => ['Check what he complained about, and write it down.'], 'why' => 'Test against the original problem, and keep the asset record true.'],
+                ]],
+        ];
     }
 
     /** @return array<string, mixed> */

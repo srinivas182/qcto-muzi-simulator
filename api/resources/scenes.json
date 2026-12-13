@@ -29,6 +29,8 @@
     "wall-port-b": "live",
     "patch-cable": "bench",
     "tester": "bench",
+    "cable-new": "none",
+    "crimper": "none",
     "printer": "off",
     "printer-power": "off"
   },
@@ -40,6 +42,8 @@
     "laptop-power": "off",
     "bottom-panel": "closed",
     "battery": "connected",
+    "ram-b": "in",
+    "ram-new": "none",
     "ssd-old": "in",
     "ssd-new": "bench",
     "m2-slot": "full",

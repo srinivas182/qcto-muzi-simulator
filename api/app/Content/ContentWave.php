@@ -23,6 +23,7 @@ use Database\Seeders\Content\TechnicalSupport;
 use Database\Seeders\Content\TechnicalSupport25;
 use Database\Seeders\Content\TechnicalSupportDesk;
 use Database\Seeders\Content\TechnicalSupportHardware;
+use Database\Seeders\Content\TechnicalSupportMore;
 use Database\Seeders\Content\TechnicalSupportNetwork;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -44,6 +45,7 @@ final class ContentWave
         ['cellphone-repair', CellphoneRepair25::class], // CW3: 25 simulators
         ['cellphone-repair', Showcase3dPhone::class], ['technical-support', Showcase3dPc::class], // R1: real 3D showcase jobs
         ['technical-support', TechnicalSupportHardware::class], // C3b: the power supply and upgrade jobs
+        ['technical-support', TechnicalSupportMore::class], // 13 Dec 2026: cable, remote support, staff phone, reinstall
         ['technical-support', TechnicalSupportNetwork::class], // C4: the printer and Wi-Fi jobs
         ['technical-support', TechnicalSupportDesk::class], // C5b: multi-factor recovery and the knowledge article
     ];
