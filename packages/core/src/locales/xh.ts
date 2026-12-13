@@ -2469,6 +2469,7 @@ const xh: Messages = {
   'set.av.step2': "2. Ilizwi",
   'set.av.search': "Khangela ngegama",
   'set.av.all': "Zonke",
+  'set.av.mine': "Ezam ({n})",
   'set.av.women': "Abasetyhini",
   'set.av.men': "Amadoda",
   'set.av.use': "Sebenzisa ku-{name}",

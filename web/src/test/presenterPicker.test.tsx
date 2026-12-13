@@ -121,4 +121,18 @@ describe('Presenter picker (A5)', () => {
     expect(await screen.findByText('Thandi')).toBeInTheDocument();
     expect(screen.getAllByText('Yours').length).toBeGreaterThan(0);
   });
+
+  it('13 Dec: an own photo avatar is named after the person, found by search, and Mine shows only your own', async () => {
+    const own = { id: 'look_lab', name: 'Professional in the computer lab', gender: 'female', image: null, video: null, engines: ['avatar_iv'], group: 'g_thandi', group_name: 'Thandi', tags: [], voice: null, own: true };
+    mockApi({ '/platform/settings/avatar/catalogue': { data: { avatars: [{ id: 'r1', name: 'Rhea', gender: 'female', image: null, video: null, engines: ['avatar_iii'], group: 'g_r', tags: [], voice: null }, own], voices: [] } } });
+    render(<Providers client={createQueryClient()}><Hq><PresenterPicker name="Thandi" gender="female" open onClose={() => {}} current={null} onUse={() => {}} saving={false} /></Hq></Providers>);
+    expect(await screen.findByText('Thandi')).toBeInTheDocument(); // not "Professional"
+    fireEvent.change(screen.getByRole('textbox', { name: /Search/ }), { target: { value: 'thandi' } });
+    await waitFor(() => expect(screen.queryByText('Rhea')).not.toBeInTheDocument());
+    fireEvent.change(screen.getByRole('textbox', { name: /Search/ }), { target: { value: '' } });
+    expect(await screen.findByText('Rhea')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mine (1)' }));
+    await waitFor(() => expect(screen.queryByText('Rhea')).not.toBeInTheDocument());
+    expect(screen.getByText('Thandi')).toBeInTheDocument();
+  });
 });

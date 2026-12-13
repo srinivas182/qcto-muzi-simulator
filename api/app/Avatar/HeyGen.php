@@ -12,6 +12,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 /**
  * HeyGen presenter videos (Sprint W4.1). Only the lesson's intro script is ever sent: no learner data. The key and
@@ -172,11 +173,35 @@ final class HeyGen
         return $this->catalogue();
     }
 
-    /** @return list<array<string, mixed>> this account's finished presenters (trained copies, photo and prompt avatars) */
+    /**
+     * This account's finished presenters (trained copies, photo and prompt avatars), each with its avatar's name
+     * (13 Dec 2026: a photo avatar "Thandi" showed under the name of its first look).
+     *
+     * @return list<array<string, mixed>>
+     */
     private function ownLooks(): array
     {
-        return collect($this->pages('/avatars/looks', ['ownership' => 'private', 'limit' => 50], 4))
-            ->filter(fn ($x) => ($x['status'] ?? 'completed') === 'completed')->map(fn ($x) => $this->lookRow($x, true))->values()->all();
+        try {
+            $groups = collect($this->pages('/avatars', ['ownership' => 'private', 'limit' => 50], 4))->pluck('name', 'id');
+        } catch (Throwable) {
+            $groups = collect(); // names are a nicety: the looks still list without them
+        }
+
+        return collect($this->pages('/avatars/looks', ['ownership' => 'private', 'limit' => 50], 8))
+            ->filter(fn ($x) => in_array($x['status'] ?? 'completed', [null, 'completed'], true))
+            ->map(fn ($x) => $this->lookRow($x, true) + ['group_name' => is_string($groups[$x['group_id'] ?? ''] ?? null) ? $groups[$x['group_id']] : null])->values()->all();
+    }
+
+    /** HeyGen writes gender several ways ("female", "Woman", "F"); the picker filters on female and male. */
+    private static function gender(mixed $g): string
+    {
+        $g = strtolower(trim((string) $g));
+
+        return match (true) {
+            in_array($g, ['female', 'woman', 'women', 'f', 'girl', 'lady'], true) => 'female',
+            in_array($g, ['male', 'man', 'men', 'm', 'boy', 'gentleman'], true) => 'male',
+            default => '',
+        };
     }
 
     /** @return list<array<string, mixed>> */
@@ -193,7 +218,7 @@ final class HeyGen
     private function lookRow(array $x, bool $own): array
     {
         return [
-            'id' => (string) $x['id'], 'name' => (string) ($x['name'] ?? $x['id']), 'gender' => strtolower((string) ($x['gender'] ?? '')),
+            'id' => (string) $x['id'], 'name' => (string) ($x['name'] ?? $x['id']), 'gender' => self::gender($x['gender'] ?? null),
             'image' => $x['preview_image_url'] ?? null, 'video' => $x['preview_video_url'] ?? null,
             'engines' => array_values(array_filter((array) ($x['supported_api_engines'] ?? []), 'is_string')), 'own' => $own,
             'group' => is_string($x['group_id'] ?? null) ? $x['group_id'] : null,
@@ -210,7 +235,7 @@ final class HeyGen
     {
         return [
             'id' => (string) $x['voice_id'], 'name' => (string) ($x['name'] ?? $x['voice_id']), 'language' => (string) ($x['language'] ?? ($own ? '' : 'English')),
-            'gender' => strtolower((string) ($x['gender'] ?? '')), 'sample' => $x['preview_audio_url'] ?? null, 'own' => $own,
+            'gender' => self::gender($x['gender'] ?? null), 'sample' => $x['preview_audio_url'] ?? null, 'own' => $own,
         ];
     }
 

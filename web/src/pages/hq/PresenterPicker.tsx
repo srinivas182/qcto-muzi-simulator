@@ -38,7 +38,7 @@ export function matchScore(text: string, search: string): number {
   }
   return -1;
 }
-type AvatarItem = { id: string; name: string; gender: string; image: string | null; video: string | null; engines?: string[]; own?: boolean; group?: string | null; tags?: string[]; voice?: string | null };
+type AvatarItem = { id: string; name: string; gender: string; image: string | null; video: string | null; engines?: string[]; own?: boolean; group?: string | null; group_name?: string | null; tags?: string[]; voice?: string | null };
 type VoiceItem = { id: string; name: string; language: string; gender: string; sample: string | null; own?: boolean };
 export type Catalogue = { avatars: AvatarItem[]; voices: VoiceItem[]; complete?: boolean };
 
@@ -95,6 +95,7 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
   const [typed, setTyped] = useState('');
   const search = useDeferredValue(typed.trim().toLowerCase());
   const [standardOnly, setStandardOnly] = useState(true);
+  const [mine, setMine] = useState(false);
   const [person, setPerson] = useState<string | null>(null);
   const [shown, setShown] = useState(48);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -107,22 +108,24 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
     const map = new Map<string, { key: string; name: string; own: boolean; looks: AvatarItem[]; text: string }>();
     let hidden = 0;
     for (const x of q.data?.avatars ?? []) {
+      if (mine && !x.own) continue;
       if (!ok(x)) continue;
       if (standardOnly && !standard(x)) {
         if (search && matchScore(`${x.name} ${(x.tags ?? []).join(' ')}`.toLowerCase(), search) >= 0) hidden++;
         continue;
       }
       const key = x.group ?? x.name.split(' ')[0] ?? x.id;
-      const g = map.get(key) ?? { key, name: x.name.split(' ')[0] ?? x.name, own: !!x.own, looks: [], text: '' };
+      // An own photo avatar is named after the person (its group), not its first look's outfit ("Professional in the lab").
+      const g = map.get(key) ?? { key, name: x.group_name ?? x.name.split(' ')[0] ?? x.name, own: !!x.own, looks: [], text: '' };
       g.looks.push(x);
-      g.text += ` ${x.name} ${(x.tags ?? []).join(' ')}`.toLowerCase();
+      g.text += ` ${x.group_name ?? ''} ${x.name} ${(x.tags ?? []).join(' ')}`.toLowerCase();
       map.set(key, g);
     }
     const scored = [...map.values()].map((g) => ({ g, score: matchScore(g.text, search) })).filter((x) => x.score >= 0);
     // Exact matches before close spellings; your own copies first within each.
     scored.sort((a, b) => a.score - b.score || Number(b.g.own) - Number(a.g.own));
     return { people: scored.map((x) => x.g), hidden };
-  }, [q.data, gender, standardOnly, search]);
+  }, [q.data, gender, standardOnly, search, mine]);
   const open1 = person ? people.find((g) => g.key === person) ?? null : null;
   const chosenLook = q.data?.avatars.find((x) => x.id === avatar);
   // A voice copy may have no gender set: it stays in the list. The chosen presenter's own voice comes first.
@@ -157,6 +160,11 @@ export function PresenterPicker({ name, gender: startGender, open, onClose, curr
                   className={cx('rounded-md px-3 py-1.5 text-[13px] font-semibold', gender === g ? 'bg-nav text-white' : 'text-ink hover:bg-surface-2')}>{t(k)}</button>
               ))}
             </div>
+            {/* Only this account's own presenters: shows at a glance what the HeyGen key can reach. */}
+            <button type="button" aria-pressed={mine} onClick={() => { setMine(!mine); setPerson(null); }}
+              className={cx('rounded-lg border px-3 py-1.5 text-[13px] font-semibold', mine ? 'border-nav bg-nav text-white' : 'border-line text-ink hover:bg-surface-2')}>
+              {t('set.av.mine', { n: (q.data?.avatars ?? []).filter((x) => x.own).length })}
+            </button>
             <label className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
               <input value={typed} onChange={(e) => { setTyped(e.target.value); setPerson(null); setShown(48); }} placeholder={t('set.av.searchTags')} aria-label={t('set.av.searchTags')}

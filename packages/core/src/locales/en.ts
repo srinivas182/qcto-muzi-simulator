@@ -2467,6 +2467,7 @@ const en = {
   'set.av.step2': "2. Voice",
   'set.av.search': "Search by name",
   'set.av.all': "All",
+  'set.av.mine': "Mine ({n})",
   'set.av.women': "Women",
   'set.av.men': "Men",
   'set.av.use': "Use for {name}",
