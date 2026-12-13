@@ -513,6 +513,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::put('/programmes/{programme}/coverage/{code}', [CoverageController::class, 'update'])
                 ->middleware('permission:programmes.manage|content.author')->name('programmes.coverage.update');
             // Pilot go-live (13 Dec 2026): a platform admin puts a programme's content live before the experts' review.
+            Route::get('/programmes/{programme}/launch', [PlatformProgrammeController::class, 'launchState'])->middleware('permission:roles.manage_platform')->name('programmes.launch.state');
+            Route::post('/programmes/{programme}/launch', [PlatformProgrammeController::class, 'launch'])->middleware(['permission:roles.manage_platform', 'throttle:5,1'])->name('programmes.launch');
             Route::put('/programmes/{programme}/pilot', [PlatformProgrammeController::class, 'pilot'])->middleware(['permission:roles.manage_platform', 'throttle:10,1'])->name('programmes.pilot');
             // C6c: the AI proposes crosswalk links; only an expert's own click confirms or rejects one.
             Route::post('/programmes/{programme}/crosswalk/propose', [CrosswalkController::class, 'propose'])

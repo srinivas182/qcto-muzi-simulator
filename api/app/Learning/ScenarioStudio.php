@@ -10,6 +10,7 @@ use App\Models\Activity;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
+use App\Programmes\PilotLive;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -394,8 +395,17 @@ final class ScenarioStudio
         } else {
             unset($draft['review'][$locale]);
         }
+        $live = ! empty($a->draft['live']);
         $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']]]);
         $this->audit->record($reviewed ? 'activities.reviewed' : 'activities.review_withdrawn', $a, null, ['locale' => $locale], $actor);
+        // Pilot go-live: the simulator is already live, so an expert's review of its review copy takes effect at once.
+        if ($live) {
+            try {
+                $this->publish($a->refresh(), $actor);
+            } catch (ValidationException) {
+                $a->update(['draft' => (array) $a->draft + ['live' => true]]);
+            }
+        }
 
         return $a;
     }
@@ -404,7 +414,8 @@ final class ScenarioStudio
     {
         $draft = self::draftOf($a);
         [$scenario, $problems] = ScenarioContent::clean($draft['scenario']);
-        if (! isset($draft['review']['en']['by'])) {
+        $reviewed = isset($draft['review']['en']['by']);
+        if (! $reviewed && ! PilotLive::allows($a)) {
             $problems[] = 'A subject expert must review the English scenario before it is published.';
         }
         $lessons = Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::LESSON)->pluck('code')->all();
@@ -418,7 +429,8 @@ final class ScenarioStudio
         }
         $content = $scenario + ['i18n' => $draft['i18n'], 'review' => $draft['review']];
         $changed = $content !== $a->content;
-        $a->fill(['content' => $content, 'draft' => null, 'content_version' => $a->status === Activity::PUBLISHED && $changed ? $a->content_version + 1 : $a->content_version])->save();
+        // Pilot go-live: an unreviewed scenario keeps its draft (marked live), so it stays in the experts' review queue.
+        $a->fill(['content' => $content, 'draft' => $reviewed ? null : $a->draft + ['live' => true], 'content_version' => $a->status === Activity::PUBLISHED && $changed ? $a->content_version + 1 : $a->content_version])->save();
         $this->catalogue->publish($a, $actor);
 
         return $a;

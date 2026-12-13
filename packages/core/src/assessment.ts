@@ -20,7 +20,7 @@ export interface TaskSettings { pick?: number; minutes?: number; pass_mark?: num
 
 export interface AssessmentTaskItem {
   id: string; code: string; title: string; component: AssessmentComponent; kind: AssessmentKind; required: boolean; activity_id: string | null;
-  status: 'draft' | 'published' | 'retired'; content_version: number; has_draft: boolean; questions: number; outcomes: string[]; settings: TaskSettings;
+  status: 'draft' | 'published' | 'retired'; content_version: number; has_draft: boolean; awaiting_review?: boolean; questions: number; outcomes: string[]; settings: TaskSettings;
   review: Partial<Record<ContentLocale, 'ai' | 'reviewed'>>;
 }
 

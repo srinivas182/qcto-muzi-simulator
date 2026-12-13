@@ -209,8 +209,17 @@ final class AssessmentPlans
         } else {
             unset($d['review'][$locale]);
         }
+        $live = ! empty($t->draft['live']);
         $t->update(['draft' => $d]);
         $this->audit->record($reviewed ? 'assessment_tasks.reviewed' : 'assessment_tasks.review_withdrawn', $t, null, ['locale' => $locale], $actor);
+        // Pilot go-live: the test is already live, so an expert's review of its review copy takes effect at once.
+        if ($live) {
+            try {
+                $this->publish($t->refresh(), $actor);
+            } catch (ValidationException) {
+                $t->update(['draft' => (array) $t->draft + ['live' => true]]);
+            }
+        }
 
         return $t;
     }
@@ -234,7 +243,7 @@ final class AssessmentPlans
         $changed = $content !== $t->content || $d['settings'] !== $t->settings;
         $t->fill([
             // Live before review: the draft stays, so the test remains in the experts' review queue until one signs off.
-            'content' => $content, 'settings' => $d['settings'], 'draft' => $unreviewed ? $d : null, 'status' => 'published', 'published_at' => now(),
+            'content' => $content, 'settings' => $d['settings'], 'draft' => $unreviewed ? $d + ['live' => true] : null, 'status' => 'published', 'published_at' => now(),
             'content_version' => $t->status === 'published' && $changed ? $t->content_version + 1 : $t->content_version,
         ])->save();
         $this->audit->record('assessment_tasks.published', $t, null, ['code' => $t->code, 'version' => $t->content_version, 'expert_reviewed' => ! $unreviewed], $actor);
@@ -251,7 +260,10 @@ final class AssessmentPlans
 
         return [
             'id' => $t->id, 'code' => $t->code, 'title' => $t->title, 'component' => $t->component, 'kind' => $t->kind, 'required' => $t->required,
-            'activity_id' => $t->activity_id, 'status' => $t->status, 'content_version' => $t->content_version, 'has_draft' => $t->draft !== null,
+            'activity_id' => $t->activity_id, 'status' => $t->status, 'content_version' => $t->content_version,
+            // Pilot go-live keeps the live version as a draft marked "live" (for the review queue): not an unpublished change.
+            'has_draft' => $t->draft !== null && empty($t->draft['live']),
+            'awaiting_review' => $t->status === 'published' && $t->kind === 'test' && ! isset($t->content['review']['en']['by']),
             'questions' => count($d['questions']), 'outcomes' => $t->outcomeCodes(), 'settings' => $d['settings'],
             'review' => array_map(fn ($r) => isset($r['by']) ? 'reviewed' : 'ai', $d['review']),
         ];

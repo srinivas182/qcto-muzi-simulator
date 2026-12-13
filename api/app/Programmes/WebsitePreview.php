@@ -102,6 +102,39 @@ final class WebsitePreview
         return $out;
     }
 
+    /**
+     * Launch: where HQ has not chosen, each skill family offers its first simulator to everyone and the next two with
+     * a free sign-up (only simulators that may be offered: validated, or any in a pilot programme). HQ's choices stay.
+     */
+    public function autoOffer(Programme $programme): int
+    {
+        $sims = $this->simulators($programme);
+        $status = $this->reviews->statuses($sims);
+        $preview = (array) $programme->preview;
+        $n = 0;
+        foreach ($sims->groupBy(fn (Activity $a) => $this->familyOf($a)) as $family) {
+            $taken = [self::OPEN => 0, self::FREE => 0];
+            foreach ($family as $a) {
+                isset($preview[$a->code], $taken[$preview[$a->code]]) && $taken[$preview[$a->code]]++;
+            }
+            foreach ($family as $a) {
+                if (isset($preview[$a->code]) || ! ($programme->pilot_live || ($status[$a->id]['status'] ?? null) === 'validated')) {
+                    continue;
+                }
+                $level = $taken[self::OPEN] < self::LIMITS[self::OPEN] ? self::OPEN : ($taken[self::FREE] < self::LIMITS[self::FREE] ? self::FREE : null);
+                if ($level === null) {
+                    break;
+                }
+                $preview[$a->code] = $level;
+                $taken[$level]++;
+                $n++;
+            }
+        }
+        $n > 0 && $programme->forceFill(['preview' => $preview])->save();
+
+        return $n;
+    }
+
     /** The published simulator a visitor may play without signing up, or null. */
     public function open(Programme $programme, string $code): ?Activity
     {

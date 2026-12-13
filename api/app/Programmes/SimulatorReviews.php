@@ -100,7 +100,9 @@ final class SimulatorReviews
             $content = (array) $a->content;
             $content['review'] = ['en' => $signed] + (array) ($content['review'] ?? []);
             $a->forceFill(['content' => $content]);
-            if ($a->draft !== null) {
+            if ($a->draft !== null && ! empty($a->draft['live'])) {
+                $a->forceFill(['draft' => null]); // the pilot's review copy of the live version: validated, so no longer waiting
+            } elseif ($a->draft !== null) {
                 $draft = (array) $a->draft;
                 $draft['review'] = ['en' => $signed] + (array) ($draft['review'] ?? []);
                 $a->forceFill(['draft' => $draft]);

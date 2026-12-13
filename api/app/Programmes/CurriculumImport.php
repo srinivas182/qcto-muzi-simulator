@@ -177,8 +177,13 @@ final class CurriculumImport
             $this->studio->submit($programme, 'Imported from the curriculum document.', $actor);
             if ($publish && $actor->hasPermission('roles.manage_platform')) {
                 $this->studio->approve($programme, 'Checked on import.', $actor);
+                $published = $this->studio->publish($programme, $actor);
+                // A programme in pilot go-live launches by itself: content linked, gaps drafted, all live (ProgrammeLaunch).
+                if ($programme->refresh()->pilot_live) {
+                    app(ProgrammeLaunch::class)->start($programme, $actor);
+                }
 
-                return $this->studio->publish($programme, $actor);
+                return $published;
             }
 
             return $draft->refresh();

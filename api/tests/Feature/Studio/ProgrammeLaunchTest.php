@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Studio;
+
+use App\Content\ContentWave;
+use App\Jobs\BuildProgrammeItem;
+use App\Learning\ActivityCatalogue;
+use App\Models\Activity;
+use App\Models\OutcomeCrosswalk;
+use App\Models\Programme;
+use App\Models\ProgrammeVersion;
+use App\Models\User;
+use App\Programmes\CurriculumImport;
+use App\Programmes\GuideImporter;
+use App\Programmes\PilotLive;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Access\AccessTestCase;
+
+/**
+ * One-click "Launch programme" (Srini, 13 Dec 2026): everything live, content linked to the curriculum by the AI
+ * (awaiting an expert), the gaps drafted and published, website previews offered; and on import in pilot.
+ */
+final class ProgrammeLaunchTest extends AccessTestCase
+{
+    private User $adminUser;
+
+    private string $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.anthropic.key' => 'test-key', 'services.anthropic.model' => 'claude-test']);
+        app(GuideImporter::class)->import(publish: true);
+        app(ContentWave::class)->load('technical-support');
+        app(TenantContext::class)->clear();
+        [$this->adminUser, $this->admin] = $this->person(null, 'super_admin');
+    }
+
+    public function test_one_click_puts_everything_live_links_it_by_ai_drafts_the_gaps_and_offers_previews(): void
+    {
+        $new = $this->importCurriculum();
+        $this->assertGreaterThan(0, Activity::query()->where('programme_version_id', $new->id)->whereNotNull('source_outcomes')->count());
+        // The AI maps every earlier outcome to the first curriculum outcome (enough to prove the links are applied).
+        $sources = array_column($this->hq('GET', '/programmes/technical-support/crosswalk')->json('data.sources'), 'code');
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['links' => array_map(fn ($c) => ['from' => $c, 'to' => ['TS-M1.1'], 'why' => 'Same work.'], $sources)])]]])]);
+        Bus::fake([BuildProgrammeItem::class]);
+
+        [, $sme] = $this->fresh()->person(null, 'sme_reviewer', ['email' => 'nomsa@muzhi.test']);
+        $this->hq('POST', '/programmes/technical-support/launch', [], $sme)->assertForbidden();
+        $this->hq('POST', '/programmes/technical-support/launch')->assertAccepted();
+
+        $state = $this->hq('GET', '/programmes/technical-support/launch')->assertOk()->json('data');
+        $this->assertSame('done', $state['status'], (string) json_encode($state));
+        $this->assertSame(['done', 'done', 'done', 'done'], array_column($state['steps'], 'status'));
+        // 1. Live.
+        $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        $this->assertTrue($programme->pilot_live);
+        $this->assertSame(0, Activity::query()->where('programme_version_id', $new->id)->where('status', '<>', Activity::PUBLISHED)->count());
+        // 2. Linked by AI, awaiting an expert: nobody recorded as having confirmed.
+        $this->assertSame(count($sources), OutcomeCrosswalk::query()->where('status', OutcomeCrosswalk::AI)->whereNull('confirmed_by')->count());
+        $this->assertGreaterThan(0, DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')->where('activities.programme_version_id', $new->id)->where('outcome_code', 'TS-M1.1')->count());
+        $this->assertStringContainsString('links applied by AI', (string) $state['steps']['link']['note']);
+        // 3. The gaps (the other curriculum outcomes) are queued for AI drafts.
+        Bus::assertDispatched(BuildProgrammeItem::class);
+        // 4. Previews offered per family where HQ hadn't chosen.
+        $this->assertContains('open', array_values((array) $programme->preview));
+        $this->assertAudited('programmes.crosswalk_ai_linked');
+
+        // An expert still confirms or removes each AI link; Confirm all includes them.
+        $this->hq('POST', '/programmes/technical-support/crosswalk/confirm-all', [], $sme)->assertOk();
+        $this->assertSame(0, OutcomeCrosswalk::query()->where('status', OutcomeCrosswalk::AI)->count());
+    }
+
+    public function test_an_ai_drafted_lesson_goes_live_with_its_content_and_stays_in_the_review_queue(): void
+    {
+        $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        $version = $programme->published()->firstOrFail();
+        $code = (string) DB::table('outcomes')->where('programme_version_id', $version->id)->value('code');
+        $lesson = app(TenantContext::class)->runAs(null, function () use ($version, $code): Activity {
+            $a = app(ActivityCatalogue::class)->create($version, ['kind' => Activity::LESSON, 'code' => 'TS-L90', 'title' => 'Drafted by AI', 'summary' => null, 'weight' => 1], [$code], $this->adminUser);
+            $a->update(['draft' => ['blocks' => [['id' => 'b1', 'type' => 'text', 'body' => 'Switch off at the wall first.']], 'i18n' => [], 'review' => ['en' => ['ai' => true]]]]);
+
+            return $a;
+        }, platform: true);
+        app(TenantContext::class)->clear();
+
+        $programme->forceFill(['pilot_live' => true])->save();
+        $done = app(PilotLive::class)->publishAll($programme);
+        $this->assertGreaterThanOrEqual(1, $done['lessons']);
+        $live = $lesson->refresh();
+        $this->assertSame([Activity::PUBLISHED, 'Switch off at the wall first.'], [$live->status, $live->content['blocks'][0]['body']]);
+        $this->assertTrue((bool) ($live->draft['live'] ?? false)); // the review copy, for the experts' queue
+        $row = collect($this->hq('GET', '/programmes/technical-support/activities')->json('data.activities'))->firstWhere('code', 'TS-L90');
+        $this->assertSame([false, true], [$row['has_draft'], $row['awaiting_review']]);
+    }
+
+    public function test_a_curriculum_imported_into_a_pilot_programme_launches_by_itself(): void
+    {
+        Programme::query()->where('code', 'technical-support')->update(['pilot_live' => true]);
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['links' => []])]]])]);
+        Bus::fake([BuildProgrammeItem::class]);
+        $this->importCurriculum();
+        $state = $this->hq('GET', '/programmes/technical-support/launch')->assertOk()->json('data');
+        $this->assertSame('done', $state['steps']['live']['status']);
+    }
+
+    private function importCurriculum(): ProgrammeVersion
+    {
+        $structure = ['summary' => 'Technical support.', 'purpose' => 'Support users.', 'qualifications' => [], 'to_confirm' => [], 'file' => 'ts.pdf', 'duty_areas' => [
+            ['title' => 'KM-01: Hardware', 'credits' => 8, 'outcomes' => [['statement' => 'Explain preventive maintenance', 'plain_words' => null]]],
+            ['title' => 'PM-01: Practical', 'credits' => 12, 'outcomes' => [['statement' => 'Install a workstation', 'plain_words' => null], ['statement' => 'Fix a printer fault', 'plain_words' => null]]],
+        ]];
+        $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        $version = app(CurriculumImport::class)->apply($programme, $structure, true, $this->adminUser);
+        app(TenantContext::class)->clear();
+
+        return $version;
+    }
+
+    /** @param array<string, mixed> $body */
+    private function hq(string $method, string $path, array $body = [], ?string $token = null): TestResponse
+    {
+        return $this->fresh()->json($method, $this->url('/platform'.$path, self::HQ), $body, $this->bearer($token ?? $this->admin));
+    }
+}

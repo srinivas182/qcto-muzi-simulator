@@ -145,6 +145,10 @@ final class ProgrammeBuild
             report($e);
             $ok = false;
         }
+        // Pilot go-live (launch): what was just drafted goes live now; the experts review it afterwards.
+        if ($ok && $programme->refresh()->pilot_live) {
+            app(PilotLive::class)->publishAll($programme);
+        }
         $state = Cache::get(self::key($programme->id));
         if (! is_array($state)) {
             return;
@@ -276,7 +280,7 @@ final class ProgrammeBuild
         $review = (array) (($d ?: $c)['review']['en'] ?? []);
 
         return [
-            'id' => $id, 'code' => $code, 'title' => $title, 'status' => $status, 'changed' => ! empty($d),
+            'id' => $id, 'code' => $code, 'title' => $title, 'status' => $status, 'changed' => ! empty($d) && empty($d['live']), // a pilot's "live" review copy is not a change
             'ai' => ($review['ai'] ?? false) === true, 'reviewed' => isset($review['by']),
         ];
     }
