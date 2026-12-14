@@ -1,0 +1,174 @@
+{
+  "code": "PYP-S08",
+  "title": "Taxi association: a wallet class",
+  "summary": "Build the wallet each driver uses for fuel and rank fees.",
+  "family": "Classes",
+  "difficulty": "tough",
+  "minutes": 20,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM04-PA0101",
+    "PYP-PM04-PA0102",
+    "PYP-PM04-PA0104",
+    "PYP-PM04-PA0105"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM04-PA0101",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "build",
+      "file": "wallet.py",
+      "task": {
+        "title": "Finish the Wallet class: deposit(amount) and withdraw(amount) each return the new balance; a withdrawal bigger than the balance changes nothing.",
+        "detail": "",
+        "lines": "6–10"
+      },
+      "topic": "class, __init__, methods and objects (PM-04 PA0101, PA0102, PA0104, PA0105)",
+      "ticket": {
+        "from": "Mr Sithole",
+        "role": "Treasurer, Soweto Taxi Association",
+        "text": "Drivers load money for fuel and rank fees. The wallet must never go below zero."
+      },
+      "requirements": [
+        "Wallet(50) starts with R50; Wallet() starts with R0.",
+        "deposit(amount) adds and returns the balance.",
+        "withdraw(amount) takes off and returns the balance, unless amount is more than the balance: then the balance stays the same.",
+        "balance is a number."
+      ],
+      "example": "Wallet(100).withdraw(30) gives 70",
+      "starter": "class Wallet:\n    def __init__(self, balance=0):\n        self.balance = balance\n\n    def deposit(self, amount):\n        pass\n\n    def withdraw(self, amount):\n        pass\n",
+      "solution": "class Wallet:\n    def __init__(self, balance=0):\n        self.balance = balance\n\n    def deposit(self, amount):\n        self.balance += amount\n        return self.balance\n\n    def withdraw(self, amount):\n        if amount <= self.balance:\n            self.balance -= amount\n        return self.balance\n",
+      "tests": [
+        {
+          "name": "Fuel money in",
+          "call": "Wallet(50).deposit(200)",
+          "expect": 250
+        },
+        {
+          "name": "Rank fee out",
+          "call": "Wallet(100).withdraw(30)",
+          "expect": 70
+        },
+        {
+          "name": "Too much",
+          "call": "Wallet(20).withdraw(50)",
+          "expect": 20
+        }
+      ],
+      "hidden": [
+        {
+          "name": "A day of trips",
+          "call": "(w := Wallet(), w.deposit(300), w.withdraw(120), w.withdraw(500), w.balance)[-1]",
+          "expect": 180
+        },
+        {
+          "name": "Exact balance",
+          "call": "Wallet(80).withdraw(80)",
+          "expect": 0
+        }
+      ],
+      "hints": [
+        "Methods change the object with self: self.balance += amount",
+        "Don't forget to return self.balance from both methods.",
+        "In withdraw, only take the money off if amount <= self.balance."
+      ],
+      "preview": null,
+      "fresh": [
+        [
+          {
+            "name": "Driver 1",
+            "call": "(w := Wallet(250), w.deposit(100), w.withdraw(150), w.balance)[-1]",
+            "expect": 200
+          },
+          {
+            "name": "Driver 2",
+            "call": "(w := Wallet(200), w.deposit(300), w.withdraw(250), w.balance)[-1]",
+            "expect": 250
+          },
+          {
+            "name": "Driver 3",
+            "call": "(w := Wallet(250), w.deposit(250), w.withdraw(150), w.balance)[-1]",
+            "expect": 350
+          },
+          {
+            "name": "Driver 4",
+            "call": "(w := Wallet(450), w.deposit(300), w.withdraw(550), w.balance)[-1]",
+            "expect": 200
+          }
+        ],
+        [
+          {
+            "name": "Driver 1",
+            "call": "(w := Wallet(250), w.deposit(150), w.withdraw(600), w.balance)[-1]",
+            "expect": 400
+          },
+          {
+            "name": "Driver 2",
+            "call": "(w := Wallet(100), w.deposit(200), w.withdraw(450), w.balance)[-1]",
+            "expect": 300
+          },
+          {
+            "name": "Driver 3",
+            "call": "(w := Wallet(100), w.deposit(100), w.withdraw(300), w.balance)[-1]",
+            "expect": 200
+          },
+          {
+            "name": "Driver 4",
+            "call": "(w := Wallet(150), w.deposit(50), w.withdraw(450), w.balance)[-1]",
+            "expect": 200
+          }
+        ],
+        [
+          {
+            "name": "Driver 1",
+            "call": "(w := Wallet(50), w.deposit(150), w.withdraw(450), w.balance)[-1]",
+            "expect": 200
+          },
+          {
+            "name": "Driver 2",
+            "call": "(w := Wallet(0), w.deposit(200), w.withdraw(50), w.balance)[-1]",
+            "expect": 150
+          },
+          {
+            "name": "Driver 3",
+            "call": "(w := Wallet(300), w.deposit(200), w.withdraw(350), w.balance)[-1]",
+            "expect": 150
+          },
+          {
+            "name": "Driver 4",
+            "call": "(w := Wallet(400), w.deposit(100), w.withdraw(500), w.balance)[-1]",
+            "expect": 0
+          }
+        ],
+        [
+          {
+            "name": "Driver 1",
+            "call": "(w := Wallet(250), w.deposit(200), w.withdraw(550), w.balance)[-1]",
+            "expect": 450
+          },
+          {
+            "name": "Driver 2",
+            "call": "(w := Wallet(100), w.deposit(200), w.withdraw(600), w.balance)[-1]",
+            "expect": 300
+          },
+          {
+            "name": "Driver 3",
+            "call": "(w := Wallet(0), w.deposit(150), w.withdraw(450), w.balance)[-1]",
+            "expect": 150
+          },
+          {
+            "name": "Driver 4",
+            "call": "(w := Wallet(500), w.deposit(300), w.withdraw(300), w.balance)[-1]",
+            "expect": 500
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const start = r.int(0, 10) * 50; const out = r.int(0, 12) * 50; return { name: `Driver ${n}`, call: `(w := Wallet(${start}), w.deposit(${r.int(1, 6) * 50}), w.withdraw(${out}), w.balance)[-1]` }; })"
+  }
+}

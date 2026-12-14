@@ -69,7 +69,8 @@ export interface WorkbenchTest { name: string; call: string; expect: unknown }
  * checking engine can prove the job is right before anyone sees it.
  */
 export interface Workbench {
-  language: 'javascript';
+  /** P2b-1: Python runs on the device in WebAssembly (Pyodide), like JavaScript in a worker. */
+  language: 'javascript' | 'python';
   mode: 'build' | 'fix' | 'review';
   task: { title: string; detail: string; lines: string };
   ticket: { from: string; role: string; text: string } | null;

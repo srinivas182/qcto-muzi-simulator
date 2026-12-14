@@ -1,0 +1,166 @@
+{
+  "code": "PYP-S09",
+  "title": "Receipt line: text and numbers",
+  "summary": "Fix the line printed for each item on a hardware store slip.",
+  "family": "Strings",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM02-PA0101",
+    "PYP-PM02-PA0608",
+    "PYP-PM02-PA0306"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM02-PA0101",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "fix",
+      "file": "slip.py",
+      "task": {
+        "title": "receipt_line(item, qty, price) crashes with a TypeError. Find the bug and fix it.",
+        "detail": "Keep the format exactly",
+        "lines": "1–2"
+      },
+      "topic": "joining text and numbers, str() and formatting floats (PM-02 PA0101, PA0608, PA0306)",
+      "ticket": {
+        "from": "Pieter van Wyk",
+        "role": "Manager, Bosveld Hardware, Polokwane",
+        "text": "The slip printer stopped working when we added the quantity. Customers are queuing."
+      },
+      "requirements": [
+        "The line looks like: Cement x3 @ R95.50",
+        "The price always shows 2 decimals."
+      ],
+      "example": "receipt_line(\"Cement\", 3, 95.5) gives 'Cement x3 @ R95.50'",
+      "starter": "def receipt_line(item, qty, price):\n    return item + \" x\" + qty + \" @ R\" + format(price, \".2f\")\n",
+      "solution": "def receipt_line(item, qty, price):\n    return item + \" x\" + str(qty) + \" @ R\" + format(price, \".2f\")\n",
+      "tests": [
+        {
+          "name": "Cement",
+          "call": "receipt_line(\"Cement\", 3, 95.5)",
+          "expect": "Cement x3 @ R95.50"
+        },
+        {
+          "name": "Nails",
+          "call": "receipt_line(\"Nails 50mm\", 1, 42.0)",
+          "expect": "Nails 50mm x1 @ R42.00"
+        },
+        {
+          "name": "Paint",
+          "call": "receipt_line(\"Paint 5L\", 2, 389.99)",
+          "expect": "Paint 5L x2 @ R389.99"
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Big order",
+          "call": "receipt_line(\"Bricks\", 500, 3.2)",
+          "expect": "Bricks x500 @ R3.20"
+        }
+      ],
+      "hints": [
+        "Read the error: which two things can't be added with +?",
+        "qty is a number; the rest is text.",
+        "Wrap it: str(qty)."
+      ],
+      "preview": null,
+      "fresh": [
+        [
+          {
+            "name": "Slip 1",
+            "call": "receipt_line(\"Wire\", 10, 114.66)",
+            "expect": "Wire x10 @ R114.66"
+          },
+          {
+            "name": "Slip 2",
+            "call": "receipt_line(\"Wire\", 18, 437.15)",
+            "expect": "Wire x18 @ R437.15"
+          },
+          {
+            "name": "Slip 3",
+            "call": "receipt_line(\"Wire\", 10, 380.13)",
+            "expect": "Wire x10 @ R380.13"
+          },
+          {
+            "name": "Slip 4",
+            "call": "receipt_line(\"Paint 1L\", 37, 433.82)",
+            "expect": "Paint 1L x37 @ R433.82"
+          }
+        ],
+        [
+          {
+            "name": "Slip 1",
+            "call": "receipt_line(\"Wire\", 40, 174.08)",
+            "expect": "Wire x40 @ R174.08"
+          },
+          {
+            "name": "Slip 2",
+            "call": "receipt_line(\"Cement\", 31, 293.38)",
+            "expect": "Cement x31 @ R293.38"
+          },
+          {
+            "name": "Slip 3",
+            "call": "receipt_line(\"Cement\", 22, 96.21)",
+            "expect": "Cement x22 @ R96.21"
+          },
+          {
+            "name": "Slip 4",
+            "call": "receipt_line(\"Sand\", 31, 54.47)",
+            "expect": "Sand x31 @ R54.47"
+          }
+        ],
+        [
+          {
+            "name": "Slip 1",
+            "call": "receipt_line(\"Cement\", 31, 200.13)",
+            "expect": "Cement x31 @ R200.13"
+          },
+          {
+            "name": "Slip 2",
+            "call": "receipt_line(\"Cement\", 5, 289.84)",
+            "expect": "Cement x5 @ R289.84"
+          },
+          {
+            "name": "Slip 3",
+            "call": "receipt_line(\"Wire\", 24, 283.15)",
+            "expect": "Wire x24 @ R283.15"
+          },
+          {
+            "name": "Slip 4",
+            "call": "receipt_line(\"Hinges\", 34, 132.9)",
+            "expect": "Hinges x34 @ R132.90"
+          }
+        ],
+        [
+          {
+            "name": "Slip 1",
+            "call": "receipt_line(\"Wire\", 36, 328.85)",
+            "expect": "Wire x36 @ R328.85"
+          },
+          {
+            "name": "Slip 2",
+            "call": "receipt_line(\"Sand\", 40, 266.63)",
+            "expect": "Sand x40 @ R266.63"
+          },
+          {
+            "name": "Slip 3",
+            "call": "receipt_line(\"Cement\", 30, 222.03)",
+            "expect": "Cement x30 @ R222.03"
+          },
+          {
+            "name": "Slip 4",
+            "call": "receipt_line(\"Paint 1L\", 21, 464.15)",
+            "expect": "Paint 1L x21 @ R464.15"
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Slip ${n}`, call: `receipt_line(${lit(r.pick(['Cement', 'Sand', 'Wire', 'Hinges', 'Paint 1L']))}, ${r.int(1, 40)}, ${r.money(2, 500)})` }))"
+  }
+}

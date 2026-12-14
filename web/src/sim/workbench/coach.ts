@@ -62,3 +62,61 @@ export function lineOf(code: string, tag: MistakeTag): number | null {
     default: return null;
   }
 }
+
+/** P2b-1: the Python mistakes the coach names (kept with the attempt, like the JavaScript ones). */
+export type PyMistakeTag =
+  | 'py-syntax' | 'py-indent' | 'py-assign-in-if' | 'endless-loop' | 'py-not-defined' | 'py-no-return' | 'py-str-int'
+  | 'py-text-not-number' | 'py-range' | 'py-int-div' | 'py-mutate-loop' | 'py-key' | 'wrong-value';
+
+/** Python without its strings and comments. */
+const pyCodeOnly = (code: string) => code
+  .replace(/("""|''')[\s\S]*?\1/g, '""')
+  .replace(/#[^\n]*/g, ' ')
+  .replace(/(["'])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
+
+/** The Python mistakes found, most useful first (at most three). Empty when every check passed. */
+export function coachPy(code: string, run: RunResult): PyMistakeTag[] {
+  const tags: PyMistakeTag[] = [];
+  const add = (t: PyMistakeTag) => { if (!tags.includes(t)) tags.push(t); };
+  const src = pyCodeOnly(code);
+  const errors = [run.error ?? '', ...run.results.filter((r) => !r.ok).map((r) => r.got)];
+  if (run.timedOut || errors.some((e) => e.startsWith('TimeoutError'))) add('endless-loop');
+  if (errors.some((e) => /^(IndentationError|TabError)/.test(e))) add('py-indent');
+  if (errors.some((e) => e.startsWith('SyntaxError'))) add(/\b(?:if|elif|while)\b[^:\n]*[^=!<>]=[^=][^:\n]*:/.test(src) ? 'py-assign-in-if' : 'py-syntax');
+  const failed = run.results.filter((r) => !r.ok);
+  for (const r of failed) {
+    if (r.got.startsWith('NameError')) add('py-not-defined');
+    else if (/^TypeError: (can only concatenate str|unsupported operand type\(s\) for [+\-*/]+: '(int|float)' and 'str'|unsupported operand type\(s\) for [+\-*/]+: 'str' and '(int|float)')/.test(r.got)) add('py-str-int');
+    else if (r.got.startsWith('IndexError')) add('py-range');
+    else if (r.got.startsWith('KeyError')) add('py-key');
+    else if (r.got === 'null' && r.expected !== 'null') add('py-no-return');
+    else {
+      const text = unquote(r.got);
+      if (text !== null && isNumber(r.expected)) add('py-text-not-number');
+      else if (isNumber(r.got) && isNumber(r.expected) && Number.isInteger(Number(r.expected)) && !Number.isInteger(Number(r.got)) && /[^/]\/[^/=]/.test(src)) add('py-int-div');
+    }
+  }
+  if (failed.length > 0 || run.error) {
+    if (/range\(\s*len\([^)]*\)\s*\+\s*1\s*\)|range\(\s*1\s*,\s*len\(/.test(src)) add('py-range');
+    if (/^\s*for\s+(\w+)\s+in\s+(\w+)\s*:[\s\S]*?\b\2\.(remove|append|pop|insert)\(/m.test(src)) add('py-mutate-loop');
+    if (tags.length === 0 && failed.length > 0) add('wrong-value');
+  }
+  return tags.slice(0, 3);
+}
+
+/** The line to look at for a Python mistake: the line the error names, else the first line that matches. */
+export function lineOfPy(code: string, tag: PyMistakeTag, run: RunResult | null): number | null {
+  const named = [run?.error ?? '', ...(run?.results ?? []).filter((r) => !r.ok).map((r) => r.got)]
+    .map((e) => /\(line (\d+)\)$/.exec(e)).find((m) => m !== null);
+  const lines = code.split('\n');
+  const find = (re: RegExp) => { const i = lines.findIndex((l) => re.test(pyCodeOnly(l))); return i < 0 ? null : i + 1; };
+  switch (tag) {
+    case 'py-assign-in-if': return find(/\b(?:if|elif|while)\b[^:\n]*[^=!<>]=[^=][^:\n]*:/);
+    case 'py-no-return': return find(/^\s*def\s/);
+    case 'py-int-div': return find(/[^/]\/[^/=]/);
+    case 'py-mutate-loop': return find(/\.(remove|append|pop|insert)\(/);
+    case 'py-range': return find(/range\(/) ?? (named ? Number(named[1]) : null);
+    case 'py-text-not-number': return find(/\bstr\(|f["']|\.format\(|round\([^)]*\)\s*\+\s*["']/) ?? find(/\breturn\b/);
+    default: return named ? Number(named[1]) : null;
+  }
+}

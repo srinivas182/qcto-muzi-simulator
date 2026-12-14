@@ -1,0 +1,172 @@
+{
+  "code": "PYP-S07",
+  "title": "Loan repayment: months to pay off",
+  "summary": "Fix the counter that never finishes for a small-business loan.",
+  "family": "Loops",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM03-PA0105",
+    "PYP-PM03-PA0106"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM03-PA0105",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "fix",
+      "file": "loan.py",
+      "task": {
+        "title": "months_to_pay(debt, payment) never finishes. Find the bug and fix it.",
+        "detail": "Change as little as you can",
+        "lines": "3–6"
+      },
+      "topic": "while loops that end (PM-03 PA0105, PA0106)",
+      "ticket": {
+        "from": "Lindiwe Dube",
+        "role": "Loans officer, Ithala SME desk",
+        "text": "The app freezes when I check how long a loan takes to repay. Clients are waiting at my desk."
+      },
+      "requirements": [
+        "Each month the payment comes off the debt.",
+        "Count the months until nothing is owed.",
+        "A last, smaller payment still counts as a month.",
+        "No debt means 0 months."
+      ],
+      "example": "months_to_pay(1000, 300) gives 4",
+      "starter": "def months_to_pay(debt, payment):\n    months = 0\n    while debt > 0:\n        months += 1\n    return months\n",
+      "solution": "def months_to_pay(debt, payment):\n    months = 0\n    while debt > 0:\n        debt -= payment\n        months += 1\n    return months\n",
+      "tests": [
+        {
+          "name": "R1 000 at R300",
+          "call": "months_to_pay(1000, 300)",
+          "expect": 4
+        },
+        {
+          "name": "Paid in one go",
+          "call": "months_to_pay(500, 500)",
+          "expect": 1
+        },
+        {
+          "name": "No debt",
+          "call": "months_to_pay(0, 200)",
+          "expect": 0
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Long loan",
+          "call": "months_to_pay(25000, 1150)",
+          "expect": 22
+        },
+        {
+          "name": "Tiny last payment",
+          "call": "months_to_pay(601, 300)",
+          "expect": 3
+        }
+      ],
+      "hints": [
+        "The loop runs while debt > 0. Does debt ever change inside the loop?",
+        "Take the payment off the debt every month.",
+        "Add debt -= payment inside the loop."
+      ],
+      "preview": null,
+      "fresh": [
+        [
+          {
+            "name": "Client 1",
+            "call": "months_to_pay(800, 300)",
+            "expect": 3
+          },
+          {
+            "name": "Client 2",
+            "call": "months_to_pay(1450, 300)",
+            "expect": 5
+          },
+          {
+            "name": "Client 3",
+            "call": "months_to_pay(850, 300)",
+            "expect": 3
+          },
+          {
+            "name": "Client 4",
+            "call": "months_to_pay(2850, 1000)",
+            "expect": 3
+          }
+        ],
+        [
+          {
+            "name": "Client 1",
+            "call": "months_to_pay(3001, 450)",
+            "expect": 7
+          },
+          {
+            "name": "Client 2",
+            "call": "months_to_pay(2401, 150)",
+            "expect": 17
+          },
+          {
+            "name": "Client 3",
+            "call": "months_to_pay(1700, 150)",
+            "expect": 12
+          },
+          {
+            "name": "Client 4",
+            "call": "months_to_pay(2300, 300)",
+            "expect": 8
+          }
+        ],
+        [
+          {
+            "name": "Client 1",
+            "call": "months_to_pay(2301, 150)",
+            "expect": 16
+          },
+          {
+            "name": "Client 2",
+            "call": "months_to_pay(401, 150)",
+            "expect": 3
+          },
+          {
+            "name": "Client 3",
+            "call": "months_to_pay(1801, 450)",
+            "expect": 5
+          },
+          {
+            "name": "Client 4",
+            "call": "months_to_pay(2600, 1000)",
+            "expect": 3
+          }
+        ],
+        [
+          {
+            "name": "Client 1",
+            "call": "months_to_pay(2701, 300)",
+            "expect": 10
+          },
+          {
+            "name": "Client 2",
+            "call": "months_to_pay(3001, 300)",
+            "expect": 11
+          },
+          {
+            "name": "Client 3",
+            "call": "months_to_pay(2301, 150)",
+            "expect": 16
+          },
+          {
+            "name": "Client 4",
+            "call": "months_to_pay(1650, 1000)",
+            "expect": 2
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const pay = r.pick([150, 300, 450, 1000]); return { name: `Client ${n}`, call: `months_to_pay(${r.int(1, 30) * 100 + r.pick([0, 1, 50])}, ${pay})` }; })"
+  }
+}

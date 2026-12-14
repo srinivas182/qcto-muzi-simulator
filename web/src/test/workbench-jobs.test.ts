@@ -7,11 +7,14 @@
  *  - stored expected values and fresh sets are exactly what the solution gives (no hand-typed answers).
  * `UPDATE_WORKBENCH=1 npx vitest run src/test/workbench-jobs.test.ts` writes the expected values and fresh sets
  * (deterministic: seeded random), the same way UPDATE_SCENES works for scenes.
+ * P2b-1: Python jobs run in Pyodide (CPython in WebAssembly) with the learner's own harness (sim/workbench/python.ts).
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { loadPyodide } from 'pyodide';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { preparePython, runWithPython, type PyRuntime } from '../sim/workbench/python';
 
 const DIR = join(__dirname, '../../../api/database/data/workbench');
 const UPDATE = process.env.UPDATE_WORKBENCH === '1';
@@ -21,7 +24,7 @@ type Test = { name: string; call: string; expect: unknown };
 type Job = {
   code: string; outcomes: string[]; engine?: { fresh?: string };
   content: { workbench: {
-    mode: 'build' | 'fix' | 'review'; starter: string; solution: string; tests: Test[]; hidden: Test[]; fresh?: Test[][];
+    language?: 'javascript' | 'python'; mode: 'build' | 'fix' | 'review'; starter: string; solution: string; tests: Test[]; hidden: Test[]; fresh?: Test[][];
     review?: { before: string; issues: number[]; predict: { call: string; options: string[]; answer: number } };
     preview?: { call: string } | null;
   } };
@@ -85,6 +88,38 @@ function runTests(code: string, tests: Test[]) {
   return { results, timedOut, error: sb.error };
 }
 
+/** One language's runner, as the checking engine uses it. */
+type Runner = {
+  value: (code: string, call: string) => unknown;
+  catches: (code: string, tests: Test[]) => boolean;
+  runTests: (code: string, tests: Test[]) => { results: { name: string; ok: boolean; got: string; expected: string }[]; error: string | null };
+  /** How a value is written in this language's code (fresh data). */
+  lit: (v: unknown) => string;
+};
+const JS: Runner = { value, catches, runTests, lit: (v) => JSON.stringify(v) };
+
+let PY: Runner | null = null;
+/** Python as the learner's device runs it: same Pyodide, same harness, same step limit. */
+async function python(): Promise<Runner> {
+  const py = (await loadPyodide()) as unknown as PyRuntime;
+  preparePython(py);
+  const run = (code: string, tests: Test[]) => runWithPython(py, code, tests);
+  const lit = (v: unknown): string => (v === null ? 'None' : v === true ? 'True' : v === false ? 'False'
+    : Array.isArray(v) ? `[${v.map(lit).join(', ')}]`
+      : typeof v === 'object' ? `{${Object.entries(v as Record<string, unknown>).map(([k, x]) => `${JSON.stringify(k)}: ${lit(x)}`).join(', ')}}` : JSON.stringify(v));
+  return {
+    value: (code, call) => {
+      const r = run(code, [{ name: 'v', call, expect: null }]);
+      if (r.error) return r.error;
+      const got = r.results[0]!.got;
+      try { return JSON.parse(got) as unknown; } catch { return got; }
+    },
+    catches: (code, tests) => { const r = run(code, tests); return r.error !== null || !!r.timedOut || r.results.some((x) => !x.ok); },
+    runTests: (code, tests) => { const r = run(code, tests); return { results: r.results, error: r.error }; },
+    lit,
+  };
+}
+
 /** Small seeded random numbers, so fresh sets are the same on every machine. */
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -99,25 +134,28 @@ function rng(seed: number) {
 const files = readdirSync(DIR, { recursive: true }).map(String).filter((f) => f.endsWith('.json')).sort();
 
 describe('checking engine: every coding job is proven before it is published', () => {
-  it('finds the jobs', () => { expect(files.length).toBeGreaterThanOrEqual(12); });
+  beforeAll(async () => { if (files.some((f) => f.startsWith('python'))) PY = await python(); }, 60_000);
+  it('finds the jobs', () => { expect(files.length).toBeGreaterThanOrEqual(24); });
 
   for (const file of files) {
     it(file, { timeout: 30_000 }, () => {
       const path = join(DIR, file);
       const job = JSON.parse(readFileSync(path, 'utf8')) as Job;
       const wb = job.content.workbench;
-      const fill = (tests: Test[]) => tests.map((t) => ({ ...t, expect: value(wb.solution, t.call) }));
+      const L = wb.language === 'python' ? PY! : JS;
+      expect(wb.language ?? 'javascript', `${job.code}: its folder and language agree`).toBe(file.startsWith('python') ? 'python' : 'javascript');
+      const fill = (tests: Test[]) => tests.map((t) => ({ ...t, expect: L.value(wb.solution, t.call) }));
 
       if (UPDATE) {
         wb.tests = fill(wb.tests);
         wb.hidden = fill(wb.hidden);
         if (job.engine?.fresh) {
-          const make = new Function(`return (${job.engine.fresh});`)() as (r: ReturnType<typeof rng>) => { name: string; call: string }[];
+          const make = new Function(`return (${job.engine.fresh});`)() as (r: ReturnType<typeof rng>, lit: Runner['lit']) => { name: string; call: string }[];
           const sets: Test[][] = [];
           for (let seed = 1; sets.length < FRESH_SETS && seed < 40; seed++) {
-            const set = fill(make(rng(seed * 7919 + job.code.length)).map((c) => ({ ...c, expect: null })));
+            const set = fill(make(rng(seed * 7919 + job.code.length), L.lit).map((c) => ({ ...c, expect: null })));
             // A fresh set for a fix or review job must still catch the bug; otherwise it teaches nothing.
-            if (wb.mode !== 'build' && !catches(wb.starter, set)) continue;
+            if (wb.mode !== 'build' && !L.catches(wb.starter, set)) continue;
             sets.push(set);
           }
           wb.fresh = sets;
@@ -127,7 +165,7 @@ describe('checking engine: every coding job is proven before it is published', (
 
       // The solution passes everything, and every stored expected value is what it really returns.
       for (const set of [wb.tests, wb.hidden, ...(wb.fresh ?? [])]) {
-        const run = runTests(wb.solution, set);
+        const run = L.runTests(wb.solution, set);
         expect(run.error, `${job.code}: the solution does not run`).toBeNull();
         for (const r of run.results) expect(r.ok, `${job.code} "${r.name}": expected ${r.expected}, the solution gives ${r.got}`).toBe(true);
       }
@@ -135,17 +173,17 @@ describe('checking engine: every coding job is proven before it is published', (
       if (job.engine?.fresh) expect(wb.fresh?.length ?? 0, `${job.code}: no fresh sets (run with UPDATE_WORKBENCH=1)`).toBeGreaterThan(0);
 
       if (wb.mode !== 'build') {
-        expect(catches(wb.starter, [...wb.tests, ...wb.hidden]), `${job.code}: the starting code passes every check, so there is no bug to find`).toBe(true);
+        expect(L.catches(wb.starter, [...wb.tests, ...wb.hidden]), `${job.code}: the starting code passes every check, so there is no bug to find`).toBe(true);
       }
       if (wb.mode === 'review') {
         const r = wb.review!;
-        const got = String(value(wb.starter, r.predict.call));
+        const got = String(L.value(wb.starter, r.predict.call));
         expect(r.predict.options[r.predict.answer], `${job.code}: the marked prediction is not what the code returns (${got})`).toBe(got);
         expect(new Set(r.predict.options).size, `${job.code}: prediction options repeat`).toBe(r.predict.options.length);
         const lines = wb.starter.split('\n').length;
         for (const n of r.issues) expect(n >= 1 && n <= lines, `${job.code}: line ${n} is not in the code`).toBe(true);
       }
-      if (wb.preview) expect(String(value(wb.solution, wb.preview.call))).not.toMatch(/Error:/);
+      if (wb.preview) expect(String(L.value(wb.solution, wb.preview.call))).not.toMatch(/Error:/);
       expect(job.outcomes.every((o) => /^[A-Z]{2,5}-(KM|PM|WM)\d{2}-[A-Z]{2,3}\d{2,4}$/.test(o)), `${job.code}: outcome codes`).toBe(true);
     });
   }

@@ -3,10 +3,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { localeParts } from './plugins/localeParts.ts';
+import { pyodideAssets } from './plugins/pyodideAssets.ts';
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), localeParts()],
+  plugins: [react(), tailwindcss(), localeParts(), pyodideAssets()],
   server: {
     port: 5173,
     // Keep the Host header so the API can tell which academy is asking (ubuntu.localhost, admin.localhost).

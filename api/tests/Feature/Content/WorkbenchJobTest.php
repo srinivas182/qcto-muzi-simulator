@@ -13,6 +13,7 @@ use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeVersions;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\JavaScriptWorkbench;
+use Database\Seeders\Content\PythonWorkbench;
 use Tests\Feature\Access\AccessTestCase;
 
 /**
@@ -116,5 +117,31 @@ final class WorkbenchJobTest extends AccessTestCase
         $job = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S02')->firstOrFail(), platform: true);
         $this->assertSame(['scene' => 'code-workbench', 'mode' => 'fix'], ['scene' => $job->content['scene'], 'mode' => $job->content['workbench']['mode']]);
         $this->assertStringContainsString('i < taxis.length', (string) $job->content['workbench']['solution']);
+    }
+
+    public function test_python_jobs_load_with_the_python_curriculum_and_keep_their_language(): void
+    {
+        $py = self::JOB;
+        $py['workbench']['language'] = 'python';
+        unset($py['workbench']['file']);
+        [$content, $problems] = ScenarioContent::clean($py);
+        $this->assertSame([], $problems);
+        $this->assertSame(['python', 'main.py'], [$content['workbench']['language'], $content['workbench']['file']]);
+        $py['workbench']['language'] = 'cobol';
+        $this->assertSame('javascript', ScenarioContent::clean($py)[0]['workbench']['language']);
+
+        app(GuideImporter::class)->import(publish: true);
+        app(TenantContext::class)->runAs(null, function (): void {
+            $p = Programme::query()->create(['code' => 'python-programmer', 'prefix' => 'PYP', 'title' => 'Python Programmer', 'family' => 'Services SETA: ICT and business services', 'position' => 22]);
+            $versions = app(ProgrammeVersions::class);
+            $codes = array_values(array_unique(array_merge(...array_map(fn ($j) => $j['outcomes'], PythonWorkbench::scenarios()))));
+            $versions->publish($versions->createDraft($p, ['summary' => 'Python', 'purpose' => '', 'occupations' => [], 'workplace_requirements' => [], 'tools' => [], 'to_confirm' => [], 'qualifications' => [],
+                'duty_areas' => [['number' => 1, 'title' => 'PM-02 Python', 'outcomes' => array_map(fn ($c) => ['code' => $c, 'statement' => $c], $codes), 'evidence' => []]]], []));
+        }, platform: true);
+        $this->assertSame(12, app(ContentWave::class)->load()['python-programmer']['scenarios']);
+        $job = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'PYP-S05')->firstOrFail(), platform: true);
+        $this->assertSame(['python', 'review'], [$job->content['workbench']['language'], $job->content['workbench']['mode']]);
+        $this->assertSame([['2'], ['3'], ['request']], array_column(array_slice($job->content['steps'], 0, 3), 'answers'));
+        $this->assertSame(ScenarioStudio::checkHash($job->content), $job->content['checked']);
     }
 }

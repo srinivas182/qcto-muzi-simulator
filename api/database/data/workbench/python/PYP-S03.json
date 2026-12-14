@@ -1,0 +1,191 @@
+{
+  "code": "PYP-S03",
+  "title": "Electricity: the monthly bill in two blocks",
+  "summary": "Work out a household's electricity bill with the municipality's two price blocks.",
+  "family": "Decisions",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM03-PA0102",
+    "PYP-PM03-PA0201",
+    "PYP-PM03-PA0305"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM03-PA0102",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "build",
+      "file": "bill.py",
+      "task": {
+        "title": "Write bill(units): the first 350 units cost R2.46 each, every unit above 350 costs R3.12. Round to cents.",
+        "detail": "Return a number",
+        "lines": "4–7"
+      },
+      "topic": "if…else, arithmetic and return (PM-03 PA0102, PA0201, PA0305)",
+      "ticket": {
+        "from": "Mr Naidoo",
+        "role": "Billing clerk, Msunduzi Municipality",
+        "text": "Residents phone us to check their bills. I need a quick calculator for the two-block tariff."
+      },
+      "requirements": [
+        "Up to 350 units: units × 2.46.",
+        "Above 350: 350 × 2.46, plus the extra units × 3.12.",
+        "Round to 2 decimals.",
+        "0 units costs 0."
+      ],
+      "example": "bill(400) gives 1017.0",
+      "starter": "def bill(units):\n    pass\n",
+      "solution": "def bill(units):\n    if units <= 350:\n        cost = units * 2.46\n    else:\n        cost = 350 * 2.46 + (units - 350) * 3.12\n    return round(cost, 2)\n",
+      "tests": [
+        {
+          "name": "A small flat",
+          "call": "bill(200)",
+          "expect": 492
+        },
+        {
+          "name": "Into the second block",
+          "call": "bill(400)",
+          "expect": 1017
+        },
+        {
+          "name": "Nothing used",
+          "call": "bill(0)",
+          "expect": 0
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Exactly 350",
+          "call": "bill(350)",
+          "expect": 861
+        },
+        {
+          "name": "A big house",
+          "call": "bill(1240)",
+          "expect": 3637.8
+        }
+      ],
+      "hints": [
+        "Use if units <= 350: … else: …",
+        "In the else, the first 350 units still cost 2.46 each.",
+        "cost = 350 * 2.46 + (units - 350) * 3.12, then return round(cost, 2)."
+      ],
+      "preview": {
+        "kind": "receipt",
+        "title": "Msunduzi: electricity",
+        "call": "bill(512)",
+        "lines": [
+          {
+            "label": "Units used",
+            "value": "512"
+          },
+          {
+            "label": "Block 1 (to 350)",
+            "value": "R2.46"
+          },
+          {
+            "label": "Block 2",
+            "value": "R3.12"
+          }
+        ]
+      },
+      "fresh": [
+        [
+          {
+            "name": "Household 1",
+            "call": "bill(483)",
+            "expect": 1275.96
+          },
+          {
+            "name": "Household 2",
+            "call": "bill(157)",
+            "expect": 386.22
+          },
+          {
+            "name": "Household 3",
+            "call": "bill(1906)",
+            "expect": 5715.72
+          },
+          {
+            "name": "Household 4",
+            "call": "bill(1294)",
+            "expect": 3806.28
+          }
+        ],
+        [
+          {
+            "name": "Household 1",
+            "call": "bill(181)",
+            "expect": 445.26
+          },
+          {
+            "name": "Household 2",
+            "call": "bill(672)",
+            "expect": 1865.64
+          },
+          {
+            "name": "Household 3",
+            "call": "bill(67)",
+            "expect": 164.82
+          },
+          {
+            "name": "Household 4",
+            "call": "bill(1550)",
+            "expect": 4605
+          }
+        ],
+        [
+          {
+            "name": "Household 1",
+            "call": "bill(58)",
+            "expect": 142.68
+          },
+          {
+            "name": "Household 2",
+            "call": "bill(668)",
+            "expect": 1853.16
+          },
+          {
+            "name": "Household 3",
+            "call": "bill(198)",
+            "expect": 487.08
+          },
+          {
+            "name": "Household 4",
+            "call": "bill(160)",
+            "expect": 393.6
+          }
+        ],
+        [
+          {
+            "name": "Household 1",
+            "call": "bill(160)",
+            "expect": 393.6
+          },
+          {
+            "name": "Household 2",
+            "call": "bill(950)",
+            "expect": 2733
+          },
+          {
+            "name": "Household 3",
+            "call": "bill(1469)",
+            "expect": 4352.28
+          },
+          {
+            "name": "Household 4",
+            "call": "bill(418)",
+            "expect": 1073.16
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Household ${n}`, call: `bill(${r.pick([r.int(1, 349), r.int(351, 900), r.int(901, 2000)])})` }))"
+  }
+}
