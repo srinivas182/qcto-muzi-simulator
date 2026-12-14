@@ -64,6 +64,10 @@ final class ContentWave
                 if ($only !== null && $only !== $code) {
                     continue;
                 }
+                // A paused programme is not loaded on deploy (14 Dec 2026); loading it by name still works.
+                if ($only === null && Programme::query()->where('code', $code)->value('status') === 'paused') {
+                    continue;
+                }
                 $c = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);
                 $prev = $out[$code] ?? ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0];
                 $out[$code] = ['lessons' => $prev['lessons'] + $c['lessons'], 'scenarios' => $prev['scenarios'] + $c['scenarios'], 'tests' => $prev['tests'] + $c['tests'], 'skipped' => $prev['skipped'] + $c['skipped']];

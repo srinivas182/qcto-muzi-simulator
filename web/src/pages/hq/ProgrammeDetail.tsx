@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, FileText, GitCompareArrows, Lock, Plus, Rocket, Send, Trash2, Undo2, Upload, X } from 'lucide-react';
+import { CheckCircle2, CircleAlert, FileText, GitCompareArrows, Lock, PauseCircle, PlayCircle, Plus, Rocket, Send, Trash2, Undo2, Upload, X } from 'lucide-react';
 import type { DutyAreaItem, EvidenceType, ProgrammeStudioData, ProgrammeVersionContent, VersionChange } from '@simuwork/core';
 import { useSignedIn } from '../../app/access';
 import { NotFound } from '../../app/states';
-import { Badge, Button, Card, cx, Drawer, Editable, inputClass, Skeleton, useToast } from '../../components/ui';
+import { Badge, Button, Card, cx, Drawer, Editable, EmptyState, inputClass, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can } from '../../lib/session';
@@ -42,6 +42,20 @@ export default function ProgrammeDetail() {
   });
 
   if (data.isError) return <NotFound />;
+  // 14 Dec 2026: a programme added before its curriculum arrived has no version yet; the next step is importing it.
+  if (data.data && !data.data.current) {
+    return (
+      <div className="sw-in">
+        <span className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-[12px] font-bold text-brand">{data.data.programme.prefix}</span>
+        <h1 className="mt-2 text-[26px] font-bold tracking-tight text-ink">{data.data.programme.title}</h1>
+        {can(session, 'roles.manage_platform') && <StatusSwitch code={code} status={data.data.programme.status} />}
+        <Card className="p-6">
+          <EmptyState icon={<Upload className="size-6" />} title={t('pstat.emptyTitle')} body={t('pstat.emptyLead')}
+            action={<Link to={`/hq/build?p=${code}`} className="inline-flex h-10 items-center rounded-lg bg-brand px-4 text-[14px] font-semibold text-white hover:opacity-90">{t('pstat.import')}</Link>} />
+        </Card>
+      </div>
+    );
+  }
   if (data.isPending || !data.data?.current) return <div className="space-y-4"><Skeleton className="h-10 w-80" /><Skeleton className="h-24" /><Skeleton className="h-96" /></div>;
 
   const current = data.data.current;
@@ -84,6 +98,7 @@ export default function ProgrammeDetail() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-[12px] font-bold text-brand">{current.programme.prefix}</span>
+            {data.data.programme.status === 'paused' && <Badge tone="neutral">{t('pstat.paused')}</Badge>}
             {publishedNumber && <Badge tone="success">{t('prog.status.published')} v{publishedNumber}</Badge>}
             {isOpen && <Badge tone={current.status === 'in_review' ? 'warning' : 'brand'}>{t(current.status === 'in_review' ? 'prog.status.in_review' : 'prog.status.draft', { n: current.version })}</Badge>}
           </div>
@@ -94,7 +109,8 @@ export default function ProgrammeDetail() {
       </div>
 
       <Banner current={current} viewingPublished={viewPublished || !isOpen} />
-      {publishedNumber && can(session, 'roles.manage_platform') && <LaunchCard code={code} />}
+      {can(session, 'roles.manage_platform') && <StatusSwitch code={code} status={data.data.programme.status} />}
+      {publishedNumber && data.data.programme.status !== 'paused' && can(session, 'roles.manage_platform') && <LaunchCard code={code} />}
       {publishedNumber && <PilotSwitch code={code} on={!!data.data?.programme.pilot_live} canSet={can(session, 'roles.manage_platform')} />}
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -433,6 +449,36 @@ function ReviewDialog({ mode, onClose, onSubmit, initial }: { mode: 'submit' | '
       <textarea id="review-text" value={value} onChange={(e) => setText(e.target.value)} rows={6} className={cx(inputClass, 'h-auto py-3')} />
       {mode === 'submit' && <p className="mt-1.5 text-[13px] text-muted">{t('prog.changeNotesHint')}</p>}
     </Drawer>
+  );
+}
+
+/**
+ * Pause or resume (14 Dec 2026): a paused programme is hidden from academies, websites and sales; nothing is deleted and
+ * classes already running carry on.
+ */
+function StatusSwitch({ code, status }: { code: string; status: string }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const paused = status === 'paused';
+  const set = useMutation({
+    mutationFn: () => api<{ data: { status: string } }>(`/platform/programmes/${code}/status`, { method: 'PUT', body: { status: paused ? 'active' : 'paused' } }),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: programmeKey(code) });
+      void qc.invalidateQueries({ queryKey: ['hq-programmes'] });
+      toast(t(r.data.status === 'paused' ? 'pstat.pausedDone' : 'pstat.resumedDone'));
+    },
+    onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
+  });
+  return (
+    <Card className={cx('mb-4 flex flex-wrap items-center gap-4 p-4', paused && 'border-[#9A5B00]/40')}>
+      {paused ? <PauseCircle aria-hidden className="size-5 shrink-0 text-[#9A5B00]" /> : <PlayCircle aria-hidden className="size-5 shrink-0 text-[#0B7A5C]" />}
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-bold text-ink">{t(paused ? 'pstat.pausedTitle' : 'pstat.activeTitle')}</p>
+        <p className="text-[13px] text-muted">{t(paused ? 'pstat.pausedLead' : 'pstat.activeLead')}</p>
+      </div>
+      <Button variant={paused ? 'primary' : 'secondary'} loading={set.isPending} onClick={() => set.mutate()}>{t(paused ? 'pstat.resume' : 'pstat.pause')}</Button>
+    </Card>
   );
 }
 

@@ -265,7 +265,8 @@ final class ProviderSite
     {
         $ids = LicencePool::query()->whereIn('status', [LicencePool::ACTIVE, LicencePool::PENDING])->pluck('programme_id')->unique();
 
-        return Programme::query()->whereIn('id', $ids)->orderBy('position')->pluck('code')->all();
+        // A paused programme leaves the academy's website (its classes carry on).
+        return Programme::query()->whereIn('id', $ids)->where('status', 'active')->orderBy('position')->pluck('code')->all();
     }
 
     /**

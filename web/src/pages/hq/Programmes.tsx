@@ -11,16 +11,30 @@ import { ReadinessRing } from './ReadinessRing';
 export default function Programmes() {
   const { t, locale } = useI18n();
   const [q, setQ] = useState('');
+  // 14 Dec 2026: paused programmes (not sold or shown to academies) sit under their own filter.
+  const [view, setView] = useState<'active' | 'paused'>('active');
   const list = useQuery({ queryKey: ['hq-programmes'], queryFn: async () => (await api<{ data: ProgrammeSummary[] }>('/platform/programmes')).data });
   const coverage = useQuery({ queryKey: ['hq-coverage-overview'], queryFn: async () => (await api<{ data: Record<string, CoverageScore> }>('/platform/coverage')).data });
-  const shown = useMemo(() => (list.data ?? []).filter((p) => !q || `${p.title} ${p.prefix} ${p.summary}`.toLowerCase().includes(q.toLowerCase())), [list.data, q]);
+  const paused = (list.data ?? []).filter((p) => p.status === 'paused').length;
+  const shown = useMemo(() => (list.data ?? []).filter((p) => (p.status === 'paused') === (view === 'paused'))
+    .filter((p) => !q || `${p.title} ${p.prefix} ${p.summary}`.toLowerCase().includes(q.toLowerCase())), [list.data, q, view]);
 
   return (
     <div className="sw-in">
       <PageHeader title={t('prog.title')} lead={t('prog.lead')} />
-      <div className="relative mb-6 max-w-sm">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+      <div role="radiogroup" aria-label={t('pstat.show')} className="inline-flex rounded-xl bg-surface-2 p-1">
+        {(['active', 'paused'] as const).map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)}
+            className={cx('h-9 rounded-lg px-3 text-[13px] font-semibold', view === v ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>
+            {t(v === 'active' ? 'pstat.active' : 'pstat.pausedN', { n: paused })}
+          </button>
+        ))}
+      </div>
+      <div className="relative w-full max-w-sm">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('prog.search')} aria-label={t('prog.search')} className={cx(inputClass, 'h-10 pl-9 text-[14px]')} />
+      </div>
       </div>
 
       {list.isPending ? (
@@ -34,7 +48,7 @@ export default function Programmes() {
               <Card className="flex h-full flex-col p-5 transition group-hover:-translate-y-0.5 group-hover:border-brand/40 group-hover:shadow-lg">
                 <div className="flex items-start justify-between gap-3">
                   <span className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-[12px] font-bold text-brand">{p.prefix}</span>
-                  {p.draft ? (
+                  {p.status === 'paused' ? <Badge tone="neutral">{t('pstat.paused')}</Badge> : !p.version && !p.draft ? <Badge tone="warning">{t('pstat.needsCurriculum')}</Badge> : p.draft ? (
                     <Badge tone={p.draft.status === 'in_review' ? 'warning' : 'brand'}>{t(p.draft.status === 'in_review' ? 'prog.status.in_review' : 'prog.status.draft', { n: p.draft.version })}</Badge>
                   ) : null}
                 </div>

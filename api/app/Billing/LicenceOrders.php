@@ -41,7 +41,7 @@ final class LicenceOrders
     public function buy(Tenant $tenant, Package $package, int $seats, User $actor): array
     {
         $this->assertCanBuy($tenant);
-        if ($package->status !== Package::PUBLISHED) {
+        if ($package->status !== Package::PUBLISHED || $package->programme()->value('status') !== 'active') {
             throw ValidationException::withMessages(['package' => 'This package is not on sale.']);
         }
         $quote = $this->prices->quote($package, $seats, 0.0);
