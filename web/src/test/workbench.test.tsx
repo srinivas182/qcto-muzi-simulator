@@ -227,3 +227,29 @@ describe('C++ workbench', () => {
     expect(screen.getAllByText(/is missing its semicolon/).length).toBeGreaterThan(0);
   });
 });
+
+/** P2c-2: save-data Python on the server, and the final code kept for the server re-check. */
+describe('save data and the server re-check', () => {
+  const step = (id: string, target: string, answers: string[]) => ({ id, type: 'type', target, prompt: id, answers, hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] });
+  const py = { scene: 'code-workbench', pass_mark: 70, job: null, variants: [], steps: [step('wbcode', 'code', ['pass'])],
+    workbench: { language: 'python', mode: 'build', file: 'a.py', task: { title: 'Add.', detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: '',
+      starter: 'def add(a, b):\n    return a + b\n', tests: [{ name: 'a', call: 'add(1, 2)', expect: 3 }], hidden: [], hints: [] } } as unknown as ScenarioContent;
+
+  it('runs Python on the server instead of downloading it, and keeps the submitted code', async () => {
+    localStorage.removeItem('sw.py.server');
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    const { FinalCodeContext, ServerRunContext } = await import('../sim/workbench/serverRun');
+    const server = vi.fn().mockResolvedValue({ results: [{ name: 'a', ok: true, got: '3', expected: '3' }], logs: [], error: null, timedOut: false });
+    const final = { current: null as string | null };
+    render(<I18nProvider><ServerRunContext value={server}><FinalCodeContext value={final}>
+      <SimRunner content={py} mode="job" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} />
+    </FinalCodeContext></ServerRunContext></I18nProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save data: run on our server' }));
+    expect(screen.getByText(/your Python runs on our server/)).toBeInTheDocument();
+    expect(localStorage.getItem('sw.py.server')).toBe('1');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Submit$/ })[0]!);
+    await vi.waitFor(() => expect(server).toHaveBeenCalledWith('def add(a, b):\n    return a + b\n', 'visible', -1));
+    expect(final.current).toBe('def add(a, b):\n    return a + b\n');
+    localStorage.removeItem('sw.py.server');
+  });
+});

@@ -96,3 +96,23 @@ Srini approved (14 Dec 2026): C++ runs in a server sandbox. Two more needs share
   - API 414 tests;
   - web 339 tests;
   - first load 168.3 KB.
+
+## P2c-2 report
+
+**Built**
+- **Server re-check for mastery.** A real-job coding attempt now carries the learner's final code (up to 20,000 characters). The device's pass is kept as `device_passed`, but the attempt only counts (`passed`) after our runner re-runs the code against every check, hidden ones included. The re-check is a queued job (`RecheckCodeAttempt`), so an offline sync still saves at once. If the runner is busy or down, the job retries with back-off (30 s up to 1 h, 8 tries), then refreshes the learner's progress.
+- **Save-data Python.** The Python download notice now offers "Save data: run on our server" for normal jobs (not notebooks). The choice is remembered on the device and can be switched back at any time.
+- **Debrief note.** After a passed coding job, the debrief explains that the job counts once our server check passes.
+
+**Checks**
+- API: 415 tests passed; Pint and PHPStan clean.
+- Web: 340 tests passed; lint and build clean; shell within budget.
+- Mobile: 71 Jest tests passed; bundle 3.50 MB, at the 3.5 MB limit (new strings are web-only).
+
+**Gaps we fill (this sprint)**
+- The leaders mark a pass on the learner's device, so a pass can be faked. Our mastery comes only from a server re-run that includes hidden checks.
+- Learners on small data bundles can now use Python without the 6 MB download.
+
+**Proposed for later**
+- Show "checking… / confirmed" on the learner's progress page.
+- HQ report counting attempts where the device and the server disagreed (counts only).

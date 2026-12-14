@@ -9,6 +9,7 @@ use App\Avatar\HeyGen;
 use App\Jobs\MakeAvatarVideo;
 use App\Jobs\MakeTrainerVideo;
 use App\Jobs\MakeTrialVideo;
+use App\Jobs\RecheckCodeAttempt;
 use App\Jobs\WarmHeyGenCatalogue;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
@@ -1460,5 +1461,49 @@ final class AttemptSyncTest extends AccessTestCase
         });
         $badges = app(TenantContext::class)->runAs($this->ubuntu, fn () => app(Rewards::class)->of($this->enrolment)['badges']);
         $this->assertTrue(collect($badges)->firstWhere('id', 'always_there')['earned'] ?? $badges['always_there'] ?? false);
+    }
+
+    public function test_a_coding_attempt_that_counts_passes_only_when_the_server_agrees(): void
+    {
+        config(['services.runner.url' => 'http://runner.test:8080', 'services.runner.token' => 't']);
+        $job = app(TenantContext::class)->runAs(null, function (): Activity {
+            $a = app(ActivityCatalogue::class)->create($this->version, ['kind' => 'scenario', 'code' => 'TS-C1', 'title' => 'Code', 'weight' => 1, 'required' => false], []);
+            app(ActivityCatalogue::class)->publish($a);
+            $a->update(['content' => ScenarioContent::clean(['scene' => 'code-workbench', 'pass_mark' => 70, 'workbench' => [
+                'language' => 'javascript', 'mode' => 'build', 'task' => ['title' => 'Add.', 'detail' => '', 'lines' => ''], 'starter' => '', 'solution' => 'function add(a, b) { return a + b; }',
+                'tests' => [['name' => 'a', 'call' => 'add(1, 2)', 'expect' => 3]], 'hidden' => [['name' => 'h', 'call' => 'add(0, 0)', 'expect' => 0]], 'hints' => [],
+            ]])[0]]);
+
+            return $a;
+        }, platform: true);
+        $this->a['C1'] = $job;
+        Queue::fake();
+        $run = ['client_id' => (string) Str::uuid(), 'mode' => 'job', 'result' => ['events' => [['step' => 'wbcode', 'action' => 'type', 'value' => 'code=pass']], 'code' => 'function add(a, b) { return a + b; }']];
+        $this->sync([$this->item('C1', $run)])->assertOk()->assertJsonPath('data.accepted.0', $run['client_id']);
+        $attempt = fn (string $client) => app(TenantContext::class)->runAs($this->ubuntu, fn () => Attempt::query()->where('client_id', $client)->firstOrFail());
+        $this->assertSame(['pending', false, true], [$attempt($run['client_id'])->result['server_check'], $attempt($run['client_id'])->result['passed'], $attempt($run['client_id'])->result['device_passed']]);
+        Queue::assertPushed(RecheckCodeAttempt::class, 1);
+
+        // The runner agrees: it counts. It disagrees (a faked pass): it doesn't.
+        Http::fake(['runner.test:8080/run' => Http::sequence()
+            ->push(['results' => [['name' => 'a', 'ok' => true, 'got' => '3', 'expected' => '3'], ['name' => 'h', 'ok' => true, 'got' => '0', 'expected' => '0']], 'logs' => [], 'error' => null, 'timedOut' => false])
+            ->push(['results' => [['name' => 'a', 'ok' => true, 'got' => '3', 'expected' => '3'], ['name' => 'h', 'ok' => false, 'got' => '1', 'expected' => '0']], 'logs' => [], 'error' => null, 'timedOut' => false])]);
+        app()->call([new RecheckCodeAttempt($this->ubuntu->id, $attempt($run['client_id'])->id), 'handle']);
+        $this->assertSame(['passed', true], [$attempt($run['client_id'])->result['server_check'], $attempt($run['client_id'])->result['passed']]);
+        Http::assertSent(fn ($r) => array_column($r['tests'], 'call') === ['add(1, 2)', 'add(0, 0)'] && $r['code'] === 'function add(a, b) { return a + b; }');
+
+        $faked = ['client_id' => (string) Str::uuid(), 'mode' => 'job', 'result' => ['events' => [['step' => 'wbcode', 'action' => 'type', 'value' => 'code=pass']], 'code' => 'function add() { return 3; }']];
+        $this->sync([$this->item('C1', $faked)])->assertOk();
+        app()->call([new RecheckCodeAttempt($this->ubuntu->id, $attempt($faked['client_id'])->id), 'handle']);
+        $this->assertEquals(['failed', false, ['ok' => 1, 'n' => 2, 'error' => false]], [$attempt($faked['client_id'])->result['server_check'], $attempt($faked['client_id'])->result['passed'], $attempt($faked['client_id'])->result['server_results']]);
+
+        // No code sent (an old app): it can't count. Practice runs are not re-checked.
+        $none = ['client_id' => (string) Str::uuid(), 'mode' => 'job', 'result' => ['events' => [['step' => 'wbcode', 'action' => 'type', 'value' => 'code=pass']]]];
+        $practice = ['client_id' => (string) Str::uuid(), 'mode' => 'practice', 'result' => ['events' => [['step' => 'wbcode', 'action' => 'type', 'value' => 'code=pass']], 'code' => 'x']];
+        $this->sync([$this->item('C1', $none), $this->item('C1', $practice)])->assertOk();
+        $this->assertSame(['no-code', false], [$attempt($none['client_id'])->result['server_check'], $attempt($none['client_id'])->result['passed']]);
+        $this->assertArrayNotHasKey('server_check', $attempt($practice['client_id'])->result);
+        $this->assertTrue($attempt($practice['client_id'])->result['passed']);
+        Queue::assertPushed(RecheckCodeAttempt::class, 2);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Learning;
 
 use App\Cohorts\Enrolments;
+use App\Jobs\RecheckCodeAttempt;
 use App\Models\Activity;
 use App\Models\Attempt;
 use App\Models\Enrolment;
@@ -73,9 +74,17 @@ final class AttemptSync
                     $completed = $finished !== null && $scored['completed'];
                     $score = $finished !== null ? $scored['score'] : null;
                     $class = isset($result['class_session']) && preg_match('/^[0-9a-f-]{36}$/', (string) $result['class_session']) === 1 ? (string) $result['class_session'] : null;
+                    $code = is_string($result['code'] ?? null) ? mb_substr($result['code'], 0, 20000) : null;
                     $result = ['events' => array_slice($result['events'], 0, 2000), 'variant' => $variant]
                         + ($class !== null ? ['class_session' => $class] : [])
                         + ($finished !== null ? ['passed' => $scored['passed'], 'critical' => $scored['critical'], 'steps' => $scored['steps']] : []);
+                    // P2c-2: a coding job that counts (real-job mode) passes only once the server has re-run the code.
+                    if ($finished !== null && $item['mode'] === 'job' && isset(($activity->content ?? [])['workbench'])) {
+                        $result['device_passed'] = $scored['passed'];
+                        $result['passed'] = false;
+                        $result['server_check'] = $code === null ? 'no-code' : ($scored['passed'] ? 'pending' : 'not-needed');
+                        $code !== null && $result['code'] = $code;
+                    }
                 }
                 $values = [
                     'enrolment_id' => $enrolment->id, 'activity_id' => $activity->id, 'mode' => $item['mode'],
@@ -87,7 +96,10 @@ final class AttemptSync
                     'result' => $result,
                     'device' => isset($item['device']) ? mb_substr((string) $item['device'], 0, 40) : null,
                 ];
-                $existing === null ? Attempt::query()->create($values + ['client_id' => $clientId]) : $existing->update($values);
+                $saved = $existing === null ? Attempt::query()->create($values + ['client_id' => $clientId]) : tap($existing)->update($values);
+                if (($result['server_check'] ?? null) === 'pending') {
+                    RecheckCodeAttempt::dispatch($saved->tenant_id, $saved->id)->afterCommit();
+                }
                 Enrolments::markStarted($enrolment);
 
                 return 'ok';
