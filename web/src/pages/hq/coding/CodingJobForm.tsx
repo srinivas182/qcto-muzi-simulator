@@ -4,8 +4,9 @@
  * engine in CI. Its own lazy chunk: it loads only when a coding job opens.
  */
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { CheckCircle2, ClipboardCheck, Plus, Trash2, Wand2, XCircle } from 'lucide-react';
-import type { ScenarioContent, StudioScenarioDetail, Workbench, WorkbenchPreview, WorkbenchReview, WorkbenchTest } from '@simuwork/core';
+import { ArrowDown, ArrowUp, CheckCircle2, ClipboardCheck, Plus, Trash2, Wand2, XCircle } from 'lucide-react';
+import type { NotebookCell, ScenarioContent, StudioScenarioDetail, Workbench, WorkbenchPreview, WorkbenchReview, WorkbenchTest } from '@simuwork/core';
+import { notebookCode } from '../../../sim/workbench/notebookCode';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Button, Card, cx, inputClass, useToast } from '../../../components/ui';
 import { useI18n } from '../../../lib/i18n';
@@ -85,7 +86,7 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
           <legend className="mb-1.5 text-[13px] font-semibold text-ink">{t('cj.mode')}</legend>
           <div role="radiogroup" className="inline-flex rounded-xl bg-surface-2 p-1">
             {MODES.map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={wb.mode === m} disabled={readOnly}
+              <button key={m} type="button" role="radio" aria-checked={wb.mode === m} disabled={readOnly || (m === 'review' && !!wb.notebook)}
                 onClick={() => set({ mode: m, review: m === 'review' ? (wb.review ?? blankReview()) : null })}
                 className={cx('h-9 rounded-lg px-3.5 text-[13px] font-semibold transition', wb.mode === m ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>
                 {t(`cj.mode.${m}` as MessageKey)}
@@ -95,7 +96,7 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
           <p className="mt-1.5 text-[12px] text-muted">{t(`cj.modeLead.${wb.mode}` as MessageKey)}</p>
         </fieldset>
         <Field label={t('cj.language')}>
-          <select className={inputClass} value={wb.language} disabled={readOnly}
+          <select className={inputClass} value={wb.language} disabled={readOnly || !!wb.notebook}
             onChange={(e) => { const language = e.target.value as Workbench['language']; set({ language, file: wb.file.replace(/\.(js|py)$/, language === 'python' ? '.py' : '.js') }); }}>
             <option value="javascript">JavaScript</option><option value="python">Python</option>
           </select>
@@ -125,11 +126,23 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
         <Field label={t('cj.example')} help={t('cj.exampleHelp')}><input className={cx(inputClass, 'font-mono')} maxLength={400} value={wb.example} disabled={readOnly} onChange={(e) => set({ example: e.target.value })} /></Field>
       </Card>
 
+      {wb.notebook ? (
+        <NotebookFields cells={wb.notebook.cells} readOnly={readOnly} t={t}
+          onChange={(cells) => set({ notebook: { cells }, starter: notebookCode(cells, 'source'), solution: notebookCode(cells, 'solution') })} />
+      ) : (
       <Card className="space-y-3 p-4">
         <SectionTitle title={t('cj.codeTitle')} lead={t('cj.codeLead')} />
         <CodeField key={`s-${wb.language}`} language={wb.language} label={t(`cj.starter.${wb.mode}` as MessageKey)} value={wb.starter} readOnly={readOnly} onChange={(starter) => set({ starter })} />
         <CodeField key={`r-${wb.language}`} language={wb.language} label={t('cj.solution')} help={t('cj.solutionHelp')} value={wb.solution ?? ''} readOnly={readOnly} onChange={(solution) => set({ solution })} />
+        {!readOnly && wb.language === 'python' && wb.mode !== 'review' && (
+          <Button size="sm" variant="secondary" onClick={() => {
+            // P2b-2: turn the job into a notebook, starting with its code as the learner's cell.
+            const cells: NotebookCell[] = [{ kind: 'text', text: wb.task.title }, { kind: 'code', source: wb.starter, edit: true, solution: wb.solution ?? '' }];
+            set({ notebook: { cells } });
+          }}>{t('cj.nb.make')}</Button>
+        )}
       </Card>
+      )}
 
       {wb.mode === 'review' && <ReviewFields review={review} branch={wb.starter} language={wb.language} readOnly={readOnly} t={t} onChange={setReview} />}
 
@@ -157,6 +170,46 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
 
       <PreviewFields preview={wb.preview ?? null} readOnly={readOnly} t={t} onChange={(preview) => set({ preview })} />
     </div>
+  );
+}
+
+/** P2b-2: a notebook's cells: text that explains, given code (field data), and the learner's cells with their solutions. */
+function NotebookFields({ cells, readOnly, t, onChange }: { cells: NotebookCell[]; readOnly: boolean; t: T; onChange: (c: NotebookCell[]) => void }) {
+  const setCell = (i: number, c: NotebookCell) => onChange(cells.map((x, j) => (j === i ? c : x)));
+  const move = (i: number, d: -1 | 1) => { const n = [...cells]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x!); onChange(n); };
+  const add = (c: NotebookCell) => onChange([...cells, c]);
+  return (
+    <Card className="space-y-3 p-4">
+      <SectionTitle title={t('cj.nb.title')} lead={t('cj.nb.lead')} />
+      {cells.map((c, i) => (
+        <div key={i} className="space-y-2 rounded-xl border border-line p-3">
+          <div className="flex items-center gap-1">
+            <span className="mr-auto text-[12px] font-bold text-muted">{i + 1}. {t(c.kind === 'text' ? 'cj.nb.text' : c.edit ? 'cj.nb.mine' : 'cj.nb.given')}</span>
+            {!readOnly && (
+              <>
+                <IconButton label={t('ls.up')} onClick={() => i > 0 && move(i, -1)}><ArrowUp className="size-4" /></IconButton>
+                <IconButton label={t('ls.down')} onClick={() => i < cells.length - 1 && move(i, 1)}><ArrowDown className="size-4" /></IconButton>
+                <IconButton label={t('ls.remove')} onClick={() => onChange(cells.filter((_, j) => j !== i))}><Trash2 className="size-4" /></IconButton>
+              </>
+            )}
+          </div>
+          {c.kind === 'text' ? <textarea aria-label={`${t('cj.nb.text')} ${i + 1}`} rows={3} className={inputClass} maxLength={4000} value={c.text} disabled={readOnly} onChange={(e) => setCell(i, { ...c, text: e.target.value })} />
+            : c.edit ? (
+              <>
+                <CodeField key={`c${i}s`} language="python" label={t('cj.nb.start')} value={c.source} readOnly={readOnly} onChange={(source) => setCell(i, { ...c, source })} />
+                <CodeField key={`c${i}r`} language="python" label={t('cj.solution')} value={c.solution ?? ''} readOnly={readOnly} onChange={(solution) => setCell(i, { ...c, solution })} />
+              </>
+            ) : <CodeField key={`c${i}g`} language="python" label={t('cj.nb.given')} value={c.source} readOnly={readOnly} onChange={(source) => setCell(i, { ...c, source })} />}
+        </div>
+      ))}
+      {!readOnly && cells.length < 24 && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => add({ kind: 'text', text: '' })}>{t('cj.nb.text')}</Button>
+          <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => add({ kind: 'code', source: '', edit: false })}>{t('cj.nb.given')}</Button>
+          <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => add({ kind: 'code', source: '', edit: true, solution: '' })}>{t('cj.nb.mine')}</Button>
+        </div>
+      )}
+    </Card>
   );
 }
 

@@ -73,6 +73,9 @@ final class ScenarioContent
     /** P2b-1: Python runs on the learner's device in WebAssembly, like JavaScript. */
     public const WB_LANGUAGES = ['javascript', 'python'];
 
+    /** P2b-2: cells in a notebook job. */
+    public const WB_MAX_CELLS = 24;
+
     public const WB_MODES = ['build', 'fix', 'review'];
 
     public const WB_MAX_FRESH = 8;
@@ -256,6 +259,31 @@ final class ScenarioContent
             'preview' => null,
             'fresh' => [],
         ];
+        // P2b-2: a notebook job. Its code cells joined in order are the starting code and the solution, so every
+        // check and proof treats the notebook as one program; cell solutions never reach a learner.
+        if (is_array($w['notebook']['cells'] ?? null)) {
+            $cells = [];
+            foreach (array_slice(array_values($w['notebook']['cells']), 0, self::WB_MAX_CELLS) as $cell) {
+                if (! is_array($cell)) {
+                    continue;
+                }
+                $text = fn (string $k) => mb_substr(str_replace("\r", '', (string) ($cell[$k] ?? '')), 0, 4000);
+                if (($cell['kind'] ?? '') === 'text' && trim($text('text')) !== '') {
+                    $cells[] = ['kind' => 'text', 'text' => trim($text('text'))];
+                } elseif (($cell['kind'] ?? '') === 'code') {
+                    $edit = ($cell['edit'] ?? false) === true;
+                    $cells[] = ['kind' => 'code', 'source' => $text('source'), 'edit' => $edit] + ($edit ? ['solution' => $text('solution')] : []);
+                }
+            }
+            $code = array_values(array_filter($cells, fn ($c) => $c['kind'] === 'code'));
+            $wb['notebook'] = ['cells' => $cells];
+            $wb['language'] = 'python';
+            $wb['starter'] = implode("\n\n", array_map(fn ($c) => $c['source'], $code));
+            $wb['solution'] = implode("\n\n", array_map(fn ($c) => $c['edit'] ? $c['solution'] : $c['source'], $code));
+            array_filter($code, fn ($c) => $c['edit']) === [] && $problems[] = 'Give the learner at least one cell to write or fix.';
+            array_filter($code, fn ($c) => $c['edit'] && trim($c['solution']) === '') !== [] && $problems[] = 'Every cell the learner writes needs its reference solution.';
+            $wb['mode'] === 'review' && $problems[] = 'A notebook job is a build or fix job.';
+        }
         // P2a-2: more sets of checks from new data (made and proved by the checking engine).
         foreach (array_slice(is_array($w['fresh'] ?? null) ? array_values($w['fresh']) : [], 0, self::WB_MAX_FRESH) as $set) {
             $clean = self::wbTests($set);
@@ -355,6 +383,9 @@ final class ScenarioContent
         // P2a: the reference solution never leaves the server.
         if (isset($out['workbench']) && is_array($out['workbench'])) {
             unset($out['workbench']['solution']);
+            foreach ((array) ($out['workbench']['notebook']['cells'] ?? []) as $i => $cell) {
+                unset($out['workbench']['notebook']['cells'][$i]['solution']);
+            }
         }
         // Learners never see what each cause is called: that would give the answer away.
         $out['variants'] = array_map(fn (array $v) => ['id' => $v['id'], 'start' => $v['start']], (array) ($out['variants'] ?? []));

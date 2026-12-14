@@ -15,7 +15,10 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'jo
 export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth', 'code'] as const;
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
-export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'r2', 'pstat', 'cj'] as const;
+export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'r2', 'pstat'] as const;
+
+/** P2b-2: the coding job form in Scenario Studio. Loaded with the HQ part, kept apart so neither file passes 15 KB. */
+export const HQ_CODE_PREFIXES = ['cj'] as const;
 
 /**
  * Quality assurance (Sprint 5.4): the assessor workspace, workplace placements, moderation and results; and the
@@ -24,13 +27,14 @@ export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs
  */
 export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1'] as const;
 
-export type LocalePart = 'learner' | 'play' | 'staff' | 'qa' | 'hq';
-export const LOCALE_PARTS: LocalePart[] = ['learner', 'play', 'staff', 'qa', 'hq'];
+export type LocalePart = 'learner' | 'play' | 'staff' | 'qa' | 'hq' | 'hqcode';
+export const LOCALE_PARTS: LocalePart[] = ['learner', 'play', 'staff', 'qa', 'hq', 'hqcode'];
 
 export const partOf = (key: string): LocalePart => {
   const head = key.split('.')[0] ?? '';
   if ((LEARNER_PREFIXES as readonly string[]).includes(head)) return 'learner';
   if ((PLAY_PREFIXES as readonly string[]).includes(head)) return 'play';
   if ((QA_PREFIXES as readonly string[]).includes(head)) return 'qa';
+  if ((HQ_CODE_PREFIXES as readonly string[]).includes(head)) return 'hqcode';
   return (HQ_PREFIXES as readonly string[]).includes(head) ? 'hq' : 'staff';
 };

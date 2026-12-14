@@ -89,7 +89,18 @@ export interface Workbench {
   preview?: WorkbenchPreview | null;
   /** P2a-2: more sets of checks made from new data (fresh practice); expected values come from the solution. */
   fresh?: WorkbenchTest[][];
+  /**
+   * P2b-2: a notebook job (Python). `starter` and `solution` are then the code cells joined in order (the server
+   * builds them), so every check and proof works on the notebook as one program.
+   */
+  notebook?: { cells: NotebookCell[] } | null;
 }
+
+/** A notebook cell: text that explains, given code (field data, read-only), or code the learner writes or fixes. */
+export type NotebookCell =
+  | { kind: 'text'; text: string }
+  | { kind: 'code'; source: string; edit: boolean; /** Authoring only: never sent to learners. */ solution?: string };
+
 
 /** A pull request to review: who wants to merge what, the code before, and the questions asked step by step. */
 export interface WorkbenchReview {

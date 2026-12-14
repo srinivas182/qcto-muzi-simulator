@@ -8,14 +8,16 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, CircleX, Code2, Download, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Ticket, Wrench, X } from 'lucide-react';
 import type { ScenarioStep, SimMode, Workbench as WorkbenchJob } from '@simuwork/core';
+import { notebookCode } from './notebookCode';
 import { Button, cx } from '../../components/ui';
 import { registerEnglish, useI18n } from '../../lib/i18n';
 import enCode from 'virtual:locale/en/code';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { runInWorker, verdict, type RunResult } from '../desk/code';
 import { coach, coachPy, lineOf, lineOfPy, type MistakeTag, type PyMistakeTag } from './coach';
-import { PYODIDE_MB } from './python';
-import { pythonDownloaded, runPythonInWorker, startPython } from './pyRunner';
+import { Notebook } from './Notebook';
+import { PYODIDE_MB, type CellOutput } from './python';
+import { pythonDownloaded, runNotebookInWorker, runPythonInWorker, startPython } from './pyRunner';
 import type { EditorHandle } from './Editor';
 import { Preview } from './Preview';
 import { ReviewDiff, ReviewSteps } from './Review';
@@ -61,6 +63,17 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
     return () => { live = false; };
   }, [py]);
   const notReady = py !== 'ready';
+  // P2b-2: a notebook job; its code cells joined in order are the program the checks run.
+  const nb = wb.notebook?.cells ?? null;
+  const [sources, setSources] = useState<string[]>(() => (nb ?? []).flatMap((c) => (c.kind === 'code' && c.edit ? [c.source] : [])));
+  const [outputs, setOutputs] = useState<{ cells: CellOutput[]; ran: number } | null>(null);
+  const program = nb ? notebookCode(nb, 'source', sources) : code;
+  const codeCells = (nb ?? []).flatMap((c) => (c.kind === 'code' ? [c] : []));
+  const runTo = async (n: number) => {
+    let e = 0;
+    const list = codeCells.slice(0, n + 1).map((c) => (c.edit ? sources[e++] ?? c.source : c.source));
+    setOutputs({ cells: await runNotebookInWorker(list), ran: list.length });
+  };
   const asking = target === 'why' && !review;
   // Review: predict before running the branch.
   const canRun = !review || target !== 'predict';
@@ -72,16 +85,17 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   const check = async (submit: boolean) => {
     if (busy) return;
     setBusy(true);
-    const visible = await runCode(code, tests);
-    const found = python ? coachPy(code, visible) : coach(code, visible);
+    if (nb) await runTo(codeCells.length - 1);
+    const visible = await runCode(program, tests);
+    const found = python ? coachPy(program, visible) : coach(program, visible);
     setRun(visible);
     setTags(found);
     if (wb.preview) {
-      const shown = await runCode(code, [{ name: 'preview', call: wb.preview.call, expect: null }]);
+      const shown = await runCode(program, [{ name: 'preview', call: wb.preview.call, expect: null }]);
       setPreviewGot(shown.timedOut ? 'RangeError: stopped after 2 seconds' : shown.error ?? shown.results[0]?.got ?? null);
     }
     if (submit) {
-      const all = hiddenTests.length > 0 ? await runCode(code, [...tests, ...hiddenTests]) : visible;
+      const all = hiddenTests.length > 0 ? await runCode(program, [...tests, ...hiddenTests]) : visible;
       const ok = all.results.slice(tests.length).filter((r) => r.ok).length;
       setHidden(hiddenTests.length > 0 ? { ok, n: hiddenTests.length } : null);
       const v = verdict(all);
@@ -95,7 +109,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   };
 
   const passed = run ? run.results.filter((r) => r.ok).length : 0;
-  const mark = practice && run && tags[0] ? (python ? lineOfPy(code, tags[0] as PyMistakeTag, run) : lineOf(code, tags[0] as MistakeTag)) : null;
+  const mark = practice && run && tags[0] && !nb ? (python ? lineOfPy(code, tags[0] as PyMistakeTag, run) : lineOf(code, tags[0] as MistakeTag)) : null;
   const hints = step.hints.slice(0, hintsUsed);
 
   const taskStrip = (
@@ -196,7 +210,8 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
           )}
         </div>
       )}
-      {review ? <ReviewDiff review={review} after={wb.starter} marking={target === 'lines'} marked={marked}
+      {nb ? <Notebook cells={nb} sources={sources} onSource={(i, v) => setSources((x) => x.map((y, j) => (j === i ? v : y)))} outputs={outputs?.cells ?? null} ran={outputs?.ran ?? 0}
+        busy={busy} disabled={notReady} onRunTo={(n) => { if (!busy) { setBusy(true); void runTo(n).finally(() => setBusy(false)); } }} activeRef={editor} /> : review ? <ReviewDiff review={review} after={wb.starter} marking={target === 'lines'} marked={marked}
         onMark={(n) => setMarked((m) => { const x = new Set(m); if (x.has(n)) x.delete(n); else x.add(n); return x; })} /> : (
         <div className="min-h-0 flex-1">
           <Suspense fallback={<div className="grid h-full min-h-[260px] place-items-center text-[13px] text-[#7d84ad]"><Loader2 className="size-5 animate-spin" /></div>}>

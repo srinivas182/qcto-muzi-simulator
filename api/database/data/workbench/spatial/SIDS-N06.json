@@ -1,0 +1,253 @@
+{
+  "code": "SIDS-N06",
+  "title": "Traverse misclosure: accept or re-observe",
+  "summary": "Check whether a closed traverse meets the accuracy standard before it is used.",
+  "family": "Validation",
+  "difficulty": "tough",
+  "minutes": 22,
+  "weight": 1,
+  "outcomes": [
+    "SIDS-PM02-PA0201",
+    "SIDS-PM01-PA0206"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "SIDS-PM02-PA0201",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "file": "fieldbook.py",
+      "requirements": [
+        "Misclosure = √(ΔE² + ΔN²) between the computed and known end points.",
+        "N = perimeter ÷ misclosure, rounded down (int).",
+        "If the misclosure is 0, N is 999999.",
+        "accept(computed, known, perimeter) returns True when N ≥ 5000."
+      ],
+      "example": "misclosure((100.03, 200.04), (100.0, 200.0), 1000) gives (0.05, 20000)",
+      "hidden": [
+        {
+          "name": "Perfect close",
+          "call": "misclosure((5, 5), (5, 5), 300)",
+          "expect": [
+            0,
+            999999
+          ]
+        },
+        {
+          "name": "A good one",
+          "call": "accept((0.01, 0.0), (0, 0), 900)",
+          "expect": true
+        }
+      ],
+      "hints": [
+        "The misclosure is the distance between the two points: math.hypot(ΔE, ΔN).",
+        "N = int(perimeter / m), but check for m == 0 first.",
+        "accept can call misclosure and compare N with 5000."
+      ],
+      "preview": null,
+      "mode": "build",
+      "task": {
+        "title": "Write misclosure(computed, known, perimeter): the linear misclosure (m, 3 decimals) and the accuracy as N in '1 in N' (a whole number, rounded down).",
+        "detail": "Then accept(...) is True when N is at least 5000",
+        "lines": "6–9"
+      },
+      "topic": "verifying field work: linear misclosure and accuracy ratio (PM-02 PA0201, PM-01 PA0206)",
+      "ticket": {
+        "from": "Ms Pillay",
+        "role": "Checking surveyor, KZN survey office",
+        "text": "Before I sign off this traverse, show me the misclosure and whether it meets 1 in 5000. If it doesn't, the team goes back to the field."
+      },
+      "starter": "",
+      "solution": "",
+      "notebook": {
+        "cells": [
+          {
+            "kind": "text",
+            "text": "The traverse started and closed on known station T1. The computed coordinates of the closing station are not exactly T1: the difference is the misclosure."
+          },
+          {
+            "kind": "code",
+            "source": "t1 = (8150.200, 3305.600)\nclosing = (8150.236, 3305.571)\nperimeter = 642.18",
+            "edit": false
+          },
+          {
+            "kind": "code",
+            "source": "import math\n\n\ndef misclosure(computed, known, perimeter):\n    pass\n\n\ndef accept(computed, known, perimeter):\n    pass\n",
+            "edit": true,
+            "solution": "import math\n\n\ndef misclosure(computed, known, perimeter):\n    m = math.hypot(computed[0] - known[0], computed[1] - known[1])\n    n = 999999 if m == 0 else int(perimeter / m)\n    return round(m, 3), n\n\n\ndef accept(computed, known, perimeter):\n    return misclosure(computed, known, perimeter)[1] >= 5000\n"
+          },
+          {
+            "kind": "code",
+            "source": "m, n = misclosure(closing, t1, perimeter)\nprint(f\"Misclosure {m} m: 1 in {n}\")\nprint(\"Accept\" if accept(closing, t1, perimeter) else \"Re-observe\")",
+            "edit": false
+          }
+        ]
+      },
+      "tests": [
+        {
+          "name": "Example",
+          "call": "misclosure((100.03, 200.04), (100.0, 200.0), 1000)",
+          "expect": [
+            0.05,
+            20000
+          ]
+        },
+        {
+          "name": "This traverse",
+          "call": "misclosure(closing, t1, perimeter)",
+          "expect": [
+            0.046,
+            13891
+          ]
+        },
+        {
+          "name": "Accept this traverse?",
+          "call": "accept(closing, t1, perimeter)",
+          "expect": true
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Traverse 1",
+            "call": "misclosure((5533.630, 8219.595), (5533.61, 8219.58), 695.68)",
+            "expect": [
+              0.025,
+              27827
+            ]
+          },
+          {
+            "name": "Traverse 2",
+            "call": "misclosure((3220.847, 1073.386), (3220.89, 1073.43), 1713.89)",
+            "expect": [
+              0.062,
+              27858
+            ]
+          },
+          {
+            "name": "Traverse 3",
+            "call": "misclosure((5009.900, 7321.245), (5009.92, 7321.24), 1389.57)",
+            "expect": [
+              0.021,
+              67404
+            ]
+          },
+          {
+            "name": "Traverse 4",
+            "call": "misclosure((8232.334, 6648.490), (8232.39, 6648.55), 1387.24)",
+            "expect": [
+              0.082,
+              16902
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Traverse 1",
+            "call": "misclosure((1847.518, 3560.974), (1847.53, 3560.95), 887.89)",
+            "expect": [
+              0.027,
+              33089
+            ]
+          },
+          {
+            "name": "Traverse 2",
+            "call": "misclosure((3548.471, 8563.856), (3548.42, 8563.87), 628.22)",
+            "expect": [
+              0.053,
+              11878
+            ]
+          },
+          {
+            "name": "Traverse 3",
+            "call": "misclosure((2481.051, 7838.541), (2481.01, 7838.54), 1374.07)",
+            "expect": [
+              0.041,
+              33503
+            ]
+          },
+          {
+            "name": "Traverse 4",
+            "call": "misclosure((6139.177, 3197.904), (6139.18, 3197.9), 1698.79)",
+            "expect": [
+              0.005,
+              339757
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Traverse 1",
+            "call": "misclosure((6233.458, 3890.856), (6233.45, 3890.88), 922.04)",
+            "expect": [
+              0.025,
+              36446
+            ]
+          },
+          {
+            "name": "Traverse 2",
+            "call": "misclosure((5932.056, 7025.598), (5932.01, 7025.63), 535.06)",
+            "expect": [
+              0.056,
+              9548
+            ]
+          },
+          {
+            "name": "Traverse 3",
+            "call": "misclosure((8579.817, 6244.129), (8579.83, 6244.13), 1415.35)",
+            "expect": [
+              0.013,
+              108552
+            ]
+          },
+          {
+            "name": "Traverse 4",
+            "call": "misclosure((5535.459, 1474.899), (5535.48, 1474.87), 1003.12)",
+            "expect": [
+              0.036,
+              28016
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Traverse 1",
+            "call": "misclosure((7472.197, 2362.335), (7472.22, 2362.36), 1708.22)",
+            "expect": [
+              0.034,
+              50285
+            ]
+          },
+          {
+            "name": "Traverse 2",
+            "call": "misclosure((6378.698, 8049.749), (6378.73, 8049.79), 1467.29)",
+            "expect": [
+              0.052,
+              28211
+            ]
+          },
+          {
+            "name": "Traverse 3",
+            "call": "misclosure((5818.301, 1939.417), (5818.31, 1939.41), 980.44)",
+            "expect": [
+              0.011,
+              85990
+            ]
+          },
+          {
+            "name": "Traverse 4",
+            "call": "misclosure((1738.025, 2179.146), (1738.08, 2179.16), 1276)",
+            "expect": [
+              0.057,
+              22483
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const e = r.money(1000, 9000); const nn = r.money(1000, 9000); return { name: `Traverse ${n}`, call: `misclosure((${(e + r.int(-60, 60) / 1000).toFixed(3)}, ${(nn + r.int(-60, 60) / 1000).toFixed(3)}), (${e}, ${nn}), ${r.money(200, 2000)})` }; })"
+  }
+}

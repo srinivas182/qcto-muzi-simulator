@@ -1,0 +1,190 @@
+{
+  "code": "SIDS-N05",
+  "title": "Taping on a slope",
+  "summary": "Fix the reduction of slope distances taped along a hillside.",
+  "family": "Distances",
+  "difficulty": "medium",
+  "minutes": 18,
+  "weight": 1,
+  "outcomes": [
+    "SIDS-PM02-PA0104",
+    "SIDS-PM01-PA0205"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "SIDS-PM02-PA0104",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "file": "fieldbook.py",
+      "requirements": [
+        "horizontal distance = slope distance × cos(slope angle)",
+        "The angle is booked in degrees.",
+        "Return metres rounded to 3 decimals."
+      ],
+      "example": "horizontal(50.0, 60) gives 25.0",
+      "hidden": [
+        {
+          "name": "Gentle slope",
+          "call": "horizontal(29.84, 4.5)",
+          "expect": 29.748
+        }
+      ],
+      "hints": [
+        "math.cos expects radians, but the clinometer reads degrees.",
+        "cos(60) in radians is about −0.95; cos(60°) is 0.5.",
+        "Use math.cos(math.radians(angle))."
+      ],
+      "preview": null,
+      "mode": "fix",
+      "task": {
+        "title": "horizontal(slope, angle) gives nonsense for every taped distance. Find the bug and fix it.",
+        "detail": "Change as little as you can",
+        "lines": "4"
+      },
+      "topic": "reducing slope distances to horizontal: degrees and radians (PM-02 PA0104, PM-01 PA0205)",
+      "ticket": {
+        "from": "Nkosi Mthethwa",
+        "role": "Assistant surveyor, Ngome forest road",
+        "text": "Our horizontal distances come out shorter than the tape, sometimes even negative. Something is wrong in the field book sheet."
+      },
+      "starter": "",
+      "solution": "",
+      "notebook": {
+        "cells": [
+          {
+            "kind": "text",
+            "text": "Each leg was taped along the slope, and the slope angle was read with a clinometer (degrees)."
+          },
+          {
+            "kind": "code",
+            "source": "legs = [(\"1-2\", 29.840, 4.5), (\"2-3\", 30.005, 11.0), (\"3-4\", 18.270, 7.25)]",
+            "edit": false
+          },
+          {
+            "kind": "code",
+            "source": "import math\n\n\ndef horizontal(slope, angle):\n    return round(slope * math.cos(angle), 3)\n",
+            "edit": true,
+            "solution": "import math\n\n\ndef horizontal(slope, angle):\n    return round(slope * math.cos(math.radians(angle)), 3)\n"
+          },
+          {
+            "kind": "code",
+            "source": "table([(leg, s, a, horizontal(s, a)) for leg, s, a in legs], headers=[\"Leg\", \"Slope (m)\", \"Angle (°)\", \"Horizontal (m)\"])",
+            "edit": false
+          }
+        ]
+      },
+      "tests": [
+        {
+          "name": "60 degrees",
+          "call": "horizontal(50.0, 60)",
+          "expect": 25
+        },
+        {
+          "name": "Leg 2-3",
+          "call": "horizontal(30.005, 11.0)",
+          "expect": 29.454
+        },
+        {
+          "name": "Flat ground",
+          "call": "horizontal(20.0, 0)",
+          "expect": 20
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Leg 1",
+            "call": "horizontal(19.17, 22.66)",
+            "expect": 17.69
+          },
+          {
+            "name": "Leg 2",
+            "call": "horizontal(21.63, 15.91)",
+            "expect": 20.801
+          },
+          {
+            "name": "Leg 3",
+            "call": "horizontal(11.88, 7.66)",
+            "expect": 11.774
+          },
+          {
+            "name": "Leg 4",
+            "call": "horizontal(5.23, 4.47)",
+            "expect": 5.214
+          }
+        ],
+        [
+          {
+            "name": "Leg 1",
+            "call": "horizontal(7.65, 8.68)",
+            "expect": 7.562
+          },
+          {
+            "name": "Leg 2",
+            "call": "horizontal(14.99, 17.73)",
+            "expect": 14.278
+          },
+          {
+            "name": "Leg 3",
+            "call": "horizontal(14.55, 8.65)",
+            "expect": 14.385
+          },
+          {
+            "name": "Leg 4",
+            "call": "horizontal(28.64, 23.14)",
+            "expect": 26.336
+          }
+        ],
+        [
+          {
+            "name": "Leg 1",
+            "call": "horizontal(21.35, 9.67)",
+            "expect": 21.047
+          },
+          {
+            "name": "Leg 2",
+            "call": "horizontal(19.21, 8.15)",
+            "expect": 19.016
+          },
+          {
+            "name": "Leg 3",
+            "call": "horizontal(15.03, 15.8)",
+            "expect": 14.462
+          },
+          {
+            "name": "Leg 4",
+            "call": "horizontal(23.83, 22.2)",
+            "expect": 22.063
+          }
+        ],
+        [
+          {
+            "name": "Leg 1",
+            "call": "horizontal(25.23, 5.09)",
+            "expect": 25.131
+          },
+          {
+            "name": "Leg 2",
+            "call": "horizontal(12.74, 8.06)",
+            "expect": 12.614
+          },
+          {
+            "name": "Leg 3",
+            "call": "horizontal(25.95, 17.14)",
+            "expect": 24.797
+          },
+          {
+            "name": "Leg 4",
+            "call": "horizontal(27.03, 6.64)",
+            "expect": 26.849
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Leg ${n}`, call: `horizontal(${r.money(5, 30)}, ${r.money(1, 25)})` }))"
+  }
+}

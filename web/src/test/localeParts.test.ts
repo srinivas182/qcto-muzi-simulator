@@ -15,9 +15,12 @@ describe('language parts', () => {
       const staff = splitLocale(src, 'staff');
       const qa = splitLocale(src, 'qa');
       const hq = splitLocale(src, 'hq');
-      expect(Object.keys(learner).filter((k) => k in play || k in staff || k in qa || k in hq)).toEqual([]);
+      const hqcode = splitLocale(src, 'hqcode');
+      expect(Object.keys(learner).filter((k) => k in play || k in staff || k in qa || k in hq || k in hqcode)).toEqual([]);
+      expect(Object.keys(hq).filter((k) => k in hqcode)).toEqual([]);
+      expect(hqcode['cj.check']).toBeTruthy();
       expect(play['sim.showMe']).toBeTruthy();
-      expect([...Object.keys(learner), ...Object.keys(play), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(hq)].sort()).toEqual(Object.keys(en).sort());
+      expect([...Object.keys(learner), ...Object.keys(play), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(hq), ...Object.keys(hqcode)].sort()).toEqual(Object.keys(en).sort());
       expect(qa['rv.signOff']).toBeTruthy();
       expect(hq['ss.preview']).toBeTruthy();
       expect(learner['common.cancel']).toBeTruthy();

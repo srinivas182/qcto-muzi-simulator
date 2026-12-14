@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { loadPyodide } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ScenarioContent, Workbench } from '@simuwork/core';
+import { notebookCode } from '../sim/workbench/notebookCode';
 import { runTests, type CodeTest, type RunResult } from '../sim/desk/code';
 import { preparePython, runWithPython, type PyRuntime } from '../sim/workbench/python';
 import { asOption, checkJob, fillExpected, fingerprint, parseExpect, readGot, showExpect, withAnswers, type Runner } from '../pages/hq/coding/check';
@@ -44,10 +45,13 @@ describe('Check this job', () => {
   }, 60_000);
 
   it('passes every proven job file, JavaScript and Python, as the engine does', async () => {
-    expect(files.length).toBeGreaterThanOrEqual(24);
+    expect(files.length).toBeGreaterThanOrEqual(30);
     for (const f of files) {
       const job = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as File;
-      const lines = await checkJob(job.content.workbench, job.content.workbench.language === 'python' ? pyRun : run);
+      const wb = job.content.workbench;
+      // A notebook is checked as one program, as the server builds it (P2b-2).
+      if (wb.notebook) Object.assign(wb, { starter: notebookCode(wb.notebook.cells, 'source'), solution: notebookCode(wb.notebook.cells, 'solution') });
+      const lines = await checkJob(wb, wb.language === 'python' ? pyRun : run);
       expect(lines.filter((l) => !l.ok), `${job.code}`).toEqual([]);
     }
   }, 60_000);
