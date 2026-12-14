@@ -92,6 +92,9 @@ final class ProgrammeLaunch
         if (($running['status'] ?? '') === 'running') {
             throw ValidationException::withMessages(['launch' => 'This programme is already launching.']);
         }
+        if (ProgrammeStatus::paused($programme)) {
+            throw ValidationException::withMessages(['launch' => 'This programme is paused. Resume it first.']);
+        }
         if ($programme->published()->first() === null) {
             throw ValidationException::withMessages(['launch' => 'Publish a version of the programme first.']);
         }

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Programmes\PilotLive;
 use App\Programmes\ProgrammeLaunch;
 use App\Programmes\ProgrammePresenter;
+use App\Programmes\ProgrammeStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -43,6 +44,17 @@ final class PlatformProgrammeController extends Controller
         $result = $pilot->set($programme, $on, $actor);
 
         return response()->json(['data' => ['pilot_live' => $on], 'published' => $result]);
+    }
+
+    /** Pause or resume a programme for academies (ProgrammeStatus). */
+    public function status(Request $request, Programme $programme, ProgrammeStatus $status): JsonResponse
+    {
+        $data = $request->validate(['status' => ['required', 'in:active,paused'], 'reason' => ['nullable', 'string', 'max:300']]);
+        /** @var User $actor */
+        $actor = $request->user();
+        $status->set($programme, (string) $data['status'], isset($data['reason']) ? (string) $data['reason'] : null, $actor);
+
+        return response()->json(['data' => ['status' => $programme->status]]);
     }
 
     /** One-click launch (ProgrammeLaunch): its checklist while it runs, and starting it. */
