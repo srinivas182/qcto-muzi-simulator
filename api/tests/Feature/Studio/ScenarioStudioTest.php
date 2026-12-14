@@ -147,4 +147,57 @@ final class ScenarioStudioTest extends AccessTestCase
             ->assertJsonFragment(['code' => 'TS-S01', 'kind' => 'scenario']);
         $this->hq('GET', '/activities?kind=nope')->assertUnprocessable();
     }
+
+    public function test_a_coding_job_survives_the_studio_and_publishing_needs_a_check_after_the_last_change(): void
+    {
+        $id = $this->scenario();
+        $job = ['scene' => 'code-workbench', 'pass_mark' => 70, 'outcome' => 'TS-2.2', 'job' => ['minutes' => 15, 'customer' => ''], 'workbench' => [
+            'language' => 'javascript', 'mode' => 'review', 'file' => 'fee.js', 'task' => ['title' => 'Review the change.', 'detail' => '', 'lines' => ''],
+            'starter' => "function fee(n) {\n  return n * 3;\n}", 'solution' => "function fee(n) {\n  return n * 2;\n}",
+            'tests' => [['name' => 'Two', 'call' => 'fee(2)', 'expect' => 4]], 'hidden' => [], 'hints' => [],
+            'review' => ['title' => 'Fee', 'author' => 'Sipho', 'branch' => 'fee', 'description' => 'Doubles.', 'before' => "function fee(n) {\n  return n;\n}",
+                'predict' => ['question' => 'What does fee(2) return?', 'call' => 'fee(2)', 'options' => ['4', '6'], 'answer' => 1], 'issues' => [2], 'decision' => 'request'],
+        ]];
+        $draft = $this->hq('PATCH', "/activities/{$id}", ['scenario' => $job])->assertOk()
+            ->assertJsonPath('data.draft.scenario.workbench.solution', "function fee(n) {\n  return n * 2;\n}") // HQ authors see the solution
+            ->assertJsonPath('data.draft.scenario.outcome', 'TS-2.2')
+            ->assertJsonPath('data.draft.checked', null)
+            ->assertJsonPath('data.problems', ['Run "Check this job" after your last change, then save.'])
+            ->json('data.draft.scenario');
+        $this->assertArrayNotHasKey('answer', $draft['workbench']['review']['predict']);
+
+        // The form sends the job back without the answers (they live in the steps): they are kept, and the check stamps it.
+        $checked = $this->hq('PATCH', "/activities/{$id}", ['scenario' => $draft, 'checked' => true])->assertOk()
+            ->assertJsonPath('data.problems', [])->json('data.draft');
+        $this->assertSame([['1'], ['2'], ['request']], array_column(array_slice($checked['scenario']['steps'], 0, 3), 'answers'));
+        $this->assertSame($draft, $checked['scenario']);
+        $this->assertNotNull($checked['checked']);
+
+        // Reviewing keeps the stamp; an edit after the check needs another check before publishing.
+        $this->hq('POST', "/activities/{$id}/review", ['locale' => 'en', 'reviewed' => true], $this->reviewer)->assertOk();
+        $edited = $draft;
+        $edited['workbench']['tests'][0]['name'] = 'Two people';
+        $this->hq('PATCH', "/activities/{$id}", ['scenario' => $edited])->assertOk()->assertJsonPath('data.problems.0', 'Run "Check this job" after your last change, then save.');
+        $this->hq('POST', "/activities/{$id}/publish", [], $this->publisher)->assertUnprocessable()
+            ->assertJsonPath('errors.publish.0', 'Run "Check this job" after your last change, then save.');
+        $this->hq('PATCH', "/activities/{$id}", ['scenario' => $edited, 'checked' => true])->assertOk();
+        $this->hq('POST', "/activities/{$id}/review", ['locale' => 'en', 'reviewed' => true], $this->reviewer)->assertOk();
+        $this->hq('POST', "/activities/{$id}/publish", [], $this->publisher)->assertOk();
+        // Published, the job still carries its stamp, so opening and publishing again needs no new check.
+        $this->hq('GET', "/activities/{$id}")->assertOk()->assertJsonPath('data.problems', [])->assertJsonPath('data.draft.scenario.workbench.tests.0.name', 'Two people');
+
+        // Checking the live job again changes nothing for learners: it is stamped, not turned into a new draft.
+        $live = $this->hq('GET', "/activities/{$id}")->json('data.draft.scenario');
+        $this->hq('PATCH', "/activities/{$id}", ['scenario' => $live, 'checked' => true])->assertOk()
+            ->assertJsonPath('data.has_draft', false)->assertJsonPath('data.content_version', 1)->assertJsonPath('data.problems', []);
+    }
+
+    public function test_the_customer_voice_survives_a_studio_save(): void
+    {
+        $id = $this->scenario();
+        $talk = ['scene' => 'phone-call', 'pass_mark' => 70, 'voice' => 'male', 'job' => ['minutes' => 5, 'customer' => 'A caller.'], 'variants' => [],
+            'steps' => [['id' => 'greet', 'type' => 'choose', 'prompt' => 'Greet.', 'line' => 'Hello?', 'options' => ['Good morning', 'What?'], 'answer' => 0]]];
+        $this->hq('PATCH', "/activities/{$id}", ['scenario' => $talk])->assertOk()->assertJsonPath('data.draft.scenario.voice', 'male');
+        $this->hq('PATCH', "/activities/{$id}", ['family' => 'Calls'])->assertOk()->assertJsonPath('data.draft.scenario.voice', 'male');
+    }
 }

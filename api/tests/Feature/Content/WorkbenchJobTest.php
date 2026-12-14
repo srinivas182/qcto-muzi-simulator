@@ -6,6 +6,7 @@ namespace Tests\Feature\Content;
 
 use App\Content\ContentWave;
 use App\Learning\ScenarioContent;
+use App\Learning\ScenarioStudio;
 use App\Models\Activity;
 use App\Models\Programme;
 use App\Programmes\GuideImporter;
@@ -90,12 +91,18 @@ final class WorkbenchJobTest extends AccessTestCase
         $this->assertArrayNotHasKey('answer', $review->content['workbench']['review']['predict']);
         $this->assertCount(4, $review->content['workbench']['fresh']);
         $this->assertArrayNotHasKey('solution', ScenarioContent::localise($review->content, 'en')['workbench']);
+        // P2a-3: proven in CI, so it carries the checked stamp; cleaning it again changes nothing (answers come from the steps).
+        $this->assertSame(ScenarioStudio::checkHash($review->content), $review->content['checked']);
+        $this->assertSame([], ScenarioStudio::problems(ScenarioStudio::draftOf($review)));
+        $this->assertArrayNotHasKey('checked', ScenarioContent::localise($review->content, 'en'));
 
         // A later, proven version of a job refreshes it while nobody in HQ has edited it; an edited job is left alone.
         app(TenantContext::class)->runAs(null, function (): void {
             $a = Activity::query()->where('code', 'JSP-S01')->firstOrFail();
             $content = $a->content;
             unset($content['workbench']['fresh']);
+            $old = Activity::query()->where('code', 'JSP-S03')->firstOrFail();
+            $old->forceFill(['content' => array_diff_key($old->content, ['checked' => 1])])->save(); // loaded before P2a-3
             $a->forceFill(['content' => $content])->save();
             Activity::query()->where('code', 'JSP-S02')->update(['updated_by' => Activity::query()->value('id')]);
         }, platform: true);
@@ -104,6 +111,8 @@ final class WorkbenchJobTest extends AccessTestCase
         $s01 = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S01')->firstOrFail(), platform: true);
         $this->assertSame(2, $s01->content_version);
         $this->assertCount(4, $s01->content['workbench']['fresh']);
+        $s03 = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S03')->firstOrFail(), platform: true);
+        $this->assertSame([1, ScenarioStudio::checkHash($s03->content)], [$s03->content_version, $s03->content['checked'] ?? null]);
         $job = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S02')->firstOrFail(), platform: true);
         $this->assertSame(['scene' => 'code-workbench', 'mode' => 'fix'], ['scene' => $job->content['scene'], 'mode' => $job->content['workbench']['mode']]);
         $this->assertStringContainsString('i < taxis.length', (string) $job->content['workbench']['solution']);

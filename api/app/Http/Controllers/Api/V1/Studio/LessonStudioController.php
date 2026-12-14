@@ -123,7 +123,7 @@ final class LessonStudioController extends Controller
         $input = $request->validate([
             'title' => ['sometimes', 'string', 'max:200'], 'summary' => ['sometimes', 'nullable', 'string', 'max:500'],
             'minutes' => ['sometimes', 'integer', 'min:1', 'max:120'], 'weight' => ['sometimes', 'integer', 'min:1', 'max:10'], 'required' => ['sometimes', 'boolean'],
-            'blocks' => ['sometimes', 'array', 'max:'.LessonContent::MAX_BLOCKS], 'scenario' => ['sometimes', 'array'], 'i18n' => ['sometimes', 'array'],
+            'blocks' => ['sometimes', 'array', 'max:'.LessonContent::MAX_BLOCKS], 'scenario' => ['sometimes', 'array'], 'i18n' => ['sometimes', 'array'], 'checked' => ['sometimes', 'boolean'],
             'family' => ['sometimes', 'nullable', 'string', 'max:60'], 'difficulty' => ['sometimes', 'nullable', 'in:'.implode(',', Activity::DIFFICULTIES)],
         ]);
         $saved = $activity->kind === Activity::SCENARIO
@@ -256,7 +256,7 @@ final class LessonStudioController extends Controller
 
             return $this->summary($a) + [
                 'draft' => $draft,
-                'problems' => ScenarioContent::clean($draft['scenario'])[1],
+                'problems' => ScenarioStudio::problems($draft),
                 'outcome_details' => DB::table('outcomes')->where('programme_version_id', $a->programme_version_id)->whereIn('code', $a->outcomeCodes())
                     ->orderBy('position')->get(['code', 'statement'])->all(),
                 'lessons' => Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::LESSON)->orderBy('position')->get(['code', 'title'])->all(),
