@@ -1,0 +1,74 @@
+{
+ "code": "TPR-B06",
+ "title": "Start it, or rethink it?",
+ "summary": "Give honest advice: start the business, change it, or rethink the idea.",
+ "family": "Viability",
+ "difficulty": "tough",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TPR-PM01-PA0105",
+  "TPR-PM03-PA0306"
+ ],
+ "content": {
+  "scene": "biz-numbers",
+  "pass_mark": 70,
+  "outcome": "TPR-PM01-PA0105",
+  "job": {
+   "minutes": 25,
+   "customer": ""
+  },
+  "biz": {
+   "task": {
+    "title": "Assess whether the business is viable and say why.",
+    "detail": "Use whole rands. A calculator is fine: the thinking is what counts."
+   },
+   "cases": [
+    {
+     "seed": 16,
+     "answers": {
+      "fixed": "12450",
+      "contribution": "17",
+      "breakeven": "733",
+      "worst": "1711",
+      "capital": "37100",
+      "decision": "Viable: start the business"
+     }
+    },
+    {
+     "seed": 27,
+     "answers": {
+      "fixed": "36500",
+      "contribution": "37",
+      "breakeven": "987",
+      "worst": "-6456",
+      "capital": "31700",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 38,
+     "answers": {
+      "fixed": "49200",
+      "contribution": "76",
+      "breakeven": "648",
+      "worst": "-14088",
+      "capital": "53400",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 50,
+     "answers": {
+      "fixed": "11400",
+      "contribution": "13",
+      "breakeven": "877",
+      "worst": "-2300",
+      "capital": "55900",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    }
+   ]
+  }
+ }
+}

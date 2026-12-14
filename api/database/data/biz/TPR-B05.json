@@ -1,0 +1,74 @@
+{
+ "code": "TPR-B05",
+ "title": "Compile an initial budget",
+ "summary": "Put the costs, the sales and the capital together for the owner.",
+ "family": "Initial budget",
+ "difficulty": "tough",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TPR-PM01-PA0304",
+  "TPR-PM01-PA0301"
+ ],
+ "content": {
+  "scene": "biz-numbers",
+  "pass_mark": 70,
+  "outcome": "TPR-PM01-PA0304",
+  "job": {
+   "minutes": 25,
+   "customer": ""
+  },
+  "biz": {
+   "task": {
+    "title": "Compile the initial budget and advise the owner.",
+    "detail": "Use whole rands. A calculator is fine: the thinking is what counts."
+   },
+   "cases": [
+    {
+     "seed": 12,
+     "answers": {
+      "fixed": "36150",
+      "contribution": "38",
+      "breakeven": "952",
+      "worst": "-4762",
+      "capital": "44100",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 23,
+     "answers": {
+      "fixed": "19300",
+      "contribution": "19",
+      "breakeven": "1016",
+      "worst": "1315",
+      "capital": "27400",
+      "decision": "Viable: start the business"
+     }
+    },
+    {
+     "seed": 35,
+     "answers": {
+      "fixed": "28550",
+      "contribution": "244",
+      "breakeven": "118",
+      "worst": "-8054",
+      "capital": "35600",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 47,
+     "answers": {
+      "fixed": "18500",
+      "contribution": "183",
+      "breakeven": "102",
+      "worst": "-5690",
+      "capital": "39000",
+      "decision": "Not viable: rethink the idea"
+     }
+    }
+   ]
+  }
+ }
+}

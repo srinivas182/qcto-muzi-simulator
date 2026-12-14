@@ -126,6 +126,9 @@ final class ScenarioContent
         if (! isset(self::scenes()[$scene])) {
             return [['scene' => '', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []], ['Choose a scene.']];
         }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'biz') {
+            return self::cleanBiz($c, $scene);
+        }
         if ((self::sceneKits()[$scene] ?? 'bench') === 'logs') {
             return self::cleanSoc($c, $scene);
         }
@@ -351,6 +354,58 @@ final class ScenarioContent
     /** P2b-3: the goals a Git job can set; each is checked on the repository's end state. */
     public const GIT_GOALS = ['committed', 'clean', 'branch', 'no-branch', 'on', 'merged', 'pushed', 'pr', 'no-markers', 'remote-has'];
 
+    /** P4-2: what each business step asks (the same words as web/src/sim/biz/practice.ts). */
+    public const BIZ_STEPS = [
+        'fixed' => ['fix', 'What are the total fixed costs per month? (rands)', ['Add up every cost that stays the same each month, however much you sell.']],
+        'contribution' => ['con', 'How much does each sale contribute? (price minus the cost of that sale, in rands)', ['Contribution = selling price − cost of one sale.']],
+        'breakeven' => ['brk', 'How many sales a month to break even? (round up)', ['Break-even = fixed costs ÷ contribution per sale. Round up: half a sale is not enough.']],
+        'worst' => ['wst', 'Worst case: profit per month if sales are only 70% of what the owner expects? (rands)', ['Worst-case sales = 70% of expected sales (round down). Profit = sales × contribution − fixed costs.']],
+        'capital' => ['cap', 'How much start-up capital is needed? (rands)', ['Add up everything the owner must buy before the first sale.']],
+        'decision' => ['dec', 'Your advice to the owner?', ['Viable when even the worst case makes a profit; with changes when only the expected sales do.']],
+    ];
+
+    /**
+     * P4-2: a business numbers job. Each case is a seed the business engine turns into a township business; its
+     * answers were worked out by the engine and are proven in CI (biz-cases.test.ts). A case is a variant with
+     * seven steps (fixed costs, contribution, break-even, worst case, capital, advice, note).
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanBiz(array $c, string $scene): array
+    {
+        $j = is_array($c['biz'] ?? null) ? $c['biz'] : [];
+        $problems = [];
+        $s = fn (array $a, string $k, int $max) => mb_substr(trim((string) ($a[$k] ?? '')), 0, $max);
+        $task = is_array($j['task'] ?? null) ? $j['task'] : [];
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $cases = [];
+        $steps = [];
+        foreach (array_slice(is_array($j['cases'] ?? null) ? array_values($j['cases']) : [], 0, 8) as $i => $case) {
+            $a = is_array($case['answers'] ?? null) ? $case['answers'] : [];
+            if (! is_array($case) || ! is_int($case['seed'] ?? null) || array_filter(array_keys(self::BIZ_STEPS), fn ($k) => trim((string) ($a[$k] ?? '')) === '') !== []) {
+                $problems[] = 'Case '.($i + 1).' needs a seed and the answers the business engine worked out.';
+
+                continue;
+            }
+            $id = 'c'.($i + 1);
+            $cases[] = ['id' => $id, 'seed' => (int) $case['seed'], 'answers' => array_map(fn ($v) => mb_substr((string) $v, 0, 120), array_intersect_key($a, self::BIZ_STEPS))];
+            $step = fn (string $sid, string $target, string $prompt, string $answer, array $hints) => ['id' => $id.$sid, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints, 'why' => '',
+                'outcome' => $outcome, 'lesson' => null, 'critical' => false, 'only' => [$id], 'sets' => [], 'wrong' => [], 'target' => $target, 'answers' => [$answer]];
+            foreach (self::BIZ_STEPS as $target => [$sid, $prompt, $hints]) {
+                $steps[] = $step($sid, $target, $prompt, (string) $a[$target], $hints);
+            }
+            $steps[] = $step('why', 'why', 'Your note to the owner: what the numbers say, and what you advise.', '*', []);
+        }
+        $biz = ['task' => ['title' => $s($task, 'title', 240), 'detail' => $s($task, 'detail', 400)], 'cases' => $cases];
+        $biz['task']['title'] === '' && $problems[] = 'Write the task in one sentence.';
+        $cases === [] && $problems[] = 'Add at least one case (the seed of a business).';
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => $s($c['job'], 'customer', 300)] : null;
+        $variants = array_map(fn (array $k) => ['id' => $k['id'], 'label' => 'seed '.$k['seed'], 'start' => []], $cases);
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'biz' => $biz] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
     /** P4-1: the attacks the log engine makes (web/src/sim/soc/engine.ts). */
     public const SOC_ATTACKS = ['bruteforce', 'sqli', 'portscan', 'phishing'];
 
@@ -502,7 +557,10 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz']));
+        foreach ((array) ($out['biz']['cases'] ?? []) as $i => $case) {
+            unset($out['biz']['cases'][$i]['answers']); // P4-2: like a log case, the answers stay on the server
+        }
         // P4-1: a log case's answers stay on the server (the steps carry what the learner must match).
         foreach ((array) ($out['soc']['cases'] ?? []) as $i => $case) {
             unset($out['soc']['cases'][$i]['answers']);

@@ -9,7 +9,7 @@ export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
 /** `kit`: bench (3D, the default), desk (simulated desktop apps, Sprint 6.2), talk, or code (P2a coding workbench). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs'; detail_kb?: number; objects: Record<string, SceneObject> }
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs' | 'biz'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -298,6 +298,16 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     detail: o('empty', 'The detail', 'Imininingwane', 'Iinkcukacha', 'Die besonderheid'),
     action: o('empty', 'Your response', 'Impendulo yakho', 'Impendulo yakho', 'Jou reaksie'),
     why: o('empty', 'Incident note', 'Inothi lesehlakalo', 'Inqaku lesiganeko', 'Voorvalnota'),
+  } },
+  // P4-2: the business numbers desk. A township business case made by the engine from a seed.
+  'biz-numbers': { id: 'biz-numbers', title: 'Business numbers (costs, break-even, profit, capital)', kit: 'biz', programmes: ['technopreneur'], objects: {
+    fixed: o('empty', 'Monthly fixed costs', 'Izindleko ezingaguquki zenyanga', 'Iindleko ezisisigxina zenyanga', 'Maandelikse vaste koste'),
+    contribution: o('empty', 'Contribution per sale', 'Umnikelo ngokuthengiswa ngakunye', 'Igalelo ngentengiso nganye', 'Bydrae per verkoping'),
+    breakeven: o('empty', 'Break-even point', 'Iphuzu lokulingana', 'Inqaku lokulingana', 'Gelykbreekpunt'),
+    worst: o('empty', 'Worst-case profit', 'Inzuzo esimweni esibi kakhulu', 'Inzuzo kwimeko embi kakhulu', 'Slegste-geval wins'),
+    capital: o('empty', 'Start-up capital', 'Imali yokuqala', 'Imali yokuqalisa', 'Aanvangskapitaal'),
+    decision: o('empty', 'Your advice', 'Iseluleko sakho', 'Icebiso lakho', 'Jou advies'),
+    why: o('empty', 'Note to the owner', 'Inothi kumnikazi', 'Inqaku kumnini', 'Nota aan die eienaar'),
   } },
   // P2b-3: the Git simulator. One job on a small repository; "git" reports pass when every goal is met.
   'git-terminal': { id: 'git-terminal', title: 'Git terminal (branches, merges, pull requests)', kit: 'git', programmes: ['javascript-programmer', 'python-programmer', 'cpp-programmer'], objects: {

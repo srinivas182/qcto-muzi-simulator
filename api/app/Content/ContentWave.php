@@ -33,6 +33,7 @@ use Database\Seeders\Content\TechnicalSupportDesk;
 use Database\Seeders\Content\TechnicalSupportHardware;
 use Database\Seeders\Content\TechnicalSupportMore;
 use Database\Seeders\Content\TechnicalSupportNetwork;
+use Database\Seeders\Content\TechnopreneurNumbers;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -63,6 +64,7 @@ final class ContentWave
         ['python-programmer', PythonGit::class],
         ['cpp-programmer', CppWorkbench::class], // P2c-1: C++ on the workbench (runs on the server)
         ['cybersecurity-defender', CyberLogs::class], // P4-1: log investigations (attack trails made by the log engine)
+        ['technopreneur', TechnopreneurNumbers::class], // P4-2: business numbers (township cases made by the business engine)
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}
