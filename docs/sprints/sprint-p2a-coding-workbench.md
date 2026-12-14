@@ -167,3 +167,101 @@ are abstract; practice runs out; nobody proves the exercise right before it is p
 | Errors in exercises found by learners | Checking engine proves every job in CI | Done |
 | Authors need a form, not JSON | Coding job form in Scenario Studio with "Check this job" | P2a-3 |
 | Assessed results trusted from the device | Server re-run for attempts that count | P2c |
+
+## P2a-3 spec: the coding job form in Scenario Studio, with "Check this job"
+
+**Why.** Today a coding job is a JSON file that only a developer can write. Muzi's experts need to write, check
+and fix jobs themselves in HQ, and nothing may reach a learner unless the checking engine has proved it.
+
+### What the leaders do
+- **CodeSignal:** authors write the solution first. "Autogenerate Output" runs it to fill expected outputs, and it
+  can generate random tests from parameters.
+- **HackerRank:** sample (visible) and hidden test cases. A Quality Review counts tests and sample tests; it
+  recommends 8–15 tests per question.
+- **Exercism, GitHub Classroom:** tests and an example solution live in a repo, and CI proves the example passes.
+  Authoring is code and YAML, not a form.
+
+### Their weaknesses for our authors
+- Only one shape: the candidate writes code that passes tests. No "fix the code" job where the platform proves the
+  bug is real, and no code-review job (predict the output, mark the lines, decide).
+- Quality checks count tests rather than prove them. Hand-typed expected values can be wrong, and nobody finds out
+  until a learner complains.
+- Input/output text, not South African workplace tasks with a receipt or board the code drives.
+- No record that the job was checked after its last edit.
+
+### This sub-sprint
+1. **The coding job form.** A coding job (kit `code`) opens a form instead of Causes and steps. Its sections:
+   - The job: mode (Build it, Fix the code, Review a change), topic, file name, task, how long the answer is,
+     outcome, minutes, pass mark.
+   - The ticket from a person at work (optional), the requirements, and an example.
+   - The code: starting code (for a review job, the branch's code), the reference solution, and for review the
+     code before the change.
+   - Checks: visible ones, hidden ones, and new-data sets for fresh practice.
+   - Up to 3 hints, and an optional receipt or board preview.
+   - For a review job: the pull request, the prediction question with its options and the right one, the lines with
+     problems, and approve or request changes.
+2. **"Fill expected values from the solution".** Runs the reference solution and writes every expected value: no
+   hand-typed answers (like CodeSignal's Autogenerate Output).
+3. **"Check this job".** The same proofs as the checking engine in CI, run in a sandboxed browser worker:
+   - the solution passes every check, hidden check and new-data set;
+   - the stored expected values are what the solution really gives;
+   - a fix or review job's starting code fails at least one check, and each new-data set still catches the bug;
+   - a review job's marked prediction is what the branch's code returns, its options don't repeat, and the marked
+     lines exist;
+   - the preview runs.
+
+   Results show as a plain checklist, with the fix for each failure.
+4. **Checked stamp.** When a check passes, saving records a fingerprint of the job, and publishing a coding job
+   needs a stamp that matches the current job. Any edit after the check means checking again. Jobs loaded from the
+   proven files get the stamp when they load, because CI proved them.
+5. **Fixes found on the way.** The Studio dropped three things when it loaded a scenario: the workbench, the
+   customer voice and the job's outcome. So a Studio save could wipe a coding job, and the voice choice was lost on
+   publish. The Studio now keeps all three. The server also rebuilds a review job's answers from its steps when the
+   form doesn't send them.
+6. **AI improve is hidden for coding jobs.** It rewrites steps, and a coding job's steps are built by the server.
+   P2d brings AI to coding jobs, with the engine proving every result.
+
+Translations of a coding job's text (task, ticket, hints) come later. Code stays the same in every language, and
+learners see the English task until then.
+
+### Budgets
+- The form is its own lazy chunk (≤25 KB gzip) and loads only for coding jobs.
+- It reuses the editor chunk for the code fields.
+- No change to the learner shell.
+
+## P2a-3 report
+- **Coding job form.** Experts write build, fix and review jobs in plain fields, and the code fields use the
+  learner's editor. In a review job they mark the faulty lines by clicking them in the branch's code.
+- **Fill expected values from the solution** writes every expected value by running the reference solution,
+  new-data sets included.
+- **"Check this job"** runs the engine's proofs in the learner's sandbox and shows a checklist, with a fix for each
+  failure.
+  - A new test runs it over all 12 proven JavaScript jobs, and every one passes. So the browser check and the CI
+    engine agree.
+- **Checked stamp.** Publishing a coding job needs a passing check after its last change. Checking a live job that
+  nobody changed stamps it in place: no new draft and no new version for learners. Jobs loaded from the proven files
+  are stamped on load, and those already in production are stamped on the next deploy.
+- **Fixed:**
+  - the Studio dropped a coding job's workbench and outcome, so a save could wipe the job;
+  - it also dropped the customer voice;
+  - the server now keeps a review job's answers when the form sends the job back without them;
+  - AI improve is hidden for coding jobs.
+- **Checks:**
+  - API 408 tests (2 new, and new cases in the workbench test);
+  - web 288 tests (8 new);
+  - first load 168.2 KB, unchanged;
+  - the form is its own 4.7 KB chunk.
+- **Watch:** the isiZulu and isiXhosa HQ text parts are at 14.8 KB of their 15 KB budget. The next HQ text should
+  move the coding-job text to its own part (as `en/code` did for the workbench).
+
+## Gaps we fill and best recommendations (P2a-3)
+| Gap against the leaders | Recommendation | Status |
+|---|---|---|
+| Authoring needs code or YAML (Exercism, GitHub Classroom) | A form in Scenario Studio, with clickable problem lines | Done |
+| Hand-typed expected outputs | Fill from the solution (as CodeSignal does), and the check refuses a mismatch | Done |
+| Quality review counts tests, doesn't prove them (HackerRank) | Check this job proves the solution, the bug, the prediction and the preview | Done |
+| No record that a job was checked after an edit | Checked stamp; publishing needs it to match the job | Done |
+| Fix jobs whose bug the tests don't catch | The check fails when the starting code or a new-data set passes | Done |
+| Translating coding jobs' text | Task, ticket and hints in isiZulu, isiXhosa, Afrikaans | Proposed (after P2b) |
+| Authors write the new-data sets by hand | AI suggests data and the engine proves it | P2d |
+| A check from the author's browser is trusted | Server re-run of the proofs | P2c |

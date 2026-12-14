@@ -274,10 +274,17 @@ final class ScenarioContent
             $wb['review'] = ['title' => $s($r, 'title', 160), 'author' => $s($r, 'author', 60), 'branch' => $s($r, 'branch', 60), 'description' => $s($r, 'description', 600),
                 'before' => mb_substr(str_replace("\r", '', (string) ($r['before'] ?? '')), 0, 8000),
                 'predict' => ['question' => $s($pr, 'question', 200), 'call' => $s($pr, 'call', 400), 'options' => $options]];
-            $answer = (int) ($pr['answer'] ?? -1);
-            $lines = array_values(array_unique(array_filter(array_map('intval', (array) ($r['issues'] ?? [])), fn ($n) => $n >= 1)));
+            // P2a-3: the answers live in the steps once cleaned; a form that sends the job back without them keeps them.
+            $prior = [];
+            foreach ((array) ($c['steps'] ?? []) as $st) {
+                is_array($st) && isset($st['id'], $st['answers'][0]) && $prior[(string) $st['id']] = (string) $st['answers'][0];
+            }
+            $answer = (int) ($pr['answer'] ?? $prior['wbpredict'] ?? -1);
+            $issues = $r['issues'] ?? (isset($prior['wblines']) && $prior['wblines'] !== '' ? explode(',', $prior['wblines']) : []);
+            $lines = array_values(array_unique(array_filter(array_map('intval', (array) $issues), fn ($n) => $n >= 1)));
             sort($lines);
-            $decision = in_array($r['decision'] ?? null, ['approve', 'request'], true) ? (string) $r['decision'] : 'request';
+            $decision = $r['decision'] ?? $prior['wbdecide'] ?? null;
+            $decision = in_array($decision, ['approve', 'request'], true) ? (string) $decision : 'request';
             $answers = ['predict' => (string) $answer, 'lines' => implode(',', $lines), 'decision' => $decision];
             ($answer < 0 || $answer >= count($options) || count($options) < 2) && $problems[] = 'Give the prediction question two or more options and mark the right one.';
             $decision === 'request' && $lines === [] && $problems[] = 'Mark the lines with problems the learner should find.';

@@ -257,16 +257,69 @@ final class ScenarioStudio
         .'Give every step "hints": one or two short nudges that help without giving the answer away. '
         .'Mark safety steps and identity checks as critical. Put the right option first (answer 0); the app shuffles them.';
 
-    /** @return array{scenario: array<string, mixed>, i18n: array<string, mixed>, review: array<string, mixed>} */
+    /** @return array{scenario: array<string, mixed>, i18n: array<string, mixed>, review: array<string, mixed>, checked: string|null} */
     public static function draftOf(Activity $a): array
     {
         $d = $a->draft ?? $a->content ?? [];
-        $scenario = array_intersect_key((array) $d, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps']));
+        // P2a-3: keep the customer's voice, a coding job's workbench and its outcome (they were dropped before).
+        $scenario = array_intersect_key((array) $d, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'outcome']));
 
         return [
             'scenario' => $scenario + ['scene' => 'pc-bench', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []],
             'i18n' => (array) ($d['i18n'] ?? []), 'review' => (array) ($d['review'] ?? []),
+            'checked' => is_string($d['checked'] ?? null) ? $d['checked'] : null,
         ];
+    }
+
+    /**
+     * P2a-3: the fingerprint of a coding job as cleaned. "Check this job" records it; publishing needs it to match,
+     * so any edit after the check means checking again.
+     *
+     * @param  array<string, mixed>  $scenario  a cleaned scenario
+     */
+    public static function checkHash(array $scenario): ?string
+    {
+        return isset($scenario['workbench']) ? hash('sha256', (string) json_encode(self::canonical([$scenario['workbench'], $scenario['steps'] ?? []]), JSON_THROW_ON_ERROR)) : null;
+    }
+
+    /** Keys in a fixed order, so the fingerprint is the same however the database stored the JSON. */
+    private static function canonical(mixed $v): mixed
+    {
+        if (! is_array($v)) {
+            return $v;
+        }
+        $v = array_map(self::canonical(...), $v);
+        array_is_list($v) || ksort($v);
+
+        return $v;
+    }
+
+    /**
+     * The checked stamp, carried over when a draft is rewritten.
+     *
+     * @param  array{checked: string|null}  $draft
+     * @return array{checked?: string}
+     */
+    private static function stamp(array $draft): array
+    {
+        return $draft['checked'] !== null ? ['checked' => $draft['checked']] : [];
+    }
+
+    /**
+     * What stops a draft being published, as the author sees it.
+     *
+     * @param  array{scenario: array<string, mixed>, checked: string|null}  $draft
+     * @return list<string>
+     */
+    public static function problems(array $draft): array
+    {
+        [$scenario, $problems] = ScenarioContent::clean($draft['scenario']);
+        $hash = self::checkHash($scenario);
+        if ($hash !== null && $problems === [] && $draft['checked'] !== $hash) {
+            $problems[] = 'Run "Check this job" after your last change, then save.';
+        }
+
+        return $problems;
     }
 
     /**
@@ -315,6 +368,19 @@ final class ScenarioStudio
     public function save(Activity $a, array $input, User $actor): Activity
     {
         $draft = self::draftOf($a);
+        // P2a-3: checking a published coding job that nobody changed stamps the live job; it is not a new draft.
+        if ($a->draft === null && ($input['checked'] ?? false) === true && array_diff_key($input, ['scenario' => 1, 'checked' => 1]) === []) {
+            [$scenario] = ScenarioContent::clean($input['scenario'] ?? []);
+            [$live] = ScenarioContent::clean($draft['scenario']);
+            if (self::canonical($scenario) === self::canonical($live) && ($hash = self::checkHash($live)) !== null) {
+                $content = (array) $a->content;
+                $content['checked'] = $hash;
+                $a->forceFill(['content' => $content])->save();
+                $this->audit->record('activities.checked', $a, null, [], $actor);
+
+                return $a;
+            }
+        }
         if (array_key_exists('scenario', $input)) {
             [$scenario] = ScenarioContent::clean($input['scenario']);
             if ($this->english($scenario) !== $this->english($draft['scenario'])) {
@@ -325,6 +391,8 @@ final class ScenarioStudio
             $draft['scenario'] = $scenario;
             $draft['i18n'] = self::cleanI18n($draft['i18n'], $scenario);
         }
+        // P2a-3: the author's browser proved this coding job with the checking engine just before saving.
+        $checked = ($input['checked'] ?? false) === true ? self::checkHash(ScenarioContent::clean($draft['scenario'])[0]) : null;
         if (array_key_exists('i18n', $input)) {
             $new = self::cleanI18n($input['i18n'], $draft['scenario']);
             foreach (LessonContent::LOCALES as $loc) {
@@ -339,7 +407,8 @@ final class ScenarioStudio
             $meta['family'] = trim((string) $meta['family']) === '' ? null : mb_substr(trim((string) $meta['family']), 0, 60);
         }
         // W11: keep the description it was made from and the feedback history across edits.
-        $keep = array_intersect_key((array) ($a->draft ?? $a->content ?? []), array_flip(['prompt', 'feedback']));
+        $keep = array_intersect_key((array) ($a->draft ?? $a->content ?? []), array_flip(['prompt', 'feedback', 'checked']));
+        $checked !== null && $keep['checked'] = $checked;
         $a->fill($meta + ['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']] + $keep, 'draft_updated_at' => now(), 'updated_by' => $actor->id])->save();
 
         return $a;
@@ -378,7 +447,7 @@ final class ScenarioStudio
             $draft['i18n'] = self::cleanI18n($draft['i18n'], $draft['scenario']);
             $draft['review'][$loc] = ['ai' => true];
         }
-        $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']], 'draft_updated_at' => now()]);
+        $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']] + self::stamp($draft), 'draft_updated_at' => now()]);
         $this->audit->record('activities.ai_translated', $a, null, ['locales' => $locales], $actor);
 
         return $a;
@@ -396,7 +465,7 @@ final class ScenarioStudio
             unset($draft['review'][$locale]);
         }
         $live = ! empty($a->draft['live']);
-        $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']]]);
+        $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']] + self::stamp($draft)]);
         $this->audit->record($reviewed ? 'activities.reviewed' : 'activities.review_withdrawn', $a, null, ['locale' => $locale], $actor);
         // Pilot go-live: the simulator is already live, so an expert's review of its review copy takes effect at once.
         if ($live) {
@@ -413,7 +482,8 @@ final class ScenarioStudio
     public function publish(Activity $a, User $actor): Activity
     {
         $draft = self::draftOf($a);
-        [$scenario, $problems] = ScenarioContent::clean($draft['scenario']);
+        [$scenario] = ScenarioContent::clean($draft['scenario']);
+        $problems = self::problems($draft);
         $reviewed = isset($draft['review']['en']['by']);
         if (! $reviewed && ! PilotLive::allows($a)) {
             $problems[] = 'A subject expert must review the English scenario before it is published.';
@@ -427,7 +497,7 @@ final class ScenarioStudio
         if ($problems !== []) {
             throw ValidationException::withMessages(['publish' => $problems]);
         }
-        $content = $scenario + ['i18n' => $draft['i18n'], 'review' => $draft['review']];
+        $content = $scenario + ['i18n' => $draft['i18n'], 'review' => $draft['review']] + ($draft['checked'] !== null ? ['checked' => $draft['checked']] : []);
         $changed = $content !== $a->content;
         // Pilot go-live: an unreviewed scenario keeps its draft (marked live), so it stays in the experts' review queue.
         $a->fill(['content' => $content, 'draft' => $reviewed ? null : $a->draft + ['live' => true], 'content_version' => $a->status === Activity::PUBLISHED && $changed ? $a->content_version + 1 : $a->content_version])->save();

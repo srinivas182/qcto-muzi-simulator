@@ -8,6 +8,7 @@ use App\Assessment\QuestionBank;
 use App\Learning\ActivityCatalogue;
 use App\Learning\LessonContent;
 use App\Learning\ScenarioContent;
+use App\Learning\ScenarioStudio;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
 use App\Models\Programme;
@@ -123,7 +124,7 @@ final class ContentWave
                     throw new RuntimeException("{$s['code']}: ".implode(' ', $problems));
                 }
                 $a = $this->catalogue->create($version, ['kind' => Activity::SCENARIO, 'code' => $s['code'], 'title' => $s['title'], 'summary' => $s['summary'], 'minutes' => $s['minutes'],
-                    'weight' => $s['weight'], 'family' => $s['family'], 'difficulty' => $s['difficulty'], 'content' => $content + ['i18n' => [], 'review' => []],
+                    'weight' => $s['weight'], 'family' => $s['family'], 'difficulty' => $s['difficulty'], 'content' => $content + ['i18n' => [], 'review' => []] + self::proven($content),
                     'source_outcomes' => Crosswalk::sourcesFor($version, $s['outcomes'])], Crosswalk::linksFor($version, $s['outcomes']));
                 $this->catalogue->publish($a);
                 $count['scenarios']++;
@@ -170,6 +171,19 @@ final class ContentWave
         return $count;
     }
 
+    /**
+     * Coding jobs from the proven files carry the checked stamp: the checking engine proved them in CI.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array{checked?: string}
+     */
+    private static function proven(array $content): array
+    {
+        $hash = ScenarioStudio::checkHash($content);
+
+        return $hash !== null ? ['checked' => $hash] : [];
+    }
+
     /** @param array<string, mixed> $s */
     private function refreshWorkbench(ProgrammeVersion $version, array $s): bool
     {
@@ -181,10 +195,16 @@ final class ContentWave
             return false;
         }
         [$content, $problems] = ScenarioContent::clean($s['content']);
-        if ($problems !== [] || $content['workbench'] == ($a->content['workbench'] ?? null)) {
+        if ($problems !== []) {
             return false;
         }
-        $a->forceFill(['content' => $content + ['i18n' => $a->content['i18n'] ?? [], 'review' => $a->content['review'] ?? []],
+        if ($content['workbench'] == ($a->content['workbench'] ?? null)) {
+            // Same job: only add the checked stamp if it predates P2a-3 (no new version for learners).
+            ! isset($a->content['checked']) && $a->forceFill(['content' => (array) $a->content + self::proven($content)])->save();
+
+            return false;
+        }
+        $a->forceFill(['content' => $content + ['i18n' => $a->content['i18n'] ?? [], 'review' => $a->content['review'] ?? []] + self::proven($content),
             'title' => $s['title'], 'summary' => $s['summary'], 'content_version' => $a->content_version + 1, 'published_at' => now()])->save();
 
         return true;

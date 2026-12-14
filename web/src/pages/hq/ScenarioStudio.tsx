@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GitBranch, Languages, Plus, RotateCcw, Save, Sparkles, Trash2, Upload } from 'lucide-react';
@@ -11,6 +11,11 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { ImprovePanel } from './ImprovePanel';
 import { can, useSession } from '../../lib/session';
+import { fingerprint, withAnswers } from './coding/check';
+import type { CheckState } from './coding/CodingJobForm';
+
+// P2a-3: the coding job form, only downloaded when a coding job opens.
+const CodingJobForm = lazy(() => import('./coding/CodingJobForm'));
 
 const LOCALES: ContentLocale[] = ['en', 'zu', 'xh', 'af'];
 const EFFECTS: SimEffect[] = ['none', 'spark', 'static', 'beep', 'smoke', 'customer'];
@@ -26,25 +31,38 @@ function blankStep(type: ScenarioStep['type']): ScenarioStep {
   return { ...base, type, target: '' };
 }
 
+/** A new coding job (P2a-3): a build job with one empty check. */
+const blankWorkbench = (): NonNullable<ScenarioContent['workbench']> => ({
+  language: 'javascript', mode: 'build', task: { title: '', detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: '', file: 'main.js',
+  starter: '', solution: '', tests: [{ name: '', call: '', expect: null }], hidden: [], hints: [], review: null, preview: null, fresh: [],
+});
+
 /** HQ Scenario Studio: build a simulator scenario with forms, branch it, translate, review, publish — with a live preview. */
 export default function ScenarioStudio() {
   const { id = '', code = '' } = useParams();
   const detail = useQuery({ queryKey: ['studio-activity', id], queryFn: () => api<{ data: StudioScenarioDetail }>(`/platform/activities/${id}`) });
+  const [check, setCheck] = useState<CheckState | null>(null);
   if (!detail.data) return <div className="space-y-4"><Skeleton className="h-10 w-80" /><Skeleton className="h-[480px] rounded-2xl" /></div>;
-  return <Editor key={detail.dataUpdatedAt} code={code} a={detail.data.data} />;
+  // A coding job's last check outlives the editor's reload after a save, so its checklist stays on screen.
+  return <Editor key={detail.dataUpdatedAt} code={code} a={detail.data.data} check={check} setCheck={setCheck} />;
 }
 
-function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
+function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioDetail; check: CheckState | null; setCheck: (c: CheckState | null) => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const { data: session } = useSession();
-  const [sc, setSc] = useState<ScenarioContent>(a.draft.scenario);
+  // A coding job's review answers are kept in its scored steps; the form shows them on the review (P2a-3).
+  const base = useMemo<ScenarioContent>(() => { const wb = withAnswers(a.draft.scenario); return wb ? { ...a.draft.scenario, workbench: wb } : a.draft.scenario; }, [a.draft.scenario]);
+  const [sc, setSc] = useState<ScenarioContent>(base);
   const [i18n, setI18n] = useState<ScenarioI18n>(a.draft.i18n);
   const [locale, setLocale] = useState<ContentLocale>('en');
   // W11c: preview in guided mode too (practice with the "do this" box and the amber outline), as learners first see it.
   const [preview, setPreview] = useState<{ mode: SimMode | 'guided'; variant: string | null; n: number }>({ mode: 'guided', variant: a.draft.scenario.variants[0]?.id ?? null, n: 0 });
-  const dirty = JSON.stringify(sc) !== JSON.stringify(a.draft.scenario) || JSON.stringify(i18n) !== JSON.stringify(a.draft.i18n);
+  const dirty = JSON.stringify(sc) !== JSON.stringify(base) || JSON.stringify(i18n) !== JSON.stringify(a.draft.i18n);
+  const isCode = SCENE_INFO[sc.scene]?.kit === 'code';
+  // A passing check of exactly this job is recorded with the save (publishing needs it).
+  const passed = isCode && check !== null && check.print === fingerprint(sc) && check.lines.every((l) => l.ok);
   const author = can(session, 'content.author');
   const reviewer = can(session, 'content.review');
   const publisher = can(session, 'content.publish');
@@ -67,7 +85,8 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
   const setTr = (stepId: string, field: string, value: string | string[]) =>
     setI18n((all) => { const l = locale as 'zu'; const cur = all[l] ?? {}; return { ...all, [l]: { ...cur, steps: { ...cur.steps, [stepId]: { ...cur.steps?.[stepId], [field]: value } } } }; });
   const review = a.draft.review[locale];
-  const shown = localiseScenario(sc, i18n, locale);
+  // A coding job's steps are built by the server, so its preview shows the saved job.
+  const shown = localiseScenario(isCode ? base : sc, i18n, locale);
   const restart = (p: Partial<typeof preview>) => setPreview((x) => ({ ...x, ...p, n: x.n + 1 }));
 
   return (
@@ -82,11 +101,12 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
             {a.has_draft && a.status === 'published' && <Badge tone="warning">{t('cs.status.changed')}</Badge>}
             {a.review.en === 'ai' && <Badge tone="brand"><Sparkles className="size-3" />{t('ss.ai.badge')}</Badge>}
             {sc.variants.length > 1 && <Badge tone="brand"><GitBranch className="size-3" />{t('ss.causesN', { n: sc.variants.length })}</Badge>}
+            {isCode && !dirty && a.draft.checked && a.problems.length === 0 && <Badge tone="success"><CheckCircle2 className="size-3" />{t('cj.checkedBadge')}</Badge>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {author && a.ai_ready && locale !== 'en' && <Button variant="secondary" icon={<Languages className="size-4" />} loading={call.isPending && call.variables?.path === '/translate'} onClick={guard(() => call.mutate({ path: '/translate', body: { locales: [locale] }, msg: t('ls.translated') }))}>{t('ls.aiTranslate')}</Button>}
-          {author && <Button variant="secondary" icon={<Save className="size-4" />} disabled={!dirty} loading={call.isPending && call.variables?.method === 'PATCH'} onClick={() => call.mutate({ path: '', method: 'PATCH', body: { scenario: sc, i18n }, msg: t('ls.saved') })}>{t('common.save')}</Button>}
+          {author && <Button variant="secondary" icon={<Save className="size-4" />} disabled={!dirty} loading={call.isPending && call.variables?.method === 'PATCH'} onClick={() => call.mutate({ path: '', method: 'PATCH', body: { scenario: sc, i18n, ...(passed ? { checked: true } : {}) }, msg: t(passed ? 'cj.savedChecked' : 'ls.saved') })}>{t('common.save')}</Button>}
           {publisher && <Button icon={<Upload className="size-4" />} loading={call.isPending && call.variables?.path === '/publish'} onClick={guard(() => call.mutate({ path: '/publish', msg: t('ls.publishedMsg') }))}>{t('ls.publish')}</Button>}
         </div>
       </div>
@@ -110,7 +130,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
       </div>
       {a.problems.length > 0 && !dirty && <div role="alert" className="mb-4 rounded-xl border border-[#F5C26B] bg-[#FFF7E6] px-4 py-3 text-[13px] text-[#7A4A00] dark:bg-[#9A5B00]/20 dark:text-[#F5C26B]"><p className="font-semibold">{t('ls.beforePublish')}</p><ul className="mt-1 list-disc pl-5">{a.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
 
-      {author && locale === 'en' && (
+      {author && locale === 'en' && !isCode && (
         <ImprovePanel a={a} busy={call.isPending && call.variables?.path === '/ai-improve'} disabled={dirty}
           onImprove={(feedback) => call.mutate({ path: '/ai-improve', body: { feedback }, msg: t('ss.ai.improved') })} />
       )}
@@ -131,16 +151,26 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
                     <option value="easy">{t('lp.sec.easy')}</option><option value="medium">{t('lp.sec.medium')}</option><option value="tough">{t('lp.sec.tough')}</option>
                   </select>
                 </Labelled>
-                <Labelled label={t('ss.scene')}><select className={inputClass} value={sc.scene} disabled={!author} onChange={(e) => setSc({ ...sc, scene: e.target.value })}>{Object.keys(a.scenes).map((s) => <option key={s} value={s}>{SCENE_INFO[s]?.title ?? s}</option>)}</select></Labelled>
+                <Labelled label={t('ss.scene')}><select className={inputClass} value={sc.scene} disabled={!author} onChange={(e) => setSc({ ...sc, scene: e.target.value, ...(SCENE_INFO[e.target.value]?.kit === 'code' && !sc.workbench ? { workbench: blankWorkbench() } : {}) })}>{Object.keys(a.scenes).map((s) => <option key={s} value={s}>{SCENE_INFO[s]?.title ?? s}</option>)}</select></Labelled>
                 <Labelled label={t('ss.passMark')}><input type="number" min={0} max={100} className={inputClass} value={sc.pass_mark} disabled={!author} onChange={(e) => setSc({ ...sc, pass_mark: Number(e.target.value) })} /></Labelled>
                 <Labelled label={t('ss.jobMinutes')}><input type="number" min={1} max={60} className={inputClass} value={sc.job?.minutes ?? 15} disabled={!author} onChange={(e) => setSc({ ...sc, job: { customer: sc.job?.customer ?? '', minutes: Number(e.target.value) } })} /></Labelled>
-                <div className="sm:col-span-3"><Labelled label={t('ss.customer')}><input className={inputClass} value={sc.job?.customer ?? ''} placeholder={t('ss.customerPh')} disabled={!author} onChange={(e) => setSc({ ...sc, job: { minutes: sc.job?.minutes ?? 15, customer: e.target.value } })} /></Labelled></div>
+                {!isCode && <div className="sm:col-span-3"><Labelled label={t('ss.customer')}><input className={inputClass} value={sc.job?.customer ?? ''} placeholder={t('ss.customerPh')} disabled={!author} onChange={(e) => setSc({ ...sc, job: { minutes: sc.job?.minutes ?? 15, customer: e.target.value } })} /></Labelled></div>}
                 {SCENE_INFO[sc.scene]?.kit === 'talk' && (
                   <Labelled label={t('ss.voice')}><select className={inputClass} value={sc.voice ?? 'female'} disabled={!author} onChange={(e) => setSc({ ...sc, voice: e.target.value as 'female' | 'male' })}>
                     <option value="female">{t('ss.voiceFemale')}</option><option value="male">{t('ss.voiceMale')}</option>
                   </select></Labelled>
                 )}
               </Card>
+              {isCode && sc.workbench ? (
+                <Suspense fallback={<Skeleton className="h-[480px] rounded-2xl" />}>
+                  <CodingJobForm sc={sc} setSc={setSc} a={a} readOnly={!author} dirty={dirty} check={check}
+                    onChecked={(c) => {
+                      setCheck(c);
+                      // Not edited since the last save: record the passing check straight away.
+                      if (!dirty && author && c.lines.every((l) => l.ok)) call.mutate({ path: '', method: 'PATCH', body: { scenario: sc, checked: true }, msg: t('cj.recorded') });
+                    }} />
+                </Suspense>
+              ) : <>
               <Causes sc={sc} setSc={setSc} objects={objects} obj={obj} readOnly={!author} t={t} />
               {sc.steps.map((st, i) => (
                 <Card key={st.id} className="p-4">
@@ -163,6 +193,7 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
                   {(SCENE_INFO[sc.scene]?.kit === 'desk' ? (['tap', 'choose', 'place', 'type'] as const) : SCENE_INFO[sc.scene]?.kit === 'talk' ? (['choose'] as const) : (['tap', 'choose', 'place'] as const)).map((ty) => <Button key={ty} size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setSc({ ...sc, steps: [...sc.steps, blankStep(ty)] })}>{t(`ss.type.${ty}`)}</Button>)}
                 </Card>
               )}
+              </>}
             </>
           ) : (
             <>
@@ -204,7 +235,8 @@ function Editor({ code, a }: { code: string; a: StudioScenarioDetail }) {
               </select>
               <IconButton label={t('ss.restart')} onClick={() => restart({})}><RotateCcw className="size-4" /></IconButton>
             </div>
-            {sc.steps.length === 0 ? <p className="py-10 text-center text-[14px] text-muted">{t('ss.empty')}</p> : (
+            {isCode && dirty && <p className="mb-2 text-[12px] text-muted">{t('cj.previewSaved')}</p>}
+            {shown.steps.length === 0 ? <p className="py-10 text-center text-[14px] text-muted">{t('ss.empty')}</p> : (
               // Any edit restarts the preview, so it always shows what the learner would get.
               <SimRunner key={`${preview.n}-${preview.mode}-${preview.variant}-${locale}-${JSON.stringify(shown)}`} content={shown} mode={preview.mode === 'guided' ? 'practice' : preview.mode} guided={preview.mode === 'guided'}
                 variant={sc.variants.length > 1 ? (preview.variant ?? sc.variants[0]!.id) : null} customer={shown.job?.customer ?? null}

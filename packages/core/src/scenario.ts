@@ -57,6 +57,8 @@ export interface ScenarioContent {
   voice?: 'female' | 'male';
   /** P2a: a coding workbench job (scene kit "code"). Its steps are built by the server. */
   workbench?: Workbench;
+  /** P2a-3: a coding job's outcome (the server puts it on every step it builds). */
+  outcome?: string | null;
 }
 
 /** A check run against the learner's code: `call` is evaluated in the code's scope and compared with `expect`. */
@@ -92,7 +94,10 @@ export interface Workbench {
 export interface WorkbenchReview {
   title: string; author: string; branch: string; description: string;
   before: string;
-  predict: { question: string; call: string; options: string[] };
+  predict: { question: string; call: string; options: string[]; /** Authoring only (P2a-3): the right option. */ answer?: number };
+  /** Authoring only (P2a-3): the lines with problems, and the right decision. Learners get these as scored steps. */
+  issues?: number[];
+  decision?: 'approve' | 'request';
 }
 
 /** Receipt: fixed lines and the code's result as the total. Board: the code's result as rows (array) or a big value. */
@@ -332,7 +337,7 @@ export type ScenarioI18n = Partial<Record<'zu' | 'xh' | 'af', {
 /** HQ Scenario Studio: a scenario's draft with everything the editor needs. */
 export interface StudioScenarioDetail extends StudioActivity {
   steps: number;
-  draft: { scenario: ScenarioContent; i18n: ScenarioI18n; review: Partial<Record<ContentLocale, { by?: string; at?: string; ai?: boolean }>> };
+  draft: { scenario: ScenarioContent; i18n: ScenarioI18n; review: Partial<Record<ContentLocale, { by?: string; at?: string; ai?: boolean }>>; /** P2a-3: a coding job's checked stamp. */ checked?: string | null };
   problems: string[];
   outcome_details: { code: string; statement: string }[];
   lessons: { code: string; title: string }[];
