@@ -129,6 +129,9 @@ final class ScenarioContent
         if ((self::sceneKits()[$scene] ?? 'bench') === 'code') {
             return self::cleanWorkbench($c, $scene);
         }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'git') {
+            return self::cleanGit($c, $scene);
+        }
         $objects = self::scenes()[$scene];
         $talk = (self::sceneKits()[$scene] ?? 'bench') === 'talk';
         $s = fn (array $a, string $k, int $max) => mb_substr(trim((string) ($a[$k] ?? '')), 0, $max);
@@ -342,6 +345,63 @@ final class ScenarioContent
         return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => [], 'steps' => $steps, 'workbench' => $wb] + ($outcome ? ['outcome' => $outcome] : []), $problems];
     }
 
+    /** P2b-3: the goals a Git job can set; each is checked on the repository's end state. */
+    public const GIT_GOALS = ['committed', 'clean', 'branch', 'no-branch', 'on', 'merged', 'pushed', 'pr', 'no-markers', 'remote-has'];
+
+    /**
+     * P2b-3: a Git simulator job. The repository it starts from, the goals checked on its end state (any route that
+     * meets them passes), and one scored step built here, so a Git job is scored like every simulator. The reference
+     * solution is for the checking engine in CI and never reaches a learner.
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanGit(array $c, string $scene): array
+    {
+        $g = is_array($c['git'] ?? null) ? $c['git'] : [];
+        $problems = [];
+        $s = fn (array $a, string $k, int $max) => mb_substr(trim((string) ($a[$k] ?? '')), 0, $max);
+        $tree = fn (mixed $t) => array_map(fn ($v) => mb_substr(str_replace("\r", '', (string) $v), 0, 8000), array_slice(is_array($t) ? array_filter($t, fn ($k) => is_string($k) && preg_match('/^[\w.\-\/]{1,60}$/', $k) === 1, ARRAY_FILTER_USE_KEY) : [], 0, 20, true));
+        $ref = fn (mixed $v) => is_string($v) && preg_match('/^[\w][\w.\/-]{0,40}$/', $v) === 1;
+        $start = is_array($g['start'] ?? null) ? $g['start'] : [];
+        $commits = [];
+        foreach (array_slice(is_array($start['commits'] ?? null) ? array_values($start['commits']) : [], 0, 40) as $cm) {
+            if (is_array($cm) && $ref($cm['id'] ?? null)) {
+                $commits[] = ['id' => (string) $cm['id'], 'parents' => array_values(array_filter((array) ($cm['parents'] ?? []), $ref)), 'message' => $s($cm, 'message', 120),
+                    'author' => $s($cm, 'author', 40) ?: 'Team', 'tree' => $tree($cm['tree'] ?? [])];
+            }
+        }
+        $refs = fn (mixed $m) => array_filter(is_array($m) ? $m : [], fn ($v, $k) => $ref($k) && $ref($v), ARRAY_FILTER_USE_BOTH);
+        $task = is_array($g['task'] ?? null) ? $g['task'] : [];
+        $ticket = is_array($g['ticket'] ?? null) && trim((string) ($g['ticket']['text'] ?? '')) !== ''
+            ? ['from' => $s($g['ticket'], 'from', 60), 'role' => $s($g['ticket'], 'role', 80), 'text' => $s($g['ticket'], 'text', 500)] : null;
+        $goals = [];
+        foreach (array_slice(is_array($g['goals'] ?? null) ? array_values($g['goals']) : [], 0, 10) as $goal) {
+            if (is_array($goal) && in_array($goal['kind'] ?? null, self::GIT_GOALS, true)) {
+                $goals[] = array_map(fn ($v) => is_bool($v) ? $v : mb_substr((string) $v, 0, 200), array_intersect_key($goal, array_flip(['kind', 'path', 'contains', 'branch', 'name', 'from', 'into', 'merged'])));
+            }
+        }
+        $git = [
+            'task' => ['title' => $s($task, 'title', 240), 'detail' => $s($task, 'detail', 400)],
+            'ticket' => $ticket,
+            'requirements' => array_values(array_filter(array_map(fn ($r) => mb_substr(trim((string) $r), 0, 200), array_slice((array) ($g['requirements'] ?? []), 0, 8)), fn ($r) => $r !== '')),
+            'start' => ['files' => $tree($start['files'] ?? []), 'commits' => $commits, 'branches' => $refs($start['branches'] ?? []),
+                'head' => $ref($start['head'] ?? null) ? (string) $start['head'] : 'main', 'remote' => is_array($start['remote'] ?? null) ? $refs($start['remote']) : null],
+            'goals' => $goals,
+            'hints' => array_values(array_filter(array_map(fn ($h) => mb_substr(trim((string) $h), 0, 300), array_slice((array) ($g['hints'] ?? []), 0, 3)), fn ($h) => $h !== '')),
+            'solution' => array_values(array_filter(array_map(fn ($st) => is_array($st) ? ['edit' => (string) ($st['edit'] ?? ''), 'content' => (string) ($st['content'] ?? '')] : mb_substr((string) $st, 0, 300), array_slice(is_array($g['solution'] ?? null) ? $g['solution'] : [], 0, 40)))),
+        ];
+        $git['task']['title'] === '' && $problems[] = 'Write the task in one sentence.';
+        $goals === [] && $problems[] = 'Add at least one goal the repository must meet.';
+        $git['solution'] === [] && $problems[] = 'Add the reference solution (the commands the checking engine plays).';
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $step = ['id' => 'gitdone', 'type' => 'type', 'prompt' => $git['task']['title'] ?: 'Meet every goal.', 'hints' => $git['hints'], 'why' => '', 'outcome' => $outcome,
+            'lesson' => null, 'critical' => false, 'only' => [], 'sets' => [], 'wrong' => [], 'target' => 'git', 'answers' => ['pass']];
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => $s($c['job'], 'customer', 300)] : null;
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => [], 'steps' => [$step], 'git' => $git] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
     /**
      * Workbench checks: a name, a call evaluated in the code's scope, and the expected value.
      *
@@ -379,7 +439,11 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git']));
+        // P2b-3: a Git job's reference solution never leaves the server.
+        if (isset($out['git']) && is_array($out['git'])) {
+            unset($out['git']['solution']);
+        }
         // P2a: the reference solution never leaves the server.
         if (isset($out['workbench']) && is_array($out['workbench'])) {
             unset($out['workbench']['solution']);

@@ -1,0 +1,106 @@
+{
+  "code": "G06",
+  "title": "Push rejected: pull first",
+  "summary": "Your push is rejected because a teammate pushed first. Get their work, then push.",
+  "family": "Version control with Git",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "PM01-PA0403",
+    "PM01-PA0401"
+  ],
+  "content": {
+    "scene": "git-terminal",
+    "pass_mark": 70,
+    "outcome": "PM01-PA0403",
+    "job": null,
+    "git": {
+      "task": {
+        "title": "Push your zone C commit on main to origin. Thandi pushed a README change first, so pull, then push.",
+        "detail": "Both changes must be on origin"
+      },
+      "ticket": {
+        "from": "Thandi Nkosi",
+        "role": "Developer, QuickDrop",
+        "text": "Heads up: I pushed a README note to main a minute ago."
+      },
+      "requirements": [
+        "origin/main has your zone C fee.",
+        "origin/main still has Thandi's README note."
+      ],
+      "start": {
+        "commits": [
+          {
+            "id": "c1",
+            "parents": [],
+            "message": "Add the delivery fee table",
+            "author": "Musa",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          },
+          {
+            "id": "t1",
+            "parents": [
+              "c1"
+            ],
+            "message": "Note: ask Fatima before changing fees",
+            "author": "Thandi",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n\nAsk Fatima before changing fees.\n"
+            }
+          },
+          {
+            "id": "y1",
+            "parents": [
+              "c1"
+            ],
+            "message": "Add zone C at R50",
+            "author": "You",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40, C: 50 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          }
+        ],
+        "branches": {
+          "main": "y1"
+        },
+        "head": "main",
+        "remote": {
+          "main": "t1"
+        }
+      },
+      "goals": [
+        {
+          "kind": "pushed",
+          "branch": "main"
+        },
+        {
+          "kind": "remote-has",
+          "branch": "main",
+          "path": "fees.js",
+          "contains": "C: 50"
+        },
+        {
+          "kind": "remote-has",
+          "branch": "main",
+          "path": "README.md",
+          "contains": "Ask Fatima"
+        }
+      ],
+      "hints": [
+        "Try git push: read why it is rejected.",
+        "git pull brings Thandi's commit down and merges it with yours.",
+        "Then git push again."
+      ],
+      "solution": [
+        "git pull",
+        "git push"
+      ]
+    }
+  }
+}

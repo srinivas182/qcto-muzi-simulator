@@ -1,0 +1,114 @@
+{
+  "code": "G04",
+  "title": "Merge conflict: two people changed the fee table",
+  "summary": "Resolve a merge conflict so both changes survive.",
+  "family": "Version control with Git",
+  "difficulty": "medium",
+  "minutes": 18,
+  "weight": 1,
+  "outcomes": [
+    "PM01-PA0404",
+    "PM01-PA0402"
+  ],
+  "content": {
+    "scene": "git-terminal",
+    "pass_mark": 70,
+    "outcome": "PM01-PA0404",
+    "job": null,
+    "git": {
+      "task": {
+        "title": "Merge main into your zone-c branch. Fix the conflict in fees.js so it keeps B at R45 (Musa's change) and C at R50 (yours), then commit.",
+        "detail": "Remove every <<<<<<<, ======= and >>>>>>> line"
+      },
+      "ticket": {
+        "from": "Musa Zungu",
+        "role": "Developer, QuickDrop",
+        "text": "I raised zone B to R45 on main this morning. Your zone C branch touches the same line, so you'll get a conflict. Keep both."
+      },
+      "requirements": [
+        "fees.js has B: 45 and C: 50.",
+        "No conflict markers are left.",
+        "The merge is committed."
+      ],
+      "start": {
+        "commits": [
+          {
+            "id": "c1",
+            "parents": [],
+            "message": "Add the delivery fee table",
+            "author": "Musa",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          },
+          {
+            "id": "c2",
+            "parents": [
+              "c1"
+            ],
+            "message": "Raise zone B to R45",
+            "author": "Musa",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 45 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          },
+          {
+            "id": "c3",
+            "parents": [
+              "c1"
+            ],
+            "message": "Add zone C at R50",
+            "author": "You",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40, C: 50 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          }
+        ],
+        "branches": {
+          "main": "c2",
+          "zone-c": "c3"
+        },
+        "head": "zone-c",
+        "remote": null
+      },
+      "goals": [
+        {
+          "kind": "merged",
+          "from": "main",
+          "into": "zone-c"
+        },
+        {
+          "kind": "committed",
+          "path": "fees.js",
+          "contains": "B: 45, C: 50",
+          "branch": "zone-c"
+        },
+        {
+          "kind": "no-markers",
+          "branch": "zone-c"
+        },
+        {
+          "kind": "clean"
+        }
+      ],
+      "hints": [
+        "git merge main starts the merge and shows the conflict.",
+        "Open fees.js: keep one FEES line with A: 25, B: 45, C: 50 and delete the marker lines.",
+        "Save, git add fees.js, then git commit -m \"Merge main: keep B at R45 and C at R50\"."
+      ],
+      "solution": [
+        "git merge main",
+        "git status",
+        {
+          "edit": "fees.js",
+          "content": "// Delivery fees in rands\nconst FEES = { A: 25, B: 45, C: 50 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n"
+        },
+        "git add fees.js",
+        "git commit -m \"Merge main: keep B at R45 and C at R50\""
+      ]
+    }
+  }
+}

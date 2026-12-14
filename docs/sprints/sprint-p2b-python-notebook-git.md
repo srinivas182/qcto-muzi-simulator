@@ -218,3 +218,69 @@ them better than an app-style coding job.
 | No picture of the survey | A to-scale plan with north up, from the learner's results | Done |
 | Lo system (Y west, X south) | Present jobs in the Lo system after a surveyor's review | Proposed (needs an SME) |
 | Notebooks from real field data | Import a CSV of observations into a given cell | Proposed (after P2) |
+
+## P2b-3 spec and report: the Git simulator
+**What the curriculum asks.** PM-01 PS04 "Getting started with GIT", in the JavaScript and Python programmes:
+create and use a repository (PA0401), start and manage a branch (PA0402), make changes and push them as commits
+(PA0403), open and merge a pull request (PA0404). The C++ programme follows once its PM-01 documents arrive.
+
+**What the leaders do.**
+- Learn Git Branching: a client-side pseudo-Git with a live commit tree, levels, "git golf" (fewest commands) and a
+  level builder. It deliberately leaves out `git add` and the staging area.
+- GitHub Skills: real repositories, with GitHub Actions checking each step.
+- Oh My Git!: a game with cards for commands.
+
+**Their weaknesses for our learners.**
+- Learn Git Branching has no staging, no file editing and no conflicts to fix by hand. Its golf scoring rewards
+  memorised command sequences over understanding.
+- GitHub Skills needs a GitHub account, an email and a steady connection, and a learner's mistakes are public.
+- None of them gives a workplace reason for the work, or links to QCTO practical activities.
+
+**Built (P2b-3).**
+- **A small Git in the browser** (pure and deterministic, so CI proves every job):
+  - files and the staging area; `status`, `add`, `commit` (`-m`, `-am`), `log`, `diff`, `restore`;
+  - `branch`, `switch` and `checkout` (`-c`, `-b`), and `merge`: fast-forward and three-way, with conflict markers
+    round only the lines both sides changed, as diff3 does;
+  - `merge --abort`, then `push`, `pull` and `fetch` against an `origin`, with a push rejected when the remote is
+    ahead;
+  - `gh pr create` and `gh pr merge`;
+  - errors explain what to do next in plain words.
+- **The screen:**
+  - a terminal with command history;
+  - files with Git's status marks and a "Conflict" badge, edited as in a real editor;
+  - a live commit graph showing branches, HEAD and `origin/...`;
+  - the goals. Practice ticks goals off as they are met; a real job shows them only when the learner presses
+    "Check my work".
+  - Any route that meets every goal passes, because goals are checked on the repository's end state.
+- **6 jobs (G01 to G06) for QuickDrop Couriers in Durban:**
+  - first commit;
+  - a branch for zone C;
+  - merge and delete the branch;
+  - a merge conflict with Musa's change;
+  - push and a pull request;
+  - a push rejected because Thandi pushed first.
+
+  They load into the JavaScript (JSP-G01 to G06) and Python (PYP-G01 to G06) programmes with their PM-01 PA codes.
+- **The checking engine in CI** plays every job's reference solution and proves:
+  - every command works;
+  - every goal is met at the end;
+  - the start doesn't already meet them.
+- **Server and Studio.** Kit `git` and scene `git-terminal`; one scored step, so a Git job is scored like every
+  simulator. The reference solution is stripped for learners. Scenario Studio previews Git jobs and notes that they
+  are written as files and proven by the engine.
+- **Checks:**
+  - API 411 tests;
+  - web 327 tests;
+  - first load 168.3 KB;
+  - tested in Chrome: the conflict in G04 shows only the FEES line between markers.
+
+## Gaps we fill and best recommendations (P2b-3)
+| Gap against the leaders | Recommendation | Status |
+|---|---|---|
+| No staging, editing or hand-fixed conflicts | Staging area, an editor, diff3 conflicts round the lines both sides changed | Done |
+| Golf scoring rewards memorised commands | Goals checked on the end state; any correct route passes | Done |
+| Needs a GitHub account and a steady connection | Runs in the browser, nothing to sign up for, mistakes stay private | Done |
+| No workplace reason | A courier company's fee table, teammates' changes, a pull request | Done |
+| Git jobs written by experts in HQ | A Git job form with "Check this job" | Proposed (after P2) |
+| C++ programme's Git jobs | Load the same jobs with CPP codes when PM-01 arrives | Waiting on Muzi |
+| Git and coding jobs in the mobile app | The app opens these jobs on the web for now | Proposed |

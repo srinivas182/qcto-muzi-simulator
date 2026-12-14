@@ -12,6 +12,7 @@ use App\Models\Programme;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeVersions;
 use App\Tenancy\TenantContext;
+use Database\Seeders\Content\GitLevels;
 use Database\Seeders\Content\JavaScriptWorkbench;
 use Database\Seeders\Content\PythonWorkbench;
 use Database\Seeders\Content\SpatialNotebooks;
@@ -85,7 +86,7 @@ final class WorkbenchJobTest extends AccessTestCase
                 'duty_areas' => [['number' => 1, 'title' => 'PM-02 Programme with JavaScript', 'outcomes' => $outcomes, 'evidence' => []]]], []));
         }, platform: true);
 
-        $this->assertSame(12, app(ContentWave::class)->load()['javascript-programmer']['scenarios']);
+        $this->assertSame(18, app(ContentWave::class)->load()['javascript-programmer']['scenarios']); // 12 coding jobs and 6 Git jobs (P2b-3)
         // A review job: its right answers are only in the scored steps; learners never get the fixed code.
         $review = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S10')->firstOrFail(), platform: true);
         $this->assertSame(['wbpredict', 'wblines', 'wbdecide', 'wbwhy'], array_column($review->content['steps'], 'id'));
@@ -109,7 +110,7 @@ final class WorkbenchJobTest extends AccessTestCase
             Activity::query()->where('code', 'JSP-S02')->update(['updated_by' => Activity::query()->value('id')]);
         }, platform: true);
         $again = app(ContentWave::class)->load()['javascript-programmer'];
-        $this->assertSame([0, 1, 11], [$again['scenarios'], $again['refreshed'], $again['skipped']]);
+        $this->assertSame([0, 1, 17], [$again['scenarios'], $again['refreshed'], $again['skipped']]);
         $s01 = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S01')->firstOrFail(), platform: true);
         $this->assertSame(2, $s01->content_version);
         $this->assertCount(4, $s01->content['workbench']['fresh']);
@@ -139,7 +140,7 @@ final class WorkbenchJobTest extends AccessTestCase
             $versions->publish($versions->createDraft($p, ['summary' => 'Python', 'purpose' => '', 'occupations' => [], 'workplace_requirements' => [], 'tools' => [], 'to_confirm' => [], 'qualifications' => [],
                 'duty_areas' => [['number' => 1, 'title' => 'PM-02 Python', 'outcomes' => array_map(fn ($c) => ['code' => $c, 'statement' => $c], $codes), 'evidence' => []]]], []));
         }, platform: true);
-        $this->assertSame(12, app(ContentWave::class)->load()['python-programmer']['scenarios']);
+        $this->assertSame(18, app(ContentWave::class)->load()['python-programmer']['scenarios']);
         $job = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'PYP-S05')->firstOrFail(), platform: true);
         $this->assertSame(['python', 'review'], [$job->content['workbench']['language'], $job->content['workbench']['mode']]);
         $this->assertSame([['2'], ['3'], ['request']], array_column(array_slice($job->content['steps'], 0, 3), 'answers'));
@@ -176,5 +177,25 @@ final class WorkbenchJobTest extends AccessTestCase
         // Jobs without a notebook are unchanged (no notebook key), so their checked stamps still match.
         $this->assertArrayNotHasKey('notebook', ScenarioContent::clean(self::JOB)[0]['workbench']);
         $this->assertCount(6, SpatialNotebooks::scenarios());
+    }
+
+    public function test_a_git_job_is_one_scored_step_and_its_solution_never_reaches_learners(): void
+    {
+        $level = GitLevels::for('JSP')[3]; // the merge conflict
+        $this->assertSame(['JSP-G04', 'JSP-PM01-PA0404'], [$level['code'], $level['content']['outcome']]);
+        [$content, $problems] = ScenarioContent::clean($level['content']);
+        $this->assertSame([], $problems);
+        $this->assertSame([['gitdone', 'git', ['pass'], 'JSP-PM01-PA0404']], array_map(fn ($s) => [$s['id'], $s['target'], $s['answers'], $s['outcome']], $content['steps']));
+        $this->assertSame(['main' => 'c2', 'zone-c' => 'c3'], $content['git']['start']['branches']);
+        $this->assertContains(['kind' => 'no-markers', 'branch' => 'zone-c'], $content['git']['goals']);
+        $this->assertNotEmpty($content['git']['solution']);
+        $learner = ScenarioContent::localise($content, 'en');
+        $this->assertArrayNotHasKey('solution', $learner['git']);
+        $this->assertTrue(ScenarioContent::score($content, [['step' => 'gitdone', 'action' => 'type', 'value' => 'git=pass']], 'practice')['passed']);
+
+        $bad = $level['content'];
+        $bad['git']['goals'] = [['kind' => 'teleport']];
+        $bad['git']['solution'] = [];
+        $this->assertSame(['Add at least one goal the repository must meet.', 'Add the reference solution (the commands the checking engine plays).'], ScenarioContent::clean($bad)[1]);
     }
 }

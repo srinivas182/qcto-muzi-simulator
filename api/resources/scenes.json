@@ -266,5 +266,8 @@
   "code-workbench": {
     "code": "ready",
     "why": "empty"
+  },
+  "git-terminal": {
+    "git": "ready"
   }
 }

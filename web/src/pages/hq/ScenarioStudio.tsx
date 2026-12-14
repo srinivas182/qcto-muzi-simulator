@@ -61,6 +61,8 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
   const [preview, setPreview] = useState<{ mode: SimMode | 'guided'; variant: string | null; n: number }>({ mode: 'guided', variant: a.draft.scenario.variants[0]?.id ?? null, n: 0 });
   const dirty = JSON.stringify(sc) !== JSON.stringify(base) || JSON.stringify(i18n) !== JSON.stringify(a.draft.i18n);
   const isCode = SCENE_INFO[sc.scene]?.kit === 'code';
+  // P2b-3: Git jobs are written as files and proven by the checking engine in CI; the Studio shows and previews them.
+  const isGit = SCENE_INFO[sc.scene]?.kit === 'git';
   // A passing check of exactly this job is recorded with the save (publishing needs it).
   const passed = isCode && check !== null && check.print === fingerprint(sc) && check.lines.every((l) => l.ok);
   const author = can(session, 'content.author');
@@ -130,7 +132,7 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
       </div>
       {a.problems.length > 0 && !dirty && <div role="alert" className="mb-4 rounded-xl border border-[#F5C26B] bg-[#FFF7E6] px-4 py-3 text-[13px] text-[#7A4A00] dark:bg-[#9A5B00]/20 dark:text-[#F5C26B]"><p className="font-semibold">{t('ls.beforePublish')}</p><ul className="mt-1 list-disc pl-5">{a.problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
 
-      {author && locale === 'en' && !isCode && (
+      {author && locale === 'en' && !isCode && !isGit && (
         <ImprovePanel a={a} busy={call.isPending && call.variables?.path === '/ai-improve'} disabled={dirty}
           onImprove={(feedback) => call.mutate({ path: '/ai-improve', body: { feedback }, msg: t('ss.ai.improved') })} />
       )}
@@ -170,7 +172,7 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
                       if (!dirty && author && c.lines.every((l) => l.ok)) call.mutate({ path: '', method: 'PATCH', body: { scenario: sc, checked: true }, msg: t('cj.recorded') });
                     }} />
                 </Suspense>
-              ) : <>
+              ) : isGit ? <Card className="p-4 text-[13.5px] text-ink"><p className="font-semibold">{t('cj.gitNote')}</p><p className="mt-1 text-muted">{sc.git?.task.title}</p></Card> : <>
               <Causes sc={sc} setSc={setSc} objects={objects} obj={obj} readOnly={!author} t={t} />
               {sc.steps.map((st, i) => (
                 <Card key={st.id} className="p-4">

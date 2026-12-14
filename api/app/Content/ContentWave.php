@@ -18,7 +18,9 @@ use App\Programmes\PilotLive;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\CellphoneRepair;
 use Database\Seeders\Content\CellphoneRepair25;
+use Database\Seeders\Content\JavaScriptGit;
 use Database\Seeders\Content\JavaScriptWorkbench;
+use Database\Seeders\Content\PythonGit;
 use Database\Seeders\Content\PythonWorkbench;
 use Database\Seeders\Content\Showcase3dPc;
 use Database\Seeders\Content\Showcase3dPhone;
@@ -55,6 +57,8 @@ final class ContentWave
         ['javascript-programmer', JavaScriptWorkbench::class], // P2a-1: the coding workbench's first jobs
         ['python-programmer', PythonWorkbench::class], // P2b-1: Python on the workbench
         ['spatial-data-scientist', SpatialNotebooks::class], // P2b-2: survey notebooks
+        ['javascript-programmer', JavaScriptGit::class], // P2b-3: the Git simulator
+        ['python-programmer', PythonGit::class],
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}
