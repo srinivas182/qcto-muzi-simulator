@@ -65,6 +65,51 @@ function Step({ n, title, lead, children }: { n: number; title: string; lead: st
   );
 }
 
+type PackReport = {
+  version: number; status: string;
+  modules: { code: string; title: string; credits: number | null; topics: number; skills: number; activities: number; documents: number }[];
+  totals: { modules: number; topics: number; activities: number; documents: number; words: number; duplicates: number; credits: number | null };
+  to_confirm: string[];
+};
+
+/** What a module pack brought in: every module with its topics, activities and documents, and anything to confirm. */
+function PackResult({ report }: { report: PackReport }) {
+  const { t, locale } = useI18n();
+  const n = (x: number) => x.toLocaleString(locale);
+  return (
+    <div className="mb-4">
+      <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-ink">
+        <CheckCircle2 className="size-4 text-[#0B7A5C]" />{t(report.status === 'published' ? 'bd.packDonePublished' : 'bd.packDoneReview', { n: report.version })}
+      </p>
+      <p className="mt-1 text-[13px] text-muted">{t('bd.packTotals', { modules: report.totals.modules, topics: report.totals.topics, activities: report.totals.activities, documents: report.totals.documents, words: n(report.totals.words), credits: report.totals.credits ?? '—' })}</p>
+      {report.to_confirm.length > 0 && (
+        <div className="mt-3 rounded-xl border border-[#F59E0B]/50 bg-[#FFF8E6] p-3 text-[13px] text-[#5C3B00]">
+          <p className="flex items-center gap-1.5 font-semibold"><AlertTriangle className="size-4" />{t('bd.toConfirm')}</p>
+          <ul className="mt-1 list-disc pl-5">{report.to_confirm.map((x) => <li key={x}>{x}</li>)}</ul>
+        </div>
+      )}
+      <div className="mt-3 overflow-x-auto rounded-xl border border-line">
+        <table className="w-full min-w-[34rem] text-left text-[13px]">
+          <thead className="bg-surface-2 text-muted">
+            <tr><th className="px-3 py-2 font-semibold">{t('bd.packModule')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packCredits')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packTopics')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packActivities')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packDocs')}</th></tr>
+          </thead>
+          <tbody>
+            {report.modules.map((m) => (
+              <tr key={m.code} className="border-t border-line">
+                <td className="px-3 py-2 text-ink"><span className="font-mono text-[12px] font-bold text-brand">{m.code}</span> {m.title}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{m.credits ?? '—'}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{m.topics || '—'}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{m.activities || (m.skills ? m.skills : '—')}</td>
+                <td className={cx('px-3 py-2 text-right tabular-nums', m.documents === 0 && 'font-semibold text-[#B42318]')}>{m.documents}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -72,7 +117,15 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
   const session = useSignedIn();
   const file = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<Structure | null>(null);
-  useEffect(() => { setPreview(null); }, [code]);
+  // P1b (14 Dec 2026): a module pack (.zip) is read exactly and imported in one step, after a confirmation.
+  const [pack, setPack] = useState<File | null>(null);
+  const [report, setReport] = useState<PackReport | null>(null);
+  useEffect(() => { setPreview(null); setPack(null); setReport(null); }, [code]);
+  const importPack = useMutation({
+    mutationFn: ({ f, publish }: { f: File; publish: boolean }) => { const body = new FormData(); body.append('file', f); body.append('publish', publish ? '1' : '0'); return api<{ data: PackReport }>(`/platform/programmes/${code}/module-pack`, { method: 'POST', body }); },
+    onSuccess: (r) => { setPack(null); setReport(r.data); void qc.invalidateQueries({ queryKey: ['hq-programmes'] }); void qc.invalidateQueries({ queryKey: ['build', code] }); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
   const read = useMutation({
     mutationFn: (f: File) => { const body = new FormData(); body.append('file', f); return api<{ data: Structure }>(`/platform/programmes/${code}/curriculum/read`, { method: 'POST', body }); },
     onSuccess: (r) => setPreview(r.data),
@@ -87,8 +140,21 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
 
   return (
     <Step n={1} title={t('bd.s1')} lead={t('bd.s1Lead')}>
-      <input ref={file} type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) read.mutate(f); e.target.value = ''; }} />
-      {!preview && (
+      <input ref={file} type="file" accept=".pdf,.docx,.txt,.md,.zip" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setReport(null); if (f.name.toLowerCase().endsWith('.zip')) setPack(f); else read.mutate(f); } e.target.value = ''; }} />
+      {pack && (
+        <div className="rounded-xl border-[1.5px] border-brand/40 bg-brand-soft/40 p-4">
+          <p className="flex items-center gap-2 text-[14px] font-semibold text-ink"><FileUp className="size-4 text-brand" />{pack.name}</p>
+          <p className="mt-1 text-[13px] text-muted">{t('bd.packLead')}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {can(session, 'roles.manage_platform') && <Button loading={importPack.isPending} onClick={() => importPack.mutate({ f: pack, publish: true })}>{t('bd.packPublish')}</Button>}
+            <Button variant={can(session, 'roles.manage_platform') ? 'secondary' : 'primary'} loading={importPack.isPending} onClick={() => importPack.mutate({ f: pack, publish: false })}>{t('bd.packReview')}</Button>
+            <Button variant="ghost" disabled={importPack.isPending} onClick={() => setPack(null)}>{t('bd.discard')}</Button>
+          </div>
+          {importPack.isPending && <p className="mt-2 flex items-center gap-2 text-[13px] text-muted"><Loader2 className="size-4 animate-spin" />{t('bd.packReading')}</p>}
+        </div>
+      )}
+      {report && <PackResult report={report} />}
+      {!preview && !pack && (
         <div className="flex flex-wrap items-center gap-3">
           <Button icon={read.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />} disabled={read.isPending || hasDraft} onClick={() => file.current?.click()}>
             {read.isPending ? t('bd.reading') : t('bd.upload')}

@@ -9,10 +9,12 @@ use App\Models\EvidenceRequirement;
 use App\Models\Programme;
 use App\Models\User;
 use App\Programmes\CurriculumImport;
+use App\Programmes\ModulePack;
 use App\Programmes\ProgrammeBuild;
 use App\Programmes\ProgrammePresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -34,6 +36,21 @@ final class ProgrammeBuildController extends Controller
         $request->validate(['file' => ['required', 'file', 'max:'.CurriculumImport::MAX_KB, 'mimes:pdf,docx,txt,md']]);
 
         return response()->json(['data' => $this->import->read($request->file('file'), $programme)]);
+    }
+
+    /**
+     * P1b: imports a module pack (.zip): the structure read word for word with QCTO codes, the documents kept as
+     * source material. Nothing is launched.
+     */
+    public function pack(Request $request, Programme $programme, ModulePack $pack): JsonResponse
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'max:'.ModulePack::MAX_KB, 'mimes:zip'], 'publish' => ['sometimes', 'boolean']]);
+        /** @var User $actor */
+        $actor = $request->user();
+        $file = $request->file('file');
+        abort_unless($file instanceof UploadedFile, 422);
+
+        return response()->json(['data' => $pack->import($programme, (string) $file->getRealPath(), $file->getClientOriginalName(), (bool) ($data['publish'] ?? false), $actor)], 201);
     }
 
     /** Saves the previewed curriculum as the next version (a platform admin may publish it at once). */

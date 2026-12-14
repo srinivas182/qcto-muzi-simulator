@@ -1,0 +1,367 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Programmes;
+
+use App\Audit\AuditLogger;
+use App\Models\Programme;
+use App\Models\ProgrammeSource;
+use App\Models\ProgrammeVersion;
+use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+use ZipArchive;
+
+/**
+ * Module pack import (P1b, Srini, 14 Dec 2026). HQ uploads the .zip Muzi sends for a QCTO skills programme: the
+ * curriculum plus, for every module, the learner guide, workbook, facilitator guide, summative assessment and memo, and
+ * the practicals. The structure is read word for word (ModulePackParser, no AI), it becomes the programme's next
+ * version with the QCTO codes as outcome codes, and every document is kept as source material for lessons, videos,
+ * questions and simulators. Nothing is launched: HQ launches once the material is checked.
+ */
+final class ModulePack
+{
+    public const MAX_KB = 122880; // 120 MB upload
+
+    private const MAX_ENTRIES = 600;
+
+    private const MAX_UNPACKED = 500 * 1024 * 1024;
+
+    private const READABLE = ['docx', 'pdf', 'doc', 'txt', 'md'];
+
+    public function __construct(
+        private readonly ModulePackParser $parser,
+        private readonly CurriculumImport $curriculum,
+        private readonly TenantContext $context,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * Reads the pack, saves its documents and the programme's next version.
+     *
+     * @return array<string, mixed> the import report
+     */
+    public function import(Programme $programme, string $zipPath, string $zipName, bool $publish, User $actor): array
+    {
+        set_time_limit(300);
+        $files = $this->files($zipPath);
+        try {
+            return $this->importFiles($programme, $files, $zipName, $publish, $actor);
+        } finally {
+            foreach ($files['readable'] as $f) {
+                @unlink($f['tmp']);
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $files
+     * @return array<string, mixed>
+     */
+    private function importFiles(Programme $programme, array $files, string $zipName, bool $publish, User $actor): array
+    {
+        $curriculum = $this->curriculumText($files['readable']);
+        $moduleTexts = [];
+        foreach ($files['readable'] as $f) {
+            if ($f['module'] !== null && in_array($f['kind'], ['learner_guide', 'practical', 'practical_assessment', 'assessment'], true)) {
+                $moduleTexts[$f['module']][] = $f['text'];
+            }
+        }
+        $tree = $this->parser->parse($curriculum, $moduleTexts);
+        if ($tree['modules'] === []) {
+            throw ValidationException::withMessages(['file' => 'No QCTO modules (KM, PM) were found in this pack. Is it the programme\'s module pack?']);
+        }
+        $structure = $this->structure($programme, $tree, $files, $zipName);
+
+        $version = $this->context->runAs(null, function () use ($programme, $files, $structure, $publish, $actor): ProgrammeVersion {
+            $this->saveSources($programme, $files['readable']);
+
+            return $this->curriculum->apply($programme, $structure, $publish, $actor, launch: false);
+        }, platform: true);
+        $report = $this->report($tree, $files, $structure, $version);
+        $this->context->runAs(null, fn () => $this->audit->record('programmes.module_pack_imported', $version, null,
+            ['programme' => $programme->code, 'file' => Str::limit($zipName, 120, '')] + $report['totals'], $actor), platform: true);
+
+        return $report;
+    }
+
+    /**
+     * Every document in the zip, read in memory (never unpacked to disk, so no path in the zip can escape).
+     *
+     * @return array{readable: list<array{name: string, module: string|null, kind: string, ext: string, tmp: string, text: string, sha: string, words: int}>, duplicates: list<string>, unreadable: list<string>, ignored: list<string>}
+     */
+    public function files(string $zipPath): array
+    {
+        $zip = new ZipArchive;
+        if ($zip->open($zipPath) !== true) {
+            throw ValidationException::withMessages(['file' => 'This .zip file could not be opened.']);
+        }
+        if ($zip->numFiles > self::MAX_ENTRIES) {
+            throw ValidationException::withMessages(['file' => 'The pack has more than '.self::MAX_ENTRIES.' files.']);
+        }
+        $entries = [];
+        $total = 0;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            if ($stat === false || str_ends_with($stat['name'], '/')) {
+                continue;
+            }
+            $total += (int) $stat['size'];
+            if ($total > self::MAX_UNPACKED) {
+                throw ValidationException::withMessages(['file' => 'The pack unpacks to more than 500 MB.']);
+            }
+            $entries[] = ['i' => $i, 'name' => (string) $stat['name']];
+        }
+        // The shortest name first: synced conflict copies ("…-ThwalaM-LenovoT440p-Office.docx") lose to the original.
+        usort($entries, fn ($a, $b) => [mb_strlen(basename($a['name'])), $a['name']] <=> [mb_strlen(basename($b['name'])), $b['name']]);
+
+        $out = ['readable' => [], 'duplicates' => [], 'unreadable' => [], 'ignored' => []];
+        $seen = [];
+        foreach ($entries as $e) {
+            $name = $e['name'];
+            $base = basename($name);
+            $ext = strtolower(pathinfo($base, PATHINFO_EXTENSION));
+            if (str_starts_with($base, '.') || str_starts_with($base, '~$') || str_contains($name, '__MACOSX/')) {
+                continue;
+            }
+            if (! in_array($ext, self::READABLE, true)) {
+                $out['ignored'][] = $name;
+
+                continue;
+            }
+            $tmp = (string) tempnam(sys_get_temp_dir(), 'pack');
+            $stream = $zip->getStream($zip->getNameIndex($e['i']) ?: '');
+            if ($stream === false || $tmp === '') {
+                $out['unreadable'][] = $name;
+
+                continue;
+            }
+            file_put_contents($tmp, $stream);
+            fclose($stream);
+            $text = $this->text($tmp, $ext);
+            if (mb_strlen(trim($text)) < 50) {
+                $out['unreadable'][] = $name;
+                @unlink($tmp);
+
+                continue;
+            }
+            $sha = hash('sha256', $text);
+            if (isset($seen[$sha])) {
+                $out['duplicates'][] = $name;
+                @unlink($tmp);
+
+                continue;
+            }
+            $seen[$sha] = true;
+            $out['readable'][] = ['name' => $name, 'module' => self::module($name), 'kind' => self::kind($name), 'ext' => $ext, 'tmp' => $tmp,
+                'text' => $text, 'sha' => $sha, 'words' => str_word_count($text)];
+        }
+        $zip->close();
+
+        return $out;
+    }
+
+    /** The module a document belongs to, from its name or folder: KM-03, PM-02 ("Practical…/Module 2" is PM-02). */
+    public static function module(string $path): ?string
+    {
+        $parts = array_reverse(explode('/', $path));
+        foreach ($parts as $part) {
+            if (preg_match('/\b(KM|PM|WM)[-_ ]?(\d{1,2})\b/i', $part, $m) === 1) {
+                return strtoupper($m[1]).'-'.str_pad($m[2], 2, '0', STR_PAD_LEFT);
+            }
+        }
+        foreach (array_slice($parts, 1) as $part) { // folders only: "Module 12-Learner Guide.docx" is named by its folder
+            if (preg_match('/^Module\s*(\d{1,2})$/i', trim($part), $m) === 1) {
+                return (stripos($path, 'practical') !== false ? 'PM-' : 'KM-').str_pad($m[1], 2, '0', STR_PAD_LEFT);
+            }
+        }
+
+        return null;
+    }
+
+    public static function kind(string $path): string
+    {
+        $n = strtolower(basename($path));
+
+        return match (true) {
+            str_contains($n, 'memo') => 'memo',
+            str_contains($n, 'fisa') => 'fisa',
+            str_contains($n, 'summative assessment') => 'assessment',
+            str_contains($n, 'facilitator guide') => 'facilitator_guide',
+            str_contains($n, 'learner guide') => 'learner_guide',
+            str_contains($n, 'workbook') => 'workbook',
+            str_contains($n, 'assessment guide') => 'practical_assessment',
+            str_contains($n, 'learner manual') => 'practical',
+            str_contains($n, 'sp curr') || str_contains($n, 'curriculum') => 'curriculum',
+            str_contains($n, 'sp doc') || preg_match('/^sp[-_ ]/', $n) === 1 => 'programme_document',
+            str_starts_with($n, 'form ') => 'other',
+            preg_match('/\b(pm|wm)[-_ ]?\d/', $n) === 1 || (stripos($path, 'practical') !== false && str_ends_with($n, '.docx')) => 'practical',
+            default => 'other',
+        };
+    }
+
+    /** @param list<array{kind: string, text: string, words: int}> $files */
+    private function curriculumText(array $files): string
+    {
+        foreach (['curriculum', 'programme_document'] as $kind) {
+            $found = array_values(array_filter($files, fn ($f) => $f['kind'] === $kind));
+            if ($found !== []) {
+                usort($found, fn ($a, $b) => $b['words'] <=> $a['words']);
+
+                return $found[0]['text'];
+            }
+        }
+
+        return '';
+    }
+
+    private function text(string $tmp, string $ext): string
+    {
+        if (in_array($ext, ['txt', 'md'], true)) {
+            return mb_convert_encoding((string) file_get_contents($tmp), 'UTF-8', 'UTF-8');
+        }
+        try {
+            if ($ext === 'docx') {
+                return CurriculumImport::docxText($tmp);
+            }
+            $result = $ext === 'pdf'
+                ? Process::timeout(60)->run(['pdftotext', '-layout', '-enc', 'UTF-8', $tmp, '-'])
+                : Process::timeout(60)->run(['antiword', '-w', '0', $tmp]);
+
+            return $result->successful() ? $result->output() : '';
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    /**
+     * The parsed tree as a programme version: one duty area per module; knowledge topics and practical activities as
+     * outcomes, coded with their QCTO codes (PYP-KM03-KT01, PYP-PM02-PA0101).
+     *
+     * @param  array<string, mixed>  $tree
+     * @param  array<string, mixed>  $files
+     * @return array<string, mixed>
+     */
+    private function structure(Programme $programme, array $tree, array $files, string $zipName): array
+    {
+        $areas = [];
+        $confirm = [];
+        foreach ($tree['modules'] as $m) {
+            $mod = str_replace('-', '', $m['code']);
+            $outcomes = [];
+            $evidence = [];
+            foreach ($m['topics'] as $t) {
+                $parts = [$t['title'].($t['weight'] !== null ? " ({$t['weight']}% of the module)" : '').'.'];
+                if ($t['elements'] !== []) {
+                    $parts[] = 'Topic elements: '.implode('; ', array_map(fn ($e) => "{$e['code']} {$e['text']}", $t['elements'])).'.';
+                }
+                if ($t['criteria'] !== []) {
+                    $parts[] = 'Assessment criteria: '.implode('; ', array_map(fn ($c) => "{$c['code']} {$c['text']}", $t['criteria'])).'.';
+                }
+                $outcomes[] = ['code' => "{$programme->prefix}-{$mod}-{$t['code']}", 'statement' => implode(' ', $parts), 'plain_words' => Str::limit($t['title'], 250, '')];
+            }
+            foreach ($m['skills'] as $s) {
+                foreach ($s['activities'] as $a) {
+                    $outcomes[] = ['code' => "{$programme->prefix}-{$mod}-{$a['code']}", 'statement' => "{$a['text']} ({$s['code']}: {$s['title']})", 'plain_words' => Str::limit($s['title'], 250, '')];
+                }
+                if ($s['activities'] === []) {
+                    $outcomes[] = ['code' => "{$programme->prefix}-{$mod}-{$s['code']}", 'statement' => $s['title'], 'plain_words' => Str::limit($s['title'], 250, '')];
+                }
+                foreach ($s['criteria'] as $c) {
+                    $evidence[] = ['description' => "{$s['code']} {$c['code']}: {$c['text']}", 'type' => 'observation'];
+                }
+                if ($s['criteria'] === []) {
+                    $confirm[] = "{$m['code']} {$s['code']} has no assessment criteria in the pack.";
+                }
+            }
+            if ($m['kind'] === 'KM') {
+                $evidence[] = ['description' => "{$m['code']} summative assessment, marked against the memo", 'type' => 'record'];
+            }
+            if ($outcomes === []) {
+                $confirm[] = "{$m['code']} {$m['title']}: no topics or activities could be read.";
+
+                continue;
+            }
+            $areas[] = ['title' => Str::limit(trim("{$m['code']} {$m['title']}"), 200, ''), 'credits' => $m['credits'], 'outcomes' => $outcomes, 'evidence' => $evidence];
+        }
+        $have = array_unique(array_filter(array_map(fn ($f) => $f['module'] !== null && $f['kind'] !== 'other' ? $f['module'] : null, $files['readable'])));
+        foreach ($tree['modules'] as $m) {
+            if (! in_array($m['code'], $have, true)) {
+                $confirm[] = "{$m['code']} {$m['title']}: no module documents in the pack (learner guide or practical).";
+            }
+        }
+        foreach ($files['unreadable'] as $name) {
+            $confirm[] = 'Could not read '.basename($name).(str_ends_with(strtolower($name), '.doc') ? ' (old Word format: please send it as .docx).' : '.');
+        }
+        $sp = preg_match('/SP[-_ ]?(\d{6})/i', $zipName, $mm) === 1 ? "SP-{$mm[1]}" : null;
+
+        return [
+            'summary' => Str::limit($tree['purpose'], 1000, ''),
+            'purpose' => Str::limit($tree['purpose'], 2000, ''),
+            'occupations' => $tree['occupations'],
+            'qualifications' => [['kind' => 'skills programme', 'title' => Str::limit($programme->title.($sp ? " ({$sp})" : ''), 200, ''), 'saqa_id' => null,
+                'nqf_level' => $tree['nqf_level'], 'credits' => $tree['credits'], 'source_text' => 'From the module pack '.Str::limit($zipName, 120, '')]],
+            'duty_areas' => $areas,
+            'to_confirm' => array_slice(array_values(array_unique($confirm)), 0, 50),
+            'file' => Str::limit($zipName, 200, ''),
+            'pack' => $tree,
+        ];
+    }
+
+    /**
+     * Replaces the programme's source documents with the pack's.
+     *
+     * @param  list<array{name: string, module: string|null, kind: string, ext: string, tmp: string, text: string, sha: string, words: int}>  $files
+     */
+    private function saveSources(Programme $programme, array $files): void
+    {
+        $disk = Storage::disk('local');
+        $old = ProgrammeSource::query()->where('programme_id', $programme->id)->pluck('path')->filter()->all();
+        DB::transaction(function () use ($programme, $files, $disk): void {
+            ProgrammeSource::query()->where('programme_id', $programme->id)->delete();
+            foreach ($files as $f) {
+                $path = "programme-sources/{$programme->id}/{$f['sha']}.{$f['ext']}";
+                $disk->put($path, (string) file_get_contents($f['tmp']));
+                ProgrammeSource::query()->create(['programme_id' => $programme->id, 'module' => $f['module'], 'kind' => $f['kind'],
+                    'filename' => Str::limit(basename($f['name']), 250, ''), 'path' => $path, 'sha256' => $f['sha'], 'words' => $f['words'], 'text' => $f['text']]);
+            }
+        });
+        $kept = array_map(fn ($f) => "programme-sources/{$programme->id}/{$f['sha']}.{$f['ext']}", $files);
+        foreach (array_diff($old, $kept) as $gone) {
+            $disk->delete((string) $gone);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $tree
+     * @param  array<string, mixed>  $files
+     * @param  array<string, mixed>  $structure
+     * @return array<string, mixed>
+     */
+    private function report(array $tree, array $files, array $structure, ProgrammeVersion $version): array
+    {
+        $modules = array_map(fn (array $m) => [
+            'code' => $m['code'], 'title' => $m['title'], 'credits' => $m['credits'],
+            'topics' => count($m['topics']), 'skills' => count($m['skills']),
+            'activities' => array_sum(array_map(fn ($s) => count($s['activities']), $m['skills'])),
+            'documents' => count(array_filter($files['readable'], fn ($f) => $f['module'] === $m['code'])),
+        ], $tree['modules']);
+
+        return [
+            'version' => $version->number, 'status' => $version->status,
+            'modules' => $modules,
+            'totals' => [
+                'modules' => count($modules), 'topics' => array_sum(array_column($modules, 'topics')), 'activities' => array_sum(array_column($modules, 'activities')),
+                'documents' => count($files['readable']), 'words' => array_sum(array_column($files['readable'], 'words')),
+                'duplicates' => count($files['duplicates']), 'credits' => $tree['credits'],
+            ],
+            'to_confirm' => $structure['to_confirm'],
+        ];
+    }
+}

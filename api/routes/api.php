@@ -496,6 +496,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // B1: build a programme in one go: curriculum import, generate everything, review and publish on one page.
             Route::get('/programmes/{programme}/build', [ProgrammeBuildController::class, 'show'])->middleware('permission:content.author|content.review|content.publish')->name('programmes.build');
             Route::post('/programmes/{programme}/curriculum/read', [ProgrammeBuildController::class, 'read'])->middleware(['permission:programmes.manage', 'throttle:6,1'])->name('programmes.curriculum.read');
+            Route::post('/programmes/{programme}/module-pack', [ProgrammeBuildController::class, 'pack'])->middleware(['permission:programmes.manage', 'throttle:6,1'])->name('programmes.module_pack');
             Route::post('/programmes/{programme}/curriculum', [ProgrammeBuildController::class, 'apply'])->middleware('permission:programmes.manage')->name('programmes.curriculum.apply');
             Route::post('/programmes/{programme}/build', [ProgrammeBuildController::class, 'start'])->middleware(['permission:content.author', 'throttle:6,1'])->name('programmes.build.start');
             Route::post('/programmes/{programme}/build/publish', [ProgrammeBuildController::class, 'publish'])->middleware('permission:content.publish')->name('programmes.build.publish');
