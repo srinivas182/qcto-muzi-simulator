@@ -29,7 +29,7 @@ export default function Badge() {
         <Card className="sw-pop overflow-hidden p-0 text-center">
           <div className="bg-gradient-to-b from-brand to-nav px-6 pb-8 pt-10 text-white">
             <span className="mx-auto grid size-20 place-items-center rounded-full bg-white/15 ring-4 ring-[#C9A24B]"><Award className="size-10 text-[#F2D27A]" /></span>
-            <p className="mt-4 text-[13px] font-semibold text-white/75">{t('pth.badge.title')} · {t('pth.badge.unit', { n: b.unit })}</p>
+            <p className="mt-4 text-[13px] font-semibold text-white/75">{t('pth.badge.title')}{b.unit === 999 ? '' : ` · ${t('pth.badge.unit', { n: b.unit })}`}</p>
             <h1 className="mt-1 text-[22px] font-bold leading-snug">{b.title}</h1>
             {b.credits ? <p className="mt-1 text-[14px] text-[#F2D27A]">{t('pth.badge.credits', { n: b.credits })}</p> : null}
           </div>

@@ -17,6 +17,9 @@ use Illuminate\Support\Str;
  */
 final class UnitBadges
 {
+    /** P5-2: the Ready badge is kept as unit 999: every outcome of the programme proven (mastery gates). */
+    public const READY = 999;
+
     public static function issue(Enrolment $e, int $unit, string $title, ?int $credits): UnitBadge
     {
         return UnitBadge::query()->firstOrCreate(['enrolment_id' => $e->id, 'unit' => $unit], [

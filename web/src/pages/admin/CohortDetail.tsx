@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRightLeft, Briefcase, Clock, LayoutGrid, Printer, Radio, RefreshCw, Search, UserPlus } from 'lucide-react';
@@ -12,6 +12,8 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 import { WorkplaceDrawer } from '../../components/WorkplaceDrawer';
+
+const ClassMastery = lazy(() => import('../../components/cohorts/ClassMastery')); // P5-2
 
 const TONE: Record<EnrolmentStatus, 'success' | 'warning' | 'neutral' | 'danger'> = { enrolled: 'warning', active: 'success', completed: 'success', withdrawn: 'neutral', no_show: 'neutral' };
 const firstError = (e: unknown, fallback: string) => (e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : fallback);
@@ -107,6 +109,7 @@ export default function CohortDetail() {
         </Card>
         {/* J1 */}
         <ClassPath cohortId={c.id} />
+        <Suspense fallback={null}><ClassMastery cohortId={c.id} /></Suspense>
         </div>
 
         <div className="space-y-5">

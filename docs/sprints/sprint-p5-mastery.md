@@ -36,6 +36,24 @@ From the "100% confident" plan: no learner finishes without proof, and the learn
 passes master it; no quiz under 5 questions; own enrolment only) and a web test (page, links, quiz with no hints and
 80%).
 
+## P5-2: Ready badge, class mastery and the confidence meter (built 15 Dec 2026)
+- **Ready badge:** issued the first time every outcome of the programme is proven (the P5-1 gates), and kept after
+  that. It uses the J2 badge link (first name and surname initial only; it says plainly it is a practice milestone and
+  not a QCTO assessment result) and the learner can stop sharing it. It shows on "My mastery" with "Copy link" and in
+  "My badges".
+- **Confidence meter:** under each outcome, "How sure are you?" with three taps (Not sure, Quite sure, Sure). Compared
+  with what the learner proved:
+  - "Sure" but not proven: "You feel sure, but it is not proven yet. Prove it to be certain."
+  - Proven but "Not sure": "You proved it. Trust yourself: you can do this."
+- **Class view for facilitators** (class page, under the learning path): per learner, outcomes proven, Ready, and the
+  two flags as counts. Learners who feel sure but have not proven it are the ones to check before the summative.
+  Learners cannot open it.
+- POPIA: the rating is one number per outcome, kept with the enrolment; nothing is sent to AI.
+
+**Checks:** a feature test (sure before proving it is flagged; proven and unsure is flagged; level 1 to 3 only; own
+programme's outcomes only; the facilitator's class view counts; learners are refused) and web tests (the meter sends
+PUT level 3 and shows the flag; the Ready badge card). First load stays at 169.0 KB: the new text is in the lazy part.
+
 ## Gaps we fill and best recommendations
 | Gap against the leaders | Recommendation | Status |
 |---|---|---|
@@ -44,6 +62,8 @@ passes master it; no quiz under 5 questions; own enrolment only) and a web test 
 | One lucky pass | Two different cases or jobs | P5-1 |
 | Knowledge checked with a few questions | 80% on a quiz drawn from the question bank | P5-1 |
 | No proof shown to the learner | "My mastery" with the next step per outcome | P5-1 |
-| Certificate without proof | Ready badge only when every outcome is proven | P5-2 |
-| Facilitators can't see what is missing | Class mastery view per outcome | P5-2 |
-| Confidence not measured | Confidence meter vs performance, flagged to the facilitator | P5-2 |
+| Certificate without proof | Ready badge only when every outcome is proven | P5-2 (done) |
+| Facilitators can't see what is missing | Class mastery view per learner, with flags | P5-2 (done) |
+| Facilitator can't see which outcome a class is stuck on | Per-outcome counts across the class | Proposed for later |
+| Confidence not measured | Confidence meter vs performance, flagged to the facilitator | P5-2 (done) |
+| A nudge when confidence and proof differ | A coach message suggesting the next step | Proposed for later |

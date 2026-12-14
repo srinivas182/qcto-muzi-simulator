@@ -1699,4 +1699,32 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertGreaterThanOrEqual(2, $summary['met']);
         $this->assertFalse($get('/mastery')->json('data.ready'));
     }
+
+    public function test_p5_2_confidence_meter_flags_and_the_class_mastery_view(): void
+    {
+        $s1 = $this->a['S1']->outcomeCodes()[0];
+        $eid = $this->enrolment->id;
+        $put = fn (string $code, int $level) => $this->fresh()->putJson($this->url("/learn/enrolments/{$eid}/mastery/{$code}/confidence"), ['level' => $level], $this->bearer($this->token));
+        $row = fn ($res, string $code) => collect($res->json('data.outcomes'))->firstWhere('code', $code);
+
+        // "Sure" before proving it: the meter flags it, and there is no Ready badge yet.
+        $res = $put($s1, 3)->assertOk();
+        $this->assertSame([3, 'confident_not_able'], [$row($res, $s1)['confidence'], $row($res, $s1)['flag']]);
+        $this->assertNull($res->json('data.badge'));
+        $this->assertSame(1, $res->json('data.summary.flags'));
+        $put('NOPE-1', 2)->assertUnprocessable();
+        $put($s1, 4)->assertUnprocessable();
+
+        // Proven but "not sure": the other flag.
+        $this->sync([$this->item('S1', ['mode' => 'job']), $this->item('S1', ['mode' => 'job'])])->assertOk();
+        $res = $put($s1, 1)->assertOk();
+        $this->assertSame([true, 'able_unsure'], [$row($res, $s1)['met'], $row($res, $s1)['flag']]);
+
+        // The facilitator sees counts per learner; a learner cannot open the class view.
+        [, $staff] = $this->person($this->ubuntu, 'facilitator');
+        $class = $this->fresh()->getJson($this->url("/cohorts/{$this->enrolment->cohort_id}/mastery"), $this->bearer($staff))->assertOk();
+        $mine = collect($class->json('data.learners'))->firstWhere('enrolment', $eid);
+        $this->assertSame([1, 0, false], [$mine['able_unsure'], $mine['confident_not_able'], $mine['ready']]);
+        $this->fresh()->getJson($this->url("/cohorts/{$this->enrolment->cohort_id}/mastery"), $this->bearer($this->token))->assertForbidden();
+    }
 }
