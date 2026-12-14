@@ -6,7 +6,7 @@ import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, t
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
-import { ServerRunContext, serverRunVia } from '../../sim/workbench/serverRun';
+import { FinalCodeContext, ServerRunContext, serverRunVia } from '../../sim/workbench/serverRun';
 import { canExplore, Explore } from '../../components/sim/Explore';
 import { ExpertReplay } from '../../components/sim/ExpertReplay';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
@@ -39,6 +39,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const classMode: SimMode = params.get('mode') === 'job' ? 'job' : 'practice';
   const lastSync = useRef(0);
   const [finished, setFinished] = useState<Finished | null>(null);
+  const finalCode = useRef<string | null>(null);
   const attempt = useRef<Promise<string> | null>(null);
   // Rewards before the run, to show XP gained, a new best and a level-up afterwards (W3.3).
   const rewards = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`) });
@@ -47,6 +48,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const [show, setShow] = useState<{ n: number; done: boolean } | null>(null);
   const [watched, setWatched] = useState(() => guided.watched(eid).includes(sc.id));
   const start = (mode: SimMode) => {
+    finalCode.current = null;
     attempt.current = attempts.start({ enrolment_id: eid, activity_id: sc.id, mode, content_version: sc.content_version, device: 'web' });
     setFinished(null);
     setShow(null);
@@ -76,7 +78,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     const score = scoreRun(sc.content, s.events, s.mode, s.variant);
     void (async () => {
       const id = await attempt.current!;
-      await attempts.finish(id, { completed: score.completed, score: score.score, duration_seconds: seconds, result: { events: s.events, variant: s.variant, ...(classId ? { class_session: classId } : {}) } });
+      // P2c-2: a real coding job carries the final code; the server re-runs it before the attempt counts.
+      const code = s.mode === 'job' && sc.content.workbench && finalCode.current !== null ? { code: finalCode.current } : {};
+      await attempts.finish(id, { completed: score.completed, score: score.score, duration_seconds: seconds, result: { events: s.events, variant: s.variant, ...code, ...(classId ? { class_session: classId } : {}) } });
       const before = qc.getQueryData<{ data: LearnRewards }>(['learn-rewards', eid])?.data ?? null;
       const prev = before && !Array.isArray(before.simulators) ? before.simulators[sc.id]?.best ?? null : null;
       const progress = await syncAttempts();
@@ -147,9 +151,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     return (
       <div className="sw-in mx-auto max-w-3xl">
         <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
-        <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}>
+        <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}><FinalCodeContext value={finalCode}>
           <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={() => setRun(null)} />
-        </ServerRunContext>
+        </FinalCodeContext></ServerRunContext>
       </div>
     );
   }
@@ -230,6 +234,7 @@ function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario
         <p className={cx('mt-1 text-[40px] font-bold tabular-nums', score.passed ? 'text-[#0B7A5C]' : 'text-ink')}>{t('sim.score', { score: score.score })}</p>
         <p className="mt-1 flex items-center justify-center gap-1.5 text-[15px] font-semibold text-ink">{score.passed ? <Check className="size-5 text-[#0B7A5C]" /> : score.critical ? <ShieldAlert className="size-5 text-[#C92A2F]" /> : <CircleAlert className="size-5 text-[#B45309]" />}{t(verdict)}</p>
         <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-muted">{f.synced ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}{t(f.synced ? 'lp.synced' : 'lp.savedOffline')}</p>
+        {f.mode === 'job' && score.passed && sc.content.workbench && <p className="mx-auto mt-2 max-w-md text-[13px] text-muted">{t('code.serverCheck')}</p>}
         {f.before && after && after.xp > f.before.xp && <div className="mt-3 flex justify-center"><XpGain from={f.before.xp} to={after.xp} /></div>}
         {levelledUp && after && <div className="mx-auto mt-3 max-w-xs"><LevelUp level={after.level} /></div>}
         <div className="mt-5 flex flex-wrap justify-center gap-2">

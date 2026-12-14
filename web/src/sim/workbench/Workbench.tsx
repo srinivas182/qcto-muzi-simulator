@@ -15,7 +15,7 @@ import enCode from 'virtual:locale/en/code';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { runInWorker, verdict, type CodeTest, type RunResult } from '../desk/code';
 import { coach, coachCpp, coachPy, lineOf, lineOfCpp, lineOfPy, type CppMistakeTag, type MistakeTag, type PyMistakeTag } from './coach';
-import { runFailed, ServerRunContext, type Which } from './serverRun';
+import { FinalCodeContext, runFailed, ServerRunContext, type Which } from './serverRun';
 import { Notebook } from './Notebook';
 import { PYODIDE_MB, type CellOutput } from './python';
 import { pythonDownloaded, runNotebookInWorker, runPythonInWorker, startPython } from './pyRunner';
@@ -58,6 +58,10 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   // P2c: C++ compiles and runs on our server, with the job's own checks.
   const cpp = wb.language === 'cpp';
   const server = useContext(ServerRunContext);
+  const finalCode = useContext(FinalCodeContext);
+  // P2c-2 save-data: Python can run on our server instead of downloading it (not for notebooks, which show each cell).
+  const [onServer, setOnServer] = useState(() => { try { return python && !wb.notebook && !!server && localStorage.getItem('sw.py.server') === '1'; } catch { return false; } });
+  const useServer = cpp || onServer;
   const [py, setPy] = useState<'ask' | 'loading' | 'ready' | 'error'>(python ? (pythonDownloaded() ? 'loading' : 'ask') : 'ready');
   const [pyError, setPyError] = useState('');
   useEffect(() => {
@@ -66,7 +70,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
     startPython().then(() => live && setPy('ready'), (e: unknown) => { if (live) { setPyError(e instanceof Error ? e.message : String(e)); setPy('error'); } });
     return () => { live = false; };
   }, [py]);
-  const notReady = py !== 'ready';
+  const notReady = py !== 'ready' && !onServer;
   // P2b-2: a notebook job; its code cells joined in order are the program the checks run.
   const nb = wb.notebook?.cells ?? null;
   const [sources, setSources] = useState<string[]>(() => (nb ?? []).flatMap((c) => (c.kind === 'code' && c.edit ? [c.source] : [])));
@@ -90,7 +94,8 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
     if (busy) return;
     setBusy(true);
     if (nb) await runTo(codeCells.length - 1);
-    const exec = (which: Which, list: CodeTest[]) => (cpp ? (server ? server(program, which, set) : Promise.resolve(runFailed(t('code.cpp.noServer')))) : runCode(program, list));
+    const exec = (which: Which, list: CodeTest[]) => (useServer ? (server ? server(program, which, set) : Promise.resolve(runFailed(t('code.cpp.noServer')))) : runCode(program, list));
+    if (submit && finalCode) finalCode.current = program;
     const visible = await exec('visible', tests);
     const found = cpp ? coachCpp(program, visible) : python ? coachPy(program, visible) : coach(program, visible);
     setRun(visible);
@@ -202,15 +207,22 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
       <div className="flex h-11 items-center gap-2 border-b border-[#262b52] bg-[#161a36] px-3 text-[12.5px]">
         <span className="flex h-11 items-center gap-1.5 border-b-2 border-[#8a85ff] px-1 font-semibold text-white"><Code2 className="size-4" />{wb.file}</span>
         <span className="flex-1" />
-        <span className="hidden text-[#7d84ad] sm:inline">{t(cpp ? 'code.cpp.server' : 'code.safe')}</span>
+        <span className="hidden text-[#7d84ad] sm:inline">{t(useServer ? 'code.cpp.server' : 'code.safe')}</span>
       </div>
       {taskStrip}
+      {onServer && py !== 'ready' && (
+        <p className="flex flex-wrap items-center gap-2 border-b border-[#262b52] bg-[#13173a] px-4 py-2 text-[12.5px] text-[#aab0d6]">
+          {t('code.py.onServer')}
+          <button type="button" className="font-semibold text-[#a9a5ff] underline" onClick={() => { setOnServer(false); try { localStorage.removeItem('sw.py.server'); } catch { /* private mode */ } }}>{t('code.py.onDevice')}</button>
+        </p>
+      )}
       {notReady && (
         <div className="flex flex-wrap items-center gap-3 border-b border-[#262b52] bg-[#13173a] px-4 py-3 text-[13.5px] text-[#c3c8e8]" role="status">
           {py === 'loading' ? <><Loader2 className="size-4 animate-spin" />{t('code.py.loading')}</> : (
             <>
               <span className="min-w-0 flex-1">{py === 'error' ? <span className="text-[#ff8fa3]">{pyError}</span> : t('code.py.ask', { mb: PYODIDE_MB })}</span>
               <Button size="sm" icon={<Download className="size-4" />} onClick={() => setPy('loading')}>{t(py === 'error' ? 'code.py.retry' : 'code.py.download')}</Button>
+              {server && !nb && <Button size="sm" variant="secondary" onClick={() => { setOnServer(true); try { localStorage.setItem('sw.py.server', '1'); } catch { /* private mode */ } }}>{t('code.py.useServer')}</Button>}
             </>
           )}
         </div>

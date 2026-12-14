@@ -24,3 +24,9 @@ export function serverRunVia(path: string, api: <T>(path: string, init: { method
     }
   };
 }
+
+/**
+ * P2c-2: the learner's final code, kept by the page so a real-job attempt carries it to the server, which re-runs
+ * it before the attempt counts.
+ */
+export const FinalCodeContext = createContext<{ current: string | null } | null>(null);
