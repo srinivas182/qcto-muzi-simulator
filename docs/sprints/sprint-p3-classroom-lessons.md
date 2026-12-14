@@ -58,3 +58,20 @@ the 3.6 MB mobile limit.
 - Web: 348 tests passed, including the mistakes view, the hidden bank and read-aloud order.
 - Mobile: 71 Jest tests passed; bundle 3.50 MB of 3.6 MB.
 - First load: 168.5 KB.
+
+## P3-2 report: teaching coverage
+**Built**
+- `TeachingCoverage` counts each outcome's coverage from the content itself (`GET /platform/programmes/{p}/teaching`):
+  - its lessons, published or in draft;
+  - its questions: every check counts for the outcome it names, or else for each of its lesson's outcomes. The newest
+    text counts, so drafts count;
+  - its simulators.
+- Summary: outcomes with a lesson, outcomes with a full bank (10 or more questions, ready for P5 mastery quizzes),
+  and outcomes with a simulator.
+- The Coverage tab gains "Lessons and question banks". It opens on the gaps (no lesson, or fewer than 10 questions)
+  and has "Show all". Text in four languages.
+- For the received coding programmes (JavaScript, Python and C++), this shows which knowledge topics still need a
+  lesson or more bank questions. Drafting them stays Srini's call ("Generate drafts").
+
+**Checks:** a feature test (lessons, questions by outcome including the bank, summary) and a web test (gaps first,
+"3/10", "No lesson yet", "Show all").

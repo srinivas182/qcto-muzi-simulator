@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box, Check, GitMerge, PlayCircle, Sparkles, X } from 'lucide-react';
+import { BookOpen, Box, Check, GitMerge, PlayCircle, Sparkles, X } from 'lucide-react';
 import type { CoverageChannel, CoverageStatus, ProgrammeCoverage, ProgrammeVersionContent } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, cx, Skeleton, useToast } from '../../components/ui';
@@ -60,6 +60,8 @@ export function CoverageTab({ code, content, editable }: { code: string; content
       </Card>
 
       <CrosswalkPanel code={code} />
+
+      <TeachingPanel code={code} />
 
       <div role="radiogroup" aria-label={t('cov.filter')} className="inline-flex rounded-xl bg-surface-2 p-1">
         {(['all', 'gaps', 'planned', 'ready'] as Filter[]).map((f) => (
@@ -233,6 +235,58 @@ function CrosswalkPanel({ code }: { code: string }) {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+interface TeachingRow { code: string; unit: number; area: string; title: string; lessons: { id: string; code: string; title: string; status: string }[]; questions: number; simulators: number }
+interface TeachingView { version: number | null; target: number; summary: { outcomes: number; lessons: number; banked: number; simulators: number }; outcomes: TeachingRow[] }
+
+/**
+ * P3-2: what teaches each outcome, counted from the content: its lessons, its questions (the target is a bank of
+ * ten for the mastery quizzes) and its simulators. Opens on the gaps: outcomes with no lesson or a small bank.
+ */
+function TeachingPanel({ code }: { code: string }) {
+  const { t } = useI18n();
+  const [all, setAll] = useState(false);
+  const q = useQuery({ queryKey: ['hq-teaching', code], queryFn: async () => (await api<{ data: TeachingView }>(`/platform/programmes/${code}/teaching`)).data });
+  if (!q.data || q.data.outcomes.length === 0) return null;
+  const { summary, target } = q.data;
+  const gap = (r: TeachingRow) => r.lessons.length === 0 || r.questions < target;
+  const rows = q.data.outcomes.filter((r) => all || gap(r));
+  return (
+    <Card className="space-y-4 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-2 text-[16px] font-bold text-ink"><BookOpen className="size-5 text-brand" />{t('cov.t.title')}</h3>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted">{t('cov.t.lead', { n: target })}</p>
+        </div>
+        <Button size="sm" variant="ghost" onClick={() => setAll((x) => !x)}>{t(all ? 'cov.t.gapsOnly' : 'cov.t.showAll')}</Button>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <Stat label={t('cov.t.lessons', { n: summary.outcomes })} value={summary.lessons} tone="text-brand" />
+        <Stat label={t('cov.t.banked', { n: target })} value={summary.banked} tone="text-[#0B7A5C] dark:text-[#5FD3B1]" />
+        <Stat label={t('cov.t.simulators')} value={summary.simulators} tone="text-ink" />
+      </div>
+      {rows.length === 0 ? <p className="text-[13px] text-[#0B7A5C]">{t('cov.t.none')}</p> : (
+        <div className="overflow-x-auto rounded-xl border border-line">
+          <table className="w-full min-w-[40rem] text-left text-[13px]">
+            <thead className="bg-surface-2 text-muted">
+              <tr><th className="px-3 py-2 font-semibold">{t('cov.t.outcome')}</th><th className="px-3 py-2 font-semibold">{t('cov.t.lesson')}</th><th className="px-3 py-2 text-right font-semibold">{t('cov.t.questions')}</th><th className="px-3 py-2 text-right font-semibold">{t('cov.t.sims')}</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.code} className="border-t border-line align-top">
+                  <td className="px-3 py-2"><span className="font-mono text-[11px] font-bold text-muted">{r.code}</span><span className="block text-ink">{r.title}</span></td>
+                  <td className="px-3 py-2">{r.lessons.length === 0 ? <span className="font-semibold text-[#B42318]">{t('cov.t.noLesson')}</span> : r.lessons.map((l) => <span key={l.id} className="block text-ink">{l.title} <span className="text-muted">· {l.status}</span></span>)}</td>
+                  <td className={cx('px-3 py-2 text-right tabular-nums', r.questions < target ? 'font-semibold text-[#B42318]' : 'text-[#0B7A5C]')}>{r.questions}/{target}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{r.simulators || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }

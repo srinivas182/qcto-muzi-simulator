@@ -458,6 +458,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/simulators/{activity}', [SimulatorGalleryController::class, 'show'])->whereUuid('activity')->name('simulators.show');
                 Route::post('/simulators/{activity}/run', [SimulatorGalleryController::class, 'run'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.run'); // P2c
                 Route::get('/programmes/{programme}/coverage', [CoverageController::class, 'show'])->name('programmes.coverage');
+                Route::get('/programmes/{programme}/teaching', [CoverageController::class, 'teaching'])->name('programmes.teaching'); // P3-2
                 Route::get('/programmes/{programme}/crosswalk', [CrosswalkController::class, 'show'])->name('programmes.crosswalk'); // C6c
                 Route::get('/reference-pages', [ReferencePageController::class, 'index'])->name('reference-pages.index');
                 Route::get('/reference-pages/{page}', [ReferencePageController::class, 'show'])->name('reference-pages.show');

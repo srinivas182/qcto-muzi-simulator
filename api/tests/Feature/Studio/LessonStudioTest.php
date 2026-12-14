@@ -222,4 +222,19 @@ final class LessonStudioTest extends AccessTestCase
         $this->hq('POST', "/activities/{$id}/ai-draft")->assertOk();
         Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), "provider's own material") && str_contains((string) json_encode($r->data()), 'switch off at the wall'));
     }
+
+    public function test_p3_2_teaching_coverage_counts_each_outcomes_lessons_questions_and_simulators(): void
+    {
+        $id = $this->lesson();
+        $bank = fn (int $n) => ['type' => 'check', 'prompt' => "Bank {$n}?", 'options' => ['Yes', 'No'], 'answer' => 0, 'explain' => 'Because.', 'outcome' => 'TS-2.2', 'bank' => true];
+        $this->hq('PATCH', "/activities/{$id}", ['blocks' => [...self::BLOCKS, $bank(1), $bank(2)]])->assertOk();
+        $data = $this->hq('GET', '/programmes/technical-support/teaching')->assertOk()->json('data');
+        $row = collect($data['outcomes'])->firstWhere('code', 'TS-2.2');
+        $this->assertSame(['Working safely inside a PC'], array_column($row['lessons'], 'title'));
+        $this->assertSame(3, $row['questions']);
+        $this->assertSame(10, $data['target']);
+        $this->assertGreaterThanOrEqual(1, $data['summary']['lessons']);
+        $this->assertSame(0, $data['summary']['banked']);
+        $this->assertSame(count($data['outcomes']), $data['summary']['outcomes']);
+    }
 }
