@@ -67,4 +67,15 @@ describe('Learner home', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Simulate' })).toBeInTheDocument();
     expect(screen.queryByText('On the way')).not.toBeInTheDocument();
   });
+
+  it('P2d-2: Simulate shows my coding weak spots, each opening its job with an AI job aimed at it', async () => {
+    mockApi({ '/learn/home': { data: home }, '/learn/enrolments/e1/activities': { data: { progress: 10, activities: [] } },
+      '/learn/enrolments/e1/weak-spots': { data: { available: true, spots: [{ tag: 'off-by-one', language: 'javascript', count: 3, activity_id: 'c2', code: 'JSP-S02', title: 'Taxi rank board' }] } } },
+    session({ permissions: ['learning.use'], navigation: nav('learn', 'learn.simulate') }));
+    renderAt('/learn/simulate');
+    expect(await screen.findByRole('heading', { name: 'Practise my weak spots' })).toBeInTheDocument();
+    expect(screen.getByText(/Arrays start at 0, so the last index is length - 1/)).toBeInTheDocument();
+    expect(screen.getByText('Seen 3 times, most in "Taxi rank board"')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Practise with AI' })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/c2?run=practice&ai=off-by-one');
+  });
 });

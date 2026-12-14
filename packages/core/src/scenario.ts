@@ -179,6 +179,12 @@ export interface LearnScenario {
   ai_practice?: boolean;
 }
 
+/** P2d-2: a coding mistake met often, with the job where it happened most (practised with AI). */
+export interface LearnWeakSpot { tag: string; language: string; count: number; activity_id: string; code: string; title: string }
+
+/** P2d-2: an AI practice job made from a coding job, for HQ (counts only). */
+export interface PracticeJobSummary { id: string; title: string; mode: string; targets: string[]; served: number; current: boolean; created_at: string | null; retired_at: string | null }
+
 /** The AI customer's judgement of a typed reply (Sprint 6.3b). */
 export interface RoleplayTurn { turn: string; ok: boolean; reply: string; feedback: string | null }
 

@@ -15,7 +15,7 @@ import enCode from 'virtual:locale/en/code';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { runInWorker, verdict, type CodeTest, type RunResult } from '../desk/code';
 import { coach, coachCpp, coachPy, lineOf, lineOfCpp, lineOfPy, type CppMistakeTag, type MistakeTag, type PyMistakeTag } from './coach';
-import { AiJobContext, FinalCodeContext, runFailed, ServerRunContext, type AiJob, type ServerRun, type Which } from './serverRun';
+import { AiAutoContext, AiJobContext, FinalCodeContext, runFailed, ServerRunContext, type AiJob, type ServerRun, type Which } from './serverRun';
 import { Notebook } from './Notebook';
 import { PYODIDE_MB, type CellOutput } from './python';
 import { pythonDownloaded, runNotebookInWorker, runPythonInWorker, startPython } from './pyRunner';
@@ -52,6 +52,14 @@ export default function Workbench(props: BenchProps) {
   const [hints, setHints] = useState(0);
   const [done, setDone] = useState(false);
   const can = !!maker && props.mode === 'practice' && (props.wb.mode === 'build' || props.wb.mode === 'fix') && !props.wb.notebook;
+  // From "Practise my weak spots": ask for a job aimed at that mistake as soon as the workbench opens.
+  const auto = useContext(AiAutoContext);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current || !auto || !can) return;
+    asked.current = true;
+    void make(auto);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   const make = async (tags: string[]) => {
     if (!maker || making) return;
     setMaking(true);

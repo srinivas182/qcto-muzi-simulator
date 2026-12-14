@@ -1586,4 +1586,32 @@ final class AttemptSyncTest extends AccessTestCase
             ->assertStatus(503)->assertJsonPath('message', 'The starting code already passes every check.');
         $this->assertSame(0, PracticeJob::query()->count());
     }
+
+    public function test_weak_spots_name_the_mistakes_met_most_with_a_job_to_practise_each(): void
+    {
+        $make = fn (string $code) => app(TenantContext::class)->runAs(null, function () use ($code): Activity {
+            $a = app(ActivityCatalogue::class)->create($this->version, ['kind' => 'scenario', 'code' => $code, 'title' => "Job {$code}", 'weight' => 1, 'required' => false], []);
+            app(ActivityCatalogue::class)->publish($a);
+            $a->update(['content' => ScenarioContent::clean(['scene' => 'code-workbench', 'pass_mark' => 70, 'workbench' => [
+                'language' => 'javascript', 'mode' => 'build', 'task' => ['title' => 'Add.', 'detail' => '', 'lines' => ''], 'starter' => '', 'solution' => 'function add(a, b) { return a + b; }',
+                'tests' => [['name' => 'a', 'call' => 'add(1, 2)', 'expect' => 3]], 'hidden' => [], 'hints' => [],
+            ]])[0]]);
+
+            return $a;
+        }, platform: true);
+        $this->a['C1'] = $make('TS-C1');
+        $this->a['C2'] = $make('TS-C2');
+        $fail = fn (string $tags) => ['client_id' => (string) Str::uuid(), 'mode' => 'practice', 'result' => ['events' => [['step' => 'wbcode', 'action' => 'type', 'value' => "code=fail:{$tags}"]]]];
+        $this->sync([$this->item('C1', $fail('off-by-one,joined-text')), $this->item('C2', $fail('off-by-one')), $this->item('C2', $fail('off-by-one,wrong-value')), $this->item('S1', ['client_id' => (string) Str::uuid(), 'mode' => 'practice', 'result' => ['events' => [['step' => 'unplug', 'action' => 'type', 'value' => 'code=fail:nan']]]])])->assertOk();
+        $url = $this->url("/learn/enrolments/{$this->enrolment->id}/weak-spots");
+
+        config(['services.anthropic.key' => '', 'services.runner.token' => '']);
+        $this->fresh()->getJson($url, $this->bearer($this->token))->assertOk()->assertJsonPath('data.available', false)->assertJsonPath('data.spots', []);
+
+        config(['services.anthropic.key' => 'k', 'services.runner.token' => 't']);
+        $spots = $this->fresh()->getJson($url, $this->bearer($this->token))->assertOk()->json('data.spots');
+        $this->assertSame([['off-by-one', 3, 'TS-C2'], ['joined-text', 1, 'TS-C1']], array_map(fn ($s) => [$s['tag'], $s['count'], $s['code']], $spots));
+        [$other] = $this->enrolled($this->ubuntu, Package::query()->firstOrFail());
+        $this->fresh()->getJson($url, $this->bearer($other))->assertNotFound();
+    }
 }

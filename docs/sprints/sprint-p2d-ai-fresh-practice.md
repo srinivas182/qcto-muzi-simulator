@@ -94,3 +94,29 @@ and never counts.
 
 **Proposed for later (P2d-2)**: "Practise my weak spots" across jobs; an HQ pool view with retire; AI-suggested new
 data in the coding job form.
+
+## P2d-2 report
+**Built**
+- **Practise my weak spots** (learner menu "Simulate"):
+  - `GET /learn/enrolments/{e}/weak-spots` returns the three coding mistakes met most in the learner's last 60
+    attempts, each with the coding job in their programme where it happened most. It leaves out "wrong value" and
+    shows only when AI practice is set up.
+  - The card explains each mistake in the coach's own words (four languages). "Practise with AI" opens that job in
+    practice (`?run=practice&ai=tag`), and an AI job aimed at the mistake is requested at once.
+- **HQ pool view** in the coding job form:
+  - lists the AI practice jobs made from the job, showing title, mode, times served and the mistakes it practises.
+    It shows counts only, never learner data;
+  - "Retire" takes one out of use;
+  - jobs made from an older version of the job show as out of use.
+- **Suggest new data with AI** in the coding job form: the AI suggests new calls with South African data. The
+  runner keeps only the calls the solution answers and works out their expected values. A set needs at least four
+  good calls. The author must still run "Check this job" before publishing, so the checked stamp still guards it.
+- Endpoints `POST /platform/code/suggest-data`, `GET /platform/simulators/{a}/practice-jobs` and
+  `POST /platform/practice-jobs/{id}/retire` all require the content.author permission.
+
+**Checks**
+- API: 420 tests passed; Pint and PHPStan clean.
+- Web: 345 tests passed; lint and build clean; first load 168.6 KB; HQ code text 2.4 KB.
+- Mobile: 71 Jest tests passed; bundle within 3.5 MB.
+
+**P2 is complete.** Next: the Systems Support (48573) material import.

@@ -108,6 +108,91 @@ final class PracticeJobs
     }
 
     /**
+     * P2d-2 "Practise my weak spots": the mistake types a learner meets most across their coding jobs (last 60
+     * attempts), each with the job in their programme where it happened most, to practise with AI.
+     *
+     * @return list<array{tag: string, language: string, count: int, activity_id: string, code: string, title: string}>
+     */
+    public function weakSpots(Enrolment $e): array
+    {
+        $attempts = Attempt::query()->where('enrolment_id', $e->id)->whereNotNull('finished_at')->latest('finished_at')->limit(60)->get(['activity_id', 'result']);
+        $jobs = Activity::query()->whereIn('id', $attempts->pluck('activity_id')->unique()->all())->where('programme_version_id', $e->programme_version_id)
+            ->where('status', Activity::PUBLISHED)->get()->filter(fn (Activity $a) => self::eligible($a))->keyBy('id');
+        $count = [];
+        $where = [];
+        foreach ($attempts as $attempt) {
+            $job = $jobs->get($attempt->activity_id);
+            if ($job === null) {
+                continue;
+            }
+            $language = (string) $job->content['workbench']['language'];
+            foreach ((array) ($attempt->result['events'] ?? []) as $ev) {
+                if (! is_array($ev) || ($ev['action'] ?? '') !== 'type' || ! str_starts_with((string) ($ev['value'] ?? ''), 'code=') || ! str_contains((string) $ev['value'], ':')) {
+                    continue;
+                }
+                foreach (explode(',', explode(':', (string) $ev['value'], 2)[1]) as $tag) {
+                    if (isset(self::TAGS[$language][$tag]) && $tag !== 'wrong-value') {
+                        $count["{$language}|{$tag}"] = ($count["{$language}|{$tag}"] ?? 0) + 1;
+                        $where["{$language}|{$tag}"][$job->id] = ($where["{$language}|{$tag}"][$job->id] ?? 0) + 1;
+                    }
+                }
+            }
+        }
+        arsort($count);
+        $out = [];
+        foreach (array_slice($count, 0, 3, true) as $key => $n) {
+            [$language, $tag] = explode('|', $key);
+            arsort($where[$key]);
+            $job = $jobs->get((string) array_key_first($where[$key]));
+            $job !== null && $out[] = ['tag' => $tag, 'language' => $language, 'count' => $n, 'activity_id' => $job->id, 'code' => $job->code, 'title' => $job->title];
+        }
+
+        return $out;
+    }
+
+    /**
+     * P2d-2 "Suggest new data with AI" for the coding job form: the AI suggests new calls; the runner keeps only
+     * the ones the solution answers, and works out their expected values. The author still checks the job.
+     *
+     * @param  list<string>  $calls  the visible checks' calls, as examples
+     * @return list<list<array{name: string, call: string, expect: mixed}>>
+     */
+    public function suggestData(string $language, string $task, string $solution, array $calls, int $sets): array
+    {
+        $name = ['javascript' => 'JavaScript', 'python' => 'Python 3', 'cpp' => 'C++17'][$language] ?? $language;
+        $draft = $this->ai->json($this->system(),
+            "A {$name} coding job: {$task}
+Its solution:
+{$solution}
+Its checks call it like this: ".implode(' | ', $calls).'
+'
+            ."Suggest {$sets} new sets of 5 calls with different, realistic South African data (amounts in rands, names, places), each set with one edge case. "
+            .'Calls must use the same function. Do not give expected values. Answer as JSON: {"sets": [[{"name": "short", "call": "..."}]]}', 3000);
+        $out = [];
+        foreach (array_slice((array) ($draft['sets'] ?? []), 0, $sets) as $set) {
+            $tests = array_values(array_filter(array_map(fn ($t) => is_array($t) && trim((string) ($t['call'] ?? '')) !== ''
+                ? ['name' => mb_substr(trim((string) ($t['name'] ?? '')), 0, 120), 'call' => mb_substr(trim((string) $t['call']), 0, 400), 'expect' => null] : null, array_slice((array) $set, 0, 6))));
+            if ($tests === []) {
+                continue;
+            }
+            $ran = $this->runner->run($language, $solution, $tests);
+            if ($ran['error'] !== null || $ran['timedOut']) {
+                continue;
+            }
+            $kept = [];
+            foreach ($ran['results'] as $i => $r) {
+                $value = json_decode($r['got'], true);
+                if (isset($tests[$i]) && json_last_error() === JSON_ERROR_NONE && $value !== null) {
+                    $kept[] = ['name' => $tests[$i]['name'] !== '' ? $tests[$i]['name'] : $tests[$i]['call'], 'call' => $tests[$i]['call'], 'expect' => $value];
+                }
+            }
+            count($kept) >= 4 && $out[] = $kept;
+        }
+
+        return $out;
+    }
+
+    /**
      * A proven job for this learner: one they haven't seen from the pool (matching their mistakes first), else a
      * new one. The pool is topped up in the background.
      *

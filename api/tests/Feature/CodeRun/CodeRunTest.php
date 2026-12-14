@@ -8,6 +8,7 @@ use App\CodeRun\CodeRunner;
 use App\Learning\ActivityCatalogue;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
+use App\Models\PracticeJob;
 use App\Models\ProgrammeVersion;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
@@ -93,5 +94,31 @@ final class CodeRunTest extends AccessTestCase
             $this->assertSame('cpp', $content['workbench']['language']);
             $this->assertMatchesRegularExpression('/^CPP-PM0[2-4]-PA\d{4}$/', $content['outcome']);
         }
+    }
+
+    public function test_ai_suggests_new_data_and_the_runner_sets_the_values(): void
+    {
+        config(['services.anthropic.key' => 'k']);
+        $sets = ['sets' => [[['name' => 'A', 'call' => 'total(10, 5)'], ['name' => 'B', 'call' => 'total(0, 0)'], ['name' => 'C', 'call' => 'total(-1, 1)'], ['name' => 'D', 'call' => 'total(99, 1)'], ['name' => 'Bad', 'call' => 'nope(1)']], [['call' => 'total(1, 1)']]]];
+        $got = fn (array $g) => ['results' => array_map(fn ($x) => ['name' => 'x', 'ok' => false, 'got' => $x, 'expected' => 'null'], $g), 'logs' => [], 'error' => null, 'timedOut' => false];
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode($sets)]]]),
+            'runner.test:8080/run' => Http::sequence()->push($got(['15', '0', '0', '100', "CompileError: 'nope' was not declared"]))->push($got(['2']))]);
+        [, $hq] = $this->person(null, 'scenario_designer');
+        $out = $this->postJson($this->url('/platform/code/suggest-data', self::HQ), ['language' => 'cpp', 'task' => 'Add them up.', 'solution' => 'int total(int a, int b) { return a + b; }', 'calls' => ['total(2, 3)'], 'sets' => 2], $this->bearer($hq))
+            ->assertOk()->json('data.sets');
+        // The bad call is dropped; a set with fewer than four good calls is dropped.
+        $this->assertSame([[['name' => 'A', 'call' => 'total(10, 5)', 'expect' => 15], ['name' => 'B', 'call' => 'total(0, 0)', 'expect' => 0], ['name' => 'C', 'call' => 'total(-1, 1)', 'expect' => 0], ['name' => 'D', 'call' => 'total(99, 1)', 'expect' => 100]]], $out);
+        [, $admin] = $this->fresh()->person($this->ubuntu, 'tp_admin');
+        $this->assertContains($this->fresh()->postJson($this->url('/platform/code/suggest-data', self::HQ), ['language' => 'cpp', 'task' => 'x', 'solution' => 'x', 'calls' => ['x']], $this->bearer($admin))->status(), [401, 403]);
+    }
+
+    public function test_hq_sees_the_ai_practice_jobs_of_a_coding_job_and_retires_one(): void
+    {
+        $job = PracticeJob::query()->create(['activity_id' => $this->id, 'language' => 'cpp', 'targets' => ['cpp-int-div'], 'content' => ['workbench' => ['task' => ['title' => 'Share the fuel cost.'], 'mode' => 'build']], 'content_version' => 1, 'served' => 7]);
+        [, $hq] = $this->person(null, 'scenario_designer');
+        $this->getJson($this->url("/platform/simulators/{$this->id}/practice-jobs", self::HQ), $this->bearer($hq))->assertOk()
+            ->assertJsonPath('data.0.title', 'Share the fuel cost.')->assertJsonPath('data.0.served', 7)->assertJsonPath('data.0.targets', ['cpp-int-div'])->assertJsonPath('data.0.retired_at', null);
+        $this->fresh()->postJson($this->url("/platform/practice-jobs/{$job->id}/retire", self::HQ), [], $this->bearer($hq))->assertOk();
+        $this->assertNotNull($job->refresh()->retired_at);
     }
 }

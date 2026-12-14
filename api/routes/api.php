@@ -338,6 +338,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learn/enrolments/{enrolment}/rush', [LearnController::class, 'rush'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('learn.rush');
                 Route::put('/learn/me/league', [LearnController::class, 'joinLeague'])->middleware('throttle:20,1')->name('learn.league.join');
                 Route::get('/learn/enrolments/{enrolment}/rewards', [LearnController::class, 'rewards'])->whereUuid('enrolment')->name('learn.rewards');
+                Route::get('/learn/enrolments/{enrolment}/weak-spots', [LearnController::class, 'weakSpots'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('learn.weak-spots'); // P2d-2
                 Route::get('/learn/enrolments/{enrolment}/checklist', [LearnController::class, 'checklist'])->whereUuid('enrolment')->name('learn.checklist');
                 Route::get('/learn/enrolments/{enrolment}/shares', [ShareController::class, 'index'])->whereUuid('enrolment')->name('learn.shares');
                 Route::post('/learn/enrolments/{enrolment}/shares', [ShareController::class, 'store'])->whereUuid('enrolment')->middleware('throttle:10,1')->name('learn.shares.store');
@@ -488,6 +489,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::put('/programmes/{programme}/activities/order', [LessonStudioController::class, 'order'])->middleware('throttle:60,1')->name('programmes.activities.order');
                 Route::patch('/activities/{activity}', [LessonStudioController::class, 'update'])->whereUuid('activity')->name('activities.update');
                 Route::post('/code/run', [CodeRunController::class, 'author'])->middleware('throttle:60,1')->name('code.run'); // P2c: "Check this job" for C++
+                Route::post('/code/suggest-data', [CodeRunController::class, 'suggestData'])->middleware('throttle:10,1')->name('code.suggest-data'); // P2d-2
+                Route::get('/simulators/{activity}/practice-jobs', [CodeRunController::class, 'practiceJobs'])->whereUuid('activity')->name('simulators.practice-jobs'); // P2d-2
+                Route::post('/practice-jobs/{job}/retire', [CodeRunController::class, 'retirePracticeJob'])->whereUuid('job')->middleware('throttle:60,1')->name('practice-jobs.retire'); // P2d-2
                 Route::post('/programmes/{programme}/production/draft', [ProductionController::class, 'draft'])->middleware('throttle:10,1')->name('programmes.production.draft');
                 Route::post('/activities/{activity}/avatar', [LessonStudioController::class, 'avatar'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.avatar');
                 Route::post('/activities/{activity}/avatar-script', [LessonStudioController::class, 'avatarScript'])->whereUuid('activity')->middleware('throttle:20,1')->name('activities.avatar-script');

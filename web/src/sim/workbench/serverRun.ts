@@ -40,3 +40,6 @@ export interface AiJob { id: string; targets: string[]; content: ScenarioContent
 export type AiJobMaker = (tags: string[], seen: string[]) => Promise<AiJob>;
 
 export const AiJobContext = createContext<AiJobMaker | null>(null);
+
+/** P2d-2: mistake tags to aim an AI job at straight away (from "Practise my weak spots"). */
+export const AiAutoContext = createContext<string[] | null>(null);
