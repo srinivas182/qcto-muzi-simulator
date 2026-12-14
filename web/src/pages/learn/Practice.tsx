@@ -20,12 +20,15 @@ export default function Practice() {
   const isRecap = kind === 'recap';
   // P3-3: the mock summative, timed like the real one.
   const isMock = kind === 'mock';
+  // P5-1: an outcome's mastery quiz (n is the outcome code): 80% to master it, no hints.
+  const isMastery = kind === 'mastery';
+  const base = isMastery ? `/learn/enrolments/${eid}/mastery/${encodeURIComponent(n)}` : `/learn/enrolments/${eid}/practice/${kind}/${number}`;
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const [round, setRound] = useState(0);
   const q = useQuery({
-    queryKey: ['practice', eid, kind, number, round, locale], staleTime: Infinity, retry: false,
-    queryFn: async () => (await api<{ data: { questions: PracticeQuestion[] } }>(`/learn/enrolments/${eid}/practice/${kind}/${number}?locale=${locale}`)).data.questions,
+    queryKey: ['practice', eid, kind, n, round, locale], staleTime: Infinity, retry: false,
+    queryFn: async () => (await api<{ data: { questions: PracticeQuestion[] } }>(`${base}?locale=${locale}`)).data.questions,
   });
   const path = useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
   const unitTitle = useMemo(() => {
@@ -36,30 +39,30 @@ export default function Practice() {
   const [chosen, setChosen] = useState<Record<string, number>>({});
   const [hint, setHint] = useState(false);
   const submit = useMutation({
-    mutationFn: (qs: PracticeQuestion[]) => api<{ data: PracticeResult }>(`/learn/enrolments/${eid}/practice/${kind}/${number}`, { method: 'POST', body: { answers: qs.map((x) => ({ key: x.key, choice: chosen[x.key] ?? -1 })).filter((a) => a.choice >= 0) } }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learn-path', eid] }); void qc.invalidateQueries({ queryKey: ['learn-today'] }); void qc.invalidateQueries({ queryKey: ['badges', eid] }); },
+    mutationFn: (qs: PracticeQuestion[]) => api<{ data: PracticeResult }>(base, { method: 'POST', body: { answers: qs.map((x) => ({ key: x.key, choice: chosen[x.key] ?? -1 })).filter((a) => a.choice >= 0) } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learn-mastery', eid] }); void qc.invalidateQueries({ queryKey: ['learn-path', eid] }); void qc.invalidateQueries({ queryKey: ['learn-today'] }); void qc.invalidateQueries({ queryKey: ['badges', eid] }); },
   });
   const again = () => { setRound((r) => r + 1); setI(0); setChosen({}); setHint(false); submit.reset(); };
-  const back = `/learn/enrolments/${eid}`;
-  const title = isMock ? t('pth.mock') : isRecap ? t('pth.recap', { n: number }) : unitTitle ?? t('pth.unit', { n: number });
+  const back = isMastery ? `/learn/enrolments/${eid}/mastery` : `/learn/enrolments/${eid}`;
+  const title = isMastery ? t('pth.masteryQuiz', { code: n }) : isMock ? t('pth.mock') : isRecap ? t('pth.recap', { n: number }) : unitTitle ?? t('pth.unit', { n: number });
 
   return (
     <div className="sw-in mx-auto max-w-2xl">
       <Link to={back} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('pth.back')}</Link>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-muted">{isMock ? t('pth.mockDo') : isRecap ? t('pth.recapDo') : t('pth.check')}</p>
+          <p className="text-[13px] font-semibold text-muted">{isMastery ? t('pth.masteryDo') : isMock ? t('pth.mockDo') : isRecap ? t('pth.recapDo') : t('pth.check')}</p>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
         </div>
-        {isMock ? (q.data && !submit.data && <Countdown minutes={MOCK_MINUTES} onEnd={() => submit.mutate(q.data)} />) : <AskCoach eid={eid} unit={isRecap ? undefined : number} />}
+        {isMastery ? null : isMock ? (q.data && !submit.data && <Countdown minutes={MOCK_MINUTES} onEnd={() => submit.mutate(q.data)} />) : <AskCoach eid={eid} unit={isRecap ? undefined : number} />}
       </div>
       <p className="mt-1 text-[12px] text-muted">{t('pth.practiceNote')}</p>
       {q.isError ? (
         <Card className="mt-5 p-6 text-[15px] text-muted">{q.error instanceof ApiError ? q.error.message : t('common.error')}</Card>
       ) : !q.data ? <Skeleton className="mt-5 h-72 rounded-2xl" /> : submit.data ? (
-        <Result r={submit.data.data} pass={isMock ? PASS_MOCK : isRecap ? PASS_RECAP : PASS_PRACTICE} unit={title} back={back} onAgain={again} />
+        <Result r={submit.data.data} pass={isMastery ? 80 : isMock ? PASS_MOCK : isRecap ? PASS_RECAP : PASS_PRACTICE} unit={title} back={back} onAgain={again} />
       ) : (
-        <Question q={q.data[i]!} n={i + 1} total={q.data.length} chosen={chosen[q.data[i]!.key]} hint={hint} exam={isMock}
+        <Question q={q.data[i]!} n={i + 1} total={q.data.length} chosen={chosen[q.data[i]!.key]} hint={hint} exam={isMock || isMastery}
           onHint={() => setHint(true)} onChoose={(c) => setChosen((x) => (q.data[i]!.key in x ? x : { ...x, [q.data[i]!.key]: c }))}
           last={i === q.data.length - 1} busy={submit.isPending}
           onNext={() => { if (i === q.data.length - 1) submit.mutate(q.data); else { setI(i + 1); setHint(false); } }} />

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Learning\LearnCoach;
 use App\Learning\LearnContent;
 use App\Learning\LearningPath;
+use App\Learning\Mastery;
 use App\Learning\UnitBadges;
 use App\Models\Activity;
 use App\Models\Enrolment;
@@ -62,6 +63,29 @@ final class PathController extends Controller
         $doneAt = isset($data['done_at']) ? Carbon::parse($data['done_at']) : null;
 
         return response()->json(['data' => LearningPath::submit($enrolment, $kind, $number, array_values($data['answers']), $doneAt)], 201);
+    }
+
+    /** P5-1: the learner's mastery of every outcome (quizzes for knowledge, clean passes for practical work). */
+    public function mastery(Request $request, Enrolment $enrolment): JsonResponse
+    {
+        $this->own($request, $enrolment);
+
+        return response()->json(['data' => Mastery::for($enrolment)])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function masteryQuestions(Request $request, Enrolment $enrolment, string $code): JsonResponse
+    {
+        $this->own($request, $enrolment);
+
+        return response()->json(['data' => ['questions' => Mastery::questions($enrolment, $code, LearnContent::locale($request->query('locale')))]])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function masterySubmit(Request $request, Enrolment $enrolment, string $code): JsonResponse
+    {
+        $this->own($request, $enrolment);
+        $data = $request->validate(['answers' => ['required', 'array', 'min:1', 'max:'.Mastery::QUIZ_SIZE], 'answers.*.key' => ['required', 'string', 'max:90'], 'answers.*.choice' => ['required', 'integer', 'between:0,9']]);
+
+        return response()->json(['data' => Mastery::submit($enrolment, $code, array_values($data['answers']))], 201);
     }
 
     /** J2: the learner's unit badges. */

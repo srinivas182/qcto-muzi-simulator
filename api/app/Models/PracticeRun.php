@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property int $score
  * @property int $questions
  * @property list<string> $wrong
+ * @property string|null $outcome P5-1: the outcome a mastery quiz proves
  * @property Carbon $created_at
  */
 class PracticeRun extends Model
@@ -27,7 +28,7 @@ class PracticeRun extends Model
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['enrolment_id', 'kind', 'unit', 'score', 'questions', 'wrong'];
+    protected $fillable = ['enrolment_id', 'kind', 'unit', 'score', 'questions', 'wrong', 'outcome'];
 
     protected function casts(): array
     {

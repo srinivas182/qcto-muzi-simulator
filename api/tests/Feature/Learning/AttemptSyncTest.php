@@ -1660,4 +1660,43 @@ final class AttemptSyncTest extends AccessTestCase
         $mock = collect($get('/path')->json('data.stops'))->firstWhere('type', 'mock');
         $this->assertSame([100, true], [$mock['best'], $mock['done']]);
     }
+
+    public function test_p5_1_mastery_needs_80_percent_on_the_quiz_and_two_clean_passes(): void
+    {
+        $l1 = $this->a['L1']->outcomeCodes()[0];
+        $s1 = $this->a['S1']->outcomeCodes()[0];
+        $check = fn (int $n) => ['id' => "mq{$n}x", 'type' => 'check', 'prompt' => "Mastery {$n}?", 'options' => ['Right', 'Wrong'], 'answer' => 0, 'explain' => 'Because.', 'outcome' => $l1, 'bank' => true];
+        [$blocks] = LessonContent::clean([['id' => 'txt1', 'type' => 'text', 'body' => 'Teach it.'], ...array_map($check, range(1, 6))]);
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L1']->update(['content' => ['blocks' => $blocks, 'i18n' => [], 'review' => ['en' => ['by' => 'HQ']]]]), platform: true);
+        $eid = $this->enrolment->id;
+        $get = fn (string $path) => $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}{$path}"), $this->bearer($this->token));
+        $row = fn (string $code) => collect($get('/mastery')->assertOk()->json('data.outcomes'))->firstWhere('code', $code);
+
+        // Knowledge: the quiz is offered (6 questions), and only 80% or more counts.
+        $this->assertSame(['questions' => 6, 'ready' => true, 'best' => null, 'met' => false], $row($l1)['quiz']);
+        $qs = $get("/mastery/{$l1}")->assertOk()->json('data.questions');
+        $this->assertCount(6, $qs);
+        $post = fn (array $answers) => $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/mastery/{$l1}"), ['answers' => $answers], $this->bearer($this->token));
+        $wrongOnce = array_map(fn ($q, $i) => ['key' => $q['key'], 'choice' => $i < 2 ? 1 : 0], $qs, array_keys($qs));
+        $this->assertSame([67, false], [$post($wrongOnce)->assertCreated()->json('data.score'), false]);
+        $this->assertFalse($row($l1)['met']);
+        $post(array_map(fn ($q) => ['key' => $q['key'], 'choice' => 0], $qs))->assertCreated()->assertJsonPath('data.passed', true);
+        $this->assertTrue($row($l1)['met']);
+
+        // Practical: two clean passes; a pass with a hint does not count.
+        $this->assertSame(0, $row($s1)['jobs']['passes']);
+        $hinted = [['step' => 'unplug', 'action' => 'hint'], ...self::RIGHT];
+        $this->sync([$this->item('S1', ['result' => ['events' => $hinted]]), $this->item('S1')])->assertOk();
+        $this->assertSame([1, false], [$row($s1)['jobs']['passes'], $row($s1)['met']]);
+        $this->sync([$this->item('S1', ['mode' => 'job'])])->assertOk();
+        $this->assertSame([2, true], [$row($s1)['jobs']['passes'], $row($s1)['jobs']['met']]);
+
+        // An outcome with too few questions has no quiz yet; only the learner's own enrolment.
+        $get('/mastery/NOPE-1')->assertUnprocessable();
+        [$other] = $this->enrolled($this->ubuntu, Package::query()->firstOrFail());
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/mastery"), $this->bearer($other))->assertNotFound();
+        $summary = $get('/mastery')->json('data.summary');
+        $this->assertGreaterThanOrEqual(2, $summary['met']);
+        $this->assertFalse($get('/mastery')->json('data.ready'));
+    }
 }
