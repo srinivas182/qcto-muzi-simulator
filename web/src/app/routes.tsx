@@ -114,6 +114,7 @@ export const routes: RouteObject[] = [
           { path: 'learn/enrolments/:eid/simulators/:aid', lazy: page(() => import('../pages/learn/Simulator')) },
           { path: 'learn/enrolments/:eid/rush', lazy: page(() => import('../pages/learn/Rush')) },
           { path: 'learn/enrolments/:eid/practice/:kind/:n', lazy: page(() => import('../pages/learn/Practice')) }, // J1
+          { path: 'learn/enrolments/:eid/mastery', lazy: page(() => import('../pages/learn/Mastery')) }, // P5-1
           { path: '*', element: <Fallback /> },
         ],
       },

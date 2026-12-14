@@ -72,6 +72,30 @@ describe('J1 learning path', () => {
     expect(await screen.findByText(/You need 70% to complete it/)).toBeInTheDocument();
   });
 
+  it('P5-1: my mastery shows every outcome, proven or not, and its quiz needs 80% with no hints', async () => {
+    const mastery = { data: { ready: false, summary: { outcomes: 2, met: 1, percent: 50 }, outcomes: [
+      { code: 'TS-1.1', unit: 1, area: 'Service desk', title: 'Greet the user', met: true, quiz: { questions: 12, ready: true, best: 90, met: true }, jobs: null },
+      { code: 'TS-PM01-PA0101', unit: 1, area: 'Service desk', title: 'Log a call', met: false, quiz: null, jobs: { passes: 1, needed: 2, simulators: [{ id: 's1', title: 'A call comes in' }], met: false } },
+    ] } };
+    mockApi({
+      '/learn/enrolments/e1/path': path,
+      '/learn/enrolments/e1/mastery': mastery,
+      '/learn/enrolments/e1/mastery/TS-1.1': (init?: RequestInit) => init?.method === 'POST'
+        ? { data: { score: 70, passed: false, correct: 0, total: 1, results: [], unit_done: false } }
+        : { data: { questions: [q('a:b1', 'What do you do first?', 1)] } },
+    }, learner());
+    renderAt('/learn/enrolments/e1/mastery');
+    expect(await screen.findByText('1 of 2 outcomes proven')).toBeInTheDocument();
+    expect(screen.getByRole('meter', { name: 'My mastery' })).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByRole('link', { name: /Clean passes 1\/2/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?run=job');
+    fireEvent.click(screen.getByRole('link', { name: /Quiz 90%/ }));
+    expect(await screen.findByRole('heading', { name: 'Mastery quiz: TS-1.1' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hint/i })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /Open the case/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'See my score' }));
+    expect(await screen.findByText(/You need 80% to complete it/)).toBeInTheDocument();
+  });
+
   it('the coach answers about the unit and shows the questions left today', async () => {
     const fetch = mockApi({
       '/learn/enrolments/e1/path': path,

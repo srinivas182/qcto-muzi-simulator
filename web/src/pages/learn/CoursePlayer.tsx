@@ -217,6 +217,7 @@ export function CourseOverview() {
       <div className="mt-6"><RecapCard eid={eid} /></div>
       <h2 className="mt-6 text-[16px] font-bold text-ink">{t('pth.other')}</h2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {tile(`/learn/enrolments/${eid}/mastery`, Award, t('pth.mastery'), t('pth.masteryLead'))}
         {tile(`/learn/simulate?e=${eid}`, Box, t('lsec.simulate'), t('cp.simsLead', { n: sims }))}
         {tile(`/learn/enrolments/${eid}/cards`, Layers, t('lsec.cards'), t('lsec.cardsLead'))}
         {tile(`/learn/enrolments/${eid}/assessments`, ClipboardCheck, t('as.title'), t('as.cardLead'))}
