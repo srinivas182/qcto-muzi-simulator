@@ -262,7 +262,7 @@ final class ScenarioStudio
     {
         $d = $a->draft ?? $a->content ?? [];
         // P2a-3: keep the customer's voice, a coding job's workbench and its outcome (they were dropped before).
-        $scenario = array_intersect_key((array) $d, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'outcome']));
+        $scenario = array_intersect_key((array) $d, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'outcome']));
 
         return [
             'scenario' => $scenario + ['scene' => 'pc-bench', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []],

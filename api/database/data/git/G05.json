@@ -1,0 +1,104 @@
+{
+  "code": "G05",
+  "title": "Push your branch and open a pull request",
+  "summary": "Share your fix with the team the way the team works: a pull request.",
+  "family": "Version control with Git",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "PM01-PA0403",
+    "PM01-PA0404"
+  ],
+  "content": {
+    "scene": "git-terminal",
+    "pass_mark": 70,
+    "outcome": "PM01-PA0403",
+    "job": null,
+    "git": {
+      "task": {
+        "title": "Push your fix-zone-b branch to origin, open a pull request into main, and merge it once it's open.",
+        "detail": "Then bring the merged main down to your laptop"
+      },
+      "ticket": {
+        "from": "Fatima Patel",
+        "role": "Dispatch lead, QuickDrop Couriers",
+        "text": "Musa reviewed your fix on WhatsApp and said it's fine. Put it through a pull request so we have a record."
+      },
+      "requirements": [
+        "origin has your branch.",
+        "A pull request from fix-zone-b into main is opened and merged.",
+        "Your local main has the fix."
+      ],
+      "start": {
+        "commits": [
+          {
+            "id": "c1",
+            "parents": [],
+            "message": "Add the delivery fee table",
+            "author": "Musa",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          },
+          {
+            "id": "c2",
+            "parents": [
+              "c1"
+            ],
+            "message": "Raise zone B to R45",
+            "author": "You",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 45 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          }
+        ],
+        "branches": {
+          "main": "c1",
+          "fix-zone-b": "c2"
+        },
+        "head": "fix-zone-b",
+        "remote": {
+          "main": "c1"
+        }
+      },
+      "goals": [
+        {
+          "kind": "pushed",
+          "branch": "fix-zone-b"
+        },
+        {
+          "kind": "pr",
+          "branch": "fix-zone-b",
+          "merged": true
+        },
+        {
+          "kind": "committed",
+          "path": "fees.js",
+          "contains": "B: 45",
+          "branch": "main"
+        },
+        {
+          "kind": "remote-has",
+          "branch": "main",
+          "path": "fees.js",
+          "contains": "B: 45"
+        }
+      ],
+      "hints": [
+        "git push -u origin fix-zone-b sends your branch to origin.",
+        "gh pr create --title \"Raise zone B to R45\" --base main opens it; gh pr merge merges it.",
+        "git switch main, then git pull, brings the merge down."
+      ],
+      "solution": [
+        "git push -u origin fix-zone-b",
+        "gh pr create --title \"Raise zone B to R45\" --base main",
+        "gh pr merge",
+        "git switch main",
+        "git pull"
+      ]
+    }
+  }
+}

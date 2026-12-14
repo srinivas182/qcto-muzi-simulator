@@ -57,6 +57,8 @@ export interface ScenarioContent {
   voice?: 'female' | 'male';
   /** P2a: a coding workbench job (scene kit "code"). Its steps are built by the server. */
   workbench?: Workbench;
+  /** P2b-3: a Git simulator job (scene kit "git"). Its one step is built by the server. */
+  git?: GitLevel;
   /** P2a-3: a coding job's outcome (the server puts it on every step it builds). */
   outcome?: string | null;
 }
@@ -95,6 +97,40 @@ export interface Workbench {
    */
   notebook?: { cells: NotebookCell[] } | null;
 }
+
+/** P2b-3: a Git job: the request, the repository it starts from, and the goals checked on the end state. */
+export interface GitLevel {
+  task: { title: string; detail: string };
+  ticket: { from: string; role: string; text: string } | null;
+  requirements: string[];
+  start: GitStart;
+  goals: GitGoal[];
+  hints: string[];
+  /** Authoring only: the reference commands and edits the engine plays in CI. Never sent to learners. */
+  solution?: GitStep[];
+}
+/** How a Git job starts: files on disk, history, branches and the remote. */
+export interface GitStart {
+  files?: Record<string, string>;
+  commits: { id: string; parents: string[]; message: string; author?: string; tree: Record<string, string> }[];
+  branches: Record<string, string>;
+  head: string;
+  remote?: Record<string, string> | null;
+  user?: string;
+}
+/** What must be true at the end; any route that gets there passes. */
+export type GitGoal =
+  | { kind: 'committed'; path: string; contains?: string; branch?: string }
+  | { kind: 'clean' }
+  | { kind: 'branch'; name: string }
+  | { kind: 'no-branch'; name: string }
+  | { kind: 'on'; name: string }
+  | { kind: 'merged'; from: string; into: string }
+  | { kind: 'pushed'; branch: string }
+  | { kind: 'pr'; branch: string; merged?: boolean }
+  | { kind: 'no-markers'; branch?: string }
+  | { kind: 'remote-has'; branch: string; path: string; contains: string };
+export type GitStep = string | { edit: string; content: string };
 
 /** A notebook cell: text that explains, given code (field data, read-only), or code the learner writes or fixes. */
 export type NotebookCell =

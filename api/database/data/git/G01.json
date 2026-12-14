@@ -1,0 +1,69 @@
+{
+  "code": "G01",
+  "title": "First commit: save the fee table",
+  "summary": "Start tracking the delivery app in Git and make the first commit.",
+  "family": "Version control with Git",
+  "difficulty": "easy",
+  "minutes": 10,
+  "weight": 1,
+  "outcomes": [
+    "PM01-PA0401",
+    "PM01-PA0403"
+  ],
+  "content": {
+    "scene": "git-terminal",
+    "pass_mark": 70,
+    "outcome": "PM01-PA0401",
+    "job": null,
+    "git": {
+      "task": {
+        "title": "Stage fees.js and README.md and make the first commit with a clear message.",
+        "detail": "Then check that git status says the working tree is clean"
+      },
+      "ticket": {
+        "from": "Fatima Patel",
+        "role": "Dispatch lead, QuickDrop Couriers, Durban",
+        "text": "Our fee table only lives on Musa's laptop. Put it in Git so nobody loses it again."
+      },
+      "requirements": [
+        "Both files are in the commit.",
+        "The message says what the commit adds.",
+        "Nothing is left uncommitted."
+      ],
+      "start": {
+        "files": {
+          "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+          "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+        },
+        "commits": [],
+        "branches": {},
+        "head": "main",
+        "remote": null
+      },
+      "goals": [
+        {
+          "kind": "committed",
+          "path": "fees.js"
+        },
+        {
+          "kind": "committed",
+          "path": "README.md"
+        },
+        {
+          "kind": "clean"
+        }
+      ],
+      "hints": [
+        "git status shows what Git sees.",
+        "git add . stages every file.",
+        "git commit -m \"Add the fee table\" saves the staged files."
+      ],
+      "solution": [
+        "git status",
+        "git add .",
+        "git commit -m \"Add the delivery fee table\"",
+        "git status"
+      ]
+    }
+  }
+}

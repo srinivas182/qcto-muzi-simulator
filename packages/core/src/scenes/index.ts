@@ -9,7 +9,7 @@ export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
 /** `kit`: bench (3D, the default), desk (simulated desktop apps, Sprint 6.2), talk, or code (P2a coding workbench). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code'; detail_kb?: number; objects: Record<string, SceneObject> }
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -289,6 +289,11 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
   'code-workbench': { id: 'code-workbench', title: 'Coding workbench (write, fix and test code)', kit: 'code', programmes: ['javascript-programmer', 'python-programmer', 'cpp-programmer', 'spatial-data-scientist'], objects: {
     code: o('ready', 'Your code', 'Ikhodi yakho', 'Ikhowudi yakho', 'Jou kode'),
     why: o('empty', 'Why it broke', 'Kungani kwaphuka', 'Kutheni kwaphuka', 'Hoekom dit gebreek het'),
+  } },
+  // P2b-3: the Git simulator. One job on a small repository; "git" reports pass when every goal is met.
+  'git-terminal': { id: 'git-terminal', title: 'Git terminal (branches, merges, pull requests)', kit: 'git', programmes: ['javascript-programmer', 'python-programmer', 'cpp-programmer'], objects: {
+    // Not shown to learners (a Git job has no objects to tap), so one label: the app bundles this catalogue.
+    git: o('ready', 'Your repository', 'Your repository', 'Your repository', 'Your repository'),
   } },
 };
 

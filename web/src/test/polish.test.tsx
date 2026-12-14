@@ -13,7 +13,7 @@ describe('W6 polish', () => {
     renderAt('/admin');
     await screen.findAllByRole('link', { name: /admin.learners|Learners/ });
     act(() => { window.dispatchEvent(new Event(TOUR_EVENT)); });
-    const tour = screen.getByRole('dialog', { name: 'Welcome tour' });
+    const tour = await screen.findByRole('dialog', { name: 'Welcome tour' }, { timeout: 5000 }); // the tour loads on demand: wait for it on a busy CI runner
     expect(tour).toHaveTextContent('Welcome to your academy');
     expect(tour).toHaveTextContent('1 of 5'); // welcome, dashboard, learners, website, end
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));

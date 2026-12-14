@@ -23,7 +23,9 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.explore.', 'sim.talk.ring', '
   // toggles, talk transcript, results downloads, logbook statement, account recovery.
   'sim.guide.choose', 'sim.guide.thisOne', 'sim.guide.why', 'sim.guided', 'sim.showMe', 'sim.watched', 'sim.talk.transcript', 'sim.talk.reply', 'sim.sound', 'sim.voice',
   'sim.loading3d', 'sim.no3d', 'sim.backToBench', 'as.sr.', 'as.lb.open', 'as.lb.photoSize', 'as.lb.saved', 'as.lb.statement', 'lh.detailsPage', 'lh.detailsLead', 'lh.notRegistered',
-  'auth.forgot', 'auth.useRecovery', 'auth.recovery', 'auth.sendLink', 'auth.backToSignIn', 'auth.linkSent'];
+  'auth.forgot', 'auth.useRecovery', 'auth.recovery', 'auth.sendLink', 'auth.backToSignIn', 'auth.linkSent',
+  // P2b-3: the web Rewards page (league, strengths, badges, weekly goal); the app shows level, streak and stars.
+  'rw.league', 'rw.badge', 'rw.st.', 'rw.strengths', 'rw.week', 'rw.xp'];
 /**
  * C5: single web-only keys inside shared prefixes, matched exactly (a prefix like 'sim.at' would also catch a
  * future 'sim.atRisk'): the 3D tip and parts toggles, Explore the bench, and the web runner's extra lines; and (M1)
@@ -31,6 +33,7 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.explore.', 'sim.talk.ring', '
  * that no key the app uses is ever stripped (test/strip.test.ts).
  */
 const WEB_ONLY_EXACT = new Set([
+  'rw.title', 'rw.practise', 'rw.toNext', 'rw.levelN', 'rw.streakHelp', 'rw.streakToday', 'rw.streakKeep', 'rw.starsLead', 'rw.earned', 'rw.notYet', 'rw.fair', 'rw.newBest', 'rw.levelUp',
   'sim.right', 'sim.customer', 'sim.at', 'sim.nowPractise', 'sim.tip3d', 'sim.tapHere', 'sim.partsShow',
   'sim.partsHide', 'common.search', 'common.saving', 'common.loading', 'common.retry', 'common.builtIn',
   'common.custom', 'common.assigned', 'common.noAccess.title', 'common.noAccess.body', 'common.notFound.title',

@@ -1,0 +1,95 @@
+{
+  "code": "G03",
+  "title": "Merge the zone C branch",
+  "summary": "Zone C is checked: bring it into main.",
+  "family": "Version control with Git",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "PM01-PA0402",
+    "PM01-PA0404"
+  ],
+  "content": {
+    "scene": "git-terminal",
+    "pass_mark": 70,
+    "outcome": "PM01-PA0402",
+    "job": null,
+    "git": {
+      "task": {
+        "title": "Merge the zone-c branch into main, then delete the zone-c branch.",
+        "detail": "You are on zone-c now"
+      },
+      "ticket": {
+        "from": "Fatima Patel",
+        "role": "Dispatch lead, QuickDrop Couriers",
+        "text": "Zone C is approved. Put it into main so the drivers' app picks it up."
+      },
+      "requirements": [
+        "main has zone C.",
+        "The zone-c branch is deleted once merged."
+      ],
+      "start": {
+        "commits": [
+          {
+            "id": "c1",
+            "parents": [],
+            "message": "Add the delivery fee table",
+            "author": "Musa",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          },
+          {
+            "id": "c2",
+            "parents": [
+              "c1"
+            ],
+            "message": "Add zone C at R50",
+            "author": "You",
+            "tree": {
+              "fees.js": "// Delivery fees in rands\nconst FEES = { A: 25, B: 40, C: 50 };\n\nfunction fee(zone) {\n  return FEES[zone] ?? 60;\n}\n",
+              "README.md": "# QuickDrop\nDelivery fees for our drivers' app.\n"
+            }
+          }
+        ],
+        "branches": {
+          "main": "c1",
+          "zone-c": "c2"
+        },
+        "head": "zone-c",
+        "remote": null
+      },
+      "goals": [
+        {
+          "kind": "on",
+          "name": "main"
+        },
+        {
+          "kind": "committed",
+          "path": "fees.js",
+          "contains": "C: 50",
+          "branch": "main"
+        },
+        {
+          "kind": "no-branch",
+          "name": "zone-c"
+        },
+        {
+          "kind": "clean"
+        }
+      ],
+      "hints": [
+        "You merge INTO the branch you are on: switch to main first.",
+        "git merge zone-c",
+        "git branch -d zone-c removes the branch."
+      ],
+      "solution": [
+        "git switch main",
+        "git merge zone-c",
+        "git branch -d zone-c"
+      ]
+    }
+  }
+}

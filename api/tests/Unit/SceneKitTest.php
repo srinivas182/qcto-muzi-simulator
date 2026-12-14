@@ -13,7 +13,7 @@ final class SceneKitTest extends TestCase
     public function test_the_server_knows_all_kit_scenes_and_their_objects(): void
     {
         $scenes = ScenarioContent::scenes();
-        $this->assertSame(['agent-desk', 'analyst-desk', 'code-desk', 'code-workbench', 'dev-desk', 'drone-bench', 'flight-desk', 'founder-desk', 'helpdesk-desk', 'laptop-bench', 'net-corner', 'office-desk', 'pc-bench', 'phone-bench', 'phone-call', 'robot-cell', 'server-room', 'shop-counter', 'soc-desk'], (function (array $k) {
+        $this->assertSame(['agent-desk', 'analyst-desk', 'code-desk', 'code-workbench', 'dev-desk', 'drone-bench', 'flight-desk', 'founder-desk', 'git-terminal', 'helpdesk-desk', 'laptop-bench', 'net-corner', 'office-desk', 'pc-bench', 'phone-bench', 'phone-call', 'robot-cell', 'server-room', 'shop-counter', 'soc-desk'], (function (array $k) {
             sort($k);
 
             return $k;
