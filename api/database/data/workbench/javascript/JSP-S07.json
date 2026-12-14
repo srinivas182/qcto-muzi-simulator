@@ -1,0 +1,292 @@
+{
+  "code": "JSP-S07",
+  "title": "Load-shedding app freezes",
+  "summary": "The warning countdown makes the app freeze. Find the bug in the loop and fix it.",
+  "family": "Loops and arrays",
+  "difficulty": "easy",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0503",
+    "JSP-PM02-PA0702"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0503",
+    "job": null,
+    "workbench": {
+      "mode": "fix",
+      "file": "countdown.js",
+      "task": {
+        "title": "countdown(minutes, step) never finishes. Fix it so it returns the warning times.",
+        "detail": "60 minutes in steps of 15 → [60, 45, 30, 15]",
+        "lines": "5–8"
+      },
+      "topic": "while loops, and assignment operators (PA0503, PA0702)",
+      "ticket": {
+        "from": "Kabelo Molefe",
+        "role": "Product owner, PowerWatch app",
+        "text": "Users say the app freezes when they open the load-shedding warning screen. We have hundreds of 1-star reviews."
+      },
+      "requirements": [
+        "Start at minutes and go down by step each time.",
+        "Stop before 0 (0 is not a warning)."
+      ],
+      "example": "countdown(60, 15) → [60, 45, 30, 15]",
+      "starter": "// Load-shedding app: warnings before the power goes off (minutes)\nfunction countdown(minutes, step) {\n  const marks = [];\n  let left = minutes;\n  while (left > 0) {\n    marks.push(left);\n    left - step;\n  }\n  return marks;\n}\n",
+      "solution": "// Load-shedding app: warnings before the power goes off (minutes)\nfunction countdown(minutes, step) {\n  const marks = [];\n  let left = minutes;\n  while (left > 0) {\n    marks.push(left);\n    left -= step;\n  }\n  return marks;\n}\n",
+      "tests": [
+        {
+          "name": "An hour in 15-minute steps",
+          "call": "countdown(60, 15)",
+          "expect": [
+            60,
+            45,
+            30,
+            15
+          ]
+        },
+        {
+          "name": "Half an hour in 10s",
+          "call": "countdown(30, 10)",
+          "expect": [
+            30,
+            20,
+            10
+          ]
+        },
+        {
+          "name": "Already off",
+          "call": "countdown(0, 5)",
+          "expect": []
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Steps that do not divide evenly",
+          "call": "countdown(25, 10)",
+          "expect": [
+            25,
+            15,
+            5
+          ]
+        }
+      ],
+      "hints": [
+        "The coach says the loop never ends. What has to change inside it for left > 0 to become false?",
+        "left - step works out a number, but does it change left?",
+        "Use left -= step (or left = left - step)."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Warnings (minutes before)",
+        "call": "countdown(60, 15)",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Schedule 1",
+            "call": "countdown(60, 5)",
+            "expect": [
+              60,
+              55,
+              50,
+              45,
+              40,
+              35,
+              30,
+              25,
+              20,
+              15,
+              10,
+              5
+            ]
+          },
+          {
+            "name": "Schedule 2",
+            "call": "countdown(45, 10)",
+            "expect": [
+              45,
+              35,
+              25,
+              15,
+              5
+            ]
+          },
+          {
+            "name": "Schedule 3",
+            "call": "countdown(60, 30)",
+            "expect": [
+              60,
+              30
+            ]
+          },
+          {
+            "name": "Schedule 4",
+            "call": "countdown(60, 5)",
+            "expect": [
+              60,
+              55,
+              50,
+              45,
+              40,
+              35,
+              30,
+              25,
+              20,
+              15,
+              10,
+              5
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Schedule 1",
+            "call": "countdown(90, 30)",
+            "expect": [
+              90,
+              60,
+              30
+            ]
+          },
+          {
+            "name": "Schedule 2",
+            "call": "countdown(60, 5)",
+            "expect": [
+              60,
+              55,
+              50,
+              45,
+              40,
+              35,
+              30,
+              25,
+              20,
+              15,
+              10,
+              5
+            ]
+          },
+          {
+            "name": "Schedule 3",
+            "call": "countdown(120, 15)",
+            "expect": [
+              120,
+              105,
+              90,
+              75,
+              60,
+              45,
+              30,
+              15
+            ]
+          },
+          {
+            "name": "Schedule 4",
+            "call": "countdown(45, 15)",
+            "expect": [
+              45,
+              30,
+              15
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Schedule 1",
+            "call": "countdown(30, 30)",
+            "expect": [
+              30
+            ]
+          },
+          {
+            "name": "Schedule 2",
+            "call": "countdown(60, 5)",
+            "expect": [
+              60,
+              55,
+              50,
+              45,
+              40,
+              35,
+              30,
+              25,
+              20,
+              15,
+              10,
+              5
+            ]
+          },
+          {
+            "name": "Schedule 3",
+            "call": "countdown(30, 15)",
+            "expect": [
+              30,
+              15
+            ]
+          },
+          {
+            "name": "Schedule 4",
+            "call": "countdown(90, 15)",
+            "expect": [
+              90,
+              75,
+              60,
+              45,
+              30,
+              15
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Schedule 1",
+            "call": "countdown(60, 30)",
+            "expect": [
+              60,
+              30
+            ]
+          },
+          {
+            "name": "Schedule 2",
+            "call": "countdown(90, 10)",
+            "expect": [
+              90,
+              80,
+              70,
+              60,
+              50,
+              40,
+              30,
+              20,
+              10
+            ]
+          },
+          {
+            "name": "Schedule 3",
+            "call": "countdown(25, 15)",
+            "expect": [
+              25,
+              10
+            ]
+          },
+          {
+            "name": "Schedule 4",
+            "call": "countdown(30, 15)",
+            "expect": [
+              30,
+              15
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4].map((n) => ({ name: `Schedule ${n}`, call: `countdown(${r.pick([30, 45, 60, 90, 120, 25])}, ${r.pick([5, 10, 15, 30])})` }))"
+  }
+}

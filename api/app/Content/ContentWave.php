@@ -55,7 +55,7 @@ final class ContentWave
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}
 
     /**
-     * @return array<string, array{lessons: int, scenarios: int, tests: int, skipped: int}>
+     * @return array<string, array{lessons: int, scenarios: int, tests: int, skipped: int, refreshed: int}>
      */
     public function load(?string $only = null): array
     {
@@ -73,8 +73,9 @@ final class ContentWave
                     continue;
                 }
                 $c = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);
-                $prev = $out[$code] ?? ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0];
-                $out[$code] = ['lessons' => $prev['lessons'] + $c['lessons'], 'scenarios' => $prev['scenarios'] + $c['scenarios'], 'tests' => $prev['tests'] + $c['tests'], 'skipped' => $prev['skipped'] + $c['skipped']];
+                $prev = $out[$code] ?? ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0, 'refreshed' => 0];
+                $out[$code] = ['lessons' => $prev['lessons'] + $c['lessons'], 'scenarios' => $prev['scenarios'] + $c['scenarios'], 'tests' => $prev['tests'] + $c['tests'],
+                    'skipped' => $prev['skipped'] + $c['skipped'], 'refreshed' => $prev['refreshed'] + $c['refreshed']];
             }
             // A programme in pilot go-live puts what was just loaded live (tests too, without an expert's sign-off).
             foreach (array_keys($out) as $code) {
@@ -88,7 +89,7 @@ final class ContentWave
 
     /**
      * @param  class-string  $pack
-     * @return array{lessons: int, scenarios: int, tests: int, skipped: int}
+     * @return array{lessons: int, scenarios: int, tests: int, skipped: int, refreshed: int}
      */
     private function pack(string $programme, string $pack): array
     {
@@ -96,7 +97,7 @@ final class ContentWave
         if ($version === null) {
             throw new RuntimeException("{$programme} has no published version: import the programmes first.");
         }
-        $count = ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0];
+        $count = ['lessons' => 0, 'scenarios' => 0, 'tests' => 0, 'skipped' => 0, 'refreshed' => 0];
         $exists = fn (string $code) => Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->exists();
 
         DB::transaction(function () use ($pack, $version, $exists, &$count): void {
@@ -110,7 +111,10 @@ final class ContentWave
             // Simulators first, so lessons can link to them with a "Try it" block.
             foreach (method_exists($pack, 'scenarios') ? $pack::scenarios() : $pack::SCENARIOS as $s) {
                 if ($exists($s['code'])) {
-                    $count['skipped']++;
+                    // P2a-2: a coding job proven by the checking engine is refreshed from its file, but only while no
+                    // person has edited it in HQ (no updated_by, no draft); its content version goes up, so reviews and
+                    // attempts stay tied to what they saw.
+                    $count[$this->refreshWorkbench($version, $s) ? 'refreshed' : 'skipped']++;
 
                     continue;
                 }
@@ -164,5 +168,25 @@ final class ContentWave
         });
 
         return $count;
+    }
+
+    /** @param array<string, mixed> $s */
+    private function refreshWorkbench(ProgrammeVersion $version, array $s): bool
+    {
+        if (($s['content']['scene'] ?? null) !== 'code-workbench') {
+            return false;
+        }
+        $a = Activity::query()->where('programme_version_id', $version->id)->where('code', $s['code'])->first();
+        if ($a === null || $a->updated_by !== null || $a->draft !== null) {
+            return false;
+        }
+        [$content, $problems] = ScenarioContent::clean($s['content']);
+        if ($problems !== [] || $content['workbench'] == ($a->content['workbench'] ?? null)) {
+            return false;
+        }
+        $a->forceFill(['content' => $content + ['i18n' => $a->content['i18n'] ?? [], 'review' => $a->content['review'] ?? []],
+            'title' => $s['title'], 'summary' => $s['summary'], 'content_version' => $a->content_version + 1, 'published_at' => now()])->save();
+
+        return true;
     }
 }

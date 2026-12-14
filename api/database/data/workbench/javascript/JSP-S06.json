@@ -1,0 +1,231 @@
+{
+  "code": "JSP-S06",
+  "title": "Stokvel: who still owes this month",
+  "summary": "Write the list the stokvel treasurer reads out at the meeting: everyone who has not paid in full.",
+  "family": "Arrays and functions",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0410",
+    "JSP-PM02-PA0406",
+    "JSP-PM02-PA0401"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0410",
+    "job": null,
+    "workbench": {
+      "mode": "build",
+      "file": "stokvel.js",
+      "task": {
+        "title": "Write owing(members, due): the names of members who paid less than due, in the same order.",
+        "detail": "Return an array of names",
+        "lines": ""
+      },
+      "topic": "creating and filling arrays, push, filter and map (PA0401, PA0406, PA0410)",
+      "ticket": {
+        "from": "Gogo Mthembu",
+        "role": "Treasurer, Kwa-Thema Burial Stokvel",
+        "text": "I spend an hour every month working out who still owes. Can the phone just tell me?"
+      },
+      "requirements": [
+        "Each member has a name and paid (rands).",
+        "A member owes if paid is less than due.",
+        "Keep the members' order.",
+        "If everyone paid, return an empty array."
+      ],
+      "example": "due 200: Sipho 200, Nomsa 150, Joe 0\n→ ['Nomsa', 'Joe']",
+      "starter": "// Kwa-Thema stokvel: who still owes this month\nfunction owing(members, due) {\n\n}\n\nconsole.log(owing([{ name: 'Sipho', paid: 200 }, { name: 'Nomsa', paid: 150 }], 200));\n",
+      "solution": "function owing(members, due) {\n  return members.filter((m) => m.paid < due).map((m) => m.name);\n}\n",
+      "tests": [
+        {
+          "name": "Two still owe",
+          "call": "owing([{ name: 'Sipho', paid: 200 }, { name: 'Nomsa', paid: 150 }, { name: 'Joe', paid: 0 }], 200)",
+          "expect": [
+            "Nomsa",
+            "Joe"
+          ]
+        },
+        {
+          "name": "Everyone paid",
+          "call": "owing([{ name: 'Sipho', paid: 200 }], 200)",
+          "expect": []
+        },
+        {
+          "name": "No members yet",
+          "call": "owing([], 200)",
+          "expect": []
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Paid more than due is fine",
+          "call": "owing([{ name: 'Thandi', paid: 300 }, { name: 'Bheki', paid: 199 }], 200)",
+          "expect": [
+            "Bheki"
+          ]
+        },
+        {
+          "name": "Keeps the order",
+          "call": "owing([{ name: 'Zola', paid: 10 }, { name: 'Ama', paid: 20 }, { name: 'Lungi', paid: 500 }], 250)",
+          "expect": [
+            "Zola",
+            "Ama"
+          ]
+        }
+      ],
+      "hints": [
+        "Start with an empty array; loop over members; push the name when paid < due.",
+        "Or in one line: members.filter(...) keeps the ones who owe, then .map(...) turns them into names.",
+        "Compare with <, not <=: paying exactly the amount due is paid in full."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Still owing this month",
+        "call": "owing([{ name: 'Sipho', paid: 200 }, { name: 'Nomsa', paid: 150 }, { name: 'Joe', paid: 0 }], 200)",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Month 1",
+            "call": "owing([{ name: 'Nomsa', paid: 200 }, { name: 'Thandi', paid: 10 }], 200)",
+            "expect": [
+              "Thandi"
+            ]
+          },
+          {
+            "name": "Month 2",
+            "call": "owing([{ name: 'Ama', paid: 10 }, { name: 'Lungi', paid: 10 }], 200)",
+            "expect": [
+              "Ama",
+              "Lungi"
+            ]
+          },
+          {
+            "name": "Month 3",
+            "call": "owing([{ name: 'Joe', paid: 350 }, { name: 'Ama', paid: 250 }, { name: 'Sipho', paid: 250 }], 250)",
+            "expect": []
+          },
+          {
+            "name": "Month 4",
+            "call": "owing([{ name: 'Bheki', paid: 200 }, { name: 'Zola', paid: 250 }, { name: 'Thandi', paid: 350 }], 250)",
+            "expect": [
+              "Bheki"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Month 1",
+            "call": "owing([{ name: 'Joe', paid: 250 }, { name: 'Ama', paid: 200 }, { name: 'Nomsa', paid: 200 }, { name: 'Nomsa', paid: 250 }, { name: 'Ama', paid: 0 }, { name: 'Bheki', paid: 250 }], 250)",
+            "expect": [
+              "Ama",
+              "Nomsa",
+              "Ama"
+            ]
+          },
+          {
+            "name": "Month 2",
+            "call": "owing([{ name: 'Ama', paid: 250 }, { name: 'Ama', paid: 0 }, { name: 'Sipho', paid: 0 }, { name: 'Sipho', paid: 200 }, { name: 'Zola', paid: 0 }, { name: 'Ama', paid: 0 }], 250)",
+            "expect": [
+              "Ama",
+              "Sipho",
+              "Sipho",
+              "Zola",
+              "Ama"
+            ]
+          },
+          {
+            "name": "Month 3",
+            "call": "owing([{ name: 'Joe', paid: 250 }, { name: 'Zola', paid: 10 }, { name: 'Zola', paid: 10 }, { name: 'Joe', paid: 250 }], 250)",
+            "expect": [
+              "Zola",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Month 4",
+            "call": "owing([{ name: 'Lungi', paid: 500 }, { name: 'Sipho', paid: 600 }, { name: 'Zola', paid: 600 }, { name: 'Joe', paid: 600 }], 500)",
+            "expect": []
+          }
+        ],
+        [
+          {
+            "name": "Month 1",
+            "call": "owing([{ name: 'Thandi', paid: 0 }, { name: 'Sipho', paid: 50 }, { name: 'Bheki', paid: 50 }, { name: 'Bheki', paid: 200 }, { name: 'Ama', paid: 100 }], 100)",
+            "expect": [
+              "Thandi",
+              "Sipho",
+              "Bheki"
+            ]
+          },
+          {
+            "name": "Month 2",
+            "call": "owing([{ name: 'Lungi', paid: 0 }, { name: 'Bheki', paid: 200 }, { name: 'Zola', paid: 200 }, { name: 'Zola', paid: 10 }, { name: 'Lungi', paid: 200 }], 200)",
+            "expect": [
+              "Lungi",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Month 3",
+            "call": "owing([{ name: 'Joe', paid: 250 }, { name: 'Bheki', paid: 200 }, { name: 'Zola', paid: 250 }, { name: 'Thandi', paid: 250 }], 250)",
+            "expect": [
+              "Bheki"
+            ]
+          },
+          {
+            "name": "Month 4",
+            "call": "owing([{ name: 'Thandi', paid: 250 }, { name: 'Sipho', paid: 10 }, { name: 'Thandi', paid: 350 }, { name: 'Ama', paid: 350 }, { name: 'Nomsa', paid: 350 }], 250)",
+            "expect": [
+              "Sipho"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Month 1",
+            "call": "owing([{ name: 'Zola', paid: 200 }, { name: 'Lungi', paid: 150 }, { name: 'Sipho', paid: 300 }, { name: 'Thandi', paid: 10 }, { name: 'Bheki', paid: 10 }, { name: 'Bheki', paid: 0 }], 200)",
+            "expect": [
+              "Lungi",
+              "Thandi",
+              "Bheki",
+              "Bheki"
+            ]
+          },
+          {
+            "name": "Month 2",
+            "call": "owing([{ name: 'Thandi', paid: 200 }, { name: 'Zola', paid: 10 }, { name: 'Joe', paid: 250 }], 250)",
+            "expect": [
+              "Thandi",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Month 3",
+            "call": "owing([{ name: 'Nomsa', paid: 0 }, { name: 'Lungi', paid: 500 }, { name: 'Nomsa', paid: 0 }, { name: 'Bheki', paid: 0 }], 500)",
+            "expect": [
+              "Nomsa",
+              "Nomsa",
+              "Bheki"
+            ]
+          },
+          {
+            "name": "Month 4",
+            "call": "owing([{ name: 'Thandi', paid: 50 }], 100)",
+            "expect": [
+              "Thandi"
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4].map((n) => { const due = r.pick([100, 200, 250, 500]); const names = ['Sipho', 'Nomsa', 'Joe', 'Thandi', 'Bheki', 'Zola', 'Ama', 'Lungi']; const list = Array.from({ length: r.int(1, 6) }, () => `{ name: '${r.pick(names)}', paid: ${r.pick([0, due, due, due - 50, due + 100, 10])} }`); return { name: `Month ${n}`, call: `owing([${list.join(', ')}], ${due})` }; })"
+  }
+}

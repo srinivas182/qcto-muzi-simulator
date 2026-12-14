@@ -68,7 +68,7 @@ export interface WorkbenchTest { name: string; call: string; expect: unknown }
  */
 export interface Workbench {
   language: 'javascript';
-  mode: 'build' | 'fix';
+  mode: 'build' | 'fix' | 'review';
   task: { title: string; detail: string; lines: string };
   ticket: { from: string; role: string; text: string } | null;
   requirements: string[];
@@ -80,6 +80,27 @@ export interface Workbench {
   tests: WorkbenchTest[];
   hidden: WorkbenchTest[];
   hints: string[];
+  /** P2a-2: a pull request to review (mode "review"); `starter` holds the branch's code. */
+  review?: WorkbenchReview | null;
+  /** P2a-2: what the learner's code drives on screen. */
+  preview?: WorkbenchPreview | null;
+  /** P2a-2: more sets of checks made from new data (fresh practice); expected values come from the solution. */
+  fresh?: WorkbenchTest[][];
+}
+
+/** A pull request to review: who wants to merge what, the code before, and the questions asked step by step. */
+export interface WorkbenchReview {
+  title: string; author: string; branch: string; description: string;
+  before: string;
+  predict: { question: string; call: string; options: string[] };
+}
+
+/** Receipt: fixed lines and the code's result as the total. Board: the code's result as rows (array) or a big value. */
+export interface WorkbenchPreview {
+  kind: 'receipt' | 'board';
+  title: string;
+  call: string;
+  lines: { label: string; value: string }[];
 }
 
 /** Natural voice clips for a simulator (W2.3), per step: the instruction and the customer's line, where made. */

@@ -11,6 +11,7 @@ use App\Models\Programme;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeVersions;
 use App\Tenancy\TenantContext;
+use Database\Seeders\Content\JavaScriptWorkbench;
 use Tests\Feature\Access\AccessTestCase;
 
 /**
@@ -65,7 +66,7 @@ final class WorkbenchJobTest extends AccessTestCase
 
         $same = self::JOB;
         $same['workbench']['starter'] = $same['workbench']['solution'];
-        $this->assertContains('In a fix job, the starting code must contain the bug.', ScenarioContent::clean($same)[1]);
+        $this->assertContains('In a fix or review job, the starting code must contain the bug.', ScenarioContent::clean($same)[1]);
     }
 
     public function test_the_javascript_jobs_load_once_the_javascript_curriculum_is_published(): void
@@ -75,12 +76,34 @@ final class WorkbenchJobTest extends AccessTestCase
         app(TenantContext::class)->runAs(null, function (): void {
             $p = Programme::query()->create(['code' => 'javascript-programmer', 'prefix' => 'JSP', 'title' => 'JavaScript Programmer', 'family' => 'Services SETA: ICT and business services', 'position' => 21]);
             $versions = app(ProgrammeVersions::class);
-            $outcomes = array_map(fn ($c) => ['code' => $c, 'statement' => $c], ['JSP-PM02-PA0303', 'JSP-PM02-PA0701', 'JSP-PM02-PA0501', 'JSP-PM02-PA0402']);
+            $codes = array_values(array_unique(array_merge(...array_map(fn ($j) => $j['outcomes'], JavaScriptWorkbench::scenarios()))));
+            $outcomes = array_map(fn ($c) => ['code' => $c, 'statement' => $c], $codes);
             $versions->publish($versions->createDraft($p, ['summary' => 'JS', 'purpose' => '', 'occupations' => [], 'workplace_requirements' => [], 'tools' => [], 'to_confirm' => [], 'qualifications' => [],
                 'duty_areas' => [['number' => 1, 'title' => 'PM-02 Programme with JavaScript', 'outcomes' => $outcomes, 'evidence' => []]]], []));
         }, platform: true);
 
-        $this->assertSame(2, app(ContentWave::class)->load()['javascript-programmer']['scenarios']);
+        $this->assertSame(12, app(ContentWave::class)->load()['javascript-programmer']['scenarios']);
+        // A review job: its right answers are only in the scored steps; learners never get the fixed code.
+        $review = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S10')->firstOrFail(), platform: true);
+        $this->assertSame(['wbpredict', 'wblines', 'wbdecide', 'wbwhy'], array_column($review->content['steps'], 'id'));
+        $this->assertSame([['1'], ['6'], ['request']], array_column(array_slice($review->content['steps'], 0, 3), 'answers'));
+        $this->assertArrayNotHasKey('answer', $review->content['workbench']['review']['predict']);
+        $this->assertCount(4, $review->content['workbench']['fresh']);
+        $this->assertArrayNotHasKey('solution', ScenarioContent::localise($review->content, 'en')['workbench']);
+
+        // A later, proven version of a job refreshes it while nobody in HQ has edited it; an edited job is left alone.
+        app(TenantContext::class)->runAs(null, function (): void {
+            $a = Activity::query()->where('code', 'JSP-S01')->firstOrFail();
+            $content = $a->content;
+            unset($content['workbench']['fresh']);
+            $a->forceFill(['content' => $content])->save();
+            Activity::query()->where('code', 'JSP-S02')->update(['updated_by' => Activity::query()->value('id')]);
+        }, platform: true);
+        $again = app(ContentWave::class)->load()['javascript-programmer'];
+        $this->assertSame([0, 1, 11], [$again['scenarios'], $again['refreshed'], $again['skipped']]);
+        $s01 = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S01')->firstOrFail(), platform: true);
+        $this->assertSame(2, $s01->content_version);
+        $this->assertCount(4, $s01->content['workbench']['fresh']);
         $job = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S02')->firstOrFail(), platform: true);
         $this->assertSame(['scene' => 'code-workbench', 'mode' => 'fix'], ['scene' => $job->content['scene'], 'mode' => $job->content['workbench']['mode']]);
         $this->assertStringContainsString('i < taxis.length', (string) $job->content['workbench']['solution']);

@@ -1,0 +1,162 @@
+{
+  "code": "JSP-S10",
+  "title": "Review: delivery fees with switch",
+  "summary": "A teammate rewrote the delivery fee rules with switch. Review it before the shop's weekend sale.",
+  "family": "Conditions",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0806",
+    "JSP-PM01-PA0404"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0806",
+    "job": null,
+    "workbench": {
+      "mode": "review",
+      "file": "delivery.js",
+      "task": {
+        "title": "Review Musa's pull request: predict, run, mark the problem lines, then approve or request changes.",
+        "detail": "",
+        "lines": ""
+      },
+      "topic": "switch statements, and reviewing a pull request (PA0806, PA0404)",
+      "ticket": {
+        "from": "Musa Ngcobo",
+        "role": "Developer, Kasi Eats",
+        "text": "I tidied the delivery fees into a switch, much easier to read. Can you approve it today?"
+      },
+      "requirements": [
+        "Zone A: R25. Zone B: R40. Anywhere else: R60."
+      ],
+      "starter": "// Delivery fee by zone (rands)\nfunction deliveryFee(zone) {\n  let fee = 60;\n  switch (zone) {\n    case 'A':\n      fee = 25;\n    case 'B':\n      fee = 40;\n      break;\n  }\n  return fee;\n}\n",
+      "solution": "// Delivery fee by zone (rands)\nfunction deliveryFee(zone) {\n  let fee = 60;\n  switch (zone) {\n    case 'A':\n      fee = 25;\n      break;\n    case 'B':\n      fee = 40;\n      break;\n  }\n  return fee;\n}\n",
+      "review": {
+        "title": "Use switch for delivery zones",
+        "author": "Musa Ngcobo",
+        "branch": "switch-delivery-zones",
+        "description": "Replaced the if statements with a switch so new zones are easy to add. Behaviour should be the same.",
+        "before": "// Delivery fee by zone (rands)\nfunction deliveryFee(zone) {\n  if (zone === 'A') return 25;\n  if (zone === 'B') return 40;\n  return 60;\n}\n",
+        "predict": {
+          "question": "What does deliveryFee('A') return with the new code?",
+          "call": "deliveryFee('A')",
+          "options": [
+            "25",
+            "40",
+            "60"
+          ],
+          "answer": 1
+        },
+        "issues": [
+          6
+        ],
+        "decision": "request"
+      },
+      "tests": [
+        {
+          "name": "Zone A costs R25",
+          "call": "deliveryFee('A')",
+          "expect": 25
+        },
+        {
+          "name": "Zone B costs R40",
+          "call": "deliveryFee('B')",
+          "expect": 40
+        },
+        {
+          "name": "Zone C costs R60",
+          "call": "deliveryFee('C')",
+          "expect": 60
+        }
+      ],
+      "hidden": [],
+      "hints": [
+        "After case 'A' sets the fee, what stops the code running into case 'B'?"
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Zone A fee (R)",
+        "call": "deliveryFee('A')",
+        "lines": []
+      },
+      "language": "javascript",
+      "example": "",
+      "fresh": [
+        [
+          {
+            "name": "Order 1",
+            "call": "deliveryFee('B')",
+            "expect": 40
+          },
+          {
+            "name": "Order 2",
+            "call": "deliveryFee('A')",
+            "expect": 25
+          },
+          {
+            "name": "Order 3",
+            "call": "deliveryFee('A')",
+            "expect": 25
+          }
+        ],
+        [
+          {
+            "name": "Order 1",
+            "call": "deliveryFee('B')",
+            "expect": 40
+          },
+          {
+            "name": "Order 2",
+            "call": "deliveryFee('D')",
+            "expect": 60
+          },
+          {
+            "name": "Order 3",
+            "call": "deliveryFee('A')",
+            "expect": 25
+          }
+        ],
+        [
+          {
+            "name": "Order 1",
+            "call": "deliveryFee('A')",
+            "expect": 25
+          },
+          {
+            "name": "Order 2",
+            "call": "deliveryFee('C')",
+            "expect": 60
+          },
+          {
+            "name": "Order 3",
+            "call": "deliveryFee('A')",
+            "expect": 25
+          }
+        ],
+        [
+          {
+            "name": "Order 1",
+            "call": "deliveryFee('C')",
+            "expect": 60
+          },
+          {
+            "name": "Order 2",
+            "call": "deliveryFee('A')",
+            "expect": 25
+          },
+          {
+            "name": "Order 3",
+            "call": "deliveryFee('A')",
+            "expect": 25
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3].map((n) => ({ name: `Order ${n}`, call: `deliveryFee('${r.pick(['A', 'A', 'B', 'C', 'D'])}')` }))"
+  }
+}

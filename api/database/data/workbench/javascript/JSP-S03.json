@@ -1,0 +1,198 @@
+{
+  "code": "JSP-S03",
+  "title": "Prepaid electricity: units for your rands",
+  "summary": "Write the function a vending kiosk uses to turn rands into electricity units at the municipal tariff.",
+  "family": "Functions and operators",
+  "difficulty": "easy",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0302",
+    "JSP-PM02-PA0701",
+    "JSP-PM02-PA0201"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0302",
+    "job": null,
+    "workbench": {
+      "mode": "build",
+      "file": "kiosk.js",
+      "task": {
+        "title": "Write units(amount, tariff): how many kWh the customer gets, rounded down to one decimal.",
+        "detail": "Never round up: the municipality does not give away power",
+        "lines": ""
+      },
+      "topic": "functions with arguments, variables and arithmetic (PA0302, PA0201, PA0701)",
+      "ticket": {
+        "from": "Ayanda Khumalo",
+        "role": "Kiosk owner, Umlazi",
+        "text": "Customers ask how many units they will get before they pay. Please add it to the kiosk."
+      },
+      "requirements": [
+        "amount is in rands, tariff is rands per kWh.",
+        "Units = amount ÷ tariff.",
+        "Round DOWN to one decimal (10.98 → 10.9).",
+        "R0 buys 0 units."
+      ],
+      "example": "units(100, 2.85) → 35",
+      "starter": "// Umlazi vending kiosk: rands to electricity units (kWh)\nfunction units(amount, tariff) {\n\n}\n\nconsole.log(units(100, 2.85));\n",
+      "solution": "function units(amount, tariff) {\n  const kwh = amount / tariff;\n  return Math.floor(kwh * 10) / 10;\n}\n",
+      "tests": [
+        {
+          "name": "R100 at R2.85",
+          "call": "units(100, 2.85)",
+          "expect": 35
+        },
+        {
+          "name": "R50 at R3.10",
+          "call": "units(50, 3.1)",
+          "expect": 16.1
+        },
+        {
+          "name": "R0 buys nothing",
+          "call": "units(0, 2.85)",
+          "expect": 0
+        }
+      ],
+      "hidden": [
+        {
+          "name": "R250 at R2.4",
+          "call": "units(250, 2.4)",
+          "expect": 104.1
+        },
+        {
+          "name": "Rounds down, never up",
+          "call": "units(30, 2.99)",
+          "expect": 10
+        }
+      ],
+      "hints": [
+        "Divide the rands by the tariff to get kWh.",
+        "To keep one decimal, multiply by 10 first, then divide by 10 at the end.",
+        "Math.floor() always rounds down."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Units for R100",
+        "call": "units(100, 2.85)",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Customer 1",
+            "call": "units(150, 2.54)",
+            "expect": 59
+          },
+          {
+            "name": "Customer 2",
+            "call": "units(50, 2.8)",
+            "expect": 17.8
+          },
+          {
+            "name": "Customer 3",
+            "call": "units(150, 3.42)",
+            "expect": 43.8
+          },
+          {
+            "name": "Customer 4",
+            "call": "units(150, 2.55)",
+            "expect": 58.8
+          },
+          {
+            "name": "Customer 5",
+            "call": "units(350, 3.45)",
+            "expect": 101.4
+          }
+        ],
+        [
+          {
+            "name": "Customer 1",
+            "call": "units(150, 3.58)",
+            "expect": 41.8
+          },
+          {
+            "name": "Customer 2",
+            "call": "units(100, 2.46)",
+            "expect": 40.6
+          },
+          {
+            "name": "Customer 3",
+            "call": "units(350, 3.02)",
+            "expect": 115.8
+          },
+          {
+            "name": "Customer 4",
+            "call": "units(50, 2.95)",
+            "expect": 16.9
+          },
+          {
+            "name": "Customer 5",
+            "call": "units(50, 2.63)",
+            "expect": 19
+          }
+        ],
+        [
+          {
+            "name": "Customer 1",
+            "call": "units(50, 3.27)",
+            "expect": 15.2
+          },
+          {
+            "name": "Customer 2",
+            "call": "units(100, 2.23)",
+            "expect": 44.8
+          },
+          {
+            "name": "Customer 3",
+            "call": "units(20, 3.01)",
+            "expect": 6.6
+          },
+          {
+            "name": "Customer 4",
+            "call": "units(150, 3.03)",
+            "expect": 49.5
+          },
+          {
+            "name": "Customer 5",
+            "call": "units(150, 3.3)",
+            "expect": 45.4
+          }
+        ],
+        [
+          {
+            "name": "Customer 1",
+            "call": "units(150, 3.45)",
+            "expect": 43.4
+          },
+          {
+            "name": "Customer 2",
+            "call": "units(200, 2.57)",
+            "expect": 77.8
+          },
+          {
+            "name": "Customer 3",
+            "call": "units(500, 2.94)",
+            "expect": 170
+          },
+          {
+            "name": "Customer 4",
+            "call": "units(20, 3.23)",
+            "expect": 6.1
+          },
+          {
+            "name": "Customer 5",
+            "call": "units(150, 3.49)",
+            "expect": 42.9
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4, 5].map((n) => ({ name: `Customer ${n}`, call: `units(${r.pick([20, 50, 100, 150, 200, 350, 500])}, ${r.money(2.2, 3.6)})` }))"
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "code": "JSP-S09",
+  "title": "Registration fees show R3504200180",
+  "summary": "The online registration form shows a total of R3504200180. Find out why and fix it.",
+  "family": "Data types and operators",
+  "difficulty": "easy",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0707",
+    "JSP-PM02-PA0704",
+    "JSP-PM02-PA0601"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0707",
+    "job": null,
+    "workbench": {
+      "mode": "fix",
+      "file": "fees.js",
+      "task": {
+        "title": "totalFees(form) joins the fees instead of adding them. Fix it so it returns the total as a number.",
+        "detail": "Form fields arrive as text",
+        "lines": "2–4"
+      },
+      "topic": "data types, and converting text to numbers (PA0707, PA0704, PA0601)",
+      "ticket": {
+        "from": "Mr Dube",
+        "role": "Registrar, Ekurhuleni TVET College",
+        "text": "Students are panicking: the site says their fees are over three billion rand. Registration closes on Monday."
+      },
+      "requirements": [
+        "registration, tuition and materials arrive as text, e.g. \"350\".",
+        "Return their sum as a number."
+      ],
+      "example": "\"350\", \"4200\", \"180\" → 4730",
+      "starter": "// TVET registration: total fees (the form sends every field as text)\nfunction totalFees(form) {\n  return form.registration + form.tuition + form.materials;\n}\n",
+      "solution": "// TVET registration: total fees (the form sends every field as text)\nfunction totalFees(form) {\n  return Number(form.registration) + Number(form.tuition) + Number(form.materials);\n}\n",
+      "tests": [
+        {
+          "name": "Usual fees",
+          "call": "totalFees({ registration: '350', tuition: '4200', materials: '180' })",
+          "expect": 4730
+        },
+        {
+          "name": "No materials",
+          "call": "totalFees({ registration: '350', tuition: '3900', materials: '0' })",
+          "expect": 4250
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Cents in a fee",
+          "call": "totalFees({ registration: '350.50', tuition: '4200', materials: '99.50' })",
+          "expect": 4650
+        }
+      ],
+      "hints": [
+        "What is \"2\" + \"3\" in JavaScript? Try it with console.log.",
+        "Text joins with +; numbers add. Change each field to a number first.",
+        "Number(\"350\") is 350."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Total fees (R)",
+        "call": "totalFees({ registration: '350', tuition: '4200', materials: '180' })",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Student 1",
+            "call": "totalFees({ registration: '350', tuition: '3300', materials: '0' })",
+            "expect": 3650
+          },
+          {
+            "name": "Student 2",
+            "call": "totalFees({ registration: '350', tuition: '4100', materials: '250' })",
+            "expect": 4700
+          },
+          {
+            "name": "Student 3",
+            "call": "totalFees({ registration: '350', tuition: '3300', materials: '250' })",
+            "expect": 3900
+          },
+          {
+            "name": "Student 4",
+            "call": "totalFees({ registration: '400', tuition: '5700', materials: '250' })",
+            "expect": 6350
+          }
+        ],
+        [
+          {
+            "name": "Student 1",
+            "call": "totalFees({ registration: '350', tuition: '6000', materials: '120' })",
+            "expect": 6470
+          },
+          {
+            "name": "Student 2",
+            "call": "totalFees({ registration: '300', tuition: '5200', materials: '180' })",
+            "expect": 5680
+          },
+          {
+            "name": "Student 3",
+            "call": "totalFees({ registration: '300', tuition: '4400', materials: '0' })",
+            "expect": 4700
+          },
+          {
+            "name": "Student 4",
+            "call": "totalFees({ registration: '300', tuition: '5200', materials: '0' })",
+            "expect": 5500
+          }
+        ],
+        [
+          {
+            "name": "Student 1",
+            "call": "totalFees({ registration: '300', tuition: '5200', materials: '120' })",
+            "expect": 5620
+          },
+          {
+            "name": "Student 2",
+            "call": "totalFees({ registration: '300', tuition: '2900', materials: '180' })",
+            "expect": 3380
+          },
+          {
+            "name": "Student 3",
+            "call": "totalFees({ registration: '350', tuition: '4600', materials: '180' })",
+            "expect": 5130
+          },
+          {
+            "name": "Student 4",
+            "call": "totalFees({ registration: '400', tuition: '5500', materials: '120' })",
+            "expect": 6020
+          }
+        ],
+        [
+          {
+            "name": "Student 1",
+            "call": "totalFees({ registration: '350', tuition: '5700', materials: '180' })",
+            "expect": 6230
+          },
+          {
+            "name": "Student 2",
+            "call": "totalFees({ registration: '300', tuition: '6000', materials: '180' })",
+            "expect": 6480
+          },
+          {
+            "name": "Student 3",
+            "call": "totalFees({ registration: '300', tuition: '5100', materials: '120' })",
+            "expect": 5520
+          },
+          {
+            "name": "Student 4",
+            "call": "totalFees({ registration: '400', tuition: '4300', materials: '250' })",
+            "expect": 4950
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4].map((n) => ({ name: `Student ${n}`, call: `totalFees({ registration: '${r.pick([300, 350, 400])}', tuition: '${r.int(25, 60) * 100}', materials: '${r.pick([0, 120, 180, 250])}' })` }))"
+  }
+}
