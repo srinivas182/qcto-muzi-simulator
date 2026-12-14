@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Lightbulb, PartyPopper, RotateCcw, Share2, X } from 'lucide-react';
-import { PASS_PRACTICE, PASS_RECAP, type LearnPath, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
+import { PASS_MOCK, PASS_PRACTICE, PASS_RECAP, type LearnPath, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
 import { AskCoach } from '../../components/course/AskCoach';
 import { shareBadge } from '../../lib/share';
 import { Button, Card, Skeleton, cx } from '../../components/ui';
@@ -18,6 +18,8 @@ export default function Practice() {
   const { eid = '', kind = 'practice', n = '1' } = useParams();
   const number = Number(n);
   const isRecap = kind === 'recap';
+  // P3-3: the mock summative, timed like the real one.
+  const isMock = kind === 'mock';
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const [round, setRound] = useState(0);
@@ -39,25 +41,25 @@ export default function Practice() {
   });
   const again = () => { setRound((r) => r + 1); setI(0); setChosen({}); setHint(false); submit.reset(); };
   const back = `/learn/enrolments/${eid}`;
-  const title = isRecap ? t('pth.recap', { n: number }) : unitTitle ?? t('pth.unit', { n: number });
+  const title = isMock ? t('pth.mock') : isRecap ? t('pth.recap', { n: number }) : unitTitle ?? t('pth.unit', { n: number });
 
   return (
     <div className="sw-in mx-auto max-w-2xl">
       <Link to={back} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('pth.back')}</Link>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-muted">{isRecap ? t('pth.recapDo') : t('pth.check')}</p>
+          <p className="text-[13px] font-semibold text-muted">{isMock ? t('pth.mockDo') : isRecap ? t('pth.recapDo') : t('pth.check')}</p>
           <h1 className="text-[22px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
         </div>
-        <AskCoach eid={eid} unit={isRecap ? undefined : number} />
+        {isMock ? (q.data && !submit.data && <Countdown minutes={MOCK_MINUTES} onEnd={() => submit.mutate(q.data)} />) : <AskCoach eid={eid} unit={isRecap ? undefined : number} />}
       </div>
       <p className="mt-1 text-[12px] text-muted">{t('pth.practiceNote')}</p>
       {q.isError ? (
         <Card className="mt-5 p-6 text-[15px] text-muted">{q.error instanceof ApiError ? q.error.message : t('common.error')}</Card>
       ) : !q.data ? <Skeleton className="mt-5 h-72 rounded-2xl" /> : submit.data ? (
-        <Result r={submit.data.data} isRecap={isRecap} unit={title} back={back} onAgain={again} />
+        <Result r={submit.data.data} pass={isMock ? PASS_MOCK : isRecap ? PASS_RECAP : PASS_PRACTICE} unit={title} back={back} onAgain={again} />
       ) : (
-        <Question q={q.data[i]!} n={i + 1} total={q.data.length} chosen={chosen[q.data[i]!.key]} hint={hint}
+        <Question q={q.data[i]!} n={i + 1} total={q.data.length} chosen={chosen[q.data[i]!.key]} hint={hint} exam={isMock}
           onHint={() => setHint(true)} onChoose={(c) => setChosen((x) => (q.data[i]!.key in x ? x : { ...x, [q.data[i]!.key]: c }))}
           last={i === q.data.length - 1} busy={submit.isPending}
           onNext={() => { if (i === q.data.length - 1) submit.mutate(q.data); else { setI(i + 1); setHint(false); } }} />
@@ -67,8 +69,9 @@ export default function Practice() {
   );
 }
 
-function Question({ q, n, total, chosen, hint, onHint, onChoose, onNext, last, busy }: {
+function Question({ q, n, total, chosen, hint, onHint, onChoose, onNext, last, busy, exam = false }: {
   q: PracticeQuestion; n: number; total: number; chosen: number | undefined; hint: boolean; onHint: () => void; onChoose: (c: number) => void; onNext: () => void; last: boolean; busy: boolean;
+  /** P3-3: the mock summative gives no hints, like the real one. */ exam?: boolean;
 }) {
   const { t } = useI18n();
   const answered = chosen !== undefined;
@@ -99,7 +102,7 @@ function Question({ q, n, total, chosen, hint, onHint, onChoose, onNext, last, b
           );
         })}
       </ul>
-      {!answered && q.hint && (hint
+      {!answered && !exam && q.hint && (hint
         ? <p className="mt-3 flex gap-2 rounded-lg bg-[#FFF8E6] px-3 py-2 text-[14px] text-ink"><Lightbulb className="mt-0.5 size-4 shrink-0 text-[#B25E00]" />{q.hint}</p>
         : <button type="button" onClick={onHint} className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline"><Lightbulb className="size-4" />{t('pth.hint')}</button>)}
       {answered && (
@@ -114,9 +117,8 @@ function Question({ q, n, total, chosen, hint, onHint, onChoose, onNext, last, b
   );
 }
 
-function Result({ r, isRecap, unit, back, onAgain }: { r: PracticeResult; isRecap: boolean; unit: string; back: string; onAgain: () => void }) {
+function Result({ r, pass, unit, back, onAgain }: { r: PracticeResult; pass: number; unit: string; back: string; onAgain: () => void }) {
   const { t } = useI18n();
-  const pass = isRecap ? PASS_RECAP : PASS_PRACTICE;
   const share = () => shareBadge(t('pth.shareText', { unit }), r.badge?.url ?? null);
   if (r.unit_done) {
     return (
@@ -147,4 +149,24 @@ function Result({ r, isRecap, unit, back, onAgain }: { r: PracticeResult; isReca
       </div>
     </Card>
   );
+}
+
+const MOCK_MINUTES = 45;
+
+/** P3-3: time left in the mock summative; at zero the answers given so far are marked. */
+function Countdown({ minutes, onEnd }: { minutes: number; onEnd: () => void }) {
+  const { t } = useI18n();
+  const [left, setLeft] = useState(minutes * 60);
+  const end = useRef(onEnd);
+  end.current = onEnd;
+  useEffect(() => {
+    const id = window.setInterval(() => setLeft((x) => {
+      if (x <= 1) { window.clearInterval(id); end.current(); return 0; }
+      return x - 1;
+    }), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const mm = String(Math.floor(left / 60)).padStart(2, '0');
+  const ss = String(left % 60).padStart(2, '0');
+  return <span role="timer" aria-label={t('pth.timeLeft')} className={cx('rounded-full px-3 py-1.5 font-mono text-[14px] font-bold tabular-nums', left < 300 ? 'bg-[#FDECEA] text-[#B42318]' : 'bg-surface-2 text-ink')}>{mm}:{ss}</span>;
 }

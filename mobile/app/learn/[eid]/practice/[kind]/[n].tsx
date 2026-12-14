@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PASS_PRACTICE, PASS_RECAP, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
+import { PASS_MOCK, PASS_PRACTICE, PASS_RECAP, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
 import { api, ApiError } from '../../../../../src/lib/api';
 import { loadPack } from '../../../../../src/lib/packs';
 import { markLocally, queueRun } from '../../../../../src/lib/practiceQueue';
@@ -13,11 +13,12 @@ import { Button, Card, haptics, radius, Screen, space, T, useTheme } from '../..
 
 /** J1 on the phone: a unit's practice test or a recap checkpoint, with instant feedback and the coach. */
 export default function PracticeScreen() {
-  const { eid, kind, n } = useLocalSearchParams<{ eid: string; kind: 'practice' | 'recap'; n: string }>();
+  const { eid, kind, n } = useLocalSearchParams<{ eid: string; kind: 'practice' | 'recap' | 'mock'; n: string }>();
   const { t, locale } = useI18n();
   const { c } = useTheme();
   const qc = useQueryClient();
   const isRecap = kind === 'recap';
+  const isMock = kind === 'mock'; // P3-3: the mock summative (needs a connection)
   const [round, setRound] = useState(0);
   const [i, setI] = useState(0);
   const [chosen, setChosen] = useState<Record<string, number>>({});
@@ -34,7 +35,7 @@ export default function PracticeScreen() {
       } catch (e) {
         if (!(e instanceof ApiError) || e.status !== 0) throw e;
         const pack = await loadPack(eid);
-        const pool = (kind === 'recap' ? pack?.practice?.recaps[n]?.questions : pack?.practice?.units[n]?.questions) ?? [];
+        const pool = (isMock ? [] : kind === 'recap' ? pack?.practice?.recaps[n]?.questions : pack?.practice?.units[n]?.questions) ?? [];
         if (pool.length === 0) throw e;
         setOffline(true);
         return [...pool].sort(() => Math.random() - 0.5).slice(0, 10);
@@ -46,7 +47,7 @@ export default function PracticeScreen() {
       const local = async () => {
         await queueRun({ eid, kind, n: Number(n), answers, done_at: new Date().toISOString() });
         const m = markLocally(qs, chosen);
-        return { data: { ...m, passed: m.score >= (isRecap ? PASS_RECAP : PASS_PRACTICE), results: [], unit_done: false, badge: null }, saved: true };
+        return { data: { ...m, passed: m.score >= (isMock ? PASS_MOCK : isRecap ? PASS_RECAP : PASS_PRACTICE), results: [], unit_done: false, badge: null }, saved: true };
       };
       if (offline) return local();
       try {
@@ -58,7 +59,7 @@ export default function PracticeScreen() {
     },
     onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['learn-path', eid] }); if (r.data.passed) haptics.success(); },
   });
-  const title = isRecap ? t('pth.recap', { n: Number(n) }) : t('pth.unit', { n: Number(n) });
+  const title = isMock ? t('pth.mock') : isRecap ? t('pth.recap', { n: Number(n) }) : t('pth.unit', { n: Number(n) });
   const r = submit.data?.data;
   const qs = q.data;
   const cur = qs?.[i];
@@ -79,7 +80,7 @@ export default function PracticeScreen() {
           {r.unit_done && <Sparkles size={40} color={c.brand} />}
           <T style={{ fontSize: 40, fontWeight: '800', color: r.passed ? c.success : c.text }}>{`${r.score}%`}</T>
           <T tone="muted">{t('pth.score', { correct: r.correct, total: r.total })}</T>
-          <T style={{ textAlign: 'center' }}>{r.unit_done ? `${t('pth.unitDone')} ${t('pth.unitDoneLead')}` : r.passed ? t('pth.passed', { n: r.score }) : t('pth.needed', { n: isRecap ? PASS_RECAP : PASS_PRACTICE })}</T>
+          <T style={{ textAlign: 'center' }}>{r.unit_done ? `${t('pth.unitDone')} ${t('pth.unitDoneLead')}` : r.passed ? t('pth.passed', { n: r.score }) : t('pth.needed', { n: isMock ? PASS_MOCK : isRecap ? PASS_RECAP : PASS_PRACTICE })}</T>
           {submit.data?.saved && <T tone="muted" style={{ textAlign: 'center' }}>{t('pth.offlineSaved')}</T>}
           {r.unit_done && <Button title={t('pth.share')} icon={<Share2 size={18} color="#FFFFFF" />} onPress={() => void Share.share({ message: `${t('pth.shareText', { unit: r.badge?.title ?? title })}${r.badge?.url ? ` ${r.badge.url}` : ''}` })} />}
           <Button title={t('pth.tryAgain')} variant="secondary" onPress={again} />
@@ -114,7 +115,7 @@ export default function PracticeScreen() {
           )}
         </Card>
       ) : null}
-      <CoachSheet eid={eid} unit={isRecap ? null : Number(n)} open={coach} onClose={() => setCoach(false)} />
+      <CoachSheet eid={eid} unit={isRecap || isMock ? null : Number(n)} open={coach} onClose={() => setCoach(false)} />
     </Screen>
   );
 }

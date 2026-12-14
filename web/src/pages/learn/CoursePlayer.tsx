@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, Outlet, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Award, BookOpen, Box, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
-import type { LearnActivity, LearnHomeData, LearnPath, PathNext, PathRecap, PathUnit } from '@simuwork/core';
+import { Award, BookOpen, Box, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Play, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
+import type { LearnActivity, LearnHomeData, LearnPath, PathMock, PathNext, PathRecap, PathUnit } from '@simuwork/core';
 import { BadgeList } from '../../components/course/BadgeList';
 import { RecapCard } from '../../components/course/RecapCard';
 import { Card, cx, Skeleton } from '../../components/ui';
@@ -11,8 +11,8 @@ import { useI18n } from '../../lib/i18n';
 
 type Filter = 'all' | 'lessons' | 'simulators' | 'todo';
 const itemHref = (eid: string, a: { kind: string; id: string }) => `/learn/enrolments/${eid}/${a.kind === 'lesson' ? 'lessons' : 'simulators'}/${a.id}`;
-const practiceHref = (eid: string, kind: 'practice' | 'recap', n: number) => `/learn/enrolments/${eid}/practice/${kind}/${n}`;
-const nextHref = (eid: string, n: PathNext) => (n.kind === 'practice' ? practiceHref(eid, 'practice', n.unit) : n.kind === 'recap' ? practiceHref(eid, 'recap', n.checkpoint) : itemHref(eid, n));
+const practiceHref = (eid: string, kind: 'practice' | 'recap' | 'mock', n: number) => `/learn/enrolments/${eid}/practice/${kind}/${n}`;
+const nextHref = (eid: string, n: PathNext) => (n.kind === 'practice' ? practiceHref(eid, 'practice', n.unit) : n.kind === 'recap' ? practiceHref(eid, 'recap', n.checkpoint) : n.kind === 'mock' ? practiceHref(eid, 'mock', 1) : itemHref(eid, n));
 
 export function usePath(eid: string) {
   return useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
@@ -87,7 +87,7 @@ function Contents({ eid, path, current }: { eid: string; path: LearnPath; curren
       <ol>
         {path.stops.map((s) => s.type === 'unit'
           ? <Module key={`u${s.number}`} eid={eid} u={s} open={open.has(s.number)} onToggle={() => toggle(s.number)} filter={filter} current={current} />
-          : filter === 'all' || filter === 'todo' ? (s.done && filter === 'todo' ? null : <Recap key={`r${s.number}`} eid={eid} r={s} />) : null)}
+          : filter === 'all' || filter === 'todo' ? (s.done && filter === 'todo' ? null : s.type === 'mock' ? <Mock key="mock" eid={eid} m={s} /> : <Recap key={`r${s.number}`} eid={eid} r={s} />) : null)}
       </ol>
     </>
   );
@@ -156,6 +156,19 @@ function Item({ eid, a, current }: { eid: string; a: LearnActivity; current: boo
   );
 }
 
+/** P3-3: the mock summative. */
+function Mock({ eid, m }: { eid: string; m: PathMock }) {
+  const { t } = useI18n();
+  return (
+    <li className="border-b border-line">
+      <Link to={practiceHref(eid, 'mock', 1)} className="flex items-center gap-3 px-5 py-2.5 hover:bg-surface-2">
+        <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-white', m.done ? 'bg-[#0B7A5C]' : 'bg-nav')}>{m.done ? <Check className="size-4" /> : <Timer className="size-3.5" />}</span>
+        <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold text-ink">{t('pth.mock')}</span><span className="block text-[11px] text-muted">{t('pth.mockLead', { n: m.questions, minutes: m.minutes })}</span></span>
+      </Link>
+    </li>
+  );
+}
+
 function Recap({ eid, r }: { eid: string; r: PathRecap }) {
   const { t } = useI18n();
   return (
@@ -176,7 +189,7 @@ export function CourseOverview() {
   const activities = useQuery({ queryKey: ['learn-activities', eid], queryFn: () => api<{ data: { progress: number; activities: LearnActivity[] } }>(`/learn/enrolments/${eid}/activities`) });
   const sims = (activities.data?.data.activities ?? []).filter((a) => a.kind === 'scenario').length;
   const n = p?.next;
-  const nextTitle = !n ? null : n.kind === 'practice' ? t('pth.nextPractice', { n: n.unit }) : n.kind === 'recap' ? t('pth.nextRecap', { n: n.checkpoint }) : n.title;
+  const nextTitle = !n ? null : n.kind === 'practice' ? t('pth.nextPractice', { n: n.unit }) : n.kind === 'recap' ? t('pth.nextRecap', { n: n.checkpoint }) : n.kind === 'mock' ? t('pth.mock') : n.title;
   const tile = (to: string, Icon: typeof Trophy, title: string, lead: string, tone = 'text-brand') => (
     <Link to={to} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 hover:border-brand">
       <Icon className={cx('size-5 shrink-0', tone)} />

@@ -8,7 +8,7 @@ import { api, ApiError } from './api';
  * offline pack), keeps them, and sends them with the moment they were taken once it is online, so they count on
  * the learning path. Tests older than two weeks are dropped (the server would refuse them).
  */
-export interface QueuedRun { eid: string; kind: 'practice' | 'recap'; n: number; answers: { key: string; choice: number }[]; done_at: string }
+export interface QueuedRun { eid: string; kind: 'practice' | 'recap' | 'mock'; n: number; answers: { key: string; choice: number }[]; done_at: string }
 const KEY = 'sw.practice.queue';
 const MAX_AGE = 14 * 24 * 3600_000;
 
