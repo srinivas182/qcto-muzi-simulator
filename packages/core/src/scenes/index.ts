@@ -8,8 +8,8 @@
 export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
-/** `kit`: bench (3D, the default) or desk (simulated desktop apps, Sprint 6.2). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk'; detail_kb?: number; objects: Record<string, SceneObject> }
+/** `kit`: bench (3D, the default), desk (simulated desktop apps, Sprint 6.2), talk, or code (P2a coding workbench). */
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -285,6 +285,11 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
   } },
   'phone-call': { id: 'phone-call', title: 'Customer phone call (contact centre)', kit: 'talk', programmes: ['business-process-outsourcing', 'technical-support', 'systems-support'], objects: {} },
   'shop-counter': { id: 'shop-counter', title: 'Customer at the counter or on chat (repair shop)', kit: 'talk', programmes: ['laptop-pc-repair', 'cellphone-repair', 'technopreneur', 'drone-piloting-repairs'], objects: {} },
+  // P2a: the coding workbench. One job, one file, checks; "code" reports pass, "why" is the learner's own explanation.
+  'code-workbench': { id: 'code-workbench', title: 'Coding workbench (write, fix and test code)', kit: 'code', programmes: ['javascript-programmer', 'python-programmer', 'cpp-programmer', 'spatial-data-scientist'], objects: {
+    code: o('ready', 'Your code', 'Ikhodi yakho', 'Ikhowudi yakho', 'Jou kode'),
+    why: o('empty', 'Why it broke', 'Kungani kwaphuka', 'Kutheni kwaphuka', 'Hoekom dit gebreek het'),
+  } },
 };
 
 /** Object id → start state, per scene (what the scenario engine needs). */

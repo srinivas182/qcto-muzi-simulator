@@ -66,6 +66,16 @@ final class ScenarioContent
 
     public const MAX_ANSWERS = 10;
 
+    /** P2a: an answer of "*" accepts any explanation at least this long (the learner's own words, for the assessor). */
+    public const FREE_TEXT_MIN = 15;
+
+    /** P2a: coding workbench languages and modes (Python and C++ follow in P2b/P2c, review in P2a-2). */
+    public const WB_LANGUAGES = ['javascript'];
+
+    public const WB_MODES = ['build', 'fix'];
+
+    public const WB_MAX_TESTS = 20;
+
     /** Conversation kit (Sprint 6.3): the required moments of a customer conversation. Same as TALK_MOMENTS in core. */
     public const MOMENTS = ['greet', 'verify', 'empathise', 'resolve', 'close', 'comply'];
 
@@ -109,6 +119,9 @@ final class ScenarioContent
         $scene = (string) ($c['scene'] ?? '');
         if (! isset(self::scenes()[$scene])) {
             return [['scene' => '', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []], ['Choose a scene.']];
+        }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'code') {
+            return self::cleanWorkbench($c, $scene);
         }
         $objects = self::scenes()[$scene];
         $talk = (self::sceneKits()[$scene] ?? 'bench') === 'talk';
@@ -205,6 +218,64 @@ final class ScenarioContent
     }
 
     /**
+     * P2a coding workbench: one job, one file, checks (visible and hidden), a hint ladder and a reference solution.
+     * Its steps are built here, so it is scored like every other simulator: "code" reports pass when every check
+     * passes, and in a fix job the learner then says in their own words why it broke.
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanWorkbench(array $c, string $scene): array
+    {
+        $w = is_array($c['workbench'] ?? null) ? $c['workbench'] : [];
+        $problems = [];
+        $s = fn (array $a, string $k, int $max) => mb_substr(trim((string) ($a[$k] ?? '')), 0, $max);
+        $code = fn (string $k) => mb_substr(str_replace("\r", '', (string) ($w[$k] ?? '')), 0, 8000);
+        $tests = function (string $k) use ($w): array {
+            $out = [];
+            foreach (array_slice(is_array($w[$k] ?? null) ? array_values($w[$k]) : [], 0, self::WB_MAX_TESTS) as $t) {
+                if (is_array($t) && trim((string) ($t['call'] ?? '')) !== '' && array_key_exists('expect', $t)) {
+                    $out[] = ['name' => mb_substr(trim((string) ($t['name'] ?? $t['call'])), 0, 120), 'call' => mb_substr(trim((string) $t['call']), 0, 400), 'expect' => $t['expect']];
+                }
+            }
+
+            return $out;
+        };
+        $ticket = is_array($w['ticket'] ?? null) && trim((string) ($w['ticket']['text'] ?? '')) !== ''
+            ? ['from' => $s($w['ticket'], 'from', 60), 'role' => $s($w['ticket'], 'role', 80), 'text' => $s($w['ticket'], 'text', 500)] : null;
+        $task = is_array($w['task'] ?? null) ? $w['task'] : [];
+        $wb = [
+            'language' => in_array($w['language'] ?? null, self::WB_LANGUAGES, true) ? (string) $w['language'] : 'javascript',
+            'mode' => in_array($w['mode'] ?? null, self::WB_MODES, true) ? (string) $w['mode'] : 'build',
+            'task' => ['title' => $s($task, 'title', 160), 'detail' => $s($task, 'detail', 400), 'lines' => $s($task, 'lines', 40)],
+            'ticket' => $ticket,
+            'requirements' => array_values(array_filter(array_map(fn ($r) => mb_substr(trim((string) $r), 0, 200), array_slice((array) ($w['requirements'] ?? []), 0, 8)), fn ($r) => $r !== '')),
+            'example' => $s($w, 'example', 400),
+            'topic' => $s($w, 'topic', 160),
+            'file' => preg_match('/^[\w.\-\/]{1,40}$/', (string) ($w['file'] ?? '')) === 1 ? (string) $w['file'] : 'main.js',
+            'starter' => $code('starter'),
+            'solution' => $code('solution'),
+            'tests' => $tests('tests'),
+            'hidden' => $tests('hidden'),
+            'hints' => array_values(array_filter(array_map(fn ($h) => mb_substr(trim((string) $h), 0, 300), array_slice((array) ($w['hints'] ?? []), 0, 3)), fn ($h) => $h !== '')),
+        ];
+        $wb['task']['title'] === '' && $problems[] = 'Write the task in one sentence.';
+        $wb['tests'] === [] && $problems[] = 'Add at least one check the learner can see.';
+        trim($wb['solution']) === '' && $problems[] = 'Add the reference solution (never shown to learners).';
+        $wb['mode'] === 'fix' && trim($wb['starter']) === trim($wb['solution']) && $problems[] = 'In a fix job, the starting code must contain the bug.';
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $step = fn (string $id, string $target, string $prompt, array $answers, array $hints) => ['id' => $id, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints,
+            'why' => '', 'outcome' => $outcome, 'lesson' => null, 'critical' => false, 'only' => [], 'sets' => [], 'wrong' => [], 'target' => $target, 'answers' => $answers];
+        $steps = [$step('wbcode', 'code', $wb['task']['title'] ?: 'Make every check pass.', ['pass'], $wb['hints'])];
+        if ($wb['mode'] === 'fix') {
+            $steps[] = $step('wbwhy', 'why', 'In one sentence: why did it break?', ['*'], []);
+        }
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => $s($c['job'], 'customer', 300)] : null;
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => [], 'steps' => $steps, 'workbench' => $wb] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
+    /**
      * The steps of one run: all of them, or for a branching scenario those of the chosen cause.
      *
      * @param  array<string, mixed>  $content
@@ -224,7 +295,11 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench']));
+        // P2a: the reference solution never leaves the server.
+        if (isset($out['workbench']) && is_array($out['workbench'])) {
+            unset($out['workbench']['solution']);
+        }
         // Learners never see what each cause is called: that would give the answer away.
         $out['variants'] = array_map(fn (array $v) => ['id' => $v['id'], 'start' => $v['start']], (array) ($out['variants'] ?? []));
         if (isset($tr['job']['customer'], $out['job'])) {
@@ -323,7 +398,7 @@ final class ScenarioContent
             'choose' => $action === 'choose' && $value === (string) $step['answer'],
             'place' => $action === 'place' && $value === $step['target'].'>'.$step['slot'],
             'type' => $action === 'type' && str_starts_with($value, $step['target'].'=')
-                && in_array(self::normaliseTyped(substr($value, strlen($step['target']) + 1)), array_map(self::normaliseTyped(...), (array) ($step['answers'] ?? [])), true),
+                && (in_array('*', (array) ($step['answers'] ?? []), true) ? mb_strlen(self::normaliseTyped(substr($value, strlen($step['target']) + 1))) >= self::FREE_TEXT_MIN : in_array(self::normaliseTyped(substr($value, strlen($step['target']) + 1)), array_map(self::normaliseTyped(...), (array) ($step['answers'] ?? [])), true)),
             default => false,
         };
     }

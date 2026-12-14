@@ -55,6 +55,31 @@ export interface ScenarioContent {
   steps: ScenarioStep[];
   /** The customer's voice in a conversation (W2.3). */
   voice?: 'female' | 'male';
+  /** P2a: a coding workbench job (scene kit "code"). Its steps are built by the server. */
+  workbench?: Workbench;
+}
+
+/** A check run against the learner's code: `call` is evaluated in the code's scope and compared with `expect`. */
+export interface WorkbenchTest { name: string; call: string; expect: unknown }
+
+/**
+ * P2a coding workbench job. Learners never receive `solution` (the server removes it); authors use it so the
+ * checking engine can prove the job is right before anyone sees it.
+ */
+export interface Workbench {
+  language: 'javascript';
+  mode: 'build' | 'fix';
+  task: { title: string; detail: string; lines: string };
+  ticket: { from: string; role: string; text: string } | null;
+  requirements: string[];
+  example: string;
+  topic: string;
+  file: string;
+  starter: string;
+  solution?: string;
+  tests: WorkbenchTest[];
+  hidden: WorkbenchTest[];
+  hints: string[];
 }
 
 /** Natural voice clips for a simulator (W2.3), per step: the instruction and the customer's line, where made. */
@@ -144,6 +169,9 @@ export function startRun(content: ScenarioContent, mode: SimMode, variant: strin
  * Typed answers are compared without case or extra spaces. In a formula (starting with "=") spaces do not
  * count at all ("=sum( b2:b5 )" = "=SUM(B2:B5)"); in commands and words they separate ("ls -la" ≠ "ls-la").
  */
+/** P2a: the shortest "why it broke" explanation accepted (same as the server). */
+export const FREE_TEXT_MIN = 15;
+
 export function normaliseTyped(text: string): string {
   const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
   return (t.startsWith('=') ? t.replace(/ /g, '') : t).slice(0, 200);
@@ -153,6 +181,8 @@ function isRight(step: ScenarioStep, action: SimEvent['action'], value: string):
   if (step.type === 'type') {
     if (action !== 'type' || !value.startsWith(`${step.target}=`)) return false;
     const typed = normaliseTyped(value.slice(step.target.length + 1));
+    // P2a: "*" accepts the learner's own explanation (any text of FREE_TEXT_MIN characters or more).
+    if (step.answers.includes('*')) return typed.length >= FREE_TEXT_MIN;
     return step.answers.some((a) => normaliseTyped(a) === typed);
   }
   if (step.type === 'tap') return action === 'tap' && value === step.target;

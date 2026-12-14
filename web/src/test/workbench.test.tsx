@@ -1,0 +1,76 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { scoreRun, type ScenarioContent } from '@simuwork/core';
+import { I18nProvider } from '../lib/i18n';
+import { runTests } from '../sim/desk/code';
+import { coach, lineOf } from '../sim/workbench/coach';
+
+/** P2a-1: the coding workbench (Srini, 14 Dec 2026). */
+describe('common-mistake coach', () => {
+  const tags = (code: string, tests: { name: string; call: string; expect: unknown }[]) => coach(code, runTests(code, tests));
+
+  it('names the mistake a learner made, in order of usefulness', () => {
+    const vat = [{ name: 'total', call: 'total([{ p: 18.5, q: 2 }])', expect: 42.55 }];
+    expect(tags('function total(xs) { let s = 0; for (const x of xs) s += x.p * x.q; return (s * 1.15).toFixed(2); }', vat)).toEqual(['text-not-number']);
+    expect(tags('function total(xs) { let s = 0; for (const x of xs) s += x.p * x.q; s * 1.15; }', vat)).toEqual(['no-return']);
+    expect(tags('function add(a, b) { return a + b; }', [{ name: 'add', call: 'add("2", "3")', expect: 5 }])).toEqual(['joined-text']);
+    expect(tags('function f(xs) { let n = 0; for (let i = 0; i <= xs.length; i++) { if (xs[i].ok) n++; } return n; }', [{ name: 'f', call: 'f([{ ok: true }])', expect: 1 }])).toEqual(['off-by-one']);
+    expect(tags('function f(x) { if (x = 3) { return "three"; } return "other"; }', [{ name: 'f', call: 'f(4)', expect: 'other' }])).toEqual(['assign-in-if']);
+    expect(tags('function f() { return totl; }', [{ name: 'f', call: 'f()', expect: 1 }])).toEqual(['not-defined']);
+    expect(tags('function f() { return 2; }', [{ name: 'f', call: 'f()', expect: 3 }])).toEqual(['wrong-value']);
+    // Text in strings and comments is not mistaken for code; nothing is said when every check passes.
+    expect(tags('// if (a = b) is wrong\nfunction f() { return "x == y"; }', [{ name: 'f', call: 'f()', expect: 'x == y' }])).toEqual([]);
+  });
+
+  it('points at the line to look at', () => {
+    expect(lineOf('let a = 1;\nreturn a.toFixed(2);', 'text-not-number')).toBe(2);
+    expect(lineOf('function f(xs) {\n  for (let i = 0; i <= xs.length; i++) {}\n}', 'off-by-one')).toBe(2);
+    expect(lineOf('let a = 1;', 'wrong-value')).toBeNull();
+  });
+});
+
+describe('workbench job', () => {
+  const content = {
+    scene: 'code-workbench', pass_mark: 70, job: null, variants: [],
+    steps: [
+      { id: 'wbcode', type: 'type', target: 'code', prompt: 'Fix it.', answers: ['pass'], hints: ['Look at the loop.'], why: '', outcome: 'JSP-PM02-PA0501', lesson: null, critical: false, only: [], sets: {}, wrong: [] },
+      { id: 'wbwhy', type: 'type', target: 'why', prompt: 'Why?', answers: ['*'], hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] },
+    ],
+    workbench: {
+      language: 'javascript', mode: 'fix', file: 'rank.js', task: { title: 'countFull(taxis) crashes. Find the bug and fix it.', detail: 'Change as little as you can', lines: '4–8' },
+      ticket: { from: 'Bongani Zulu', role: 'Rank marshal', text: 'The board shows an error.' }, requirements: ['Return how many taxis are full.'], example: '', topic: 'for loops (PA0501)',
+      starter: 'function countFull(t) { return 0; }', tests: [{ name: 'Empty rank', call: 'countFull([])', expect: 0 }], hidden: [], hints: ['Look at the loop.'],
+    },
+  } as unknown as ScenarioContent;
+
+  it('shows the task pinned above the code, the job, and the checks', async () => {
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    render(<I18nProvider><SimRunner content={content} mode="practice" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} /></I18nProvider>);
+    expect(await screen.findByText('YOUR TASK · FIX THE CODE')).toBeInTheDocument();
+    expect(screen.getByText('countFull(taxis) crashes. Find the bug and fix it.')).toBeInTheDocument();
+    expect(screen.getByText(/Look at lines 4–8/)).toBeInTheDocument();
+    expect(screen.getByText('“The board shows an error.”')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Submit fix/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /Hint/ }).length).toBeGreaterThan(0); // practice: hints on
+  });
+
+  it('a real job hides hints and the coach', async () => {
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    render(<I18nProvider><SimRunner content={content} mode="job" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} /></I18nProvider>);
+    await screen.findByText('YOUR TASK · FIX THE CODE');
+    expect(screen.queryByRole('button', { name: /Hint/ })).toBeNull();
+  });
+
+  it('is scored on the device exactly as on the server: pass, then the learner\'s own explanation', () => {
+    const events = [
+      { step: 'wbcode', action: 'type' as const, value: 'code=fail:0/1:off-by-one', t: 5 },
+      { step: 'wbcode', action: 'type' as const, value: 'code=pass', t: 30 },
+      { step: 'wbwhy', action: 'type' as const, value: 'why=too short', t: 40 },
+      { step: 'wbwhy', action: 'type' as const, value: 'why=The loop went one past the last taxi.', t: 50 },
+    ];
+    const score = scoreRun(content, events, 'practice');
+    expect(score.completed).toBe(true);
+    expect(score.passed).toBe(true);
+    expect(score.score).toBeLessThan(100);
+  });
+});

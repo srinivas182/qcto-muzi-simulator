@@ -16,5 +16,6 @@
   "flight-desk": "desk",
   "founder-desk": "desk",
   "phone-call": "talk",
-  "shop-counter": "talk"
+  "shop-counter": "talk",
+  "code-workbench": "code"
 }

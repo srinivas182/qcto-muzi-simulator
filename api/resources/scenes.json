@@ -262,5 +262,9 @@
     "pilot-offer": "ready"
   },
   "phone-call": {},
-  "shop-counter": {}
+  "shop-counter": {},
+  "code-workbench": {
+    "code": "ready",
+    "why": "empty"
+  }
 }

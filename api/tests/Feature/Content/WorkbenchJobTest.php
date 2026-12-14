@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Content;
+
+use App\Content\ContentWave;
+use App\Learning\ScenarioContent;
+use App\Models\Activity;
+use App\Models\Programme;
+use App\Programmes\GuideImporter;
+use App\Programmes\ProgrammeVersions;
+use App\Tenancy\TenantContext;
+use Tests\Feature\Access\AccessTestCase;
+
+/**
+ * P2a-1 (Srini, 14 Dec 2026): coding workbench jobs. Steps are built by the server so a job is scored like every
+ * simulator; the reference solution never reaches a learner; a fix job also asks why it broke.
+ */
+final class WorkbenchJobTest extends AccessTestCase
+{
+    private const JOB = ['scene' => 'code-workbench', 'pass_mark' => 70, 'outcome' => 'JSP-PM02-PA0501', 'workbench' => [
+        'language' => 'javascript', 'mode' => 'fix', 'file' => 'rank.js',
+        'task' => ['title' => 'Find the bug and fix it.', 'detail' => '', 'lines' => '4–8'],
+        'starter' => 'function f(a) { for (let i = 0; i <= a.length; i++) {} return 0; }',
+        'solution' => 'function f(a) { for (let i = 0; i < a.length; i++) {} return 0; }',
+        'tests' => [['name' => 'Empty', 'call' => 'f([])', 'expect' => 0]], 'hidden' => [['name' => 'One', 'call' => 'f([1])', 'expect' => 0]],
+        'hints' => ['Look at the loop.'],
+    ]];
+
+    public function test_a_fix_job_gets_its_steps_from_the_server_and_is_scored_like_any_simulator(): void
+    {
+        [$content, $problems] = ScenarioContent::clean(self::JOB);
+        $this->assertSame([], $problems);
+        $this->assertSame(['wbcode', 'wbwhy'], array_column($content['steps'], 'id'));
+        $this->assertSame(['pass'], $content['steps'][0]['answers']);
+        $this->assertSame(['Look at the loop.'], $content['steps'][0]['hints']);
+        $this->assertSame('JSP-PM02-PA0501', $content['steps'][0]['outcome']);
+
+        $done = ScenarioContent::score($content, [
+            ['step' => 'wbcode', 'action' => 'type', 'value' => 'code=fail:2/3:off-by-one'], // a submit that failed: a mistake
+            ['step' => 'wbcode', 'action' => 'type', 'value' => 'code=pass'],
+            ['step' => 'wbwhy', 'action' => 'type', 'value' => 'why=short'], // too short to count as an explanation
+            ['step' => 'wbwhy', 'action' => 'type', 'value' => 'why=The loop went one past the last taxi.'],
+        ], 'practice');
+        $this->assertTrue($done['completed']);
+        $this->assertTrue($done['passed']);
+        $this->assertLessThan(100, $done['score']);
+
+        // The learner's copy never carries the reference solution.
+        $learner = ScenarioContent::localise($content, 'en');
+        $this->assertArrayNotHasKey('solution', $learner['workbench']);
+        $this->assertSame('f([])', $learner['workbench']['tests'][0]['call']);
+    }
+
+    public function test_an_incomplete_job_is_refused(): void
+    {
+        $bad = self::JOB;
+        $bad['workbench']['solution'] = '';
+        $bad['workbench']['starter'] = '';
+        $bad['workbench']['tests'] = [];
+        [, $problems] = ScenarioContent::clean($bad);
+        $this->assertContains('Add at least one check the learner can see.', $problems);
+        $this->assertContains('Add the reference solution (never shown to learners).', $problems);
+
+        $same = self::JOB;
+        $same['workbench']['starter'] = $same['workbench']['solution'];
+        $this->assertContains('In a fix job, the starting code must contain the bug.', ScenarioContent::clean($same)[1]);
+    }
+
+    public function test_the_javascript_jobs_load_once_the_javascript_curriculum_is_published(): void
+    {
+        app(GuideImporter::class)->import(publish: true);
+        $this->assertArrayNotHasKey('javascript-programmer', app(ContentWave::class)->load()); // no curriculum yet: skipped
+        app(TenantContext::class)->runAs(null, function (): void {
+            $p = Programme::query()->create(['code' => 'javascript-programmer', 'prefix' => 'JSP', 'title' => 'JavaScript Programmer', 'family' => 'Services SETA: ICT and business services', 'position' => 21]);
+            $versions = app(ProgrammeVersions::class);
+            $outcomes = array_map(fn ($c) => ['code' => $c, 'statement' => $c], ['JSP-PM02-PA0303', 'JSP-PM02-PA0701', 'JSP-PM02-PA0501', 'JSP-PM02-PA0402']);
+            $versions->publish($versions->createDraft($p, ['summary' => 'JS', 'purpose' => '', 'occupations' => [], 'workplace_requirements' => [], 'tools' => [], 'to_confirm' => [], 'qualifications' => [],
+                'duty_areas' => [['number' => 1, 'title' => 'PM-02 Programme with JavaScript', 'outcomes' => $outcomes, 'evidence' => []]]], []));
+        }, platform: true);
+
+        $this->assertSame(2, app(ContentWave::class)->load()['javascript-programmer']['scenarios']);
+        $job = app(TenantContext::class)->runAs(null, fn () => Activity::query()->where('code', 'JSP-S02')->firstOrFail(), platform: true);
+        $this->assertSame(['scene' => 'code-workbench', 'mode' => 'fix'], ['scene' => $job->content['scene'], 'mode' => $job->content['workbench']['mode']]);
+        $this->assertStringContainsString('i < taxis.length', (string) $job->content['workbench']['solution']);
+    }
+}
