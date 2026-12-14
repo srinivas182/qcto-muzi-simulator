@@ -22,12 +22,17 @@ use Illuminate\Support\Str;
  *   avatar     {script, presenter, video_asset_id?, low_asset_id?}  W4: the presenter's intro; a real avatar video
  *                                       when HQ has made one, otherwise the animated narrator speaks the script
  *   cards      {fronts[], backs[]}          W4: flashcards for spaced review (check blocks also become cards)
+ *   mistakes   {wrongs[], rights[], whys[]} P3-1: common mistakes, each with the right way and why (up to 6)
+ *
+ * P3-1 classroom lessons: explanation, demo (explainer), common mistakes, tips (keypoints), recap (cards), and a
+ * question bank: check blocks marked `bank` are not shown in the lesson; they feed the unit's practice tests and
+ * recaps (and P5's mastery quizzes), so each topic has many questions without making the lesson long.
  *
  * Translations are stored per language as {blockId: {field: text}}; only text fields can be translated.
  */
 final class LessonContent
 {
-    public const TYPES = ['text', 'keypoints', 'image', 'narration', 'video', 'check', 'try', 'explainer', 'avatar', 'cards'];
+    public const TYPES = ['text', 'keypoints', 'image', 'narration', 'video', 'check', 'try', 'explainer', 'avatar', 'cards', 'mistakes'];
 
     /** The explainer's picture library (drawn on the phone; keep in step with packages/core/src/explainer.ts). */
     public const ICONS = ['tool', 'screwdriver', 'phone', 'laptop', 'monitor', 'printer', 'network', 'server', 'cloud', 'lock', 'shield', 'warning', 'fire', 'plug', 'battery', 'bolt', 'chip', 'drone', 'robot', 'code', 'bug', 'chart', 'database', 'headset', 'chat', 'person', 'team', 'customer', 'clock', 'calendar', 'money', 'receipt', 'checklist', 'ticket', 'mail', 'idea', 'check', 'cross', 'search', 'gear', 'recycle', 'glove', 'goggles', 'map', 'wind', 'star', 'rocket', 'handshake'];
@@ -39,11 +44,13 @@ final class LessonContent
         'text' => ['body'], 'keypoints' => ['items'], 'image' => ['alt'], 'narration' => ['script'],
         'video' => ['text'], 'check' => ['prompt', 'options', 'explain', 'hint'], 'try' => [],
         'explainer' => ['captions', 'highlights'], 'avatar' => ['script'], 'cards' => ['fronts', 'backs'],
+        'mistakes' => ['wrongs', 'rights', 'whys'],
     ];
 
     public const LOCALES = ['zu', 'xh', 'af'];
 
-    public const MAX_BLOCKS = 30;
+    /** P3-1: room for a question bank (about 20 bank checks) besides the lesson itself. */
+    public const MAX_BLOCKS = 60;
 
     /**
      * Normalise blocks and list what is wrong (for saving a draft, problems are allowed; for publishing, not).
@@ -96,6 +103,8 @@ final class LessonContent
                     $block['explain'] = $s('explain', 500);
                     $block['hint'] = $s('hint', 200); // optional: shown after a wrong first answer, before one more try
                     $block['outcome'] = isset($b['outcome']) && $b['outcome'] !== '' ? (string) $b['outcome'] : null;
+                    // P3-1: a bank question is not shown in the lesson; it feeds practice tests and recaps.
+                    ($b['bank'] ?? false) === true && $block['bank'] = true;
                     if ($block['prompt'] === '' || count(array_filter($block['options'], fn ($o) => $o !== '')) < 2 || ! array_key_exists($block['answer'], $block['options']) || $block['options'][$block['answer']] === '' || $block['explain'] === '') {
                         $problems[] = "Block {$n}: a check needs a question, at least two answers, the right one marked, and why it is right.";
                     }
@@ -123,6 +132,13 @@ final class LessonContent
                     $block['fronts'] = array_values($fronts);
                     $block['backs'] = array_map(fn ($i) => mb_substr(trim((string) (((array) ($b['backs'] ?? []))[$i] ?? '')), 0, 300), array_keys($fronts));
                     ($fronts === [] || in_array('', $block['fronts'], true) || in_array('', $block['backs'], true)) && $problems[] = "Block {$n}: every card needs a front and a back.";
+                    break;
+                case 'mistakes':
+                    $wrongs = array_slice(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 200), (array) ($b['wrongs'] ?? [])), 0, 6);
+                    $block['wrongs'] = array_values($wrongs);
+                    $block['rights'] = array_map(fn ($i) => mb_substr(trim((string) (((array) ($b['rights'] ?? []))[$i] ?? '')), 0, 200), array_keys($wrongs));
+                    $block['whys'] = array_map(fn ($i) => mb_substr(trim((string) (((array) ($b['whys'] ?? []))[$i] ?? '')), 0, 300), array_keys($wrongs));
+                    ($wrongs === [] || in_array('', $block['wrongs'], true) || in_array('', $block['rights'], true)) && $problems[] = "Block {$n}: every mistake needs the right way too.";
                     break;
             }
             $out[] = $block;

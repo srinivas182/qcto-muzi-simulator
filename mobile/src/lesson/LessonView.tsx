@@ -47,7 +47,7 @@ export function LessonView({ blocks, assets, scenarios, dataSaver, onAnswer, onT
           </Pressable>
         </View>
       )}
-      {blocks.map((b) => (
+      {blocks.filter((b) => !(b.type === 'check' && b.bank)).map((b) => (
         <View key={b.id} style={current === b.id ? [styles.reading, { borderColor: c.brand, backgroundColor: c.brandSoft }] : undefined}>
           {readable.has(b.id) && current !== b.id
             ? <Pressable accessibilityRole="button" accessibilityLabel={t('lv.readFromHere')} hitSlop={10} onPress={() => readFrom(b.id)} style={[styles.readHere, { backgroundColor: c.surface, borderColor: c.line }]}><Volume2 size={15} color={c.muted} /></Pressable>
@@ -112,6 +112,19 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips, locale
       return <AvatarIntro b={b} assets={assets} clips={clips} locale={locale} dataSaver={dataSaver} />;
     case 'cards':
       return <CardsBlock b={b} />;
+    case 'mistakes':
+      return (
+        <View style={{ gap: space.sm }}>
+          <T variant="caption" tone="muted">{t('lv.mistakes')}</T>
+          {b.wrongs.map((w, i) => (
+            <View key={i} style={[styles.mistake, { backgroundColor: c.surface, borderColor: c.line }]}>
+              <View style={styles.row}><X size={16} color="#B42318" /><T style={{ flex: 1, color: '#B42318' }}>{w}</T></View>
+              <View style={styles.row}><Check size={16} color="#0B7A5C" /><T style={{ flex: 1, color: '#0B7A5C', fontWeight: '700' }}>{b.rights[i]}</T></View>
+              {b.whys[i] ? <T variant="caption" tone="muted" style={{ paddingLeft: 24 }}>{b.whys[i]}</T> : null}
+            </View>
+          ))}
+        </View>
+      );
     case 'try':
       return (
         <Pressable accessibilityRole="button" onPress={() => onTry(b.activity_code)} style={[styles.try, { backgroundColor: c.nav }]}>
@@ -173,6 +186,8 @@ const styles = StyleSheet.create({
   readHere: { position: 'absolute', right: -4, top: -4, zIndex: 2, width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   reading: { borderWidth: 2, borderRadius: radius.lg, padding: space.sm, margin: -space.sm - 2 },
   point: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', padding: space.md, borderRadius: radius.md, borderWidth: 1 },
+  mistake: { gap: 4, padding: space.md, borderRadius: radius.md, borderWidth: 1 },
+  row: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   narration: { padding: space.lg, borderRadius: radius.lg, gap: space.md },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: space.md, minHeight: 44, borderRadius: radius.md, borderWidth: 1.5 },
   image: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md },

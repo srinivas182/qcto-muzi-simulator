@@ -1614,4 +1614,29 @@ final class AttemptSyncTest extends AccessTestCase
         [$other] = $this->enrolled($this->ubuntu, Package::query()->firstOrFail());
         $this->fresh()->getJson($url, $this->bearer($other))->assertNotFound();
     }
+
+    public function test_p3_1_a_classroom_lesson_shows_common_mistakes_and_its_question_bank_feeds_practice_not_the_lesson(): void
+    {
+        $check = fn (int $n, bool $bank) => ['id' => "chk{$n}", 'type' => 'check', 'prompt' => "Question {$n}: what do you check first?", 'options' => ['The cable', 'The motherboard'], 'answer' => 0, 'explain' => 'Start with the simple thing.', 'bank' => $bank];
+        [$blocks, $problems] = LessonContent::clean([
+            ['id' => 'txt1', 'type' => 'text', 'body' => 'Always check the power cable first.'],
+            ['id' => 'mis1', 'type' => 'mistakes', 'wrongs' => ['Opening the case first'], 'rights' => ['Check the cable and the switch'], 'whys' => ['Most "dead" PCs are unplugged.']],
+            $check(1, false), $check(2, true), $check(3, true), $check(4, true),
+        ]);
+        $this->assertSame([], $problems);
+        $this->assertSame([false, true], [isset($blocks[2]['bank']), $blocks[3]['bank']]);
+        $this->assertSame(['Block 1: every mistake needs the right way too.'], LessonContent::clean([['type' => 'mistakes', 'wrongs' => ['x'], 'rights' => [''], 'whys' => ['']]])[1]);
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L1']->update(['content' => ['blocks' => $blocks, 'i18n' => [], 'review' => ['en' => ['by' => 'HQ']]]]), platform: true);
+        $eid = $this->enrolment->id;
+        $get = fn (string $path) => $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}{$path}"), $this->bearer($this->token));
+
+        // The lesson: the mistakes, one quick check; the bank stays out.
+        $lesson = $get("/lessons/{$this->a['L1']->id}")->assertOk()->json('data.blocks');
+        $this->assertSame(['text', 'mistakes', 'check'], array_column($lesson, 'type'));
+        $this->assertSame(['Check the cable and the switch'], $lesson[1]['rights']);
+
+        // The unit's practice test: all four questions, the bank included.
+        $unit = (int) DB::table('duty_areas')->join('outcomes', 'outcomes.duty_area_id', '=', 'duty_areas.id')->where('outcomes.programme_version_id', $this->version->id)->where('outcomes.code', $this->a['L1']->outcomeCodes()[0])->value('duty_areas.number');
+        $this->assertCount(4, $get("/practice/practice/{$unit}")->assertOk()->json('data.questions'));
+    }
 }

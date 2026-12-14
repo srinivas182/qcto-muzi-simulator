@@ -197,14 +197,16 @@ export type LessonBlock =
   | { id: string; type: 'image'; asset_id: string; alt: string }
   | { id: string; type: 'narration'; script: string; audio_asset_id: string | null }
   | { id: string; type: 'video'; asset_id: string; low_asset_id: string | null; text: string }
-  | { id: string; type: 'check'; prompt: string; options: string[]; answer: number; explain: string; outcome: string | null; /** Shown after a wrong first answer ("Fix it"). */ hint?: string }
+  | { id: string; type: 'check'; prompt: string; options: string[]; answer: number; explain: string; outcome: string | null; /** Shown after a wrong first answer ("Fix it"). */ hint?: string; /** P3-1: a question-bank question, practised in tests (not shown in the lesson). */ bank?: boolean }
   | { id: string; type: 'try'; activity_code: string }
   /** W4: an animated explainer, up to 6 scenes drawn on the phone. */
   | { id: string; type: 'explainer'; icons: ExplainerIcon[]; captions: string[]; highlights: string[] }
   /** W4: the presenter's intro; a real avatar video when HQ made one, otherwise the animated narrator. */
   | { id: string; type: 'avatar'; script: string; presenter: 'thandi' | 'sipho'; video_asset_id: string | null; low_asset_id: string | null; /** A4: the academy's own trainer presents this video. */ presenter_name?: string }
   /** W4: flashcards for spaced review. */
-  | { id: string; type: 'cards'; fronts: string[]; backs: string[] };
+  | { id: string; type: 'cards'; fronts: string[]; backs: string[] }
+  /** P3-1: common mistakes, each with the right way and why. */
+  | { id: string; type: 'mistakes'; wrongs: string[]; rights: string[]; whys: string[] };
 
 export type LessonBlockType = LessonBlock['type'];
 export type ContentLocale = 'en' | 'zu' | 'xh' | 'af';

@@ -37,7 +37,8 @@ final class LearnContent
      */
     public static function lesson(Activity $a, string $locale, ?Collection $scenarios = null): array
     {
-        $blocks = LessonContent::localise($a->content ?? [], $locale);
+        // P3-1: the question bank is practised in the unit's tests, not read in the lesson.
+        $blocks = array_values(array_filter(LessonContent::localise($a->content ?? [], $locale), fn (array $b) => ($b['bank'] ?? false) !== true));
         $scenarios ??= self::published($a->programme_version_id, Activity::SCENARIO);
         $served = $locale === 'en' || isset($a->content['review'][$locale]['by']) ? $locale : 'en';
         if ($served === 'en') {

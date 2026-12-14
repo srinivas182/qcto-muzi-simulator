@@ -62,7 +62,7 @@ export function LessonView({ blocks, assets, scenarios, dataSaver = false, onAns
             : <button type="button" onClick={() => readFrom(parts[0]!.blockId)} className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-semibold text-white"><Volume2 className="size-4" />{t('lv.readToMe')}</button>}
         </div>
       )}
-      {blocks.map((b) => (
+      {blocks.filter((b) => !(b.type === 'check' && b.bank)).map((b) => (
         <div key={b.id} ref={(el) => { refs.current[b.id] = el; }} data-reading={current === b.id || undefined}
           className={cx('relative rounded-2xl transition', current === b.id && 'bg-brand/5 ring-2 ring-brand/40 ring-offset-4 ring-offset-surface')}>
           {readAloud && readable.has(b.id) && current !== b.id && (
@@ -132,6 +132,19 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips = [], l
       return <AvatarIntro b={b} assets={assets} clips={clips} lang={lang} dataSaver={dataSaver} />;
     case 'cards':
       return <CardsBlock b={b} />;
+    case 'mistakes':
+      return (
+        <div className="space-y-2">
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">{t('lv.mistakes')}</p>
+          {b.wrongs.map((w, i) => (
+            <div key={i} className="rounded-xl border border-line p-3 text-[14.5px]">
+              <p className="flex gap-2 text-[#B42318]"><XCircle className="mt-0.5 size-4 shrink-0" aria-hidden />{w}</p>
+              <p className="mt-1 flex gap-2 font-semibold text-[#0B7A5C]"><CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />{b.rights[i]}</p>
+              {b.whys[i] && <p className="mt-1 pl-6 text-[13px] text-muted">{b.whys[i]}</p>}
+            </div>
+          ))}
+        </div>
+      );
     case 'try':
       return (
         <button type="button" onClick={() => onTry?.(b.activity_code)} className="flex w-full items-center gap-4 rounded-2xl bg-nav p-4 text-left text-white transition hover:brightness-110">

@@ -30,6 +30,7 @@ export function blockWords(b: LessonBlock): string {
     case 'check': return [sentence(plainWords(b.prompt)), ...b.options.map((o) => sentence(plainWords(o)))].join(' ');
     case 'explainer': return b.captions.map((c) => sentence(plainWords(c))).join(' ');
     case 'avatar': return b.video_asset_id ? '' : plainWords(b.script);
+    case 'mistakes': return b.wrongs.map((w, i) => [w, b.rights[i] ?? '', b.whys[i] ?? ''].filter(Boolean).map((x) => sentence(plainWords(x))).join(' ')).join(' ');
     default: return '';
   }
 }

@@ -12,7 +12,7 @@ import { can, useSession } from '../../lib/session';
 import { relativeTime } from '../../lib/time';
 
 const LOCALES: ContentLocale[] = ['en', 'zu', 'xh', 'af'];
-const TYPES: LessonBlockType[] = ['avatar', 'explainer', 'narration', 'text', 'keypoints', 'cards', 'image', 'check', 'video', 'try'];
+const TYPES: LessonBlockType[] = ['avatar', 'explainer', 'narration', 'text', 'mistakes', 'keypoints', 'cards', 'image', 'check', 'video', 'try'];
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 
 function blank(type: LessonBlockType): LessonBlock {
@@ -28,6 +28,7 @@ function blank(type: LessonBlockType): LessonBlock {
     case 'explainer': return { id, type, icons: ['idea', 'check'], captions: ['', ''], highlights: ['', ''] };
     case 'avatar': return { id, type, script: '', presenter: 'thandi', video_asset_id: null, low_asset_id: null };
     case 'cards': return { id, type, fronts: [''], backs: [''] };
+    case 'mistakes': return { id, type, wrongs: [''], rights: [''], whys: [''] };
   }
 }
 
@@ -309,6 +310,18 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
         {!readOnly && b.fronts.length < 12 && <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => onChange({ ...b, fronts: [...b.fronts, ''], backs: [...b.backs, ''] })}>{t('ls.addCard')}</Button>}
       </div>
     );
+    case 'mistakes': return (
+      <div className="space-y-3">
+        {b.wrongs.map((w, i) => (
+          <div key={i} className="grid gap-2 rounded-xl border border-line p-3">
+            <input aria-label={t('ls.f.wrong', { n: i + 1 })} placeholder={t('ls.f.wrong', { n: i + 1 })} value={w} readOnly={readOnly} maxLength={200} onChange={(e) => onChange({ ...b, wrongs: b.wrongs.map((x, j) => (j === i ? e.target.value : x)) })} className={inputClass} />
+            <input aria-label={t('ls.f.right', { n: i + 1 })} placeholder={t('ls.f.right', { n: i + 1 })} value={b.rights[i] ?? ''} readOnly={readOnly} maxLength={200} onChange={(e) => onChange({ ...b, rights: b.wrongs.map((_, j) => (j === i ? e.target.value : b.rights[j] ?? '')) })} className={inputClass} />
+            <input aria-label={t('ls.f.why', { n: i + 1 })} placeholder={t('ls.f.why', { n: i + 1 })} value={b.whys[i] ?? ''} readOnly={readOnly} maxLength={300} onChange={(e) => onChange({ ...b, whys: b.wrongs.map((_, j) => (j === i ? e.target.value : b.whys[j] ?? '')) })} className={inputClass} />
+          </div>
+        ))}
+        {!readOnly && b.wrongs.length < 6 && <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => onChange({ ...b, wrongs: [...b.wrongs, ''], rights: [...b.rights, ''], whys: [...b.whys, ''] })}>{t('ls.addMistake')}</Button>}
+      </div>
+    );
     case 'text': return <Text label={t('ls.f.body')} rows={5} value={b.body} readOnly={readOnly} onChange={(body) => onChange({ ...b, body })} />;
     case 'narration': return (
       <div className="space-y-3">
@@ -350,6 +363,10 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
         </fieldset>
         <Text label={t('ls.f.hint')} rows={1} value={b.hint ?? ''} readOnly={readOnly} onChange={(hint) => onChange({ ...b, hint })} />
         <Text label={t('ls.f.explain')} rows={2} value={b.explain} readOnly={readOnly} onChange={(explain) => onChange({ ...b, explain })} />
+        <label className="flex items-center gap-2 text-[13px] text-ink">
+          <input type="checkbox" checked={b.bank === true} disabled={readOnly} onChange={(e) => onChange({ ...b, bank: e.target.checked })} className="size-4 accent-[var(--brand-primary)]" />
+          {t('ls.f.bank')}
+        </label>
         <label className="block">
           <span className="mb-1 block text-[12px] font-semibold text-ink">{t('ls.f.outcome')}</span>
           <select value={b.outcome ?? ''} disabled={readOnly} onChange={(e) => onChange({ ...b, outcome: e.target.value || null })} className={inputClass}>
@@ -373,7 +390,7 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
 
 const FIELDS: Record<LessonBlockType, string[]> = {
   text: ['body'], keypoints: ['items'], image: ['alt'], narration: ['script'], video: ['text'], check: ['prompt', 'options', 'hint', 'explain'], try: [],
-  explainer: ['captions', 'highlights'], avatar: ['script'], cards: ['fronts', 'backs'],
+  explainer: ['captions', 'highlights'], avatar: ['script'], cards: ['fronts', 'backs'], mistakes: ['wrongs', 'rights', 'whys'],
 };
 
 function TranslationEditor({ b, tr, onChange, readOnly }: { b: LessonBlock; tr: Record<string, string | string[]>; onChange: (field: string, v: string | string[]) => void; readOnly: boolean }) {

@@ -79,19 +79,25 @@ final class LessonStudio
         $codes = Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::SCENARIO)->pluck('title', 'code');
         $system = 'You write short, practical lessons for South African learners on QCTO occupational programmes. Learners use cheap phones, '
             .'often on little data, and many read English as a second language: use plain words, short sentences, and real workplace examples from South Africa. '
-            .'Never invent facts about laws or standards. Each lesson takes 3 to 5 minutes.';
+            .'Never invent facts about laws or standards. The lesson itself takes 6 to 10 minutes; its question bank is practised later.';
         $prompt = "Programme: {$programme->title}\nLesson title: {$a->title}\nLesson aim: ".($a->summary ?? '')."\nOutcomes it must teach:\n"
             .$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
             ."\nSimulators learners can try afterwards (code: title):\n".$codes->map(fn ($t, $c) => "- {$c}: {$t}")->implode("\n")
-            ."\n\nReturn {\"blocks\": [...]} with 6 to 10 blocks, in this order: one avatar (the presenter's friendly 2-3 sentence intro), one explainer (3 to 5 scenes that show the idea step by step, each a short caption with an icon from: ".implode(', ', LessonContent::ICONS).'), text and keypoints blocks that teach, '
-            .'at least two check blocks (multiple choice, 3 or 4 options, answer = index of the correct option, explain = why), one cards block (4 to 8 flashcards: a short question or term on the front, the answer on the back), and, if a listed simulator fits, a final try block. '
+            // P3-1: a classroom lesson (explanation, demo, common mistakes, tips, recap) and a question bank for practice.
+            ."\n\nReturn {\"blocks\": [...]}: a classroom lesson, in this order: one avatar (the presenter's friendly 2-3 sentence intro); "
+            .'one explainer, the demo (3 to 5 scenes that show the idea or the task step by step, each a short caption with an icon from: '.implode(', ', LessonContent::ICONS).'); '
+            .'one or two text blocks that explain; one mistakes block (3 to 5 common mistakes learners make here, each with the right way and why); '
+            .'one keypoints block of practical tips; two check blocks (multiple choice, 3 or 4 options, answer = index of the correct option, explain = why); '
+            .'one cards block as the recap (4 to 8 flashcards: a short question or term on the front, the answer on the back); if a listed simulator fits, a try block; '
+            .'then a question bank: 10 more check blocks with "bank": true, spread across the outcomes and across easy, medium and hard, each about a different point. '
             .'Block shapes: {"type":"text","body":"..."} {"type":"keypoints","items":["..."]} {"type":"narration","script":"..."} '
-            .'{"type":"check","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code"} {"type":"try","activity_code":"..."} '
-            .'{"type":"avatar","script":"...","presenter":"thandi"} {"type":"explainer","icons":["..."],"captions":["..."],"highlights":["one key word per scene"]} {"type":"cards","fronts":["..."],"backs":["..."]}. Do not use image or video blocks.';
+            .'{"type":"check","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code","bank":false} {"type":"try","activity_code":"..."} '
+            .'{"type":"avatar","script":"...","presenter":"thandi"} {"type":"explainer","icons":["..."],"captions":["..."],"highlights":["one key word per scene"]} {"type":"cards","fronts":["..."],"backs":["..."]} '
+            .'{"type":"mistakes","wrongs":["what learners do wrong"],"rights":["the right way"],"whys":["why it matters"]}. Do not use image or video blocks.';
         // SS-2: the provider's own guides for these outcomes, so the lesson follows the material learners are trained on.
         $prompt .= SourceExcerpts::prompt(app(SourceExcerpts::class)->for($programme->id, $outcomes, SourceExcerpts::LESSON_KINDS));
-        $data = $this->ask($system, $prompt);
-        [$blocks] = LessonContent::clean(array_values(array_filter((array) ($data['blocks'] ?? []), fn ($b) => is_array($b) && in_array($b['type'] ?? '', ['text', 'keypoints', 'narration', 'check', 'try', 'avatar', 'explainer', 'cards'], true))));
+        $data = $this->ask($system, $prompt, 9000);
+        [$blocks] = LessonContent::clean(array_values(array_filter((array) ($data['blocks'] ?? []), fn ($b) => is_array($b) && in_array($b['type'] ?? '', ['text', 'keypoints', 'narration', 'check', 'try', 'avatar', 'explainer', 'cards', 'mistakes'], true))));
         if ($blocks === []) {
             throw ValidationException::withMessages(['ai' => 'The AI draft was empty. Try again.']);
         }
@@ -226,10 +232,10 @@ final class LessonStudio
     }
 
     /** @return array<string, mixed> */
-    private function ask(string $system, string $prompt): array
+    private function ask(string $system, string $prompt, int $maxTokens = 4000): array
     {
         try {
-            return $this->ai->json($system, $prompt);
+            return $this->ai->json($system, $prompt, $maxTokens);
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['ai' => $e->getMessage()]);
         }
