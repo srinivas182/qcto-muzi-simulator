@@ -1,0 +1,383 @@
+{
+  "code": "PYP-S12",
+  "title": "Stock room: remove expired items",
+  "summary": "Fix the clean-up that leaves expired stock on the shelf.",
+  "family": "Lists",
+  "difficulty": "tough",
+  "minutes": 18,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM02-PA0607",
+    "PYP-PM02-PA0605",
+    "PYP-PM04-PA0301"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM02-PA0607",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "fix",
+      "file": "stock.py",
+      "task": {
+        "title": "remove_expired(items, today) leaves some expired items behind. Find the bug and fix it.",
+        "detail": "Return the items still good to sell, in the same order",
+        "lines": "2–6"
+      },
+      "topic": "changing a list while looping over it, and building a new list (PM-02 PA0605, PA0607; PM-04 PA0301)",
+      "ticket": {
+        "from": "Sibusiso Ngcobo",
+        "role": "Stock controller, Shoprite Usave, Umlazi",
+        "text": "The health inspector found expired yoghurt on the shelf even though the system said it was removed."
+      },
+      "requirements": [
+        "Each item is (name, expiry_day).",
+        "An item expires when expiry_day < today.",
+        "Keep items that are still good, in the same order."
+      ],
+      "example": "remove_expired([(\"Milk\", 3), (\"Yoghurt\", 1)], 2) gives [['Milk', 3]]",
+      "starter": "def remove_expired(items, today):\n    for item in items:\n        if item[1] < today:\n            items.remove(item)\n    return items\n",
+      "solution": "def remove_expired(items, today):\n    good = []\n    for item in items:\n        if item[1] >= today:\n            good.append(item)\n    return good\n",
+      "tests": [
+        {
+          "name": "One expired",
+          "call": "remove_expired([(\"Milk\", 3), (\"Yoghurt\", 1)], 2)",
+          "expect": [
+            [
+              "Milk",
+              3
+            ]
+          ]
+        },
+        {
+          "name": "Two expired in a row",
+          "call": "remove_expired([(\"Yoghurt\", 1), (\"Maas\", 1), (\"Bread\", 5)], 2)",
+          "expect": [
+            [
+              "Bread",
+              5
+            ]
+          ]
+        },
+        {
+          "name": "All good",
+          "call": "remove_expired([(\"Rice\", 90)], 2)",
+          "expect": [
+            [
+              "Rice",
+              90
+            ]
+          ]
+        }
+      ],
+      "hidden": [
+        {
+          "name": "All expired",
+          "call": "remove_expired([(\"A\", 1), (\"B\", 1), (\"C\", 1)], 5)",
+          "expect": []
+        },
+        {
+          "name": "Expires today is fine",
+          "call": "remove_expired([(\"Cheese\", 4)], 4)",
+          "expect": [
+            [
+              "Cheese",
+              4
+            ]
+          ]
+        }
+      ],
+      "hints": [
+        "Removing from a list while a for loop walks it makes the loop skip the next item.",
+        "Build a new list instead of changing the one you loop over.",
+        "good = [] … good.append(item) for items with item[1] >= today."
+      ],
+      "preview": null,
+      "fresh": [
+        [
+          {
+            "name": "Shelf 1",
+            "call": "remove_expired([(\"Yoghurt\", 5), (\"Amasi\", 5), (\"Polony\", 4), (\"Maas\", 9), (\"Maas\", 4)], 6)",
+            "expect": [
+              [
+                "Maas",
+                9
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 2",
+            "call": "remove_expired([(\"Juice\", 11), (\"Amasi\", 7), (\"Polony\", 6), (\"Bread\", 8), (\"Maas\", 9), (\"Cheese\", 7), (\"Milk\", 6), (\"Bread\", 8)], 8)",
+            "expect": [
+              [
+                "Juice",
+                11
+              ],
+              [
+                "Bread",
+                8
+              ],
+              [
+                "Maas",
+                9
+              ],
+              [
+                "Bread",
+                8
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 3",
+            "call": "remove_expired([(\"Bread\", 6), (\"Amasi\", 6), (\"Polony\", 5), (\"Maas\", 9), (\"Maas\", 10), (\"Yoghurt\", 9), (\"Milk\", 6)], 7)",
+            "expect": [
+              [
+                "Maas",
+                9
+              ],
+              [
+                "Maas",
+                10
+              ],
+              [
+                "Yoghurt",
+                9
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 4",
+            "call": "remove_expired([(\"Maas\", 5), (\"Amasi\", 4), (\"Polony\", 3), (\"Juice\", 8), (\"Juice\", 3), (\"Yoghurt\", 7), (\"Milk\", 5)], 5)",
+            "expect": [
+              [
+                "Maas",
+                5
+              ],
+              [
+                "Juice",
+                8
+              ],
+              [
+                "Yoghurt",
+                7
+              ],
+              [
+                "Milk",
+                5
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Shelf 1",
+            "call": "remove_expired([(\"Maas\", 4), (\"Amasi\", 5), (\"Polony\", 4), (\"Cheese\", 7), (\"Yoghurt\", 6), (\"Yoghurt\", 5), (\"Cheese\", 3), (\"Bread\", 4)], 6)",
+            "expect": [
+              [
+                "Cheese",
+                7
+              ],
+              [
+                "Yoghurt",
+                6
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 2",
+            "call": "remove_expired([(\"Juice\", 7), (\"Amasi\", 6), (\"Polony\", 5), (\"Juice\", 4), (\"Milk\", 4), (\"Milk\", 8), (\"Cheese\", 4), (\"Cheese\", 4)], 7)",
+            "expect": [
+              [
+                "Juice",
+                7
+              ],
+              [
+                "Milk",
+                8
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 3",
+            "call": "remove_expired([(\"Yoghurt\", 4), (\"Amasi\", 5), (\"Polony\", 4), (\"Bread\", 9), (\"Bread\", 9), (\"Yoghurt\", 6), (\"Cheese\", 7)], 6)",
+            "expect": [
+              [
+                "Bread",
+                9
+              ],
+              [
+                "Bread",
+                9
+              ],
+              [
+                "Yoghurt",
+                6
+              ],
+              [
+                "Cheese",
+                7
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 4",
+            "call": "remove_expired([(\"Milk\", 11), (\"Amasi\", 8), (\"Polony\", 7), (\"Bread\", 10), (\"Yoghurt\", 11), (\"Milk\", 9)], 9)",
+            "expect": [
+              [
+                "Milk",
+                11
+              ],
+              [
+                "Bread",
+                10
+              ],
+              [
+                "Yoghurt",
+                11
+              ],
+              [
+                "Milk",
+                9
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Shelf 1",
+            "call": "remove_expired([(\"Maas\", 1), (\"Amasi\", 3), (\"Polony\", 2), (\"Milk\", 5), (\"Bread\", 5), (\"Bread\", 6), (\"Juice\", 2), (\"Maas\", 5)], 4)",
+            "expect": [
+              [
+                "Milk",
+                5
+              ],
+              [
+                "Bread",
+                5
+              ],
+              [
+                "Bread",
+                6
+              ],
+              [
+                "Maas",
+                5
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 2",
+            "call": "remove_expired([(\"Bread\", 9), (\"Amasi\", 8), (\"Polony\", 7), (\"Bread\", 8), (\"Cheese\", 12)], 9)",
+            "expect": [
+              [
+                "Bread",
+                9
+              ],
+              [
+                "Cheese",
+                12
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 3",
+            "call": "remove_expired([(\"Bread\", 9), (\"Amasi\", 8), (\"Polony\", 7), (\"Yoghurt\", 8), (\"Bread\", 9)], 9)",
+            "expect": [
+              [
+                "Bread",
+                9
+              ],
+              [
+                "Bread",
+                9
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 4",
+            "call": "remove_expired([(\"Maas\", 5), (\"Amasi\", 6), (\"Polony\", 5), (\"Cheese\", 9), (\"Maas\", 7), (\"Milk\", 10)], 7)",
+            "expect": [
+              [
+                "Cheese",
+                9
+              ],
+              [
+                "Maas",
+                7
+              ],
+              [
+                "Milk",
+                10
+              ]
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Shelf 1",
+            "call": "remove_expired([(\"Bread\", 4), (\"Amasi\", 5), (\"Polony\", 4), (\"Juice\", 6), (\"Milk\", 8), (\"Maas\", 9), (\"Bread\", 9), (\"Bread\", 3)], 6)",
+            "expect": [
+              [
+                "Juice",
+                6
+              ],
+              [
+                "Milk",
+                8
+              ],
+              [
+                "Maas",
+                9
+              ],
+              [
+                "Bread",
+                9
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 2",
+            "call": "remove_expired([(\"Maas\", 7), (\"Amasi\", 5), (\"Polony\", 4), (\"Bread\", 9), (\"Maas\", 5), (\"Juice\", 6)], 6)",
+            "expect": [
+              [
+                "Maas",
+                7
+              ],
+              [
+                "Bread",
+                9
+              ],
+              [
+                "Juice",
+                6
+              ]
+            ]
+          },
+          {
+            "name": "Shelf 3",
+            "call": "remove_expired([(\"Juice\", 2), (\"Amasi\", 2), (\"Polony\", 1), (\"Yoghurt\", 0), (\"Bread\", 0)], 3)",
+            "expect": []
+          },
+          {
+            "name": "Shelf 4",
+            "call": "remove_expired([(\"Maas\", 5), (\"Amasi\", 3), (\"Polony\", 2), (\"Bread\", 4), (\"Juice\", 3)], 4)",
+            "expect": [
+              [
+                "Maas",
+                5
+              ],
+              [
+                "Bread",
+                4
+              ]
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const names = ['Milk', 'Yoghurt', 'Maas', 'Bread', 'Cheese', 'Juice']; const today = r.int(3, 9); const items = Array.from({ length: r.int(3, 6) }, () => [r.pick(names), r.int(today - 3, today + 3)]); items.splice(1, 0, ['Amasi', today - 1], ['Polony', today - 2]); return { name: `Shelf ${n}`, call: `remove_expired(${lit(items.map(([a, b]) => [a, b])).replace(/\\[(\"[^\"]*\"), (-?\\d+)\\]/g, '($1, $2)')}, ${today})` }; })"
+  }
+}

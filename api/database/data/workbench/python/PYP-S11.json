@@ -1,0 +1,183 @@
+{
+  "code": "PYP-S11",
+  "title": "SMS payments: add up what came in",
+  "summary": "Add up payment SMSes, skipping messages that are not amounts.",
+  "family": "Exceptions",
+  "difficulty": "tough",
+  "minutes": 18,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM04-PA0501",
+    "PYP-PM02-PA0303",
+    "PYP-PM02-PA0310"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM04-PA0501",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "build",
+      "file": "payments.py",
+      "task": {
+        "title": "Write total_paid(messages): add up amounts like \"R120.50\"; skip any message that isn't an amount.",
+        "detail": "Use try and except ValueError",
+        "lines": "6–9"
+      },
+      "topic": "converting text to floats, try/except ValueError and summing (PM-04 PA0501; PM-02 PA0303, PA0310)",
+      "ticket": {
+        "from": "Nomvula Shabalala",
+        "role": "Owner, Shabalala Catering",
+        "text": "Clients pay by e-wallet and I copy the SMS amounts into a list. Sometimes I paste a message by mistake; it must not break the total."
+      },
+      "requirements": [
+        "An amount looks like \"R120.50\" or \"R80\".",
+        "Anything else (like \"Thank you!\") is skipped.",
+        "Return the total rounded to cents.",
+        "No messages: 0."
+      ],
+      "example": "total_paid([\"R120.50\", \"Thanks!\", \"R80\"]) gives 200.5",
+      "starter": "def total_paid(messages):\n    total = 0\n    for text in messages:\n        total += float(text[1:])\n    return round(total, 2)\n",
+      "solution": "def total_paid(messages):\n    total = 0\n    for text in messages:\n        try:\n            total += float(text[1:])\n        except ValueError:\n            continue\n    return round(total, 2)\n",
+      "tests": [
+        {
+          "name": "Two payments and a thank you",
+          "call": "total_paid([\"R120.50\", \"Thanks!\", \"R80\"])",
+          "expect": 200.5
+        },
+        {
+          "name": "Only amounts",
+          "call": "total_paid([\"R10\", \"R20.25\"])",
+          "expect": 30.25
+        },
+        {
+          "name": "No messages",
+          "call": "total_paid([])",
+          "expect": 0
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Only chatter",
+          "call": "total_paid([\"Hello\", \"See you\"])",
+          "expect": 0
+        },
+        {
+          "name": "Cents",
+          "call": "total_paid([\"R0.10\", \"R0.20\"])",
+          "expect": 0.3
+        }
+      ],
+      "hints": [
+        "float(\"hanks!\") raises a ValueError.",
+        "Put the line that can fail inside try:",
+        "except ValueError: continue skips that message."
+      ],
+      "preview": {
+        "kind": "receipt",
+        "title": "Shabalala Catering: this week",
+        "call": "total_paid([\"R450\", \"R120.50\", \"Thanks mama!\", \"R80\"])",
+        "lines": [
+          {
+            "label": "Messages",
+            "value": "4"
+          }
+        ]
+      },
+      "fresh": [
+        [
+          {
+            "name": "Week 1",
+            "call": "total_paid([\"Thank you!\", \"Sharp\", \"Sharp\"])",
+            "expect": 0
+          },
+          {
+            "name": "Week 2",
+            "call": "total_paid([\"R349\", \"Thank you!\", \"R297\"])",
+            "expect": 646
+          },
+          {
+            "name": "Week 3",
+            "call": "total_paid([\"R720.17\", \"R80\", \"R455.64\"])",
+            "expect": 1255.81
+          },
+          {
+            "name": "Week 4",
+            "call": "total_paid([\"Sharp\", \"R108.46\", \"R460.61\", \"Thank you!\", \"R269\", \"R474.56\"])",
+            "expect": 1312.63
+          }
+        ],
+        [
+          {
+            "name": "Week 1",
+            "call": "total_paid([\"Sharp\", \"R528.66\", \"Thank you!\", \"R850.17\"])",
+            "expect": 1378.83
+          },
+          {
+            "name": "Week 2",
+            "call": "total_paid([\"R782.76\", \"R95.09\", \"Thank you!\"])",
+            "expect": 877.85
+          },
+          {
+            "name": "Week 3",
+            "call": "total_paid([\"Sharp\", \"R440.65\"])",
+            "expect": 440.65
+          },
+          {
+            "name": "Week 4",
+            "call": "total_paid([\"Sharp\", \"Sharp\", \"R275.51\", \"R49.65\"])",
+            "expect": 325.16
+          }
+        ],
+        [
+          {
+            "name": "Week 1",
+            "call": "total_paid([\"R687.3\"])",
+            "expect": 687.3
+          },
+          {
+            "name": "Week 2",
+            "call": "total_paid([\"Sharp\", \"Sharp\", \"Thank you!\", \"R625.91\"])",
+            "expect": 625.91
+          },
+          {
+            "name": "Week 3",
+            "call": "total_paid([\"R254\", \"Sharp\", \"Sharp\", \"R705.78\", \"Sharp\", \"Sharp\"])",
+            "expect": 959.78
+          },
+          {
+            "name": "Week 4",
+            "call": "total_paid([\"Thank you!\", \"Sharp\", \"R693.94\", \"R618.02\", \"R342.81\"])",
+            "expect": 1654.77
+          }
+        ],
+        [
+          {
+            "name": "Week 1",
+            "call": "total_paid([\"R244.33\", \"Thank you!\", \"Thank you!\"])",
+            "expect": 244.33
+          },
+          {
+            "name": "Week 2",
+            "call": "total_paid([\"Thank you!\"])",
+            "expect": 0
+          },
+          {
+            "name": "Week 3",
+            "call": "total_paid([\"R294.1\", \"R31.87\", \"Thank you!\", \"Thank you!\"])",
+            "expect": 325.97
+          },
+          {
+            "name": "Week 4",
+            "call": "total_paid([\"R242\", \"R10.78\", \"R213.06\", \"Sharp\"])",
+            "expect": 465.84
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const msgs = Array.from({ length: r.int(1, 6) }, () => r.pick([`R${r.money(5, 900)}`, `R${r.int(1, 500)}`, 'Thank you!', 'Sharp', `R${r.money(5, 900)}`])); return { name: `Week ${n}`, call: `total_paid(${lit(msgs)})` }; })"
+  }
+}

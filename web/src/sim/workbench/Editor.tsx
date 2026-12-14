@@ -7,9 +7,10 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection, type DecorationSet } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { bracketMatching, indentOnInput, syntaxHighlighting, HighlightStyle, StreamLanguage } from '@codemirror/language';
+import { bracketMatching, indentOnInput, indentUnit, syntaxHighlighting, HighlightStyle, StreamLanguage } from '@codemirror/language';
 // The light JavaScript mode (no autocompletion or linting: learners type the code themselves), to stay in budget.
 import { javascript } from '@codemirror/legacy-modes/mode/javascript';
+import { python } from '@codemirror/legacy-modes/mode/python';
 import { tags as t } from '@lezer/highlight';
 
 export interface EditorHandle { insert: (text: string) => void; focus: () => void }
@@ -55,8 +56,8 @@ const theme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
 }, { dark: true });
 
-export default function Editor({ value, onChange, onRun, mark, label, ref }: {
-  value: string; onChange: (v: string) => void; onRun: () => void; mark: number | null; label: string; ref?: Ref<EditorHandle>;
+export default function Editor({ value, onChange, onRun, mark, label, language = 'javascript', ref }: {
+  value: string; onChange: (v: string) => void; onRun: () => void; mark: number | null; label: string; language?: 'javascript' | 'python'; ref?: Ref<EditorHandle>;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -66,7 +67,7 @@ export default function Editor({ value, onChange, onRun, mark, label, ref }: {
   useEffect(() => {
     const extensions: Extension[] = [
       lineNumbers(), highlightActiveLine(), drawSelection(), history(), indentOnInput(), bracketMatching(),
-      syntaxHighlighting(style), StreamLanguage.define(javascript), marks, theme,
+      syntaxHighlighting(style), StreamLanguage.define(language === 'python' ? python : javascript), indentUnit.of(language === 'python' ? '    ' : '  '), marks, theme,
       keymap.of([{ key: 'Mod-Enter', run: () => { latest.current.onRun(); return true; } }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of((u) => { if (u.docChanged) latest.current.onChange(u.state.doc.toString()); }),
       EditorView.contentAttributes.of({ 'aria-label': label, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),

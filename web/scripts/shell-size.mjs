@@ -4,6 +4,8 @@
 //  3. The 3D engine (three.js), downloaded only when a simulator opens, must stay within 150 KB gzip.
 //  4. The code editor (CodeMirror), downloaded only when a coding job opens, must stay within 110 KB gzip (P2a, 14 Dec 2026).
 //  5. Each other lazy chunk (a page, or a helper a page loads on demand) must stay within 25 KB gzip.
+//  6. Python (Pyodide), downloaded once only when a Python job opens, must stay within the size learners are told
+//     before they download it (P2b-1, PYODIDE_MB in src/sim/workbench/python.ts).
 // A total of all files is not checked: no user downloads every page and every language.
 import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -45,6 +47,12 @@ for (const f of lazy) {
   if (size > limit) failures.push(`${f} is ${size.toFixed(1)} KB (limit ${limit} KB).`);
 }
 console.log(`${largest.size.toFixed(1).padStart(7)} KB  ${largest.f} (largest of ${lazy.length} lazy files, limit ${CHUNK_KB} KB each)`);
+
+const pyTold = Number(/PYODIDE_MB = ([\d.]+)/.exec(readFileSync(new URL('../src/sim/workbench/python.ts', import.meta.url), 'utf8'))?.[1] ?? 0);
+const pyFiles = readdirSync(join(dist, 'pyodide'), { recursive: true }).map(String).filter((f) => /\.(mjs|wasm|zip|json)$/.test(f));
+const pyMb = pyFiles.reduce((n, f) => n + kb(join('pyodide', f)), 0) / 1024;
+console.log(`${pyMb.toFixed(1).padStart(7)} MB  pyodide/ (Python, one-time download; learners are told ${pyTold} MB)`);
+if (pyFiles.length < 5 || pyMb > pyTold) failures.push(`Python is ${pyMb.toFixed(1)} MB but learners are told ${pyTold} MB.`);
 
 if (failures.length) {
   console.error(`\nOver the speed budget:\n  ${failures.join('\n  ')}`);

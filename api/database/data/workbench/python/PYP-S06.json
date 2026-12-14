@@ -1,0 +1,229 @@
+{
+  "code": "PYP-S06",
+  "title": "Stokvel: who still owes",
+  "summary": "Write the list the stokvel treasurer reads out at the meeting.",
+  "family": "Dictionaries",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM02-PA0802",
+    "PYP-PM02-PA0801",
+    "PYP-PM03-PA0104"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM02-PA0802",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "build",
+      "file": "stokvel.py",
+      "task": {
+        "title": "Write owing(paid, due): the names of members who paid less than due, in alphabetical order.",
+        "detail": "paid is a dictionary: name → amount paid",
+        "lines": "3–6"
+      },
+      "topic": "dictionaries, .items(), a for loop and sorted() (PM-02 PA0801, PA0802; PM-03 PA0104)",
+      "ticket": {
+        "from": "Gogo Mthembu",
+        "role": "Treasurer, Kwa-Thema Burial Stokvel",
+        "text": "At the meeting I read out who still owes. Please give me the names in order so nobody feels picked on."
+      },
+      "requirements": [
+        "paid looks like {\"Sipho\": 200, \"Nomsa\": 150}.",
+        "Include a member who paid less than due.",
+        "Return the names sorted A to Z.",
+        "If everyone paid, return an empty list."
+      ],
+      "example": "owing({\"Sipho\": 200, \"Nomsa\": 150}, 200) gives ['Nomsa']",
+      "starter": "def owing(paid, due):\n    names = []\n    \n    return names\n",
+      "solution": "def owing(paid, due):\n    names = []\n    for name, amount in paid.items():\n        if amount < due:\n            names.append(name)\n    return sorted(names)\n",
+      "tests": [
+        {
+          "name": "One member short",
+          "call": "owing({\"Sipho\": 200, \"Nomsa\": 150}, 200)",
+          "expect": [
+            "Nomsa"
+          ]
+        },
+        {
+          "name": "Everyone paid",
+          "call": "owing({\"Joe\": 500, \"Ama\": 500}, 500)",
+          "expect": []
+        },
+        {
+          "name": "Alphabetical",
+          "call": "owing({\"Zola\": 0, \"Bheki\": 100, \"Ama\": 250}, 250)",
+          "expect": [
+            "Bheki",
+            "Zola"
+          ]
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Overpaid still fine",
+          "call": "owing({\"Thandi\": 600}, 500)",
+          "expect": []
+        },
+        {
+          "name": "Empty club",
+          "call": "owing({}, 200)",
+          "expect": []
+        }
+      ],
+      "hints": [
+        "Loop with: for name, amount in paid.items():",
+        "Add a name when amount < due.",
+        "Return sorted(names) for A to Z."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Still owing this month",
+        "call": "owing({\"Sipho\": 200, \"Nomsa\": 150, \"Bheki\": 0, \"Ama\": 200}, 200)",
+        "lines": []
+      },
+      "fresh": [
+        [
+          {
+            "name": "Month 1",
+            "call": "owing({\"Nomsa\": 150, \"Ama\": 150}, 200)",
+            "expect": [
+              "Ama",
+              "Nomsa"
+            ]
+          },
+          {
+            "name": "Month 2",
+            "call": "owing({\"Lungi\": 10, \"Thandi\": 500, \"Ama\": 500}, 500)",
+            "expect": [
+              "Lungi"
+            ]
+          },
+          {
+            "name": "Month 3",
+            "call": "owing({\"Thandi\": 200, \"Zola\": 100, \"Ama\": 50, \"Nomsa\": 200}, 100)",
+            "expect": [
+              "Ama"
+            ]
+          },
+          {
+            "name": "Month 4",
+            "call": "owing({\"Bheki\": 200, \"Lungi\": 10, \"Nomsa\": 0, \"Sipho\": 150}, 200)",
+            "expect": [
+              "Lungi",
+              "Nomsa",
+              "Sipho"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Month 1",
+            "call": "owing({\"Joe\": 0, \"Bheki\": 0, \"Nomsa\": 250, \"Sipho\": 200}, 250)",
+            "expect": [
+              "Bheki",
+              "Joe",
+              "Sipho"
+            ]
+          },
+          {
+            "name": "Month 2",
+            "call": "owing({\"Ama\": 200, \"Sipho\": 0}, 250)",
+            "expect": [
+              "Ama",
+              "Sipho"
+            ]
+          },
+          {
+            "name": "Month 3",
+            "call": "owing({\"Zola\": 0, \"Sipho\": 50, \"Joe\": 50, \"Lungi\": 200}, 100)",
+            "expect": [
+              "Joe",
+              "Sipho",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Month 4",
+            "call": "owing({\"Joe\": 0, \"Zola\": 350}, 250)",
+            "expect": [
+              "Joe"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Month 1",
+            "call": "owing({\"Thandi\": 0}, 100)",
+            "expect": [
+              "Thandi"
+            ]
+          },
+          {
+            "name": "Month 2",
+            "call": "owing({\"Bheki\": 200, \"Ama\": 250, \"Zola\": 10}, 250)",
+            "expect": [
+              "Bheki",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Month 3",
+            "call": "owing({\"Zola\": 200, \"Lungi\": 10}, 250)",
+            "expect": [
+              "Lungi",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Month 4",
+            "call": "owing({\"Joe\": 200, \"Bheki\": 350, \"Thandi\": 250, \"Ama\": 200}, 250)",
+            "expect": [
+              "Ama",
+              "Joe"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Month 1",
+            "call": "owing({\"Zola\": 200, \"Bheki\": 0, \"Thandi\": 10, \"Lungi\": 150}, 200)",
+            "expect": [
+              "Bheki",
+              "Lungi",
+              "Thandi"
+            ]
+          },
+          {
+            "name": "Month 2",
+            "call": "owing({\"Thandi\": 200, \"Lungi\": 250}, 250)",
+            "expect": [
+              "Thandi"
+            ]
+          },
+          {
+            "name": "Month 3",
+            "call": "owing({\"Nomsa\": 0, \"Joe\": 500}, 500)",
+            "expect": [
+              "Nomsa"
+            ]
+          },
+          {
+            "name": "Month 4",
+            "call": "owing({\"Nomsa\": 0, \"Bheki\": 200, \"Lungi\": 250}, 250)",
+            "expect": [
+              "Bheki",
+              "Nomsa"
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const due = r.pick([100, 200, 250, 500]); const names = ['Sipho', 'Nomsa', 'Joe', 'Thandi', 'Bheki', 'Zola', 'Ama', 'Lungi']; const paid = {}; for (let i = 0; i < r.int(1, 6); i++) paid[r.pick(names)] = r.pick([0, due, due - 50, due + 100, 10]); return { name: `Month ${n}`, call: `owing(${lit(paid)}, ${due})` }; })"
+  }
+}

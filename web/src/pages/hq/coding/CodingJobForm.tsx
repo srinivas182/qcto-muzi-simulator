@@ -10,6 +10,7 @@ import type { MessageKey } from '@simuwork/core/locales/en';
 import { Button, Card, cx, inputClass, useToast } from '../../../components/ui';
 import { useI18n } from '../../../lib/i18n';
 import { runInWorker } from '../../../sim/desk/code';
+import { runPythonInWorker } from '../../../sim/workbench/pyRunner';
 import { checkJob, fillExpected, fingerprint, parseExpect, showExpect, type CheckLine, type Runner } from './check';
 
 const CodeEditor = lazy(() => import('../../../sim/workbench/Editor'));
@@ -25,7 +26,7 @@ const blankReview = (): WorkbenchReview => ({
 export interface CheckState { print: string; lines: CheckLine[] }
 
 /** The whole coding job: the task, the code, the checks, and for a review job the pull request and its answers. */
-export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, onChecked, run = runInWorker }: {
+export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, onChecked, run: runOverride }: {
   sc: ScenarioContent; setSc: (s: ScenarioContent) => void; a: StudioScenarioDetail; readOnly: boolean; dirty: boolean;
   check: CheckState | null; onChecked: (c: CheckState) => void; run?: Runner;
 }) {
@@ -33,6 +34,8 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
   const toast = useToast();
   const [busy, setBusy] = useState<'fill' | 'check' | null>(null);
   const wb = sc.workbench!;
+  // P2b-1: each language is checked in the learner's own sandbox for it.
+  const run = runOverride ?? (wb.language === 'python' ? runPythonInWorker : runInWorker);
   const set = (patch: Partial<Workbench>) => setSc({ ...sc, workbench: { ...wb, ...patch } });
   const review = wb.review ?? blankReview();
   const setReview = (patch: Partial<WorkbenchReview>) => set({ review: { ...review, ...patch } });
@@ -91,6 +94,12 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
           </div>
           <p className="mt-1.5 text-[12px] text-muted">{t(`cj.modeLead.${wb.mode}` as MessageKey)}</p>
         </fieldset>
+        <Field label={t('cj.language')}>
+          <select className={inputClass} value={wb.language} disabled={readOnly}
+            onChange={(e) => { const language = e.target.value as Workbench['language']; set({ language, file: wb.file.replace(/\.(js|py)$/, language === 'python' ? '.py' : '.js') }); }}>
+            <option value="javascript">JavaScript</option><option value="python">Python</option>
+          </select>
+        </Field>
         <Field label={t('cj.taskTitle')} help={t('cj.taskTitleHelp')}><input className={inputClass} maxLength={160} value={wb.task.title} disabled={readOnly} onChange={(e) => set({ task: { ...wb.task, title: e.target.value } })} /></Field>
         <Field label={t('cj.taskDetail')}><textarea rows={2} className={inputClass} maxLength={400} value={wb.task.detail} disabled={readOnly} onChange={(e) => set({ task: { ...wb.task, detail: e.target.value } })} /></Field>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -118,11 +127,11 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
 
       <Card className="space-y-3 p-4">
         <SectionTitle title={t('cj.codeTitle')} lead={t('cj.codeLead')} />
-        <CodeField label={t(`cj.starter.${wb.mode}` as MessageKey)} value={wb.starter} readOnly={readOnly} onChange={(starter) => set({ starter })} />
-        <CodeField label={t('cj.solution')} help={t('cj.solutionHelp')} value={wb.solution ?? ''} readOnly={readOnly} onChange={(solution) => set({ solution })} />
+        <CodeField key={`s-${wb.language}`} language={wb.language} label={t(`cj.starter.${wb.mode}` as MessageKey)} value={wb.starter} readOnly={readOnly} onChange={(starter) => set({ starter })} />
+        <CodeField key={`r-${wb.language}`} language={wb.language} label={t('cj.solution')} help={t('cj.solutionHelp')} value={wb.solution ?? ''} readOnly={readOnly} onChange={(solution) => set({ solution })} />
       </Card>
 
-      {wb.mode === 'review' && <ReviewFields review={review} branch={wb.starter} readOnly={readOnly} t={t} onChange={setReview} />}
+      {wb.mode === 'review' && <ReviewFields review={review} branch={wb.starter} language={wb.language} readOnly={readOnly} t={t} onChange={setReview} />}
 
       <Card className="space-y-4 p-4">
         <SectionTitle title={t('cj.checksTitle')} lead={t('cj.checksLead')} />
@@ -151,7 +160,7 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
   );
 }
 
-function ReviewFields({ review, branch, readOnly, t, onChange }: { review: WorkbenchReview; branch: string; readOnly: boolean; t: T; onChange: (p: Partial<WorkbenchReview>) => void }) {
+function ReviewFields({ review, branch, language, readOnly, t, onChange }: { review: WorkbenchReview; branch: string; language: Workbench['language']; readOnly: boolean; t: T; onChange: (p: Partial<WorkbenchReview>) => void }) {
   const p = review.predict;
   const issues = review.issues ?? [];
   const setPredict = (x: Partial<WorkbenchReview['predict']>) => onChange({ predict: { ...p, ...x } });
@@ -164,7 +173,7 @@ function ReviewFields({ review, branch, readOnly, t, onChange }: { review: Workb
         <Field label={t('cj.prBranch')}><input className={cx(inputClass, 'font-mono')} maxLength={60} value={review.branch} disabled={readOnly} onChange={(e) => onChange({ branch: e.target.value })} /></Field>
       </div>
       <Field label={t('cj.prDescription')}><textarea rows={2} className={inputClass} maxLength={600} value={review.description} disabled={readOnly} onChange={(e) => onChange({ description: e.target.value })} /></Field>
-      <CodeField label={t('cj.before')} value={review.before} readOnly={readOnly} onChange={(before) => onChange({ before })} />
+      <CodeField key={`b-${language}`} language={language} label={t('cj.before')} value={review.before} readOnly={readOnly} onChange={(before) => onChange({ before })} />
 
       <fieldset className="space-y-2 rounded-xl border border-line p-3">
         <legend className="px-1 text-[13px] font-semibold text-ink">{t('cj.predict')}</legend>
@@ -284,14 +293,14 @@ function ExpectInput({ label, value, readOnly, onChange }: { label: string; valu
   return <input aria-label={label} className={cx(inputClass, 'font-mono')} value={text} disabled={readOnly} placeholder="—" onChange={(e) => setText(e.target.value)} onBlur={() => { const v = parseExpect(text); if (showExpect(v) !== showExpect(value)) onChange(v); }} />;
 }
 
-function CodeField({ label, help, value, readOnly, onChange }: { label: string; help?: string; value: string; readOnly: boolean; onChange: (v: string) => void }) {
+function CodeField({ label, help, value, readOnly, onChange, language }: { label: string; help?: string; value: string; readOnly: boolean; onChange: (v: string) => void; language: Workbench['language'] }) {
   return (
     <div>
       <p className="mb-1.5 text-[13px] font-semibold text-ink">{label}</p>
       {readOnly ? <pre className="max-h-72 overflow-auto rounded-xl bg-[#0f1720] p-3 font-mono text-[12.5px] text-[#d7e0ea]">{value}</pre> : (
         <div className="h-64 overflow-hidden rounded-xl bg-[#0f1720]">
           <Suspense fallback={<textarea aria-label={label} className="size-full bg-transparent p-3 font-mono text-[12.5px] text-[#d7e0ea]" value={value} onChange={(e) => onChange(e.target.value)} />}>
-            <CodeEditor value={value} onChange={onChange} onRun={noop} mark={null} label={label} />
+            <CodeEditor value={value} onChange={onChange} onRun={noop} mark={null} label={label} language={language} />
           </Suspense>
         </div>
       )}

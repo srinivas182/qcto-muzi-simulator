@@ -70,7 +70,8 @@ final class ScenarioContent
     public const FREE_TEXT_MIN = 15;
 
     /** P2a: coding workbench languages and modes (Python and C++ follow in P2b/P2c, review in P2a-2). */
-    public const WB_LANGUAGES = ['javascript'];
+    /** P2b-1: Python runs on the learner's device in WebAssembly, like JavaScript. */
+    public const WB_LANGUAGES = ['javascript', 'python'];
 
     public const WB_MODES = ['build', 'fix', 'review'];
 
@@ -236,15 +237,16 @@ final class ScenarioContent
         $ticket = is_array($w['ticket'] ?? null) && trim((string) ($w['ticket']['text'] ?? '')) !== ''
             ? ['from' => $s($w['ticket'], 'from', 60), 'role' => $s($w['ticket'], 'role', 80), 'text' => $s($w['ticket'], 'text', 500)] : null;
         $task = is_array($w['task'] ?? null) ? $w['task'] : [];
+        $language = in_array($w['language'] ?? null, self::WB_LANGUAGES, true) ? (string) $w['language'] : 'javascript';
         $wb = [
-            'language' => in_array($w['language'] ?? null, self::WB_LANGUAGES, true) ? (string) $w['language'] : 'javascript',
+            'language' => $language,
             'mode' => in_array($w['mode'] ?? null, self::WB_MODES, true) ? (string) $w['mode'] : 'build',
             'task' => ['title' => $s($task, 'title', 160), 'detail' => $s($task, 'detail', 400), 'lines' => $s($task, 'lines', 40)],
             'ticket' => $ticket,
             'requirements' => array_values(array_filter(array_map(fn ($r) => mb_substr(trim((string) $r), 0, 200), array_slice((array) ($w['requirements'] ?? []), 0, 8)), fn ($r) => $r !== '')),
             'example' => $s($w, 'example', 400),
             'topic' => $s($w, 'topic', 160),
-            'file' => preg_match('/^[\w.\-\/]{1,40}$/', (string) ($w['file'] ?? '')) === 1 ? (string) $w['file'] : 'main.js',
+            'file' => preg_match('/^[\w.\-\/]{1,40}$/', (string) ($w['file'] ?? '')) === 1 ? (string) $w['file'] : ($language === 'python' ? 'main.py' : 'main.js'),
             'starter' => $code('starter'),
             'solution' => $code('solution'),
             'tests' => self::wbTests($w['tests'] ?? []),

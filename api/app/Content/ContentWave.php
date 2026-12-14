@@ -19,6 +19,7 @@ use App\Tenancy\TenantContext;
 use Database\Seeders\Content\CellphoneRepair;
 use Database\Seeders\Content\CellphoneRepair25;
 use Database\Seeders\Content\JavaScriptWorkbench;
+use Database\Seeders\Content\PythonWorkbench;
 use Database\Seeders\Content\Showcase3dPc;
 use Database\Seeders\Content\Showcase3dPhone;
 use Database\Seeders\Content\TechnicalSupport;
@@ -51,6 +52,7 @@ final class ContentWave
         ['technical-support', TechnicalSupportNetwork::class], // C4: the printer and Wi-Fi jobs
         ['technical-support', TechnicalSupportDesk::class], // C5b: multi-factor recovery and the knowledge article
         ['javascript-programmer', JavaScriptWorkbench::class], // P2a-1: the coding workbench's first jobs
+        ['python-programmer', PythonWorkbench::class], // P2b-1: Python on the workbench
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}

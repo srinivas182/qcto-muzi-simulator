@@ -1,0 +1,178 @@
+{
+  "code": "PYP-S02",
+  "title": "Taxi rank: how many taxis to send",
+  "summary": "Fix the marshal's count of taxis for a queue of passengers.",
+  "family": "Numbers",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM02-PA0205",
+    "PYP-PM03-PA0201",
+    "PYP-PM02-PA0309"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM02-PA0205",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "fix",
+      "file": "rank.py",
+      "task": {
+        "title": "taxis_needed(people) says 2.4 taxis. Find the bug and fix it: a taxi takes 15 people and you can't send part of a taxi.",
+        "detail": "Change as little as you can",
+        "lines": "1–2"
+      },
+      "topic": "integer division with // and the remainder (PM-02 PA0205, PA0309; PM-03 PA0201)",
+      "ticket": {
+        "from": "Bongani Zulu",
+        "role": "Rank marshal, Bree Street",
+        "text": "The board says 2.4 taxis for 36 people. I need whole taxis: 36 people need 3 taxis."
+      },
+      "requirements": [
+        "A taxi takes 15 passengers.",
+        "Return a whole number of taxis.",
+        "Any people left over still need a taxi.",
+        "No people means no taxis."
+      ],
+      "example": "taxis_needed(36) gives 3",
+      "starter": "def taxis_needed(people):\n    return round(people / 15, 1)\n",
+      "solution": "def taxis_needed(people):\n    return (people + 14) // 15\n",
+      "tests": [
+        {
+          "name": "36 people",
+          "call": "taxis_needed(36)",
+          "expect": 3
+        },
+        {
+          "name": "Exactly one taxi",
+          "call": "taxis_needed(15)",
+          "expect": 1
+        },
+        {
+          "name": "Nobody waiting",
+          "call": "taxis_needed(0)",
+          "expect": 0
+        }
+      ],
+      "hidden": [
+        {
+          "name": "One extra person",
+          "call": "taxis_needed(16)",
+          "expect": 2
+        },
+        {
+          "name": "Month-end rush",
+          "call": "taxis_needed(301)",
+          "expect": 21
+        }
+      ],
+      "hints": [
+        "/ always gives a decimal; // gives whole units.",
+        "people // 15 drops the people left over. How can you round up instead?",
+        "Add 14 before dividing: (people + 14) // 15."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Bree Street rank: taxis to call",
+        "call": "[taxis_needed(n) for n in (12, 36, 61)]",
+        "lines": []
+      },
+      "fresh": [
+        [
+          {
+            "name": "Queue 1",
+            "call": "taxis_needed(31)",
+            "expect": 3
+          },
+          {
+            "name": "Queue 2",
+            "call": "taxis_needed(16)",
+            "expect": 2
+          },
+          {
+            "name": "Queue 3",
+            "call": "taxis_needed(16)",
+            "expect": 2
+          },
+          {
+            "name": "Queue 4",
+            "call": "taxis_needed(31)",
+            "expect": 3
+          }
+        ],
+        [
+          {
+            "name": "Queue 1",
+            "call": "taxis_needed(44)",
+            "expect": 3
+          },
+          {
+            "name": "Queue 2",
+            "call": "taxis_needed(89)",
+            "expect": 6
+          },
+          {
+            "name": "Queue 3",
+            "call": "taxis_needed(29)",
+            "expect": 2
+          },
+          {
+            "name": "Queue 4",
+            "call": "taxis_needed(14)",
+            "expect": 1
+          }
+        ],
+        [
+          {
+            "name": "Queue 1",
+            "call": "taxis_needed(14)",
+            "expect": 1
+          },
+          {
+            "name": "Queue 2",
+            "call": "taxis_needed(59)",
+            "expect": 4
+          },
+          {
+            "name": "Queue 3",
+            "call": "taxis_needed(29)",
+            "expect": 2
+          },
+          {
+            "name": "Queue 4",
+            "call": "taxis_needed(1)",
+            "expect": 1
+          }
+        ],
+        [
+          {
+            "name": "Queue 1",
+            "call": "taxis_needed(31)",
+            "expect": 3
+          },
+          {
+            "name": "Queue 2",
+            "call": "taxis_needed(76)",
+            "expect": 6
+          },
+          {
+            "name": "Queue 3",
+            "call": "taxis_needed(46)",
+            "expect": 4
+          },
+          {
+            "name": "Queue 4",
+            "call": "taxis_needed(16)",
+            "expect": 2
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Queue ${n}`, call: `taxis_needed(${r.pick([1, 14, 16, 29, 31, 44, 46, 59, 76, 89])})` }))"
+  }
+}

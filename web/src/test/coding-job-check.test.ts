@@ -6,9 +6,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { loadPyodide } from 'pyodide';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { ScenarioContent, Workbench } from '@simuwork/core';
 import { runTests, type CodeTest, type RunResult } from '../sim/desk/code';
+import { preparePython, runWithPython, type PyRuntime } from '../sim/workbench/python';
 import { asOption, checkJob, fillExpected, fingerprint, parseExpect, readGot, showExpect, withAnswers, type Runner } from '../pages/hq/coding/check';
 
 /** The learner's sandbox, as in the worker, with a time limit (an endless loop is stopped, as on the device). */
@@ -21,6 +23,9 @@ const run: Runner = (code: string, tests: CodeTest[]) => {
   }
 };
 
+/** Python as in the learner's worker (P2b-1). */
+let pyRun: Runner = () => Promise.reject(new Error('Python not loaded'));
+
 const DIR = join(__dirname, '../../../api/database/data/workbench');
 const files = readdirSync(DIR, { recursive: true }).map(String).filter((f) => f.endsWith('.json')).sort();
 type File = { code: string; content: { workbench: Workbench & { review?: { issues?: number[]; decision?: 'approve' | 'request' } } } };
@@ -32,11 +37,17 @@ const fixJob = (): Workbench => ({
 });
 
 describe('Check this job', () => {
-  it('passes every proven job file, as the engine does', async () => {
-    expect(files.length).toBeGreaterThanOrEqual(12);
+  beforeAll(async () => {
+    const py = (await loadPyodide()) as unknown as PyRuntime;
+    preparePython(py);
+    pyRun = (code, tests) => Promise.resolve(runWithPython(py, code, tests));
+  }, 60_000);
+
+  it('passes every proven job file, JavaScript and Python, as the engine does', async () => {
+    expect(files.length).toBeGreaterThanOrEqual(24);
     for (const f of files) {
       const job = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as File;
-      const lines = await checkJob(job.content.workbench, run);
+      const lines = await checkJob(job.content.workbench, job.content.workbench.language === 'python' ? pyRun : run);
       expect(lines.filter((l) => !l.ok), `${job.code}`).toEqual([]);
     }
   }, 60_000);
@@ -57,6 +68,14 @@ describe('Check this job', () => {
       'Two options are the same; make each one different.',
       "The branch's code has 1 lines; line 9 is not in it.",
     ]);
+  });
+
+  it('catches a Python fix job whose bug no check finds, and fills Python values', async () => {
+    const wb: Workbench = { ...fixJob(), language: 'python', file: 'fare.py', starter: 'def fare(n):\n    return n * 12 + (1 if n > 99 else 0)\n',
+      solution: 'def fare(n):\n    return n * 12\n', tests: [{ name: 'Two', call: 'fare(2)', expect: null }], hidden: [] };
+    const filled = await fillExpected(wb, pyRun);
+    expect(filled.wb.tests[0]!.expect).toBe(24);
+    expect((await checkJob(filled.wb, pyRun)).find((l) => !l.ok)?.what).toBe('The starting code fails a check.');
   });
 
   it('fills expected values from the solution, fresh sets included, and reports a call that fails', async () => {

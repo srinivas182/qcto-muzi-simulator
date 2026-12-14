@@ -1,0 +1,191 @@
+{
+  "code": "PYP-S01",
+  "title": "Spaza till: total for the customer",
+  "summary": "Write the till's total for a basket at Mama Dudu's spaza shop.",
+  "family": "Lists and floats",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM02-PA0310",
+    "PYP-PM02-PA0302",
+    "PYP-PM03-PA0104"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM02-PA0310",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "build",
+      "file": "till.py",
+      "task": {
+        "title": "Write till_total(basket): the total in rands for a list of (price, quantity) pairs, rounded to cents.",
+        "detail": "Return a number, not text",
+        "lines": "3–6"
+      },
+      "topic": "lists of tuples, a for loop, adding floats and round() (PA0310, PA0302, PM-03 PA0104)",
+      "ticket": {
+        "from": "Mama Dudu",
+        "role": "Owner, Dudu's Spaza, Soshanguve",
+        "text": "My till adds up wrong when people buy many things. Please make it add the basket properly, to the cent."
+      },
+      "requirements": [
+        "Each item is a pair: (price, quantity).",
+        "Multiply each price by its quantity and add them all up.",
+        "Round the total to 2 decimal places with round().",
+        "An empty basket costs 0."
+      ],
+      "example": "till_total([(18.50, 2), (9.99, 1)]) gives 46.99",
+      "starter": "def till_total(basket):\n    # basket is a list of (price, quantity) pairs\n    total = 0\n    \n    return total\n",
+      "solution": "def till_total(basket):\n    # basket is a list of (price, quantity) pairs\n    total = 0\n    for price, qty in basket:\n        total += price * qty\n    return round(total, 2)\n",
+      "tests": [
+        {
+          "name": "Bread twice and a cooldrink",
+          "call": "till_total([(18.50, 2), (9.99, 1)])",
+          "expect": 46.99
+        },
+        {
+          "name": "Empty basket",
+          "call": "till_total([])",
+          "expect": 0
+        },
+        {
+          "name": "Airtime only",
+          "call": "till_total([(29.0, 1)])",
+          "expect": 29
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Lots of sweets",
+          "call": "till_total([(0.5, 37), (1.2, 3)])",
+          "expect": 22.1
+        },
+        {
+          "name": "Cents add up",
+          "call": "till_total([(0.1, 3), (0.2, 1)])",
+          "expect": 0.5
+        }
+      ],
+      "hints": [
+        "Use a for loop over the basket: for price, qty in basket:",
+        "Inside the loop, add price * qty to total.",
+        "Floats can end in long tails like 0.30000000000000004: return round(total, 2)."
+      ],
+      "preview": {
+        "kind": "receipt",
+        "title": "Dudu's Spaza",
+        "call": "till_total([(18.50, 2), (9.99, 1), (12.0, 3)])",
+        "lines": [
+          {
+            "label": "Bread x2",
+            "value": "R37.00"
+          },
+          {
+            "label": "Cooldrink",
+            "value": "R9.99"
+          },
+          {
+            "label": "Eggs x3",
+            "value": "R36.00"
+          }
+        ]
+      },
+      "fresh": [
+        [
+          {
+            "name": "Basket 1",
+            "call": "till_total([(15.21, 2), (26.21, 3), (52.55, 3)])",
+            "expect": 266.7
+          },
+          {
+            "name": "Basket 2",
+            "call": "till_total([(45.8, 6), (54.95, 6)])",
+            "expect": 604.5
+          },
+          {
+            "name": "Basket 3",
+            "call": "till_total([(27.61, 3), (42.11, 5), (22.43, 1), (15.69, 4)])",
+            "expect": 378.57
+          },
+          {
+            "name": "Basket 4",
+            "call": "till_total([(37.66, 4), (39.89, 2), (29.37, 5)])",
+            "expect": 377.27
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "till_total([(59.16, 3), (11.8, 5), (35.52, 2)])",
+            "expect": 307.52
+          },
+          {
+            "name": "Basket 2",
+            "call": "till_total([(12.16, 2), (45.55, 1), (34.35, 2)])",
+            "expect": 138.57
+          },
+          {
+            "name": "Basket 3",
+            "call": "till_total([(56.71, 6), (26.99, 6), (2.66, 1)])",
+            "expect": 504.86
+          },
+          {
+            "name": "Basket 4",
+            "call": "till_total([(6.94, 4)])",
+            "expect": 27.76
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "till_total([(45.98, 3)])",
+            "expect": 137.94
+          },
+          {
+            "name": "Basket 2",
+            "call": "till_total([(8.25, 4)])",
+            "expect": 33
+          },
+          {
+            "name": "Basket 3",
+            "call": "till_total([(35.78, 4), (47.16, 6), (16.51, 3)])",
+            "expect": 475.61
+          },
+          {
+            "name": "Basket 4",
+            "call": "till_total([(56.14, 1), (30.7, 3), (39.6, 3), (41.93, 6)])",
+            "expect": 518.62
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "till_total([(53.72, 4), (16.78, 6), (32.35, 1)])",
+            "expect": 347.91
+          },
+          {
+            "name": "Basket 2",
+            "call": "till_total([(27.07, 6), (31.48, 6), (32.1, 1), (33.22, 3)])",
+            "expect": 483.06
+          },
+          {
+            "name": "Basket 3",
+            "call": "till_total([(36.39, 4), (57.85, 3)])",
+            "expect": 319.11
+          },
+          {
+            "name": "Basket 4",
+            "call": "till_total([(56.58, 4), (8.77, 1)])",
+            "expect": 235.09
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const items = Array.from({ length: r.int(1, 5) }, () => [r.money(1, 60), r.int(1, 6)]); return { name: `Basket ${n}`, call: `till_total([${items.map(([p, q]) => `(${p}, ${q})`).join(', ')}])` }; })"
+  }
+}

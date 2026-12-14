@@ -1,0 +1,178 @@
+{
+  "code": "PYP-S04",
+  "title": "Matric results: the symbol for a mark",
+  "summary": "Fix the school's report so every mark gets the right symbol.",
+  "family": "Decisions",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM03-PA0103",
+    "PYP-PM03-PA0202"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM03-PA0103",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "fix",
+      "file": "symbols.py",
+      "task": {
+        "title": "symbol(mark) gives a D for 85%. Find the bug and fix it.",
+        "detail": "Change as little as you can",
+        "lines": "2–9"
+      },
+      "topic": "if, elif and else: the order of the checks (PM-03 PA0103, PA0202)",
+      "ticket": {
+        "from": "Mrs Khumalo",
+        "role": "Deputy principal, Ntuzuma High",
+        "text": "Our top learners got D symbols on the printout. Parents are phoning. Please fix it before Friday."
+      },
+      "requirements": [
+        "80 and above: A",
+        "70 to 79: B",
+        "60 to 69: C",
+        "50 to 59: D",
+        "Below 50: F"
+      ],
+      "example": "symbol(85) gives 'A'",
+      "starter": "def symbol(mark):\n    if mark >= 50:\n        return \"D\"\n    elif mark >= 60:\n        return \"C\"\n    elif mark >= 70:\n        return \"B\"\n    elif mark >= 80:\n        return \"A\"\n    else:\n        return \"F\"\n",
+      "solution": "def symbol(mark):\n    if mark >= 80:\n        return \"A\"\n    elif mark >= 70:\n        return \"B\"\n    elif mark >= 60:\n        return \"C\"\n    elif mark >= 50:\n        return \"D\"\n    else:\n        return \"F\"\n",
+      "tests": [
+        {
+          "name": "Top learner",
+          "call": "symbol(85)",
+          "expect": "A"
+        },
+        {
+          "name": "A pass",
+          "call": "symbol(55)",
+          "expect": "D"
+        },
+        {
+          "name": "Below the line",
+          "call": "symbol(42)",
+          "expect": "F"
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Exactly 70",
+          "call": "symbol(70)",
+          "expect": "B"
+        },
+        {
+          "name": "Exactly 60",
+          "call": "symbol(60)",
+          "expect": "C"
+        },
+        {
+          "name": "Exactly 80",
+          "call": "symbol(80)",
+          "expect": "A"
+        }
+      ],
+      "hints": [
+        "Python stops at the first check that is True.",
+        "85 >= 50 is True, so the first branch wins. Which check should come first?",
+        "Start with the highest mark: if mark >= 80 … elif mark >= 70 …"
+      ],
+      "preview": null,
+      "fresh": [
+        [
+          {
+            "name": "Learner 1",
+            "call": "symbol(72)",
+            "expect": "B"
+          },
+          {
+            "name": "Learner 2",
+            "call": "symbol(89)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 3",
+            "call": "symbol(69)",
+            "expect": "C"
+          },
+          {
+            "name": "Learner 4",
+            "call": "symbol(63)",
+            "expect": "C"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "symbol(90)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 2",
+            "call": "symbol(75)",
+            "expect": "B"
+          },
+          {
+            "name": "Learner 3",
+            "call": "symbol(83)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 4",
+            "call": "symbol(65)",
+            "expect": "C"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "symbol(83)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 2",
+            "call": "symbol(75)",
+            "expect": "B"
+          },
+          {
+            "name": "Learner 3",
+            "call": "symbol(91)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 4",
+            "call": "symbol(89)",
+            "expect": "A"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "symbol(89)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 2",
+            "call": "symbol(60)",
+            "expect": "C"
+          },
+          {
+            "name": "Learner 3",
+            "call": "symbol(65)",
+            "expect": "C"
+          },
+          {
+            "name": "Learner 4",
+            "call": "symbol(71)",
+            "expect": "B"
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Learner ${n}`, call: `symbol(${r.pick([r.int(80, 100), r.int(70, 79), r.int(60, 69)])})` }))"
+  }
+}

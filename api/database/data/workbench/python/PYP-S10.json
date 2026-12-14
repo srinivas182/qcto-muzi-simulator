@@ -1,0 +1,186 @@
+{
+  "code": "PYP-S10",
+  "title": "Delivery zones: review the new zone",
+  "summary": "Review Musa's change that adds zone C to the delivery fees.",
+  "family": "Dictionaries",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM02-PA0805",
+    "PYP-PM02-PA0804",
+    "PYP-PM02-PA0806"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM02-PA0805",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "review",
+      "file": "delivery.py",
+      "task": {
+        "title": "Review Musa's pull request: predict, run, mark the problem lines, then approve or request changes.",
+        "detail": "",
+        "lines": ""
+      },
+      "topic": "dictionary keys, .get() with a default, and updating a dictionary (PM-02 PA0804, PA0805, PA0806)",
+      "ticket": {
+        "from": "Fatima Patel",
+        "role": "Dispatch lead, QuickDrop Couriers, Durban",
+        "text": "We now deliver to zone C for R50. Musa added it; please check before the drivers' tablets update tonight."
+      },
+      "requirements": [
+        "Zone A costs R25, zone B R40, zone C R50.",
+        "Any other zone costs R60."
+      ],
+      "starter": "FEES = {\"A\": 25, \"B\": 40}\nFEES[\"c\"] = 50\n\n\ndef delivery_fee(zone):\n    return FEES.get(zone, 60)\n",
+      "solution": "FEES = {\"A\": 25, \"B\": 40}\nFEES[\"C\"] = 50\n\n\ndef delivery_fee(zone):\n    return FEES.get(zone, 60)\n",
+      "tests": [
+        {
+          "name": "Zone A",
+          "call": "delivery_fee(\"A\")",
+          "expect": 25
+        },
+        {
+          "name": "New zone C",
+          "call": "delivery_fee(\"C\")",
+          "expect": 50
+        },
+        {
+          "name": "Far away",
+          "call": "delivery_fee(\"Z\")",
+          "expect": 60
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Zone B",
+          "call": "delivery_fee(\"B\")",
+          "expect": 40
+        }
+      ],
+      "hints": [
+        "Dictionary keys are case-sensitive: \"c\" and \"C\" are different keys.",
+        "What does .get() give when the key isn't there?"
+      ],
+      "review": {
+        "title": "Add delivery zone C",
+        "author": "Musa",
+        "branch": "zone-c",
+        "description": "Adds zone C at R50 as Fatima asked.",
+        "before": "FEES = {\"A\": 25, \"B\": 40}\n\n\ndef delivery_fee(zone):\n    return FEES.get(zone, 60)\n",
+        "predict": {
+          "question": "With Musa's change, what does delivery_fee(\"C\") return?",
+          "call": "delivery_fee(\"C\")",
+          "options": [
+            "50",
+            "60",
+            "KeyError"
+          ],
+          "answer": 1
+        },
+        "issues": [
+          2
+        ],
+        "decision": "request"
+      },
+      "example": "",
+      "preview": null,
+      "fresh": [
+        [
+          {
+            "name": "Parcel 1",
+            "call": "delivery_fee(\"A\")",
+            "expect": 25
+          },
+          {
+            "name": "Parcel 2",
+            "call": "delivery_fee(\"C\")",
+            "expect": 50
+          },
+          {
+            "name": "Parcel 3",
+            "call": "delivery_fee(\"C\")",
+            "expect": 50
+          },
+          {
+            "name": "Parcel 4",
+            "call": "delivery_fee(\"A\")",
+            "expect": 25
+          }
+        ],
+        [
+          {
+            "name": "Parcel 1",
+            "call": "delivery_fee(\"A\")",
+            "expect": 25
+          },
+          {
+            "name": "Parcel 2",
+            "call": "delivery_fee(\"D\")",
+            "expect": 60
+          },
+          {
+            "name": "Parcel 3",
+            "call": "delivery_fee(\"C\")",
+            "expect": 50
+          },
+          {
+            "name": "Parcel 4",
+            "call": "delivery_fee(\"C\")",
+            "expect": 50
+          }
+        ],
+        [
+          {
+            "name": "Parcel 1",
+            "call": "delivery_fee(\"C\")",
+            "expect": 50
+          },
+          {
+            "name": "Parcel 2",
+            "call": "delivery_fee(\"B\")",
+            "expect": 40
+          },
+          {
+            "name": "Parcel 3",
+            "call": "delivery_fee(\"C\")",
+            "expect": 50
+          },
+          {
+            "name": "Parcel 4",
+            "call": "delivery_fee(\"C\")",
+            "expect": 50
+          }
+        ],
+        [
+          {
+            "name": "Parcel 1",
+            "call": "delivery_fee(\"A\")",
+            "expect": 25
+          },
+          {
+            "name": "Parcel 2",
+            "call": "delivery_fee(\"D\")",
+            "expect": 60
+          },
+          {
+            "name": "Parcel 3",
+            "call": "delivery_fee(\"B\")",
+            "expect": 40
+          },
+          {
+            "name": "Parcel 4",
+            "call": "delivery_fee(\"C\")",
+            "expect": 50
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Parcel ${n}`, call: `delivery_fee(${lit(r.pick(['C', 'C', 'A', 'B', 'D']))})` }))"
+  }
+}

@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { scoreRun, type ScenarioContent } from '@simuwork/core';
 import { I18nProvider } from '../lib/i18n';
-import { runTests } from '../sim/desk/code';
-import { coach, lineOf } from '../sim/workbench/coach';
+import { runTests, type RunResult } from '../sim/desk/code';
+import { coach, coachPy, lineOf, lineOfPy } from '../sim/workbench/coach';
 
 /** P2a-1: the coding workbench (Srini, 14 Dec 2026). */
 describe('common-mistake coach', () => {
@@ -121,5 +121,37 @@ describe('P2a-2: review, preview and fresh practice', () => {
     } as unknown as ScenarioContent;
     render(<I18nProvider><SimRunner content={withFresh} mode="practice" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} /></I18nProvider>);
     expect((await screen.findAllByRole('button', { name: /New data/ })).length).toBeGreaterThan(0);
+  });
+});
+
+/** P2b-1: Python on the workbench. */
+describe('Python workbench', () => {
+  const py = (_code: string, results: { got: string; ok?: boolean; expected?: string }[], extra: Partial<RunResult> = {}): RunResult =>
+    ({ results: results.map((r, i) => ({ name: `c${i}`, ok: r.ok ?? false, got: r.got, expected: r.expected ?? '1' })), logs: [], error: null, ...extra });
+
+  it('names the common Python mistakes and the line to look at', () => {
+    expect(coachPy('def f(x):\n    if x = 3:\n        return 1\n', py('', [], { error: "SyntaxError: invalid syntax (line 2)" }))).toEqual(['py-assign-in-if']);
+    expect(coachPy('def f():\nreturn 1\n', py('', [], { error: 'IndentationError: expected an indented block (line 2)' }))).toEqual(['py-indent']);
+    expect(coachPy('def f(q):\n    return "R" + q\n', py('', [{ got: 'TypeError: can only concatenate str (not "int") to str (line 2)' }]))).toEqual(['py-str-int']);
+    expect(coachPy('def f(n):\n    print(n)\n', py('', [{ got: 'null', expected: '3' }]))).toEqual(['py-no-return']);
+    expect(coachPy('def f(n):\n    return n / 15\n', py('', [{ got: '2.4', expected: '3' }]))).toEqual(['py-int-div']);
+    expect(coachPy('def f(n):\n    return str(n)\n', py('', [{ got: '"3"', expected: '3' }]))).toEqual(['py-text-not-number']);
+    expect(coachPy('def f(xs):\n    for x in xs:\n        if x < 0:\n            xs.remove(x)\n    return xs\n', py('', [{ got: '[-1]', expected: '[]' }]))).toEqual(['py-mutate-loop']);
+    expect(coachPy('x', py('', [{ got: 'TimeoutError: the code ran too long (an endless loop?)' }], { timedOut: true }))[0]).toBe('endless-loop');
+    expect(coachPy('def f():\n    return 1\n', py('', [{ got: '1', ok: true }]))).toEqual([]);
+    expect(lineOfPy('a = 1\nb = a + "x"\n', 'py-str-int', py('', [{ got: 'TypeError: unsupported operand (line 2)' }]))).toBe(2);
+    expect(lineOfPy('def f(n):\n    return n / 2\n', 'py-int-div', null)).toBe(2);
+  });
+
+  it('shows the size of the one-time Python download before anything runs', async () => {
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    const step = (id: string, target: string, answers: string[]) => ({ id, type: 'type', target, prompt: id, answers, hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] });
+    const pyContent = { scene: 'code-workbench', pass_mark: 70, job: null, variants: [], steps: [step('wbcode', 'code', ['pass']), step('wbwhy', 'why', ['*'])],
+      workbench: { language: 'python', mode: 'fix', file: 'rank.py', task: { title: 'Fix it.', detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: '',
+        starter: 'def count_full(t):\n    return 0\n', tests: [{ name: 'Empty', call: 'count_full([])', expect: 0 }], hidden: [], hints: [] } } as unknown as ScenarioContent;
+    render(<I18nProvider><SimRunner content={pyContent} mode="practice" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} /></I18nProvider>);
+    expect(await screen.findByText(/one-time download of about 6.4 MB/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download Python' })).toBeInTheDocument();
+    for (const b of screen.getAllByRole('button', { name: /Submit fix/ })) expect(b).toBeDisabled();
   });
 });

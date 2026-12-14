@@ -5,15 +5,17 @@
  * ("code" = pass, or fail with the mistakes the coach found). In a fix job the learner then says why it broke.
  * Practice shows hints and the coach; a real job (counts for mastery) shows neither.
  */
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, CircleX, Code2, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Ticket, Wrench, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { CheckCircle2, CircleX, Code2, Download, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Ticket, Wrench, X } from 'lucide-react';
 import type { ScenarioStep, SimMode, Workbench as WorkbenchJob } from '@simuwork/core';
 import { Button, cx } from '../../components/ui';
 import { registerEnglish, useI18n } from '../../lib/i18n';
 import enCode from 'virtual:locale/en/code';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { runInWorker, verdict, type RunResult } from '../desk/code';
-import { coach, lineOf, type MistakeTag } from './coach';
+import { coach, coachPy, lineOf, lineOfPy, type MistakeTag, type PyMistakeTag } from './coach';
+import { PYODIDE_MB } from './python';
+import { pythonDownloaded, runPythonInWorker, startPython } from './pyRunner';
 import type { EditorHandle } from './Editor';
 import { Preview } from './Preview';
 import { ReviewDiff, ReviewSteps } from './Review';
@@ -24,6 +26,8 @@ registerEnglish(enCode);
 const Editor = lazy(() => import('./Editor'));
 
 const KEYS = ['{', '}', '(', ')', '[', ']', ';', '=', '"', "'", '=>', '+', '*', '.'];
+// Python's on-screen keys: indent and colon matter more than braces.
+const PY_KEYS = ['    ', ':', '(', ')', '[', ']', '=', '==', '"', "'", '#', '+', '*', '.'];
 
 export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, timer, onHint, onType, onQuit }: {
   wb: WorkbenchJob; step: ScenarioStep; mode: SimMode; hintsUsed: number; mistakes?: number; timer?: ReactNode;
@@ -33,7 +37,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   const [code, setCode] = useState(wb.starter);
   const [run, setRun] = useState<RunResult | null>(null);
   const [hidden, setHidden] = useState<{ ok: number; n: number } | null>(null);
-  const [tags, setTags] = useState<MistakeTag[]>([]);
+  const [tags, setTags] = useState<(MistakeTag | PyMistakeTag)[]>([]);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<'job' | 'code' | 'checks'>('code');
   const [why, setWhy] = useState('');
@@ -45,6 +49,18 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   const fix = wb.mode === 'fix';
   const review = wb.mode === 'review' && wb.review ? wb.review : null;
   const target = step.type === 'type' ? step.target : '';
+  // P2b-1: Python runs on the device after a one-time download; the learner sees its size first.
+  const python = wb.language === 'python';
+  const runCode = python ? runPythonInWorker : runInWorker;
+  const [py, setPy] = useState<'ask' | 'loading' | 'ready' | 'error'>(python ? (pythonDownloaded() ? 'loading' : 'ask') : 'ready');
+  const [pyError, setPyError] = useState('');
+  useEffect(() => {
+    if (py !== 'loading') return;
+    let live = true;
+    startPython().then(() => live && setPy('ready'), (e: unknown) => { if (live) { setPyError(e instanceof Error ? e.message : String(e)); setPy('error'); } });
+    return () => { live = false; };
+  }, [py]);
+  const notReady = py !== 'ready';
   const asking = target === 'why' && !review;
   // Review: predict before running the branch.
   const canRun = !review || target !== 'predict';
@@ -56,16 +72,16 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   const check = async (submit: boolean) => {
     if (busy) return;
     setBusy(true);
-    const visible = await runInWorker(code, tests);
-    const found = coach(code, visible);
+    const visible = await runCode(code, tests);
+    const found = python ? coachPy(code, visible) : coach(code, visible);
     setRun(visible);
     setTags(found);
     if (wb.preview) {
-      const shown = await runInWorker(code, [{ name: 'preview', call: wb.preview.call, expect: null }]);
+      const shown = await runCode(code, [{ name: 'preview', call: wb.preview.call, expect: null }]);
       setPreviewGot(shown.timedOut ? 'RangeError: stopped after 2 seconds' : shown.error ?? shown.results[0]?.got ?? null);
     }
     if (submit) {
-      const all = hiddenTests.length > 0 ? await runInWorker(code, [...tests, ...hiddenTests]) : visible;
+      const all = hiddenTests.length > 0 ? await runCode(code, [...tests, ...hiddenTests]) : visible;
       const ok = all.results.slice(tests.length).filter((r) => r.ok).length;
       setHidden(hiddenTests.length > 0 ? { ok, n: hiddenTests.length } : null);
       const v = verdict(all);
@@ -79,7 +95,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   };
 
   const passed = run ? run.results.filter((r) => r.ok).length : 0;
-  const mark = practice && run && tags[0] ? lineOf(code, tags[0]) : null;
+  const mark = practice && run && tags[0] ? (python ? lineOfPy(code, tags[0] as PyMistakeTag, run) : lineOf(code, tags[0] as MistakeTag)) : null;
   const hints = step.hints.slice(0, hintsUsed);
 
   const taskStrip = (
@@ -132,7 +148,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
     <div className="space-y-3 p-4">
       {!run ? <p className="text-[14px] text-muted">{t('code.noOutput')}</p> : (
         <ul>
-          {run.timedOut && <li className="mb-2 rounded-lg bg-[#FDECEA] px-3 py-2 text-[13px] font-semibold text-[#B42318]">{t('code.timeout')}</li>}
+          {run.timedOut && <li className="mb-2 rounded-lg bg-[#FDECEA] px-3 py-2 text-[13px] font-semibold text-[#B42318]">{t(python ? 'code.py.timeout' : 'code.timeout')}</li>}
           {run.error && <li className="mb-2 rounded-lg bg-[#FDECEA] px-3 py-2 font-mono text-[12.5px] text-[#B42318]">{run.error}</li>}
           {run.results.map((r) => (
             <li key={r.name} className="flex items-start gap-2.5 border-b border-line py-2.5 text-[14px] last:border-0">
@@ -170,11 +186,21 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
         <span className="hidden text-[#7d84ad] sm:inline">{t('code.safe')}</span>
       </div>
       {taskStrip}
+      {notReady && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-[#262b52] bg-[#13173a] px-4 py-3 text-[13.5px] text-[#c3c8e8]" role="status">
+          {py === 'loading' ? <><Loader2 className="size-4 animate-spin" />{t('code.py.loading')}</> : (
+            <>
+              <span className="min-w-0 flex-1">{py === 'error' ? <span className="text-[#ff8fa3]">{pyError}</span> : t('code.py.ask', { mb: PYODIDE_MB })}</span>
+              <Button size="sm" icon={<Download className="size-4" />} onClick={() => setPy('loading')}>{t(py === 'error' ? 'code.py.retry' : 'code.py.download')}</Button>
+            </>
+          )}
+        </div>
+      )}
       {review ? <ReviewDiff review={review} after={wb.starter} marking={target === 'lines'} marked={marked}
         onMark={(n) => setMarked((m) => { const x = new Set(m); if (x.has(n)) x.delete(n); else x.add(n); return x; })} /> : (
         <div className="min-h-0 flex-1">
           <Suspense fallback={<div className="grid h-full min-h-[260px] place-items-center text-[13px] text-[#7d84ad]"><Loader2 className="size-5 animate-spin" /></div>}>
-            <Editor ref={editor} value={wb.starter} onChange={setCode} onRun={() => void check(false)} mark={mark} label={t('code.editor', { file: wb.file })} />
+            <Editor ref={editor} value={wb.starter} onChange={setCode} onRun={() => { if (!notReady) void check(false); }} mark={mark} label={t('code.editor', { file: wb.file })} language={wb.language} />
           </Suspense>
         </div>
       )}
@@ -182,7 +208,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
         <p className="mx-3 mb-2 rounded-xl bg-[#3b2a07] px-3 py-2 text-[12.5px] text-[#ffd58a] @3xl:hidden">{t('code.lineNote', { line: mark })}</p>
       )}
       {!review && <div className="grid grid-cols-7 gap-1.5 bg-[#161a36] p-2 @3xl:hidden" role="group" aria-label={t('code.keys')}>
-        {KEYS.map((k) => <button key={k} type="button" onClick={() => editor.current?.insert(k)} className="h-9 rounded-lg bg-[#262b52] font-mono text-[15px] font-semibold text-[#e6e8f5] active:bg-[#3a4070]">{k}</button>)}
+        {(python ? PY_KEYS : KEYS).map((k) => <button key={k} type="button" onClick={() => editor.current?.insert(k)} className="h-9 rounded-lg bg-[#262b52] font-mono text-[15px] font-semibold text-[#e6e8f5] active:bg-[#3a4070]" aria-label={k === '    ' ? t('code.py.indent') : undefined}>{k === '    ' ? '⇥' : k}</button>)}
       </div>}
     </div>
   );
@@ -196,8 +222,8 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
         </Button>
       )}
       {practice && step.hints.length > hintsUsed && !asking && <Button variant="ghost" icon={<Lightbulb className="size-4" />} onClick={onHint}>{t('code.hint')} <span className="hidden text-[12px] text-muted @md:inline">{t('code.hintN', { used: hintsUsed, total: step.hints.length })}</span></Button>}
-      <Button variant="secondary" icon={busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} disabled={busy || asking || !canRun} title={canRun ? undefined : t('code.review.predictFirst')} onClick={() => void check(false)}>{t(review ? 'code.review.runBranch' : 'code.run')}</Button>
-      {!review && <Button icon={<Send className="size-4" />} disabled={busy || asking} onClick={() => void check(true)}>{t(fix ? 'code.submitFix' : 'code.submit')}</Button>}
+      <Button variant="secondary" icon={busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} disabled={busy || asking || !canRun || notReady} title={canRun ? undefined : t('code.review.predictFirst')} onClick={() => void check(false)}>{t(review ? 'code.review.runBranch' : 'code.run')}</Button>
+      {!review && <Button icon={<Send className="size-4" />} disabled={busy || asking || notReady} onClick={() => void check(true)}>{t(fix ? 'code.submitFix' : 'code.submit')}</Button>}
     </div>
   );
 

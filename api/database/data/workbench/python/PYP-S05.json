@@ -1,0 +1,193 @@
+{
+  "code": "PYP-S05",
+  "title": "Clinic queue: review the 'next patient' change",
+  "summary": "Review Thabo's change to the clinic's queue before it goes live.",
+  "family": "Lists",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "PYP-PM02-PA0607",
+    "PYP-PM02-PA0602",
+    "PYP-PM02-PA0606"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "PYP-PM02-PA0607",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "mode": "review",
+      "file": "queue.py",
+      "task": {
+        "title": "Review Thabo's pull request: predict, run, mark the problem lines, then approve or request changes.",
+        "detail": "",
+        "lines": ""
+      },
+      "topic": "list pop(), indexes and averages (PM-02 PA0607, PA0602, PA0606)",
+      "ticket": {
+        "from": "Sister Mokoena",
+        "role": "Operations manager, Mamelodi Clinic",
+        "text": "Thabo says his change makes the queue faster. Patients who came first must still be seen first."
+      },
+      "requirements": [
+        "next_patient(queue) gives the person who has waited longest (the first in the list) and removes them.",
+        "average_wait(minutes) gives the average, rounded to 1 decimal; 0 for an empty list."
+      ],
+      "starter": "def next_patient(queue):\n    # faster: no need to shift the list\n    return queue.pop()\n\n\ndef average_wait(minutes):\n    if not minutes:\n        return 0\n    return round(sum(minutes) / len(minutes), 1)\n",
+      "solution": "def next_patient(queue):\n    return queue.pop(0)\n\n\ndef average_wait(minutes):\n    if not minutes:\n        return 0\n    return round(sum(minutes) / len(minutes), 1)\n",
+      "tests": [
+        {
+          "name": "First come, first served",
+          "call": "next_patient([\"Lerato\", \"Sipho\", \"Ayanda\"])",
+          "expect": "Lerato"
+        },
+        {
+          "name": "They leave the queue",
+          "call": "(q := [\"Lerato\", \"Sipho\"], next_patient(q), q)[2]",
+          "expect": [
+            "Sipho"
+          ]
+        },
+        {
+          "name": "Average wait",
+          "call": "average_wait([30, 45, 20])",
+          "expect": 31.7
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Empty day",
+          "call": "average_wait([])",
+          "expect": 0
+        },
+        {
+          "name": "One patient left",
+          "call": "next_patient([\"Zanele\"])",
+          "expect": "Zanele"
+        }
+      ],
+      "hints": [
+        "pop() with nothing in the brackets takes the last item.",
+        "Who is last in the list: the first to arrive, or the last?"
+      ],
+      "review": {
+        "title": "Make next_patient faster",
+        "author": "Thabo",
+        "branch": "faster-queue",
+        "description": "pop() from the end is quicker than pop(0), so the queue moves faster.",
+        "before": "def next_patient(queue):\n    return queue.pop(0)\n\n\ndef average_wait(minutes):\n    if not minutes:\n        return 0\n    return round(sum(minutes) / len(minutes), 1)\n",
+        "predict": {
+          "question": "With Thabo's change, who does next_patient([\"Lerato\", \"Sipho\", \"Ayanda\"]) call?",
+          "call": "next_patient([\"Lerato\", \"Sipho\", \"Ayanda\"])",
+          "options": [
+            "Lerato",
+            "Sipho",
+            "Ayanda"
+          ],
+          "answer": 2
+        },
+        "issues": [
+          3
+        ],
+        "decision": "request"
+      },
+      "example": "",
+      "preview": null,
+      "fresh": [
+        [
+          {
+            "name": "Morning 1",
+            "call": "next_patient([\"Sipho\", \"Sipho\", \"Ayanda\"])",
+            "expect": "Sipho"
+          },
+          {
+            "name": "Morning 2",
+            "call": "next_patient([\"Musa\", \"Thandi\", \"Sipho\"])",
+            "expect": "Musa"
+          },
+          {
+            "name": "Morning 3",
+            "call": "next_patient([\"Musa\", \"Musa\", \"Musa\", \"Kagiso\", \"Thandi\"])",
+            "expect": "Musa"
+          },
+          {
+            "name": "Morning 4",
+            "call": "next_patient([\"Kagiso\", \"Naledi\", \"Ayanda\"])",
+            "expect": "Kagiso"
+          }
+        ],
+        [
+          {
+            "name": "Morning 1",
+            "call": "next_patient([\"Musa\", \"Ayanda\", \"Sipho\", \"Naledi\"])",
+            "expect": "Musa"
+          },
+          {
+            "name": "Morning 2",
+            "call": "next_patient([\"Sipho\", \"Thandi\", \"Sipho\", \"Ayanda\"])",
+            "expect": "Sipho"
+          },
+          {
+            "name": "Morning 3",
+            "call": "next_patient([\"Lerato\", \"Thandi\", \"Sipho\", \"Kagiso\", \"Musa\"])",
+            "expect": "Lerato"
+          },
+          {
+            "name": "Morning 4",
+            "call": "next_patient([\"Thandi\", \"Musa\", \"Lerato\", \"Lerato\", \"Lerato\"])",
+            "expect": "Thandi"
+          }
+        ],
+        [
+          {
+            "name": "Morning 1",
+            "call": "next_patient([\"Naledi\", \"Ayanda\"])",
+            "expect": "Naledi"
+          },
+          {
+            "name": "Morning 2",
+            "call": "next_patient([\"Lerato\", \"Kagiso\"])",
+            "expect": "Lerato"
+          },
+          {
+            "name": "Morning 3",
+            "call": "next_patient([\"Kagiso\", \"Thandi\", \"Naledi\", \"Naledi\"])",
+            "expect": "Kagiso"
+          },
+          {
+            "name": "Morning 4",
+            "call": "next_patient([\"Thandi\", \"Kagiso\", \"Musa\"])",
+            "expect": "Thandi"
+          }
+        ],
+        [
+          {
+            "name": "Morning 1",
+            "call": "next_patient([\"Musa\", \"Kagiso\", \"Sipho\"])",
+            "expect": "Musa"
+          },
+          {
+            "name": "Morning 2",
+            "call": "next_patient([\"Thandi\", \"Lerato\", \"Naledi\", \"Thandi\", \"Musa\"])",
+            "expect": "Thandi"
+          },
+          {
+            "name": "Morning 3",
+            "call": "next_patient([\"Musa\", \"Thandi\", \"Lerato\", \"Thandi\"])",
+            "expect": "Musa"
+          },
+          {
+            "name": "Morning 4",
+            "call": "next_patient([\"Ayanda\", \"Kagiso\", \"Kagiso\"])",
+            "expect": "Ayanda"
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const names = ['Lerato', 'Sipho', 'Ayanda', 'Thandi', 'Kagiso', 'Naledi', 'Musa']; const q = Array.from({ length: r.int(2, 5) }, () => r.pick(names)); return { name: `Morning ${n}`, call: `next_patient(${lit(q)})` }; })"
+  }
+}
