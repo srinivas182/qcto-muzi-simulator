@@ -144,9 +144,9 @@ final class CurriculumImport
      *
      * @param  array<string, mixed>  $structure
      */
-    public function apply(Programme $programme, array $structure, bool $publish, User $actor, bool $fresh = false): ProgrammeVersion
+    public function apply(Programme $programme, array $structure, bool $publish, User $actor, bool $fresh = false, bool $launch = true): ProgrammeVersion
     {
-        return $this->context->runAs(null, function () use ($programme, $structure, $publish, $actor, $fresh): ProgrammeVersion {
+        return $this->context->runAs(null, function () use ($programme, $structure, $publish, $actor, $fresh, $launch): ProgrammeVersion {
             if ($programme->openDraft()->exists()) {
                 throw ValidationException::withMessages(['draft' => 'This programme already has a draft. Finish or discard it in Programmes first.']);
             }
@@ -157,14 +157,15 @@ final class CurriculumImport
                 $n = $i + 1;
                 $areas[] = [
                     'number' => $n, 'title' => (string) $d['title'], 'credits' => isset($d['credits']) && is_numeric($d['credits']) ? max(1, min(200, (int) $d['credits'])) : null,
-                    'outcomes' => array_map(fn (array $o, int $k) => ['code' => self::code($programme, $n, $k + 1), 'statement' => (string) $o['statement'], 'plain_words' => $o['plain_words'] ?? null], array_values((array) $d['outcomes']), array_keys(array_values((array) $d['outcomes']))),
+                    // P1b: a module pack brings its QCTO codes (PYP-KM03-KT01); a curriculum read by AI is numbered by module.
+                    'outcomes' => array_map(fn (array $o, int $k) => ['code' => isset($o['code']) && is_string($o['code']) ? $o['code'] : self::code($programme, $n, $k + 1), 'statement' => (string) $o['statement'], 'plain_words' => $o['plain_words'] ?? null], array_values((array) $d['outcomes']), array_keys(array_values((array) $d['outcomes']))),
                     'evidence' => array_values((array) ($d['evidence'] ?? [])),
                 ];
             }
             $content = [
                 'summary' => (string) ($structure['summary'] ?? '') ?: ($base['summary'] ?? ''),
                 'purpose' => (string) ($structure['purpose'] ?? '') ?: ($base['purpose'] ?? ''),
-                'occupations' => $base['occupations'] ?? [], 'workplace_requirements' => $base['workplace_requirements'] ?? [], 'tools' => $base['tools'] ?? [],
+                'occupations' => ($structure['occupations'] ?? []) !== [] ? array_values((array) $structure['occupations']) : ($base['occupations'] ?? []), 'workplace_requirements' => $base['workplace_requirements'] ?? [], 'tools' => $base['tools'] ?? [],
                 'to_confirm' => array_values((array) ($structure['to_confirm'] ?? [])),
                 'qualifications' => array_map(fn (array $q) => [
                     'kind' => (string) ($q['kind'] ?? 'occupational certificate'), 'saqa_id' => $q['saqa_id'] ?? null, 'title' => (string) ($q['title'] ?? $programme->title),
@@ -172,7 +173,7 @@ final class CurriculumImport
                 ], array_values(($structure['qualifications'] ?? []) !== [] ? (array) $structure['qualifications'] : ($base['qualifications'] ?? []))),
                 'duty_areas' => $areas,
             ];
-            $draft = $this->versions->createDraft($programme, $content, ['imported_from' => $structure['file'] ?? 'curriculum', 'imported_at' => now()->toIso8601String(), 'fresh' => $fresh], $actor, 'Imported from the curriculum document '.($structure['file'] ?? ''));
+            $draft = $this->versions->createDraft($programme, $content, ['imported_from' => $structure['file'] ?? 'curriculum', 'imported_at' => now()->toIso8601String(), 'fresh' => $fresh] + (isset($structure['pack']) ? ['pack' => $structure['pack']] : []), $actor, 'Imported from the curriculum document '.($structure['file'] ?? ''));
             $this->audit->record('programmes.curriculum_imported', $draft, null, ['duty_areas' => count($areas), 'outcomes' => array_sum(array_map(fn ($a) => count($a['outcomes']), $areas))], $actor);
             $this->studio->submit($programme, 'Imported from the curriculum document.', $actor);
             if ($publish && $actor->hasPermission('roles.manage_platform')) {
@@ -180,7 +181,7 @@ final class CurriculumImport
                 $published = $this->studio->publish($programme, $actor);
                 // Import is the only click (Srini, 13 Dec 2026): the programme launches by itself: everything live,
                 // content linked to the curriculum, gaps drafted, the final practical, presenter videos and previews.
-                if ((bool) config('content.auto_launch')) {
+                if ($launch && (bool) config('content.auto_launch')) {
                     app(ProgrammeLaunch::class)->start($programme->refresh(), $actor, videos: true);
                 }
 
