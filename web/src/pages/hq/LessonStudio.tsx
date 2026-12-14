@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clapperboard, Image as ImageIcon, Languages, Loader2, Plus, Save, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, CheckCircle2, Clapperboard, Image as ImageIcon, Languages, Loader2, Plus, Save, Sparkles, Trash2, Upload } from 'lucide-react';
 import { EXPLAINER_ICONS, localiseBlocks, type ContentAssetItem, type ContentLocale, type LessonBlock, type LessonBlockType, type LessonI18n, type StudioActivityDetail } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { LessonView } from '../../components/lesson/LessonView';
@@ -191,6 +191,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
                 : <TranslationEditor b={b} tr={i18n[locale as 'zu']?.[b.id] ?? {}} onChange={(f, v) => setTr(b.id, f, v)} readOnly={!author} />}
             </Card>
           ))}
+          <Material id={a.id} t={t} />
           {author && locale === 'en' && (adding ? (
             <Card className="flex flex-wrap gap-2 p-4">
               {/* A presenter intro opens the lesson, so it goes to the top; everything else is added at the end. */}
@@ -402,5 +403,28 @@ function TranslationEditor({ b, tr, onChange, readOnly }: { b: LessonBlock; tr: 
         );
       })}
     </div>
+  );
+}
+
+/** SS-2: where the programme's own material teaches this lesson's outcomes (what an AI draft is given), for HQ. */
+function Material({ id, t }: { id: string; t: ReturnType<typeof useI18n>['t'] }) {
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ['studio-material', id], enabled: open, queryFn: () => api<{ data: { filename: string; kind: string; module: string | null; text: string }[] }>(`/platform/activities/${id}/material`) });
+  const list = q.data?.data;
+  return (
+    <details className="rounded-2xl border border-line bg-surface" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-[14px] font-semibold text-ink"><BookOpen className="size-4 text-brand" />{t('ls.material')}</summary>
+      <div className="space-y-3 border-t border-line px-4 py-3">
+        <p className="text-[12.5px] text-muted">{t('ls.materialLead')}</p>
+        {!list && <Skeleton className="h-20" />}
+        {list?.length === 0 && <p className="text-[13px] text-muted">{t('ls.materialNone')}</p>}
+        {list?.map((e) => (
+          <div key={e.filename}>
+            <p className="text-[12.5px] font-semibold text-ink">{e.filename}</p>
+            <p className="mt-1 max-h-60 overflow-y-auto whitespace-pre-line text-[13px] leading-relaxed text-muted">{e.text}</p>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }

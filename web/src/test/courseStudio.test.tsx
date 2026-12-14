@@ -19,6 +19,13 @@ const sent = (calls: ReturnType<typeof mockApi>, end: string, method: string) =>
 };
 
 describe('Course Studio', () => {
+  it('SS-2: the lesson shows where the provider\'s material teaches it', async () => {
+    mockApi({ '/platform/activities/a1': { data: lesson() }, '/platform/activities/a1/material': { data: [{ filename: 'SS_LG Module 5.pdf', kind: 'learner_guide', module: 'M05', text: 'A network designer first meets the users.' }] } }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support/lessons/a1');
+    fireEvent.click(await screen.findByText("From the provider's material", {}, { timeout: 4000 }));
+    expect(await screen.findByText('SS_LG Module 5.pdf')).toBeInTheDocument();
+    expect(screen.getByText('A network designer first meets the users.')).toBeInTheDocument();
+  });
   it('edits blocks with a live phone preview and saves the draft', async () => {
     const calls = mockApi({ '/platform/activities/a1': { data: lesson() } }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support/lessons/a1');

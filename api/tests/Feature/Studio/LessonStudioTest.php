@@ -7,6 +7,7 @@ namespace Tests\Feature\Studio;
 use App\Learning\LessonContent;
 use App\Learning\LessonStudio;
 use App\Models\Activity;
+use App\Models\ProgrammeSource;
 use App\Models\ProgrammeVersion;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeVersions;
@@ -196,5 +197,29 @@ final class LessonStudioTest extends AccessTestCase
         $this->assertSame([], $problems);
         $this->assertSame(200, mb_strlen($blocks[0]['hint']));
         $this->assertContains('hint', LessonContent::TEXT_FIELDS['check']);
+    }
+
+    public function test_ss2_the_programmes_own_material_is_shown_and_given_to_ai_drafts(): void
+    {
+        $id = $this->lesson();
+        $this->hq('GET', "/activities/{$id}/material")->assertOk()->assertJsonPath('data', []);
+        $statement = (string) DB::table('outcomes')->where('code', 'TS-2.2')->value('statement');
+        $programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
+        $guide = "  | Qualification: Technical Support | Doc Type: Learner Guide |\n\nContents ........................ 4\n\n"
+            ."In the workshop: {$statement}. Always wear the antistatic strap and switch off at the wall before you open the case, then check twice.\n\n"
+            .'Customer care means greeting the customer by name, listening without interrupting and writing the fault on the job card clearly every time.';
+        app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->create(['programme_id' => $programme, 'module' => null, 'kind' => 'learner_guide',
+            'filename' => 'TS Learner Guide.pdf', 'path' => null, 'sha256' => str_repeat('a', 64), 'words' => 60, 'text' => $guide]), platform: true);
+
+        $material = $this->hq('GET', "/activities/{$id}/material")->assertOk()->json('data');
+        $this->assertCount(1, $material);
+        $this->assertSame('TS Learner Guide.pdf', $material[0]['filename']);
+        $this->assertStringContainsString('antistatic strap', $material[0]['text']);
+        $this->assertStringNotContainsString('Customer care', $material[0]['text']);
+        $this->assertStringNotContainsString('Qualification', $material[0]['text']);
+
+        Http::fake(['api.anthropic.com/*' => Http::response(self::aiAnswer(['blocks' => self::BLOCKS]))]);
+        $this->hq('POST', "/activities/{$id}/ai-draft")->assertOk();
+        Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), "provider's own material") && str_contains((string) json_encode($r->data()), 'switch off at the wall'));
     }
 }

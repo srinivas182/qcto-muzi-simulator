@@ -12,6 +12,7 @@ use App\Models\AssessmentTask;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Programmes\Crosswalk;
+use App\Programmes\SourceExcerpts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -157,7 +158,9 @@ final class AssessmentPlans
             "Programme: {$t->version->programme->title}\nTest: {$t->title}\nOutcomes:\n".$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
             ."\n\nReturn {\"questions\": [...]} with {$count} questions spread across the outcomes: mostly single-choice "
             .'{"type":"single","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code","marks":1}, a few multi-choice '
-            .'{"type":"multi",...,"answer":[0,2]}, and one or two short answers {"type":"short","prompt":"...","model_answer":"...","outcome":"code","marks":3}.',
+            .'{"type":"multi",...,"answer":[0,2]}, and one or two short answers {"type":"short","prompt":"...","model_answer":"...","outcome":"code","marks":3}.'
+            // SS-2: the provider's guides and assessor guides, so questions test what the material teaches.
+            .SourceExcerpts::prompt(app(SourceExcerpts::class)->for($t->version->programme_id, $outcomes, SourceExcerpts::QUESTION_KINDS, 2200)),
             self::questionTokens($count),
         );
         $existing = self::draftOf($t)['questions'];

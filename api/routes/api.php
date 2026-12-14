@@ -473,6 +473,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/content-comments', [ReviewQueueController::class, 'store'])->middleware('throttle:60,1')->name('content-comments.store');
                 Route::patch('/content-comments/{comment}', [ReviewQueueController::class, 'resolve'])->whereUuid('comment')->name('content-comments.resolve');
                 Route::get('/activities/{activity}', [LessonStudioController::class, 'show'])->whereUuid('activity')->name('activities.show');
+                Route::get('/activities/{activity}/material', [LessonStudioController::class, 'material'])->whereUuid('activity')->middleware('throttle:60,1')->name('activities.material'); // SS-2
                 // V1: experts validate published simulators from the gallery.
                 Route::get('/simulators/{activity}/review', [SimulatorReviewController::class, 'show'])->whereUuid('activity')->name('simulators.review');
                 Route::post('/simulators/{activity}/reports', [SimulatorReviewController::class, 'report'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.reports');

@@ -20,6 +20,7 @@ use App\Models\ContentAsset;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
+use App\Programmes\SourceExcerpts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -116,6 +117,17 @@ final class LessonStudioController extends Controller
     public function show(Activity $activity): JsonResponse
     {
         return response()->json(['data' => $this->detail($activity)]);
+    }
+
+    /**
+     * SS-2: the passages of the programme's own material (its module pack) that teach this activity's outcomes, the
+     * same ones an AI draft is given. HQ content only.
+     */
+    public function material(Activity $activity, SourceExcerpts $excerpts): JsonResponse
+    {
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $activity->programme_version_id)->whereIn('code', $activity->outcomeCodes())->get(['code', 'statement']);
+
+        return response()->json(['data' => $excerpts->for($activity->version->programme_id, $outcomes, SourceExcerpts::LESSON_KINDS)]);
     }
 
     public function update(Request $request, Activity $activity): JsonResponse

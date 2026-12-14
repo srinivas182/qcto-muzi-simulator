@@ -65,3 +65,36 @@ Newer material can be added later. Technical Support material will come later an
 
 **Next (SS-2):** draft lessons and question banks per unit standard from the guides and assessor guides, and draft
 simulators for the practical unit standards (LAN, server, multi-user OS, support). All are drafts for SME review.
+
+## SS-2 spec and report: drafts that follow the provider's own material
+**Leaders:** AI course builders (Coursebox, Mini Course Generator, LMS "AI assistants") write lessons from a title
+or an outline. Some let you upload a document, but nothing ties a passage to the outcome it teaches.
+
+**Their gaps for us:** generic AI lessons drift from the material learners are assessed on. Facts, terms and steps
+differ from the provider's guide and assessor guide. Reviewers can't see where an outcome is taught.
+
+**Built (works for every programme with a module pack, QCTO or unit standards)**
+- `SourceExcerpts` finds the passages of the programme's own material that teach the given outcomes:
+  - **Where to look:** the outcome's module (`SS-M05-114075-LO2` → M05; `PYP-KM03-KT01` → KM-03), cut into
+    paragraphs with page headers, contents lines and fragments removed.
+  - **What it skips:** tables of codes (the alignment matrix, the unit standards list).
+  - **Ranking:** paragraphs are ranked by the outcome's own words (double weight), its unit standard's title, and
+    whether they sit in that unit standard's or topic's section. Learner guides get a small preference, and the
+    word budget is 1,800 for lessons and 2,200 for questions.
+- **AI lesson drafts** (Course Studio) and **AI question drafts** (assessment plans) are given these passages. They
+  are told to base facts, terms and examples on them, never contradict them, and write in their own words. Only
+  programme content is sent.
+- **Course Studio "From the provider's material"** (`GET /platform/activities/{a}/material`) shows HQ the same
+  passages under each lesson. Text in four languages.
+- Nothing is generated automatically: "Generate drafts" stays Srini's call.
+
+**Checks:** 2 unit tests (outcome → module and anchor; paragraph cleaning); 1 feature test (material shown, other
+topics and page headers left out, the passages in the AI prompt); 1 web test (the panel).
+
+**Gaps we fill and best recommendations**
+| Gap | Recommendation | Status |
+|---|---|---|
+| AI lessons drift from the provider's material | Drafts grounded in the outcome's passages | SS-2 |
+| Reviewers can't see where an outcome is taught | "From the provider's material" panel per lesson | SS-2 |
+| Questions not tied to the assessor guide | Question drafts given the guide and assessor guide | SS-2 |
+| Simulators not tied to observation checklists | Checklist steps as simulator steps | P4 (with the practical content) |
