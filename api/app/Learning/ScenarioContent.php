@@ -72,7 +72,9 @@ final class ScenarioContent
     /** P2a: coding workbench languages and modes (Python and C++ follow in P2b/P2c, review in P2a-2). */
     public const WB_LANGUAGES = ['javascript'];
 
-    public const WB_MODES = ['build', 'fix'];
+    public const WB_MODES = ['build', 'fix', 'review'];
+
+    public const WB_MAX_FRESH = 8;
 
     public const WB_MAX_TESTS = 20;
 
@@ -231,16 +233,6 @@ final class ScenarioContent
         $problems = [];
         $s = fn (array $a, string $k, int $max) => mb_substr(trim((string) ($a[$k] ?? '')), 0, $max);
         $code = fn (string $k) => mb_substr(str_replace("\r", '', (string) ($w[$k] ?? '')), 0, 8000);
-        $tests = function (string $k) use ($w): array {
-            $out = [];
-            foreach (array_slice(is_array($w[$k] ?? null) ? array_values($w[$k]) : [], 0, self::WB_MAX_TESTS) as $t) {
-                if (is_array($t) && trim((string) ($t['call'] ?? '')) !== '' && array_key_exists('expect', $t)) {
-                    $out[] = ['name' => mb_substr(trim((string) ($t['name'] ?? $t['call'])), 0, 120), 'call' => mb_substr(trim((string) $t['call']), 0, 400), 'expect' => $t['expect']];
-                }
-            }
-
-            return $out;
-        };
         $ticket = is_array($w['ticket'] ?? null) && trim((string) ($w['ticket']['text'] ?? '')) !== ''
             ? ['from' => $s($w['ticket'], 'from', 60), 'role' => $s($w['ticket'], 'role', 80), 'text' => $s($w['ticket'], 'text', 500)] : null;
         $task = is_array($w['task'] ?? null) ? $w['task'] : [];
@@ -255,24 +247,79 @@ final class ScenarioContent
             'file' => preg_match('/^[\w.\-\/]{1,40}$/', (string) ($w['file'] ?? '')) === 1 ? (string) $w['file'] : 'main.js',
             'starter' => $code('starter'),
             'solution' => $code('solution'),
-            'tests' => $tests('tests'),
-            'hidden' => $tests('hidden'),
+            'tests' => self::wbTests($w['tests'] ?? []),
+            'hidden' => self::wbTests($w['hidden'] ?? []),
             'hints' => array_values(array_filter(array_map(fn ($h) => mb_substr(trim((string) $h), 0, 300), array_slice((array) ($w['hints'] ?? []), 0, 3)), fn ($h) => $h !== '')),
+            'review' => null,
+            'preview' => null,
+            'fresh' => [],
         ];
+        // P2a-2: more sets of checks from new data (made and proved by the checking engine).
+        foreach (array_slice(is_array($w['fresh'] ?? null) ? array_values($w['fresh']) : [], 0, self::WB_MAX_FRESH) as $set) {
+            $clean = self::wbTests($set);
+            if ($clean !== []) {
+                $wb['fresh'][] = $clean;
+            }
+        }
+        $p = is_array($w['preview'] ?? null) ? $w['preview'] : null;
+        if ($p !== null && in_array($p['kind'] ?? null, ['receipt', 'board'], true) && trim((string) ($p['call'] ?? '')) !== '') {
+            $wb['preview'] = ['kind' => (string) $p['kind'], 'title' => $s($p, 'title', 80), 'call' => $s($p, 'call', 400),
+                'lines' => array_values(array_map(fn ($l) => ['label' => $s((array) $l, 'label', 60), 'value' => $s((array) $l, 'value', 30)], array_slice(is_array($p['lines'] ?? null) ? $p['lines'] : [], 0, 12)))];
+        }
+        $answers = [];
+        if ($wb['mode'] === 'review') {
+            $r = is_array($w['review'] ?? null) ? $w['review'] : [];
+            $pr = is_array($r['predict'] ?? null) ? $r['predict'] : [];
+            $options = array_values(array_map(fn ($o) => mb_substr(trim((string) $o), 0, 80), array_slice(is_array($pr['options'] ?? null) ? $pr['options'] : [], 0, 5)));
+            $wb['review'] = ['title' => $s($r, 'title', 160), 'author' => $s($r, 'author', 60), 'branch' => $s($r, 'branch', 60), 'description' => $s($r, 'description', 600),
+                'before' => mb_substr(str_replace("\r", '', (string) ($r['before'] ?? '')), 0, 8000),
+                'predict' => ['question' => $s($pr, 'question', 200), 'call' => $s($pr, 'call', 400), 'options' => $options]];
+            $answer = (int) ($pr['answer'] ?? -1);
+            $lines = array_values(array_unique(array_filter(array_map('intval', (array) ($r['issues'] ?? [])), fn ($n) => $n >= 1)));
+            sort($lines);
+            $decision = in_array($r['decision'] ?? null, ['approve', 'request'], true) ? (string) $r['decision'] : 'request';
+            $answers = ['predict' => (string) $answer, 'lines' => implode(',', $lines), 'decision' => $decision];
+            ($answer < 0 || $answer >= count($options) || count($options) < 2) && $problems[] = 'Give the prediction question two or more options and mark the right one.';
+            $decision === 'request' && $lines === [] && $problems[] = 'Mark the lines with problems the learner should find.';
+            trim($wb['review']['before']) === '' && $problems[] = 'Add the code as it was before the pull request.';
+        }
         $wb['task']['title'] === '' && $problems[] = 'Write the task in one sentence.';
         $wb['tests'] === [] && $problems[] = 'Add at least one check the learner can see.';
         trim($wb['solution']) === '' && $problems[] = 'Add the reference solution (never shown to learners).';
-        $wb['mode'] === 'fix' && trim($wb['starter']) === trim($wb['solution']) && $problems[] = 'In a fix job, the starting code must contain the bug.';
+        $wb['mode'] !== 'build' && trim($wb['starter']) === trim($wb['solution']) && $problems[] = 'In a fix or review job, the starting code must contain the bug.';
         $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
         $step = fn (string $id, string $target, string $prompt, array $answers, array $hints) => ['id' => $id, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints,
             'why' => '', 'outcome' => $outcome, 'lesson' => null, 'critical' => false, 'only' => [], 'sets' => [], 'wrong' => [], 'target' => $target, 'answers' => $answers];
-        $steps = [$step('wbcode', 'code', $wb['task']['title'] ?: 'Make every check pass.', ['pass'], $wb['hints'])];
-        if ($wb['mode'] === 'fix') {
-            $steps[] = $step('wbwhy', 'why', 'In one sentence: why did it break?', ['*'], []);
+        $question = is_array($wb['review']) ? $wb['review']['predict']['question'] : '';
+        $steps = $wb['mode'] === 'review'
+            // Review: predict before running, mark the faulty lines, decide, then say why (for the assessor).
+            ? [$step('wbpredict', 'predict', $question !== '' ? $question : 'Predict the output.', [$answers['predict']], []),
+                $step('wblines', 'lines', 'Mark the lines with problems.', [$answers['lines']], $wb['hints']),
+                $step('wbdecide', 'decision', 'Approve, or request changes?', [$answers['decision']], [])]
+            : [$step('wbcode', 'code', $wb['task']['title'] ?: 'Make every check pass.', ['pass'], $wb['hints'])];
+        if ($wb['mode'] !== 'build') {
+            $steps[] = $step('wbwhy', 'why', $wb['mode'] === 'review' ? 'Your review comment: what must change, and why?' : 'In one sentence: why did it break?', ['*'], []);
         }
         $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => $s($c['job'], 'customer', 300)] : null;
 
         return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => [], 'steps' => $steps, 'workbench' => $wb] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
+    /**
+     * Workbench checks: a name, a call evaluated in the code's scope, and the expected value.
+     *
+     * @return list<array{name: string, call: string, expect: mixed}>
+     */
+    private static function wbTests(mixed $list): array
+    {
+        $out = [];
+        foreach (array_slice(is_array($list) ? array_values($list) : [], 0, self::WB_MAX_TESTS) as $t) {
+            if (is_array($t) && trim((string) ($t['call'] ?? '')) !== '' && array_key_exists('expect', $t)) {
+                $out[] = ['name' => mb_substr(trim((string) ($t['name'] ?? $t['call'])), 0, 120), 'call' => mb_substr(trim((string) $t['call']), 0, 400), 'expect' => $t['expect']];
+            }
+        }
+
+        return $out;
     }
 
     /**

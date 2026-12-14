@@ -1,0 +1,199 @@
+{
+  "code": "JSP-S04",
+  "title": "School report: every pass gets an E",
+  "summary": "The report system gives every learner who passed an E. Find out why the conditions go wrong, and fix them.",
+  "family": "Conditions",
+  "difficulty": "easy",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0804",
+    "JSP-PM02-PA0802"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0804",
+    "job": null,
+    "workbench": {
+      "mode": "fix",
+      "file": "report.js",
+      "task": {
+        "title": "symbol(mark) gives 85% an E. Fix the conditions so each mark gets the right symbol.",
+        "detail": "80+ A, 70+ B, 60+ C, 50+ D, 40+ E, below 40 F",
+        "lines": "3–15"
+      },
+      "topic": "if, else-if and else, and the order conditions are checked (PA0804, PA0802)",
+      "ticket": {
+        "from": "Mrs Naidoo",
+        "role": "Deputy principal, Chatsworth High",
+        "text": "Parents are phoning: a learner with 85% got an E on her report. Reports go out on Friday!"
+      },
+      "requirements": [
+        "80 and above: A; 70–79: B; 60–69: C; 50–59: D; 40–49: E; below 40: F."
+      ],
+      "example": "symbol(85) → \"A\"\nsymbol(42) → \"E\"",
+      "starter": "// School report: the symbol for a final mark\nfunction symbol(mark) {\n  if (mark >= 40) {\n    return 'E';\n  } else if (mark >= 50) {\n    return 'D';\n  } else if (mark >= 60) {\n    return 'C';\n  } else if (mark >= 70) {\n    return 'B';\n  } else if (mark >= 80) {\n    return 'A';\n  } else {\n    return 'F';\n  }\n}\n",
+      "solution": "// School report: the symbol for a final mark\nfunction symbol(mark) {\n  if (mark >= 80) {\n    return 'A';\n  } else if (mark >= 70) {\n    return 'B';\n  } else if (mark >= 60) {\n    return 'C';\n  } else if (mark >= 50) {\n    return 'D';\n  } else if (mark >= 40) {\n    return 'E';\n  } else {\n    return 'F';\n  }\n}\n",
+      "tests": [
+        {
+          "name": "85% is an A",
+          "call": "symbol(85)",
+          "expect": "A"
+        },
+        {
+          "name": "42% is an E",
+          "call": "symbol(42)",
+          "expect": "E"
+        },
+        {
+          "name": "39% is an F",
+          "call": "symbol(39)",
+          "expect": "F"
+        }
+      ],
+      "hidden": [
+        {
+          "name": "70% exactly is a B",
+          "call": "symbol(70)",
+          "expect": "B"
+        },
+        {
+          "name": "59% is a D",
+          "call": "symbol(59)",
+          "expect": "D"
+        },
+        {
+          "name": "100% is an A",
+          "call": "symbol(100)",
+          "expect": "A"
+        }
+      ],
+      "hints": [
+        "Try symbol(85) by hand. Which condition is checked first, and is it true for 85?",
+        "The first true condition wins, so the order matters.",
+        "Check the highest mark first and work down."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Symbol for 85%",
+        "call": "symbol(85)",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Learner 1",
+            "call": "symbol(58)",
+            "expect": "D"
+          },
+          {
+            "name": "Learner 2",
+            "call": "symbol(39)",
+            "expect": "F"
+          },
+          {
+            "name": "Learner 3",
+            "call": "symbol(38)",
+            "expect": "F"
+          },
+          {
+            "name": "Learner 4",
+            "call": "symbol(54)",
+            "expect": "D"
+          },
+          {
+            "name": "Top of the class",
+            "call": "symbol(89)",
+            "expect": "A"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "symbol(61)",
+            "expect": "C"
+          },
+          {
+            "name": "Learner 2",
+            "call": "symbol(99)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 3",
+            "call": "symbol(47)",
+            "expect": "E"
+          },
+          {
+            "name": "Learner 4",
+            "call": "symbol(34)",
+            "expect": "F"
+          },
+          {
+            "name": "Top of the class",
+            "call": "symbol(96)",
+            "expect": "A"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "symbol(33)",
+            "expect": "F"
+          },
+          {
+            "name": "Learner 2",
+            "call": "symbol(81)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 3",
+            "call": "symbol(52)",
+            "expect": "D"
+          },
+          {
+            "name": "Learner 4",
+            "call": "symbol(21)",
+            "expect": "F"
+          },
+          {
+            "name": "Top of the class",
+            "call": "symbol(82)",
+            "expect": "A"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "symbol(56)",
+            "expect": "D"
+          },
+          {
+            "name": "Learner 2",
+            "call": "symbol(92)",
+            "expect": "A"
+          },
+          {
+            "name": "Learner 3",
+            "call": "symbol(73)",
+            "expect": "B"
+          },
+          {
+            "name": "Learner 4",
+            "call": "symbol(41)",
+            "expect": "E"
+          },
+          {
+            "name": "Top of the class",
+            "call": "symbol(100)",
+            "expect": "A"
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4].map((n) => ({ name: `Learner ${n}`, call: `symbol(${r.int(20, 100)})` })).concat([{ name: 'Top of the class', call: `symbol(${r.int(80, 100)})` }])"
+  }
+}

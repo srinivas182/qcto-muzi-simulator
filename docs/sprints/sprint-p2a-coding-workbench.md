@@ -105,3 +105,65 @@ got there.
 | Desktop-only editors | Phone tabs and a code key bar | Done |
 | Review skills | Review mode | P2a-2 |
 | Repetition of the same exercise | Fresh practice from engine data (P2a-2), AI scenarios (P2d) | Next |
+
+## P2a-2 spec: review mode, live previews, fresh practice, the checking engine, 12 jobs
+**Leaders**
+- *Code review:* GitHub pull requests are where real teams review; CodeSignal and some interview platforms add
+  "find the bug" questions. Most courses never teach reviewing at all.
+- *Seeing the result:* CodeCombat and Scratch show the program acting; most code courses show only a pass/fail list.
+- *Practice variety:* Exercism and Codewars have fixed exercises; once solved, a learner has nothing new to try.
+- *Content quality:* authors' tests are trusted as written; a wrong expected value is found by learners, not before.
+
+**Their gaps for our learners:** review skills (needed in PM-01 PA0404, pull requests) are not practised; results
+are abstract; practice runs out; nobody proves the exercise right before it is published.
+
+**This sub-sprint**
+1. **Review mode** in the same workbench, step by step: predict the output *before* running, run the branch, mark the
+   faulty lines on the diff, approve or request changes, and give a reason for the assessor.
+2. **Live preview** driven by the learner's code: a till receipt or a board (queue, rank, schedule).
+3. **Fresh practice with new data:** each job carries several sets of checks made from new data (different baskets,
+   taxis, marks); "New data" in practice swaps them in. Expected values are computed from the reference solution.
+4. **The checking engine** runs in CI over every job: the solution passes every check and every fresh set; a fix job's
+   starting code fails; a review job's predicted answer matches what the code really does, and its branch fails a check
+   the fixed version passes. A job that fails is never published.
+5. **12 JavaScript jobs** across PM-02 (variables, functions, arrays, loops, data types, operators, conditions), each
+   tied to its PA codes. Jobs live as JSON files so the engine (Node) and the server (PHP) read the same file.
+
+**Gaps we fill and best recommendations**
+| Gap | Recommendation | When |
+|---|---|---|
+| Review never taught | Review mode with predict, mark lines, decide, reason | This sub-sprint |
+| Abstract results | Receipt and board previews driven by the code | This sub-sprint |
+| Practice runs out | New data sets per job; AI-made new jobs in P2d | This sub-sprint / P2d |
+| Wrong answers found by learners | Engine proves every job in CI | This sub-sprint |
+| Git practice (PA0401–PA0405) | Git simulator | P2b |
+
+## P2a-2 report
+**Built**
+- **Review mode** in the same workbench: the pull request (who, branch, why), a line diff (removed then added), and
+  four scored steps: predict the output (before running), run the branch and mark the faulty lines on the diff,
+  approve or request changes, and the review comment for the assessor. A wrong answer is shown as "Not quite" and
+  counted as a mistake; the right answers live only in the scored steps.
+- **Live preview** driven by the code: till receipt (JSP-S01) or a board (taxis, symbols, SMS outbox, countdown,
+  re-order list). An error shows on the preview, as it would on the real screen.
+- **Fresh practice:** "New data" in practice swaps in one of 4 sets of checks made from new data per job.
+- **Checking engine** (`web/src/test/workbench-jobs.test.ts`, runs in CI): each job is run in a sandbox with a time
+  limit; the solution must pass every check, hidden check and fresh set; a fix or review job's starting code must fail;
+  a review's predicted answer must be what the code really returns. `UPDATE_WORKBENCH=1` writes expected values and
+  fresh sets from the solution, so no answer is typed by hand.
+- **12 JavaScript jobs** (JSON files read by both the engine and the server), PM-02 plus PA0404 (reviewing a pull
+  request): 6 build, 4 fix, 2 review; Soweto spaza, Bara taxi rank, Umlazi kiosk, Chatsworth High, Mamelodi clinic,
+  Kwa-Thema stokvel, PowerWatch app, TVET registration, Kasi Eats, Pillay's Garage.
+- **Refresh:** a proven job file refreshes its job on deploy while nobody in HQ has edited it (content version goes up).
+- **First load:** the workbench's English now loads with the workbench, so first load is 168.2 KB (was 169.8 KB) and
+  later workbench text does not add to it.
+
+## Gaps we fill and best recommendations (P2a-2)
+| Gap against the leaders | Recommendation | Status |
+|---|---|---|
+| Code review not taught | Review mode: predict, run, mark lines, decide, comment | Done |
+| Abstract pass/fail lists | Receipt and board previews driven by the code | Done |
+| Practice runs out | 4 new-data sets per job; AI-made new jobs | Done / P2d |
+| Errors in exercises found by learners | Checking engine proves every job in CI | Done |
+| Authors need a form, not JSON | Coding job form in Scenario Studio with "Check this job" | P2a-3 |
+| Assessed results trusted from the device | Server re-run for attempts that count | P2c |

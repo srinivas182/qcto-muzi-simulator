@@ -22,6 +22,15 @@ const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; play: Part; staff:
 
 const loadEnHq: Part = () => import('virtual:locale/en/hq');
 
+/**
+ * English text that arrives with the screen that uses it (P2a-2: the coding workbench registers its text when its
+ * code loads, before it renders), so the first download stays within budget. Looked up after the loaded text.
+ */
+const lateEnglish: Record<string, string> = {};
+export function registerEnglish(messages: Record<string, string>): void {
+  Object.assign(lateEnglish, messages);
+}
+
 const KEY = 'sw-locale';
 
 export function storedLocale(): Locale | null {
@@ -98,7 +107,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
 
   const value = useMemo<I18n>(() => {
     const lookup = (key: string): string | undefined =>
-      (messages as Record<string, string>)[key] ?? (en as Record<string, string>)[key];
+      (messages as Record<string, string>)[key] ?? (en as Record<string, string>)[key] ?? lateEnglish[key];
     return {
       locale,
       setLocale,

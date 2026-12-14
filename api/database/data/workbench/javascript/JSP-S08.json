@@ -1,0 +1,173 @@
+{
+  "code": "JSP-S08",
+  "title": "Data bundles: the best value",
+  "summary": "Write the function that tells a learner which data bundle gives the most gigabytes for their money.",
+  "family": "Arrays and functions",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0506",
+    "JSP-PM02-PA0703",
+    "JSP-PM02-PA0602"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0506",
+    "job": null,
+    "workbench": {
+      "mode": "build",
+      "file": "bundles.js",
+      "task": {
+        "title": "Write bestBundle(bundles): the name of the bundle with the lowest price per GB.",
+        "detail": "If two are equal, keep the first one",
+        "lines": ""
+      },
+      "topic": "looping over an array of objects, and comparing values (PA0506, PA0602, PA0703)",
+      "ticket": {
+        "from": "Lebo Sithole",
+        "role": "Student, TVET college",
+        "text": "Every network has different bundles. Which one is really the cheapest per gig? I need data for online classes."
+      },
+      "requirements": [
+        "Each bundle has a name, a price (rands) and gb.",
+        "Price per GB = price ÷ gb.",
+        "Return the name of the cheapest per GB.",
+        "Ties: the first one wins."
+      ],
+      "example": "1GB R99, 3GB R199, 10GB R499\n→ '10GB R499'",
+      "starter": "// Which data bundle is the best value?\nfunction bestBundle(bundles) {\n\n}\n\nconsole.log(bestBundle([{ name: '1GB', price: 99, gb: 1 }, { name: '3GB', price: 199, gb: 3 }]));\n",
+      "solution": "function bestBundle(bundles) {\n  let best = bundles[0];\n  for (const b of bundles) {\n    if (b.price / b.gb < best.price / best.gb) {\n      best = b;\n    }\n  }\n  return best.name;\n}\n",
+      "tests": [
+        {
+          "name": "Bigger is cheaper per GB",
+          "call": "bestBundle([{ name: '1GB R99', price: 99, gb: 1 }, { name: '3GB R199', price: 199, gb: 3 }, { name: '10GB R499', price: 499, gb: 10 }])",
+          "expect": "10GB R499"
+        },
+        {
+          "name": "A promotion wins",
+          "call": "bestBundle([{ name: 'Night 5GB', price: 50, gb: 5 }, { name: '20GB', price: 399, gb: 20 }])",
+          "expect": "Night 5GB"
+        },
+        {
+          "name": "Only one bundle",
+          "call": "bestBundle([{ name: '2GB', price: 149, gb: 2 }])",
+          "expect": "2GB"
+        }
+      ],
+      "hidden": [
+        {
+          "name": "A tie keeps the first",
+          "call": "bestBundle([{ name: 'A', price: 100, gb: 2 }, { name: 'B', price: 50, gb: 1 }])",
+          "expect": "A"
+        }
+      ],
+      "hints": [
+        "Keep track of the best bundle so far. Start with the first one.",
+        "For each bundle, work out price ÷ gb and compare it with the best so far.",
+        "Use < (not <=) so a tie keeps the first one."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Best value",
+        "call": "bestBundle([{ name: '1GB R99', price: 99, gb: 1 }, { name: '3GB R199', price: 199, gb: 3 }, { name: '10GB R499', price: 499, gb: 10 }])",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Network 1",
+            "call": "bestBundle([{ name: 'Bundle A', price: 180, gb: 1 }, { name: 'Bundle B', price: 330, gb: 2 }, { name: 'Bundle C', price: 343, gb: 20 }])",
+            "expect": "Bundle C"
+          },
+          {
+            "name": "Network 2",
+            "call": "bestBundle([{ name: 'Bundle A', price: 628, gb: 10 }, { name: 'Bundle B', price: 610, gb: 20 }])",
+            "expect": "Bundle B"
+          },
+          {
+            "name": "Network 3",
+            "call": "bestBundle([{ name: 'Bundle A', price: 269, gb: 3 }, { name: 'Bundle B', price: 581, gb: 5 }, { name: 'Bundle C', price: 74, gb: 2 }, { name: 'Bundle D', price: 428, gb: 1 }])",
+            "expect": "Bundle C"
+          },
+          {
+            "name": "Network 4",
+            "call": "bestBundle([{ name: 'Bundle A', price: 426, gb: 5 }, { name: 'Bundle B', price: 224, gb: 5 }, { name: 'Bundle C', price: 565, gb: 3 }])",
+            "expect": "Bundle B"
+          }
+        ],
+        [
+          {
+            "name": "Network 1",
+            "call": "bestBundle([{ name: 'Bundle A', price: 260, gb: 20 }, { name: 'Bundle B', price: 544, gb: 1 }, { name: 'Bundle C', price: 158, gb: 5 }, { name: 'Bundle D', price: 155, gb: 3 }])",
+            "expect": "Bundle A"
+          },
+          {
+            "name": "Network 2",
+            "call": "bestBundle([{ name: 'Bundle A', price: 99, gb: 10 }, { name: 'Bundle B', price: 174, gb: 3 }, { name: 'Bundle C', price: 662, gb: 5 }])",
+            "expect": "Bundle A"
+          },
+          {
+            "name": "Network 3",
+            "call": "bestBundle([{ name: 'Bundle A', price: 612, gb: 3 }, { name: 'Bundle B', price: 67, gb: 0.5 }, { name: 'Bundle C', price: 96, gb: 0.5 }, { name: 'Bundle D', price: 519, gb: 5 }, { name: 'Bundle E', price: 584, gb: 0.5 }])",
+            "expect": "Bundle D"
+          },
+          {
+            "name": "Network 4",
+            "call": "bestBundle([{ name: 'Bundle A', price: 402, gb: 3 }, { name: 'Bundle B', price: 165, gb: 1 }])",
+            "expect": "Bundle A"
+          }
+        ],
+        [
+          {
+            "name": "Network 1",
+            "call": "bestBundle([{ name: 'Bundle A', price: 295, gb: 10 }, { name: 'Bundle B', price: 111, gb: 0.5 }])",
+            "expect": "Bundle A"
+          },
+          {
+            "name": "Network 2",
+            "call": "bestBundle([{ name: 'Bundle A', price: 424, gb: 3 }, { name: 'Bundle B', price: 553, gb: 3 }, { name: 'Bundle C', price: 205, gb: 10 }, { name: 'Bundle D', price: 491, gb: 3 }])",
+            "expect": "Bundle C"
+          },
+          {
+            "name": "Network 3",
+            "call": "bestBundle([{ name: 'Bundle A', price: 366, gb: 0.5 }, { name: 'Bundle B', price: 467, gb: 3 }, { name: 'Bundle C', price: 494, gb: 2 }, { name: 'Bundle D', price: 698, gb: 20 }, { name: 'Bundle E', price: 369, gb: 1 }])",
+            "expect": "Bundle D"
+          },
+          {
+            "name": "Network 4",
+            "call": "bestBundle([{ name: 'Bundle A', price: 314, gb: 2 }, { name: 'Bundle B', price: 405, gb: 3 }, { name: 'Bundle C', price: 294, gb: 5 }, { name: 'Bundle D', price: 177, gb: 3 }])",
+            "expect": "Bundle C"
+          }
+        ],
+        [
+          {
+            "name": "Network 1",
+            "call": "bestBundle([{ name: 'Bundle A', price: 469, gb: 20 }, { name: 'Bundle B', price: 693, gb: 1 }, { name: 'Bundle C', price: 59, gb: 3 }])",
+            "expect": "Bundle C"
+          },
+          {
+            "name": "Network 2",
+            "call": "bestBundle([{ name: 'Bundle A', price: 645, gb: 3 }, { name: 'Bundle B', price: 651, gb: 3 }, { name: 'Bundle C', price: 111, gb: 3 }, { name: 'Bundle D', price: 348, gb: 3 }])",
+            "expect": "Bundle C"
+          },
+          {
+            "name": "Network 3",
+            "call": "bestBundle([{ name: 'Bundle A', price: 457, gb: 5 }, { name: 'Bundle B', price: 262, gb: 20 }, { name: 'Bundle C', price: 661, gb: 2 }])",
+            "expect": "Bundle B"
+          },
+          {
+            "name": "Network 4",
+            "call": "bestBundle([{ name: 'Bundle A', price: 49, gb: 0.5 }, { name: 'Bundle B', price: 261, gb: 20 }, { name: 'Bundle C', price: 82, gb: 1 }, { name: 'Bundle D', price: 80, gb: 5 }])",
+            "expect": "Bundle B"
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4].map((n) => { const list = Array.from({ length: r.int(2, 5) }, (_, i) => { const gb = r.pick([0.5, 1, 2, 3, 5, 10, 20]); return `{ name: 'Bundle ${String.fromCharCode(65 + i)}', price: ${r.int(29, 699)}, gb: ${gb} }`; }); return { name: `Network ${n}`, call: `bestBundle([${list.join(', ')}])` }; })"
+  }
+}

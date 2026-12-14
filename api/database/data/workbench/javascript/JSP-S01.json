@@ -1,0 +1,232 @@
+{
+  "code": "JSP-S01",
+  "title": "Spaza shop till: total with VAT",
+  "summary": "Write the function that adds up a basket and adds 15% VAT, rounded to the cent, as a number the till can use.",
+  "family": "Functions and operators",
+  "difficulty": "easy",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0303",
+    "JSP-PM02-PA0701"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0303",
+    "job": null,
+    "workbench": {
+      "mode": "build",
+      "file": "till.js",
+      "task": {
+        "title": "Write totalWithVat(items): the basket total with 15% VAT, rounded to the cent.",
+        "detail": "Return a number, not text",
+        "lines": ""
+      },
+      "topic": "functions that return a value, and arithmetic operators (PA0303, PA0701)",
+      "ticket": {
+        "from": "Thandi Mokoena",
+        "role": "Owner, Mokoena Spaza · Soweto",
+        "text": "The till needs a total for each basket, VAT included. Can you write it for me?"
+      },
+      "requirements": [
+        "Each item has a price (rands) and a qty.",
+        "Add VAT at 15% to the subtotal.",
+        "Round to the nearest cent.",
+        "An empty basket costs 0.",
+        "Return a number, so the till can add it up."
+      ],
+      "example": "bread  2 × R18.50\nmilk   1 × R24.99\n→ 71.29",
+      "starter": "// Mokoena Spaza till: the basket total, VAT included\nconst VAT_RATE = 0.15;\n\nfunction totalWithVat(items) {\n  // Add up price × qty for every item, add VAT, round to the cent.\n\n}\n\nconsole.log(totalWithVat([{ price: 18.5, qty: 2 }, { price: 24.99, qty: 1 }]));\n",
+      "solution": "const VAT_RATE = 0.15;\nfunction totalWithVat(items) {\n  let subtotal = 0;\n  for (const item of items) {\n    subtotal += item.price * item.qty;\n  }\n  return Math.round(subtotal * (1 + VAT_RATE) * 100) / 100;\n}\n",
+      "tests": [
+        {
+          "name": "Two loaves and a milk",
+          "call": "totalWithVat([{ price: 18.5, qty: 2 }, { price: 24.99, qty: 1 }])",
+          "expect": 71.29
+        },
+        {
+          "name": "One item, quantity 3",
+          "call": "totalWithVat([{ price: 12, qty: 3 }])",
+          "expect": 41.4
+        },
+        {
+          "name": "Empty basket costs 0",
+          "call": "totalWithVat([])",
+          "expect": 0
+        }
+      ],
+      "hidden": [
+        {
+          "name": "Rounds to the cent",
+          "call": "totalWithVat([{ price: 9.99, qty: 1 }])",
+          "expect": 11.49
+        },
+        {
+          "name": "Several items",
+          "call": "totalWithVat([{ price: 7.5, qty: 4 }, { price: 31.2, qty: 2 }])",
+          "expect": 106.26
+        },
+        {
+          "name": "Small prices add up exactly",
+          "call": "totalWithVat([{ price: 1.1, qty: 10 }])",
+          "expect": 12.65
+        }
+      ],
+      "hints": [
+        "Start with a subtotal of 0, then add price × qty for each item in a loop.",
+        "VAT included is subtotal × (1 + VAT_RATE).",
+        "To round to the cent and keep a number: Math.round(total * 100) / 100."
+      ],
+      "preview": {
+        "kind": "receipt",
+        "title": "MOKOENA SPAZA",
+        "call": "totalWithVat([{ price: 18.5, qty: 2 }, { price: 24.99, qty: 1 }])",
+        "lines": [
+          {
+            "label": "Bread × 2",
+            "value": "37.00"
+          },
+          {
+            "label": "Milk 1L × 1",
+            "value": "24.99"
+          }
+        ]
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Basket 1",
+            "call": "totalWithVat([{ price: 16.73, qty: 2 }, { price: 27.36, qty: 3 }])",
+            "expect": 132.87
+          },
+          {
+            "name": "Basket 2",
+            "call": "totalWithVat([{ price: 29.75, qty: 2 }, { price: 46.28, qty: 5 }, { price: 55.12, qty: 5 }, { price: 39.73, qty: 3 }])",
+            "expect": 788.54
+          },
+          {
+            "name": "Basket 3",
+            "call": "totalWithVat([{ price: 42.72, qty: 5 }, { price: 23.71, qty: 1 }])",
+            "expect": 272.91
+          },
+          {
+            "name": "Basket 4",
+            "call": "totalWithVat([{ price: 36.94, qty: 3 }])",
+            "expect": 127.44
+          },
+          {
+            "name": "Basket 5",
+            "call": "totalWithVat([{ price: 36.77, qty: 4 }, { price: 19.61, qty: 3 }, { price: 48.55, qty: 3 }])",
+            "expect": 404.29
+          },
+          {
+            "name": "Empty basket",
+            "call": "totalWithVat([])",
+            "expect": 0
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "totalWithVat([{ price: 59.19, qty: 2 }, { price: 13.44, qty: 4 }, { price: 36.35, qty: 1 }])",
+            "expect": 239.76
+          },
+          {
+            "name": "Basket 2",
+            "call": "totalWithVat([{ price: 13.78, qty: 2 }, { price: 46.04, qty: 1 }, { price: 35.22, qty: 2 }])",
+            "expect": 165.65
+          },
+          {
+            "name": "Basket 3",
+            "call": "totalWithVat([{ price: 56.83, qty: 5 }, { price: 28.11, qty: 5 }, { price: 4.61, qty: 1 }])",
+            "expect": 493.71
+          },
+          {
+            "name": "Basket 4",
+            "call": "totalWithVat([{ price: 8.74, qty: 4 }])",
+            "expect": 40.2
+          },
+          {
+            "name": "Basket 5",
+            "call": "totalWithVat([{ price: 9.02, qty: 5 }, { price: 5.58, qty: 3 }, { price: 34.76, qty: 2 }])",
+            "expect": 151.06
+          },
+          {
+            "name": "Empty basket",
+            "call": "totalWithVat([])",
+            "expect": 0
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "totalWithVat([{ price: 46.45, qty: 2 }])",
+            "expect": 106.84
+          },
+          {
+            "name": "Basket 2",
+            "call": "totalWithVat([{ price: 10.01, qty: 3 }])",
+            "expect": 34.53
+          },
+          {
+            "name": "Basket 3",
+            "call": "totalWithVat([{ price: 36.6, qty: 3 }, { price: 47.6, qty: 5 }, { price: 17.98, qty: 3 }])",
+            "expect": 462
+          },
+          {
+            "name": "Basket 4",
+            "call": "totalWithVat([{ price: 56.27, qty: 1 }, { price: 31.7, qty: 3 }, { price: 40.29, qty: 3 }])",
+            "expect": 313.08
+          },
+          {
+            "name": "Basket 5",
+            "call": "totalWithVat([{ price: 54.02, qty: 5 }, { price: 14.89, qty: 3 }, { price: 33.65, qty: 2 }])",
+            "expect": 439.38
+          },
+          {
+            "name": "Empty basket",
+            "call": "totalWithVat([])",
+            "expect": 0
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "totalWithVat([{ price: 53.94, qty: 4 }, { price: 18.24, qty: 5 }])",
+            "expect": 353
+          },
+          {
+            "name": "Basket 2",
+            "call": "totalWithVat([{ price: 5.56, qty: 4 }, { price: 28.18, qty: 5 }, { price: 32.44, qty: 5 }])",
+            "expect": 374.14
+          },
+          {
+            "name": "Basket 3",
+            "call": "totalWithVat([{ price: 9.99, qty: 3 }, { price: 30.18, qty: 2 }, { price: 37.19, qty: 4 }])",
+            "expect": 274.95
+          },
+          {
+            "name": "Basket 4",
+            "call": "totalWithVat([{ price: 22.79, qty: 2 }, { price: 56.7, qty: 3 }, { price: 10.51, qty: 1 }, { price: 55.63, qty: 2 }])",
+            "expect": 388.07
+          },
+          {
+            "name": "Basket 5",
+            "call": "totalWithVat([{ price: 7.57, qty: 3 }])",
+            "expect": 26.12
+          },
+          {
+            "name": "Empty basket",
+            "call": "totalWithVat([])",
+            "expect": 0
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => { const basket = () => Array.from({ length: r.int(1, 4) }, () => `{ price: ${r.money(3, 60)}, qty: ${r.int(1, 5)} }`); return [1, 2, 3, 4, 5].map((n) => ({ name: `Basket ${n}`, call: `totalWithVat([${basket().join(', ')}])` })).concat([{ name: 'Empty basket', call: 'totalWithVat([])' }]); }"
+  }
+}

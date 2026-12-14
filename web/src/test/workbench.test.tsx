@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { scoreRun, type ScenarioContent } from '@simuwork/core';
 import { I18nProvider } from '../lib/i18n';
@@ -72,5 +72,54 @@ describe('workbench job', () => {
     expect(score.completed).toBe(true);
     expect(score.passed).toBe(true);
     expect(score.score).toBeLessThan(100);
+  });
+});
+
+describe('P2a-2: review, preview and fresh practice', () => {
+  it('diffs a pull request by line, numbering the new code', async () => {
+    const { diffLines } = await import('../sim/workbench/diff');
+    const rows = diffLines('a\nb\nc\n', 'a\nB\nc\nd\n');
+    expect(rows.map((r) => `${r.kind}:${r.line ?? '-'}:${r.text}`)).toEqual(['same:1:a', 'del:-:b', 'add:2:B', 'same:3:c', 'add:4:d']);
+  });
+
+  const review = {
+    scene: 'code-workbench', pass_mark: 70, job: null, variants: [],
+    steps: ['predict', 'lines', 'decision', 'why'].map((target, i) => ({ id: `wb${target}`, type: 'type', target, prompt: target, answers: [['1', '6', 'request', '*'][i]!], hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] })),
+    workbench: {
+      language: 'javascript', mode: 'review', file: 'delivery.js', task: { title: 'Review the pull request.', detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: 'switch (PA0806)',
+      starter: "function fee(z) {\n  let f = 60;\n  switch (z) {\n    case 'A':\n      f = 25;\n    case 'B':\n      f = 40;\n      break;\n  }\n  return f;\n}\n",
+      tests: [{ name: 'A costs 25', call: "fee('A')", expect: 25 }], hidden: [], hints: [], fresh: [],
+      review: { title: 'Use switch for zones', author: 'Musa', branch: 'switch-zones', description: 'Same behaviour, easier to read.', before: "function fee(z) {\n  return z === 'A' ? 25 : z === 'B' ? 40 : 60;\n}\n",
+        predict: { question: "What does fee('A') return?", call: "fee('A')", options: ['25', '40', '60'] } },
+      preview: { kind: 'board', title: 'Zone A fee', call: "fee('A')", lines: [] },
+    },
+  } as unknown as ScenarioContent;
+
+  it('reviews step by step: predict before running, then mark lines, decide and comment', async () => {
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    const onMove = vi.fn();
+    render(<I18nProvider><SimRunner content={review} mode="practice" customer={null} onMove={onMove} onDone={vi.fn()} onQuit={vi.fn()} /></I18nProvider>);
+    expect(await screen.findByText('YOUR TASK · REVIEW THE PULL REQUEST')).toBeInTheDocument();
+    expect(screen.getAllByText('Use switch for zones').length).toBeGreaterThan(0);
+    // Predict first: running the branch waits for the prediction.
+    for (const b of screen.getAllByRole('button', { name: 'Run the branch' })) expect(b).toBeDisabled();
+    fireEvent.click(screen.getAllByRole('radio', { name: '25' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lock in my prediction' })[0]!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Not quite/); // a wrong prediction is a mistake, not the answer
+    fireEvent.click(screen.getAllByRole('radio', { name: '40' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lock in my prediction' })[0]!);
+    expect(await screen.findAllByRole('button', { name: 'Mark line 6' })).not.toHaveLength(0);
+  });
+
+  it('offers new data in practice when a job has fresh sets', async () => {
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    const withFresh = {
+      scene: 'code-workbench', pass_mark: 70, job: null, variants: [],
+      steps: [{ id: 'wbcode', type: 'type', target: 'code', prompt: 'Build it.', answers: ['pass'], hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] }],
+      workbench: { language: 'javascript', mode: 'build', file: 'rank.js', task: { title: 'Count the full taxis.', detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: '',
+        starter: 'function countFull(t) {}', tests: [{ name: 'Empty rank', call: 'countFull([])', expect: 0 }], hidden: [], hints: [], fresh: [[{ name: 'Rank 1', call: 'countFull([])', expect: 0 }]] },
+    } as unknown as ScenarioContent;
+    render(<I18nProvider><SimRunner content={withFresh} mode="practice" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} /></I18nProvider>);
+    expect((await screen.findAllByRole('button', { name: /New data/ })).length).toBeGreaterThan(0);
   });
 });

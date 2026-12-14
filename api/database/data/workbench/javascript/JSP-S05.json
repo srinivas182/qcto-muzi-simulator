@@ -1,0 +1,164 @@
+{
+  "code": "JSP-S05",
+  "title": "Review: clinic SMS reminders with times",
+  "summary": "A teammate added appointment times to the clinic reminders. Review the pull request before it goes live.",
+  "family": "Loops and arrays",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0506",
+    "JSP-PM01-PA0404"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0506",
+    "job": null,
+    "workbench": {
+      "mode": "review",
+      "file": "reminders.js",
+      "task": {
+        "title": "Review Lerato's pull request: predict, run, mark the problem lines, then approve or request changes.",
+        "detail": "",
+        "lines": ""
+      },
+      "topic": "loops over arrays, and reviewing a pull request (PA0506, PA0404)",
+      "ticket": {
+        "from": "Lerato Mahlangu",
+        "role": "Developer, Ubuntu Health Systems",
+        "text": "Can you review my change? Patients asked for the time in the SMS. I tested it on my phone and got messages."
+      },
+      "requirements": [
+        "Every booking must get one reminder.",
+        "The reminder includes the patient's name and time."
+      ],
+      "starter": "// Clinic SMS reminders\nfunction reminders(bookings) {\n  const out = [];\n  for (let i = 1; i < bookings.length; i++) {\n    const b = bookings[i];\n    out.push('Hi ' + b.name + ', your clinic visit is tomorrow at ' + b.time + '.');\n  }\n  return out;\n}\n",
+      "solution": "// Clinic SMS reminders\nfunction reminders(bookings) {\n  const out = [];\n  for (let i = 0; i < bookings.length; i++) {\n    const b = bookings[i];\n    out.push('Hi ' + b.name + ', your clinic visit is tomorrow at ' + b.time + '.');\n  }\n  return out;\n}\n",
+      "review": {
+        "title": "Add the appointment time to SMS reminders",
+        "author": "Lerato Mahlangu",
+        "branch": "add-reminder-times",
+        "description": "Patients asked for their appointment time in the SMS. reminders() now takes bookings with a name and a time.",
+        "before": "// Clinic SMS reminders\nfunction reminders(names) {\n  const out = [];\n  for (const name of names) {\n    out.push('Hi ' + name + ', your clinic visit is tomorrow.');\n  }\n  return out;\n}\n",
+        "predict": {
+          "question": "With these 3 bookings, how many reminders does the new code send?",
+          "call": "reminders([{ name: 'Thabo', time: '09:00' }, { name: 'Lindiwe', time: '10:30' }, { name: 'Sipho', time: '11:15' }]).length",
+          "options": [
+            "3",
+            "2",
+            "4"
+          ],
+          "answer": 1
+        },
+        "issues": [
+          4
+        ],
+        "decision": "request"
+      },
+      "tests": [
+        {
+          "name": "Three bookings, three reminders",
+          "call": "reminders([{ name: 'Thabo', time: '09:00' }, { name: 'Lindiwe', time: '10:30' }, { name: 'Sipho', time: '11:15' }]).length",
+          "expect": 3
+        },
+        {
+          "name": "Thabo gets his reminder",
+          "call": "reminders([{ name: 'Thabo', time: '09:00' }, { name: 'Lindiwe', time: '10:30' }, { name: 'Sipho', time: '11:15' }])[0]",
+          "expect": "Hi Thabo, your clinic visit is tomorrow at 09:00."
+        }
+      ],
+      "hidden": [
+        {
+          "name": "One booking",
+          "call": "reminders([{ name: 'Zanele', time: '14:00' }]).length",
+          "expect": 1
+        }
+      ],
+      "hints": [
+        "Which booking does the loop start at? Arrays start at index 0."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "SMS outbox",
+        "call": "reminders([{ name: 'Thabo', time: '09:00' }, { name: 'Lindiwe', time: '10:30' }, { name: 'Sipho', time: '11:15' }])",
+        "lines": []
+      },
+      "language": "javascript",
+      "example": "",
+      "fresh": [
+        [
+          {
+            "name": "Bookings 1",
+            "call": "reminders([{ name: 'Lindiwe', time: '09:00' }, { name: 'Sipho', time: '10:15' }, { name: 'Musa', time: '10:15' }]).length",
+            "expect": 3
+          },
+          {
+            "name": "Bookings 2",
+            "call": "reminders([{ name: 'Precious', time: '14:00' }, { name: 'Musa', time: '14:00' }]).length",
+            "expect": 2
+          },
+          {
+            "name": "Bookings 3",
+            "call": "reminders([{ name: 'Zanele', time: '09:00' }, { name: 'Kagiso', time: '14:00' }, { name: 'Sipho', time: '08:30' }, { name: 'Lindiwe', time: '10:15' }]).length",
+            "expect": 4
+          }
+        ],
+        [
+          {
+            "name": "Bookings 1",
+            "call": "reminders([{ name: 'Musa', time: '09:00' }, { name: 'Lindiwe', time: '11:45' }, { name: 'Kagiso', time: '08:30' }]).length",
+            "expect": 3
+          },
+          {
+            "name": "Bookings 2",
+            "call": "reminders([{ name: 'Lindiwe', time: '09:00' }, { name: 'Precious', time: '08:30' }, { name: 'Zanele', time: '09:00' }]).length",
+            "expect": 3
+          },
+          {
+            "name": "Bookings 3",
+            "call": "reminders([{ name: 'Musa', time: '14:00' }, { name: 'Zanele', time: '14:00' }, { name: 'Thabo', time: '08:30' }]).length",
+            "expect": 3
+          }
+        ],
+        [
+          {
+            "name": "Bookings 1",
+            "call": "reminders([{ name: 'Precious', time: '09:00' }]).length",
+            "expect": 1
+          },
+          {
+            "name": "Bookings 2",
+            "call": "reminders([{ name: 'Thabo', time: '10:15' }]).length",
+            "expect": 1
+          },
+          {
+            "name": "Bookings 3",
+            "call": "reminders([{ name: 'Kagiso', time: '10:15' }, { name: 'Precious', time: '14:00' }, { name: 'Lindiwe', time: '10:15' }]).length",
+            "expect": 3
+          }
+        ],
+        [
+          {
+            "name": "Bookings 1",
+            "call": "reminders([{ name: 'Musa', time: '11:45' }, { name: 'Lindiwe', time: '14:00' }, { name: 'Zanele', time: '08:30' }]).length",
+            "expect": 3
+          },
+          {
+            "name": "Bookings 2",
+            "call": "reminders([{ name: 'Zanele', time: '14:00' }, { name: 'Zanele', time: '14:00' }, { name: 'Zanele', time: '08:30' }, { name: 'Zanele', time: '10:15' }]).length",
+            "expect": 4
+          },
+          {
+            "name": "Bookings 3",
+            "call": "reminders([{ name: 'Kagiso', time: '11:45' }, { name: 'Musa', time: '09:00' }]).length",
+            "expect": 2
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3].map((n) => { const names = ['Thabo', 'Lindiwe', 'Sipho', 'Zanele', 'Kagiso', 'Precious', 'Musa']; const list = Array.from({ length: r.int(1, 5) }, () => `{ name: '${r.pick(names)}', time: '${r.pick(['08:30', '09:00', '10:15', '11:45', '14:00'])}' }`); return { name: `Bookings ${n}`, call: `reminders([${list.join(', ')}]).length` }; })"
+  }
+}

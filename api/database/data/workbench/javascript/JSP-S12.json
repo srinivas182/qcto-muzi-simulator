@@ -1,0 +1,194 @@
+{
+  "code": "JSP-S12",
+  "title": "Spaza stock: only bread is ever re-ordered",
+  "summary": "The re-order list only ever shows bread, even when eggs run out. Find the bug in the nested loop.",
+  "family": "Loops and arrays",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0507",
+    "JSP-PM02-PA0508"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0507",
+    "job": null,
+    "workbench": {
+      "mode": "fix",
+      "file": "stock.js",
+      "task": {
+        "title": "toReorder(stock, list) misses items that are low. Fix the loops so every low item is found.",
+        "detail": "Fewer than 5 left means re-order",
+        "lines": "5–10"
+      },
+      "topic": "nested loops, and using break (PA0507, PA0508)",
+      "ticket": {
+        "from": "Thandi Mokoena",
+        "role": "Owner, Mokoena Spaza · Soweto",
+        "text": "We ran out of eggs on Saturday and the re-order list never said so. It only ever says bread."
+      },
+      "requirements": [
+        "For each name on the list, find it in stock.",
+        "Re-order it if fewer than 5 are left.",
+        "Stop searching once the item is found."
+      ],
+      "example": "bread 3, milk 12, eggs 2; list bread, milk, eggs\n→ ['bread', 'eggs']",
+      "starter": "// Spaza stock: which items on the list must be re-ordered (fewer than 5 left)\nfunction toReorder(stock, list) {\n  const out = [];\n  for (const name of list) {\n    for (const s of stock) {\n      if (s.item === name && s.qty < 5) {\n        out.push(name);\n      }\n      break;\n    }\n  }\n  return out;\n}\n",
+      "solution": "// Spaza stock: which items on the list must be re-ordered (fewer than 5 left)\nfunction toReorder(stock, list) {\n  const out = [];\n  for (const name of list) {\n    for (const s of stock) {\n      if (s.item === name) {\n        if (s.qty < 5) {\n          out.push(name);\n        }\n        break;\n      }\n    }\n  }\n  return out;\n}\n",
+      "tests": [
+        {
+          "name": "Bread and eggs are low",
+          "call": "toReorder([{ item: 'bread', qty: 3 }, { item: 'milk', qty: 12 }, { item: 'eggs', qty: 2 }], ['bread', 'milk', 'eggs'])",
+          "expect": [
+            "bread",
+            "eggs"
+          ]
+        },
+        {
+          "name": "Only eggs on the list",
+          "call": "toReorder([{ item: 'bread', qty: 3 }, { item: 'milk', qty: 12 }, { item: 'eggs', qty: 2 }], ['eggs'])",
+          "expect": [
+            "eggs"
+          ]
+        },
+        {
+          "name": "Nothing low",
+          "call": "toReorder([{ item: 'bread', qty: 3 }, { item: 'milk', qty: 12 }, { item: 'eggs', qty: 2 }], ['milk'])",
+          "expect": []
+        }
+      ],
+      "hidden": [
+        {
+          "name": "An item not in stock is skipped",
+          "call": "toReorder([{ item: 'bread', qty: 3 }, { item: 'milk', qty: 12 }, { item: 'eggs', qty: 2 }], ['sugar', 'eggs'])",
+          "expect": [
+            "eggs"
+          ]
+        }
+      ],
+      "hints": [
+        "Put console.log(name, s.item) inside the inner loop. How many stock items does it look at for each name?",
+        "break stops the inner loop straight away, on the first stock item.",
+        "Only break once you have found the item you were looking for."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Re-order list",
+        "call": "toReorder([{ item: 'bread', qty: 3 }, { item: 'milk', qty: 12 }, { item: 'eggs', qty: 2 }], ['bread', 'milk', 'eggs'])",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Week 1",
+            "call": "toReorder([{ item: 'bread', qty: 15 }, { item: 'milk', qty: 5 }, { item: 'eggs', qty: 2 }, { item: 'sugar', qty: 12 }, { item: 'maize meal', qty: 9 }], ['milk', 'maize meal'])",
+            "expect": []
+          },
+          {
+            "name": "Week 2",
+            "call": "toReorder([{ item: 'bread', qty: 3 }, { item: 'milk', qty: 9 }, { item: 'eggs', qty: 15 }, { item: 'sugar', qty: 13 }, { item: 'maize meal', qty: 7 }], ['bread', 'oil'])",
+            "expect": [
+              "bread"
+            ]
+          },
+          {
+            "name": "Week 3",
+            "call": "toReorder([{ item: 'bread', qty: 1 }, { item: 'milk', qty: 13 }, { item: 'eggs', qty: 0 }, { item: 'sugar', qty: 8 }, { item: 'maize meal', qty: 8 }], ['eggs', 'sugar', 'maize meal', 'oil'])",
+            "expect": [
+              "eggs"
+            ]
+          },
+          {
+            "name": "Week 4",
+            "call": "toReorder([{ item: 'bread', qty: 7 }, { item: 'milk', qty: 12 }, { item: 'eggs', qty: 9 }, { item: 'sugar', qty: 14 }], ['eggs', 'sugar', 'maize meal'])",
+            "expect": []
+          }
+        ],
+        [
+          {
+            "name": "Week 1",
+            "call": "toReorder([{ item: 'bread', qty: 12 }, { item: 'milk', qty: 6 }, { item: 'eggs', qty: 0 }], ['milk', 'eggs', 'sugar', 'maize meal', 'oil'])",
+            "expect": [
+              "eggs"
+            ]
+          },
+          {
+            "name": "Week 2",
+            "call": "toReorder([{ item: 'bread', qty: 4 }, { item: 'milk', qty: 7 }, { item: 'eggs', qty: 11 }, { item: 'sugar', qty: 14 }, { item: 'maize meal', qty: 0 }, { item: 'oil', qty: 8 }], ['milk', 'sugar', 'maize meal', 'oil'])",
+            "expect": [
+              "maize meal"
+            ]
+          },
+          {
+            "name": "Week 3",
+            "call": "toReorder([{ item: 'bread', qty: 8 }, { item: 'milk', qty: 8 }, { item: 'eggs', qty: 5 }], ['milk', 'eggs', 'sugar'])",
+            "expect": []
+          },
+          {
+            "name": "Week 4",
+            "call": "toReorder([{ item: 'bread', qty: 11 }, { item: 'milk', qty: 12 }, { item: 'eggs', qty: 7 }], ['eggs', 'maize meal', 'oil'])",
+            "expect": []
+          }
+        ],
+        [
+          {
+            "name": "Week 1",
+            "call": "toReorder([{ item: 'bread', qty: 14 }, { item: 'milk', qty: 10 }, { item: 'eggs', qty: 4 }, { item: 'sugar', qty: 15 }], ['bread', 'eggs', 'maize meal', 'oil'])",
+            "expect": [
+              "eggs"
+            ]
+          },
+          {
+            "name": "Week 2",
+            "call": "toReorder([{ item: 'bread', qty: 8 }, { item: 'milk', qty: 1 }, { item: 'eggs', qty: 8 }, { item: 'sugar', qty: 7 }, { item: 'maize meal', qty: 6 }, { item: 'oil', qty: 9 }], ['bread', 'milk', 'maize meal', 'oil'])",
+            "expect": [
+              "milk"
+            ]
+          },
+          {
+            "name": "Week 3",
+            "call": "toReorder([{ item: 'bread', qty: 0 }, { item: 'milk', qty: 14 }, { item: 'eggs', qty: 5 }], ['eggs'])",
+            "expect": []
+          },
+          {
+            "name": "Week 4",
+            "call": "toReorder([{ item: 'bread', qty: 9 }, { item: 'milk', qty: 8 }, { item: 'eggs', qty: 7 }, { item: 'sugar', qty: 14 }], ['eggs', 'maize meal'])",
+            "expect": []
+          }
+        ],
+        [
+          {
+            "name": "Week 1",
+            "call": "toReorder([{ item: 'bread', qty: 0 }, { item: 'milk', qty: 5 }, { item: 'eggs', qty: 11 }, { item: 'sugar', qty: 3 }, { item: 'maize meal', qty: 0 }], ['eggs', 'maize meal', 'oil'])",
+            "expect": [
+              "maize meal"
+            ]
+          },
+          {
+            "name": "Week 2",
+            "call": "toReorder([{ item: 'bread', qty: 6 }, { item: 'milk', qty: 9 }, { item: 'eggs', qty: 3 }, { item: 'sugar', qty: 15 }, { item: 'maize meal', qty: 2 }, { item: 'oil', qty: 8 }], ['milk', 'maize meal', 'oil'])",
+            "expect": [
+              "maize meal"
+            ]
+          },
+          {
+            "name": "Week 3",
+            "call": "toReorder([{ item: 'bread', qty: 15 }, { item: 'milk', qty: 10 }, { item: 'eggs', qty: 4 }, { item: 'sugar', qty: 9 }], ['milk', 'sugar', 'maize meal'])",
+            "expect": []
+          },
+          {
+            "name": "Week 4",
+            "call": "toReorder([{ item: 'bread', qty: 9 }, { item: 'milk', qty: 3 }, { item: 'eggs', qty: 8 }, { item: 'sugar', qty: 15 }, { item: 'maize meal', qty: 13 }], ['sugar'])",
+            "expect": []
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4].map((n) => { const items = ['bread', 'milk', 'eggs', 'sugar', 'maize meal', 'oil']; const stock = items.slice(0, r.int(3, 6)).map((i) => `{ item: '${i}', qty: ${r.int(0, 15)} }`); const want = items.filter(() => r.int(0, 1) === 1); return { name: `Week ${n}`, call: `toReorder([${stock.join(', ')}], [${(want.length ? want : ['eggs']).map((w) => `'${w}'`).join(', ')}])` }; })"
+  }
+}

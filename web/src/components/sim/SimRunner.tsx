@@ -255,7 +255,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   if (SCENE_INFO[content.scene]?.kit === 'code' && content.workbench) {
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
-        <Workbench key={content.workbench.file + content.workbench.task.title} wb={content.workbench} step={step} mode={mode} hintsUsed={s.hints[step.id] ?? 0}
+        <Workbench key={content.workbench.file + content.workbench.task.title} wb={content.workbench} step={step} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
           timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} />
       </Suspense>

@@ -6,21 +6,27 @@
  * Practice shows hints and the coach; a real job (counts for mastery) shows neither.
  */
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, CircleX, Code2, Lightbulb, Lock, Loader2, Play, Send, Ticket, Wrench, X } from 'lucide-react';
+import { CheckCircle2, CircleX, Code2, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Ticket, Wrench, X } from 'lucide-react';
 import type { ScenarioStep, SimMode, Workbench as WorkbenchJob } from '@simuwork/core';
 import { Button, cx } from '../../components/ui';
-import { useI18n } from '../../lib/i18n';
+import { registerEnglish, useI18n } from '../../lib/i18n';
+import enCode from 'virtual:locale/en/code';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { runInWorker, verdict, type RunResult } from '../desk/code';
 import { coach, lineOf, type MistakeTag } from './coach';
 import type { EditorHandle } from './Editor';
+import { Preview } from './Preview';
+import { ReviewDiff, ReviewSteps } from './Review';
+
+// The workbench's English arrives with it (not in the first download); other languages have it in their play part.
+registerEnglish(enCode);
 
 const Editor = lazy(() => import('./Editor'));
 
 const KEYS = ['{', '}', '(', ')', '[', ']', ';', '=', '"', "'", '=>', '+', '*', '.'];
 
-export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, onType, onQuit }: {
-  wb: WorkbenchJob; step: ScenarioStep; mode: SimMode; hintsUsed: number; timer?: ReactNode;
+export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, timer, onHint, onType, onQuit }: {
+  wb: WorkbenchJob; step: ScenarioStep; mode: SimMode; hintsUsed: number; mistakes?: number; timer?: ReactNode;
   onHint: () => void; onType: (object: string, text: string) => void; onQuit: () => void;
 }) {
   const { t } = useI18n();
@@ -32,21 +38,36 @@ export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, on
   const [tab, setTab] = useState<'job' | 'code' | 'checks'>('code');
   const [why, setWhy] = useState('');
   const editor = useRef<EditorHandle>(null);
+  const [set, setSet] = useState(-1);
+  const [previewGot, setPreviewGot] = useState<string | null>(null);
+  const [marked, setMarked] = useState<Set<number>>(new Set());
   const practice = mode === 'practice';
   const fix = wb.mode === 'fix';
-  const asking = step.type === 'type' && step.target === 'why';
+  const review = wb.mode === 'review' && wb.review ? wb.review : null;
+  const target = step.type === 'type' ? step.target : '';
+  const asking = target === 'why' && !review;
+  // Review: predict before running the branch.
+  const canRun = !review || target !== 'predict';
+  // Fresh practice (P2a-2): another set of checks made from new data; the first three are shown, the rest hidden.
+  const fresh = wb.fresh ?? [];
+  const tests = set < 0 ? wb.tests : (fresh[set] ?? []).slice(0, 3);
+  const hiddenTests = set < 0 ? wb.hidden : (fresh[set] ?? []).slice(3);
 
   const check = async (submit: boolean) => {
     if (busy) return;
     setBusy(true);
-    const visible = await runInWorker(code, wb.tests);
+    const visible = await runInWorker(code, tests);
     const found = coach(code, visible);
     setRun(visible);
     setTags(found);
+    if (wb.preview) {
+      const shown = await runInWorker(code, [{ name: 'preview', call: wb.preview.call, expect: null }]);
+      setPreviewGot(shown.timedOut ? 'RangeError: stopped after 2 seconds' : shown.error ?? shown.results[0]?.got ?? null);
+    }
     if (submit) {
-      const all = wb.hidden.length > 0 ? await runInWorker(code, [...wb.tests, ...wb.hidden]) : visible;
-      const ok = all.results.slice(wb.tests.length).filter((r) => r.ok).length;
-      setHidden(wb.hidden.length > 0 ? { ok, n: wb.hidden.length } : null);
+      const all = hiddenTests.length > 0 ? await runInWorker(code, [...tests, ...hiddenTests]) : visible;
+      const ok = all.results.slice(tests.length).filter((r) => r.ok).length;
+      setHidden(hiddenTests.length > 0 ? { ok, n: hiddenTests.length } : null);
       const v = verdict(all);
       // The mistakes go with the attempt (P2d fresh practice targets them); the score only needs pass or not.
       onType('code', v === 'pass' ? 'pass' : `${v}${found.length ? `:${found.join(',')}` : ''}`);
@@ -63,9 +84,9 @@ export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, on
 
   const taskStrip = (
     <div className="flex items-start gap-3 border-b border-[#262b52] bg-[#1b1f45] px-4 py-3">
-      <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', fix ? 'bg-[#ff5a6e]' : 'bg-brand')}>{fix ? <Wrench className="size-5 text-white" /> : <Code2 className="size-5 text-white" />}</span>
+      <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', fix ? 'bg-[#ff5a6e]' : review ? 'bg-[#7e22ce]' : 'bg-brand')}>{fix ? <Wrench className="size-5 text-white" /> : review ? <GitPullRequest className="size-5 text-white" /> : <Code2 className="size-5 text-white" />}</span>
       <div className="min-w-0 flex-1">
-        <p className={cx('text-[11.5px] font-bold tracking-wide', fix ? 'text-[#ff8fa3]' : 'text-[#a9a5ff]')}>{t(fix ? 'code.taskFix' : 'code.taskBuild')}</p>
+        <p className={cx('text-[11.5px] font-bold tracking-wide', fix ? 'text-[#ff8fa3]' : review ? 'text-[#d8b4fe]' : 'text-[#a9a5ff]')}>{t(fix ? 'code.taskFix' : review ? 'code.taskReview' : 'code.taskBuild')}</p>
         <p className="mt-0.5 text-[15px] font-bold leading-snug text-white">{wb.task.title}</p>
         <p className="mt-1 text-[13px] leading-relaxed text-[#aab0d6]">
           {[wb.task.detail, wb.task.lines && t('code.lines', { lines: wb.task.lines }), wb.topic && t('code.topic', { topic: wb.topic })].filter(Boolean).join(' · ')}
@@ -105,6 +126,8 @@ export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, on
     </div>
   );
 
+  const wrong = mistakes > 0 && review && ['predict', 'lines', 'decision'].includes(target)
+    ? <p className="mx-4 mt-4 rounded-xl bg-[#FDECEA] px-3 py-2 text-[13.5px] font-semibold text-[#B42318]" role="alert">{t(`code.review.wrong.${target}` as MessageKey)}</p> : null;
   const checksPanel = (
     <div className="space-y-3 p-4">
       {!run ? <p className="text-[14px] text-muted">{t('code.noOutput')}</p> : (
@@ -122,8 +145,8 @@ export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, on
           ))}
         </ul>
       )}
-      {wb.hidden.length > 0 && (
-        <p className="flex items-center gap-2 text-[13px] text-muted"><Lock className="size-4" />{hidden ? t('code.hiddenResult', { ok: hidden.ok, n: hidden.n }) : t('code.hidden', { n: wb.hidden.length })}</p>
+      {!review && hiddenTests.length > 0 && (
+        <p className="flex items-center gap-2 text-[13px] text-muted"><Lock className="size-4" />{hidden ? t('code.hiddenResult', { ok: hidden.ok, n: hidden.n }) : t('code.hidden', { n: hiddenTests.length })}</p>
       )}
       {practice && tags.length > 0 && (
         <div className="rounded-xl border border-[#f5d48c] bg-[#FFF6E5] p-3 text-[13.5px] leading-relaxed text-[#5C3B00]" role="status">
@@ -147,25 +170,34 @@ export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, on
         <span className="hidden text-[#7d84ad] sm:inline">{t('code.safe')}</span>
       </div>
       {taskStrip}
-      <div className="min-h-0 flex-1">
-        <Suspense fallback={<div className="grid h-full min-h-[260px] place-items-center text-[13px] text-[#7d84ad]"><Loader2 className="size-5 animate-spin" /></div>}>
-          <Editor ref={editor} value={wb.starter} onChange={setCode} onRun={() => void check(false)} mark={mark} label={t('code.editor', { file: wb.file })} />
-        </Suspense>
-      </div>
+      {review ? <ReviewDiff review={review} after={wb.starter} marking={target === 'lines'} marked={marked}
+        onMark={(n) => setMarked((m) => { const x = new Set(m); if (x.has(n)) x.delete(n); else x.add(n); return x; })} /> : (
+        <div className="min-h-0 flex-1">
+          <Suspense fallback={<div className="grid h-full min-h-[260px] place-items-center text-[13px] text-[#7d84ad]"><Loader2 className="size-5 animate-spin" /></div>}>
+            <Editor ref={editor} value={wb.starter} onChange={setCode} onRun={() => void check(false)} mark={mark} label={t('code.editor', { file: wb.file })} />
+          </Suspense>
+        </div>
+      )}
       {practice && mark !== null && tags[0] && (
         <p className="mx-3 mb-2 rounded-xl bg-[#3b2a07] px-3 py-2 text-[12.5px] text-[#ffd58a] @3xl:hidden">{t('code.lineNote', { line: mark })}</p>
       )}
-      <div className="grid grid-cols-7 gap-1.5 bg-[#161a36] p-2 @3xl:hidden" role="group" aria-label={t('code.keys')}>
+      {!review && <div className="grid grid-cols-7 gap-1.5 bg-[#161a36] p-2 @3xl:hidden" role="group" aria-label={t('code.keys')}>
         {KEYS.map((k) => <button key={k} type="button" onClick={() => editor.current?.insert(k)} className="h-9 rounded-lg bg-[#262b52] font-mono text-[15px] font-semibold text-[#e6e8f5] active:bg-[#3a4070]">{k}</button>)}
-      </div>
+      </div>}
     </div>
   );
 
   const actions = (
     <div className="flex items-center gap-2">
+      {practice && !review && fresh.length > 0 && (
+        <Button variant="ghost" icon={<RefreshCw className="size-4" />} disabled={busy || asking} title={t('code.newDataLead')}
+          onClick={() => { setSet((i) => (i + 1) % fresh.length); setRun(null); setHidden(null); setTags([]); setPreviewGot(null); }}>
+          {t('code.newData')}{set >= 0 && <span className="hidden text-[12px] text-muted @md:inline"> {t('code.newDataN', { n: set + 1, total: fresh.length })}</span>}
+        </Button>
+      )}
       {practice && step.hints.length > hintsUsed && !asking && <Button variant="ghost" icon={<Lightbulb className="size-4" />} onClick={onHint}>{t('code.hint')} <span className="hidden text-[12px] text-muted @md:inline">{t('code.hintN', { used: hintsUsed, total: step.hints.length })}</span></Button>}
-      <Button variant="secondary" icon={busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} disabled={busy || asking} onClick={() => void check(false)}>{t('code.run')}</Button>
-      <Button icon={<Send className="size-4" />} disabled={busy || asking} onClick={() => void check(true)}>{t(fix ? 'code.submitFix' : 'code.submit')}</Button>
+      <Button variant="secondary" icon={busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} disabled={busy || asking || !canRun} title={canRun ? undefined : t('code.review.predictFirst')} onClick={() => void check(false)}>{t(review ? 'code.review.runBranch' : 'code.run')}</Button>
+      {!review && <Button icon={<Send className="size-4" />} disabled={busy || asking} onClick={() => void check(true)}>{t(fix ? 'code.submitFix' : 'code.submit')}</Button>}
     </div>
   );
 
@@ -174,7 +206,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, on
   return (
     <div className="@container flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold', fix ? 'bg-[#FDECEA] text-[#B42318]' : 'bg-brand-soft text-brand')}>{t(fix ? 'code.mode.fix' : 'code.mode.build')}</span>
+        <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold', fix ? 'bg-[#FDECEA] text-[#B42318]' : review ? 'bg-[#f3e8ff] text-[#7e22ce]' : 'bg-brand-soft text-brand')}>{t(fix ? 'code.mode.fix' : review ? 'code.mode.review' : 'code.mode.build')}</span>
         {step.outcome && <span className="rounded-full bg-surface-2 px-2.5 py-1 font-mono text-[12px] text-muted">{step.outcome}</span>}
         {run && <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold', passed === run.results.length ? 'bg-[#E7F6F0] text-[#0B7A5C]' : 'bg-[#FDECEA] text-[#B42318]')}>{t('code.passN', { ok: passed, n: run.results.length })}</span>}
         {timer}
@@ -198,7 +230,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, on
 
       {/* Phone and tablet: one panel at a time. */}
       <div className="flex rounded-xl border border-line bg-surface @3xl:hidden" role="tablist">
-        {([['job', Ticket, t('code.job')], ['code', Code2, t('code.code')], ['checks', CheckCircle2, t('code.checks')]] as const).map(([id, Icon, label]) => (
+        {([['job', Ticket, t('code.job')], ['code', Code2, t(review ? 'code.review.diff' : 'code.code')], ['checks', review ? GitPullRequest : CheckCircle2, t(review ? 'code.review.tab' : 'code.checks')]] as const).map(([id, Icon, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={cx('flex h-11 flex-1 items-center justify-center gap-1.5 text-[13.5px] font-semibold', tab === id ? 'text-brand shadow-[inset_0_-2px_0_var(--color-brand)]' : 'text-muted')}>
             <Icon className="size-4" />{label}
@@ -213,8 +245,11 @@ export default function Workbench({ wb, step, mode, hintsUsed, timer, onHint, on
         </section>
         <section className={cx('min-h-[60vh] min-w-0 flex-col @3xl:[grid-area:editor] @3xl:flex @3xl:min-h-0', tab === 'code' ? 'flex' : 'hidden')} aria-label={t('code.code')}>{editorPanel}</section>
         <section className={cx('min-w-0 overflow-auto rounded-2xl border border-line bg-surface @3xl:[grid-area:checks] @3xl:block', tab === 'checks' ? 'block' : 'hidden')} aria-label={t('code.checks')}>
-          <h2 className="flex h-11 items-center gap-2 border-b border-line px-4 text-[13.5px] font-bold text-ink"><CheckCircle2 className="size-4" />{t('code.checks')}</h2>
-          {checksPanel}
+          <h2 className="flex h-11 items-center gap-2 border-b border-line px-4 text-[13.5px] font-bold text-ink">{review ? <GitPullRequest className="size-4" /> : <CheckCircle2 className="size-4" />}{t(review ? 'code.review.tab' : 'code.checks')}</h2>
+          {wrong}
+          {review && <ReviewSteps review={review} step={step} marked={marked} onType={onType} onRun={() => void check(false)} ran={run !== null} />}
+          {(!review || run) && checksPanel}
+          {wb.preview && <div className="px-4 pb-4"><Preview preview={wb.preview} got={previewGot} /></div>}
         </section>
       </div>
 

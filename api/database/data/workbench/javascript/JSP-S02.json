@@ -1,0 +1,196 @@
+{
+  "code": "JSP-S02",
+  "title": "Taxi rank board: it crashes",
+  "summary": "The rank board stopped showing full taxis. Find the bug in the loop, fix it, and explain why it broke.",
+  "family": "Loops and arrays",
+  "difficulty": "easy",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0501",
+    "JSP-PM02-PA0402"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0501",
+    "job": null,
+    "workbench": {
+      "mode": "fix",
+      "file": "rank.js",
+      "task": {
+        "title": "countFull(taxis) crashes instead of counting the full taxis. Find the bug and fix it.",
+        "detail": "Change as little as you can",
+        "lines": "4–8"
+      },
+      "topic": "for loops, and reading array items by index (PA0501, PA0402)",
+      "ticket": {
+        "from": "Bongani Zulu",
+        "role": "Rank marshal, Bara taxi rank",
+        "text": "Since this morning the board shows an error instead of how many taxis are full. Drivers are shouting. Please fix it!"
+      },
+      "requirements": [
+        "A taxi is full when passengers equals seats.",
+        "Return how many taxis are full.",
+        "An empty rank has 0 full taxis."
+      ],
+      "example": "15/15, 9/15, 15/15 → 2",
+      "starter": "// Bara taxi rank: how many taxis are full and ready to leave\nfunction countFull(taxis) {\n  let full = 0;\n  for (let i = 0; i <= taxis.length; i++) {\n    if (taxis[i].passengers === taxis[i].seats) {\n      full = full + 1;\n    }\n  }\n  return full;\n}\n",
+      "solution": "// Bara taxi rank: how many taxis are full and ready to leave\nfunction countFull(taxis) {\n  let full = 0;\n  for (let i = 0; i < taxis.length; i++) {\n    if (taxis[i].passengers === taxis[i].seats) {\n      full = full + 1;\n    }\n  }\n  return full;\n}\n",
+      "tests": [
+        {
+          "name": "Two of three taxis are full",
+          "call": "countFull([{ passengers: 15, seats: 15 }, { passengers: 9, seats: 15 }, { passengers: 15, seats: 15 }])",
+          "expect": 2
+        },
+        {
+          "name": "None full",
+          "call": "countFull([{ passengers: 3, seats: 15 }])",
+          "expect": 0
+        },
+        {
+          "name": "Empty rank",
+          "call": "countFull([])",
+          "expect": 0
+        }
+      ],
+      "hidden": [
+        {
+          "name": "A 22-seater",
+          "call": "countFull([{ passengers: 22, seats: 22 }])",
+          "expect": 1
+        },
+        {
+          "name": "A busy morning",
+          "call": "countFull([{ passengers: 15, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 14, seats: 15 }])",
+          "expect": 3
+        }
+      ],
+      "hints": [
+        "Run it: the error says it cannot read \"passengers\" of undefined. Which taxi does not exist?",
+        "With 3 taxis, the indexes are 0, 1 and 2. What is i on the last time round the loop?",
+        "The loop must stop before i reaches taxis.length."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Full taxis ready to leave",
+        "call": "countFull([{ passengers: 15, seats: 15 }, { passengers: 9, seats: 15 }, { passengers: 15, seats: 15 }])",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Rank, morning 1",
+            "call": "countFull([{ passengers: 15, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 12, seats: 15 }])",
+            "expect": 2
+          },
+          {
+            "name": "Rank, morning 2",
+            "call": "countFull([{ passengers: 10, seats: 10 }, { passengers: 11, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 22, seats: 22 }, { passengers: 22, seats: 22 }, { passengers: 15, seats: 15 }])",
+            "expect": 5
+          },
+          {
+            "name": "Rank, morning 3",
+            "call": "countFull([{ passengers: 15, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 8, seats: 15 }, { passengers: 10, seats: 10 }, { passengers: 15, seats: 15 }, { passengers: 15, seats: 15 }])",
+            "expect": 5
+          },
+          {
+            "name": "Rank, morning 4",
+            "call": "countFull([{ passengers: 12, seats: 22 }])",
+            "expect": 0
+          },
+          {
+            "name": "Rank, morning 5",
+            "call": "countFull([{ passengers: 22, seats: 22 }, { passengers: 15, seats: 15 }, { passengers: 8, seats: 15 }, { passengers: 22, seats: 22 }, { passengers: 5, seats: 10 }, { passengers: 15, seats: 15 }])",
+            "expect": 4
+          }
+        ],
+        [
+          {
+            "name": "Rank, morning 1",
+            "call": "countFull([{ passengers: 10, seats: 10 }, { passengers: 10, seats: 10 }, { passengers: 22, seats: 22 }, { passengers: 10, seats: 10 }])",
+            "expect": 4
+          },
+          {
+            "name": "Rank, morning 2",
+            "call": "countFull([{ passengers: 21, seats: 22 }, { passengers: 15, seats: 15 }])",
+            "expect": 1
+          },
+          {
+            "name": "Rank, morning 3",
+            "call": "countFull([{ passengers: 15, seats: 15 }])",
+            "expect": 1
+          },
+          {
+            "name": "Rank, morning 4",
+            "call": "countFull([{ passengers: 15, seats: 15 }, { passengers: 22, seats: 22 }, { passengers: 10, seats: 15 }, { passengers: 22, seats: 22 }, { passengers: 15, seats: 15 }])",
+            "expect": 4
+          },
+          {
+            "name": "Rank, morning 5",
+            "call": "countFull([{ passengers: 1, seats: 15 }, { passengers: 22, seats: 22 }, { passengers: 10, seats: 10 }, { passengers: 15, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 15, seats: 15 }])",
+            "expect": 5
+          }
+        ],
+        [
+          {
+            "name": "Rank, morning 1",
+            "call": "countFull([{ passengers: 10, seats: 10 }])",
+            "expect": 1
+          },
+          {
+            "name": "Rank, morning 2",
+            "call": "countFull([{ passengers: 22, seats: 22 }])",
+            "expect": 1
+          },
+          {
+            "name": "Rank, morning 3",
+            "call": "countFull([{ passengers: 10, seats: 10 }, { passengers: 11, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 10, seats: 22 }])",
+            "expect": 2
+          },
+          {
+            "name": "Rank, morning 4",
+            "call": "countFull([{ passengers: 10, seats: 10 }, { passengers: 22, seats: 22 }, { passengers: 22, seats: 22 }, { passengers: 15, seats: 15 }, { passengers: 22, seats: 22 }, { passengers: 1, seats: 15 }])",
+            "expect": 5
+          },
+          {
+            "name": "Rank, morning 5",
+            "call": "countFull([{ passengers: 8, seats: 10 }, { passengers: 13, seats: 15 }, { passengers: 22, seats: 22 }])",
+            "expect": 1
+          }
+        ],
+        [
+          {
+            "name": "Rank, morning 1",
+            "call": "countFull([{ passengers: 10, seats: 10 }, { passengers: 10, seats: 10 }, { passengers: 10, seats: 22 }])",
+            "expect": 2
+          },
+          {
+            "name": "Rank, morning 2",
+            "call": "countFull([{ passengers: 10, seats: 10 }, { passengers: 22, seats: 22 }, { passengers: 15, seats: 22 }, { passengers: 5, seats: 15 }])",
+            "expect": 2
+          },
+          {
+            "name": "Rank, morning 3",
+            "call": "countFull([{ passengers: 1, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 22, seats: 22 }, { passengers: 15, seats: 15 }])",
+            "expect": 3
+          },
+          {
+            "name": "Rank, morning 4",
+            "call": "countFull([{ passengers: 15, seats: 15 }, { passengers: 15, seats: 15 }, { passengers: 3, seats: 10 }, { passengers: 22, seats: 22 }])",
+            "expect": 3
+          },
+          {
+            "name": "Rank, morning 5",
+            "call": "countFull([{ passengers: 22, seats: 22 }, { passengers: 22, seats: 22 }, { passengers: 8, seats: 15 }, { passengers: 20, seats: 22 }])",
+            "expect": 2
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4, 5].map((n) => { const taxis = Array.from({ length: r.int(1, 6) }, () => { const seats = r.pick([15, 15, 22, 10]); return `{ passengers: ${r.pick([seats, seats, r.int(1, seats)])}, seats: ${seats} }`; }); return { name: `Rank, morning ${n}`, call: `countFull([${taxis.join(', ')}])` }; })"
+  }
+}

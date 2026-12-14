@@ -1,0 +1,233 @@
+{
+  "code": "JSP-S11",
+  "title": "Fuel prices: cents to rands on every pump",
+  "summary": "Write the arrow function that turns the fuel price list from cents into rands for the forecourt display.",
+  "family": "Functions and arrays",
+  "difficulty": "easy",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "JSP-PM02-PA0305",
+    "JSP-PM02-PA0410"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "JSP-PM02-PA0305",
+    "job": null,
+    "workbench": {
+      "mode": "build",
+      "file": "pumps.js",
+      "task": {
+        "title": "Write toRands as an arrow function: it takes prices in cents and returns them in rands.",
+        "detail": "Use map(): one price in, one price out",
+        "lines": ""
+      },
+      "topic": "arrow functions, and transforming arrays with map() (PA0305, PA0410)",
+      "ticket": {
+        "from": "Mr Pillay",
+        "role": "Manager, Pillay's Garage, Pietermaritzburg",
+        "text": "The new price list comes in cents. The pumps must show rands by 6 a.m. tomorrow."
+      },
+      "requirements": [
+        "toRands(cents) takes an array of whole cents.",
+        "Return a new array in rands (2342 → 23.42).",
+        "Write it as an arrow function."
+      ],
+      "example": "toRands([2342, 2189]) → [23.42, 21.89]",
+      "starter": "// Pillay's Garage: show fuel prices in rands\nconst toRands = // your arrow function here\n\nconsole.log(toRands([2342, 2189]));\n",
+      "solution": "const toRands = (cents) => cents.map((c) => c / 100);\n",
+      "tests": [
+        {
+          "name": "Petrol and diesel",
+          "call": "toRands([2342, 2189])",
+          "expect": [
+            23.42,
+            21.89
+          ]
+        },
+        {
+          "name": "One pump",
+          "call": "toRands([2410])",
+          "expect": [
+            24.1
+          ]
+        },
+        {
+          "name": "No prices yet",
+          "call": "toRands([])",
+          "expect": []
+        }
+      ],
+      "hidden": [
+        {
+          "name": "A round price",
+          "call": "toRands([2300])",
+          "expect": [
+            23
+          ]
+        }
+      ],
+      "hints": [
+        "An arrow function: const name = (input) => result;",
+        "cents.map((c) => ...) makes a new array, one item for each price.",
+        "Divide each price by 100."
+      ],
+      "preview": {
+        "kind": "board",
+        "title": "Pump display (R/litre)",
+        "call": "toRands([2342, 2189, 2410])",
+        "lines": []
+      },
+      "language": "javascript",
+      "fresh": [
+        [
+          {
+            "name": "Price list 1",
+            "call": "toRands([2068, 2058])",
+            "expect": [
+              20.68,
+              20.58
+            ]
+          },
+          {
+            "name": "Price list 2",
+            "call": "toRands([2214, 2512])",
+            "expect": [
+              22.14,
+              25.12
+            ]
+          },
+          {
+            "name": "Price list 3",
+            "call": "toRands([2074, 2432])",
+            "expect": [
+              20.74,
+              24.32
+            ]
+          },
+          {
+            "name": "Price list 4",
+            "call": "toRands([2540, 2507, 2351, 2216])",
+            "expect": [
+              25.4,
+              25.07,
+              23.51,
+              22.16
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Price list 1",
+            "call": "toRands([2591, 2142, 2028])",
+            "expect": [
+              25.91,
+              21.42,
+              20.28
+            ]
+          },
+          {
+            "name": "Price list 2",
+            "call": "toRands([2310, 2035, 2275, 2032])",
+            "expect": [
+              23.1,
+              20.35,
+              22.75,
+              20.32
+            ]
+          },
+          {
+            "name": "Price list 3",
+            "call": "toRands([2429, 1973])",
+            "expect": [
+              24.29,
+              19.73
+            ]
+          },
+          {
+            "name": "Price list 4",
+            "call": "toRands([2051, 2314, 2561])",
+            "expect": [
+              20.51,
+              23.14,
+              25.61
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Price list 1",
+            "call": "toRands([2434])",
+            "expect": [
+              24.34
+            ]
+          },
+          {
+            "name": "Price list 2",
+            "call": "toRands([1915, 1986])",
+            "expect": [
+              19.15,
+              19.86
+            ]
+          },
+          {
+            "name": "Price list 3",
+            "call": "toRands([2291, 2313, 2295])",
+            "expect": [
+              22.91,
+              23.13,
+              22.95
+            ]
+          },
+          {
+            "name": "Price list 4",
+            "call": "toRands([2488, 2084, 2221, 2382])",
+            "expect": [
+              24.88,
+              20.84,
+              22.21,
+              23.82
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Price list 1",
+            "call": "toRands([2526, 2360])",
+            "expect": [
+              25.26,
+              23.6
+            ]
+          },
+          {
+            "name": "Price list 2",
+            "call": "toRands([2594, 2272])",
+            "expect": [
+              25.94,
+              22.72
+            ]
+          },
+          {
+            "name": "Price list 3",
+            "call": "toRands([2414])",
+            "expect": [
+              24.14
+            ]
+          },
+          {
+            "name": "Price list 4",
+            "call": "toRands([2544, 2262])",
+            "expect": [
+              25.44,
+              22.62
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "r => [1, 2, 3, 4].map((n) => ({ name: `Price list ${n}`, call: `toRands([${Array.from({ length: r.int(1, 4) }, () => r.int(1900, 2600)).join(', ')}])` }))"
+  }
+}
