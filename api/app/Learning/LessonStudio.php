@@ -11,6 +11,7 @@ use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Programmes\Crosswalk;
 use App\Programmes\PilotLive;
+use App\Programmes\SourceExcerpts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -87,6 +88,8 @@ final class LessonStudio
             .'Block shapes: {"type":"text","body":"..."} {"type":"keypoints","items":["..."]} {"type":"narration","script":"..."} '
             .'{"type":"check","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code"} {"type":"try","activity_code":"..."} '
             .'{"type":"avatar","script":"...","presenter":"thandi"} {"type":"explainer","icons":["..."],"captions":["..."],"highlights":["one key word per scene"]} {"type":"cards","fronts":["..."],"backs":["..."]}. Do not use image or video blocks.';
+        // SS-2: the provider's own guides for these outcomes, so the lesson follows the material learners are trained on.
+        $prompt .= SourceExcerpts::prompt(app(SourceExcerpts::class)->for($programme->id, $outcomes, SourceExcerpts::LESSON_KINDS));
         $data = $this->ask($system, $prompt);
         [$blocks] = LessonContent::clean(array_values(array_filter((array) ($data['blocks'] ?? []), fn ($b) => is_array($b) && in_array($b['type'] ?? '', ['text', 'keypoints', 'narration', 'check', 'try', 'avatar', 'explainer', 'cards'], true))));
         if ($blocks === []) {
