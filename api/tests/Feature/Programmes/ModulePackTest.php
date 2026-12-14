@@ -116,4 +116,39 @@ final class ModulePackTest extends AccessTestCase
 
         return $bytes;
     }
+
+    public function test_a_unit_standard_pack_becomes_modules_unit_standards_and_learning_outcomes(): void
+    {
+        $guide = fn (int $n, string $title, string $rows, int $total) => "                                          48573\n                         National Certificate\n          Systems Support NQF Level 5\n"
+            ."Module {$n} - {$title}\n                               Learner Guide\n\n"
+            ."  | Qualification: NC Systems Support NQF Level 5 | Doc Type: Learner Guide | Doc Code: LG/0{$n}/2026 |\n"
+            ."     Unit Standards\nID          Title                                                                       NQF Level              Credits\n"
+            .$rows."                                               Total Credits                                                     {$total}\n\n  Alignment Matrix\n";
+        $path = tempnam(sys_get_temp_dir(), 'us').'.zip';
+        $z = new ZipArchive;
+        $z->open($path, ZipArchive::CREATE);
+        $z->addFromString('Systems Support/Module 4/SS_LG Module 4 Networks.txt', $guide(4, 'Computer Network Fundamentals', "114074      Demonstrate an understanding of network architectures.                       5                5\n", 5));
+        $z->addFromString('Systems Support/Module 4/SS_AG Module 4 Networks.txt', str_repeat('Assessor guide: model answers for module 4. ', 5));
+        $z->addFromString('Systems Support/Module 4/SS_POE Module 4 Networks.txt', str_repeat('Learner portfolio of evidence for module 4. ', 5));
+        $z->addFromString('Systems Support/Module 8/SS_Module 4 Integrated Summative Assessment Observation Checklist.txt', str_repeat('Observation checklist for module 4. ', 5));
+        $z->addFromString('Systems Support/Module 8/SS_LG Module 8 Support.txt', $guide(8, 'IT Support Services', "114052      Demonstrate appropriate customer care in IT support.                          5                8\n", 8));
+        $z->addFromString('Systems Support/Module 8.zip', 'a nested copy');
+        $z->close();
+        $code = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->value('prefix'), platform: true);
+
+        $r = $this->fresh()->post($this->url('/platform/programmes/systems-support/module-pack', self::HQ), ['file' => new UploadedFile($path, 'Systems_Support.zip', 'application/zip', null, true), 'publish' => '1'], $this->json_($this->admin))
+            ->assertCreated()->json('data');
+        $this->assertSame(['unit_standards', '48573', 2, 13, 5], [$r['kind'], $r['saqa_id'], $r['totals']['modules'], $r['totals']['credits'], $r['totals']['documents']]);
+        $this->assertSame(['M04', 'M08'], array_column($r['modules'], 'code'));
+        // Without the PDF's word positions there are no learning outcomes yet: one outcome per unit standard, flagged.
+        $this->assertContains('M04 US 114074: no learning outcomes could be read from the alignment matrix.', $r['to_confirm']);
+        $this->assertContains('M08 IT Support Services: no assessor guide in the pack.', $r['to_confirm']);
+
+        $version = DB::table('programme_versions')->where('programme_id', DB::table('programmes')->where('code', 'systems-support')->value('id'))->where('number', $r['version'])->first();
+        $this->assertSame('published', $version->status);
+        $this->assertSame(["{$code}-M04-114074", "{$code}-M08-114052"], DB::table('outcomes')->where('programme_version_id', $version->id)->orderBy('code')->pluck('code')->all());
+        $this->assertSame(['M04 Computer Network Fundamentals', 'M08 IT Support Services'], DB::table('duty_areas')->where('programme_version_id', $version->id)->orderBy('number')->pluck('title')->all());
+        $sources = app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->orderBy('filename')->get(['module', 'kind', 'filename'])->map(fn ($s) => "{$s->module} {$s->kind}")->all(), platform: true);
+        $this->assertSame(['M04 assessor_guide', 'M04 learner_guide', 'M04 poe', 'M04 practical_assessment', 'M08 learner_guide'], collect($sources)->sort()->values()->all());
+    }
 }
