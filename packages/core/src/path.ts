@@ -28,12 +28,23 @@ export interface PathRecap {
   done: boolean;
 }
 
-export type PathStop = PathUnit | PathRecap;
+/** P3-3: the mock summative at the end of the path: questions from every unit, timed, practice only. */
+export interface PathMock {
+  type: 'mock';
+  number: number;
+  questions: number;
+  minutes: number;
+  best: number | null;
+  done: boolean;
+}
+
+export type PathStop = PathUnit | PathRecap | PathMock;
 
 export type PathNext =
   | { kind: 'lesson' | 'scenario'; id: string; title: string; minutes: number; unit: number; started: boolean }
   | { kind: 'practice'; unit: number; title: null; minutes: number }
-  | { kind: 'recap'; checkpoint: number; title: null; minutes: number };
+  | { kind: 'recap'; checkpoint: number; title: null; minutes: number }
+  | { kind: 'mock'; title: null; minutes: number };
 
 export interface LearnPath {
   progress: number;
@@ -104,3 +115,4 @@ export interface PackPractice {
 
 export const PASS_PRACTICE = 70;
 export const PASS_RECAP = 60;
+export const PASS_MOCK = 70;

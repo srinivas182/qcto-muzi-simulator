@@ -311,8 +311,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 // J1: the learning path (units, practice tests, recaps, Today, the coach).
                 Route::get('/learn/enrolments/{enrolment}/path', [PathController::class, 'path'])->whereUuid('enrolment')->name('learn.path');
                 Route::get('/learn/enrolments/{enrolment}/today', [PathController::class, 'today'])->whereUuid('enrolment')->name('learn.today');
-                Route::get('/learn/enrolments/{enrolment}/practice/{kind}/{number}', [PathController::class, 'questions'])->whereUuid('enrolment')->whereIn('kind', ['practice', 'recap'])->whereNumber('number')->middleware('throttle:60,1')->name('learn.practice');
-                Route::post('/learn/enrolments/{enrolment}/practice/{kind}/{number}', [PathController::class, 'submit'])->whereUuid('enrolment')->whereIn('kind', ['practice', 'recap'])->whereNumber('number')->middleware('throttle:30,1')->name('learn.practice.submit');
+                Route::get('/learn/enrolments/{enrolment}/practice/{kind}/{number}', [PathController::class, 'questions'])->whereUuid('enrolment')->whereIn('kind', ['practice', 'recap', 'mock'])->whereNumber('number')->middleware('throttle:60,1')->name('learn.practice');
+                Route::post('/learn/enrolments/{enrolment}/practice/{kind}/{number}', [PathController::class, 'submit'])->whereUuid('enrolment')->whereIn('kind', ['practice', 'recap', 'mock'])->whereNumber('number')->middleware('throttle:30,1')->name('learn.practice.submit');
                 Route::get('/learn/enrolments/{enrolment}/badges', [PathController::class, 'badges'])->whereUuid('enrolment')->name('learn.badges'); // J2
                 Route::patch('/learn/enrolments/{enrolment}/badges/{badge}', [PathController::class, 'shareBadge'])->whereUuid(['enrolment', 'badge'])->name('learn.badges.share');
                 Route::post('/learn/enrolments/{enrolment}/ask', [PathController::class, 'coach'])->whereUuid('enrolment')->middleware('throttle:10,1')->name('learn.ask');

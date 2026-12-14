@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { BookOpen, Box, Check, ChevronDown, ClipboardCheck, Play, RotateCcw, Sparkles } from 'lucide-react';
-import type { LearnActivity, LearnPath, PathNext, PathRecap, PathUnit } from '@simuwork/core';
+import { BookOpen, Box, Check, ChevronDown, ClipboardCheck, Play, RotateCcw, Sparkles, Timer } from 'lucide-react';
+import type { LearnActivity, LearnPath, PathMock, PathNext, PathRecap, PathUnit } from '@simuwork/core';
 import { Badge, cx } from '../ui';
 import { useI18n } from '../../lib/i18n';
 
 const href = (eid: string, a: { kind: string; id: string }) => `/learn/enrolments/${eid}/${a.kind === 'lesson' ? 'lessons' : 'simulators'}/${a.id}`;
-const practiceHref = (eid: string, kind: 'practice' | 'recap', n: number) => `/learn/enrolments/${eid}/practice/${kind}/${n}`;
+const practiceHref = (eid: string, kind: 'practice' | 'recap' | 'mock', n: number) => `/learn/enrolments/${eid}/practice/${kind}/${n}`;
 
 /** Where the "Up next" button goes. */
 function nextHref(eid: string, n: PathNext): string {
   if (n.kind === 'practice') return practiceHref(eid, 'practice', n.unit);
   if (n.kind === 'recap') return practiceHref(eid, 'recap', n.checkpoint);
+  if (n.kind === 'mock') return practiceHref(eid, 'mock', 1);
   return href(eid, n);
 }
 
@@ -93,6 +94,23 @@ function UnitStop({ eid, u, current, open, onToggle }: { eid: string; u: PathUni
   );
 }
 
+/** P3-3: the mock summative, the last stop: questions from every unit, timed like the real one. */
+function MockStop({ eid, m }: { eid: string; m: PathMock }) {
+  const { t } = useI18n();
+  return (
+    <li>
+      <Link to={practiceHref(eid, 'mock', 1)} className={cx('flex items-center gap-3 rounded-2xl border-[1.5px] p-3.5', m.done ? 'border-[#1E7A46]/40 bg-[#E6F4EC]/40' : 'border-nav bg-surface')}>
+        <span className={cx('grid size-12 shrink-0 place-items-center rounded-full text-white', m.done ? 'bg-[#1E7A46]' : 'bg-nav')}>{m.done ? <Check className="size-5" /> : <Timer className="size-5" />}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-ink">{t('pth.mock')}</span>
+          <span className="block text-[12px] text-muted">{t('pth.mockLead', { n: m.questions, minutes: m.minutes })}</span>
+        </span>
+        {m.best !== null && <Badge tone={m.done ? 'success' : 'warning'}>{t('pth.best', { n: m.best })}</Badge>}
+      </Link>
+    </li>
+  );
+}
+
 function RecapStop({ eid, r }: { eid: string; r: PathRecap }) {
   const { t } = useI18n();
   return (
@@ -117,7 +135,7 @@ export function LearningPathView({ eid, path }: { eid: string; path: LearnPath }
   const [open, setOpen] = useState<Set<number>>(() => new Set(current !== null ? [current] : []));
   const toggle = (n: number) => setOpen((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   const n = path.next;
-  const nextTitle = !n ? null : n.kind === 'practice' ? t('pth.nextPractice', { n: n.unit }) : n.kind === 'recap' ? t('pth.nextRecap', { n: n.checkpoint }) : n.title;
+  const nextTitle = !n ? null : n.kind === 'practice' ? t('pth.nextPractice', { n: n.unit }) : n.kind === 'recap' ? t('pth.nextRecap', { n: n.checkpoint }) : n.kind === 'mock' ? t('pth.mock') : n.title;
   return (
     <>
       {n ? (
@@ -136,7 +154,7 @@ export function LearningPathView({ eid, path }: { eid: string; path: LearnPath }
       <ol className="mt-4 grid gap-2.5" aria-label={t('lp.title')}>
         {path.stops.map((s) => s.type === 'unit'
           ? <UnitStop key={`u${s.number}`} eid={eid} u={s} current={s.number === current} open={open.has(s.number)} onToggle={() => toggle(s.number)} />
-          : <RecapStop key={`r${s.number}`} eid={eid} r={s} />)}
+          : s.type === 'mock' ? <MockStop key="mock" eid={eid} m={s} /> : <RecapStop key={`r${s.number}`} eid={eid} r={s} />)}
       </ol>
     </>
   );

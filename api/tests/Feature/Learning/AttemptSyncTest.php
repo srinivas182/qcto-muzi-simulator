@@ -1639,4 +1639,25 @@ final class AttemptSyncTest extends AccessTestCase
         $unit = (int) DB::table('duty_areas')->join('outcomes', 'outcomes.duty_area_id', '=', 'duty_areas.id')->where('outcomes.programme_version_id', $this->version->id)->where('outcomes.code', $this->a['L1']->outcomeCodes()[0])->value('duty_areas.number');
         $this->assertCount(4, $get("/practice/practice/{$unit}")->assertOk()->json('data.questions'));
     }
+
+    public function test_p3_3_the_mock_summative_draws_from_every_unit_and_is_marked_like_practice(): void
+    {
+        $check = fn (string $id) => ['id' => $id, 'type' => 'check', 'prompt' => "Question {$id}?", 'options' => ['Right', 'Wrong'], 'answer' => 0, 'explain' => 'Because.', 'bank' => true];
+        [$blocks] = LessonContent::clean(array_map(fn ($n) => $check("q{$n}x"), range(1, 16)));
+        app(TenantContext::class)->runAs(null, fn () => $this->a['L1']->update(['content' => ['blocks' => $blocks, 'i18n' => [], 'review' => ['en' => ['by' => 'HQ']]]]), platform: true);
+        $eid = $this->enrolment->id;
+        $get = fn (string $path) => $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}{$path}"), $this->bearer($this->token));
+
+        $mock = collect($get('/path')->assertOk()->json('data.stops'))->firstWhere('type', 'mock');
+        $this->assertSame(['number' => 1, 'questions' => 16, 'minutes' => 45, 'best' => null, 'done' => false], array_intersect_key($mock, array_flip(['number', 'questions', 'minutes', 'best', 'done'])));
+        $this->assertSame('mock', collect($get('/path')->json('data.stops'))->last()['type']); // the last stop
+
+        $qs = $get('/practice/mock/1')->assertOk()->json('data.questions');
+        $this->assertCount(16, $qs);
+        $post = fn (int $choice) => $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/practice/mock/1"), ['answers' => array_map(fn ($q) => ['key' => $q['key'], 'choice' => $choice], $qs)], $this->bearer($this->token));
+        $this->assertFalse($post(1)->assertCreated()->json('data.passed'));
+        $this->assertSame([100, true], [$post(0)->assertCreated()->json('data.score'), true]);
+        $mock = collect($get('/path')->json('data.stops'))->firstWhere('type', 'mock');
+        $this->assertSame([100, true], [$mock['best'], $mock['done']]);
+    }
 }

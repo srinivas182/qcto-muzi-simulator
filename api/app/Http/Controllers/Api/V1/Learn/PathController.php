@@ -53,7 +53,7 @@ final class PathController extends Controller
     {
         $this->own($request, $enrolment);
         $data = $request->validate([
-            'answers' => ['required', 'array', 'min:1', 'max:'.LearningPath::QUESTIONS],
+            'answers' => ['required', 'array', 'min:1', 'max:'.LearningPath::MOCK_QUESTIONS],
             'answers.*.key' => ['required', 'string', 'max:90'],
             'answers.*.choice' => ['required', 'integer', 'between:0,9'],
             // J2: a test taken offline is sent later with the moment it was taken (up to two weeks back).

@@ -75,3 +75,26 @@ the 3.6 MB mobile limit.
 
 **Checks:** a feature test (lessons, questions by outcome including the bank, summary) and a web test (gaps first,
 "3/10", "No lesson yet", "Show all").
+
+## P3-3 report: the mock summative
+**Leaders:** exam-prep platforms (e.g. Mometrix, ExamSoft mocks) offer timed full-length mocks. Course platforms
+rarely do: learners meet the real structure for the first time at the summative.
+
+**Built**
+- **The mock summative** is the last stop on the learning path when the programme has at least 15 questions:
+  - up to 30 questions drawn from every unit's lessons (question banks included), spread lesson by lesson so the
+    whole programme is covered;
+  - 45 minutes, a 70% pass mark, practice only (it never counts towards competence);
+  - marked on the server like practice tests; best score kept.
+- **Exam conditions on the web:** no hints, no coach, and a countdown. When time is up, the answers given so far
+  are marked. Feedback after each answer stays, so the mock still teaches.
+- **On the phone:** the mock appears on the path and uses the same test screen. It needs a connection: there is no
+  offline pack for it.
+- **"Up next"** points to the mock once every unit is done.
+- Text in four languages.
+
+**Checks:** an API test (path stop, questions from the pool, marking, best score) and a web test (timer 45:00, no
+hint, 70% pass mark).
+
+**Gaps we fill:** learners rehearse the summative's breadth and time pressure before the real one; facilitators see
+the mock's best score on the path. P5 adds the Ready badge on top of the mastery gates.

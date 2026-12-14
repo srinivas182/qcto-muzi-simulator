@@ -33,6 +33,16 @@ final class LearningPath
 
     public const QUESTIONS = 10;
 
+    /** P3-3: the mock summative, drawn from every unit's questions (the question banks included). */
+    public const MOCK_QUESTIONS = 30;
+
+    public const PASS_MOCK = 70;
+
+    /** The mock is offered once the programme has at least this many questions. */
+    public const MOCK_MIN = 15;
+
+    public const MOCK_MINUTES = 45;
+
     /** A unit needs at least this many lesson questions before it gets a practice test. */
     public const MIN_POOL = 3;
 
@@ -103,6 +113,16 @@ final class LearningPath
             }
         }
 
+        // P3-3: the mock summative at the end, like the real one: questions from every unit, timed, practice only.
+        $mockPool = self::pool($activities->filter(fn (Activity $a) => $a->kind === Activity::LESSON && self::unitFor($a, $unitOf) > 0), 'en')->count();
+        if ($mockPool >= self::MOCK_MIN) {
+            $b = $best('mock', 1);
+            $stops[] = ['type' => 'mock', 'number' => 1, 'questions' => min($mockPool, self::MOCK_QUESTIONS), 'minutes' => self::MOCK_MINUTES, 'best' => $b, 'done' => ($b ?? 0) >= self::PASS_MOCK];
+            if ($next === null && ($b ?? 0) < self::PASS_MOCK) {
+                $next = ['kind' => 'mock', 'title' => null, 'minutes' => self::MOCK_MINUTES];
+            }
+        }
+
         return [
             'progress' => $e->progress, 'credits' => ['earned' => $creditsEarned, 'total' => $creditsTotal], 'stops' => $stops, 'next' => $next,
             'units_done' => $unitsDone, 'units' => $areas->count(),
@@ -118,6 +138,18 @@ final class LearningPath
     public static function questions(Enrolment $e, string $kind, int $number, string $locale): array
     {
         $pool = self::poolFor($e, $kind, $number, $locale)->shuffle();
+        if ($kind === 'mock') {
+            // Spread across the lessons (so across every unit), like the real summative covers the whole programme.
+            $byLesson = $pool->groupBy('lesson')->map(fn ($qs) => $qs->values())->values();
+            $mixed = [];
+            for ($i = 0; count($mixed) < self::MOCK_QUESTIONS && $byLesson->contains(fn ($qs) => isset($qs[$i])); $i++) {
+                foreach ($byLesson as $qs) {
+                    isset($qs[$i]) && count($mixed) < self::MOCK_QUESTIONS && $mixed[] = $qs[$i];
+                }
+            }
+
+            return $mixed;
+        }
         if ($kind === 'recap') {
             $wrong = PracticeRun::query()->where('enrolment_id', $e->id)->latest('created_at')->limit(50)->pluck('wrong')->flatten()->unique()->flip();
             $pool = $pool->sortBy(fn ($q) => $wrong->has($q['key']) ? 0 : 1)->values();
@@ -153,7 +185,9 @@ final class LearningPath
         // J2: a test taken offline keeps the moment it was taken.
         $run->created_at = $doneAt === null ? now() : Carbon::instance($doneAt);
         $run->save();
-        $passed = $score >= ($kind === 'recap' ? self::PASS_RECAP : self::PASS_PRACTICE);
+        $passed = $score >= match ($kind) {
+            'recap' => self::PASS_RECAP, 'mock' => self::PASS_MOCK, default => self::PASS_PRACTICE
+        };
         $unitDone = false;
         $badge = null;
         if ($kind === 'practice' && $passed) {
@@ -318,12 +352,14 @@ final class LearningPath
         [$areas, $unitOf] = self::units($e);
         if ($kind === 'practice') {
             $units = [$number];
+        } elseif ($kind === 'mock') {
+            $units = array_values(array_filter($areas->pluck('number')->all(), fn ($n) => $n > 0));
         } else {
             $numbers = $areas->pluck('number')->all();
             $units = array_slice($numbers, ($number - 1) * self::RECAP_EVERY, self::RECAP_EVERY);
         }
         $pool = self::pool($activities->filter(fn (Activity $a) => in_array(self::unitFor($a, $unitOf), $units, true)), $locale);
-        if ($pool->count() < self::MIN_POOL || $units === [] || $units === [0]) {
+        if ($pool->count() < ($kind === 'mock' ? self::MOCK_MIN : self::MIN_POOL) || $units === [] || $units === [0]) {
             throw ValidationException::withMessages(['unit' => 'This part has no practice questions yet.']);
         }
 

@@ -25,6 +25,20 @@ export function PathList({ eid, path }: { eid: string; path: LearnPath }) {
   return (
     <View style={{ gap: space.sm, marginTop: space.lg }}>
       {path.stops.map((s) => {
+        if (s.type === 'mock') {
+          // P3-3: the mock summative, the last stop.
+          return (
+            <Pressable key="mock" accessibilityRole="button" onPress={() => router.push(`/learn/${eid}/practice/mock/1`)}
+              style={[styles.row, { borderRadius: radius.lg, borderWidth: 1.5, borderColor: s.done ? c.success : c.nav }]}>
+              <View style={[styles.num, { backgroundColor: s.done ? c.success : c.nav }]}>{s.done ? <Check size={20} color="#FFFFFF" /> : <ClipboardCheck size={20} color="#FFFFFF" />}</View>
+              <View style={{ flex: 1 }}>
+                <T style={{ fontWeight: '700' }}>{t('pth.mock')}</T>
+                <T variant="caption" tone="muted">{s.best === null ? t('pth.mockLead', { n: s.questions, minutes: s.minutes }) : t('pth.best', { n: s.best })}</T>
+              </View>
+              <ChevronRight size={18} color={c.muted} />
+            </Pressable>
+          );
+        }
         if (s.type === 'recap') {
           return (
             <Pressable key={`r${s.number}`} accessibilityRole="button" onPress={() => router.push(`/learn/${eid}/practice/recap/${s.number}`)}

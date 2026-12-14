@@ -55,6 +55,23 @@ describe('J1 learning path', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  it('P3-3: the mock summative is timed, gives no hints, and needs 70%', async () => {
+    mockApi({
+      '/learn/enrolments/e1/path': path,
+      '/learn/enrolments/e1/practice/mock/1': (init?: RequestInit) => init?.method === 'POST'
+        ? { data: { score: 60, passed: false, correct: 0, total: 1, results: [], unit_done: false } }
+        : { data: { questions: [q('a:b1', 'What do you do first?', 1)] } },
+    }, learner());
+    renderAt('/learn/enrolments/e1/practice/mock/1');
+    expect(await screen.findByRole('heading', { name: 'Mock summative' })).toBeInTheDocument();
+    expect(await screen.findByRole('timer', { name: 'Time left' })).toHaveTextContent('45:00');
+    expect(screen.queryByRole('button', { name: /Hint/i })).toBeNull();
+    expect(screen.getByText('Exam conditions: no hints, the clock runs')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Open the case/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'See my score' }));
+    expect(await screen.findByText(/You need 70% to complete it/)).toBeInTheDocument();
+  });
+
   it('the coach answers about the unit and shows the questions left today', async () => {
     const fetch = mockApi({
       '/learn/enrolments/e1/path': path,
