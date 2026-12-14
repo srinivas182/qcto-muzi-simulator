@@ -113,4 +113,29 @@ describe('Scenario Studio', () => {
     const wb = sent(calls, 'PATCH').scenario.workbench;
     expect(wb.review).toMatchObject({ issues: [2, 3], decision: 'request', predict: { answer: 1 } });
   });
+  it('P2d-2: AI suggests new data for a coding job, and HQ sees and retires its AI practice jobs', async () => {
+    const step = { ...base, id: 'wbcode', type: 'type' as const, target: 'code', prompt: 'Add.', answers: ['pass'] };
+    const d = detail();
+    d.code = 'JSP-S01';
+    d.draft.scenario = { scene: 'code-workbench', pass_mark: 70, job: null, variants: [], outcome: 'TS-3.2', steps: [step],
+      workbench: { language: 'javascript', mode: 'build', task: { title: 'Add the basket.', detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: '', file: 'till.js',
+        starter: 'function add(a, b) {\n}', solution: 'function add(a, b) {\n  return a + b;\n}', tests: [{ name: 'Two', call: 'add(1, 1)', expect: 2 }], hidden: [], hints: [], preview: null, fresh: [], review: null } };
+    const set = [{ name: 'A', call: 'add(10, 5)', expect: 15 }, { name: 'B', call: 'add(0, 0)', expect: 0 }, { name: 'C', call: 'add(-1, 1)', expect: 0 }, { name: 'D', call: 'add(99, 1)', expect: 100 }];
+    const calls = mockApi({
+      '/platform/activities/s1': { data: d },
+      '/platform/code/suggest-data': { data: { sets: [set] } },
+      '/platform/simulators/s1/practice-jobs': { data: [{ id: 'p1', title: 'Share the taxi fare.', mode: 'build', targets: ['joined-text'], served: 4, current: true, created_at: null, retired_at: null }] },
+      '/platform/practice-jobs/p1/retire': { data: { id: 'p1' } },
+    }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support/scenarios/s1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Suggest new data with AI' }, { timeout: 4000 }));
+    expect(await screen.findByText('New data set 1')).toBeInTheDocument();
+    const asked = calls.mock.calls.find(([url]) => String(url).includes('/platform/code/suggest-data'));
+    expect(JSON.parse(String(asked?.[1]?.body))).toMatchObject({ language: 'javascript', task: 'Add the basket.', calls: ['add(1, 1)'], sets: 4 });
+
+    expect(await screen.findByText('AI practice jobs for learners (1 live)')).toBeInTheDocument();
+    expect(screen.getByText('build · served 4 times · practises joined-text')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retire' }));
+    await waitFor(() => expect(calls.mock.calls.some(([url, init]) => String(url).includes('/platform/practice-jobs/p1/retire') && init?.method === 'POST')).toBe(true));
+  });
 });

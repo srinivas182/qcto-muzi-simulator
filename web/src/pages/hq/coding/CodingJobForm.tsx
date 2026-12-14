@@ -4,11 +4,13 @@
  * engine in CI. Its own lazy chunk: it loads only when a coding job opens.
  */
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, CheckCircle2, ClipboardCheck, Plus, Trash2, Wand2, XCircle } from 'lucide-react';
-import type { NotebookCell, ScenarioContent, StudioScenarioDetail, Workbench, WorkbenchPreview, WorkbenchReview, WorkbenchTest } from '@simuwork/core';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowDown, ArrowUp, CheckCircle2, ClipboardCheck, Loader2, Plus, Sparkles, Trash2, Wand2, XCircle } from 'lucide-react';
+import type { NotebookCell, PracticeJobSummary, ScenarioContent, StudioScenarioDetail, Workbench, WorkbenchPreview, WorkbenchReview, WorkbenchTest } from '@simuwork/core';
 import { notebookCode } from '../../../sim/workbench/notebookCode';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Button, Card, cx, inputClass, useToast } from '../../../components/ui';
+import { api } from '../../../lib/api';
 import { useI18n } from '../../../lib/i18n';
 import { runInWorker } from '../../../sim/desk/code';
 import { runPythonInWorker } from '../../../sim/workbench/pyRunner';
@@ -50,6 +52,20 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
       setSc({ ...sc, workbench: r.wb });
       if (r.errors.length > 0) toast(r.errors.join(' '), 'error'); else toast(t('cj.filled'));
     } finally { setBusy(null); }
+  };
+  // P2d-2: AI suggests new-data sets; the runner keeps the calls the solution answers and sets their values.
+  const [suggesting, setSuggesting] = useState(false);
+  const suggest = async () => {
+    setSuggesting(true);
+    try {
+      const room = 8 - (wb.fresh ?? []).length;
+      const r = await api<{ data: { sets: WorkbenchTest[][] } }>('/platform/code/suggest-data', { method: 'POST', body: {
+        language: wb.language, task: wb.task.title, solution: wb.solution ?? '', calls: wb.tests.map((x) => x.call), sets: Math.min(4, room) } });
+      if (r.data.sets.length === 0) toast(t('cj.ai.none'), 'error');
+      else { set({ fresh: [...(wb.fresh ?? []), ...r.data.sets].slice(0, 8) }); toast(t('cj.ai.added', { n: r.data.sets.length })); }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), 'error');
+    } finally { setSuggesting(false); }
   };
   const prove = async () => {
     setBusy('check');
@@ -162,6 +178,10 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
             <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} disabled={wb.tests.length === 0}
               onClick={() => set({ fresh: [...(wb.fresh ?? []), wb.tests.map((x) => ({ ...x, expect: null }))] })}>{t('cj.addFresh')}</Button>
           )}
+          {!readOnly && !wb.notebook && (wb.fresh ?? []).length < 8 && (
+            <Button size="sm" variant="secondary" className="ml-2" icon={suggesting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+              disabled={suggesting || wb.tests.length === 0 || !(wb.solution ?? '').trim()} title={t('cj.ai.lead')} onClick={() => void suggest()}>{t('cj.ai.suggest')}</Button>
+          )}
         </div>
       </Card>
 
@@ -170,7 +190,37 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
       </Card>
 
       <PreviewFields preview={wb.preview ?? null} readOnly={readOnly} t={t} onChange={(preview) => set({ preview })} />
+      {(wb.mode === 'build' || wb.mode === 'fix') && !wb.notebook && <PracticePool id={a.id} t={t} />}
     </div>
+  );
+}
+
+/** P2d-2: the AI practice jobs made from this job for learners (counts only), with Retire. */
+function PracticePool({ id, t }: { id: string; t: T }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['practice-jobs', id], queryFn: () => api<{ data: PracticeJobSummary[] }>(`/platform/simulators/${id}/practice-jobs`) });
+  const retire = useMutation({
+    mutationFn: (job: string) => api(`/platform/practice-jobs/${job}/retire`, { method: 'POST', body: {} }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['practice-jobs', id] }),
+  });
+  const list = q.data?.data ?? [];
+  if (list.length === 0) return null;
+  const live = list.filter((j) => j.current && !j.retired_at);
+  return (
+    <Card className="space-y-3 p-4">
+      <SectionTitle title={t('cj.pool.title', { n: live.length })} lead={t('cj.pool.lead')} />
+      <ul className="divide-y divide-line">
+        {list.map((j) => (
+          <li key={j.id} className="flex flex-wrap items-center gap-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className={cx('text-[13.5px] font-semibold', j.retired_at || !j.current ? 'text-muted line-through' : 'text-ink')}>{j.title}</p>
+              <p className="text-[12px] text-muted">{t('cj.pool.meta', { mode: j.mode, served: j.served, targets: j.targets.join(', ') || '—' })}</p>
+            </div>
+            {!j.retired_at && j.current && <Button size="sm" variant="ghost" disabled={retire.isPending} onClick={() => retire.mutate(j.id)}>{t('cj.pool.retire')}</Button>}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

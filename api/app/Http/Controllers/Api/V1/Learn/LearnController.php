@@ -200,6 +200,15 @@ final class LearnController extends Controller
         return response()->json(['data' => ['id' => $job->id, 'targets' => $job->targets, 'content' => ScenarioContent::localise($job->content, 'en')]]);
     }
 
+    /** P2d-2 "Practise my weak spots": the coding mistakes met most, each with a job to practise it with AI. */
+    public function weakSpots(Request $request, Enrolment $enrolment, PracticeJobs $jobs): JsonResponse
+    {
+        abort_unless($enrolment->learner_id === $this->learner($request)->id, 404);
+        $available = $jobs->available();
+
+        return response()->json(['data' => ['available' => $available, 'spots' => $available ? $jobs->weakSpots($enrolment) : []]]);
+    }
+
     public function roleplay(Request $request, Enrolment $enrolment, Activity $activity, Roleplay $roleplay, TenantContext $context): JsonResponse
     {
         $this->mineAndPublished($request, $enrolment, $activity, Activity::SCENARIO);

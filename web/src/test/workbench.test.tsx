@@ -297,3 +297,22 @@ describe('new job by AI', () => {
     expect(screen.queryByRole('button', { name: 'New job by AI' })).toBeNull();
   });
 });
+
+
+/** P2d-2: "Practise my weak spots" opens the job with an AI job aimed at that mistake. */
+describe('weak spots', () => {
+  it('asks for an AI job aimed at the mistake as soon as the workbench opens', async () => {
+    const st = { id: 'wbcode', type: 'type', target: 'code', prompt: 'wbcode', answers: ['pass'], hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] };
+    const content = { scene: 'code-workbench', pass_mark: 70, job: null, variants: [], steps: [st], workbench: { language: 'javascript', mode: 'build', file: 'a.js', task: { title: 'Add.', detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: '',
+      starter: '', tests: [{ name: 'a', call: 'add(1, 2)', expect: 3 }], hidden: [], hints: [] } } as unknown as ScenarioContent;
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    const { AiAutoContext, AiJobContext } = await import('../sim/workbench/serverRun');
+    const maker = vi.fn().mockReturnValue(new Promise(() => undefined));
+    render(<I18nProvider><AiJobContext value={maker}><AiAutoContext value={['off-by-one']}>
+      <SimRunner content={content} mode="practice" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} />
+    </AiAutoContext></AiJobContext></I18nProvider>);
+    await vi.waitFor(() => expect(maker).toHaveBeenCalledWith(['off-by-one'], []));
+    expect(await screen.findByText(/Making a new job and checking it/)).toBeInTheDocument();
+    expect(maker).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, MousePointerClick, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Trophy, Wifi, WifiOff, X } from 'lucide-react';
@@ -6,7 +6,7 @@ import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, t
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
-import { AiJobContext, FinalCodeContext, ServerRunContext, serverRunVia, type AiJob } from '../../sim/workbench/serverRun';
+import { AiAutoContext, AiJobContext, FinalCodeContext, ServerRunContext, serverRunVia, type AiJob } from '../../sim/workbench/serverRun';
 import { canExplore, Explore } from '../../components/sim/Explore';
 import { ExpertReplay } from '../../components/sim/ExpertReplay';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
@@ -60,6 +60,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const onGuidedDone = useCallback(() => { guided.mark(eid, sc.id); setWatched(true); setShow((x) => (x ? { ...x, done: true } : x)); }, [eid, sc.id]);
   // From the programme's sections: ?run=guided|practice|job starts straight away (once).
   const wanted = params.get('run');
+  // P2d-2: ?ai=tag from "Practise my weak spots" asks for an AI job aimed at that mistake.
+  const aiParam = params.get('ai');
+  const aiAuto = useMemo(() => (aiParam ? aiParam.split(',').filter((x) => /^[a-z0-9-]{2,30}$/.test(x)).slice(0, 3) : null), [aiParam]);
   const auto = useRef(false);
   useEffect(() => {
     if (auto.current || classId) return;
@@ -154,9 +157,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     return (
       <div className="sw-in mx-auto max-w-3xl">
         <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
-        <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}><FinalCodeContext value={finalCode}><AiJobContext value={sc.ai_practice && run.mode === 'practice' && navigator.onLine ? aiJob : null}>
+        <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}><FinalCodeContext value={finalCode}><AiJobContext value={sc.ai_practice && run.mode === 'practice' && navigator.onLine ? aiJob : null}><AiAutoContext value={aiAuto && run.n === 1 && run.mode === 'practice' ? aiAuto : null}>
           <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={() => setRun(null)} />
-        </AiJobContext></FinalCodeContext></ServerRunContext>
+        </AiAutoContext></AiJobContext></FinalCodeContext></ServerRunContext>
       </div>
     );
   }
