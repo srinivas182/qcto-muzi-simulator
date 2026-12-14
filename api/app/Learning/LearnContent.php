@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Learning;
 
 use App\Avatar\TrainerPresenters;
+use App\CodeRun\PracticeJobs;
 use App\Models\Activity;
 use App\Models\Attempt;
 use App\Models\ContentAsset;
@@ -79,6 +80,8 @@ final class LearnContent
             'lessons' => $lessons->pluck('id', 'code')->all(),
             'results' => ['practice' => $best->get('practice'), 'job' => $best->get('job')],
             // Sprint 6.3b: the learner may type their own words to an AI customer (conversations only, needs a connection).
+            // P2d: new coding practice jobs by AI, proven by the code runner (build and fix jobs).
+            'ai_practice' => PracticeJobs::eligible($a) && app(PracticeJobs::class)->available(),
             'roleplay' => (ScenarioContent::sceneKits()[$a->content['scene'] ?? ''] ?? '') === 'talk' && app(Roleplay::class)->available(app(TenantContext::class)->tenant()),
         ];
     }

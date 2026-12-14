@@ -175,6 +175,8 @@ export interface LearnScenario {
   audio?: ScenarioAudio | [];
   /** The provider has AI customer roleplay on (conversation scenes only; needs a connection). */
   roleplay?: boolean;
+  /** P2d: new coding practice jobs made by AI and proven by the code runner (build and fix jobs). */
+  ai_practice?: boolean;
 }
 
 /** The AI customer's judgement of a typed reply (Sprint 6.3b). */

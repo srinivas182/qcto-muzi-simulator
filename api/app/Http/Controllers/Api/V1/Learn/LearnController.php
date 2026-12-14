@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Learn;
 
 use App\Audit\AuditLogger;
 use App\CodeRun\CodeRunner;
+use App\CodeRun\PracticeJobs;
 use App\Cohorts\Enrolments;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Controller;
@@ -16,6 +17,7 @@ use App\Learning\LearnContent;
 use App\Learning\Progress;
 use App\Learning\Rewards;
 use App\Learning\Roleplay;
+use App\Learning\ScenarioContent;
 use App\Learning\SimCoach;
 use App\Models\Activity;
 use App\Models\Attempt;
@@ -23,6 +25,7 @@ use App\Models\ClassSession;
 use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LearnerRating;
+use App\Models\PracticeJob;
 use App\Models\RushScore;
 use App\Models\User;
 use App\Qcto\QctoDetails;
@@ -157,8 +160,15 @@ final class LearnController extends Controller
     public function run(Request $request, Enrolment $enrolment, Activity $activity, CodeRunner $runner): JsonResponse
     {
         $this->mineAndPublished($request, $enrolment, $activity, Activity::SCENARIO);
-        $data = $request->validate(CodeRunner::rules());
+        $data = $request->validate(CodeRunner::rules() + ['job' => ['sometimes', 'nullable', 'uuid']]);
         try {
+            // P2d: an AI practice job made from this one runs with its own checks.
+            if (($data['job'] ?? null) !== null) {
+                $job = PracticeJob::query()->where('activity_id', $activity->id)->findOrFail($data['job']);
+
+                return response()->json(['data' => $runner->run($job->language, (string) $data['code'], CodeRunner::checks($job->content, $data['which'], -1))]);
+            }
+
             return response()->json(['data' => $runner->forJob($activity, (string) $data['code'], $data['which'], (int) ($data['set'] ?? -1))]);
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 503);
@@ -169,6 +179,27 @@ final class LearnController extends Controller
      * AI customer roleplay (Sprint 6.3b): the learner's own words for a conversation step. 503 means the AI can't
      * answer now (switched off, no key, or it failed): the app shows the scripted replies instead.
      */
+    /**
+     * P2d: a new coding practice job made by AI and proven by the runner, aimed at the learner's mistakes. Practice
+     * only: it never counts for marks. The AI gets the job's text and mistake types, never the learner.
+     */
+    public function practiceJob(Request $request, Enrolment $enrolment, Activity $activity, PracticeJobs $jobs): JsonResponse
+    {
+        $this->mineAndPublished($request, $enrolment, $activity, Activity::SCENARIO);
+        $data = $request->validate(['tags' => ['sometimes', 'array', 'max:6'], 'tags.*' => ['string', 'max:30'], 'seen' => ['sometimes', 'array', 'max:40'], 'seen.*' => ['uuid']]);
+        if (! PracticeJobs::eligible($activity) || ! $jobs->available()) {
+            return response()->json(['message' => 'New jobs by AI are not available for this simulator.'], 503);
+        }
+        $targets = $jobs->targets($enrolment, $activity, array_values($data['tags'] ?? []));
+        try {
+            $job = $jobs->serve($activity, $targets, array_values($data['seen'] ?? []));
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
+
+        return response()->json(['data' => ['id' => $job->id, 'targets' => $job->targets, 'content' => ScenarioContent::localise($job->content, 'en')]]);
+    }
+
     public function roleplay(Request $request, Enrolment $enrolment, Activity $activity, Roleplay $roleplay, TenantContext $context): JsonResponse
     {
         $this->mineAndPublished($request, $enrolment, $activity, Activity::SCENARIO);

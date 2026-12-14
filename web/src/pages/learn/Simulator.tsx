@@ -6,7 +6,7 @@ import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, t
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
-import { FinalCodeContext, ServerRunContext, serverRunVia } from '../../sim/workbench/serverRun';
+import { AiJobContext, FinalCodeContext, ServerRunContext, serverRunVia, type AiJob } from '../../sim/workbench/serverRun';
 import { canExplore, Explore } from '../../components/sim/Explore';
 import { ExpertReplay } from '../../components/sim/ExpertReplay';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
@@ -96,6 +96,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
 
   const coach = useCallback((step: string, kind: 'why' | 'help', variant: string | null) =>
     api<{ data: { answer: string } }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/coach`, { method: 'POST', body: { step, kind, variant, locale } }).then((r) => r.data.answer), [eid, sc.id, locale]);
+  // P2d: a new coding practice job made by AI (practice only; needs a connection).
+  const aiJob = useCallback((tags: string[], seen: string[]) =>
+    api<{ data: AiJob }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/practice-job`, { method: 'POST', body: { tags, seen } }).then((r) => r.data), [eid, sc.id]);
   // AI customer roleplay (Sprint 6.3b): only when the provider switched it on and the device is online.
   const roleplay = useCallback((step: string, said: string, variant: string | null) =>
     api<{ data: RoleplayTurn }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/roleplay`, { method: 'POST', body: { step, said, variant, locale } }).then((r) => r.data), [eid, sc.id, locale]);
@@ -151,9 +154,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     return (
       <div className="sw-in mx-auto max-w-3xl">
         <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
-        <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}><FinalCodeContext value={finalCode}>
+        <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}><FinalCodeContext value={finalCode}><AiJobContext value={sc.ai_practice && run.mode === 'practice' && navigator.onLine ? aiJob : null}>
           <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={() => setRun(null)} />
-        </FinalCodeContext></ServerRunContext>
+        </AiJobContext></FinalCodeContext></ServerRunContext>
       </div>
     );
   }
