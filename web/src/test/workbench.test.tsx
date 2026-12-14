@@ -253,3 +253,47 @@ describe('save data and the server re-check', () => {
     localStorage.removeItem('sw.py.server');
   });
 });
+
+/** P2d: a new job by AI in practice, run with its own checks, never reported to the scenario. */
+describe('new job by AI', () => {
+  const step = (id: string, target: string, answers: string[], hints: string[] = []) => ({ id, type: 'type', target, prompt: id, answers, hints, why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] });
+  const wb = (title: string, starter: string) => ({ language: 'cpp', mode: 'build', file: 'main.cpp', task: { title, detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: '',
+    starter, tests: [{ name: 'a', call: 'f(1)', expect: 2 }], hidden: [{ name: 'h', call: 'f(2)', expect: 4 }], hints: [] });
+  const source = { scene: 'code-workbench', pass_mark: 70, job: null, variants: [], steps: [step('wbcode', 'code', ['pass'])], workbench: wb('Add.', 'int add(int a, int b) { return 0; }') } as unknown as ScenarioContent;
+  const made = { id: '7b1e8f2a-0000-4000-8000-000000000001', targets: ['cpp-int-div'], content: { scene: 'code-workbench', pass_mark: 70, job: null, variants: [],
+    steps: [step('wbcode', 'code', ['pass'], ['Double it.'])], workbench: wb('Write f(x): twice x.', 'int f(int x) { return 0; }') } as unknown as ScenarioContent };
+
+  it('swaps in the AI job, runs its own checks, and never reports to the scenario', async () => {
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    const { AiJobContext, ServerRunContext } = await import('../sim/workbench/serverRun');
+    const server = vi.fn().mockResolvedValue({ results: [{ name: 'a', ok: true, got: '2', expected: '2' }, { name: 'h', ok: true, got: '4', expected: '4' }], logs: [], error: null, timedOut: false });
+    const maker = vi.fn().mockResolvedValue(made);
+    const onMove = vi.fn();
+    render(<I18nProvider><ServerRunContext value={server}><AiJobContext value={maker}>
+      <SimRunner content={source} mode="practice" customer={null} onMove={onMove} onDone={vi.fn()} onQuit={vi.fn()} />
+    </AiJobContext></ServerRunContext></I18nProvider>);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'New job by AI' }))[0]!);
+    expect(await screen.findByText(/Made by AI, checked by our engine/)).toBeInTheDocument();
+    expect(maker).toHaveBeenCalledWith([], []);
+    expect(screen.getAllByText('Write f(x): twice x.').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Submit$/ })[0]!);
+    expect(await screen.findByText(/All checks passed, hidden ones too/)).toBeInTheDocument();
+    expect(server).toHaveBeenCalledWith('int f(int x) { return 0; }', 'visible', -1, made.id);
+    expect(onMove).not.toHaveBeenCalled();
+    // Another one: the learner is not given the same job again.
+    fireEvent.click(screen.getByRole('button', { name: 'Another AI job' }));
+    await vi.waitFor(() => expect(maker).toHaveBeenLastCalledWith([], [made.id]));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the job' }));
+    expect(screen.getAllByText('Add.').length).toBeGreaterThan(0);
+  });
+
+  it('is not offered in a real job', async () => {
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    const { AiJobContext } = await import('../sim/workbench/serverRun');
+    render(<I18nProvider><AiJobContext value={vi.fn()}>
+      <SimRunner content={source} mode="job" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} />
+    </AiJobContext></I18nProvider>);
+    await screen.findAllByText('Add.');
+    expect(screen.queryByRole('button', { name: 'New job by AI' })).toBeNull();
+  });
+});

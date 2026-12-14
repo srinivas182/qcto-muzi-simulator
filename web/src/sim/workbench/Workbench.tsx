@@ -6,7 +6,7 @@
  * Practice shows hints and the coach; a real job (counts for mastery) shows neither.
  */
 import { lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, CircleX, Code2, Download, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Ticket, Wrench, X } from 'lucide-react';
+import { CheckCircle2, CircleX, Code2, Download, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Sparkles, Ticket, Wrench, X } from 'lucide-react';
 import type { ScenarioStep, SimMode, Workbench as WorkbenchJob } from '@simuwork/core';
 import { notebookCode } from './notebookCode';
 import { Button, cx } from '../../components/ui';
@@ -15,7 +15,7 @@ import enCode from 'virtual:locale/en/code';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { runInWorker, verdict, type CodeTest, type RunResult } from '../desk/code';
 import { coach, coachCpp, coachPy, lineOf, lineOfCpp, lineOfPy, type CppMistakeTag, type MistakeTag, type PyMistakeTag } from './coach';
-import { FinalCodeContext, runFailed, ServerRunContext, type Which } from './serverRun';
+import { AiJobContext, FinalCodeContext, runFailed, ServerRunContext, type AiJob, type ServerRun, type Which } from './serverRun';
 import { Notebook } from './Notebook';
 import { PYODIDE_MB, type CellOutput } from './python';
 import { pythonDownloaded, runNotebookInWorker, runPythonInWorker, startPython } from './pyRunner';
@@ -32,9 +32,77 @@ const KEYS = ['{', '}', '(', ')', '[', ']', ';', '=', '"', "'", '=>', '+', '*', 
 // Python's on-screen keys: indent and colon matter more than braces.
 const PY_KEYS = ['    ', ':', '(', ')', '[', ']', '=', '==', '"', "'", '#', '+', '*', '.'];
 
-export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, timer, onHint, onType, onQuit }: {
+type BenchProps = {
   wb: WorkbenchJob; step: ScenarioStep; mode: SimMode; hintsUsed: number; mistakes?: number; timer?: ReactNode;
   onHint: () => void; onType: (object: string, text: string) => void; onQuit: () => void;
+};
+
+/**
+ * P2d: in practice, "New job by AI" swaps in a job the AI made for this learner's mistakes and our runner proved.
+ * It is practice only: its result never reaches the scenario, and C++ or save-data Python runs with its own checks.
+ */
+export default function Workbench(props: BenchProps) {
+  const { t } = useI18n();
+  const maker = useContext(AiJobContext);
+  const server = useContext(ServerRunContext);
+  const [job, setJob] = useState<AiJob | null>(null);
+  const [seen, setSeen] = useState<string[]>([]);
+  const [making, setMaking] = useState(false);
+  const [error, setError] = useState('');
+  const [hints, setHints] = useState(0);
+  const [done, setDone] = useState(false);
+  const can = !!maker && props.mode === 'practice' && (props.wb.mode === 'build' || props.wb.mode === 'fix') && !props.wb.notebook;
+  const make = async (tags: string[]) => {
+    if (!maker || making) return;
+    setMaking(true);
+    setError('');
+    try {
+      const next = await maker(tags, seen);
+      setSeen((s) => [...s, next.id]);
+      setJob(next);
+      setHints(0);
+      setDone(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setMaking(false);
+    }
+  };
+  const note = (making || error) && (
+    <p role="status" className={cx('rounded-xl px-3 py-2 text-[13px]', error ? 'bg-[#FDECEA] text-[#B42318]' : 'bg-brand-soft text-ink')}>
+      {error || <><Loader2 className="mr-1.5 inline size-4 animate-spin" />{t('code.ai.making')}</>}
+    </p>
+  );
+  const ai = job?.content.workbench;
+  const first = job?.content.steps[0];
+  if (job && ai && first) {
+    const own: ServerRun | null = server ? (code, which, set) => server(code, which, set, job.id) : null;
+    return (
+      <ServerRunContext value={own}>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#d8b4fe] bg-[#faf5ff] px-4 py-3">
+            <Sparkles className="size-5 shrink-0 text-[#7e22ce]" />
+            <p className="min-w-0 flex-1 text-[13.5px] text-ink">{done ? <strong>{t('code.ai.passed')}</strong> : t('code.ai.label')}</p>
+            <Button size="sm" variant="secondary" icon={<Sparkles className="size-4" />} disabled={making} onClick={() => void make([])}>{t('code.ai.another')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setJob(null); setError(''); }}>{t('code.ai.back')}</Button>
+          </div>
+          {note}
+          <Bench key={job.id} wb={ai} step={first} mode="practice" hintsUsed={hints} onHint={() => setHints((h) => h + 1)}
+            onType={(object, text) => { if (object === 'code' && text === 'pass') setDone(true); }} onQuit={props.onQuit} />
+        </div>
+      </ServerRunContext>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {note}
+      <Bench {...props} onAiJob={can ? (tags) => void make(tags) : undefined} aiBusy={making} />
+    </div>
+  );
+}
+
+function Bench({ wb, step, mode, hintsUsed, mistakes = 0, timer, onHint, onType, onQuit, onAiJob, aiBusy = false }: BenchProps & {
+  onAiJob?: (tags: string[]) => void; aiBusy?: boolean;
 }) {
   const { t } = useI18n();
   const [code, setCode] = useState(wb.starter);
@@ -252,6 +320,9 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
           onClick={() => { setSet((i) => (i + 1) % fresh.length); setRun(null); setHidden(null); setTags([]); setPreviewGot(null); }}>
           {t('code.newData')}{set >= 0 && <span className="hidden text-[12px] text-muted @md:inline"> {t('code.newDataN', { n: set + 1, total: fresh.length })}</span>}
         </Button>
+      )}
+      {practice && onAiJob && !review && !nb && (
+        <Button variant="ghost" icon={aiBusy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} disabled={busy || aiBusy || asking} title={t('code.ai.lead')} onClick={() => onAiJob(tags)}>{t('code.ai.new')}</Button>
       )}
       {practice && step.hints.length > hintsUsed && !asking && <Button variant="ghost" icon={<Lightbulb className="size-4" />} onClick={onHint}>{t('code.hint')} <span className="hidden text-[12px] text-muted @md:inline">{t('code.hintN', { used: hintsUsed, total: step.hints.length })}</span></Button>}
       <Button variant="secondary" icon={busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} disabled={busy || asking || !canRun || notReady} title={canRun ? undefined : t('code.review.predictFirst')} onClick={() => void check(false)}>{t(review ? 'code.review.runBranch' : 'code.run')}</Button>

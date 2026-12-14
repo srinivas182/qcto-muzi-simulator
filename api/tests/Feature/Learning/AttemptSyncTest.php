@@ -10,6 +10,7 @@ use App\Jobs\MakeAvatarVideo;
 use App\Jobs\MakeTrainerVideo;
 use App\Jobs\MakeTrialVideo;
 use App\Jobs\RecheckCodeAttempt;
+use App\Jobs\TopUpPracticeJobs;
 use App\Jobs\WarmHeyGenCatalogue;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
@@ -31,6 +32,7 @@ use App\Models\FlashcardState;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\PracticeJob;
 use App\Models\PracticeRun;
 use App\Models\PresenterTrial;
 use App\Models\PresenterVideo;
@@ -1505,5 +1507,83 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertArrayNotHasKey('server_check', $attempt($practice['client_id'])->result);
         $this->assertTrue($attempt($practice['client_id'])->result['passed']);
         Queue::assertPushed(RecheckCodeAttempt::class, 2);
+    }
+
+    public function test_ai_practice_jobs_are_proven_by_the_runner_pooled_and_never_see_the_learner(): void
+    {
+        config(['services.runner.url' => 'http://runner.test:8080', 'services.runner.token' => 't', 'services.anthropic.key' => 'test-key']);
+        $job = app(TenantContext::class)->runAs(null, function (): Activity {
+            $a = app(ActivityCatalogue::class)->create($this->version, ['kind' => 'scenario', 'code' => 'TS-C1', 'title' => 'Code', 'weight' => 1, 'required' => false], []);
+            app(ActivityCatalogue::class)->publish($a);
+            $a->update(['content' => ScenarioContent::clean(['scene' => 'code-workbench', 'pass_mark' => 70, 'outcome' => 'TS-2.2', 'workbench' => [
+                'language' => 'javascript', 'mode' => 'build', 'task' => ['title' => 'Add.', 'detail' => '', 'lines' => ''], 'starter' => '', 'solution' => 'function add(a, b) { return a + b; }',
+                'tests' => [['name' => 'a', 'call' => 'add(1, 2)', 'expect' => 3]], 'hidden' => [['name' => 'h', 'call' => 'add(0, 0)', 'expect' => 0]], 'hints' => [],
+            ]])[0]]);
+
+            return $a;
+        }, platform: true);
+        $this->a['C1'] = $job;
+        // The learner kept joining text instead of adding (kept with an earlier attempt).
+        $this->sync([$this->item('C1', ['client_id' => (string) Str::uuid(), 'mode' => 'practice', 'result' => ['events' => [['step' => 'wbcode', 'action' => 'type', 'value' => 'code=fail:joined-text,wrong-value']]]])])->assertOk();
+        $base = "/learn/enrolments/{$this->enrolment->id}/scenarios/{$job->id}";
+        $this->fresh()->getJson($this->url($base), $this->bearer($this->token))->assertOk()->assertJsonPath('data.ai_practice', true);
+
+        $draft = ['mode' => 'build', 'task' => ['title' => 'Write fare(trips, price): the total taxi fare.', 'detail' => 'Return a number', 'lines' => '1-3'],
+            'ticket' => ['from' => 'Sipho', 'role' => 'Rank marshal, Bree taxi rank', 'text' => 'Add up the fares.'], 'requirements' => ['Multiply trips by price.'],
+            'example' => 'fare(2, 15) gives 30', 'starter' => "function fare(trips, price) {\n}\n", 'solution' => "function fare(trips, price) {\n  return trips * price;\n}\n",
+            'tests' => [['name' => 'Two', 'call' => 'fare(2, 15)', 'expect' => 999], ['name' => 'None', 'call' => 'fare(0, 15)'], ['name' => 'One', 'call' => 'fare(1, 20)']],
+            'hidden' => [['name' => 'Many', 'call' => 'fare(12, 18.5)'], ['name' => 'Text', 'call' => 'fare(3, 10)']], 'hints' => ['Multiply.', 'trips * price', 'Return it.'], 'targets' => ['joined-text']];
+        $ok = fn (array $got) => ['results' => array_map(fn ($g) => ['name' => 'x', 'ok' => true, 'got' => $g, 'expected' => $g], $got), 'logs' => [], 'error' => null, 'timedOut' => false];
+        Http::fake([
+            'api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode($draft)]]]),
+            'runner.test:8080/run' => Http::sequence()
+                ->push($ok(['30', '0', '20', '222', '30']))  // the solution's answers become the expected values
+                ->push($ok(['30', '0', '20', '222', '30']))  // the solution passes them
+                ->push(['results' => [['name' => 'x', 'ok' => false, 'got' => 'undefined', 'expected' => '30']], 'logs' => [], 'error' => null, 'timedOut' => false]) // the starter fails
+                ->push($ok(['30', '0', '20'])),             // a learner's run of the AI job
+        ]);
+        $made = $this->fresh()->postJson($this->url("{$base}/practice-job"), ['tags' => ['off-by-one', 'nonsense']], $this->bearer($this->token))->assertOk();
+        $made->assertJsonPath('data.targets', ['joined-text'])->assertJsonPath('data.content.workbench.tests.0.expect', 30)->assertJsonPath('data.content.workbench.hidden.0.expect', 222)
+            ->assertJsonMissingPath('data.content.workbench.solution')->assertJsonPath('data.content.steps.0.hints.1', 'trips * price');
+        Http::assertSent(function ($r): bool {
+            if (! str_contains($r->url(), 'anthropic')) {
+                return false;
+            }
+            $body = (string) json_encode($r->data());
+
+            return str_contains($body, '\"+\" joining text') && str_contains($body, 'off-by-one loop bounds') && ! str_contains($body, $this->enrolment->learner_id) && ! str_contains($body, $this->enrolment->id);
+        });
+
+        // The learner's runs use the AI job's own checks.
+        $this->fresh()->postJson($this->url("{$base}/run"), ['code' => 'function fare(t, p) { return t * p; }', 'which' => 'visible', 'job' => $made->json('data.id')], $this->bearer($this->token))->assertOk();
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'runner') && array_column($r['tests'] ?? [], 'call') === ['fare(2, 15)', 'fare(0, 15)', 'fare(1, 20)']);
+
+        // The next request is served from the pool: no new AI call; the small pool is topped up in the background.
+        Queue::fake();
+        $this->fresh()->postJson($this->url("{$base}/practice-job"), [], $this->bearer($this->token))->assertOk()->assertJsonPath('data.id', $made->json('data.id'));
+        Http::assertSentCount(5);
+        Queue::assertPushed(TopUpPracticeJobs::class, fn (TopUpPracticeJobs $j) => $j->activityId === $job->id && $j->targets === ['joined-text']);
+    }
+
+    public function test_an_ai_job_that_fails_the_proof_is_never_served(): void
+    {
+        config(['services.runner.url' => 'http://runner.test:8080', 'services.runner.token' => 't', 'services.anthropic.key' => 'test-key']);
+        $job = app(TenantContext::class)->runAs(null, function (): Activity {
+            $a = app(ActivityCatalogue::class)->create($this->version, ['kind' => 'scenario', 'code' => 'TS-C1', 'title' => 'Code', 'weight' => 1, 'required' => false], []);
+            app(ActivityCatalogue::class)->publish($a);
+            $a->update(['content' => ScenarioContent::clean(['scene' => 'code-workbench', 'pass_mark' => 70, 'workbench' => [
+                'language' => 'python', 'mode' => 'build', 'task' => ['title' => 'Add.', 'detail' => '', 'lines' => ''], 'starter' => '', 'solution' => 'def add(a, b):\n    return a + b\n',
+                'tests' => [['name' => 'a', 'call' => 'add(1, 2)', 'expect' => 3]], 'hidden' => [], 'hints' => [],
+            ]])[0]]);
+
+            return $a;
+        }, platform: true);
+        $draft = ['mode' => 'build', 'task' => ['title' => 'Write it.'], 'starter' => 'def f(x):\n    return x * 2\n', 'solution' => 'def f(x):\n    return x * 2\n',
+            'tests' => [['call' => 'f(1)'], ['call' => 'f(2)'], ['call' => 'f(3)']], 'hidden' => [['call' => 'f(4)'], ['call' => 'f(5)']]];
+        $ok = ['results' => array_map(fn ($g) => ['name' => 'x', 'ok' => true, 'got' => (string) $g, 'expected' => (string) $g], [2, 4, 6, 8, 10]), 'logs' => [], 'error' => null, 'timedOut' => false];
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode($draft)]]]), 'runner.test:8080/run' => Http::response($ok)]);
+        $this->fresh()->postJson($this->url("/learn/enrolments/{$this->enrolment->id}/scenarios/{$job->id}/practice-job"), [], $this->bearer($this->token))
+            ->assertStatus(503)->assertJsonPath('message', 'The starting code already passes every check.');
+        $this->assertSame(0, PracticeJob::query()->count());
     }
 }

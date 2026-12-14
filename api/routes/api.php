@@ -347,6 +347,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learn/enrolments/{enrolment}/scenarios/{activity}/roleplay', [LearnController::class, 'roleplay'])->whereUuid(['enrolment', 'activity'])->middleware('throttle:30,1')->name('learn.roleplay');
                 Route::post('/learn/enrolments/{enrolment}/scenarios/{activity}/coach', [LearnController::class, 'coach'])->whereUuid(['enrolment', 'activity'])->middleware('throttle:20,1')->name('learn.coach');
                 Route::post('/learn/enrolments/{enrolment}/scenarios/{activity}/run', [LearnController::class, 'run'])->whereUuid(['enrolment', 'activity'])->middleware('throttle:30,1')->name('learn.run'); // P2c
+                Route::post('/learn/enrolments/{enrolment}/scenarios/{activity}/practice-job', [LearnController::class, 'practiceJob'])->whereUuid(['enrolment', 'activity'])->middleware('throttle:12,60')->name('learn.practice-job'); // P2d
                 Route::get('/learn/enrolments/{enrolment}/scenarios/{activity}', [LearnController::class, 'scenario'])->whereUuid(['enrolment', 'activity'])->name('learn.scenario');
                 Route::post('/learn/attempts/sync', [LearnController::class, 'sync'])->middleware('throttle:60,1')->name('learn.sync');
                 Route::post('/learn/listen', LearnListenController::class)->middleware('throttle:20,1')->name('learn.listen'); // M1: say a reply in the app
