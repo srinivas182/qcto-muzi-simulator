@@ -9,7 +9,7 @@ export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
 /** `kit`: bench (3D, the default), desk (simulated desktop apps, Sprint 6.2), talk, or code (P2a coding workbench). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git'; detail_kb?: number; objects: Record<string, SceneObject> }
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -289,6 +289,15 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
   'code-workbench': { id: 'code-workbench', title: 'Coding workbench (write, fix and test code)', kit: 'code', programmes: ['javascript-programmer', 'python-programmer', 'cpp-programmer', 'spatial-data-scientist'], objects: {
     code: o('ready', 'Your code', 'Ikhodi yakho', 'Ikhowudi yakho', 'Jou kode'),
     why: o('empty', 'Why it broke', 'Kungani kwaphuka', 'Kutheni kwaphuka', 'Hoekom dit gebreek het'),
+  } },
+  // P4-1: the security log desk. Logs made by the engine from a seed, one attack trail hidden in the noise.
+  'soc-logs': { id: 'soc-logs', title: 'Security log investigation (find the attack in the logs)', kit: 'logs', programmes: ['cybersecurity-defender'], objects: {
+    ip: o('empty', "Attacker's IP address", 'Ikheli le-IP lomhlaseli', 'Idilesi ye-IP yomhlaseli', 'Aanvaller se IP-adres'),
+    technique: o('empty', 'The technique', 'Indlela', 'Indlela', 'Die tegniek'),
+    first: o('empty', 'The first line of the attack', 'Umugqa wokuqala wokuhlasela', 'Umgca wokuqala wohlaselo', 'Die eerste reël van die aanval'),
+    detail: o('empty', 'The detail', 'Imininingwane', 'Iinkcukacha', 'Die besonderheid'),
+    action: o('empty', 'Your response', 'Impendulo yakho', 'Impendulo yakho', 'Jou reaksie'),
+    why: o('empty', 'Incident note', 'Inothi lesehlakalo', 'Inqaku lesiganeko', 'Voorvalnota'),
   } },
   // P2b-3: the Git simulator. One job on a small repository; "git" reports pass when every goal is met.
   'git-terminal': { id: 'git-terminal', title: 'Git terminal (branches, merges, pull requests)', kit: 'git', programmes: ['javascript-programmer', 'python-programmer', 'cpp-programmer'], objects: {

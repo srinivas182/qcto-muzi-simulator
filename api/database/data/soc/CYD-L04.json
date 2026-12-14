@@ -1,0 +1,79 @@
+{
+ "code": "CYD-L04",
+ "title": "A refund email",
+ "summary": "A staff member may have clicked a fake SARS refund link.",
+ "family": "Phishing",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "CYD-PM02-PA0103",
+  "CYD-PM02-PA0405"
+ ],
+ "content": {
+  "scene": "soc-logs",
+  "pass_mark": 70,
+  "outcome": "CYD-PM02-PA0103",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "soc": {
+   "task": {
+    "title": "Trace the phishing attack through the mail and web proxy logs.",
+    "detail": "Office computers use 10.0.1.x addresses. Everything else comes from outside."
+   },
+   "ticket": {
+    "from": "Pieter",
+    "role": "Office manager, Karoo Accounting, George",
+    "text": "Someone said they got a refund email from SARS and their computer is acting strangely. Please check."
+   },
+   "cases": [
+    {
+     "attack": "phishing",
+     "seed": 7,
+     "answers": {
+      "ip": "102.65.122.205",
+      "technique": "Phishing link",
+      "first": "L052",
+      "detail": "lerato.k",
+      "action": "Isolate the computer from the network"
+     }
+    },
+    {
+     "attack": "phishing",
+     "seed": 13,
+     "answers": {
+      "ip": "102.65.220.153",
+      "technique": "Phishing link",
+      "first": "L047",
+      "detail": "naledi.z",
+      "action": "Isolate the computer from the network"
+     }
+    },
+    {
+     "attack": "phishing",
+     "seed": 29,
+     "answers": {
+      "ip": "196.25.149.205",
+      "technique": "Phishing link",
+      "first": "L040",
+      "detail": "ayesha.p",
+      "action": "Isolate the computer from the network"
+     }
+    },
+    {
+     "attack": "phishing",
+     "seed": 53,
+     "answers": {
+      "ip": "41.13.179.204",
+      "technique": "Phishing link",
+      "first": "L044",
+      "detail": "thabo.m",
+      "action": "Isolate the computer from the network"
+     }
+    }
+   ]
+  }
+ }
+}

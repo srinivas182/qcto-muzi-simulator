@@ -16,6 +16,7 @@ const Scene3D = lazy(() => import('./Scene3D'));
 const Desk = lazy(() => import('../../sim/desk/Desk'));
 const Workbench = lazy(() => import('../../sim/workbench/Workbench'));
 const GitLab = lazy(() => import('../../sim/git/GitLab'));
+const LogDesk = lazy(() => import('../../sim/soc/LogDesk'));
 
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
@@ -259,6 +260,18 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
         <Workbench key={content.workbench.file + content.workbench.task.title} wb={content.workbench} step={step} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
           timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} />
+      </Suspense>
+    );
+  }
+
+  // P4-1: a log investigation is its own log desk, scored through the same steps (one case per variant).
+  if (SCENE_INFO[content.scene]?.kit === 'logs' && content.soc) {
+    return (
+      <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
+        <LogDesk key={s.variant ?? 'case'} job={content.soc} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
+          timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
+          onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
+          practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />
       </Suspense>
     );
   }

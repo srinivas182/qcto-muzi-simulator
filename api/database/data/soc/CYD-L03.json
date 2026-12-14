@@ -1,0 +1,78 @@
+{
+ "code": "CYD-L03",
+ "title": "The firewall is noisy",
+ "summary": "Something is knocking on every door of the server. Find out who.",
+ "family": "Network traffic",
+ "difficulty": "easy",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "CYD-PM02-PA0302"
+ ],
+ "content": {
+  "scene": "soc-logs",
+  "pass_mark": 70,
+  "outcome": "CYD-PM02-PA0302",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "soc": {
+   "task": {
+    "title": "Investigate the firewall logs and respond.",
+    "detail": "Office computers use 10.0.1.x addresses. Everything else comes from outside."
+   },
+   "ticket": {
+    "from": "Ayesha",
+    "role": "Network administrator, Coastline Clinic, Durban",
+    "text": "The firewall logged many blocked connections in a few seconds. Is it an attack?"
+   },
+   "cases": [
+    {
+     "attack": "portscan",
+     "seed": 3,
+     "answers": {
+      "ip": "105.224.43.193",
+      "technique": "Port scan",
+      "first": "L045",
+      "detail": "19",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "portscan",
+     "seed": 19,
+     "answers": {
+      "ip": "102.65.190.1",
+      "technique": "Port scan",
+      "first": "L034",
+      "detail": "17",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "portscan",
+     "seed": 31,
+     "answers": {
+      "ip": "102.65.59.114",
+      "technique": "Port scan",
+      "first": "L058",
+      "detail": "11",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "portscan",
+     "seed": 47,
+     "answers": {
+      "ip": "102.65.52.104",
+      "technique": "Port scan",
+      "first": "L035",
+      "detail": "16",
+      "action": "Block the IP address at the firewall"
+     }
+    }
+   ]
+  }
+ }
+}

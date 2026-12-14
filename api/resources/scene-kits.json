@@ -18,5 +18,6 @@
   "phone-call": "talk",
   "shop-counter": "talk",
   "code-workbench": "code",
+  "soc-logs": "logs",
   "git-terminal": "git"
 }

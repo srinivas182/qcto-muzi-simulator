@@ -267,6 +267,14 @@
     "code": "ready",
     "why": "empty"
   },
+  "soc-logs": {
+    "ip": "empty",
+    "technique": "empty",
+    "first": "empty",
+    "detail": "empty",
+    "action": "empty",
+    "why": "empty"
+  },
   "git-terminal": {
     "git": "ready"
   }

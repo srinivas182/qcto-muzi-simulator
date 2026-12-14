@@ -59,6 +59,8 @@ export interface ScenarioContent {
   workbench?: Workbench;
   /** P2b-3: a Git simulator job (scene kit "git"). Its one step is built by the server. */
   git?: GitLevel;
+  /** P4-1: a security log investigation (scene kit "logs"). Each case is a seed the log engine turns into logs. */
+  soc?: SocJob;
   /** P2a-3: a coding job's outcome (the server puts it on every step it builds). */
   outcome?: string | null;
 }
@@ -99,6 +101,13 @@ export interface Workbench {
 }
 
 /** P2b-3: a Git job: the request, the repository it starts from, and the goals checked on the end state. */
+/** P4-1: a log investigation job. A case (one per variant) names the attack and the seed of its logs. */
+export interface SocJob {
+  task: { title: string; detail: string };
+  ticket: { from: string; role: string; text: string } | null;
+  cases: { id: string; attack: 'bruteforce' | 'sqli' | 'portscan' | 'phishing'; seed: number }[];
+}
+
 export interface GitLevel {
   task: { title: string; detail: string };
   ticket: { from: string; role: string; text: string } | null;

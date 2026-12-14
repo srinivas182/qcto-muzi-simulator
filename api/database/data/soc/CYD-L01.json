@@ -1,0 +1,79 @@
+{
+ "code": "CYD-L01",
+ "title": "Morning shift: too many failed logins",
+ "summary": "Find who is guessing passwords on the server, and stop them.",
+ "family": "Event logs",
+ "difficulty": "easy",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "CYD-PM02-PA0301",
+  "CYD-PM02-PA0404"
+ ],
+ "content": {
+  "scene": "soc-logs",
+  "pass_mark": 70,
+  "outcome": "CYD-PM02-PA0301",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "soc": {
+   "task": {
+    "title": "Read the morning's logs, find the attack, and respond.",
+    "detail": "Office computers use 10.0.1.x addresses. Everything else comes from outside."
+   },
+   "ticket": {
+    "from": "Lindiwe",
+    "role": "IT manager, Ubuntu Logistics, Pinetown",
+    "text": "The server sent an alert about failed logins before 09:00. Please check the logs and tell me what happened."
+   },
+   "cases": [
+    {
+     "attack": "bruteforce",
+     "seed": 11,
+     "answers": {
+      "ip": "196.25.43.105",
+      "technique": "Password guessing (brute force)",
+      "first": "L052",
+      "detail": "thabo.m",
+      "action": "Reset the password and end the sessions"
+     }
+    },
+    {
+     "attack": "bruteforce",
+     "seed": 23,
+     "answers": {
+      "ip": "196.25.209.27",
+      "technique": "Password guessing (brute force)",
+      "first": "L038",
+      "detail": "thabo.m",
+      "action": "Reset the password and end the sessions"
+     }
+    },
+    {
+     "attack": "bruteforce",
+     "seed": 37,
+     "answers": {
+      "ip": "102.65.99.43",
+      "technique": "Password guessing (brute force)",
+      "first": "L059",
+      "detail": "pieter.v",
+      "action": "Reset the password and end the sessions"
+     }
+    },
+    {
+     "attack": "bruteforce",
+     "seed": 41,
+     "answers": {
+      "ip": "154.0.103.211",
+      "technique": "Password guessing (brute force)",
+      "first": "L050",
+      "detail": "sipho.d",
+      "action": "Reset the password and end the sessions"
+     }
+    }
+   ]
+  }
+ }
+}
