@@ -1,0 +1,190 @@
+{
+  "code": "SIDS-N03",
+  "title": "Stand area by coordinates",
+  "summary": "Fix the area computation that under-measures every stand.",
+  "family": "Quantities",
+  "difficulty": "medium",
+  "minutes": 18,
+  "weight": 1,
+  "outcomes": [
+    "SIDS-PM02-PA0103",
+    "SIDS-PM02-PA0102"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "SIDS-PM02-PA0103",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "file": "fieldbook.py",
+      "requirements": [
+        "Area = ½ |Σ (Eᵢ × Nᵢ₊₁ − Eᵢ₊₁ × Nᵢ)|, going round all the corners.",
+        "The last corner joins back to the first.",
+        "Return square metres rounded to 2 decimals."
+      ],
+      "example": "area([(0, 0), (30, 0), (30, 20), (0, 20)]) gives 600.0",
+      "hidden": [
+        {
+          "name": "Far from the origin",
+          "call": "area([(5000, 5000), (5010, 5000), (5010, 5010), (5000, 5010)])",
+          "expect": 100
+        }
+      ],
+      "hints": [
+        "Does the loop ever use the side from the last corner back to the first?",
+        "range(len(corners) - 1) stops one side short.",
+        "Loop over every corner and use corners[(i + 1) % len(corners)] for the next one."
+      ],
+      "preview": null,
+      "mode": "fix",
+      "task": {
+        "title": "area(corners) gives the wrong area for every stand. Find the bug and fix it.",
+        "detail": "Change as little as you can",
+        "lines": "3–7"
+      },
+      "topic": "area by coordinates (the shoelace formula) and closing the figure (PM-02 PA0103, PA0102)",
+      "ticket": {
+        "from": "Mr Venter",
+        "role": "Land surveyor, Mangaung Metro",
+        "text": "The areas on the general plan don't match the deeds office. A 30 × 20 m stand comes out as 300 m², not 600 m²."
+      },
+      "starter": "",
+      "solution": "",
+      "notebook": {
+        "cells": [
+          {
+            "kind": "text",
+            "text": "Stand 2201 in Botshabelo, corners in order round the stand (Easting, Northing)."
+          },
+          {
+            "kind": "code",
+            "source": "stand = [(320.00, 140.00), (352.50, 142.10), (349.80, 171.40), (318.20, 168.90)]\nplot([(f\"{i + 1}\", e, n) for i, (e, n) in enumerate(stand)], lines=[(\"1\", \"2\"), (\"2\", \"3\"), (\"3\", \"4\"), (\"4\", \"1\")], title=\"Stand 2201\")",
+            "edit": false
+          },
+          {
+            "kind": "code",
+            "source": "def area(corners):\n    total = 0\n    for i in range(len(corners) - 1):\n        e1, n1 = corners[i]\n        e2, n2 = corners[i + 1]\n        total += e1 * n2 - e2 * n1\n    return round(abs(total) / 2, 2)\n",
+            "edit": true,
+            "solution": "def area(corners):\n    total = 0\n    for i in range(len(corners)):\n        e1, n1 = corners[i]\n        e2, n2 = corners[(i + 1) % len(corners)]\n        total += e1 * n2 - e2 * n1\n    return round(abs(total) / 2, 2)\n"
+          },
+          {
+            "kind": "code",
+            "source": "print(\"Stand 2201:\", area(stand), \"m²\")",
+            "edit": false
+          }
+        ]
+      },
+      "tests": [
+        {
+          "name": "30 × 20 m stand",
+          "call": "area([(0, 0), (30, 0), (30, 20), (0, 20)])",
+          "expect": 600
+        },
+        {
+          "name": "Stand 2201",
+          "call": "area(stand)",
+          "expect": 937.83
+        },
+        {
+          "name": "Triangle",
+          "call": "area([(0, 0), (40, 0), (0, 30)])",
+          "expect": 600
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Stand 1",
+            "call": "area([(553.36, 821.96), (583.31, 821.96), (583.31, 850.59), (553.36, 850.59)])",
+            "expect": 857.47
+          },
+          {
+            "name": "Stand 2",
+            "call": "area([(320.3, 322.09), (330.58, 322.09), (330.58, 336.42), (320.3, 336.42)])",
+            "expect": 147.31
+          },
+          {
+            "name": "Stand 3",
+            "call": "area([(209.27, 772.84), (234.31, 772.84), (234.31, 806.54), (209.27, 806.54)])",
+            "expect": 843.85
+          },
+          {
+            "name": "Stand 4",
+            "call": "area([(367.08, 535.65), (396.91, 535.65), (396.91, 572.77), (367.08, 572.77)])",
+            "expect": 1107.29
+          }
+        ],
+        [
+          {
+            "name": "Stand 1",
+            "call": "area([(184.75, 356.1), (206.73, 356.1), (206.73, 387.01), (184.75, 387.01)])",
+            "expect": 679.4
+          },
+          {
+            "name": "Stand 2",
+            "call": "area([(405.73, 354.84), (444.09, 354.84), (444.09, 392.52), (405.73, 392.52)])",
+            "expect": 1445.4
+          },
+          {
+            "name": "Stand 3",
+            "call": "area([(409.6, 290.32), (425.15, 290.32), (425.15, 325.96), (409.6, 325.96)])",
+            "expect": 554.2
+          },
+          {
+            "name": "Stand 4",
+            "call": "area([(772.19, 507), (801.76, 507), (801.76, 536.27), (772.19, 536.27)])",
+            "expect": 865.51
+          }
+        ],
+        [
+          {
+            "name": "Stand 1",
+            "call": "area([(623.35, 389.09), (650.40, 389.09), (650.40, 408.03), (623.35, 408.03)])",
+            "expect": 512.33
+          },
+          {
+            "name": "Stand 2",
+            "call": "area([(420.9, 593.2), (453.50, 593.2), (453.50, 629.70), (420.9, 629.70)])",
+            "expect": 1189.9
+          },
+          {
+            "name": "Stand 3",
+            "call": "area([(286.64, 248.92), (325.06, 248.92), (325.06, 278.59), (286.64, 278.59)])",
+            "expect": 1139.92
+          },
+          {
+            "name": "Stand 4",
+            "call": "area([(414.08, 495.79), (444.34, 495.79), (444.34, 522.80), (414.08, 522.80)])",
+            "expect": 817.32
+          }
+        ],
+        [
+          {
+            "name": "Stand 1",
+            "call": "area([(747.22, 236.24), (766.50, 236.24), (766.50, 255.06), (747.22, 255.06)])",
+            "expect": 362.85
+          },
+          {
+            "name": "Stand 2",
+            "call": "area([(770.32, 637.87), (806.76, 637.87), (806.76, 654.93), (770.32, 654.93)])",
+            "expect": 621.67
+          },
+          {
+            "name": "Stand 3",
+            "call": "area([(229.44, 663.24), (257.51, 663.24), (257.51, 676.76), (229.44, 676.76)])",
+            "expect": 379.51
+          },
+          {
+            "name": "Stand 4",
+            "call": "area([(441.53, 546.17), (464.54, 546.17), (464.54, 558.94), (441.53, 558.94)])",
+            "expect": 293.84
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const e0 = r.money(100, 900); const n0 = r.money(100, 900); const w = r.money(10, 40); const h = r.money(10, 40); return { name: `Stand ${n}`, call: `area([(${e0}, ${n0}), (${(e0 + w).toFixed(2)}, ${n0}), (${(e0 + w).toFixed(2)}, ${(n0 + h).toFixed(2)}), (${e0}, ${(n0 + h).toFixed(2)})])` }; })"
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "code": "SIDS-N01",
+  "title": "The join: distance and bearing between two beacons",
+  "summary": "Compute the join between coordinated beacons for a stand in Protea Glen.",
+  "family": "Coordinates",
+  "difficulty": "medium",
+  "minutes": 20,
+  "weight": 1,
+  "outcomes": [
+    "SIDS-PM01-PA0104",
+    "SIDS-PM01-PA0201"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "SIDS-PM01-PA0104",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "file": "fieldbook.py",
+      "requirements": [
+        "distance = √(ΔE² + ΔN²)",
+        "bearing = atan2(ΔE, ΔN), in degrees, from 0 to 360",
+        "Return (distance, bearing), rounded to 3 and 4 decimals."
+      ],
+      "example": "join((1000, 1000), (1100, 1100)) gives (141.421, 45.0)",
+      "hidden": [
+        {
+          "name": "Due south",
+          "call": "join((0, 0), (0, -12.5))",
+          "expect": [
+            12.5,
+            180
+          ]
+        },
+        {
+          "name": "C to A",
+          "call": "join(beacons[\"C\"], beacons[\"A\"])",
+          "expect": [
+            35.346,
+            328.8194
+          ]
+        }
+      ],
+      "hints": [
+        "ΔE = b[0] - a[0] and ΔN = b[1] - a[1].",
+        "math.atan2(de, dn) gives the angle from north in radians: change it with math.degrees().",
+        "A negative angle is a bearing past 180°: add % 360."
+      ],
+      "preview": null,
+      "mode": "build",
+      "task": {
+        "title": "Write join(a, b): the horizontal distance (m, 3 decimals) and bearing (degrees from north, clockwise, 4 decimals) from beacon a to beacon b.",
+        "detail": "Coordinates are (Easting, Northing) on the site grid",
+        "lines": "5–8"
+      },
+      "topic": "joins from coordinates: Pythagoras and atan2 (PM-01 PA0104, PA0201)",
+      "ticket": {
+        "from": "Thandeka Mahlangu",
+        "role": "Survey technician, Protea Glen Ext 31",
+        "text": "Before we set out the new stand, check the joins between the beacons in the field book. The plan must agree with the ground."
+      },
+      "starter": "",
+      "solution": "",
+      "notebook": {
+        "cells": [
+          {
+            "kind": "text",
+            "text": "Protea Glen Ext 31: the field book gives three beacons of stand 4512 on the site grid (Easting, Northing in metres)."
+          },
+          {
+            "kind": "code",
+            "source": "beacons = {\n    \"A\": (2150.000, 3420.000),\n    \"B\": (2187.450, 3448.120),\n    \"C\": (2168.300, 3389.760),\n}\nplot([(k, e, n) for k, (e, n) in beacons.items()], lines=[(\"A\", \"B\"), (\"B\", \"C\"), (\"C\", \"A\")], title=\"Stand 4512\")",
+            "edit": false
+          },
+          {
+            "kind": "text",
+            "text": "Write join(a, b). A bearing is measured clockwise from north: east is 90°, south 180°, west 270°."
+          },
+          {
+            "kind": "code",
+            "source": "import math\n\n\ndef join(a, b):\n    # a and b are (Easting, Northing)\n    pass\n",
+            "edit": true,
+            "solution": "import math\n\n\ndef join(a, b):\n    de = b[0] - a[0]\n    dn = b[1] - a[1]\n    distance = math.hypot(de, dn)\n    bearing = math.degrees(math.atan2(de, dn)) % 360\n    return round(distance, 3), round(bearing, 4)\n"
+          },
+          {
+            "kind": "text",
+            "text": "Check your joins around the stand."
+          },
+          {
+            "kind": "code",
+            "source": "table([(f\"{p}→{q}\", *join(beacons[p], beacons[q])) for p, q in ((\"A\", \"B\"), (\"B\", \"C\"), (\"C\", \"A\"))], headers=[\"Join\", \"Distance (m)\", \"Bearing (°)\"])",
+            "edit": false
+          }
+        ]
+      },
+      "tests": [
+        {
+          "name": "A to B",
+          "call": "join(beacons[\"A\"], beacons[\"B\"])",
+          "expect": [
+            46.832,
+            53.0983
+          ]
+        },
+        {
+          "name": "Due east",
+          "call": "join((0, 0), (25, 0))",
+          "expect": [
+            25,
+            90
+          ]
+        },
+        {
+          "name": "South-west",
+          "call": "join((100, 100), (60, 70))",
+          "expect": [
+            50,
+            233.1301
+          ]
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Join 1",
+            "call": "join((2133.4, 3707.34), (2330.14, 2863.38))",
+            "expect": [
+              866.588,
+              166.8778
+            ]
+          },
+          {
+            "name": "Join 2",
+            "call": "join((1550.75, 1832.83), (1018.36, 1433.25))",
+            "expect": [
+              665.66,
+              233.1103
+            ]
+          },
+          {
+            "name": "Join 3",
+            "call": "join((1273.18, 3523.15), (2002.48, 3370.47))",
+            "expect": [
+              745.111,
+              101.8242
+            ]
+          },
+          {
+            "name": "Join 4",
+            "call": "join((1667.71, 2633.69), (2321.74, 3712.15))",
+            "expect": [
+              1261.282,
+              31.2346
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Join 1",
+            "call": "join((1211.88, 1960.36), (1798.97, 3091.36))",
+            "expect": [
+              1274.298,
+              27.4333
+            ]
+          },
+          {
+            "name": "Join 2",
+            "call": "join((1764.33, 1955.66), (2890.97, 3767.51))",
+            "expect": [
+              2133.569,
+              31.8741
+            ]
+          },
+          {
+            "name": "Join 3",
+            "call": "join((1774.01, 1713.7), (1370.25, 3564.45))",
+            "expect": [
+              1894.28,
+              347.6932
+            ]
+          },
+          {
+            "name": "Join 4",
+            "call": "join((2680.48, 2526.26), (2304.52, 2927.19))",
+            "expect": [
+              549.628,
+              316.8409
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Join 1",
+            "call": "join((2308.36, 2084.08), (2136.44, 1894.11))",
+            "expect": [
+              256.213,
+              222.1446
+            ]
+          },
+          {
+            "name": "Join 2",
+            "call": "join((1802.26, 2849.5), (2506.41, 3649.56))",
+            "expect": [
+              1065.797,
+              41.3517
+            ]
+          },
+          {
+            "name": "Join 3",
+            "call": "join((1466.61, 1558.44), (2894.96, 2966.55))",
+            "expect": [
+              2005.731,
+              45.4088
+            ]
+          },
+          {
+            "name": "Join 4",
+            "call": "join((1785.21, 2484.23), (2350.39, 2700.81))",
+            "expect": [
+              605.256,
+              69.0329
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Join 1",
+            "call": "join((2618.06, 1510.89), (1618.88, 1882.49))",
+            "expect": [
+              1066.043,
+              290.4004
+            ]
+          },
+          {
+            "name": "Join 2",
+            "call": "join((2675.8, 3017.02), (2762.45, 1705.59))",
+            "expect": [
+              1314.289,
+              176.2198
+            ]
+          },
+          {
+            "name": "Join 3",
+            "call": "join((1323.59, 3112.15), (2204.58, 1352.28))",
+            "expect": [
+              1968.067,
+              153.4075
+            ]
+          },
+          {
+            "name": "Join 4",
+            "call": "join((1853.82, 2673.13), (1867.16, 1276.78))",
+            "expect": [
+              1396.414,
+              179.4526
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Join ${n}`, call: `join((${r.money(1000, 3000)}, ${r.money(1000, 4000)}), (${r.money(1000, 3000)}, ${r.money(1000, 4000)}))` }))"
+  }
+}

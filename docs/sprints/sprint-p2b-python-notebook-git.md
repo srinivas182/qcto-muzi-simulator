@@ -130,3 +130,91 @@ Every coding programme's PM-01 asks for Git ("Getting started with GIT").
 | Generic tracebacks | Python coach in plain words, pointing at the line | Done |
 | Low-data learners | Server-run Python in "save data" mode | Proposed (P2c, with the C++ sandbox) |
 | Python job text in other languages | Translate the task, ticket and hints | Proposed (after P2b) |
+
+## P2b-2 spec: the survey notebook (Spatial Intelligence Data Scientist)
+**What the curriculum asks.** SP-210604's practical modules are survey and geospatial computation:
+- PM-01: distance and direction between two coordinated points (PA0104, PA0201), fixing a point by polar
+  (PA0204), levelling (PA0202), taping (PA0205);
+- PM-02: the position of a point from observations (PA0101), quantities from plotted data (PA0103), reducing
+  distances (PA0104), verifying field measurements (PA0201).
+
+These are calculations a surveyor does in a field book or a spreadsheet. A notebook with a plan of the points fits
+them better than an app-style coding job.
+
+**What the leaders do.**
+- Jupyter, Colab and Kaggle: cells run in any order, with output under each cell.
+- nbgrader and Codio grade the variables left after the notebook runs.
+- Survey software (Trimble Business Center, Leica Infinity) does the computations for the surveyor; training
+  courses teach them on paper or in Excel.
+
+**Their weaknesses for our learners.**
+- Cells run out of order give results the code no longer explains, and graders check only the end state.
+- Generic data science datasets: nothing about a site in Soweto or a stand being fixed for a title deed.
+- The software hides the computation. The QCTO assessor wants the learner to compute the join and the area.
+- No plan of the points, so a wrong bearing isn't seen until the field.
+
+**This sub-sprint.**
+1. **Notebook jobs on the workbench.** Text cells explain the field situation. Given cells hold the field data.
+   The learner's cells hold the code they write or fix.
+2. **Always in order.** Running a cell runs every cell above it from a clean start, so what you see is always what
+   the code gives (our guard rail). Checks run on a clean run of the whole notebook.
+3. **Output under each cell:**
+   - printed lines and the value of the last line, as in Jupyter;
+   - `table(rows)` for a neat table;
+   - `plot(points, lines)` for a plan of the survey points, drawn to scale with north up, so a wrong bearing is
+     seen at once.
+4. **Pure Python plus `math`:** no extra download beyond Python itself.
+5. **6 survey jobs (SIDS-N01 to N06):** the join, a polar fix, area by coordinates (fix), levelling by height of
+   instrument, slope taping (fix: degrees versus radians), and traverse misclosure against the accuracy standard.
+   The checking engine proves them all in CI, with new-data sets.
+6. **Coordinates:** a local site grid (Easting, Northing) with bearings clockwise from north. The South African Lo
+   system (Y west, X south) is proposed once a subject expert has reviewed how the jobs present it.
+
+**Gaps we fill and best recommendations.**
+| Gap against the leaders | Recommendation | Status |
+|---|---|---|
+| Out-of-order cells and stale results | A cell always runs from a clean start with everything above it | P2b-2 |
+| Graders see only the end state | The same checks on a clean run, plus the coach on the cell that failed | P2b-2 |
+| Survey software hides the maths | Learners compute joins, polars, areas and levels themselves | P2b-2 |
+| No picture of the survey | A to-scale plan of the points with north up, from the learner's own results | P2b-2 |
+| Generic datasets | South African site jobs: a township stand, a school field, a road reserve | P2b-2 |
+| Lo system (Y west, X south) | Present the jobs in the Lo system once a surveyor has reviewed them | Proposed |
+
+## P2b-2 report
+- **Notebook jobs on the workbench.**
+  - Text, given and learner cells. Running a cell runs every cell above it from a clean start; Run runs the whole
+    notebook and the checks.
+  - Under each cell: printed lines, the value of its last line, `table()` and `plot()`. The plan is drawn to scale,
+    with north up and a scale bar.
+  - Checks run on the whole notebook as one program (the code cells joined in order), so every proof, the coach and
+    "Check this job" work unchanged.
+- **The server builds a notebook's starting code and solution from its cells.** Cell solutions never reach
+  learners, and notebook jobs are always Python. Jobs without a notebook are unchanged, so their checked stamps
+  still match.
+- **6 survey notebooks (SIDS-N01 to N06):** the join, a polar fix, area by coordinates (fix), height-of-instrument
+  levelling with the arithmetic check, slope taping (fix: degrees versus radians), and traverse misclosure against
+  1 in 5000.
+  - Places: Protea Glen, Umlazi, Botshabelo, Inanda, Ngome and KZN.
+  - Each has 4 new-data sets.
+  - The engine also runs every notebook cell by cell with the solution.
+- **The coding job form edits notebooks:**
+  - text, given and learner cells, each learner cell with its solution;
+  - move and remove cells;
+  - "Make it a notebook" for a Python job.
+- **Language files:** the coding-job form text moved into its own small HQ part (2 KB). The HQ parts are back to
+  13 KB of 15.
+- **Checks:**
+  - API 410 tests;
+  - web 312 tests;
+  - first load 168.3 KB;
+  - tested in Chrome: the plan, the table and 3 of 3 checks pass with the solution typed in.
+
+## Gaps we fill and best recommendations (P2b-2)
+| Gap against the leaders | Recommendation | Status |
+|---|---|---|
+| Out-of-order cells, stale results | Cells always run from a clean start with everything above | Done |
+| Graders see only the end state | The same checks on a clean run; errors shown on the cell that failed | Done |
+| Software hides the computation | Learners compute joins, polars, areas, levels and misclosures | Done |
+| No picture of the survey | A to-scale plan with north up, from the learner's results | Done |
+| Lo system (Y west, X south) | Present jobs in the Lo system after a surveyor's review | Proposed (needs an SME) |
+| Notebooks from real field data | Import a CSV of observations into a given cell | Proposed (after P2) |

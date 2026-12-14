@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import { loadPyodide } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { preparePython, runWithPython, type PyRuntime } from '../sim/workbench/python';
+import { notebookCode, type NotebookCell } from '@simuwork/core';
+import { preparePython, runNotebookWith, runWithPython, type PyRuntime } from '../sim/workbench/python';
 
 const DIR = join(__dirname, '../../../api/database/data/workbench');
 const UPDATE = process.env.UPDATE_WORKBENCH === '1';
@@ -24,7 +25,7 @@ type Test = { name: string; call: string; expect: unknown };
 type Job = {
   code: string; outcomes: string[]; engine?: { fresh?: string };
   content: { workbench: {
-    language?: 'javascript' | 'python'; mode: 'build' | 'fix' | 'review'; starter: string; solution: string; tests: Test[]; hidden: Test[]; fresh?: Test[][];
+    language?: 'javascript' | 'python'; mode: 'build' | 'fix' | 'review'; notebook?: { cells: NotebookCell[] }; starter: string; solution: string; tests: Test[]; hidden: Test[]; fresh?: Test[][];
     review?: { before: string; issues: number[]; predict: { call: string; options: string[]; answer: number } };
     preview?: { call: string } | null;
   } };
@@ -99,10 +100,12 @@ type Runner = {
 const JS: Runner = { value, catches, runTests, lit: (v) => JSON.stringify(v) };
 
 let PY: Runner | null = null;
+let pyRuntime: PyRuntime | null = null;
 /** Python as the learner's device runs it: same Pyodide, same harness, same step limit. */
 async function python(): Promise<Runner> {
   const py = (await loadPyodide()) as unknown as PyRuntime;
   preparePython(py);
+  pyRuntime = py;
   const run = (code: string, tests: Test[]) => runWithPython(py, code, tests);
   const lit = (v: unknown): string => (v === null ? 'None' : v === true ? 'True' : v === false ? 'False'
     : Array.isArray(v) ? `[${v.map(lit).join(', ')}]`
@@ -134,8 +137,8 @@ function rng(seed: number) {
 const files = readdirSync(DIR, { recursive: true }).map(String).filter((f) => f.endsWith('.json')).sort();
 
 describe('checking engine: every coding job is proven before it is published', () => {
-  beforeAll(async () => { if (files.some((f) => f.startsWith('python'))) PY = await python(); }, 60_000);
-  it('finds the jobs', () => { expect(files.length).toBeGreaterThanOrEqual(24); });
+  beforeAll(async () => { if (files.some((f) => /^(python|spatial)/.test(f))) PY = await python(); }, 60_000);
+  it('finds the jobs', () => { expect(files.length).toBeGreaterThanOrEqual(30); });
 
   for (const file of files) {
     it(file, { timeout: 30_000 }, () => {
@@ -143,7 +146,12 @@ describe('checking engine: every coding job is proven before it is published', (
       const job = JSON.parse(readFileSync(path, 'utf8')) as Job;
       const wb = job.content.workbench;
       const L = wb.language === 'python' ? PY! : JS;
-      expect(wb.language ?? 'javascript', `${job.code}: its folder and language agree`).toBe(file.startsWith('python') ? 'python' : 'javascript');
+      expect(wb.language ?? 'javascript', `${job.code}: its folder and language agree`).toBe(/^(python|spatial)/.test(file) ? 'python' : 'javascript');
+      // P2b-2: a notebook's code cells, joined in order, are its starting code and solution (as the server builds them).
+      if (wb.notebook) {
+        wb.starter = notebookCode(wb.notebook.cells, 'source');
+        wb.solution = notebookCode(wb.notebook.cells, 'solution');
+      }
       const fill = (tests: Test[]) => tests.map((t) => ({ ...t, expect: L.value(wb.solution, t.call) }));
 
       if (UPDATE) {
@@ -160,7 +168,8 @@ describe('checking engine: every coding job is proven before it is published', (
           }
           wb.fresh = sets;
         }
-        writeFileSync(path, `${JSON.stringify(job, null, 2)}\n`);
+        const saved = wb.notebook ? { ...job, content: { ...job.content, workbench: { ...wb, starter: '', solution: '' } } } : job;
+        writeFileSync(path, `${JSON.stringify(saved, null, 2)}\n`);
       }
 
       // The solution passes everything, and every stored expected value is what it really returns.
@@ -184,6 +193,13 @@ describe('checking engine: every coding job is proven before it is published', (
         for (const n of r.issues) expect(n >= 1 && n <= lines, `${job.code}: line ${n} is not in the code`).toBe(true);
       }
       if (wb.preview) expect(String(L.value(wb.solution, wb.preview.call))).not.toMatch(/Error:/);
+      // A notebook runs cell by cell without an error, with the reference solution in the learner's cells.
+      if (wb.notebook) {
+        const cells = wb.notebook.cells.flatMap((c) => (c.kind === 'code' ? [c.edit ? c.solution ?? '' : c.source] : []));
+        const out = runNotebookWith(pyRuntime!, cells);
+        expect(out.map((o) => o.error).filter(Boolean), `${job.code}: a cell fails with the solution`).toEqual([]);
+        expect(out.length, `${job.code}: every cell runs`).toBe(cells.length);
+      }
       expect(job.outcomes.every((o) => /^[A-Z]{2,5}-(KM|PM|WM)\d{2}-[A-Z]{2,3}\d{2,4}$/.test(o)), `${job.code}: outcome codes`).toBe(true);
     });
   }

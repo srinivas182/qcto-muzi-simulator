@@ -4,7 +4,7 @@
  * from the network before any learner code runs. Each message runs one piece of code against its checks.
  */
 import type { CodeTest } from '../desk/code';
-import { PYODIDE_BASE, preparePython, runWithPython, type PyRuntime } from './python';
+import { PYODIDE_BASE, preparePython, runNotebookWith, runWithPython, type PyRuntime } from './python';
 
 type Loader = { loadPyodide: (o: { indexURL: string }) => Promise<PyRuntime> };
 
@@ -21,10 +21,11 @@ const ready = (async () => {
 
 ready.then(() => postMessage({ ready: true }), (e: unknown) => postMessage({ ready: false, error: e instanceof Error ? e.message : String(e) }));
 
-self.onmessage = async (e: MessageEvent<{ id: number; code: string; tests: CodeTest[] }>) => {
-  const { id, code, tests } = e.data;
+self.onmessage = async (e: MessageEvent<{ id: number; code: string; tests: CodeTest[]; cells?: string[] }>) => {
+  const { id, code, tests, cells } = e.data;
   try {
-    postMessage({ id, result: runWithPython(await ready, code, tests) });
+    // P2b-2: a notebook run gives each cell's output; a check run gives the checks' results.
+    postMessage({ id, result: cells ? runNotebookWith(await ready, cells) : runWithPython(await ready, code, tests) });
   } catch (err) {
     postMessage({ id, result: { results: [], logs: [], error: err instanceof Error ? err.message : String(err) } });
   }

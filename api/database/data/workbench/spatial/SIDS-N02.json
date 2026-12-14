@@ -1,0 +1,259 @@
+{
+  "code": "SIDS-N02",
+  "title": "Polar: fix a new peg from the station",
+  "summary": "Fix the position of new pegs observed from a known station with a total station.",
+  "family": "Coordinates",
+  "difficulty": "medium",
+  "minutes": 20,
+  "weight": 1,
+  "outcomes": [
+    "SIDS-PM01-PA0204",
+    "SIDS-PM02-PA0101"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "SIDS-PM01-PA0204",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "file": "fieldbook.py",
+      "requirements": [
+        "E = E0 + distance × sin(bearing)",
+        "N = N0 + distance × cos(bearing)",
+        "math.sin and math.cos need radians.",
+        "Return (E, N), each rounded to 3 decimals."
+      ],
+      "example": "polar((1000, 1000), 90, 50) gives (1050.0, 1000.0)",
+      "hidden": [
+        {
+          "name": "Due south",
+          "call": "polar((0, 0), 180, 10)",
+          "expect": [
+            0,
+            -10
+          ]
+        },
+        {
+          "name": "Peg P3",
+          "call": "polar(st3, 160.25, 39.440)",
+          "expect": [
+            5133.727,
+            1837.13
+          ]
+        }
+      ],
+      "hints": [
+        "Change the bearing to radians first: math.radians(bearing).",
+        "Easting uses sin, Northing uses cos (bearings are from north).",
+        "Round each coordinate: round(e, 3)."
+      ],
+      "preview": null,
+      "mode": "build",
+      "task": {
+        "title": "Write polar(station, bearing, distance): the (Easting, Northing) of a point observed from the station, rounded to 3 decimals.",
+        "detail": "Bearing in degrees from north, distance in metres",
+        "lines": "4–6"
+      },
+      "topic": "fixing a point by polar: sine and cosine of the bearing (PM-01 PA0204, PM-02 PA0101)",
+      "ticket": {
+        "from": "Sipho Khoza",
+        "role": "Party chief, Umlazi road reserve",
+        "text": "I observed four pegs from station ST3 today. Compute their coordinates so the office can plot the road reserve."
+      },
+      "starter": "",
+      "solution": "",
+      "notebook": {
+        "cells": [
+          {
+            "kind": "text",
+            "text": "Station ST3 is known. From it the total station measured a bearing and a horizontal distance to each new peg."
+          },
+          {
+            "kind": "code",
+            "source": "st3 = (5120.400, 1874.250)\nobs = [(\"P1\", 12.5, 48.210), (\"P2\", 75.0, 61.905), (\"P3\", 160.25, 39.440), (\"P4\", 281.5, 55.075)]",
+            "edit": false
+          },
+          {
+            "kind": "code",
+            "source": "import math\n\n\ndef polar(station, bearing, distance):\n    pass\n",
+            "edit": true,
+            "solution": "import math\n\n\ndef polar(station, bearing, distance):\n    b = math.radians(bearing)\n    e = station[0] + distance * math.sin(b)\n    n = station[1] + distance * math.cos(b)\n    return round(e, 3), round(n, 3)\n"
+          },
+          {
+            "kind": "code",
+            "source": "pegs = [(name, *polar(st3, b, d)) for name, b, d in obs]\ntable(pegs, headers=[\"Peg\", \"E\", \"N\"])\nplot([(\"ST3\", *st3)] + pegs, lines=[(\"ST3\", p[0]) for p in pegs], title=\"Pegs fixed from ST3\")",
+            "edit": false
+          }
+        ]
+      },
+      "tests": [
+        {
+          "name": "Due east",
+          "call": "polar((1000, 1000), 90, 50)",
+          "expect": [
+            1050,
+            1000
+          ]
+        },
+        {
+          "name": "Peg P1",
+          "call": "polar(st3, 12.5, 48.210)",
+          "expect": [
+            5130.835,
+            1921.317
+          ]
+        },
+        {
+          "name": "Peg P4",
+          "call": "polar(st3, 281.5, 55.075)",
+          "expect": [
+            5066.431,
+            1885.23
+          ]
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Peg 1",
+            "call": "polar((3833.51, 5512.24), 238.76, 95.06)",
+            "expect": [
+              3752.233,
+              5462.94
+            ]
+          },
+          {
+            "name": "Peg 2",
+            "call": "polar((2376.88, 2388.06), 3.3, 25.94)",
+            "expect": [
+              2378.373,
+              2413.957
+            ]
+          },
+          {
+            "name": "Peg 3",
+            "call": "polar((1682.94, 5205.25), 179.95, 119.57)",
+            "expect": [
+              1683.044,
+              5085.68
+            ]
+          },
+          {
+            "name": "Peg 4",
+            "call": "polar((2669.26, 3722.81), 237.25, 136.09)",
+            "expect": [
+              2554.803,
+              3649.189
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Peg 1",
+            "call": "polar((1529.71, 2600.6), 143.42, 106.08)",
+            "expect": [
+              1592.928,
+              2515.415
+            ]
+          },
+          {
+            "name": "Peg 2",
+            "call": "polar((2910.81, 2592.76), 339.43, 138.76)",
+            "expect": [
+              2862.056,
+              2722.673
+            ]
+          },
+          {
+            "name": "Peg 3",
+            "call": "polar((2935.03, 2189.51), 66.46, 128.95)",
+            "expect": [
+              3053.249,
+              2241.011
+            ]
+          },
+          {
+            "name": "Peg 4",
+            "call": "polar((5201.2, 3543.77), 234.16, 98.15)",
+            "expect": [
+              5121.634,
+              3486.301
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Peg 1",
+            "call": "polar((4270.91, 2806.8), 203.99, 48.22)",
+            "expect": [
+              4251.305,
+              2762.745
+            ]
+          },
+          {
+            "name": "Peg 2",
+            "call": "polar((3005.65, 4082.51), 270.4, 133.06)",
+            "expect": [
+              2872.593,
+              4083.439
+            ]
+          },
+          {
+            "name": "Peg 3",
+            "call": "polar((2166.52, 1930.73), 340.14, 100.05)",
+            "expect": [
+              2132.531,
+              2024.83
+            ]
+          },
+          {
+            "name": "Peg 4",
+            "call": "polar((2963.03, 3473.71), 242.39, 87.21)",
+            "expect": [
+              2885.751,
+              3433.292
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Peg 1",
+            "call": "polar((5045.14, 1851.48), 111.09, 47.65)",
+            "expect": [
+              5089.598,
+              1834.334
+            ]
+          },
+          {
+            "name": "Peg 2",
+            "call": "polar((5189.5, 4361.7), 316.36, 39.1)",
+            "expect": [
+              5162.516,
+              4389.996
+            ]
+          },
+          {
+            "name": "Peg 3",
+            "call": "polar((1808.97, 4520.25), 216.22, 22.03)",
+            "expect": [
+              1795.953,
+              4502.477
+            ]
+          },
+          {
+            "name": "Peg 4",
+            "call": "polar((3134.55, 3788.56), 155.65, 18.38)",
+            "expect": [
+              3142.128,
+              3771.815
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Peg ${n}`, call: `polar((${r.money(1000, 6000)}, ${r.money(1000, 6000)}), ${r.money(0, 359)}, ${r.money(5, 150)})` }))"
+  }
+}

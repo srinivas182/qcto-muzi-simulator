@@ -155,3 +155,43 @@ describe('Python workbench', () => {
     for (const b of screen.getAllByRole('button', { name: /Submit fix/ })) expect(b).toBeDisabled();
   });
 });
+
+/** P2b-2: the survey notebook. */
+describe('notebook', () => {
+  const cells = [
+    { kind: 'text' as const, text: 'A stand.' },
+    { kind: 'code' as const, source: 'k = 2', edit: false },
+    { kind: 'code' as const, source: 'def f(x):\n    return x', edit: true, solution: 'def f(x):\n    return x * k' },
+  ];
+
+  it('is one program: given cells, then the learner\'s (or the reference) code, in order', async () => {
+    const { notebookCode } = await import('@simuwork/core');
+    expect(notebookCode(cells, 'source')).toBe('k = 2\n\ndef f(x):\n    return x');
+    expect(notebookCode(cells, 'solution')).toBe('k = 2\n\ndef f(x):\n    return x * k');
+    expect(notebookCode(cells, 'source', ['def f(x):\n    return 1'])).toBe('k = 2\n\ndef f(x):\n    return 1');
+  });
+
+  it('draws the plan to scale with north up and a scale bar', async () => {
+    const { Plan } = await import('../sim/workbench/Plan');
+    render(<Plan title="Stand 4512" points={[['A', 0, 0], ['B', 30, 40]]} lines={[['A', 'B']]} />);
+    expect(screen.getByRole('img', { name: 'Stand 4512' })).toBeInTheDocument();
+    expect(screen.getByText('B')).toBeInTheDocument();
+    expect(screen.getByText('N')).toBeInTheDocument();
+    expect(screen.getByText('10 m')).toBeInTheDocument();
+  });
+
+  it('shows text, given and learner cells, and each cell\'s output', async () => {
+    const { Notebook } = await import('../sim/workbench/Notebook');
+    const onRunTo = vi.fn();
+    render(<I18nProvider><Notebook cells={cells} sources={['def f(x):\n    return x']} onSource={vi.fn()} busy={false} disabled={false} onRunTo={onRunTo} activeRef={null}
+      outputs={[{ logs: ['k is 2'], value: null, shown: [{ kind: 'table', headers: ['Join', 'm'], rows: [['A→B', 46.832]] }], error: null }, { logs: [], value: null, shown: [], error: 'NameError: name \'k\' is not defined (line 2)' }]} ran={2} /></I18nProvider>);
+    expect(screen.getByText('A stand.')).toBeInTheDocument();
+    expect(screen.getByText('Given')).toBeInTheDocument();
+    expect(screen.getByText('Your cell')).toBeInTheDocument();
+    expect(screen.getByText('k is 2')).toBeInTheDocument();
+    expect(screen.getByText('46.832')).toBeInTheDocument();
+    expect(screen.getByText(/NameError/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Run cells 1 to 2' }));
+    expect(onRunTo).toHaveBeenCalledWith(1);
+  });
+});

@@ -22,6 +22,7 @@ use Database\Seeders\Content\JavaScriptWorkbench;
 use Database\Seeders\Content\PythonWorkbench;
 use Database\Seeders\Content\Showcase3dPc;
 use Database\Seeders\Content\Showcase3dPhone;
+use Database\Seeders\Content\SpatialNotebooks;
 use Database\Seeders\Content\TechnicalSupport;
 use Database\Seeders\Content\TechnicalSupport25;
 use Database\Seeders\Content\TechnicalSupportDesk;
@@ -53,6 +54,7 @@ final class ContentWave
         ['technical-support', TechnicalSupportDesk::class], // C5b: multi-factor recovery and the knowledge article
         ['javascript-programmer', JavaScriptWorkbench::class], // P2a-1: the coding workbench's first jobs
         ['python-programmer', PythonWorkbench::class], // P2b-1: Python on the workbench
+        ['spatial-data-scientist', SpatialNotebooks::class], // P2b-2: survey notebooks
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}

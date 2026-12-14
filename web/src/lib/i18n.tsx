@@ -14,13 +14,13 @@ export { format, isLocale, LOCALES, sectionKey, type Locale } from '@simuwork/co
 type Part = () => Promise<{ default: Record<string, string> }>;
 
 /** Each language loads in two parts (see packages/core/src/locales/parts.ts): learners never download staff text. */
-const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; play: Part; staff: Part; qa: Part; hq: Part }> = {
-  zu: { learner: () => import('virtual:locale/zu/learner'), play: () => import('virtual:locale/zu/play'), staff: () => import('virtual:locale/zu/staff'), qa: () => import('virtual:locale/zu/qa'), hq: () => import('virtual:locale/zu/hq') },
-  af: { learner: () => import('virtual:locale/af/learner'), play: () => import('virtual:locale/af/play'), staff: () => import('virtual:locale/af/staff'), qa: () => import('virtual:locale/af/qa'), hq: () => import('virtual:locale/af/hq') },
-  xh: { learner: () => import('virtual:locale/xh/learner'), play: () => import('virtual:locale/xh/play'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), hq: () => import('virtual:locale/xh/hq') },
+const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; play: Part; staff: Part; qa: Part; hq: Part; hqcode: Part }> = {
+  zu: { learner: () => import('virtual:locale/zu/learner'), play: () => import('virtual:locale/zu/play'), staff: () => import('virtual:locale/zu/staff'), qa: () => import('virtual:locale/zu/qa'), hq: () => import('virtual:locale/zu/hq'), hqcode: () => import('virtual:locale/zu/hqcode') },
+  af: { learner: () => import('virtual:locale/af/learner'), play: () => import('virtual:locale/af/play'), staff: () => import('virtual:locale/af/staff'), qa: () => import('virtual:locale/af/qa'), hq: () => import('virtual:locale/af/hq'), hqcode: () => import('virtual:locale/af/hqcode') },
+  xh: { learner: () => import('virtual:locale/xh/learner'), play: () => import('virtual:locale/xh/play'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), hq: () => import('virtual:locale/xh/hq'), hqcode: () => import('virtual:locale/xh/hqcode') },
 };
 
-const loadEnHq: Part = () => import('virtual:locale/en/hq');
+const loadEnHq: Part = () => Promise.all([import('virtual:locale/en/hq'), import('virtual:locale/en/hqcode')]).then(([a, b]) => ({ default: { ...a.default, ...b.default } }));
 
 /**
  * English text that arrives with the screen that uses it (P2a-2: the coding workbench registers its text when its
@@ -66,7 +66,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   const [enHq, setEnHq] = useState<Record<string, string>>({});
   // Until a part has loaded, English shows (no blank labels).
   const messages = useMemo(
-    () => (locale === 'en' ? ({ ...enBase, ...enHq } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`] }) as Messages,
+    () => (locale === 'en' ? ({ ...enBase, ...enHq } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`], ...loaded[`${locale}/hqcode`] }) as Messages,
     [locale, loaded, enHq],
   );
 
@@ -83,7 +83,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     document.documentElement.lang = locale;
     if (locale === 'en') return;
     let live = true;
-    const wanted: ('learner' | 'play' | 'staff' | 'qa' | 'hq')[] = ['learner', 'play', ...(staff ? ['staff' as const, 'qa' as const] : []), ...(hq ? ['hq' as const] : [])];
+    const wanted: ('learner' | 'play' | 'staff' | 'qa' | 'hq' | 'hqcode')[] = ['learner', 'play', ...(staff ? ['staff' as const, 'qa' as const] : []), ...(hq ? ['hq' as const, 'hqcode' as const] : [])];
     for (const part of wanted) {
       const key = `${locale}/${part}`;
       if (loaded[key]) continue;

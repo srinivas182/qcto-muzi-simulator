@@ -14,7 +14,8 @@ export function splitLocale(source: string, part: LocalePart | 'nohq' | 'code'):
   for (const line of source.split('\n')) {
     const m = LINE.exec(line);
     if (!m) continue;
-    const keep = part === 'code' ? isCode(m[1]!) : part === 'nohq' ? partOf(m[1]!) !== 'hq' && !isCode(m[1]!) : partOf(m[1]!) === part;
+    const of = partOf(m[1]!);
+    const keep = part === 'code' ? isCode(m[1]!) : part === 'nohq' ? of !== 'hq' && of !== 'hqcode' && !isCode(m[1]!) : of === part;
     if (!keep) continue;
     // The value is a JS string literal from our own source file (build time only).
     out[m[1]!] = Function(`"use strict"; return (${m[2]!.replace(/,$/, '')});`)() as string;

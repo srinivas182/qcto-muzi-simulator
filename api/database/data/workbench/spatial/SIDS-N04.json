@@ -1,0 +1,282 @@
+{
+  "code": "SIDS-N04",
+  "title": "Levelling: reduce the readings",
+  "summary": "Reduce a line of levels on a school sports field by the height of instrument method.",
+  "family": "Levelling",
+  "difficulty": "tough",
+  "minutes": 25,
+  "weight": 1,
+  "outcomes": [
+    "SIDS-PM01-PA0202",
+    "SIDS-PM02-PA0104"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "SIDS-PM01-PA0202",
+    "job": null,
+    "workbench": {
+      "language": "python",
+      "file": "fieldbook.py",
+      "requirements": [
+        "The first reading is a BS on the benchmark: HI = start_rl + BS.",
+        "An IS or FS: RL = HI − reading.",
+        "A BS after an FS (a change point): HI = that RL + BS.",
+        "Return the list of RLs for IS and FS readings, each rounded to 3 decimals."
+      ],
+      "example": "reduce(100.0, [(\"BS\", 1.5), (\"IS\", 2.0), (\"FS\", 0.5)]) gives [99.5, 101.0]",
+      "hidden": [
+        {
+          "name": "Only a foresight",
+          "call": "reduce(10.0, [(\"BS\", 0.0), (\"FS\", 0.0)])",
+          "expect": [
+            10
+          ]
+        }
+      ],
+      "hints": [
+        "Keep two numbers as you go: the current RL and the current HI.",
+        "A BS sets HI = rl + staff; an IS or FS sets rl = hi - staff.",
+        "Append round(rl, 3) for every IS and FS."
+      ],
+      "preview": null,
+      "mode": "build",
+      "task": {
+        "title": "Write reduce(start_rl, readings): the reduced level of every IS and FS reading, in order, by the height of instrument method (3 decimals).",
+        "detail": "readings is a list of (kind, staff reading)",
+        "lines": "8–12"
+      },
+      "topic": "height of instrument: HI = RL + BS, RL = HI − IS or FS (PM-01 PA0202)",
+      "ticket": {
+        "from": "Mrs Dlamini",
+        "role": "Principal, Ekukhanyeni Primary, Inanda",
+        "text": "The department will level our sports field. Please check the levels from the contractor before they start digging."
+      },
+      "starter": "",
+      "solution": "",
+      "notebook": {
+        "cells": [
+          {
+            "kind": "text",
+            "text": "Benchmark BM7 at the school gate has a reduced level of 1214.560 m. The staff readings were booked in order."
+          },
+          {
+            "kind": "code",
+            "source": "bm7 = 1214.560\nbook = [(\"BS\", 1.425), (\"IS\", 1.870), (\"IS\", 2.305), (\"FS\", 2.940), (\"BS\", 0.815), (\"IS\", 1.120), (\"FS\", 1.650)]",
+            "edit": false
+          },
+          {
+            "kind": "code",
+            "source": "def reduce(start_rl, readings):\n    levels = []\n    \n    return levels\n",
+            "edit": true,
+            "solution": "def reduce(start_rl, readings):\n    levels = []\n    rl = start_rl\n    hi = None\n    for kind, staff in readings:\n        if kind == \"BS\":\n            hi = rl + staff\n        else:\n            rl = hi - staff\n            levels.append(round(rl, 3))\n    return levels\n"
+          },
+          {
+            "kind": "code",
+            "source": "rls = reduce(bm7, book)\ntable([(k, s, rl) for (k, s), rl in zip([r for r in book if r[0] != \"BS\"], rls)], headers=[\"Reading\", \"Staff (m)\", \"RL (m)\"])\nbs = sum(s for k, s in book if k == \"BS\")\nfs = sum(s for k, s in book if k == \"FS\")\nprint(\"Arithmetic check:\", round(bs - fs, 3), \"=\", round(rls[-1] - bm7, 3))",
+            "edit": false
+          }
+        ]
+      },
+      "tests": [
+        {
+          "name": "Two readings",
+          "call": "reduce(100.0, [(\"BS\", 1.5), (\"IS\", 2.0), (\"FS\", 0.5)])",
+          "expect": [
+            99.5,
+            101
+          ]
+        },
+        {
+          "name": "The sports field",
+          "call": "reduce(bm7, book)",
+          "expect": [
+            1214.115,
+            1213.68,
+            1213.045,
+            1212.74,
+            1212.21
+          ]
+        },
+        {
+          "name": "A change point",
+          "call": "reduce(50.0, [(\"BS\", 1.0), (\"FS\", 2.0), (\"BS\", 3.0), (\"FS\", 0.5)])",
+          "expect": [
+            49,
+            51.5
+          ]
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Line 1",
+            "call": "reduce(1488.74, [(\"BS\", 1.92), (\"IS\", 2.29), (\"IS\", 0.33), (\"FS\", 0.74)])",
+            "expect": [
+              1488.37,
+              1490.33,
+              1489.92
+            ]
+          },
+          {
+            "name": "Line 2",
+            "call": "reduce(1361.71, [(\"BS\", 1.75), (\"IS\", 2.04), (\"FS\", 2.56), (\"FS\", 0.32)])",
+            "expect": [
+              1361.42,
+              1360.9,
+              1363.14
+            ]
+          },
+          {
+            "name": "Line 3",
+            "call": "reduce(942.15, [(\"BS\", 1.36), (\"IS\", 0.72), (\"FS\", 0.57), (\"FS\", 2.91), (\"FS\", 2.74)])",
+            "expect": [
+              942.79,
+              942.94,
+              940.6,
+              940.77
+            ]
+          },
+          {
+            "name": "Line 4",
+            "call": "reduce(1358.97, [(\"BS\", 1.36), (\"IS\", 1.8), (\"FS\", 2.05), (\"IS\", 0.36), (\"IS\", 1.18), (\"FS\", 3.39)])",
+            "expect": [
+              1358.53,
+              1358.28,
+              1359.97,
+              1359.15,
+              1356.94
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Line 1",
+            "call": "reduce(1488.17, [(\"BS\", 0.76), (\"IS\", 2.53), (\"IS\", 3.33), (\"IS\", 1.06), (\"FS\", 3.04)])",
+            "expect": [
+              1486.4,
+              1485.6,
+              1487.87,
+              1485.89
+            ]
+          },
+          {
+            "name": "Line 2",
+            "call": "reduce(1453.84, [(\"BS\", 1.77), (\"IS\", 1.18), (\"IS\", 2.96), (\"FS\", 0.98)])",
+            "expect": [
+              1454.43,
+              1452.65,
+              1454.63
+            ]
+          },
+          {
+            "name": "Line 3",
+            "call": "reduce(1054.1, [(\"BS\", 0.58), (\"IS\", 2.41), (\"IS\", 3.02), (\"IS\", 1.67), (\"FS\", 1.41)])",
+            "expect": [
+              1052.27,
+              1051.66,
+              1053.01,
+              1053.27
+            ]
+          },
+          {
+            "name": "Line 4",
+            "call": "reduce(957.13, [(\"BS\", 2.71), (\"FS\", 3.07), (\"IS\", 3.47), (\"FS\", 2.3)])",
+            "expect": [
+              956.77,
+              956.37,
+              957.54
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Line 1",
+            "call": "reduce(1296.85, [(\"BS\", 2.14), (\"IS\", 1.25), (\"IS\", 2.71), (\"IS\", 0.9), (\"IS\", 1.56), (\"FS\", 2.46)])",
+            "expect": [
+              1297.74,
+              1296.28,
+              1298.09,
+              1297.43,
+              1296.53
+            ]
+          },
+          {
+            "name": "Line 2",
+            "call": "reduce(1384.53, [(\"BS\", 0.65), (\"FS\", 1.73), (\"IS\", 0.96), (\"IS\", 2.54), (\"IS\", 2.32), (\"FS\", 1.95)])",
+            "expect": [
+              1383.45,
+              1384.22,
+              1382.64,
+              1382.86,
+              1383.23
+            ]
+          },
+          {
+            "name": "Line 3",
+            "call": "reduce(1125.73, [(\"BS\", 2.41), (\"IS\", 2.25), (\"IS\", 0.56), (\"IS\", 3.17), (\"FS\", 1.63)])",
+            "expect": [
+              1125.89,
+              1127.58,
+              1124.97,
+              1126.51
+            ]
+          },
+          {
+            "name": "Line 4",
+            "call": "reduce(1444.42, [(\"BS\", 2.95), (\"IS\", 1.57), (\"IS\", 2.52), (\"IS\", 2.96), (\"IS\", 2.62), (\"FS\", 1.25)])",
+            "expect": [
+              1445.8,
+              1444.85,
+              1444.41,
+              1444.75,
+              1446.12
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Line 1",
+            "call": "reduce(1392.84, [(\"BS\", 2.52), (\"IS\", 1.24), (\"FS\", 3.12), (\"FS\", 0.82)])",
+            "expect": [
+              1394.12,
+              1392.24,
+              1394.54
+            ]
+          },
+          {
+            "name": "Line 2",
+            "call": "reduce(1318.45, [(\"BS\", 2.01), (\"IS\", 2.08), (\"IS\", 0.77), (\"FS\", 1.52)])",
+            "expect": [
+              1318.38,
+              1319.69,
+              1318.94
+            ]
+          },
+          {
+            "name": "Line 3",
+            "call": "reduce(1530.84, [(\"BS\", 1.67), (\"IS\", 3.04), (\"IS\", 3.35), (\"FS\", 3.36), (\"FS\", 1.36)])",
+            "expect": [
+              1529.47,
+              1529.16,
+              1529.15,
+              1531.15
+            ]
+          },
+          {
+            "name": "Line 4",
+            "call": "reduce(1364.51, [(\"BS\", 1.96), (\"IS\", 2.71), (\"IS\", 3.34), (\"FS\", 1.71)])",
+            "expect": [
+              1363.76,
+              1363.13,
+              1364.76
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const book = [['BS', r.money(0.5, 3)]]; for (let i = 0; i < r.int(2, 5); i++) book.push([r.pick(['IS', 'IS', 'FS']), r.money(0.3, 3.5)]); book.push(['FS', r.money(0.3, 3.5)]); return { name: `Line ${n}`, call: `reduce(${r.money(900, 1600)}, [${book.map(([k, s]) => `(\"${k}\", ${s})`).join(', ')}])` }; })"
+  }
+}

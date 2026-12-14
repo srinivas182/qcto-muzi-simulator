@@ -14,6 +14,7 @@ use App\Programmes\ProgrammeVersions;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\JavaScriptWorkbench;
 use Database\Seeders\Content\PythonWorkbench;
+use Database\Seeders\Content\SpatialNotebooks;
 use Tests\Feature\Access\AccessTestCase;
 
 /**
@@ -143,5 +144,37 @@ final class WorkbenchJobTest extends AccessTestCase
         $this->assertSame(['python', 'review'], [$job->content['workbench']['language'], $job->content['workbench']['mode']]);
         $this->assertSame([['2'], ['3'], ['request']], array_column(array_slice($job->content['steps'], 0, 3), 'answers'));
         $this->assertSame(ScenarioStudio::checkHash($job->content), $job->content['checked']);
+    }
+
+    public function test_a_notebook_job_is_one_program_and_its_cell_solutions_never_reach_learners(): void
+    {
+        $nb = ['scene' => 'code-workbench', 'pass_mark' => 70, 'outcome' => 'SIDS-PM01-PA0104', 'workbench' => [
+            'language' => 'javascript', 'mode' => 'fix', 'task' => ['title' => 'Fix the area.', 'detail' => '', 'lines' => ''],
+            'tests' => [['name' => 'Two', 'call' => 'f(2)', 'expect' => 4]], 'hidden' => [], 'hints' => [],
+            'notebook' => ['cells' => [
+                ['kind' => 'text', 'text' => 'A stand.'],
+                ['kind' => 'code', 'source' => 'k = 2', 'edit' => false, 'solution' => 'ignored'],
+                ['kind' => 'code', 'source' => "def f(x):\n    return x", 'edit' => true, 'solution' => "def f(x):\n    return x * k"],
+                ['kind' => 'picture'],
+            ]],
+        ]];
+        [$content, $problems] = ScenarioContent::clean($nb);
+        $this->assertSame([], $problems);
+        $wb = $content['workbench'];
+        $this->assertSame('python', $wb['language']); // notebooks are Python
+        $this->assertCount(3, $wb['notebook']['cells']);
+        $this->assertArrayNotHasKey('solution', $wb['notebook']['cells'][1]); // given cells have no solution
+        $this->assertSame("k = 2\n\ndef f(x):\n    return x", $wb['starter']);
+        $this->assertSame("k = 2\n\ndef f(x):\n    return x * k", $wb['solution']);
+        $learner = ScenarioContent::localise($content, 'en')['workbench'];
+        $this->assertArrayNotHasKey('solution', $learner);
+        $this->assertArrayNotHasKey('solution', $learner['notebook']['cells'][2]);
+
+        $none = $nb;
+        $none['workbench']['notebook']['cells'][2]['edit'] = false;
+        $this->assertContains('Give the learner at least one cell to write or fix.', ScenarioContent::clean($none)[1]);
+        // Jobs without a notebook are unchanged (no notebook key), so their checked stamps still match.
+        $this->assertArrayNotHasKey('notebook', ScenarioContent::clean(self::JOB)[0]['workbench']);
+        $this->assertCount(6, SpatialNotebooks::scenarios());
     }
 }
