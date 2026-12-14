@@ -61,6 +61,8 @@ export interface ScenarioContent {
   git?: GitLevel;
   /** P4-1: a security log investigation (scene kit "logs"). Each case is a seed the log engine turns into logs. */
   soc?: SocJob;
+  /** P4-2: a business numbers job (scene kit "biz"). Each case is a seed the business engine turns into a case. */
+  biz?: BizJob;
   /** P2a-3: a coding job's outcome (the server puts it on every step it builds). */
   outcome?: string | null;
 }
@@ -106,6 +108,12 @@ export interface SocJob {
   task: { title: string; detail: string };
   ticket: { from: string; role: string; text: string } | null;
   cases: { id: string; attack: 'bruteforce' | 'sqli' | 'portscan' | 'phishing'; seed: number }[];
+}
+
+/** P4-2: a business numbers job. A case (one per variant) is the seed of its township business. */
+export interface BizJob {
+  task: { title: string; detail: string };
+  cases: { id: string; seed: number }[];
 }
 
 export interface GitLevel {

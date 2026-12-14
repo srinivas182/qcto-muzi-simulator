@@ -275,6 +275,15 @@
     "action": "empty",
     "why": "empty"
   },
+  "biz-numbers": {
+    "fixed": "empty",
+    "contribution": "empty",
+    "breakeven": "empty",
+    "worst": "empty",
+    "capital": "empty",
+    "decision": "empty",
+    "why": "empty"
+  },
   "git-terminal": {
     "git": "ready"
   }

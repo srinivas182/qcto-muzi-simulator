@@ -1,0 +1,74 @@
+{
+ "code": "TPR-B04",
+ "title": "Plan for the worst case",
+ "summary": "Check if the business survives a slow month.",
+ "family": "Worst case",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TPR-PM03-PA0301",
+  "TPR-PM01-PA0204"
+ ],
+ "content": {
+  "scene": "biz-numbers",
+  "pass_mark": 70,
+  "outcome": "TPR-PM03-PA0301",
+  "job": {
+   "minutes": 25,
+   "customer": ""
+  },
+  "biz": {
+   "task": {
+    "title": "Test the worst case: sales at 70% of what the owner expects.",
+    "detail": "Use whole rands. A calculator is fine: the thinking is what counts."
+   },
+   "cases": [
+    {
+     "seed": 9,
+     "answers": {
+      "fixed": "28750",
+      "contribution": "47",
+      "breakeven": "612",
+      "worst": "-9668",
+      "capital": "26200",
+      "decision": "Not viable: rethink the idea"
+     }
+    },
+    {
+     "seed": 15,
+     "answers": {
+      "fixed": "47000",
+      "contribution": "98",
+      "breakeven": "480",
+      "worst": "-12700",
+      "capital": "31500",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 30,
+     "answers": {
+      "fixed": "21900",
+      "contribution": "64",
+      "breakeven": "343",
+      "worst": "9460",
+      "capital": "41300",
+      "decision": "Viable: start the business"
+     }
+    },
+    {
+     "seed": 44,
+     "answers": {
+      "fixed": "26150",
+      "contribution": "62",
+      "breakeven": "422",
+      "worst": "-5752",
+      "capital": "52400",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    }
+   ]
+  }
+ }
+}

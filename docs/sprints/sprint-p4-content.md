@@ -54,3 +54,45 @@ Learners rarely practise the whole flow (find it, prove it, respond, write it up
 | The response and the write-up are not practised | Response choice and incident note in every job | P4-1 |
 | An AI story per case | AI writes the ticket and story around engine-made logs, proven like coding jobs | Proposed (P4 follow-up) |
 | Phone-sized log work | A compact phone layout for the log desk | Proposed |
+
+## P4-2: Technopreneur, business numbers
+**What the leaders do**
+- **Business simulations (Capsim, Cesim, Marketplace):** rich team games with many decisions. They are expensive,
+  run for weeks, and are built for university settings and corporate markets, not township micro-enterprises.
+- **Spreadsheet templates (SEDA, bank start-up kits):** useful forms, but nothing checks the learner's sums or
+  explains the break-even.
+- **Course platforms:** worked examples with one fixed business; once solved, there is nothing new.
+
+**Their weaknesses for us:** learners rarely practise the numbers the curriculum asks for (capital needs, initial
+budget, profit potential, worst case, break-even: PM-01 PS03 and PM-03 PS03) on businesses like the ones they will
+start. There is no fresh practice, and no honest "rethink the idea" outcome.
+
+**Built**
+- **Business engine** (`web/src/sim/biz/engine.ts`): from a seed, a township business (car wash, spaza, hair
+  salon, food stall or phone repair stand) in a real township, with:
+  - the price, the cost of each sale and the expected sales;
+  - three monthly fixed costs and four start-up items, all in whole rands;
+  - a mix of comfortable, tight and not-viable cases.
+
+  It works out the fixed costs, the contribution per sale, the break-even (rounded up), the worst-case profit (sales
+  at 70%, rounded down, with integer arithmetic), the capital needed, and the advice: start, start with changes, or
+  rethink.
+- **Business desk player:**
+  - the case card (sales, fixed costs, start-up items);
+  - the questions step by step, with rands read the way people type them ("R 12 500" is 12500);
+  - advice from three choices;
+  - a note to the owner (for the assessor);
+  - hints in practice, and "New business" for unlimited fresh cases with no AI.
+- **Six jobs** (capital and costs, profit potential, break-even, worst case, initial budget, viability), with 4
+  cases each. Outcomes are on PM-01 and PM-03 practical activities. Loaded on deploy; not marked as expert-reviewed.
+- **CI proves every stored case:** the answers are worked out again from the seed (`UPDATE_BIZ=1` writes them). The
+  engine's sums are checked on 200 seeds, and all three kinds of advice must come up.
+
+**Gaps we fill and best recommendations**
+| Gap against the leaders | Recommendation | Status |
+|---|---|---|
+| No township-scale numbers practice | Engine-made township businesses, the curriculum's sums | P4-2 |
+| Nothing checks the sums | Answers worked out by the engine, proven in CI | P4-2 |
+| Practice runs out | "New business" in practice | P4-2 |
+| Honest advice not practised | Start / change / rethink, with a note to the owner | P4-2 |
+| AI customers with new personalities | Roleplay pitches to an AI banker or mentor using the case numbers | Proposed (P4 follow-up) |

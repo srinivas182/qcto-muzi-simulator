@@ -17,6 +17,7 @@ const Desk = lazy(() => import('../../sim/desk/Desk'));
 const Workbench = lazy(() => import('../../sim/workbench/Workbench'));
 const GitLab = lazy(() => import('../../sim/git/GitLab'));
 const LogDesk = lazy(() => import('../../sim/soc/LogDesk'));
+const BizDesk = lazy(() => import('../../sim/biz/BizDesk'));
 
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
@@ -269,6 +270,18 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
         <LogDesk key={s.variant ?? 'case'} job={content.soc} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
+          timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
+          onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
+          practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />
+      </Suspense>
+    );
+  }
+
+  // P4-2: a business numbers job is its own desk, scored through the same steps (one case per variant).
+  if (SCENE_INFO[content.scene]?.kit === 'biz' && content.biz) {
+    return (
+      <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
+        <BizDesk key={s.variant ?? 'case'} job={content.biz} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
           timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
           practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />

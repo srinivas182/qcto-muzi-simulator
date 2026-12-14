@@ -1,0 +1,74 @@
+{
+ "code": "TPR-B02",
+ "title": "Is there profit in it?",
+ "summary": "Estimate the profit potential of a small business from its prices and costs.",
+ "family": "Profit potential",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TPR-PM01-PA0303",
+  "TPR-PM01-PA0202"
+ ],
+ "content": {
+  "scene": "biz-numbers",
+  "pass_mark": 70,
+  "outcome": "TPR-PM01-PA0303",
+  "job": {
+   "minutes": 25,
+   "customer": ""
+  },
+  "biz": {
+   "task": {
+    "title": "Estimate the profit potential, then advise the owner.",
+    "detail": "Use whole rands. A calculator is fine: the thinking is what counts."
+   },
+   "cases": [
+    {
+     "seed": 5,
+     "answers": {
+      "fixed": "16550",
+      "contribution": "39",
+      "breakeven": "425",
+      "worst": "6928",
+      "capital": "44800",
+      "decision": "Viable: start the business"
+     }
+    },
+    {
+     "seed": 11,
+     "answers": {
+      "fixed": "17000",
+      "contribution": "14",
+      "breakeven": "1215",
+      "worst": "-2888",
+      "capital": "30600",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 26,
+     "answers": {
+      "fixed": "21400",
+      "contribution": "30",
+      "breakeven": "714",
+      "worst": "7160",
+      "capital": "35500",
+      "decision": "Viable: start the business"
+     }
+    },
+    {
+     "seed": 33,
+     "answers": {
+      "fixed": "20550",
+      "contribution": "58",
+      "breakeven": "355",
+      "worst": "5840",
+      "capital": "29900",
+      "decision": "Viable: start the business"
+     }
+    }
+   ]
+  }
+ }
+}

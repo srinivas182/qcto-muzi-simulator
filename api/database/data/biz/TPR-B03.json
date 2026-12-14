@@ -1,0 +1,73 @@
+{
+ "code": "TPR-B03",
+ "title": "How many sales to break even?",
+ "summary": "Find the break-even point and what it means for the owner.",
+ "family": "Break-even",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TPR-PM03-PA0302"
+ ],
+ "content": {
+  "scene": "biz-numbers",
+  "pass_mark": 70,
+  "outcome": "TPR-PM03-PA0302",
+  "job": {
+   "minutes": 25,
+   "customer": ""
+  },
+  "biz": {
+   "task": {
+    "title": "Calculate the break-even point and the worst case, then advise the owner.",
+    "detail": "Use whole rands. A calculator is fine: the thinking is what counts."
+   },
+   "cases": [
+    {
+     "seed": 7,
+     "answers": {
+      "fixed": "15200",
+      "contribution": "10",
+      "breakeven": "1520",
+      "worst": "-6310",
+      "capital": "48500",
+      "decision": "Not viable: rethink the idea"
+     }
+    },
+    {
+     "seed": 19,
+     "answers": {
+      "fixed": "27550",
+      "contribution": "225",
+      "breakeven": "123",
+      "worst": "7100",
+      "capital": "33700",
+      "decision": "Viable: start the business"
+     }
+    },
+    {
+     "seed": 28,
+     "answers": {
+      "fixed": "27750",
+      "contribution": "222",
+      "breakeven": "125",
+      "worst": "-7548",
+      "capital": "22300",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 40,
+     "answers": {
+      "fixed": "26300",
+      "contribution": "179",
+      "breakeven": "147",
+      "worst": "-2493",
+      "capital": "21100",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    }
+   ]
+  }
+ }
+}

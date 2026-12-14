@@ -1,0 +1,74 @@
+{
+ "code": "TPR-B01",
+ "title": "What does it cost to start?",
+ "summary": "Work out the start-up capital and monthly costs for a township business.",
+ "family": "Capital and costs",
+ "difficulty": "easy",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TPR-PM01-PA0301",
+  "TPR-PM01-PA0306"
+ ],
+ "content": {
+  "scene": "biz-numbers",
+  "pass_mark": 70,
+  "outcome": "TPR-PM01-PA0301",
+  "job": {
+   "minutes": 25,
+   "customer": ""
+  },
+  "biz": {
+   "task": {
+    "title": "Open the investment file: work out what the business needs to start and to run each month.",
+    "detail": "Use whole rands. A calculator is fine: the thinking is what counts."
+   },
+   "cases": [
+    {
+     "seed": 3,
+     "answers": {
+      "fixed": "4300",
+      "contribution": "57",
+      "breakeven": "76",
+      "worst": "887",
+      "capital": "46600",
+      "decision": "Viable: start the business"
+     }
+    },
+    {
+     "seed": 8,
+     "answers": {
+      "fixed": "51950",
+      "contribution": "300",
+      "breakeven": "174",
+      "worst": "-3650",
+      "capital": "41400",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 14,
+     "answers": {
+      "fixed": "48800",
+      "contribution": "39",
+      "breakeven": "1252",
+      "worst": "-12764",
+      "capital": "39800",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    },
+    {
+     "seed": 21,
+     "answers": {
+      "fixed": "19050",
+      "contribution": "110",
+      "breakeven": "174",
+      "worst": "-4420",
+      "capital": "47500",
+      "decision": "Viable only if the price goes up or costs come down"
+     }
+    }
+   ]
+  }
+ }
+}

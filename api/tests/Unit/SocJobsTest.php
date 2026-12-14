@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use App\Learning\ScenarioContent;
 use Database\Seeders\Content\CyberLogs;
+use Database\Seeders\Content\TechnopreneurNumbers;
 use Tests\TestCase;
 
 /**
@@ -44,6 +45,26 @@ final class SocJobsTest extends TestCase
     {
         [, $problems] = ScenarioContent::clean(['scene' => 'soc-logs', 'soc' => ['task' => ['title' => 'Find it.'], 'cases' => [['attack' => 'sqli', 'seed' => 3, 'answers' => ['ip' => '1.2.3.4']], ['attack' => 'virus', 'seed' => 1]]]]);
         $this->assertSame(['Case 1 needs an attack, a seed and the answers the log engine worked out.', 'Case 2 needs an attack, a seed and the answers the log engine worked out.', 'Add at least one case (an attack and its seed).'], $problems);
+    }
+
+    public function test_p4_2_every_business_job_is_complete_and_scores_with_the_engines_answers(): void
+    {
+        $jobs = TechnopreneurNumbers::scenarios();
+        $this->assertCount(6, $jobs);
+        foreach ($jobs as $job) {
+            [$content, $problems] = ScenarioContent::clean($job['content']);
+            $this->assertSame([], $problems, $job['code']);
+            $this->assertMatchesRegularExpression('/^TPR-PM0[13]-PA\d{4}$/', $content['outcome']);
+            $this->assertCount(7 * count($content['variants']), $content['steps']);
+            $case = $content['biz']['cases'][1];
+            $events = [];
+            foreach (ScenarioContent::BIZ_STEPS as $target => [$sid]) {
+                $events[] = ['step' => "c2{$sid}", 'action' => 'type', 'value' => "{$target}=".$case['answers'][$target]];
+            }
+            $events[] = ['step' => 'c2why', 'action' => 'type', 'value' => 'why=The numbers show the worst case clearly.'];
+            $this->assertTrue(ScenarioContent::score($content, $events, 'job', 'c2')['passed'], $job['code']);
+            $this->assertArrayNotHasKey('answers', ScenarioContent::localise($content, 'en')['biz']['cases'][0]);
+        }
     }
 
     private function sid(string $target): string
