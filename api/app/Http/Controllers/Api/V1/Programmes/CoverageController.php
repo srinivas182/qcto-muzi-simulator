@@ -9,6 +9,7 @@ use App\Models\OutcomeCoverage;
 use App\Models\Programme;
 use App\Models\User;
 use App\Programmes\CoverageMap;
+use App\Programmes\TeachingCoverage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -26,6 +27,12 @@ final class CoverageController extends Controller
     public function show(Programme $programme): JsonResponse
     {
         return response()->json(['data' => $this->coverage->forProgramme($programme)]);
+    }
+
+    /** P3-2: what teaches each outcome (lessons, questions, simulators), counted from the content. */
+    public function teaching(Programme $programme, TeachingCoverage $teaching): JsonResponse
+    {
+        return response()->json(['data' => $teaching->forProgramme($programme)]);
     }
 
     public function update(Request $request, Programme $programme, string $code): JsonResponse

@@ -241,6 +241,26 @@ describe('HQ coverage and providers', () => {
     expect(screen.queryByText('Log each request as a ticket with accurate details.')).not.toBeInTheDocument();
   });
 
+  it('P3-2: coverage shows each outcome\'s lessons and question bank, opening on the gaps', async () => {
+    const teaching = { version: 1, target: 10, summary: { outcomes: 2, lessons: 1, banked: 1, simulators: 1 }, outcomes: [
+      { code: 'TS-1.1', unit: 1, area: 'Service desk', title: 'Greet the user', lessons: [{ id: 'l1', code: 'TS-L01', title: 'Greeting users', status: 'published' }], questions: 12, simulators: 1 },
+      { code: 'TS-1.2', unit: 1, area: 'Service desk', title: 'Log each request', lessons: [], questions: 3, simulators: 0 },
+    ] };
+    mockApi({
+      '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: null, created_at: null }], current: content } },
+      '/platform/programmes/technical-support/coverage': { data: coverage },
+      '/platform/programmes/technical-support/teaching': { data: teaching },
+    }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Coverage' }));
+    expect(await screen.findByText('Lessons and question banks')).toBeInTheDocument();
+    expect(screen.getByText('No lesson yet')).toBeInTheDocument();
+    expect(screen.getByText('3/10')).toBeInTheDocument();
+    expect(screen.queryByText('Greeting users')).toBeNull(); // complete outcomes are hidden until "Show all"
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(screen.getByText('Greeting users')).toBeInTheDocument();
+  });
+
   it('C6c: an expert confirms the AI-proposed links from earlier outcomes to the curriculum, or adds one', async () => {
     let view = {
       sources: [{ code: 'TS-1.1', statement: 'Receive and log a request', items: 3, links: [{ to: 'TS-1.2', statement: 'Log each request as a ticket with accurate details.', status: 'proposed', reason: 'Both are about logging.' }] }],
