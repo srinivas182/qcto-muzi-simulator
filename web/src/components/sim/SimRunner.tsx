@@ -14,6 +14,7 @@ import { Talk } from './Talk';
 
 const Scene3D = lazy(() => import('./Scene3D'));
 const Desk = lazy(() => import('../../sim/desk/Desk'));
+const Workbench = lazy(() => import('../../sim/workbench/Workbench'));
 
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
@@ -249,6 +250,17 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     setLastWhy(guided && done?.why ? { at: s.step, text: done.why } : null);
   }
   if (!step) return null;
+
+  // P2a: a coding job is its own workbench (task, editor, checks), scored through the same steps and events.
+  if (SCENE_INFO[content.scene]?.kit === 'code' && content.workbench) {
+    return (
+      <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
+        <Workbench key={content.workbench.file + content.workbench.task.title} wb={content.workbench} step={step} mode={mode} hintsUsed={s.hints[step.id] ?? 0}
+          timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
+          onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">

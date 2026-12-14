@@ -17,6 +17,7 @@ use App\Programmes\PilotLive;
 use App\Tenancy\TenantContext;
 use Database\Seeders\Content\CellphoneRepair;
 use Database\Seeders\Content\CellphoneRepair25;
+use Database\Seeders\Content\JavaScriptWorkbench;
 use Database\Seeders\Content\Showcase3dPc;
 use Database\Seeders\Content\Showcase3dPhone;
 use Database\Seeders\Content\TechnicalSupport;
@@ -48,6 +49,7 @@ final class ContentWave
         ['technical-support', TechnicalSupportMore::class], // 13 Dec 2026: cable, remote support, staff phone, reinstall
         ['technical-support', TechnicalSupportNetwork::class], // C4: the printer and Wi-Fi jobs
         ['technical-support', TechnicalSupportDesk::class], // C5b: multi-factor recovery and the knowledge article
+        ['javascript-programmer', JavaScriptWorkbench::class], // P2a-1: the coding workbench's first jobs
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}
@@ -64,8 +66,10 @@ final class ContentWave
                 if ($only !== null && $only !== $code) {
                     continue;
                 }
-                // A paused programme is not loaded on deploy (14 Dec 2026); loading it by name still works.
-                if ($only === null && Programme::query()->where('code', $code)->value('status') === 'paused') {
+                // A paused programme is not loaded on deploy (14 Dec 2026); loading it by name still works. Nor is one whose
+                // curriculum is not imported yet (P2a: the JavaScript jobs wait for the JavaScript Programmer pack).
+                if ($only === null && $this->context->runAs(null, fn () => Programme::query()->where('code', $code)->where('status', '<>', 'paused')
+                    ->whereHas('versions', fn ($v) => $v->where('status', 'published'))->doesntExist(), platform: true)) {
                     continue;
                 }
                 $c = $this->context->runAs(null, fn () => $this->pack($code, $pack), platform: true);

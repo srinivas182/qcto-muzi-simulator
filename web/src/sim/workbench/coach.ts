@@ -1,0 +1,64 @@
+/**
+ * P2a common-mistake coach (JavaScript). Looks at the learner's code and the checks that failed, and names the
+ * mistake in plain words. Each mistake has a tag: tags are kept with the attempt, so fresh practice (P2d) can
+ * target the mistakes a learner keeps making. Pure, so it is unit-tested directly.
+ */
+import type { RunResult } from '../desk/code';
+
+export type MistakeTag =
+  | 'syntax' | 'endless-loop' | 'not-defined' | 'not-a-function' | 'no-return' | 'text-not-number'
+  | 'joined-text' | 'nan' | 'assign-in-if' | 'loose-equals' | 'off-by-one' | 'wrong-value';
+
+/** Strip strings and comments, so a "=" inside text is not taken for code. */
+const codeOnly = (code: string) => code
+  .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  .replace(/\/\/[^\n]*/g, ' ')
+  .replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
+
+const unquote = (s: string) => (s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : null);
+const isNumber = (s: string) => s.trim() !== '' && !Number.isNaN(Number(s));
+
+/** The mistakes found, most useful first (at most three). Empty when every check passed. */
+export function coach(code: string, run: RunResult): MistakeTag[] {
+  const tags: MistakeTag[] = [];
+  const add = (t: MistakeTag) => { if (!tags.includes(t)) tags.push(t); };
+  const src = codeOnly(code);
+  if (run.timedOut) add('endless-loop');
+  if (run.error?.startsWith('SyntaxError')) add('syntax');
+  const failed = run.results.filter((r) => !r.ok);
+  for (const r of failed) {
+    if (/^ReferenceError: .* is not defined/.test(r.got) || run.error?.startsWith('ReferenceError')) add('not-defined');
+    else if (/^TypeError: .* is not a function/.test(r.got)) add('not-a-function');
+    else if (r.got === 'undefined' && r.expected !== 'undefined') add('no-return');
+    else if (r.got === 'NaN') add('nan');
+    else {
+      const text = unquote(r.got);
+      if (text !== null && isNumber(r.expected)) {
+        // "71.29" for 71.29 is text that looks right; "23" for 5 is text joined with +.
+        add(Number(text) === Number(r.expected) ? 'text-not-number' : 'joined-text');
+      }
+    }
+  }
+  if (failed.length > 0 || run.error) {
+    if (/\b(?:if|while)\s*\([^)]*[^=!<>]=[^=>][^)]*\)/.test(src)) add('assign-in-if');
+    if (/<=\s*[\w.]+\.length\b/.test(src)) add('off-by-one');
+    if (/[^=!<>]==[^=]|!=[^=]/.test(src)) add('loose-equals');
+    if (tags.length === 0 && failed.length > 0) add('wrong-value');
+  }
+
+  return tags.slice(0, 3);
+}
+
+/** The line of the first problem the coach can point at, for the editor's marker (1-based), or null. */
+export function lineOf(code: string, tag: MistakeTag): number | null {
+  const lines = code.split('\n');
+  const find = (re: RegExp) => { const i = lines.findIndex((l) => re.test(codeOnly(l))); return i < 0 ? null : i + 1; };
+  switch (tag) {
+    case 'text-not-number': return find(/\.toFixed\(|String\(|`/) ?? find(/\breturn\b/);
+    case 'no-return': return find(/\bfunction\b|=>/);
+    case 'assign-in-if': return find(/\b(?:if|while)\s*\([^)]*[^=!<>]=[^=>]/);
+    case 'off-by-one': return find(/<=\s*[\w.]+\.length\b/);
+    case 'loose-equals': return find(/[^=!<>]==[^=]|!=[^=]/);
+    default: return null;
+  }
+}
