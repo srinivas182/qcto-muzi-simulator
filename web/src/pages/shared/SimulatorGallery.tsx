@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Box, Briefcase, Clock, Dumbbell, Globe, MessagesSquare, Monitor, RotateCcw, Shuffle, Target } from 'lucide-react';
+import { ArrowLeft, Box, Briefcase, Calculator, Clock, Code2, Dumbbell, GitBranch, Globe, MessagesSquare, Monitor, RotateCcw, ShieldAlert, Shuffle, Target } from 'lucide-react';
 import { scoreRun, type ScenarioAudio, type ScenarioContent, type SimMode, type SimScore } from '@simuwork/core';
 import { SimRunner } from '../../components/sim/SimRunner';
 import { ServerRunContext, serverRunVia } from '../../sim/workbench/serverRun';
@@ -15,7 +15,7 @@ import { ReviewPanel, ReviewProgress, StatusBadge, StatusFilter, type PreviewLev
  * The Simulator gallery (Sprint C1.1): every programme's published simulators, for HQ and provider admins to try
  * without enrolling. Nothing is saved: it is for seeing, showing and judging the simulators.
  */
-interface GallerySim { id: string; code: string; title: string; summary: string | null; minutes: number; scene: string; kit: 'bench' | 'desk' | 'talk'; variants: number; outcomes: string[]; reviewed_by: string | null; review?: SimReview; preview?: PreviewLevel }
+interface GallerySim { id: string; code: string; title: string; summary: string | null; minutes: number; scene: string; kit: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs' | 'biz'; variants: number; outcomes: string[]; reviewed_by: string | null; review?: SimReview; preview?: PreviewLevel }
 interface GalleryProgramme { code: string; prefix: string; title: string; simulators: GallerySim[] }
 interface GalleryPlay { id: string; code: string; title: string; summary: string | null; minutes: number; locale: string; content: ScenarioContent; audio: ScenarioAudio | []; programme: { code: string; title: string } | null }
 
@@ -29,7 +29,8 @@ export default function SimulatorGallery() {
   return id ? <Play id={id} /> : <Gallery />;
 }
 
-const KIT_ICON = { bench: Box, desk: Monitor, talk: MessagesSquare } as const;
+// Every scene kit has its icon (a kit without one would break the whole gallery).
+const KIT_ICON = { bench: Box, desk: Monitor, talk: MessagesSquare, code: Code2, git: GitBranch, logs: ShieldAlert, biz: Calculator } as const;
 // Photographs of the 3D benches in the Cinematic look (made with `npm run shots`, a few KB each, loaded lazily).
 const THUMBS = new Set(['phone-bench', 'pc-bench', 'laptop-bench', 'server-room', 'robot-cell', 'drone-bench', 'net-corner']);
 // A colour per programme, so the gallery reads at a glance; drawn in CSS, nothing to download.
@@ -77,7 +78,7 @@ function Gallery() {
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {sims.map((s) => {
-                  const Icon = KIT_ICON[s.kit];
+                  const Icon = KIT_ICON[s.kit] ?? Box;
                   return (
                     <Link key={s.id} to={`${base.page}/${s.id}`} className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-brand hover:shadow-md">
                       <div className="relative flex h-32 items-end overflow-hidden p-3" style={{ background: `radial-gradient(circle at 75% 20%, hsl(${hue} 80% 70% / .55), transparent 60%), linear-gradient(135deg, hsl(${hue} 55% 22%), hsl(${hue + 25} 60% 12%))` }}>

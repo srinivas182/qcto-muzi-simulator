@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Learning\ScenarioContent;
+use Database\Seeders\Content\CyberLogs;
+use Tests\TestCase;
+
+/**
+ * P4-1: the stored log investigations are complete, each case is a variant with its own six steps, the answers stay
+ * on the server, and a run with the engine's answers passes.
+ */
+final class SocJobsTest extends TestCase
+{
+    public function test_every_job_is_complete_and_scores_with_the_engines_answers(): void
+    {
+        $jobs = CyberLogs::scenarios();
+        $this->assertCount(6, $jobs);
+        foreach ($jobs as $job) {
+            [$content, $problems] = ScenarioContent::clean($job['content']);
+            $this->assertSame([], $problems, $job['code']);
+            $this->assertMatchesRegularExpression('/^CYD-PM02-PA\d{4}$/', $content['outcome']);
+            $this->assertCount(count($content['soc']['cases']), $content['variants']);
+            $this->assertCount(6 * count($content['variants']), $content['steps']);
+
+            $case = $content['soc']['cases'][0];
+            $events = [];
+            foreach (['ip', 'technique', 'first', 'detail', 'action'] as $target) {
+                $events[] = ['step' => "c1{$this->sid($target)}", 'action' => 'type', 'value' => "{$target}=".$case['answers'][$target]];
+            }
+            $events[] = ['step' => 'c1why', 'action' => 'type', 'value' => 'why=Blocked it because the logs show the attack clearly.'];
+            $this->assertTrue(ScenarioContent::score($content, $events, 'job', 'c1')['passed'], $job['code']);
+            $this->assertFalse(ScenarioContent::score($content, $events, 'job', 'c2')['passed'], $job['code']); // another case's answers
+
+            $learner = ScenarioContent::localise($content, 'en');
+            $this->assertArrayNotHasKey('answers', $learner['soc']['cases'][0]);
+            $this->assertSame(['id', 'attack', 'seed'], array_keys($learner['soc']['cases'][0]));
+        }
+    }
+
+    public function test_a_case_without_the_engines_answers_is_refused(): void
+    {
+        [, $problems] = ScenarioContent::clean(['scene' => 'soc-logs', 'soc' => ['task' => ['title' => 'Find it.'], 'cases' => [['attack' => 'sqli', 'seed' => 3, 'answers' => ['ip' => '1.2.3.4']], ['attack' => 'virus', 'seed' => 1]]]]);
+        $this->assertSame(['Case 1 needs an attack, a seed and the answers the log engine worked out.', 'Case 2 needs an attack, a seed and the answers the log engine worked out.', 'Add at least one case (an attack and its seed).'], $problems);
+    }
+
+    private function sid(string $target): string
+    {
+        return ['ip' => 'ip', 'technique' => 'tech', 'first' => 'first', 'detail' => 'det', 'action' => 'act'][$target];
+    }
+}

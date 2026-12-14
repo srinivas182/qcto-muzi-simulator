@@ -1,0 +1,80 @@
+{
+ "code": "CYD-L06",
+ "title": "After the break-in: respond the right way",
+ "summary": "The right first response depends on the attack. Choose it, and say why.",
+ "family": "Incident response",
+ "difficulty": "tough",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "CYD-PM02-PA0404",
+  "CYD-PM02-PA0405",
+  "CYD-PM02-PA0406"
+ ],
+ "content": {
+  "scene": "soc-logs",
+  "pass_mark": 70,
+  "outcome": "CYD-PM02-PA0404",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "soc": {
+   "task": {
+    "title": "Confirm the attack, stop the harm, and write the incident note.",
+    "detail": "Office computers use 10.0.1.x addresses. Everything else comes from outside."
+   },
+   "ticket": {
+    "from": "Sipho",
+    "role": "Security officer, Msunduzi Municipality, Pietermaritzburg",
+    "text": "We have an incident. Confirm what happened and take the first step to stop it. Write a clear note for the incident report."
+   },
+   "cases": [
+    {
+     "attack": "bruteforce",
+     "seed": 79,
+     "answers": {
+      "ip": "196.25.251.2",
+      "technique": "Password guessing (brute force)",
+      "first": "L026",
+      "detail": "zanele.n",
+      "action": "Reset the password and end the sessions"
+     }
+    },
+    {
+     "attack": "phishing",
+     "seed": 83,
+     "answers": {
+      "ip": "102.65.173.57",
+      "technique": "Phishing link",
+      "first": "L031",
+      "detail": "kagiso.t",
+      "action": "Isolate the computer from the network"
+     }
+    },
+    {
+     "attack": "sqli",
+     "seed": 89,
+     "answers": {
+      "ip": "154.0.136.145",
+      "technique": "SQL injection on the website",
+      "first": "L054",
+      "detail": "/products.php",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "bruteforce",
+     "seed": 97,
+     "answers": {
+      "ip": "41.13.201.194",
+      "technique": "Password guessing (brute force)",
+      "first": "L063",
+      "detail": "pieter.v",
+      "action": "Reset the password and end the sessions"
+     }
+    }
+   ]
+  }
+ }
+}

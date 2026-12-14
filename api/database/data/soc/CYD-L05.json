@@ -1,0 +1,79 @@
+{
+ "code": "CYD-L05",
+ "title": "Mixed shift: what is it this time?",
+ "summary": "A real shift: any of four attacks could be hiding in the logs.",
+ "family": "Threat detection",
+ "difficulty": "tough",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "CYD-PM02-PA0303",
+  "CYD-PM02-PA0301"
+ ],
+ "content": {
+  "scene": "soc-logs",
+  "pass_mark": 70,
+  "outcome": "CYD-PM02-PA0303",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "soc": {
+   "task": {
+    "title": "Find the attack, whatever kind it is, and respond the right way.",
+    "detail": "Office computers use 10.0.1.x addresses. Everything else comes from outside."
+   },
+   "ticket": {
+    "from": "Thandi",
+    "role": "SOC team lead, Ekasi Bank, Johannesburg",
+    "text": "An alert fired on your shift. Investigate the logs and handle it like on a real shift."
+   },
+   "cases": [
+    {
+     "attack": "bruteforce",
+     "seed": 61,
+     "answers": {
+      "ip": "102.65.184.242",
+      "technique": "Password guessing (brute force)",
+      "first": "L066",
+      "detail": "lerato.k",
+      "action": "Reset the password and end the sessions"
+     }
+    },
+    {
+     "attack": "sqli",
+     "seed": 67,
+     "answers": {
+      "ip": "196.25.122.90",
+      "technique": "SQL injection on the website",
+      "first": "L055",
+      "detail": "/track.php",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "portscan",
+     "seed": 71,
+     "answers": {
+      "ip": "41.13.77.254",
+      "technique": "Port scan",
+      "first": "L041",
+      "detail": "13",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "phishing",
+     "seed": 73,
+     "answers": {
+      "ip": "154.0.185.63",
+      "technique": "Phishing link",
+      "first": "L037",
+      "detail": "lerato.k",
+      "action": "Isolate the computer from the network"
+     }
+    }
+   ]
+  }
+ }
+}

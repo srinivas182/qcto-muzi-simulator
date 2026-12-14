@@ -126,6 +126,9 @@ final class ScenarioContent
         if (! isset(self::scenes()[$scene])) {
             return [['scene' => '', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []], ['Choose a scene.']];
         }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'logs') {
+            return self::cleanSoc($c, $scene);
+        }
         if ((self::sceneKits()[$scene] ?? 'bench') === 'code') {
             return self::cleanWorkbench($c, $scene);
         }
@@ -348,6 +351,66 @@ final class ScenarioContent
     /** P2b-3: the goals a Git job can set; each is checked on the repository's end state. */
     public const GIT_GOALS = ['committed', 'clean', 'branch', 'no-branch', 'on', 'merged', 'pushed', 'pr', 'no-markers', 'remote-has'];
 
+    /** P4-1: the attacks the log engine makes (web/src/sim/soc/engine.ts). */
+    public const SOC_ATTACKS = ['bruteforce', 'sqli', 'portscan', 'phishing'];
+
+    /** The detail question per attack (the same words as the engine's DETAIL). */
+    private const SOC_DETAIL = [
+        'bruteforce' => 'Which account did the attacker get into?',
+        'sqli' => 'Which page was attacked? (for example /search.php)',
+        'portscan' => 'How many different ports were probed?',
+        'phishing' => 'Who clicked the link? (the user name)',
+    ];
+
+    /**
+     * P4-1: a security log investigation. Each case is a seed the log engine turns into a morning of logs with one
+     * attack trail; its answers were worked out by the engine and are proven in CI (soc-cases.test.ts). A case is a
+     * variant: its six steps (IP, technique, first line, detail, response, incident note) are only for that case.
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanSoc(array $c, string $scene): array
+    {
+        $j = is_array($c['soc'] ?? null) ? $c['soc'] : [];
+        $problems = [];
+        $s = fn (array $a, string $k, int $max) => mb_substr(trim((string) ($a[$k] ?? '')), 0, $max);
+        $task = is_array($j['task'] ?? null) ? $j['task'] : [];
+        $ticket = is_array($j['ticket'] ?? null) && trim((string) ($j['ticket']['text'] ?? '')) !== ''
+            ? ['from' => $s($j['ticket'], 'from', 60), 'role' => $s($j['ticket'], 'role', 80), 'text' => $s($j['ticket'], 'text', 500)] : null;
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $cases = [];
+        $steps = [];
+        foreach (array_slice(is_array($j['cases'] ?? null) ? array_values($j['cases']) : [], 0, 8) as $i => $case) {
+            $a = is_array($case['answers'] ?? null) ? $case['answers'] : [];
+            if (! is_array($case) || ! in_array($case['attack'] ?? null, self::SOC_ATTACKS, true) || ! is_int($case['seed'] ?? null)
+                || array_filter(['ip', 'technique', 'first', 'detail', 'action'], fn ($k) => trim((string) ($a[$k] ?? '')) === '') !== []) {
+                $problems[] = 'Case '.($i + 1).' needs an attack, a seed and the answers the log engine worked out.';
+
+                continue;
+            }
+            $id = 'c'.($i + 1);
+            $cases[] = ['id' => $id, 'attack' => (string) $case['attack'], 'seed' => (int) $case['seed'], 'answers' => array_map(fn ($v) => mb_substr((string) $v, 0, 120), array_intersect_key($a, array_flip(['ip', 'technique', 'first', 'detail', 'action'])))];
+            $step = fn (string $sid, string $target, string $prompt, string $answer, array $hints = []) => ['id' => $id.$sid, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints, 'why' => '',
+                'outcome' => $outcome, 'lesson' => null, 'critical' => false, 'only' => [$id], 'sets' => [], 'wrong' => [], 'target' => $target, 'answers' => [$answer]];
+            array_push($steps,
+                $step('ip', 'ip', 'Which IP address is attacking?', (string) $a['ip'], ['Sort out the normal traffic first: office computers use 10.0.1.x addresses.', 'Look for one outside address that appears again and again in a short time.']),
+                $step('tech', 'technique', 'What kind of attack is it?', (string) $a['technique'], ['Read what that IP address does in each line: failed logins, odd web addresses, blocked ports, or a mail and a link.']),
+                $step('first', 'first', 'Click the first line of the attack, then confirm it.', (string) $a['first'], ['The attacker may look around normally first: find the first line that is clearly harmful.']),
+                $step('det', 'detail', self::SOC_DETAIL[$case['attack']], (string) $a['detail'], ['Read the attack lines closely: the answer is written in them.']),
+                $step('act', 'action', 'What do you do first?', (string) $a['action'], ['Stop the harm that is happening right now.']),
+                $step('why', 'why', 'Your incident note: what happened, and why you responded that way?', '*'),
+            );
+        }
+        $soc = ['task' => ['title' => $s($task, 'title', 240), 'detail' => $s($task, 'detail', 400)], 'ticket' => $ticket, 'cases' => $cases];
+        $soc['task']['title'] === '' && $problems[] = 'Write the task in one sentence.';
+        $cases === [] && $problems[] = 'Add at least one case (an attack and its seed).';
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => $s($c['job'], 'customer', 300)] : null;
+        $variants = array_map(fn (array $k) => ['id' => $k['id'], 'label' => $k['attack'], 'start' => []], $cases);
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'soc' => $soc] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
     /**
      * P2b-3: a Git simulator job. The repository it starts from, the goals checked on its end state (any route that
      * meets them passes), and one scored step built here, so a Git job is scored like every simulator. The reference
@@ -439,7 +502,11 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc']));
+        // P4-1: a log case's answers stay on the server (the steps carry what the learner must match).
+        foreach ((array) ($out['soc']['cases'] ?? []) as $i => $case) {
+            unset($out['soc']['cases'][$i]['answers']);
+        }
         // P2b-3: a Git job's reference solution never leaves the server.
         if (isset($out['git']) && is_array($out['git'])) {
             unset($out['git']['solution']);

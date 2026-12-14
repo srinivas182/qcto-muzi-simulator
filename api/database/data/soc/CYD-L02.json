@@ -1,0 +1,79 @@
+{
+ "code": "CYD-L02",
+ "title": "The website is slow and the database is busy",
+ "summary": "Find the attack on the company website before customer data leaks.",
+ "family": "Web logs",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "CYD-PM02-PA0401",
+  "CYD-PM02-PA0402"
+ ],
+ "content": {
+  "scene": "soc-logs",
+  "pass_mark": 70,
+  "outcome": "CYD-PM02-PA0401",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "soc": {
+   "task": {
+    "title": "Find the attack in the web logs: who, how, from which line, and on which page.",
+    "detail": "Office computers use 10.0.1.x addresses. Everything else comes from outside."
+   },
+   "ticket": {
+    "from": "Bongani",
+    "role": "Web developer, Kasi Kicks online store, Soweto",
+    "text": "The site became slow this morning and the database shows strange queries. Can you find out if someone is attacking us?"
+   },
+   "cases": [
+    {
+     "attack": "sqli",
+     "seed": 5,
+     "answers": {
+      "ip": "41.13.96.57",
+      "technique": "SQL injection on the website",
+      "first": "L057",
+      "detail": "/track.php",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "sqli",
+     "seed": 17,
+     "answers": {
+      "ip": "197.80.71.207",
+      "technique": "SQL injection on the website",
+      "first": "L043",
+      "detail": "/products.php",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "sqli",
+     "seed": 29,
+     "answers": {
+      "ip": "197.80.183.10",
+      "technique": "SQL injection on the website",
+      "first": "L035",
+      "detail": "/track.php",
+      "action": "Block the IP address at the firewall"
+     }
+    },
+    {
+     "attack": "sqli",
+     "seed": 43,
+     "answers": {
+      "ip": "197.80.138.93",
+      "technique": "SQL injection on the website",
+      "first": "L065",
+      "detail": "/login.php",
+      "action": "Block the IP address at the firewall"
+     }
+    }
+   ]
+  }
+ }
+}

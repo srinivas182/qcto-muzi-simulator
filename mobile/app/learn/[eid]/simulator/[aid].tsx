@@ -69,6 +69,11 @@ function Play({ eid, sc, classId, classMode }: { eid: string; sc: LearnScenario;
     void qc.invalidateQueries({ queryKey: ['learn-scenario', sc.id] });
   };
 
+  // Coding, Git and log investigations need a bigger screen: they open in the web app.
+  const kit = SCENE_INFO[sc.content.scene]?.kit;
+  if (kit === 'code' || kit === 'git' || kit === 'logs') {
+    return <Screen center><Card style={{ alignItems: 'center', gap: space.sm }}><T style={{ fontSize: 18, fontWeight: '700', textAlign: 'center' }}>{sc.title}</T><T tone="muted" style={{ textAlign: 'center' }}>{t('sim.webOnly')}</T></Card></Screen>;
+  }
   if (run) return <Runner key={run.n} eid={eid} sc={sc} mode={run.mode} onMove={onMove} onDone={(s, sec) => void onDone(s, sec)} onQuit={() => setRun(null)} />;
   if (finished) return <Debrief eid={eid} sc={sc} f={finished} onAgain={start} />;
   if (classId) {
