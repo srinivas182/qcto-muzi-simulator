@@ -1,0 +1,184 @@
+{
+  "code": "CPP-S06",
+  "title": "Stock room: review the map change",
+  "summary": "Review Sipho's change to the stock lookup before the night shift.",
+  "family": "Maps",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM04-PA0701",
+    "CPP-PM02-PA0901"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM04-PA0701",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "stockOf gives the number in stock, or 0 for an item the store doesn't carry."
+      ],
+      "example": "",
+      "hidden": [
+        {
+          "name": "Empty store",
+          "call": "stockOf({}, \"Rice\")",
+          "expect": 0
+        }
+      ],
+      "hints": [
+        "What does map::at do when the key isn't there?",
+        "find() gives end() for a missing key."
+      ],
+      "preview": null,
+      "mode": "review",
+      "file": "stock.cpp",
+      "task": {
+        "title": "Review Sipho's pull request: predict, run, mark the problem lines, then approve or request changes.",
+        "detail": "",
+        "lines": ""
+      },
+      "topic": "std::map lookups: find, at and missing keys; exceptions (PM-04 PA0701, PM-02 PA0901)",
+      "ticket": {
+        "from": "Sibusiso Ngcobo",
+        "role": "Stock controller, Shoprite Usave, Umlazi",
+        "text": "Sipho says his change is shorter. Items we don't stock must show 0, never crash the scanner."
+      },
+      "starter": "#include <map>\n#include <string>\n\nint stockOf(const std::map<std::string, int>& stock, const std::string& item) {\n  return stock.at(item);\n}\n",
+      "solution": "#include <map>\n#include <string>\n\nint stockOf(const std::map<std::string, int>& stock, const std::string& item) {\n  auto it = stock.find(item);\n  return it == stock.end() ? 0 : it->second;\n}\n",
+      "tests": [
+        {
+          "name": "Bread in stock",
+          "call": "stockOf({{\"Bread\", 4}}, \"Bread\")",
+          "expect": 4
+        },
+        {
+          "name": "Not carried",
+          "call": "stockOf({{\"Bread\", 4}}, \"Caviar\")",
+          "expect": 0
+        },
+        {
+          "name": "Sold out",
+          "call": "stockOf({{\"Milk\", 0}}, \"Milk\")",
+          "expect": 0
+        }
+      ],
+      "review": {
+        "title": "Shorter stock lookup",
+        "author": "Sipho",
+        "branch": "stock-at",
+        "description": "Replaces find() with at(): one line instead of two.",
+        "before": "#include <map>\n#include <string>\n\nint stockOf(const std::map<std::string, int>& stock, const std::string& item) {\n  auto it = stock.find(item);\n  return it == stock.end() ? 0 : it->second;\n}\n",
+        "predict": {
+          "question": "With Sipho's change, what does stockOf({{\"Bread\", 4}}, \"Caviar\") give?",
+          "call": "stockOf({{\"Bread\", 4}}, \"Caviar\")",
+          "options": [
+            "0",
+            "4",
+            "Exception: map::at"
+          ],
+          "answer": 2
+        },
+        "issues": [
+          5
+        ],
+        "decision": "request"
+      },
+      "fresh": [
+        [
+          {
+            "name": "Scan 1",
+            "call": "stockOf({{\"Bread\", 14}, {\"Milk\", 7}}, \"Bread\")",
+            "expect": 14
+          },
+          {
+            "name": "Scan 2",
+            "call": "stockOf({{\"Bread\", 13}, {\"Milk\", 13}}, \"Rice\")",
+            "expect": 0
+          },
+          {
+            "name": "Scan 3",
+            "call": "stockOf({{\"Bread\", 14}, {\"Milk\", 7}}, \"Rice\")",
+            "expect": 0
+          },
+          {
+            "name": "Scan 4",
+            "call": "stockOf({{\"Bread\", 27}, {\"Milk\", 28}}, \"Rice\")",
+            "expect": 0
+          }
+        ],
+        [
+          {
+            "name": "Scan 1",
+            "call": "stockOf({{\"Bread\", 16}, {\"Milk\", 30}}, \"Milk\")",
+            "expect": 30
+          },
+          {
+            "name": "Scan 2",
+            "call": "stockOf({{\"Bread\", 5}, {\"Milk\", 23}}, \"Caviar\")",
+            "expect": 0
+          },
+          {
+            "name": "Scan 3",
+            "call": "stockOf({{\"Bread\", 5}, {\"Milk\", 16}}, \"Bread\")",
+            "expect": 5
+          },
+          {
+            "name": "Scan 4",
+            "call": "stockOf({{\"Bread\", 9}, {\"Milk\", 23}}, \"Bread\")",
+            "expect": 9
+          }
+        ],
+        [
+          {
+            "name": "Scan 1",
+            "call": "stockOf({{\"Bread\", 5}, {\"Milk\", 23}}, \"Milk\")",
+            "expect": 23
+          },
+          {
+            "name": "Scan 2",
+            "call": "stockOf({{\"Bread\", 0}, {\"Milk\", 3}}, \"Caviar\")",
+            "expect": 0
+          },
+          {
+            "name": "Scan 3",
+            "call": "stockOf({{\"Bread\", 17}, {\"Milk\", 18}}, \"Caviar\")",
+            "expect": 0
+          },
+          {
+            "name": "Scan 4",
+            "call": "stockOf({{\"Bread\", 24}, {\"Milk\", 26}}, \"Milk\")",
+            "expect": 26
+          }
+        ],
+        [
+          {
+            "name": "Scan 1",
+            "call": "stockOf({{\"Bread\", 14}, {\"Milk\", 27}}, \"Caviar\")",
+            "expect": 0
+          },
+          {
+            "name": "Scan 2",
+            "call": "stockOf({{\"Bread\", 8}, {\"Milk\", 30}}, \"Caviar\")",
+            "expect": 0
+          },
+          {
+            "name": "Scan 3",
+            "call": "stockOf({{\"Bread\", 1}, {\"Milk\", 22}}, \"Milk\")",
+            "expect": 22
+          },
+          {
+            "name": "Scan 4",
+            "call": "stockOf({{\"Bread\", 28}, {\"Milk\", 16}}, \"Rice\")",
+            "expect": 0
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Scan ${n}`, call: `stockOf({{\"Bread\", ${r.int(0, 30)}}, {\"Milk\", ${r.int(0, 30)}}}, \"${r.pick(['Bread', 'Milk', 'Caviar', 'Rice'])}\")` }))"
+  }
+}

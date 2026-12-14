@@ -1,0 +1,180 @@
+{
+  "code": "CPP-S01",
+  "title": "Hardware till: price with VAT",
+  "summary": "Add 15% VAT to a shelf price, rounded to cents, for the till at a builders' merchant.",
+  "family": "Operators",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM02-PA0301",
+    "CPP-PM02-PA0101"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM02-PA0301",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "VAT is 15%: multiply by 1.15.",
+        "Round to 2 decimals: std::round(x * 100) / 100.",
+        "R0 stays R0."
+      ],
+      "example": "withVat(100) gives 115",
+      "hidden": [
+        {
+          "name": "Small item",
+          "call": "withVat(0.5)",
+          "expect": 0.57
+        }
+      ],
+      "hints": [
+        "Multiply by 1.15 to add 15%.",
+        "To round to cents: multiply by 100, std::round, divide by 100.",
+        "return std::round(price * 1.15 * 100) / 100;"
+      ],
+      "preview": {
+        "kind": "receipt",
+        "title": "Botha Bouwerke",
+        "call": "withVat(349.90)",
+        "lines": [
+          {
+            "label": "Cement 50kg x2",
+            "value": "R349.90"
+          },
+          {
+            "label": "VAT",
+            "value": "15%"
+          }
+        ]
+      },
+      "mode": "build",
+      "file": "vat.cpp",
+      "task": {
+        "title": "Write double withVat(double price): the price plus 15% VAT, rounded to cents.",
+        "detail": "Use std::round",
+        "lines": "2–4"
+      },
+      "topic": "arithmetic operators and doubles (PM-02 PA0301, PA0101)",
+      "ticket": {
+        "from": "Mr Botha",
+        "role": "Owner, Botha Bouwerke, Bloemfontein",
+        "text": "The till shows R114.99999 for a R99.99 item. Customers laugh at us. Round it to the cent."
+      },
+      "starter": "#include <cmath>\n#include <string>\n#include <vector>\n\ndouble withVat(double price) {\n  return 0;\n}\n",
+      "solution": "#include <cmath>\n#include <string>\n#include <vector>\n\ndouble withVat(double price) {\n  return std::round(price * 1.15 * 100) / 100;\n}\n",
+      "tests": [
+        {
+          "name": "R100",
+          "call": "withVat(100)",
+          "expect": 115
+        },
+        {
+          "name": "R99.99",
+          "call": "withVat(99.99)",
+          "expect": 114.99
+        },
+        {
+          "name": "Free sample",
+          "call": "withVat(0)",
+          "expect": 0
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Item 1",
+            "call": "withVat(947.51)",
+            "expect": 1089.64
+          },
+          {
+            "name": "Item 2",
+            "call": "withVat(482.57)",
+            "expect": 554.96
+          },
+          {
+            "name": "Item 3",
+            "call": "withVat(453.24)",
+            "expect": 521.23
+          },
+          {
+            "name": "Item 4",
+            "call": "withVat(855.28)",
+            "expect": 983.57
+          }
+        ],
+        [
+          {
+            "name": "Item 1",
+            "call": "withVat(1032.85)",
+            "expect": 1187.78
+          },
+          {
+            "name": "Item 2",
+            "call": "withVat(1971.55)",
+            "expect": 2267.28
+          },
+          {
+            "name": "Item 3",
+            "call": "withVat(691.75)",
+            "expect": 795.51
+          },
+          {
+            "name": "Item 4",
+            "call": "withVat(367.08)",
+            "expect": 422.14
+          }
+        ],
+        [
+          {
+            "name": "Item 1",
+            "call": "withVat(332.75)",
+            "expect": 382.66
+          },
+          {
+            "name": "Item 2",
+            "call": "withVat(1524.94)",
+            "expect": 1753.68
+          },
+          {
+            "name": "Item 3",
+            "call": "withVat(796.29)",
+            "expect": 915.73
+          },
+          {
+            "name": "Item 4",
+            "call": "withVat(46.33)",
+            "expect": 53.28
+          }
+        ],
+        [
+          {
+            "name": "Item 1",
+            "call": "withVat(913.6)",
+            "expect": 1050.64
+          },
+          {
+            "name": "Item 2",
+            "call": "withVat(1787.35)",
+            "expect": 2055.45
+          },
+          {
+            "name": "Item 3",
+            "call": "withVat(1312.98)",
+            "expect": 1509.93
+          },
+          {
+            "name": "Item 4",
+            "call": "withVat(535.54)",
+            "expect": 615.87
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Item ${n}`, call: `withVat(${r.money(1, 2000)})` }))"
+  }
+}

@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { loadPyodide } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { NotebookCell } from '@simuwork/core';
@@ -26,7 +27,7 @@ type Test = { name: string; call: string; expect: unknown };
 type Job = {
   code: string; outcomes: string[]; engine?: { fresh?: string };
   content: { workbench: {
-    language?: 'javascript' | 'python'; mode: 'build' | 'fix' | 'review'; notebook?: { cells: NotebookCell[] }; starter: string; solution: string; tests: Test[]; hidden: Test[]; fresh?: Test[][];
+    language?: 'javascript' | 'python' | 'cpp'; mode: 'build' | 'fix' | 'review'; notebook?: { cells: NotebookCell[] }; starter: string; solution: string; tests: Test[]; hidden: Test[]; fresh?: Test[][];
     review?: { before: string; issues: number[]; predict: { call: string; options: string[]; answer: number } };
     preview?: { call: string } | null;
   } };
@@ -124,6 +125,24 @@ async function python(): Promise<Runner> {
   };
 }
 
+/** P2c: C++ through the server's own runner script (the same code the runner container runs). */
+const RUNNER = join(__dirname, '../../../runner/run.py');
+function cppRun(code: string, tests: Test[]) {
+  const out = execFileSync('python3', [RUNNER], { input: JSON.stringify({ language: 'cpp', code, tests }), maxBuffer: 1 << 22 }).toString();
+  return JSON.parse(out) as { results: { name: string; ok: boolean; got: string; expected: string }[]; error: string | null; timedOut: boolean };
+}
+const CPP: Runner = {
+  value: (code, call) => {
+    const r = cppRun(code, [{ name: 'v', call, expect: null }]);
+    if (r.error) return r.error;
+    const got = r.results[0]!.got;
+    try { return JSON.parse(got) as unknown; } catch { return got; }
+  },
+  catches: (code, tests) => { const r = cppRun(code, tests); return r.error !== null || r.timedOut || r.results.some((x) => !x.ok); },
+  runTests: (code, tests) => { const r = cppRun(code, tests); return { results: r.results, error: r.error }; },
+  lit: (v) => (Array.isArray(v) ? `{${v.map((x) => CPP.lit(x)).join(', ')}}` : JSON.stringify(v)),
+};
+
 /** Small seeded random numbers, so fresh sets are the same on every machine. */
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -139,15 +158,15 @@ const files = readdirSync(DIR, { recursive: true }).map(String).filter((f) => f.
 
 describe('checking engine: every coding job is proven before it is published', () => {
   beforeAll(async () => { if (files.some((f) => /^(python|spatial)/.test(f))) PY = await python(); }, 60_000);
-  it('finds the jobs', () => { expect(files.length).toBeGreaterThanOrEqual(30); });
+  it('finds the jobs', () => { expect(files.length).toBeGreaterThanOrEqual(40); });
 
   for (const file of files) {
     it(file, { timeout: 30_000 }, () => {
       const path = join(DIR, file);
       const job = JSON.parse(readFileSync(path, 'utf8')) as Job;
       const wb = job.content.workbench;
-      const L = wb.language === 'python' ? PY! : JS;
-      expect(wb.language ?? 'javascript', `${job.code}: its folder and language agree`).toBe(/^(python|spatial)/.test(file) ? 'python' : 'javascript');
+      const L = wb.language === 'python' ? PY! : wb.language === 'cpp' ? CPP : JS;
+      expect(wb.language ?? 'javascript', `${job.code}: its folder and language agree`).toBe(/^(python|spatial)/.test(file) ? 'python' : file.startsWith('cpp') ? 'cpp' : 'javascript');
       // P2b-2: a notebook's code cells, joined in order, are its starting code and solution (as the server builds them).
       if (wb.notebook) {
         wb.starter = notebookCode(wb.notebook.cells, 'source');

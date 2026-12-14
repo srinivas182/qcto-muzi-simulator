@@ -10,6 +10,8 @@ x-app: &app
   environment:
     DB_HOST: postgres
     REDIS_HOST: redis
+    RUNNER_URL: http://runner:8080
+  networks: [default, sandbox]
   volumes:
     - storage:/app/api/storage/app
     - logs:/app/api/storage/logs
@@ -40,6 +42,24 @@ services:
     <<: *app
     command: ['php', 'artisan', 'schedule:work']
     healthcheck: { disable: true }
+
+  # P2c: runs learners' code (C++, and server re-checks). Reachable only by the app on the internal "sandbox"
+  # network: no internet, no database, no secrets but its own token. Read-only, unprivileged, limited.
+  runner:
+    image: ${SIMUWORK_IMAGE:-simuwork}-runner:${SIMUWORK_TAG:-latest}
+    pull_policy: never
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-} # deploy.sh creates it; with none the runner answers nothing
+      RUNNER_SLOTS: '4'
+    networks: [sandbox]
+    read_only: true
+    tmpfs: ['/tmp:size=256m,mode=1777,exec'] # compiled C++ runs from here
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 2
+    restart: unless-stopped
 
   postgres:
     image: postgres:16
@@ -79,3 +99,9 @@ volumes:
   logs:
   caddy_data:
   caddy_config:
+
+networks:
+  default:
+  # P2c: no route out; only the app and the runner are on it.
+  sandbox:
+    internal: true

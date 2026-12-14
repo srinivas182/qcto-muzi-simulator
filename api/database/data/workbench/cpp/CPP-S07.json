@@ -1,0 +1,166 @@
+{
+  "code": "CPP-S07",
+  "title": "Results: a distinction for everyone",
+  "summary": "Fix the result that gives every learner a distinction.",
+  "family": "Decisions",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM02-PA0401",
+    "CPP-PM02-PA0302"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM02-PA0401",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "100 gives \"Distinction\" (full marks).",
+        "50 to 99 gives \"Pass\".",
+        "Below 50 gives \"Fail\"."
+      ],
+      "example": "result(42) gives \"Fail\"",
+      "hidden": [
+        {
+          "name": "Exactly 50",
+          "call": "result(50)",
+          "expect": "Pass"
+        }
+      ],
+      "hints": [
+        "Read the first if very carefully.",
+        "= puts 100 into mark; == compares.",
+        "if (mark == 100)"
+      ],
+      "preview": null,
+      "mode": "fix",
+      "file": "results.cpp",
+      "task": {
+        "title": "result(mark) says \"Distinction\" for every learner. Find the bug and fix it.",
+        "detail": "Change as little as you can",
+        "lines": "4"
+      },
+      "topic": "conditions: = versus == (PM-02 PA0401, PA0302)",
+      "ticket": {
+        "from": "Mrs Khumalo",
+        "role": "Deputy principal, Ntuzuma High",
+        "text": "Every learner got a distinction on the printout, even the ones who failed."
+      },
+      "starter": "#include <string>\n\nstd::string result(int mark) {\n  if (mark = 100) return \"Distinction\";\n  if (mark >= 50) return \"Pass\";\n  return \"Fail\";\n}\n",
+      "solution": "#include <string>\n\nstd::string result(int mark) {\n  if (mark == 100) return \"Distinction\";\n  if (mark >= 50) return \"Pass\";\n  return \"Fail\";\n}\n",
+      "tests": [
+        {
+          "name": "Full marks",
+          "call": "result(100)",
+          "expect": "Distinction"
+        },
+        {
+          "name": "A pass",
+          "call": "result(65)",
+          "expect": "Pass"
+        },
+        {
+          "name": "A fail",
+          "call": "result(42)",
+          "expect": "Fail"
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Learner 1",
+            "call": "result(52)",
+            "expect": "Pass"
+          },
+          {
+            "name": "Learner 2",
+            "call": "result(31)",
+            "expect": "Fail"
+          },
+          {
+            "name": "Learner 3",
+            "call": "result(30)",
+            "expect": "Fail"
+          },
+          {
+            "name": "Learner 4",
+            "call": "result(48)",
+            "expect": "Fail"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "result(56)",
+            "expect": "Pass"
+          },
+          {
+            "name": "Learner 2",
+            "call": "result(98)",
+            "expect": "Pass"
+          },
+          {
+            "name": "Learner 3",
+            "call": "result(41)",
+            "expect": "Fail"
+          },
+          {
+            "name": "Learner 4",
+            "call": "result(26)",
+            "expect": "Fail"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "result(24)",
+            "expect": "Fail"
+          },
+          {
+            "name": "Learner 2",
+            "call": "result(78)",
+            "expect": "Pass"
+          },
+          {
+            "name": "Learner 3",
+            "call": "result(45)",
+            "expect": "Fail"
+          },
+          {
+            "name": "Learner 4",
+            "call": "result(12)",
+            "expect": "Fail"
+          }
+        ],
+        [
+          {
+            "name": "Learner 1",
+            "call": "result(51)",
+            "expect": "Pass"
+          },
+          {
+            "name": "Learner 2",
+            "call": "result(90)",
+            "expect": "Pass"
+          },
+          {
+            "name": "Learner 3",
+            "call": "result(69)",
+            "expect": "Pass"
+          },
+          {
+            "name": "Learner 4",
+            "call": "result(34)",
+            "expect": "Fail"
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Learner ${n}`, call: `result(${r.int(10, 99)})` }))"
+  }
+}

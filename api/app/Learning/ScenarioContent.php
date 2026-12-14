@@ -71,7 +71,7 @@ final class ScenarioContent
 
     /** P2a: coding workbench languages and modes (Python and C++ follow in P2b/P2c, review in P2a-2). */
     /** P2b-1: Python runs on the learner's device in WebAssembly, like JavaScript. */
-    public const WB_LANGUAGES = ['javascript', 'python'];
+    public const WB_LANGUAGES = ['javascript', 'python', 'cpp'];
 
     /** P2b-2: cells in a notebook job. */
     public const WB_MAX_CELLS = 24;
@@ -252,7 +252,7 @@ final class ScenarioContent
             'requirements' => array_values(array_filter(array_map(fn ($r) => mb_substr(trim((string) $r), 0, 200), array_slice((array) ($w['requirements'] ?? []), 0, 8)), fn ($r) => $r !== '')),
             'example' => $s($w, 'example', 400),
             'topic' => $s($w, 'topic', 160),
-            'file' => preg_match('/^[\w.\-\/]{1,40}$/', (string) ($w['file'] ?? '')) === 1 ? (string) $w['file'] : ($language === 'python' ? 'main.py' : 'main.js'),
+            'file' => preg_match('/^[\w.\-\/]{1,40}$/', (string) ($w['file'] ?? '')) === 1 ? (string) $w['file'] : ['python' => 'main.py', 'cpp' => 'main.cpp'][$language] ?? 'main.js',
             'starter' => $code('starter'),
             'solution' => $code('solution'),
             'tests' => self::wbTests($w['tests'] ?? []),

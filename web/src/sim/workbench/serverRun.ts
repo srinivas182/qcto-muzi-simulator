@@ -1,0 +1,26 @@
+/**
+ * P2c: code that runs on our server (C++). The page that shows the simulator says where to send it (the learner's
+ * enrolment, the gallery, or HQ's draft), and the server runs the job's own checks.
+ */
+import { createContext } from 'react';
+import type { RunResult } from '../desk/code';
+
+/** Which checks to run: the visible ones, all of them (submit), or the preview's call; `set` is a new-data set. */
+export type Which = 'visible' | 'all' | 'preview';
+export type ServerRun = (code: string, which: Which, set: number) => Promise<RunResult>;
+
+export const ServerRunContext = createContext<ServerRun | null>(null);
+
+/** A run that could not reach the runner, as a result the workbench can show. */
+export const runFailed = (message: string): RunResult => ({ results: [], logs: [], error: message, timedOut: false });
+
+/** Runs on the server through an endpoint that knows the job (the learner's enrolment, or the gallery). */
+export function serverRunVia(path: string, api: <T>(path: string, init: { method: 'POST'; body: unknown }) => Promise<T>): ServerRun {
+  return async (code, which, set) => {
+    try {
+      return (await api<{ data: RunResult }>(path, { method: 'POST', body: { code, which, set } })).data;
+    } catch (e) {
+      return runFailed(e instanceof Error ? e.message : String(e));
+    }
+  };
+}

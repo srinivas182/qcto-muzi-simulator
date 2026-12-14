@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Learn;
 
 use App\Audit\AuditLogger;
+use App\CodeRun\CodeRunner;
 use App\Cohorts\Enrolments;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Controller;
@@ -150,6 +151,18 @@ final class LearnController extends Controller
         $data = $request->validate(['step' => ['required', 'string', 'max:12'], 'kind' => ['required', 'in:why,help'], 'locale' => ['sometimes', 'string'], 'variant' => ['nullable', 'string', 'max:12']]);
 
         return response()->json(['data' => $coach->ask($activity, $data['step'], $data['kind'], LearnContent::locale($data['locale'] ?? 'en'), $data['variant'] ?? null)]);
+    }
+
+    /** P2c: run my code for a coding job on the server (C++, or Python in save-data mode) with the job's own checks. */
+    public function run(Request $request, Enrolment $enrolment, Activity $activity, CodeRunner $runner): JsonResponse
+    {
+        $this->mineAndPublished($request, $enrolment, $activity, Activity::SCENARIO);
+        $data = $request->validate(CodeRunner::rules());
+        try {
+            return response()->json(['data' => $runner->forJob($activity, (string) $data['code'], $data['which'], (int) ($data['set'] ?? -1))]);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
     }
 
     /**

@@ -6,6 +6,7 @@ import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, t
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
 import { SimRunner } from '../../components/sim/SimRunner';
+import { ServerRunContext, serverRunVia } from '../../sim/workbench/serverRun';
 import { canExplore, Explore } from '../../components/sim/Explore';
 import { ExpertReplay } from '../../components/sim/ExpertReplay';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
@@ -108,7 +109,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     return (
       <div className="sw-in mx-auto max-w-3xl">
         <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}<span className="ml-2 inline-block rounded-md bg-[#FFF8E6] px-2 py-0.5 align-middle text-[12px] font-semibold text-[#8A5A00]">{t('sim.guidedTag')}</span></h1>
-        <SimRunner key={`g${show.n}`} content={sc.content} mode="practice" guided customer={null} audio={sc.audio} onMove={noop} onDone={onGuidedDone} onQuit={() => setShow(null)} />
+        <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}>
+          <SimRunner key={`g${show.n}`} content={sc.content} mode="practice" guided customer={null} audio={sc.audio} onMove={noop} onDone={onGuidedDone} onQuit={() => setShow(null)} />
+        </ServerRunContext>
       </div>
     );
   }
@@ -144,7 +147,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     return (
       <div className="sw-in mx-auto max-w-3xl">
         <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
-        <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={() => setRun(null)} />
+        <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}>
+          <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={() => setRun(null)} />
+        </ServerRunContext>
       </div>
     );
   }

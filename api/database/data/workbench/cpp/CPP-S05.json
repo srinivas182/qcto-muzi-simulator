@@ -1,0 +1,166 @@
+{
+  "code": "CPP-S05",
+  "title": "Spaza basket with a struct",
+  "summary": "Total a basket of items described with a struct.",
+  "family": "Structs",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM02-PA1401",
+    "CPP-PM02-PA0701"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM02-PA1401",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "Item has name, price and qty.",
+        "Total = Σ price × qty, rounded to cents.",
+        "An empty basket is 0."
+      ],
+      "example": "basketTotal({{\"Bread\", 18.5, 2}}) gives 37",
+      "hidden": [
+        {
+          "name": "Cents",
+          "call": "basketTotal({{\"A\", 0.1, 3}})",
+          "expect": 0.3
+        }
+      ],
+      "hints": [
+        "for (const Item& it : items) visits every item.",
+        "Add it.price * it.qty to a running total.",
+        "Round at the end: std::round(total * 100) / 100."
+      ],
+      "preview": null,
+      "mode": "build",
+      "file": "basket.cpp",
+      "task": {
+        "title": "Write double basketTotal(std::vector<Item> items): price × qty for every item, added up and rounded to cents.",
+        "detail": "The struct Item is given",
+        "lines": "4–6"
+      },
+      "topic": "structs, vectors of structs and range-for (PM-02 PA1401, PA0701)",
+      "ticket": {
+        "from": "Mama Dudu",
+        "role": "Owner, Dudu's Spaza",
+        "text": "The new till keeps each item as name, price and quantity. Add them up for the slip."
+      },
+      "starter": "#include <cmath>\n#include <string>\n#include <vector>\n\nstruct Item {\n  std::string name;\n  double price;\n  int qty;\n};\n\ndouble basketTotal(std::vector<Item> items) {\n  return 0;\n}\n",
+      "solution": "#include <cmath>\n#include <string>\n#include <vector>\n\nstruct Item {\n  std::string name;\n  double price;\n  int qty;\n};\n\ndouble basketTotal(std::vector<Item> items) {\n  double total = 0;\n  for (const Item& it : items) total += it.price * it.qty;\n  return std::round(total * 100) / 100;\n}\n",
+      "tests": [
+        {
+          "name": "Bread and milk",
+          "call": "basketTotal({{\"Bread\", 18.5, 2}, {\"Milk\", 21.99, 1}})",
+          "expect": 58.99
+        },
+        {
+          "name": "Empty basket",
+          "call": "basketTotal({})",
+          "expect": 0
+        },
+        {
+          "name": "Sweets",
+          "call": "basketTotal({{\"Sweets\", 0.5, 37}})",
+          "expect": 18.5
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Basket 1",
+            "call": "basketTotal({{\"Bread\", 18.87, 3}, {\"Milk\", 70.03, 3}})",
+            "expect": 266.7
+          },
+          {
+            "name": "Basket 2",
+            "call": "basketTotal({{\"Rice\", 71.64, 6}})",
+            "expect": 429.84
+          },
+          {
+            "name": "Basket 3",
+            "call": "basketTotal({{\"Eggs\", 36.63, 3}, {\"Eggs\", 66.1, 3}, {\"Bread\", 20.67, 4}, {\"Milk\", 50.08, 4}})",
+            "expect": 591.19
+          },
+          {
+            "name": "Basket 4",
+            "call": "basketTotal({{\"Milk\", 38.98, 5}, {\"Milk\", 79.2, 2}, {\"Eggs\", 13.54, 3}})",
+            "expect": 393.92
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "basketTotal({{\"Rice\", 28.3, 2}, {\"Rice\", 47.22, 2}, {\"Eggs\", 15.94, 2}})",
+            "expect": 182.92
+          },
+          {
+            "name": "Basket 2",
+            "call": "basketTotal({{\"Bread\", 45.65, 2}, {\"Eggs\", 75.6, 6}, {\"Milk\", 69.65, 1}, {\"Bread\", 2.61, 1}})",
+            "expect": 617.16
+          },
+          {
+            "name": "Basket 3",
+            "call": "basketTotal({{\"Eggs\", 9.34, 5}, {\"Bread\", 40.84, 4}, {\"Milk\", 17.12, 4}})",
+            "expect": 278.54
+          },
+          {
+            "name": "Basket 4",
+            "call": "basketTotal({{\"Eggs\", 77.63, 2}, {\"Milk\", 65.05, 4}, {\"Rice\", 24.69, 1}, {\"Eggs\", 51.18, 5}})",
+            "expect": 696.05
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "basketTotal({{\"Rice\", 32.43, 1}})",
+            "expect": 32.43
+          },
+          {
+            "name": "Basket 2",
+            "call": "basketTotal({{\"Eggs\", 45.1, 4}})",
+            "expect": 180.4
+          },
+          {
+            "name": "Basket 3",
+            "call": "basketTotal({{\"Rice\", 67.29, 2}, {\"Milk\", 55.41, 6}, {\"Bread\", 40.77, 3}})",
+            "expect": 589.35
+          },
+          {
+            "name": "Basket 4",
+            "call": "basketTotal({{\"Milk\", 55.81, 6}, {\"Rice\", 17.47, 4}, {\"Eggs\", 25.82, 3}})",
+            "expect": 482.2
+          }
+        ],
+        [
+          {
+            "name": "Basket 1",
+            "call": "basketTotal({{\"Rice\", 52.85, 2}, {\"Rice\", 42.98, 1}})",
+            "expect": 148.68
+          },
+          {
+            "name": "Basket 2",
+            "call": "basketTotal({{\"Milk\", 73.6, 4}, {\"Rice\", 42.64, 1}, {\"Eggs\", 38.67, 3}})",
+            "expect": 453.05
+          },
+          {
+            "name": "Basket 3",
+            "call": "basketTotal({{\"Eggs\", 77.13, 3}, {\"Milk\", 75.42, 4}, {\"Bread\", 3.37, 6}})",
+            "expect": 553.29
+          },
+          {
+            "name": "Basket 4",
+            "call": "basketTotal({{\"Bread\", 7.33, 4}, {\"Bread\", 17.42, 1}})",
+            "expect": 46.74
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => { const items = Array.from({ length: r.int(1, 4) }, () => `{\"${r.pick(['Bread', 'Milk', 'Eggs', 'Rice'])}\", ${r.money(1, 80)}, ${r.int(1, 6)}}`); return { name: `Basket ${n}`, call: `basketTotal({${items.join(', ')}})` }; })"
+  }
+}

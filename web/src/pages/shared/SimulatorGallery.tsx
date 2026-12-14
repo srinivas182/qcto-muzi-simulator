@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Box, Briefcase, Clock, Dumbbell, Globe, MessagesSquare, Monitor, RotateCcw, Shuffle, Target } from 'lucide-react';
 import { scoreRun, type ScenarioAudio, type ScenarioContent, type SimMode, type SimScore } from '@simuwork/core';
 import { SimRunner } from '../../components/sim/SimRunner';
+import { ServerRunContext, serverRunVia } from '../../sim/workbench/serverRun';
 import { Badge, Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { can, useSession } from '../../lib/session';
@@ -136,9 +137,11 @@ function Play({ id }: { id: string }) {
       {reviewing && run && <ReviewPanel id={sc.id} content={sc.content} step={step} root={root} running />}
       {run ? (
         <div ref={root}>
-          <SimRunner key={`${run.mode}-${run.n}`} content={sc.content} mode={run.mode} customer={sc.content.job?.customer ?? null} audio={sc.audio}
-            onMove={(s) => setStep(s.steps[s.step]?.id ?? null)} onQuit={() => setRun(null)}
-            onDone={(s) => { setScore(scoreRun(sc.content, s.events, s.mode, s.variant)); setRun(null); }} />
+          <ServerRunContext value={serverRunVia(`${base.api}/${sc.id}/run`, api)}>
+            <SimRunner key={`${run.mode}-${run.n}`} content={sc.content} mode={run.mode} customer={sc.content.job?.customer ?? null} audio={sc.audio}
+              onMove={(s) => setStep(s.steps[s.step]?.id ?? null)} onQuit={() => setRun(null)}
+              onDone={(s) => { setScore(scoreRun(sc.content, s.events, s.mode, s.variant)); setRun(null); }} />
+          </ServerRunContext>
         </div>
       ) : (
         <Card className="p-6">

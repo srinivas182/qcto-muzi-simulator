@@ -31,6 +31,8 @@ export default defineConfig({
           // The 3D engine: only downloaded when a simulator opens (own budget, 150 KB gzip).
           if (id.includes('node_modules/three/') && !id.includes('/examples/')) return 'three'; // model loaders load only for the Detailed look
           // P2a: the code editor, only downloaded when a coding job opens (own budget, 110 KB gzip).
+          // P2c: each language's highlighting mode is its own small file, loaded with the first job in that language.
+          if (id.includes('node_modules/@codemirror/legacy-modes/')) return undefined;
           if (/node_modules\/(@codemirror|@lezer|style-mod|w3c-keyname|crelt)\//.test(id)) return 'editor';
           if (id.startsWith('\0virtual:locale/')) return `lang-${id.split('/').slice(1).join('-')}`;
           return undefined;

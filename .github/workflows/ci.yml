@@ -35,6 +35,9 @@ jobs:
             web:
               - 'web/**'
               - 'packages/**'
+              # The checking engine (web tests) proves the job files, and C++ through the runner's script.
+              - 'api/database/data/**'
+              - 'runner/**'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/ci.yml'

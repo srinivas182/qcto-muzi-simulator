@@ -120,3 +120,56 @@ export function lineOfPy(code: string, tag: PyMistakeTag, run: RunResult | null)
     default: return named ? Number(named[1]) : null;
   }
 }
+
+/** P2c: the C++ mistakes the coach names (compile errors in plain words, and the usual runtime traps). */
+export type CppMistakeTag =
+  | 'cpp-semicolon' | 'cpp-undeclared' | 'cpp-types' | 'cpp-compile' | 'cpp-check-name' | 'endless-loop' | 'cpp-crash'
+  | 'cpp-int-div' | 'cpp-assign-in-if' | 'cpp-off-by-one' | 'cpp-divide-zero' | 'wrong-value';
+
+/** C++ without its strings and comments. */
+const cppCodeOnly = (code: string) => code
+  .replace(/\/\*[\s\S]*?\*\//g, ' ')
+  .replace(/\/\/[^\n]*/g, ' ')
+  .replace(/"(?:\\.|[^"\\\n])*"/g, '""')
+  .replace(/'(?:\\.|[^'\\\n])'/g, "''");
+
+/** The C++ mistakes found, most useful first (at most three). Empty when every check passed. */
+export function coachCpp(code: string, run: RunResult): CppMistakeTag[] {
+  const tags: CppMistakeTag[] = [];
+  const add = (t: CppMistakeTag) => { if (!tags.includes(t)) tags.push(t); };
+  const src = cppCodeOnly(code);
+  const err = run.error ?? '';
+  if (err.startsWith('CompileError')) {
+    if (/in a check/.test(err)) add('cpp-check-name');
+    else if (/expected ['‘]?;|expected ['‘]?,['’]? or ['‘]?;/.test(err)) add('cpp-semicolon');
+    else if (/was not declared in this scope|has not been declared|not declared/.test(err)) add('cpp-undeclared');
+    else if (/cannot convert|invalid conversion|no match for|invalid operands/.test(err)) add('cpp-types');
+    else add('cpp-compile');
+  }
+  const failed = run.results.filter((r) => !r.ok);
+  if (run.timedOut || failed.some((r) => r.got.startsWith('TimeoutError'))) add('endless-loop');
+  if (failed.some((r) => /Floating point exception/.test(r.got))) add('cpp-divide-zero');
+  if (failed.some((r) => /Segmentation fault|Aborted/.test(r.got))) add(/<=\s*[\w.]+\.size\(\)|<=\s*\w*(len|size|count|n)\b/.test(src) ? 'cpp-off-by-one' : 'cpp-crash');
+  for (const r of failed) {
+    if (isNumber(r.got) && isNumber(r.expected) && Number.isInteger(Number(r.got)) && !Number.isInteger(Number(r.expected)) && /\b\w+\s*\/\s*\w+/.test(src)) add('cpp-int-div');
+  }
+  if (failed.length > 0 || err) {
+    if (/\b(?:if|while)\s*\([^)]*[^=!<>]=[^=][^)]*\)/.test(src)) add('cpp-assign-in-if');
+    if (/<=\s*[\w.]+\.size\(\)/.test(src)) add('cpp-off-by-one');
+    if (tags.length === 0 && failed.length > 0) add('wrong-value');
+  }
+  return tags.slice(0, 3);
+}
+
+/** The line to look at for a C++ mistake: the line the compiler names, else the first line that matches. */
+export function lineOfCpp(code: string, tag: CppMistakeTag, run: RunResult | null): number | null {
+  const named = /\(line (\d+)\)/.exec(run?.error ?? '');
+  const lines = code.split('\n');
+  const find = (re: RegExp) => { const i = lines.findIndex((l) => re.test(cppCodeOnly(l))); return i < 0 ? null : i + 1; };
+  switch (tag) {
+    case 'cpp-assign-in-if': return find(/\b(?:if|while)\s*\([^)]*[^=!<>]=[^=]/);
+    case 'cpp-off-by-one': return find(/<=\s*[\w.]+\.size\(\)|<=\s*\w*(len|size|count|n)\b/);
+    case 'cpp-int-div': return find(/\b\w+\s*\/\s*\w+/);
+    default: return named ? Number(named[1]) : null;
+  }
+}

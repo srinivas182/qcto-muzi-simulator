@@ -1,0 +1,165 @@
+{
+  "code": "CPP-S02",
+  "title": "Class average: the decimal disappears",
+  "summary": "Fix the average that always comes out as a whole number.",
+  "family": "Operators",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM02-PA0701",
+    "CPP-PM02-PA0301"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM02-PA0701",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "Return the average of the marks as a double.",
+        "An empty list gives 0."
+      ],
+      "example": "average({60, 65}) gives 62.5",
+      "hidden": [
+        {
+          "name": "Thirds",
+          "call": "average({1, 1, 2})",
+          "expect": 1.3333333333333333
+        }
+      ],
+      "hints": [
+        "total and marks.size() are both whole numbers.",
+        "Whole number ÷ whole number drops the fraction.",
+        "static_cast<double>(total) / marks.size()"
+      ],
+      "preview": null,
+      "mode": "fix",
+      "file": "average.cpp",
+      "task": {
+        "title": "average(marks) gives 62 instead of 62.5. Find the bug and fix it.",
+        "detail": "Change as little as you can",
+        "lines": "4–8"
+      },
+      "topic": "integer division and casting to double (PM-02 PA0301, PA0701)",
+      "ticket": {
+        "from": "Mr Ndlovu",
+        "role": "Maths teacher, Sekolo sa Bokamoso",
+        "text": "Parents ask why the averages on the report are always whole numbers."
+      },
+      "starter": "#include <cmath>\n#include <string>\n#include <vector>\n\ndouble average(std::vector<int> marks) {\n  if (marks.empty()) return 0;\n  int total = 0;\n  for (int m : marks) total += m;\n  return total / marks.size();\n}\n",
+      "solution": "#include <cmath>\n#include <string>\n#include <vector>\n\ndouble average(std::vector<int> marks) {\n  if (marks.empty()) return 0;\n  int total = 0;\n  for (int m : marks) total += m;\n  return static_cast<double>(total) / marks.size();\n}\n",
+      "tests": [
+        {
+          "name": "Two learners",
+          "call": "average({60, 65})",
+          "expect": 62.5
+        },
+        {
+          "name": "Whole number anyway",
+          "call": "average({70, 80, 90})",
+          "expect": 80
+        },
+        {
+          "name": "Empty class",
+          "call": "average({})",
+          "expect": 0
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Class 1",
+            "call": "average({68, 54, 53, 65})",
+            "expect": 60
+          },
+          {
+            "name": "Class 2",
+            "call": "average({66, 92, 68, 55})",
+            "expect": 70.25
+          },
+          {
+            "name": "Class 3",
+            "call": "average({85, 93, 94, 93})",
+            "expect": 91.25
+          },
+          {
+            "name": "Class 4",
+            "call": "average({78, 67, 61, 81})",
+            "expect": 71.75
+          }
+        ],
+        [
+          {
+            "name": "Class 1",
+            "call": "average({70, 99, 60, 51})",
+            "expect": 70
+          },
+          {
+            "name": "Class 2",
+            "call": "average({86, 75, 51, 73})",
+            "expect": 71.25
+          },
+          {
+            "name": "Class 3",
+            "call": "average({51, 58, 85, 47})",
+            "expect": 60.25
+          },
+          {
+            "name": "Class 4",
+            "call": "average({73, 52, 75, 97})",
+            "expect": 74.25
+          }
+        ],
+        [
+          {
+            "name": "Class 1",
+            "call": "average({49, 85, 63, 41})",
+            "expect": 59.5
+          },
+          {
+            "name": "Class 2",
+            "call": "average({47, 74, 73, 75})",
+            "expect": 67.25
+          },
+          {
+            "name": "Class 3",
+            "call": "average({73, 86, 90, 55})",
+            "expect": 76
+          },
+          {
+            "name": "Class 4",
+            "call": "average({67, 81, 96, 41})",
+            "expect": 71.25
+          }
+        ],
+        [
+          {
+            "name": "Class 1",
+            "call": "average({67, 93, 79, 57})",
+            "expect": 74
+          },
+          {
+            "name": "Class 2",
+            "call": "average({99, 71, 42, 85})",
+            "expect": 74.25
+          },
+          {
+            "name": "Class 3",
+            "call": "average({66, 95, 70, 95})",
+            "expect": 81.5
+          },
+          {
+            "name": "Class 4",
+            "call": "average({71, 47, 72, 69})",
+            "expect": 64.75
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Class ${n}`, call: `average({${[r.int(40, 99), r.int(40, 99), r.int(40, 99)].join(', ')}, ${r.int(40, 99) | 1}})` }))"
+  }
+}

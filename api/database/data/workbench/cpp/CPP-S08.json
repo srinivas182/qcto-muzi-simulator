@@ -1,0 +1,171 @@
+{
+  "code": "CPP-S08",
+  "title": "Driver wallet class",
+  "summary": "Build the wallet class drivers use for fuel and rank fees.",
+  "family": "Classes",
+  "difficulty": "tough",
+  "minutes": 20,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM02-PA1501",
+    "CPP-PM03-PA0101"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM02-PA1501",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "Wallet w(50) starts with R50.",
+        "deposit adds and returns the balance.",
+        "withdraw takes off and returns the balance, unless it is more than the balance."
+      ],
+      "example": "Wallet(100).withdraw(30) gives 70",
+      "hidden": [
+        {
+          "name": "A day of trips",
+          "call": "[] { Wallet w(0); w.deposit(300); w.withdraw(120); return w.withdraw(500); }()",
+          "expect": 180
+        },
+        {
+          "name": "Exact",
+          "call": "Wallet(80).withdraw(80)",
+          "expect": 0
+        }
+      ],
+      "hints": [
+        "Change balance inside the member function, then return it.",
+        "balance += amount; return balance;",
+        "In withdraw, only subtract when amount <= balance."
+      ],
+      "preview": null,
+      "mode": "build",
+      "file": "wallet.cpp",
+      "task": {
+        "title": "Finish class Wallet: deposit(amount) and withdraw(amount) return the new balance; a withdrawal bigger than the balance changes nothing.",
+        "detail": "",
+        "lines": "6–10"
+      },
+      "topic": "classes, constructors and member functions (PM-02 PA1501, PM-03 PA0101)",
+      "ticket": {
+        "from": "Mr Sithole",
+        "role": "Treasurer, Soweto Taxi Association",
+        "text": "The wallet must never go below zero, whatever the driver taps."
+      },
+      "starter": "class Wallet {\n public:\n  explicit Wallet(double start) : balance(start) {}\n  double deposit(double amount) { return 0; }\n  double withdraw(double amount) { return 0; }\n\n private:\n  double balance;\n};\n",
+      "solution": "class Wallet {\n public:\n  explicit Wallet(double start) : balance(start) {}\n  double deposit(double amount) {\n    balance += amount;\n    return balance;\n  }\n  double withdraw(double amount) {\n    if (amount <= balance) balance -= amount;\n    return balance;\n  }\n\n private:\n  double balance;\n};\n",
+      "tests": [
+        {
+          "name": "Fuel money in",
+          "call": "Wallet(50).deposit(200)",
+          "expect": 250
+        },
+        {
+          "name": "Rank fee out",
+          "call": "Wallet(100).withdraw(30)",
+          "expect": 70
+        },
+        {
+          "name": "Too much",
+          "call": "Wallet(20).withdraw(50)",
+          "expect": 20
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Driver 1",
+            "call": "[] { Wallet w(250); w.deposit(100); return w.withdraw(100); }()",
+            "expect": 250
+          },
+          {
+            "name": "Driver 2",
+            "call": "[] { Wallet w(200); w.deposit(150); return w.withdraw(550); }()",
+            "expect": 350
+          },
+          {
+            "name": "Driver 3",
+            "call": "[] { Wallet w(250); w.deposit(100); return w.withdraw(450); }()",
+            "expect": 350
+          },
+          {
+            "name": "Driver 4",
+            "call": "[] { Wallet w(450); w.deposit(300); return w.withdraw(550); }()",
+            "expect": 200
+          }
+        ],
+        [
+          {
+            "name": "Driver 1",
+            "call": "[] { Wallet w(250); w.deposit(300); return w.withdraw(200); }()",
+            "expect": 350
+          },
+          {
+            "name": "Driver 2",
+            "call": "[] { Wallet w(100); w.deposit(250); return w.withdraw(350); }()",
+            "expect": 0
+          },
+          {
+            "name": "Driver 3",
+            "call": "[] { Wallet w(100); w.deposit(200); return w.withdraw(100); }()",
+            "expect": 200
+          },
+          {
+            "name": "Driver 4",
+            "call": "[] { Wallet w(150); w.deposit(250); return w.withdraw(50); }()",
+            "expect": 350
+          }
+        ],
+        [
+          {
+            "name": "Driver 1",
+            "call": "[] { Wallet w(50); w.deposit(250); return w.withdraw(250); }()",
+            "expect": 50
+          },
+          {
+            "name": "Driver 2",
+            "call": "[] { Wallet w(0); w.deposit(50); return w.withdraw(350); }()",
+            "expect": 50
+          },
+          {
+            "name": "Driver 3",
+            "call": "[] { Wallet w(300); w.deposit(200); return w.withdraw(350); }()",
+            "expect": 150
+          },
+          {
+            "name": "Driver 4",
+            "call": "[] { Wallet w(400); w.deposit(300); return w.withdraw(150); }()",
+            "expect": 550
+          }
+        ],
+        [
+          {
+            "name": "Driver 1",
+            "call": "[] { Wallet w(250); w.deposit(300); return w.withdraw(400); }()",
+            "expect": 150
+          },
+          {
+            "name": "Driver 2",
+            "call": "[] { Wallet w(100); w.deposit(300); return w.withdraw(300); }()",
+            "expect": 100
+          },
+          {
+            "name": "Driver 3",
+            "call": "[] { Wallet w(0); w.deposit(250); return w.withdraw(250); }()",
+            "expect": 0
+          },
+          {
+            "name": "Driver 4",
+            "call": "[] { Wallet w(500); w.deposit(200); return w.withdraw(600); }()",
+            "expect": 100
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Driver ${n}`, call: `[] { Wallet w(${r.int(0, 10) * 50}); w.deposit(${r.int(1, 6) * 50}); return w.withdraw(${r.int(0, 12) * 50}); }()` }))"
+  }
+}
