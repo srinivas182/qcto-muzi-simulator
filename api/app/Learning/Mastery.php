@@ -6,9 +6,12 @@ namespace App\Learning;
 
 use App\Models\Activity;
 use App\Models\Attempt;
+use App\Models\Cohort;
+use App\Models\ConfidenceRating;
 use App\Models\DutyArea;
 use App\Models\Enrolment;
 use App\Models\PracticeRun;
+use App\Models\UnitBadge;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +39,7 @@ final class Mastery
     public const CLEAN_PASSES = 2;
 
     /**
-     * @return array{outcomes: list<array<string, mixed>>, summary: array{outcomes: int, met: int, percent: int}, ready: bool}
+     * @return array{badge: array<string, mixed>|null, outcomes: list<array<string, mixed>>, summary: array{outcomes: int, met: int, percent: int, flags: int}, ready: bool}
      */
     public static function for(Enrolment $e): array
     {
@@ -46,6 +49,7 @@ final class Mastery
         $links = DB::table('activity_outcomes')->whereIn('activity_id', $activities->pluck('id'))->get(['activity_id', 'outcome_code'])->groupBy('outcome_code');
         $byId = $activities->keyBy('id');
         $clean = self::cleanPasses($e);
+        $confidence = ConfidenceRating::query()->where('enrolment_id', $e->id)->pluck('level', 'outcome');
         $quizzes = PracticeRun::query()->where('enrolment_id', $e->id)->where('kind', 'mastery')->get(['outcome', 'score'])->groupBy('outcome');
         $rows = [];
         foreach ($areas as $area) {
@@ -66,13 +70,49 @@ final class Mastery
                     'code' => $o->code, 'unit' => $area->number, 'area' => $area->title, 'title' => $o->plain_words ?: mb_substr((string) $o->statement, 0, 160),
                     'quiz' => $knowledge ? ['questions' => $questions, 'ready' => $questions >= self::QUIZ_MIN, 'best' => $best, 'met' => $quizMet] : null,
                     'jobs' => $practical ? ['passes' => $passes, 'needed' => self::CLEAN_PASSES, 'simulators' => $sims->map(fn (Activity $a) => ['id' => $a->id, 'title' => $a->title])->values()->all(), 'met' => $jobsMet] : null,
-                    'met' => ($knowledge || $practical) && $quizMet && $jobsMet,
+                    'met' => $met = ($knowledge || $practical) && $quizMet && $jobsMet,
+                    // P5-2: how sure the learner feels, against what they proved.
+                    'confidence' => $level = $confidence->get($o->code),
+                    'flag' => $level === 3 && ! $met ? 'confident_not_able' : ($level === 1 && $met ? 'able_unsure' : null),
                 ];
             }
         }
         $met = count(array_filter($rows, fn ($r) => $r['met']));
+        $ready = $rows !== [] && $met === count($rows);
+        // P5-2: the Ready badge, issued the first time every outcome is proven (and kept after that).
+        $badge = $ready ? UnitBadges::issue($e, UnitBadges::READY, 'Ready: '.(string) $e->programme->title, null) : UnitBadge::query()->where('enrolment_id', $e->id)->where('unit', UnitBadges::READY)->first();
 
-        return ['outcomes' => $rows, 'summary' => ['outcomes' => count($rows), 'met' => $met, 'percent' => $rows === [] ? 0 : (int) floor($met * 100 / count($rows))], 'ready' => $rows !== [] && $met === count($rows)];
+        return ['badge' => $badge === null ? null : UnitBadges::present($badge), 'outcomes' => $rows, 'summary' => ['outcomes' => count($rows), 'met' => $met, 'percent' => $rows === [] ? 0 : (int) floor($met * 100 / count($rows)),
+            'flags' => count(array_filter($rows, fn ($r) => $r['flag'] !== null))], 'ready' => $ready];
+    }
+
+    /** P5-2: the learner says how sure they feel about an outcome of their programme (1 to 3). */
+    public static function rate(Enrolment $e, string $code, int $level): void
+    {
+        $known = DB::table('outcomes')->where('programme_version_id', $e->programme_version_id)->where('code', $code)->exists();
+        $known || throw ValidationException::withMessages(['outcome' => 'This outcome is not in your programme.']);
+        ConfidenceRating::query()->updateOrCreate(['enrolment_id' => $e->id, 'outcome' => $code], ['level' => max(1, min(3, $level))]);
+    }
+
+    /**
+     * P5-2, the facilitator's view: each learner's proven outcomes, whether they are ready, and where how sure they
+     * feel differs from what they proved ("sure but not proven yet", "proven but unsure").
+     *
+     * @return list<array{enrolment: string, name: string, met: int, outcomes: int, percent: int, ready: bool, confident_not_able: int, able_unsure: int}>
+     */
+    public static function forClass(Cohort $c): array
+    {
+        $rows = [];
+        foreach (Enrolment::query()->where('cohort_id', $c->id)->whereIn('status', ['enrolled', 'active', 'completed'])->with('learner')->get() as $e) {
+            $m = self::for($e);
+            $rows[] = ['enrolment' => $e->id, 'name' => trim(($e->learner->first_names ?? '').' '.($e->learner->surname ?? '')),
+                'met' => $m['summary']['met'], 'outcomes' => $m['summary']['outcomes'], 'percent' => $m['summary']['percent'], 'ready' => $m['ready'],
+                'confident_not_able' => count(array_filter($m['outcomes'], fn ($o) => $o['flag'] === 'confident_not_able')),
+                'able_unsure' => count(array_filter($m['outcomes'], fn ($o) => $o['flag'] === 'able_unsure'))];
+        }
+        usort($rows, fn ($a, $b) => [$b['ready'], $b['percent'], $a['name']] <=> [$a['ready'], $a['percent'], $b['name']]);
+
+        return $rows;
     }
 
     /**

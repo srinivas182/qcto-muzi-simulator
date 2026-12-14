@@ -252,6 +252,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/cohorts/{cohort}/progress', [CohortController::class, 'progress'])->whereUuid('cohort')->name('cohorts.progress');
                 Route::get('/teach/classes', [CohortController::class, 'mine'])->name('teach.classes'); // J3b: My classes
                 Route::get('/cohorts/{cohort}/path', [CohortController::class, 'path'])->whereUuid('cohort')->name('cohorts.path'); // J1: learners per unit, quiet ones
+                Route::get('/cohorts/{cohort}/mastery', [CohortController::class, 'mastery'])->whereUuid('cohort')->name('cohorts.mastery'); // P5-2
                 Route::get('/cohorts/{cohort}/pilot', [CohortController::class, 'pilot'])->whereUuid('cohort')->name('cohorts.pilot');
                 Route::get('/cohorts/{cohort}/class', [CohortController::class, 'liveClass'])->whereUuid('cohort')->middleware('throttle:120,1')->name('cohorts.class');
                 Route::get('/sittings/{sitting}', [TestController::class, 'review'])->whereUuid('sitting')->middleware('permission:assessments.review')->name('sittings.review');
@@ -316,6 +317,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/mastery', [PathController::class, 'mastery'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('learn.mastery'); // P5-1
                 Route::get('/learn/enrolments/{enrolment}/mastery/{code}', [PathController::class, 'masteryQuestions'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:60,1')->name('learn.mastery.quiz');
                 Route::post('/learn/enrolments/{enrolment}/mastery/{code}', [PathController::class, 'masterySubmit'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:30,1')->name('learn.mastery.submit');
+                Route::put('/learn/enrolments/{enrolment}/mastery/{code}/confidence', [PathController::class, 'masteryConfidence'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:60,1')->name('learn.mastery.confidence'); // P5-2
                 Route::get('/learn/enrolments/{enrolment}/badges', [PathController::class, 'badges'])->whereUuid('enrolment')->name('learn.badges'); // J2
                 Route::patch('/learn/enrolments/{enrolment}/badges/{badge}', [PathController::class, 'shareBadge'])->whereUuid(['enrolment', 'badge'])->name('learn.badges.share');
                 Route::post('/learn/enrolments/{enrolment}/ask', [PathController::class, 'coach'])->whereUuid('enrolment')->middleware('throttle:10,1')->name('learn.ask');

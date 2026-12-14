@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Learning\ClassMode;
 use App\Learning\CohortProgress;
 use App\Learning\LearningPath;
+use App\Learning\Mastery;
 use App\Learning\PilotMeasures;
 use App\Models\Centre;
 use App\Models\ClassSession;
@@ -85,6 +86,12 @@ final class CohortController extends Controller
     public function path(Cohort $cohort): JsonResponse
     {
         return response()->json(['data' => ['units' => LearningPath::forClass($cohort)]])->header('Cache-Control', 'private, no-cache');
+    }
+
+    /** P5-2: each learner's mastery, readiness and confidence flags (for the facilitator). */
+    public function mastery(Cohort $cohort): JsonResponse
+    {
+        return response()->json(['data' => ['learners' => Mastery::forClass($cohort)]])->header('Cache-Control', 'private, no-cache');
     }
 
     /**

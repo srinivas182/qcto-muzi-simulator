@@ -26,7 +26,7 @@ export function BadgeList({ eid }: { eid: string }) {
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-nav ring-2 ring-[#C9A24B]"><Award className="size-5 text-[#F2D27A]" /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold text-ink">{b.title}</span>
-              <span className="block text-[12px] text-muted">{t('pth.badge.unit', { n: b.unit })}{b.credits ? ` · ${t('pth.badge.credits', { n: b.credits })}` : ''}{b.shared ? '' : ` · ${t('pth.badgeHidden')}`}</span>
+              <span className="block text-[12px] text-muted">{b.unit === 999 /* P5-2 Ready badge */ ? '' : t('pth.badge.unit', { n: b.unit })}{b.credits ? ` · ${t('pth.badge.credits', { n: b.credits })}` : ''}{b.shared ? '' : ` · ${t('pth.badgeHidden')}`}</span>
             </span>
             {b.shared && <button type="button" onClick={() => void shareBadge(t('pth.shareText', { unit: b.title }), b.url)} aria-label={`${t('pth.badgeShare')}: ${b.title}`} className="grid size-9 place-items-center rounded-lg text-brand hover:bg-surface-2"><Share2 className="size-4" /></button>}
             <button type="button" onClick={() => toggle.mutate(b)} className="text-[12px] font-semibold text-muted hover:text-ink">{b.shared ? t('pth.badgeStop') : t('pth.badgeStart')}</button>

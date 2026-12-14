@@ -88,6 +88,15 @@ final class PathController extends Controller
         return response()->json(['data' => Mastery::submit($enrolment, $code, array_values($data['answers']))], 201);
     }
 
+    /** P5-2: how sure the learner feels about an outcome (the confidence meter). */
+    public function masteryConfidence(Request $request, Enrolment $enrolment, string $code): JsonResponse
+    {
+        $this->own($request, $enrolment);
+        Mastery::rate($enrolment, $code, (int) $request->validate(['level' => ['required', 'integer', 'between:1,3']])['level']);
+
+        return response()->json(['data' => Mastery::for($enrolment)]);
+    }
+
     /** J2: the learner's unit badges. */
     public function badges(Request $request, Enrolment $enrolment): JsonResponse
     {

@@ -96,6 +96,30 @@ describe('J1 learning path', () => {
     expect(await screen.findByText(/You need 80% to complete it/)).toBeInTheDocument();
   });
 
+  it('P5-2: the confidence meter flags "sure but not proven", and the Ready badge shows once every outcome is proven', async () => {
+    const row = { code: 'TS-PM01-PA0101', unit: 1, area: 'Service desk', title: 'Log a call', met: false, quiz: null, jobs: { passes: 0, needed: 2, simulators: [], met: false }, confidence: null, flag: null };
+    const view = (r: object, badge: object | null = null) => ({ data: { badge, ready: badge !== null, summary: { outcomes: 1, met: 0, percent: 0, flags: 0 }, outcomes: [{ ...row, ...r }] } });
+    const fetch = mockApi({
+      '/learn/enrolments/e1/mastery': view({}),
+      '/learn/enrolments/e1/mastery/TS-PM01-PA0101/confidence': () => view({ confidence: 3, flag: 'confident_not_able' }),
+    }, learner());
+    renderAt('/learn/enrolments/e1/mastery');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sure' }));
+    expect(await screen.findByText(/not proven yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sure' })).toHaveAttribute('aria-pressed', 'true');
+    const put = fetch.mock.calls.find(([u]) => String(u).endsWith('/confidence'))!;
+    expect([put[1]!.method, JSON.parse(put[1]!.body as string)]).toEqual(['PUT', { level: 3 }]);
+    expect(screen.queryByText('Ready badge earned')).toBeNull();
+  });
+
+  it('P5-2: the Ready badge card', async () => {
+    mockApi({ '/learn/enrolments/e1/mastery': { data: { badge: { id: 'b9', title: 'Ready: Systems Support', url: 'https://ubuntu.example/badge/x', shared: true }, ready: true,
+      summary: { outcomes: 0, met: 0, percent: 100, flags: 0 }, outcomes: [] } } }, learner());
+    renderAt('/learn/enrolments/e1/mastery');
+    expect(await screen.findByText('Ready badge earned')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+  });
+
   it('the coach answers about the unit and shows the questions left today', async () => {
     const fetch = mockApi({
       '/learn/enrolments/e1/path': path,
