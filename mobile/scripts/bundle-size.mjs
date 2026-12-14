@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const dir = new URL('../dist/android/_expo/static/js/android/', import.meta.url).pathname;
-const LIMIT_MB = Number(process.env.BUNDLE_LIMIT_MB ?? 3.5);
+// Raised from 3.5 MB to 3.6 MB by Srini (14 Dec 2026) so the classroom lessons (P3) fit.
+const LIMIT_MB = Number(process.env.BUNDLE_LIMIT_MB ?? 3.6);
 const files = readdirSync(dir).filter((f) => f.endsWith('.hbc') || f.endsWith('.js'));
 if (files.length === 0) {
   console.error('No Android bundle found. Run "npm run bundle" first.');

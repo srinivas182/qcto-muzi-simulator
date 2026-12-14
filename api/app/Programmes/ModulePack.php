@@ -40,6 +40,7 @@ final class ModulePack
         private readonly CurriculumImport $curriculum,
         private readonly TenantContext $context,
         private readonly AuditLogger $audit,
+        private readonly UnitStandardPack $unitStandards,
     ) {}
 
     /**
@@ -66,6 +67,10 @@ final class ModulePack
      */
     private function importFiles(Programme $programme, array $files, string $zipName, bool $publish, User $actor): array
     {
+        // SS-1: a legacy qualification built on unit standards (Systems Support, SAQA 48573) has its own layout.
+        if (UnitStandardPack::detect($files['readable'])) {
+            return $this->importUnitStandards($programme, $files, $zipName, $publish, $actor);
+        }
         $curriculum = $this->curriculumText($files['readable']);
         $moduleTexts = [];
         foreach ($files['readable'] as $f) {
@@ -87,6 +92,46 @@ final class ModulePack
         $report = $this->report($tree, $files, $structure, $version);
         $this->context->runAs(null, fn () => $this->audit->record('programmes.module_pack_imported', $version, null,
             ['programme' => $programme->code, 'file' => Str::limit($zipName, 120, '')] + $report['totals'], $actor), platform: true);
+
+        return $report;
+    }
+
+    /**
+     * SS-1: modules → unit standards → learning outcomes, with the pack's own modules (M01) and kinds (LG, MG, AG, POE).
+     *
+     * @param  array<string, mixed>  $files
+     * @return array<string, mixed>
+     */
+    private function importUnitStandards(Programme $programme, array $files, string $zipName, bool $publish, User $actor): array
+    {
+        $readable = array_map(fn (array $f) => ['module' => UnitStandardPack::module($f['name']), 'kind' => UnitStandardPack::kind($f['name'])] + $f, $files['readable']);
+        ['structure' => $structure, 'tree' => $tree] = $this->unitStandards->build($programme, $readable, $files['unreadable'], $zipName);
+        if ($tree['modules'] === []) {
+            throw ValidationException::withMessages(['file' => 'No unit standards could be read from the learner guides in this pack.']);
+        }
+        $version = $this->context->runAs(null, function () use ($programme, $readable, $structure, $publish, $actor): ProgrammeVersion {
+            $this->saveSources($programme, $readable);
+
+            return $this->curriculum->apply($programme, $structure, $publish, $actor, launch: false);
+        }, platform: true);
+        $modules = array_map(fn (array $m) => [
+            'code' => 'M'.str_pad((string) $m['number'], 2, '0', STR_PAD_LEFT), 'title' => $m['title'], 'credits' => $m['credits'],
+            'topics' => count($m['standards']), 'skills' => 0,
+            'activities' => array_sum(array_map(fn ($s) => count($s['outcomes']), $m['standards'])),
+            'documents' => count(array_filter($readable, fn ($f) => $f['module'] === 'M'.str_pad((string) $m['number'], 2, '0', STR_PAD_LEFT))),
+        ], $tree['modules']);
+        $report = [
+            'version' => $version->number, 'status' => $version->status, 'kind' => 'unit_standards', 'saqa_id' => $tree['saqa_id'],
+            'modules' => $modules,
+            'totals' => [
+                'modules' => count($modules), 'topics' => array_sum(array_column($modules, 'topics')), 'activities' => array_sum(array_column($modules, 'activities')),
+                'documents' => count($readable), 'words' => array_sum(array_column($readable, 'words')),
+                'duplicates' => count($files['duplicates']), 'credits' => $tree['credits'],
+            ],
+            'to_confirm' => $structure['to_confirm'],
+        ];
+        $this->context->runAs(null, fn () => $this->audit->record('programmes.module_pack_imported', $version, null,
+            ['programme' => $programme->code, 'file' => Str::limit($zipName, 120, ''), 'kind' => 'unit_standards'] + $report['totals'], $actor), platform: true);
 
         return $report;
     }

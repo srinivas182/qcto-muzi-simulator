@@ -67,6 +67,8 @@ function Step({ n, title, lead, children }: { n: number; title: string; lead: st
 
 type PackReport = {
   version: number; status: string;
+  /** SS-1: a legacy qualification built on unit standards (topics are unit standards, activities learning outcomes). */
+  kind?: 'unit_standards'; saqa_id?: string | null;
   modules: { code: string; title: string; credits: number | null; topics: number; skills: number; activities: number; documents: number }[];
   totals: { modules: number; topics: number; activities: number; documents: number; words: number; duplicates: number; credits: number | null };
   to_confirm: string[];
@@ -76,12 +78,13 @@ type PackReport = {
 function PackResult({ report }: { report: PackReport }) {
   const { t, locale } = useI18n();
   const n = (x: number) => x.toLocaleString(locale);
+  const us = report.kind === 'unit_standards';
   return (
     <div className="mb-4">
       <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-ink">
         <CheckCircle2 className="size-4 text-[#0B7A5C]" />{t(report.status === 'published' ? 'bd.packDonePublished' : 'bd.packDoneReview', { n: report.version })}
       </p>
-      <p className="mt-1 text-[13px] text-muted">{t('bd.packTotals', { modules: report.totals.modules, topics: report.totals.topics, activities: report.totals.activities, documents: report.totals.documents, words: n(report.totals.words), credits: report.totals.credits ?? '—' })}</p>
+      <p className="mt-1 text-[13px] text-muted">{t(us ? 'bd.usTotals' : 'bd.packTotals', { modules: report.totals.modules, topics: report.totals.topics, activities: report.totals.activities, documents: report.totals.documents, words: n(report.totals.words), credits: report.totals.credits ?? '—', saqa: report.saqa_id ?? '—' })}</p>
       {report.to_confirm.length > 0 && (
         <div className="mt-3 rounded-xl border border-[#F59E0B]/50 bg-[#FFF8E6] p-3 text-[13px] text-[#5C3B00]">
           <p className="flex items-center gap-1.5 font-semibold"><AlertTriangle className="size-4" />{t('bd.toConfirm')}</p>
@@ -91,7 +94,7 @@ function PackResult({ report }: { report: PackReport }) {
       <div className="mt-3 overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[34rem] text-left text-[13px]">
           <thead className="bg-surface-2 text-muted">
-            <tr><th className="px-3 py-2 font-semibold">{t('bd.packModule')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packCredits')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packTopics')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packActivities')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packDocs')}</th></tr>
+            <tr><th className="px-3 py-2 font-semibold">{t('bd.packModule')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packCredits')}</th><th className="px-3 py-2 text-right font-semibold">{t(us ? 'bd.usStandards' : 'bd.packTopics')}</th><th className="px-3 py-2 text-right font-semibold">{t(us ? 'bd.usOutcomes' : 'bd.packActivities')}</th><th className="px-3 py-2 text-right font-semibold">{t('bd.packDocs')}</th></tr>
           </thead>
           <tbody>
             {report.modules.map((m) => (
