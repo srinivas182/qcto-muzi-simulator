@@ -87,6 +87,8 @@ final class SpeechTexts
             'video' => self::plain((string) ($b['text'] ?? '')),
             'avatar' => isset($b['video_asset_id']) && $b['video_asset_id'] ? '' : self::plain((string) ($b['script'] ?? '')),
             'check' => implode(' ', [self::sentence(self::plain((string) ($b['prompt'] ?? ''))), ...array_map(fn ($o) => self::sentence(self::plain((string) $o)), (array) ($b['options'] ?? []))]),
+            // P3-1: each common mistake, then the right way and why.
+            'mistakes' => implode(' ', array_map(fn ($w, $i) => implode(' ', array_filter([self::sentence(self::plain((string) $w)), self::sentence(self::plain((string) (((array) ($b['rights'] ?? []))[$i] ?? ''))), self::sentence(self::plain((string) (((array) ($b['whys'] ?? []))[$i] ?? '')))])), (array) ($b['wrongs'] ?? []), array_keys((array) ($b['wrongs'] ?? [])))),
             default => '',
         };
 
@@ -165,6 +167,9 @@ final class SpeechTexts
         $out = [];
         foreach (self::langs($content) as $lang) {
             foreach (LessonContent::localise($content, $lang) as $b) {
+                if (($b['bank'] ?? false) === true) {
+                    continue; // P3-1: bank questions are not read aloud in the lesson
+                }
                 foreach (self::blockPieces((array) $b) as $piece) {
                     $out[] = ['lang' => $lang, 'text' => $piece, 'gender' => 'female'];
                 }
