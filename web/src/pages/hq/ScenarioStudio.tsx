@@ -12,6 +12,8 @@ import { useI18n } from '../../lib/i18n';
 import { ImprovePanel } from './ImprovePanel';
 import { can, useSession } from '../../lib/session';
 import { fingerprint, withAnswers } from './coding/check';
+import { draftServerRun } from './coding/authorRun';
+import { ServerRunContext } from '../../sim/workbench/serverRun';
 import type { CheckState } from './coding/CodingJobForm';
 
 // P2a-3: the coding job form, only downloaded when a coding job opens.
@@ -240,9 +242,11 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
             {isCode && dirty && <p className="mb-2 text-[12px] text-muted">{t('cj.previewSaved')}</p>}
             {shown.steps.length === 0 ? <p className="py-10 text-center text-[14px] text-muted">{t('ss.empty')}</p> : (
               // Any edit restarts the preview, so it always shows what the learner would get.
-              <SimRunner key={`${preview.n}-${preview.mode}-${preview.variant}-${locale}-${JSON.stringify(shown)}`} content={shown} mode={preview.mode === 'guided' ? 'practice' : preview.mode} guided={preview.mode === 'guided'}
+<ServerRunContext value={shown.workbench ? draftServerRun(shown.workbench) : null}>
+                            <SimRunner key={`${preview.n}-${preview.mode}-${preview.variant}-${locale}-${JSON.stringify(shown)}`} content={shown} mode={preview.mode === 'guided' ? 'practice' : preview.mode} guided={preview.mode === 'guided'}
                 variant={sc.variants.length > 1 ? (preview.variant ?? sc.variants[0]!.id) : null} customer={shown.job?.customer ?? null}
                 onMove={noop} onDone={() => toast(t('ss.previewDone'))} onQuit={() => restart({})} />
+              </ServerRunContext>
             )}
           </Card>
         </div>

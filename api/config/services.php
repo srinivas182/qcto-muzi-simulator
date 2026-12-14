@@ -44,4 +44,10 @@ return [
         'url' => env('ANTHROPIC_URL', 'https://api.anthropic.com'),
     ],
 
+    // P2c: the code runner (runner/), on the internal sandbox network. Never reachable from the internet.
+    'runner' => [
+        'url' => env('RUNNER_URL', 'http://127.0.0.1:8080'),
+        'token' => env('RUNNER_TOKEN', ''),
+    ],
+
 ];

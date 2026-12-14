@@ -9,6 +9,8 @@ on:
       - 'Dockerfile'
       - 'compose.prod.yml'
       - 'deploy/**'
+      - 'deploy.sh'
+      - 'runner/**'
       - 'api/**'
       - 'web/**'
       - 'packages/**'
@@ -43,6 +45,16 @@ jobs:
           build-args: APP_VERSION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Build the code runner image (P2c)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: runner/Dockerfile
+          load: true
+          tags: simuwork-runner:ci
+          cache-from: type=gha,scope=runner
+          cache-to: type=gha,mode=max,scope=runner
 
       - name: Install with deploy.sh, exactly as on a server
         run: ./deploy.sh install --domain simuwork.test --email ci@simuwork.test --demo --tls internal --tag ci --yes
@@ -79,7 +91,16 @@ jobs:
 
       - name: Worker and scheduler are running
         run: |
-          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production ps --status running --services | sort | tee /dev/stderr | tr '\n' ' ' | grep -q 'app postgres redis scheduler worker'
+          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production ps --status running --services | sort | tee /dev/stderr | tr '\n' ' ' | grep -q 'app postgres redis runner scheduler worker'
+
+      - name: The code runner runs C++ for the app, and cannot reach the internet (P2c)
+        run: |
+          dc() { SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production "$@"; }
+          dc exec -T app php artisan tinker --execute='echo json_encode(app(App\CodeRun\CodeRunner::class)->run("cpp", "int add(int a, int b) { return a + b; }", [["name" => "a", "call" => "add(2, 3)", "expect" => 5]]));' | tee /tmp/run.json
+          grep -q '"ok":true' /tmp/run.json
+          if dc exec -T runner python3 -c "import urllib.request; urllib.request.urlopen('https://example.com', timeout=5)"; then echo "the runner reached the internet"; exit 1; fi
+          if dc exec -T runner python3 -c "import socket; socket.create_connection(('postgres', 5432), timeout=3)"; then echo "the runner reached the database"; exit 1; fi
+          if dc exec -T runner sh -c 'echo x > /runner/x'; then echo "the runner can write its own code"; exit 1; fi
 
       - name: The whole journey in a real browser (HQ, provider, learner, assessor)
         working-directory: e2e
@@ -114,6 +135,7 @@ jobs:
       - name: A broken update rolls itself back, after backing up the database
         run: |
           printf 'FROM simuwork:ci\nCMD ["sleep", "infinity"]\n' | docker build -q -t simuwork:broken -
+          docker tag simuwork-runner:ci simuwork-runner:broken
           if ./deploy.sh update --tag broken; then echo "a broken release was accepted"; exit 1; fi
           [ "$(cat .deploy/current)" = ci ] || { echo "not rolled back"; exit 1; }
           ./deploy.sh check

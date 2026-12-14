@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { loadPyodide } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ScenarioContent, Workbench } from '@simuwork/core';
@@ -23,6 +24,9 @@ const run: Runner = (code: string, tests: CodeTest[]) => {
     return Promise.resolve({ results: tests.map((t) => ({ name: t.name, ok: false, got: '—', expected: JSON.stringify(t.expect) })), logs: [], error: null, timedOut: true });
   }
 };
+
+/** C++ through the server's runner script (P2c). */
+const cppRun: Runner = (code, tests) => Promise.resolve(JSON.parse(execFileSync('python3', [join(__dirname, '../../../runner/run.py')], { input: JSON.stringify({ language: 'cpp', code, tests }) }).toString()) as RunResult);
 
 /** Python as in the learner's worker (P2b-1). */
 let pyRun: Runner = () => Promise.reject(new Error('Python not loaded'));
@@ -44,17 +48,17 @@ describe('Check this job', () => {
     pyRun = (code, tests) => Promise.resolve(runWithPython(py, code, tests));
   }, 60_000);
 
-  it('passes every proven job file, JavaScript and Python, as the engine does', async () => {
-    expect(files.length).toBeGreaterThanOrEqual(30);
+  it('passes every proven job file, JavaScript, Python and C++, as the engine does', { timeout: 120_000 }, async () => {
+    expect(files.length).toBeGreaterThanOrEqual(40);
     for (const f of files) {
       const job = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as File;
       const wb = job.content.workbench;
       // A notebook is checked as one program, as the server builds it (P2b-2).
       if (wb.notebook) Object.assign(wb, { starter: notebookCode(wb.notebook.cells, 'source'), solution: notebookCode(wb.notebook.cells, 'solution') });
-      const lines = await checkJob(wb, wb.language === 'python' ? pyRun : run);
+      const lines = await checkJob(wb, wb.language === 'python' ? pyRun : wb.language === 'cpp' ? cppRun : run);
       expect(lines.filter((l) => !l.ok), `${job.code}`).toEqual([]);
     }
-  }, 60_000);
+  });
 
   it('catches a wrong expected value, a starting code with no bug, and a wrong prediction', async () => {
     const wrong = { ...fixJob(), tests: [{ name: 'Two', call: 'fare(2)', expect: 25 }] };

@@ -12,6 +12,7 @@ import { Button, Card, cx, inputClass, useToast } from '../../../components/ui';
 import { useI18n } from '../../../lib/i18n';
 import { runInWorker } from '../../../sim/desk/code';
 import { runPythonInWorker } from '../../../sim/workbench/pyRunner';
+import { runCppForAuthor } from './authorRun';
 import { checkJob, fillExpected, fingerprint, parseExpect, showExpect, type CheckLine, type Runner } from './check';
 
 const CodeEditor = lazy(() => import('../../../sim/workbench/Editor'));
@@ -36,7 +37,7 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
   const [busy, setBusy] = useState<'fill' | 'check' | null>(null);
   const wb = sc.workbench!;
   // P2b-1: each language is checked in the learner's own sandbox for it.
-  const run = runOverride ?? (wb.language === 'python' ? runPythonInWorker : runInWorker);
+  const run = runOverride ?? (wb.language === 'python' ? runPythonInWorker : wb.language === 'cpp' ? runCppForAuthor : runInWorker);
   const set = (patch: Partial<Workbench>) => setSc({ ...sc, workbench: { ...wb, ...patch } });
   const review = wb.review ?? blankReview();
   const setReview = (patch: Partial<WorkbenchReview>) => set({ review: { ...review, ...patch } });
@@ -97,8 +98,8 @@ export default function CodingJobForm({ sc, setSc, a, readOnly, dirty, check, on
         </fieldset>
         <Field label={t('cj.language')}>
           <select className={inputClass} value={wb.language} disabled={readOnly || !!wb.notebook}
-            onChange={(e) => { const language = e.target.value as Workbench['language']; set({ language, file: wb.file.replace(/\.(js|py)$/, language === 'python' ? '.py' : '.js') }); }}>
-            <option value="javascript">JavaScript</option><option value="python">Python</option>
+            onChange={(e) => { const language = e.target.value as Workbench['language']; set({ language, file: wb.file.replace(/\.(js|py|cpp)$/, { javascript: '.js', python: '.py', cpp: '.cpp' }[language]) }); }}>
+            <option value="javascript">JavaScript</option><option value="python">Python</option><option value="cpp">C++</option>
           </select>
         </Field>
         <Field label={t('cj.taskTitle')} help={t('cj.taskTitleHelp')}><input className={inputClass} maxLength={160} value={wb.task.title} disabled={readOnly} onChange={(e) => set({ task: { ...wb.task, title: e.target.value } })} /></Field>

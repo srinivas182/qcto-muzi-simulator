@@ -1,0 +1,170 @@
+{
+  "code": "CPP-S04",
+  "title": "Taxi loads: count past the end",
+  "summary": "Fix the loop that reads one past the end of the day's loads.",
+  "family": "Loops and arrays",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM02-PA0701",
+    "CPP-PM02-PA0601"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM02-PA0701",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "Count the loads that are at least seats.",
+        "An empty day gives 0."
+      ],
+      "example": "countFull({15, 9, 15}, 15) gives 2",
+      "hidden": [
+        {
+          "name": "Overloaded taxi",
+          "call": "countFull({16, 14}, 15)",
+          "expect": 1
+        },
+        {
+          "name": "Big day",
+          "call": "countFull(std::vector<int>(200, 15), 15)",
+          "expect": 200
+        }
+      ],
+      "hints": [
+        "Which index does the loop start at?",
+        "The first item of a vector is loads[0].",
+        "Start the loop at i = 0."
+      ],
+      "preview": null,
+      "mode": "fix",
+      "file": "loads.cpp",
+      "task": {
+        "title": "countFull(loads, seats) misses a full taxi every day. Find the bug and fix it.",
+        "detail": "Change as little as you can",
+        "lines": "4–6"
+      },
+      "topic": "for loops over a vector: the first index is 0 (PM-02 PA0601, PA0701)",
+      "ticket": {
+        "from": "Bongani Zulu",
+        "role": "Rank marshal, Bree Street",
+        "text": "The count of full taxis is always one short when the first taxi of the day left full."
+      },
+      "starter": "#include <vector>\n\nint countFull(std::vector<int> loads, int seats) {\n  int full = 0;\n  for (size_t i = 1; i < loads.size(); i++) {\n    if (loads[i] >= seats) full++;\n  }\n  return full;\n}\n",
+      "solution": "#include <vector>\n\nint countFull(std::vector<int> loads, int seats) {\n  int full = 0;\n  for (size_t i = 0; i < loads.size(); i++) {\n    if (loads[i] >= seats) full++;\n  }\n  return full;\n}\n",
+      "tests": [
+        {
+          "name": "Three loads",
+          "call": "countFull({15, 9, 15}, 15)",
+          "expect": 2
+        },
+        {
+          "name": "All full",
+          "call": "countFull({15, 15}, 15)",
+          "expect": 2
+        },
+        {
+          "name": "Quiet day",
+          "call": "countFull({}, 15)",
+          "expect": 0
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Day 1",
+            "call": "countFull({15, 9, 9, 12}, 15)",
+            "expect": 1
+          },
+          {
+            "name": "Day 2",
+            "call": "countFull({15, 16, 12, 9}, 15)",
+            "expect": 2
+          },
+          {
+            "name": "Day 3",
+            "call": "countFull({15, 16, 16, 16, 15, 12}, 15)",
+            "expect": 5
+          },
+          {
+            "name": "Day 4",
+            "call": "countFull({15, 15, 16, 12}, 15)",
+            "expect": 3
+          }
+        ],
+        [
+          {
+            "name": "Day 1",
+            "call": "countFull({15, 16, 12, 9, 16}, 15)",
+            "expect": 3
+          },
+          {
+            "name": "Day 2",
+            "call": "countFull({15, 9, 15, 9, 12}, 15)",
+            "expect": 2
+          },
+          {
+            "name": "Day 3",
+            "call": "countFull({15, 9, 15, 9, 15, 16}, 15)",
+            "expect": 4
+          },
+          {
+            "name": "Day 4",
+            "call": "countFull({15, 12, 16, 9, 9, 9, 9}, 15)",
+            "expect": 2
+          }
+        ],
+        [
+          {
+            "name": "Day 1",
+            "call": "countFull({15, 16}, 15)",
+            "expect": 2
+          },
+          {
+            "name": "Day 2",
+            "call": "countFull({15, 9, 9, 15}, 15)",
+            "expect": 2
+          },
+          {
+            "name": "Day 3",
+            "call": "countFull({15, 15, 15, 16, 16}, 15)",
+            "expect": 5
+          },
+          {
+            "name": "Day 4",
+            "call": "countFull({15, 12, 15}, 15)",
+            "expect": 2
+          }
+        ],
+        [
+          {
+            "name": "Day 1",
+            "call": "countFull({15, 16, 15, 12}, 15)",
+            "expect": 3
+          },
+          {
+            "name": "Day 2",
+            "call": "countFull({15, 15, 9, 15, 12, 16, 15}, 15)",
+            "expect": 5
+          },
+          {
+            "name": "Day 3",
+            "call": "countFull({15, 15, 9, 15, 12, 12, 15}, 15)",
+            "expect": 4
+          },
+          {
+            "name": "Day 4",
+            "call": "countFull({15, 16, 12, 12, 16}, 15)",
+            "expect": 3
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Day ${n}`, call: `countFull({15, ${Array.from({ length: r.int(1, 6) }, () => r.pick([9, 12, 15, 16])).join(', ')}}, 15)` }))"
+  }
+}

@@ -4,13 +4,17 @@
  * Ctrl/Cmd+Enter runs the checks. `insert` serves the phone key bar.
  */
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection, type DecorationSet } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, indentOnInput, indentUnit, syntaxHighlighting, HighlightStyle, StreamLanguage } from '@codemirror/language';
 // The light JavaScript mode (no autocompletion or linting: learners type the code themselves), to stay in budget.
-import { javascript } from '@codemirror/legacy-modes/mode/javascript';
-import { python } from '@codemirror/legacy-modes/mode/python';
+// P2c: each language's highlighting loads with the first job in that language (the editor chunk stays small).
+const MODES = {
+  javascript: () => import('@codemirror/legacy-modes/mode/javascript').then((m) => m.javascript),
+  python: () => import('@codemirror/legacy-modes/mode/python').then((m) => m.python),
+  cpp: () => import('@codemirror/legacy-modes/mode/clike').then((m) => m.cpp),
+};
 import { tags as t } from '@lezer/highlight';
 
 export interface EditorHandle { insert: (text: string) => void; focus: () => void }
@@ -56,8 +60,10 @@ const theme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
 }, { dark: true });
 
+const highlight = new Compartment();
+
 export default function Editor({ value, onChange, onRun, mark, label, language = 'javascript', ref }: {
-  value: string; onChange: (v: string) => void; onRun: () => void; mark: number | null; label: string; language?: 'javascript' | 'python'; ref?: Ref<EditorHandle>;
+  value: string; onChange: (v: string) => void; onRun: () => void; mark: number | null; label: string; language?: 'javascript' | 'python' | 'cpp'; ref?: Ref<EditorHandle>;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -67,7 +73,7 @@ export default function Editor({ value, onChange, onRun, mark, label, language =
   useEffect(() => {
     const extensions: Extension[] = [
       lineNumbers(), highlightActiveLine(), drawSelection(), history(), indentOnInput(), bracketMatching(),
-      syntaxHighlighting(style), StreamLanguage.define(language === 'python' ? python : javascript), indentUnit.of(language === 'python' ? '    ' : '  '), marks, theme,
+      syntaxHighlighting(style), highlight.of([]), indentUnit.of(language === 'python' ? '    ' : '  '), marks, theme,
       keymap.of([{ key: 'Mod-Enter', run: () => { latest.current.onRun(); return true; } }, indentWithTab, ...defaultKeymap, ...historyKeymap]),
       EditorView.updateListener.of((u) => { if (u.docChanged) latest.current.onChange(u.state.doc.toString()); }),
       EditorView.contentAttributes.of({ 'aria-label': label, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),
@@ -78,6 +84,12 @@ export default function Editor({ value, onChange, onRun, mark, label, language =
     // The editor owns its text after the first render; a new job remounts it (keyed by the parent).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    let live = true;
+    void MODES[language]().then((mode) => { if (live) view.current?.dispatch({ effects: highlight.reconfigure(StreamLanguage.define(mode)) }); });
+    return () => { live = false; };
+  }, [language]);
 
   useEffect(() => { view.current?.dispatch({ effects: setMark.of(mark) }); }, [mark]);
 

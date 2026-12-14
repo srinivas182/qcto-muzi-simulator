@@ -72,7 +72,7 @@ export interface WorkbenchTest { name: string; call: string; expect: unknown }
  */
 export interface Workbench {
   /** P2b-1: Python runs on the device in WebAssembly (Pyodide), like JavaScript in a worker. */
-  language: 'javascript' | 'python';
+  language: 'javascript' | 'python' | 'cpp';
   mode: 'build' | 'fix' | 'review';
   task: { title: string; detail: string; lines: string };
   ticket: { from: string; role: string; text: string } | null;

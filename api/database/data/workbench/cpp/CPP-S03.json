@@ -1,0 +1,169 @@
+{
+  "code": "CPP-S03",
+  "title": "Courier zones with switch",
+  "summary": "Name the delivery area for each zone letter on the waybill.",
+  "family": "Decisions",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM02-PA0501"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM02-PA0501",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "'A' gives \"Soweto\", 'B' \"Sandton\", 'C' \"Midrand\".",
+        "Any other letter gives \"Unknown\"."
+      ],
+      "example": "zoneName('B') gives \"Sandton\"",
+      "hidden": [
+        {
+          "name": "Zone B",
+          "call": "zoneName('B')",
+          "expect": "Sandton"
+        },
+        {
+          "name": "Small letter",
+          "call": "zoneName('a')",
+          "expect": "Unknown"
+        }
+      ],
+      "hints": [
+        "switch (zone) { case 'A': ... }",
+        "Each case can return straight away.",
+        "default: catches every other letter."
+      ],
+      "preview": null,
+      "mode": "build",
+      "file": "zones.cpp",
+      "task": {
+        "title": "Write std::string zoneName(char zone) with a switch: 'A' Soweto, 'B' Sandton, 'C' Midrand, anything else \"Unknown\".",
+        "detail": "Use switch and case",
+        "lines": "6–10"
+      },
+      "topic": "switch statements (PM-02 PA0501)",
+      "ticket": {
+        "from": "Fatima Patel",
+        "role": "Dispatch lead, QuickDrop Couriers",
+        "text": "The waybill printer only knows zone letters. Drivers want the area name."
+      },
+      "starter": "#include <string>\n\nstd::string zoneName(char zone) {\n  return \"\";\n}\n",
+      "solution": "#include <string>\n\nstd::string zoneName(char zone) {\n  switch (zone) {\n    case 'A': return \"Soweto\";\n    case 'B': return \"Sandton\";\n    case 'C': return \"Midrand\";\n    default: return \"Unknown\";\n  }\n}\n",
+      "tests": [
+        {
+          "name": "Zone A",
+          "call": "zoneName('A')",
+          "expect": "Soweto"
+        },
+        {
+          "name": "Zone C",
+          "call": "zoneName('C')",
+          "expect": "Midrand"
+        },
+        {
+          "name": "Unknown zone",
+          "call": "zoneName('Z')",
+          "expect": "Unknown"
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Waybill 1",
+            "call": "zoneName('C')",
+            "expect": "Midrand"
+          },
+          {
+            "name": "Waybill 2",
+            "call": "zoneName('B')",
+            "expect": "Sandton"
+          },
+          {
+            "name": "Waybill 3",
+            "call": "zoneName('B')",
+            "expect": "Sandton"
+          },
+          {
+            "name": "Waybill 4",
+            "call": "zoneName('C')",
+            "expect": "Midrand"
+          }
+        ],
+        [
+          {
+            "name": "Waybill 1",
+            "call": "zoneName('C')",
+            "expect": "Midrand"
+          },
+          {
+            "name": "Waybill 2",
+            "call": "zoneName('X')",
+            "expect": "Unknown"
+          },
+          {
+            "name": "Waybill 3",
+            "call": "zoneName('B')",
+            "expect": "Sandton"
+          },
+          {
+            "name": "Waybill 4",
+            "call": "zoneName('A')",
+            "expect": "Soweto"
+          }
+        ],
+        [
+          {
+            "name": "Waybill 1",
+            "call": "zoneName('A')",
+            "expect": "Soweto"
+          },
+          {
+            "name": "Waybill 2",
+            "call": "zoneName('D')",
+            "expect": "Unknown"
+          },
+          {
+            "name": "Waybill 3",
+            "call": "zoneName('B')",
+            "expect": "Sandton"
+          },
+          {
+            "name": "Waybill 4",
+            "call": "zoneName('A')",
+            "expect": "Soweto"
+          }
+        ],
+        [
+          {
+            "name": "Waybill 1",
+            "call": "zoneName('C')",
+            "expect": "Midrand"
+          },
+          {
+            "name": "Waybill 2",
+            "call": "zoneName('X')",
+            "expect": "Unknown"
+          },
+          {
+            "name": "Waybill 3",
+            "call": "zoneName('D')",
+            "expect": "Unknown"
+          },
+          {
+            "name": "Waybill 4",
+            "call": "zoneName('B')",
+            "expect": "Sandton"
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Waybill ${n}`, call: `zoneName('${r.pick(['A', 'B', 'C', 'D', 'X'])}')` }))"
+  }
+}

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { scoreRun, type ScenarioContent } from '@simuwork/core';
 import { I18nProvider } from '../lib/i18n';
 import { runTests, type RunResult } from '../sim/desk/code';
-import { coach, coachPy, lineOf, lineOfPy } from '../sim/workbench/coach';
+import { coach, coachCpp, coachPy, lineOf, lineOfCpp, lineOfPy } from '../sim/workbench/coach';
 
 /** P2a-1: the coding workbench (Srini, 14 Dec 2026). */
 describe('common-mistake coach', () => {
@@ -193,5 +193,37 @@ describe('notebook', () => {
     expect(screen.getByText(/NameError/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Run cells 1 to 2' }));
     expect(onRunTo).toHaveBeenCalledWith(1);
+  });
+});
+
+/** P2c: C++ runs on the server, through whatever the page provides. */
+describe('C++ workbench', () => {
+  const step = (id: string, target: string, answers: string[]) => ({ id, type: 'type', target, prompt: id, answers, hints: [], why: '', outcome: null, lesson: null, critical: false, only: [], sets: {}, wrong: [] });
+  const cppContent = { scene: 'code-workbench', pass_mark: 70, job: null, variants: [], steps: [step('wbcode', 'code', ['pass'])],
+    workbench: { language: 'cpp', mode: 'build', file: 'vat.cpp', task: { title: 'Write withVat.', detail: '', lines: '' }, ticket: null, requirements: [], example: '', topic: '',
+      starter: 'double withVat(double p) { return p * 1.15 }', tests: [{ name: 'R100', call: 'withVat(100)', expect: 115 }], hidden: [], hints: [] } } as unknown as ScenarioContent;
+
+  it('names C++ compile and runtime mistakes in plain words', () => {
+    const r = (extra: Partial<RunResult>, results: { got: string; expected?: string }[] = []): RunResult =>
+      ({ results: results.map((x, i) => ({ name: `c${i}`, ok: false, got: x.got, expected: x.expected ?? '1' })), logs: [], error: null, ...extra });
+    expect(coachCpp('int f() { return 1 }', r({ error: "CompileError: expected ';' before '}' token (line 1)" }))).toEqual(['cpp-semicolon']);
+    expect(coachCpp('int f() { return totl; }', r({ error: "CompileError: 'totl' was not declared in this scope (line 1)" }))).toEqual(['cpp-undeclared']);
+    expect(coachCpp('int x;', r({ error: 'CompileError: no matching function (in a check: is a function or its parameters named as the task says?)' }))).toEqual(['cpp-check-name']);
+    expect(coachCpp('double a(int t, int n) { return t / n; }', r({}, [{ got: '62', expected: '62.5' }]))).toEqual(['cpp-int-div']);
+    expect(coachCpp('for (size_t i = 0; i <= v.size(); i++) {}', r({}, [{ got: 'RuntimeError: Segmentation fault (…)' }]))).toEqual(['cpp-off-by-one']);
+    expect(coachCpp('int f(int m) { if (m = 100) return 1; return 0; }', r({}, [{ got: '1', expected: '0' }]))).toEqual(['cpp-assign-in-if']);
+    expect(lineOfCpp('a\nint f() { return 1 }', 'cpp-semicolon', r({ error: "CompileError: expected ';' (line 2)" }))).toBe(2);
+  });
+
+  it('sends the code to the server the page provides, and says where it ran', async () => {
+    const { SimRunner } = await import('../components/sim/SimRunner');
+    const { ServerRunContext } = await import('../sim/workbench/serverRun');
+    const server = vi.fn().mockResolvedValue({ results: [{ name: 'R100', ok: false, got: '—', expected: '115' }], logs: [], error: "CompileError: expected ';' before '}' token (line 1)", timedOut: false });
+    render(<I18nProvider><ServerRunContext value={server}><SimRunner content={cppContent} mode="practice" customer={null} onMove={vi.fn()} onDone={vi.fn()} onQuit={vi.fn()} /></ServerRunContext></I18nProvider>);
+    expect((await screen.findAllByText('Compiled and run on our server')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Run$/ })[0]!);
+    await screen.findAllByText(/CompileError: expected/);
+    expect(server).toHaveBeenCalledWith('double withVat(double p) { return p * 1.15 }', 'visible', -1);
+    expect(screen.getAllByText(/is missing its semicolon/).length).toBeGreaterThan(0);
   });
 });

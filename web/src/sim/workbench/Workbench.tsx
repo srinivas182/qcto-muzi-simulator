@@ -5,7 +5,7 @@
  * ("code" = pass, or fail with the mistakes the coach found). In a fix job the learner then says why it broke.
  * Practice shows hints and the coach; a real job (counts for mastery) shows neither.
  */
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, CircleX, Code2, Download, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Ticket, Wrench, X } from 'lucide-react';
 import type { ScenarioStep, SimMode, Workbench as WorkbenchJob } from '@simuwork/core';
 import { notebookCode } from './notebookCode';
@@ -13,8 +13,9 @@ import { Button, cx } from '../../components/ui';
 import { registerEnglish, useI18n } from '../../lib/i18n';
 import enCode from 'virtual:locale/en/code';
 import type { MessageKey } from '@simuwork/core/locales/en';
-import { runInWorker, verdict, type RunResult } from '../desk/code';
-import { coach, coachPy, lineOf, lineOfPy, type MistakeTag, type PyMistakeTag } from './coach';
+import { runInWorker, verdict, type CodeTest, type RunResult } from '../desk/code';
+import { coach, coachCpp, coachPy, lineOf, lineOfCpp, lineOfPy, type CppMistakeTag, type MistakeTag, type PyMistakeTag } from './coach';
+import { runFailed, ServerRunContext, type Which } from './serverRun';
 import { Notebook } from './Notebook';
 import { PYODIDE_MB, type CellOutput } from './python';
 import { pythonDownloaded, runNotebookInWorker, runPythonInWorker, startPython } from './pyRunner';
@@ -39,7 +40,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   const [code, setCode] = useState(wb.starter);
   const [run, setRun] = useState<RunResult | null>(null);
   const [hidden, setHidden] = useState<{ ok: number; n: number } | null>(null);
-  const [tags, setTags] = useState<(MistakeTag | PyMistakeTag)[]>([]);
+  const [tags, setTags] = useState<(MistakeTag | PyMistakeTag | CppMistakeTag)[]>([]);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<'job' | 'code' | 'checks'>('code');
   const [why, setWhy] = useState('');
@@ -54,6 +55,9 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   // P2b-1: Python runs on the device after a one-time download; the learner sees its size first.
   const python = wb.language === 'python';
   const runCode = python ? runPythonInWorker : runInWorker;
+  // P2c: C++ compiles and runs on our server, with the job's own checks.
+  const cpp = wb.language === 'cpp';
+  const server = useContext(ServerRunContext);
   const [py, setPy] = useState<'ask' | 'loading' | 'ready' | 'error'>(python ? (pythonDownloaded() ? 'loading' : 'ask') : 'ready');
   const [pyError, setPyError] = useState('');
   useEffect(() => {
@@ -86,16 +90,17 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
     if (busy) return;
     setBusy(true);
     if (nb) await runTo(codeCells.length - 1);
-    const visible = await runCode(program, tests);
-    const found = python ? coachPy(program, visible) : coach(program, visible);
+    const exec = (which: Which, list: CodeTest[]) => (cpp ? (server ? server(program, which, set) : Promise.resolve(runFailed(t('code.cpp.noServer')))) : runCode(program, list));
+    const visible = await exec('visible', tests);
+    const found = cpp ? coachCpp(program, visible) : python ? coachPy(program, visible) : coach(program, visible);
     setRun(visible);
     setTags(found);
     if (wb.preview) {
-      const shown = await runCode(program, [{ name: 'preview', call: wb.preview.call, expect: null }]);
+      const shown = await exec('preview', [{ name: 'preview', call: wb.preview.call, expect: null }]);
       setPreviewGot(shown.timedOut ? 'RangeError: stopped after 2 seconds' : shown.error ?? shown.results[0]?.got ?? null);
     }
     if (submit) {
-      const all = hiddenTests.length > 0 ? await runCode(program, [...tests, ...hiddenTests]) : visible;
+      const all = hiddenTests.length > 0 ? await exec('all', [...tests, ...hiddenTests]) : visible;
       const ok = all.results.slice(tests.length).filter((r) => r.ok).length;
       setHidden(hiddenTests.length > 0 ? { ok, n: hiddenTests.length } : null);
       const v = verdict(all);
@@ -109,7 +114,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
   };
 
   const passed = run ? run.results.filter((r) => r.ok).length : 0;
-  const mark = practice && run && tags[0] && !nb ? (python ? lineOfPy(code, tags[0] as PyMistakeTag, run) : lineOf(code, tags[0] as MistakeTag)) : null;
+  const mark = practice && run && tags[0] && !nb ? (cpp ? lineOfCpp(code, tags[0] as CppMistakeTag, run) : python ? lineOfPy(code, tags[0] as PyMistakeTag, run) : lineOf(code, tags[0] as MistakeTag)) : null;
   const hints = step.hints.slice(0, hintsUsed);
 
   const taskStrip = (
@@ -197,7 +202,7 @@ export default function Workbench({ wb, step, mode, hintsUsed, mistakes = 0, tim
       <div className="flex h-11 items-center gap-2 border-b border-[#262b52] bg-[#161a36] px-3 text-[12.5px]">
         <span className="flex h-11 items-center gap-1.5 border-b-2 border-[#8a85ff] px-1 font-semibold text-white"><Code2 className="size-4" />{wb.file}</span>
         <span className="flex-1" />
-        <span className="hidden text-[#7d84ad] sm:inline">{t('code.safe')}</span>
+        <span className="hidden text-[#7d84ad] sm:inline">{t(cpp ? 'code.cpp.server' : 'code.safe')}</span>
       </div>
       {taskStrip}
       {notReady && (

@@ -1,0 +1,164 @@
+{
+  "code": "CPP-S10",
+  "title": "Receipt line: text and a number",
+  "summary": "Fix the receipt line that won't compile since the quantity was added.",
+  "family": "Strings",
+  "difficulty": "easy",
+  "minutes": 12,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM02-PA0201",
+    "CPP-PM02-PA0202"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM02-PA0201",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "The line looks like: Cement x3"
+      ],
+      "example": "receiptLine(\"Cement\", 3) gives \"Cement x3\"",
+      "hidden": [
+        {
+          "name": "Lots",
+          "call": "receiptLine(\"Bricks\", 500)",
+          "expect": "Bricks x500"
+        }
+      ],
+      "hints": [
+        "Adding an int to a std::string adds ONE character with that code, not the digits.",
+        "Turn the number into text first.",
+        "std::to_string(qty)"
+      ],
+      "preview": null,
+      "mode": "fix",
+      "file": "slip.cpp",
+      "task": {
+        "title": "receiptLine(item, qty) prints a strange symbol instead of the quantity. Find the bug and fix it.",
+        "detail": "Keep the format exactly",
+        "lines": "4"
+      },
+      "topic": "std::string and numbers: std::to_string (PM-02 PA0201, PA0202)",
+      "ticket": {
+        "from": "Pieter van Wyk",
+        "role": "Manager, Bosveld Hardware",
+        "text": "Since we added the quantity, the slips show odd symbols like Cement x♥ instead of Cement x3."
+      },
+      "starter": "#include <string>\n\nstd::string receiptLine(std::string item, int qty) {\n  return item + \" x\" + qty;\n}\n",
+      "solution": "#include <string>\n\nstd::string receiptLine(std::string item, int qty) {\n  return item + \" x\" + std::to_string(qty);\n}\n",
+      "tests": [
+        {
+          "name": "Cement",
+          "call": "receiptLine(\"Cement\", 3)",
+          "expect": "Cement x3"
+        },
+        {
+          "name": "Nails",
+          "call": "receiptLine(\"Nails\", 100)",
+          "expect": "Nails x100"
+        },
+        {
+          "name": "One item",
+          "call": "receiptLine(\"Paint\", 1)",
+          "expect": "Paint x1"
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Slip 1",
+            "call": "receiptLine(\"Wire\", 24)",
+            "expect": "Wire x24"
+          },
+          {
+            "name": "Slip 2",
+            "call": "receiptLine(\"Sand\", 43)",
+            "expect": "Sand x43"
+          },
+          {
+            "name": "Slip 3",
+            "call": "receiptLine(\"Wire\", 87)",
+            "expect": "Wire x87"
+          },
+          {
+            "name": "Slip 4",
+            "call": "receiptLine(\"Wire\", 25)",
+            "expect": "Wire x25"
+          }
+        ],
+        [
+          {
+            "name": "Slip 1",
+            "call": "receiptLine(\"Hinges\", 98)",
+            "expect": "Hinges x98"
+          },
+          {
+            "name": "Slip 2",
+            "call": "receiptLine(\"Wire\", 19)",
+            "expect": "Wire x19"
+          },
+          {
+            "name": "Slip 3",
+            "call": "receiptLine(\"Cement\", 58)",
+            "expect": "Cement x58"
+          },
+          {
+            "name": "Slip 4",
+            "call": "receiptLine(\"Sand\", 54)",
+            "expect": "Sand x54"
+          }
+        ],
+        [
+          {
+            "name": "Slip 1",
+            "call": "receiptLine(\"Sand\", 76)",
+            "expect": "Sand x76"
+          },
+          {
+            "name": "Slip 2",
+            "call": "receiptLine(\"Wire\", 3)",
+            "expect": "Wire x3"
+          },
+          {
+            "name": "Slip 3",
+            "call": "receiptLine(\"Sand\", 58)",
+            "expect": "Sand x58"
+          },
+          {
+            "name": "Slip 4",
+            "call": "receiptLine(\"Hinges\", 59)",
+            "expect": "Hinges x59"
+          }
+        ],
+        [
+          {
+            "name": "Slip 1",
+            "call": "receiptLine(\"Wire\", 89)",
+            "expect": "Wire x89"
+          },
+          {
+            "name": "Slip 2",
+            "call": "receiptLine(\"Hinges\", 27)",
+            "expect": "Hinges x27"
+          },
+          {
+            "name": "Slip 3",
+            "call": "receiptLine(\"Cement\", 53)",
+            "expect": "Cement x53"
+          },
+          {
+            "name": "Slip 4",
+            "call": "receiptLine(\"Sand\", 73)",
+            "expect": "Sand x73"
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Slip ${n}`, call: `receiptLine(\"${r.pick(['Sand', 'Wire', 'Hinges', 'Cement'])}\", ${r.int(1, 99)})` }))"
+  }
+}

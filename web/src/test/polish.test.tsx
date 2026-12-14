@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, waitFor, fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { LearnScenario } from '@simuwork/core';
 import { TOUR_EVENT } from '../components/shell/Tour';
@@ -12,8 +12,12 @@ describe('W6 polish', () => {
     mockApi({}, session({ permissions: ['tenant.dashboard.view', 'learners.manage', 'branding.manage'], navigation: nav('admin', 'admin.learners', 'admin.website') }));
     renderAt('/admin');
     await screen.findAllByRole('link', { name: /admin.learners|Learners/ });
-    act(() => { window.dispatchEvent(new Event(TOUR_EVENT)); });
-    const tour = await screen.findByRole('dialog', { name: 'Welcome tour' }, { timeout: 5000 }); // the tour loads on demand: wait for it on a busy CI runner
+    // The tour loads on demand: send the start event until it is listening (an event sent before it mounts is lost).
+    await waitFor(() => {
+      act(() => { window.dispatchEvent(new Event(TOUR_EVENT)); });
+      expect(screen.getByRole('dialog', { name: 'Welcome tour' })).toBeInTheDocument();
+    }, { timeout: 5000 });
+    const tour = screen.getByRole('dialog', { name: 'Welcome tour' });
     expect(tour).toHaveTextContent('Welcome to your academy');
     expect(tour).toHaveTextContent('1 of 5'); // welcome, dashboard, learners, website, end
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));

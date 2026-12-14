@@ -43,6 +43,8 @@ healthy() { # healthy TAG: wait up to ~2 minutes for the app to answer its healt
 build() { # build TAG
   say "Building release $1 (a few minutes the first time)…"
   docker build --pull -t "simuwork:$1" --build-arg "APP_VERSION=$1" . >/dev/null
+  # P2c: the code runner (no network, no secrets; see runner/Dockerfile).
+  docker build --pull -t "simuwork-runner:$1" -f runner/Dockerfile . >/dev/null
   ok "Built simuwork:$1"
 }
 
@@ -144,12 +146,13 @@ cmd_install() {
   setenv MAIL_FROM_ADDRESS "no-reply@$domain"
   setenv TLS_MODE "$tls"
   setenv APP_ENV "$([ -n "$demo" ] && echo staging || echo production)"
-  for k in DB_PASSWORD POSTGRES_ADMIN_PASSWORD REDIS_PASSWORD BACKUP_PASSPHRASE; do setenv "$k" "$(openssl rand -hex 24)"; done
+  for k in DB_PASSWORD POSTGRES_ADMIN_PASSWORD REDIS_PASSWORD BACKUP_PASSPHRASE RUNNER_TOKEN; do setenv "$k" "$(openssl rand -hex 24)"; done
   # A demo server is on the internet: its demo accounts (HQ included) get a private password, never the one in the docs.
   [ -n "$demo" ] && setenv DEMO_PASSWORD "demo-$(openssl rand -hex 6)"
 
   if [ -n "$tag" ]; then
     docker image inspect "simuwork:$tag" >/dev/null 2>&1 || fail "Image simuwork:$tag not found"
+    docker image inspect "simuwork-runner:$tag" >/dev/null 2>&1 || fail "Image simuwork-runner:$tag not found (docker build -f runner/Dockerfile -t simuwork-runner:$tag .)"
   else
     tag="$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
     build "$tag"
@@ -211,6 +214,8 @@ cmd_update() {
     fi
     tag="$(git rev-parse --short HEAD)"
     [ "$tag" = "$from" ] && { ok "Already on $tag. Nothing to do."; return; }
+    # P2c: servers installed before the code runner get its token once (never printed, never in git).
+    [ -n "$(getenv RUNNER_TOKEN || true)" ] || setenv RUNNER_TOKEN "$(openssl rand -hex 24)"
     build "$tag"
   else
     docker image inspect "simuwork:$tag" >/dev/null 2>&1 || fail "Image simuwork:$tag not found"
@@ -218,7 +223,7 @@ cmd_update() {
   backup_db "before-$tag"
   echo "$from" > "$STATE/previous"; echo "$tag" > "$STATE/current"
   say "Switching to $tag…"
-  compose_tag "$tag" up -d app worker scheduler
+  compose_tag "$tag" up -d runner app worker scheduler
   if healthy "$tag" && artisan migrate --force && artisan config:cache >/dev/null && artisan route:cache >/dev/null && artisan ops:check >/dev/null; then
     compose_tag "$tag" restart worker scheduler >/dev/null
     # New content waves load on every update (Srini, 13 Dec 2026: no commands to run by hand). Loading is idempotent:
@@ -240,7 +245,8 @@ cmd_rollback() {
   [ -n "$to" ] || fail "There is no previous release to go back to."
   local bad; bad="$(current_tag)"
   echo "$to" > "$STATE/current"; echo "$bad" > "$STATE/previous"
-  compose_tag "$to" up -d app worker scheduler
+  # P2c: the runner goes back too, when that release had one.
+  if docker image inspect "simuwork-runner:$to" >/dev/null 2>&1; then compose_tag "$to" up -d runner app worker scheduler; else compose_tag "$to" up -d app worker scheduler; fi
   healthy "$to" || fail "The previous release $to is not healthy either. Check: ./deploy.sh logs app"
   artisan config:cache >/dev/null || true
   ok "Back on $to."

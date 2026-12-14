@@ -1,0 +1,243 @@
+{
+  "code": "CPP-S09",
+  "title": "Class list: sorted, no repeats",
+  "summary": "Produce the class list in alphabetical order with duplicates removed.",
+  "family": "STL",
+  "difficulty": "medium",
+  "minutes": 15,
+  "weight": 1,
+  "outcomes": [
+    "CPP-PM04-PA0501",
+    "CPP-PM04-PA0801"
+  ],
+  "content": {
+    "scene": "code-workbench",
+    "pass_mark": 70,
+    "outcome": "CPP-PM04-PA0501",
+    "job": null,
+    "workbench": {
+      "language": "cpp",
+      "requirements": [
+        "Sorted A to Z.",
+        "Each name only once.",
+        "An empty list stays empty."
+      ],
+      "example": "classList({\"Zola\", \"Ama\", \"Zola\"}) gives [\"Ama\", \"Zola\"]",
+      "hidden": [
+        {
+          "name": "All the same",
+          "call": "classList({\"Joe\", \"Joe\", \"Joe\"})",
+          "expect": [
+            "Joe"
+          ]
+        }
+      ],
+      "hints": [
+        "std::sort(names.begin(), names.end()) sorts in place.",
+        "std::unique moves repeats to the end and returns where they start.",
+        "names.erase(std::unique(...), names.end());"
+      ],
+      "preview": null,
+      "mode": "build",
+      "file": "names.cpp",
+      "task": {
+        "title": "Write std::vector<std::string> classList(std::vector<std::string> names): sorted A to Z, each name once.",
+        "detail": "Use std::sort and std::unique",
+        "lines": "3–5"
+      },
+      "topic": "vectors and STL algorithms: sort, unique, erase (PM-04 PA0501, PA0801)",
+      "ticket": {
+        "from": "Ms Mokoena",
+        "role": "Registrar, Tshwane TVET campus",
+        "text": "Lecturers paste names from three registers. We need one clean list for the exam venue."
+      },
+      "starter": "#include <algorithm>\n#include <string>\n#include <vector>\n\nstd::vector<std::string> classList(std::vector<std::string> names) {\n  return names;\n}\n",
+      "solution": "#include <algorithm>\n#include <string>\n#include <vector>\n\nstd::vector<std::string> classList(std::vector<std::string> names) {\n  std::sort(names.begin(), names.end());\n  names.erase(std::unique(names.begin(), names.end()), names.end());\n  return names;\n}\n",
+      "tests": [
+        {
+          "name": "Three registers",
+          "call": "classList({\"Zola\", \"Ama\", \"Zola\", \"Bheki\"})",
+          "expect": [
+            "Ama",
+            "Bheki",
+            "Zola"
+          ]
+        },
+        {
+          "name": "Already clean",
+          "call": "classList({\"Ama\", \"Bheki\"})",
+          "expect": [
+            "Ama",
+            "Bheki"
+          ]
+        },
+        {
+          "name": "Empty",
+          "call": "classList({})",
+          "expect": []
+        }
+      ],
+      "fresh": [
+        [
+          {
+            "name": "Register 1",
+            "call": "classList({\"Ama\", \"Ama\", \"Zola\", \"Zola\"})",
+            "expect": [
+              "Ama",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Register 2",
+            "call": "classList({\"Zola\", \"Ama\", \"Thandi\", \"Naledi\", \"Naledi\", \"Naledi\", \"Bheki\"})",
+            "expect": [
+              "Ama",
+              "Bheki",
+              "Naledi",
+              "Thandi",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Register 3",
+            "call": "classList({\"Zola\", \"Thandi\", \"Thandi\", \"Zola\"})",
+            "expect": [
+              "Thandi",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Register 4",
+            "call": "classList({\"Ama\", \"Bheki\"})",
+            "expect": [
+              "Ama",
+              "Bheki"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Register 1",
+            "call": "classList({\"Naledi\", \"Zola\", \"Ama\", \"Thandi\", \"Bheki\"})",
+            "expect": [
+              "Ama",
+              "Bheki",
+              "Naledi",
+              "Thandi",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Register 2",
+            "call": "classList({\"Bheki\", \"Ama\", \"Ama\"})",
+            "expect": [
+              "Ama",
+              "Bheki"
+            ]
+          },
+          {
+            "name": "Register 3",
+            "call": "classList({\"Sipho\", \"Bheki\", \"Ama\", \"Bheki\", \"Naledi\", \"Naledi\"})",
+            "expect": [
+              "Ama",
+              "Bheki",
+              "Naledi",
+              "Sipho"
+            ]
+          },
+          {
+            "name": "Register 4",
+            "call": "classList({\"Naledi\", \"Sipho\", \"Sipho\", \"Sipho\"})",
+            "expect": [
+              "Naledi",
+              "Sipho"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Register 1",
+            "call": "classList({\"Thandi\", \"Zola\"})",
+            "expect": [
+              "Thandi",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Register 2",
+            "call": "classList({\"Sipho\", \"Bheki\"})",
+            "expect": [
+              "Bheki",
+              "Sipho"
+            ]
+          },
+          {
+            "name": "Register 3",
+            "call": "classList({\"Bheki\", \"Bheki\", \"Thandi\", \"Naledi\", \"Ama\"})",
+            "expect": [
+              "Ama",
+              "Bheki",
+              "Naledi",
+              "Thandi"
+            ]
+          },
+          {
+            "name": "Register 4",
+            "call": "classList({\"Thandi\", \"Naledi\", \"Sipho\", \"Bheki\"})",
+            "expect": [
+              "Bheki",
+              "Naledi",
+              "Sipho",
+              "Thandi"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Register 1",
+            "call": "classList({\"Naledi\", \"Bheki\", \"Ama\", \"Naledi\"})",
+            "expect": [
+              "Ama",
+              "Bheki",
+              "Naledi"
+            ]
+          },
+          {
+            "name": "Register 2",
+            "call": "classList({\"Sipho\", \"Thandi\", \"Zola\", \"Naledi\", \"Bheki\"})",
+            "expect": [
+              "Bheki",
+              "Naledi",
+              "Sipho",
+              "Thandi",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Register 3",
+            "call": "classList({\"Bheki\", \"Sipho\", \"Bheki\", \"Zola\", \"Zola\", \"Bheki\", \"Bheki\"})",
+            "expect": [
+              "Bheki",
+              "Sipho",
+              "Zola"
+            ]
+          },
+          {
+            "name": "Register 4",
+            "call": "classList({\"Zola\", \"Ama\", \"Naledi\", \"Bheki\", \"Sipho\", \"Sipho\", \"Naledi\"})",
+            "expect": [
+              "Ama",
+              "Bheki",
+              "Naledi",
+              "Sipho",
+              "Zola"
+            ]
+          }
+        ]
+      ]
+    }
+  },
+  "engine": {
+    "fresh": "(r, lit) => [1, 2, 3, 4].map((n) => ({ name: `Register ${n}`, call: `classList({${Array.from({ length: r.int(2, 7) }, () => `\"${r.pick(['Sipho', 'Ama', 'Zola', 'Bheki', 'Thandi', 'Naledi'])}\"`).join(', ')}})` }))"
+  }
+}

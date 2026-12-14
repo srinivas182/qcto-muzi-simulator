@@ -70,6 +70,7 @@ use App\Http\Controllers\Api\V1\Sites\SiteAdminController;
 use App\Http\Controllers\Api\V1\Sites\TasterController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
+use App\Http\Controllers\Api\V1\Studio\CodeRunController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Studio\ProgrammeBuildController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
@@ -345,6 +346,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learn/enrolments/{enrolment}/scenarios/{activity}/rating', [LearnController::class, 'rate'])->whereUuid(['enrolment', 'activity'])->middleware('throttle:20,1')->name('learn.rating');
                 Route::post('/learn/enrolments/{enrolment}/scenarios/{activity}/roleplay', [LearnController::class, 'roleplay'])->whereUuid(['enrolment', 'activity'])->middleware('throttle:30,1')->name('learn.roleplay');
                 Route::post('/learn/enrolments/{enrolment}/scenarios/{activity}/coach', [LearnController::class, 'coach'])->whereUuid(['enrolment', 'activity'])->middleware('throttle:20,1')->name('learn.coach');
+                Route::post('/learn/enrolments/{enrolment}/scenarios/{activity}/run', [LearnController::class, 'run'])->whereUuid(['enrolment', 'activity'])->middleware('throttle:30,1')->name('learn.run'); // P2c
                 Route::get('/learn/enrolments/{enrolment}/scenarios/{activity}', [LearnController::class, 'scenario'])->whereUuid(['enrolment', 'activity'])->name('learn.scenario');
                 Route::post('/learn/attempts/sync', [LearnController::class, 'sync'])->middleware('throttle:60,1')->name('learn.sync');
                 Route::post('/learn/listen', LearnListenController::class)->middleware('throttle:20,1')->name('learn.listen'); // M1: say a reply in the app
@@ -375,6 +377,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/programmes/{programme}', [CatalogueController::class, 'show'])->name('programmes.show');
                 Route::get('/simulators', [SimulatorGalleryController::class, 'index'])->name('simulators.index');
                 Route::get('/simulators/{activity}', [SimulatorGalleryController::class, 'show'])->whereUuid('activity')->name('simulators.show');
+                Route::post('/simulators/{activity}/run', [SimulatorGalleryController::class, 'run'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.run'); // P2c
                 Route::get('/reference-pages', [ReferencePageController::class, 'index'])->name('reference-pages.index');
                 Route::get('/reference-pages/{page}', [ReferencePageController::class, 'show'])->name('reference-pages.show');
             });
@@ -451,6 +454,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/coverage', [CoverageController::class, 'index'])->name('coverage.index');
                 Route::get('/simulators', [SimulatorGalleryController::class, 'index'])->name('simulators.index');
                 Route::get('/simulators/{activity}', [SimulatorGalleryController::class, 'show'])->whereUuid('activity')->name('simulators.show');
+                Route::post('/simulators/{activity}/run', [SimulatorGalleryController::class, 'run'])->whereUuid('activity')->middleware('throttle:30,1')->name('simulators.run'); // P2c
                 Route::get('/programmes/{programme}/coverage', [CoverageController::class, 'show'])->name('programmes.coverage');
                 Route::get('/programmes/{programme}/crosswalk', [CrosswalkController::class, 'show'])->name('programmes.crosswalk'); // C6c
                 Route::get('/reference-pages', [ReferencePageController::class, 'index'])->name('reference-pages.index');
@@ -482,6 +486,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/programmes/{programme}/activities', [LessonStudioController::class, 'store'])->name('programmes.activities.store');
                 Route::put('/programmes/{programme}/activities/order', [LessonStudioController::class, 'order'])->middleware('throttle:60,1')->name('programmes.activities.order');
                 Route::patch('/activities/{activity}', [LessonStudioController::class, 'update'])->whereUuid('activity')->name('activities.update');
+                Route::post('/code/run', [CodeRunController::class, 'author'])->middleware('throttle:60,1')->name('code.run'); // P2c: "Check this job" for C++
                 Route::post('/programmes/{programme}/production/draft', [ProductionController::class, 'draft'])->middleware('throttle:10,1')->name('programmes.production.draft');
                 Route::post('/activities/{activity}/avatar', [LessonStudioController::class, 'avatar'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.avatar');
                 Route::post('/activities/{activity}/avatar-script', [LessonStudioController::class, 'avatarScript'])->whereUuid('activity')->middleware('throttle:20,1')->name('activities.avatar-script');
