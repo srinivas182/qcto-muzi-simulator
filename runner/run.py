@@ -313,7 +313,10 @@ class Handler(BaseHTTPRequestHandler):
             req = json.loads(self.rfile.read(size) or b"{}")
         except ValueError:
             return self._send(422, {"message": "Send JSON."})
-        status, body = handle(req)
+        try:
+            status, body = handle(req)
+        except Exception:  # never leave the app hanging; the detail stays out of the logs (it may hold learner code)
+            status, body = 500, {"message": "The runner could not run this code."}
         self._send(status, body)
 
     def log_message(self, *args):

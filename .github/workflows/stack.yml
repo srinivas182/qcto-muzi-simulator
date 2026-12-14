@@ -98,6 +98,7 @@ jobs:
           dc() { SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production "$@"; }
           dc exec -T app php artisan tinker --execute='echo json_encode(app(App\CodeRun\CodeRunner::class)->run("cpp", "int add(int a, int b) { return a + b; }", [["name" => "a", "call" => "add(2, 3)", "expect" => 5]]));' | tee /tmp/run.json
           grep -q '"ok":true' /tmp/run.json
+          dc exec -T app php artisan tinker --execute='echo json_encode(app(App\CodeRun\CodeRunner::class)->run("python", "def add(a, b):\n    return a + b\n", [["name" => "a", "call" => "add(2, 3)", "expect" => 5]]));' | grep -q '"ok":true'
           if dc exec -T runner python3 -c "import urllib.request; urllib.request.urlopen('https://example.com', timeout=5)"; then echo "the runner reached the internet"; exit 1; fi
           if dc exec -T runner python3 -c "import socket; socket.create_connection(('postgres', 5432), timeout=3)"; then echo "the runner reached the database"; exit 1; fi
           if dc exec -T runner sh -c 'echo x > /runner/x'; then echo "the runner can write its own code"; exit 1; fi
