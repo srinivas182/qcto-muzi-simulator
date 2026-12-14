@@ -101,15 +101,6 @@ export type NotebookCell =
   | { kind: 'text'; text: string }
   | { kind: 'code'; source: string; edit: boolean; /** Authoring only: never sent to learners. */ solution?: string };
 
-/** The notebook's code cells as one program, with the learner's (or the reference) code in the editable cells. */
-export function notebookCode(cells: NotebookCell[], which: 'source' | 'solution', sources?: string[]): string {
-  let i = 0;
-  return cells.flatMap((c) => {
-    if (c.kind !== 'code') return [];
-    const mine = c.edit ? (sources ? sources[i++] ?? c.source : which === 'solution' ? (c.solution ?? c.source) : c.source) : c.source;
-    return [mine];
-  }).join('\n\n');
-}
 
 /** A pull request to review: who wants to merge what, the code before, and the questions asked step by step. */
 export interface WorkbenchReview {

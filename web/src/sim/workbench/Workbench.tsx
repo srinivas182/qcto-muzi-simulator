@@ -7,7 +7,8 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, CircleX, Code2, Download, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Ticket, Wrench, X } from 'lucide-react';
-import { notebookCode, type ScenarioStep, type SimMode, type Workbench as WorkbenchJob } from '@simuwork/core';
+import type { ScenarioStep, SimMode, Workbench as WorkbenchJob } from '@simuwork/core';
+import { notebookCode } from './notebookCode';
 import { Button, cx } from '../../components/ui';
 import { registerEnglish, useI18n } from '../../lib/i18n';
 import enCode from 'virtual:locale/en/code';

@@ -165,7 +165,7 @@ describe('notebook', () => {
   ];
 
   it('is one program: given cells, then the learner\'s (or the reference) code, in order', async () => {
-    const { notebookCode } = await import('@simuwork/core');
+    const { notebookCode } = await import('../sim/workbench/notebookCode');
     expect(notebookCode(cells, 'source')).toBe('k = 2\n\ndef f(x):\n    return x');
     expect(notebookCode(cells, 'solution')).toBe('k = 2\n\ndef f(x):\n    return x * k');
     expect(notebookCode(cells, 'source', ['def f(x):\n    return 1'])).toBe('k = 2\n\ndef f(x):\n    return 1');

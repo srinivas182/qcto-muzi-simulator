@@ -5,7 +5,8 @@
  */
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, ClipboardCheck, Plus, Trash2, Wand2, XCircle } from 'lucide-react';
-import { notebookCode, type NotebookCell, type ScenarioContent, type StudioScenarioDetail, type Workbench, type WorkbenchPreview, type WorkbenchReview, type WorkbenchTest } from '@simuwork/core';
+import type { NotebookCell, ScenarioContent, StudioScenarioDetail, Workbench, WorkbenchPreview, WorkbenchReview, WorkbenchTest } from '@simuwork/core';
+import { notebookCode } from '../../../sim/workbench/notebookCode';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Button, Card, cx, inputClass, useToast } from '../../../components/ui';
 import { useI18n } from '../../../lib/i18n';

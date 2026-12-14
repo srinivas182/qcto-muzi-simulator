@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import { loadPyodide } from 'pyodide';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { notebookCode, type NotebookCell } from '@simuwork/core';
+import type { NotebookCell } from '@simuwork/core';
+import { notebookCode } from '../sim/workbench/notebookCode';
 import { preparePython, runNotebookWith, runWithPython, type PyRuntime } from '../sim/workbench/python';
 
 const DIR = join(__dirname, '../../../api/database/data/workbench');
