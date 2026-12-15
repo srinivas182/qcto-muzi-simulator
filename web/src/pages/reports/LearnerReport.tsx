@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import type { LearnerReport as Report } from '@simuwork/core';
 import { LearnerReportView } from '../../components/reports/LearnerReportView';
+import { TriesReport } from '../../components/reports/TriesReport';
 import { Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -17,6 +18,7 @@ export default function LearnerReport() {
     <div className="sw-in mx-auto max-w-4xl space-y-4">
       <button type="button" onClick={() => nav(-1)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('rep.back')}</button>
       {q.data ? <LearnerReportView r={q.data.data} eid={eid} mode="staff" /> : <Skeleton className="h-96 rounded-2xl" />}
+      {q.data && <TriesReport eid={eid} name={q.data.data.learner.name} />}
     </div>
   );
 }

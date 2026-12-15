@@ -204,3 +204,20 @@ every attempt is a fresh case.
   with the action one click away (this sprint).
 - *Proposed later:* the reminder by WhatsApp template (needs Meta approval and costs per message); a facilitator's live
   view of who is stuck in a simulator, with jump-in help.
+
+## U3-2: provider reports: every try, every attempt, the consolidated mark (16 Dec 2026)
+
+- **On each learner's report** (staff): **Tries and marks**:
+  - the **consolidated mark** (approved 15 Dec 2026): the best real job in each topic that has simulators, averaged
+    over those topics (a topic with no real job yet counts 0), with how many topics have one;
+  - the **mid-course and final** apart: best, number of attempts, passed;
+  - **topics**: practice tries, real-job tries and the best real job per topic;
+  - **every mid-course and final attempt**: when, Part A (and per unit), Part B (each job and its mark), overall, time;
+  - **every simulator try** (all, real jobs or practice): when, the simulator with its skill and level, the time
+    against the limit, ran out of time, left the screen, the score and passed, and the criteria right first time by
+    outcome.
+- **On each class report:** the **marks book**: per learner the consolidated mark, topics passed, practice and
+  real-job tries (and passes), and the mid-course and final (best and number of attempts).
+- **Download for Excel** (CSV) for both, audited (`reports.exported`), for staff with the export right.
+- Proposed next (U3-2b): the PDF and PoE pack of the same, the report builder (choose columns and classes, save it),
+  and the saved report emailed weekly.

@@ -64,6 +64,7 @@ use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Providers\TrainerPresenterController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
+use App\Http\Controllers\Api\V1\Reports\AttemptReportController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Sites\ApplicationController;
@@ -190,7 +191,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:reports.view|review_pack.view')->group(function (): void {
                 Route::get('/enrolments/{enrolment}/report', [PerformanceController::class, 'learner'])->whereUuid('enrolment')->name('reports.learner');
                 Route::get('/cohorts/{cohort}/report', [PerformanceController::class, 'cohort'])->whereUuid('cohort')->name('reports.cohort');
+                // U3-2: every try and assessment attempt, the consolidated mark, the class marks book.
+                Route::get('/enrolments/{enrolment}/attempts', [AttemptReportController::class, 'learner'])->whereUuid('enrolment')->name('reports.learner.attempts');
+                Route::get('/cohorts/{cohort}/marks', [AttemptReportController::class, 'cohort'])->whereUuid('cohort')->name('reports.cohort.marks');
             });
+            Route::get('/enrolments/{enrolment}/attempts.csv', [AttemptReportController::class, 'learnerCsv'])->whereUuid('enrolment')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.learner.attempts.csv'); // U3-2
+            Route::get('/cohorts/{cohort}/marks.csv', [AttemptReportController::class, 'cohortCsv'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.marks.csv'); // U3-2
             Route::get('/enrolments/{enrolment}/report.pdf', [PerformanceController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('reports.learner.pdf');
             Route::patch('/branding', [BrandingController::class, 'update'])->middleware('permission:branding.manage')->name('branding.update');
             Route::middleware('permission:branding.manage')->group(function (): void { // Sprint 10.2: the website builder

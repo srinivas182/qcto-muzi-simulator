@@ -4,6 +4,7 @@ import { ArrowLeft, BellRing, ClipboardList, Phone, Radio, Target, TrendingUp } 
 import type { ClassReport as Report, SkillStatus, Risk } from '@simuwork/core';
 import { Badge, Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
+import { MarksBook } from '../../components/reports/MarksBook';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 
@@ -125,6 +126,7 @@ export default function ClassReport() {
           <span className="inline-flex items-center gap-1.5"><span className={cx('size-3 rounded', CELL.none)} />{t('cr.noSim')}</span>
         </p>
       </Card>
+      <MarksBook cohortId={id} name={r.cohort.name} />
     </div>
   );
 }
