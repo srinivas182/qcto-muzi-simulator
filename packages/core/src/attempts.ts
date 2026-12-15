@@ -224,6 +224,8 @@ export interface ClassroomScene {
 export interface ClassroomEstimate {
   seconds: number; presenter_seconds: number; slide_seconds: number; cost: number;
   configured: boolean; balance: { amount: number; currency: string } | null; enough: boolean; message: string | null;
+  /** V-1d: the presenter look's type and engine the price is based on, and how many real videos corrected it. */
+  engine?: string; look?: string; calibrated?: number;
 }
 
 /**

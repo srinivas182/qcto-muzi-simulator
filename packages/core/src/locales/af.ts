@@ -2961,6 +2961,8 @@ const af: Messages = {
   'ls.cv.split': "{p} min aanbieder, {s} min skyfies",
   'ls.cv.estimate': "HeyGen-koste (skatting)",
   'ls.cv.estimateNote': "Die werklike koste word gewys wanneer die video gereed is.",
+  'ls.cv.learned': "Gebaseer op HeyGen se pryse vir jou aanbieder, nagegaan teen {n} werklike video's.",
+  'ls.cv.safe': "HeyGen kyk na die saldo voordat dit begin en betaal 'n video wat misluk terug, so 'n video word nooit half gemaak en gehef nie. Om dit weer te maak is 'n nuwe, volle video.",
   'ls.cv.balance': "HeyGen-saldo: {amount}",
   'ls.cv.noBalance': "HeyGen het nie die saldo gedeel nie",
   'ls.cv.enough': "Genoeg vir hierdie video. Bevestig om te begin.",

@@ -300,6 +300,43 @@ final class HeyGen
         return ['amount' => (float) $amount, 'currency' => strtolower((string) ($r->json('data.wallet.currency') ?? 'usd'))];
     }
 
+    /**
+     * V-1d: a look's type (studio_avatar, digital_twin, photo_avatar) and the engines the API can use with it, read
+     * from HeyGen (GET /v3/avatars/looks/{id}) and kept for a day. Prices depend on both.
+     *
+     * @return array{type: string, engines: list<string>}
+     */
+    public function lookInfo(string $avatar): array
+    {
+        return Cache::remember('heygen-look:'.substr(hash('sha256', $this->key()), 0, 12).':'.$avatar, now()->addDay(), function () use ($avatar): array {
+            $r = $this->http()->get(self::API.'/avatars/looks/'.rawurlencode($avatar));
+            if (! $r->successful()) {
+                return ['type' => 'unknown', 'engines' => []];
+            }
+            $d = (array) ($r->json('data') ?? []);
+
+            return ['type' => is_string($d['avatar_type'] ?? null) ? $d['avatar_type'] : 'unknown',
+                'engines' => array_values(array_filter((array) ($d['supported_api_engines'] ?? []), 'is_string'))];
+        });
+    }
+
+    /** V-1d: the engine a classroom video's presenter scenes use: HQ's choice when the look supports it (Avatar III is the cheapest). */
+    public function classroomEngine(string $avatar): string
+    {
+        $engines = $this->lookInfo($avatar)['engines'];
+        $want = $this->engine();
+        if ($engines === [] || in_array($want, $engines, true)) {
+            return $want;
+        }
+        foreach (['avatar_iii', 'avatar_iv', 'avatar_v'] as $e) {
+            if (in_array($e, $engines, true)) {
+                return $e;
+            }
+        }
+
+        return 'avatar_iv';
+    }
+
     /** V-1: uploads a slide (PNG) to HeyGen's assets; returns its asset id. */
     public function uploadImage(string $png, string $name): string
     {
