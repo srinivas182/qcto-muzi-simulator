@@ -340,7 +340,13 @@ final class HeyGen
     /** V-1: uploads a slide (PNG) to HeyGen's assets; returns its asset id. */
     public function uploadImage(string $png, string $name): string
     {
-        $r = $this->http()->timeout(60)->attach('file', $png, $name, ['Content-Type' => 'image/png'])->post(self::API.'/assets');
+        return $this->uploadAsset($png, $name, 'image/png');
+    }
+
+    /** V-3: uploads a file (a slide image, or a slide clip as MP4, up to 50 MB) to HeyGen's assets; returns its asset id. */
+    public function uploadAsset(string $bytes, string $name, string $mime): string
+    {
+        $r = $this->http()->timeout(120)->attach('file', $bytes, $name, ['Content-Type' => $mime])->post(self::API.'/assets');
         $id = (string) $r->json('data.asset_id');
         if (! $r->successful() || $id === '') {
             throw new RuntimeException('HeyGen did not take the slide: '.$this->error($r));

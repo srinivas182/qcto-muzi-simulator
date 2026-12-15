@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AvatarSettingsController;
 use App\Http\Controllers\Api\V1\Platform\HqTeamController;
 use App\Http\Controllers\Api\V1\Platform\MailSettingsController;
+use App\Http\Controllers\Api\V1\Platform\PictureSettingsController;
 use App\Http\Controllers\Api\V1\Platform\PresenterTrialController;
 use App\Http\Controllers\Api\V1\Platform\SetupController;
 use App\Http\Controllers\Api\V1\Platform\SpeechSettingsController;
@@ -447,6 +448,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/presenter-trials/link', [PresenterTrialController::class, 'link'])->middleware('throttle:10,1')->name('presenter-trials.link');
                 Route::post('/presenter-trials/{trial}/upload', [PresenterTrialController::class, 'upload'])->whereUuid('trial')->middleware('throttle:20,1')->name('presenter-trials.upload');
                 Route::delete('/presenter-trials/{trial}', [PresenterTrialController::class, 'destroy'])->whereUuid('trial')->name('presenter-trials.destroy');
+                Route::get('/settings/pictures', [PictureSettingsController::class, 'show'])->name('settings.pictures.show'); // V-3
+                Route::put('/settings/pictures', [PictureSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.pictures.update');
                 Route::get('/settings/voices', [SpeechSettingsController::class, 'show'])->name('settings.voices.show');
                 Route::put('/settings/voices', [SpeechSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.voices.update');
                 Route::post('/settings/voices/test', [SpeechSettingsController::class, 'test'])->middleware('throttle:10,1')->name('settings.voices.test');

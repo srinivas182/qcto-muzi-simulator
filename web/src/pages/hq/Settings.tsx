@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AudioLines, Clapperboard, KeyRound, Mail, PlugZap, Search } from 'lucide-react';
+import { AudioLines, Clapperboard, Image as ImageIcon, KeyRound, Mail, PlugZap, Search } from 'lucide-react';
 import { Badge, Button, Card, PageHeader, Skeleton, useToast, RevealInput, cx } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -9,6 +9,7 @@ import type { MessageKey } from '@simuwork/core/locales/en';
 import { VoicesCard } from './VoicesCard';
 import { AvatarCard } from './AvatarCard';
 import { EmailCard } from './EmailCard';
+import { PicturesCard } from './PicturesCard';
 
 type Ai = { configured: boolean; source: 'settings' | 'env' | null; last4: string | null; model: string; saved: { by: string | null; at: string | null } | null };
 
@@ -76,11 +77,12 @@ function AiCard() {
   );
 }
 
-type SectionId = 'ai' | 'email' | 'voices' | 'avatar';
+type SectionId = 'ai' | 'email' | 'voices' | 'avatar' | 'pictures';
 const SECTIONS: { id: SectionId; group: 'set.g.content' | 'set.g.messages'; title: MessageKey; icon: typeof KeyRound; words: string }[] = [
   { id: 'ai', group: 'set.g.content', title: 'set.ai.title', icon: KeyRound, words: 'ai claude anthropic key model coach studio' },
   { id: 'voices', group: 'set.g.content', title: 'set.v.title', icon: AudioLines, words: 'voice azure readspeaker speech audio isizulu isixhosa' },
   { id: 'avatar', group: 'set.g.content', title: 'set.av.title', icon: Clapperboard, words: 'presenter video heygen synthesia avatar thandi sipho' },
+  { id: 'pictures', group: 'set.g.content', title: 'set.pic.title', icon: ImageIcon, words: 'pictures photos images pexels openai classroom video slides' },
   { id: 'email', group: 'set.g.messages', title: 'set.mail.title', icon: Mail, words: 'email smtp brevo mail sender' },
 ];
 
@@ -134,6 +136,7 @@ export default function Settings() {
           {active === 'email' && <EmailCard />}
           {active === 'voices' && <VoicesCard />}
           {active === 'avatar' && <AvatarCard />}
+          {active === 'pictures' && <PicturesCard />}
         </div>
       </div>
     </div>

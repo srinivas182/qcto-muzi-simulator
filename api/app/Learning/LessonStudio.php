@@ -176,7 +176,7 @@ final class LessonStudio
             ."\nWhat the lesson already teaches:\n".mb_substr($teaching, 0, 6000)
             ."\nSimulators learners can practise in (code: title):\n".$sims->map(fn ($t, $c) => "- {$c}: {$t}")->implode("\n")
             ."\n\nWrite the full classroom video for this lesson, 1100 to 1500 spoken words in total (about 8 to 11 minutes), as 11 to 14 scenes in this order:\n"
-            ."1. presenter, layout title: greet, say your name once, why this lesson matters, what is coming (80-120 words). points: [\"{$programme->title}\"].\n"
+            ."1. presenter, layout title: greet, say your name once, why this lesson matters, what is coming (80-120 words). points: [\"{$programme->title}\"]. This is the only scene with the presenter on camera.\n"
             .'2. slide, bullets: what you will be able to do (4-5 points).'."\n"
             .'3-4. slides: what it is, explained simply (bullets, points with short details).'."\n"
             .'5. slide, bullets: why it matters at work, with one real South African workplace story.'."\n"
@@ -186,10 +186,11 @@ final class LessonStudio
             .'9. slide, bullets: tips from the workplace (4-5).'."\n"
             .'10. slide, check: a quick-check question as the title, 3 options as points, answer = index of the right one; in say, read the question and options and ask them to pause and think (stop there).'."\n"
             .'11. slide, check: the same question, title and points and answer again; in say, give the answer and explain why.'."\n"
-            .'12. presenter, title: recap the key points in plain words (80-120 words). points: ["Key points"].'."\n"
-            .'13. slide, title: now practise it: name the best simulator from the list (if one fits) and what to do in it; say goodbye.'."\n"
+            .'12. slide, bullets, title "Key points": recap the key points in plain words (4-5 points; say 80-120 words).'."\n"
+            .'13. slide, title, title "Thank you": thank the learner, name the best simulator from the list to practise in (if one fits) and what to do in it, and say goodbye.'."\n"
             .'Slides show only short words (title up to 60 characters, points up to 90, details up to 90); the full explanation is in say, which talks over the slide in a natural teaching voice, 80 to 160 words per slide. '
-            .'Return {"scenes":[{"kind":"presenter|slide","layout":"title|bullets|steps|mistakes|check","title":"...","points":["..."],"details":["..."],"answer":0,"say":"..."}]}.';
+            .'Every slide also gets "picture": 3 to 6 plain English words to find a real photo for it in a stock photo library, showing the real thing (people at work, the tool or the part), not an idea (e.g. "technician wearing antistatic wrist strap", "RAM module in motherboard slot"). '
+            .'Return {"scenes":[{"kind":"presenter|slide","layout":"title|bullets|steps|mistakes|check","title":"...","points":["..."],"details":["..."],"answer":0,"say":"...","picture":"..."}]}.';
         $prompt .= SourceExcerpts::prompt(app(SourceExcerpts::class)->for($programme->id, $outcomes, SourceExcerpts::LESSON_KINDS));
         $scenes = LessonContent::cleanScenes($this->ask($system, $prompt, 9000)['scenes'] ?? []);
         if (count($scenes) < 4) {

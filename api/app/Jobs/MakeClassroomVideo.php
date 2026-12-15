@@ -13,6 +13,8 @@ use App\Models\User;
 use App\Programmes\PilotLive;
 use App\Tenancy\TenantContext;
 use App\Video\ClassroomVideos;
+use App\Video\SlideClips;
+use App\Video\SlidePictures;
 use App\Video\SlideRenderer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -39,7 +41,8 @@ final class MakeClassroomVideo implements ShouldQueue
     /** One step per run; waiting is a new job carrying the video id, so a retry never pays for a second video. */
     public int $tries = 1;
 
-    public int $timeout = 900;
+    /** V-3: drawing the moving slides and pictures takes a few minutes for a 10-minute lesson. */
+    public int $timeout = 1700;
 
     /** A long video can take a while: checks for up to three hours. */
     public const MAX_POLLS = 180;
@@ -75,9 +78,9 @@ final class MakeClassroomVideo implements ShouldQueue
         self::dispatch($this->activityId, $this->blockId, $this->actorId, $this->videoId, $this->polls + 1, $this->balanceBefore, $this->estimate)->delay(60);
     }
 
-    public function handle(HeyGen $heygen, SlideRenderer $slides, TenantContext $context, ContentAssets $assets, LessonStudio $studio, AuditLogger $audit, ClassroomVideos $videos): void
+    public function handle(HeyGen $heygen, SlideRenderer $slides, TenantContext $context, ContentAssets $assets, LessonStudio $studio, AuditLogger $audit, ClassroomVideos $videos, SlidePictures $pictures, SlideClips $clips): void
     {
-        $context->runAs(null, function () use ($heygen, $slides, $assets, $studio, $audit, $videos): void {
+        $context->runAs(null, function () use ($heygen, $slides, $assets, $studio, $audit, $videos, $pictures, $clips): void {
             $a = Activity::query()->find($this->activityId);
             $actor = User::query()->find($this->actorId);
             $block = $a === null ? null : collect(LessonStudio::draftOf($a)['blocks'])->firstWhere('id', $this->blockId);
@@ -88,7 +91,7 @@ final class MakeClassroomVideo implements ShouldQueue
                 if ($this->videoId === null) {
                     $this->balanceBefore = $this->balanceUsd($heygen);
                     $this->estimate = (float) $videos->estimate((array) $block['scenes'], (string) ($block['presenter'] ?? 'thandi'))['cost'];
-                    $this->videoId = $heygen->startStudio($this->scenes($heygen, $slides, $a, $block), $a->title);
+                    $this->videoId = $heygen->startStudio($this->scenes($heygen, $slides, $pictures, $clips, $a, $block), $a->title);
                     $this->mark('making');
                     $this->later();
 
@@ -211,30 +214,52 @@ final class MakeClassroomVideo implements ShouldQueue
     }
 
     /**
-     * HeyGen scenes: presenter scenes are the avatar on camera; slide scenes are the drawn slide with the presenter's
-     * voice. Only lesson content goes to HeyGen.
+     * HeyGen scenes. Presenter scenes are the avatar on camera. V-3: each slide gets a real picture (a stock photo, or
+     * one drawn by AI when stock has none) and becomes a short moving clip (the picture zooms slowly, the points
+     * appear as they are said) that HeyGen fits to the presenter's voice; without ffmpeg it is a still slide.
+     * Only lesson content goes to HeyGen, Pexels and the picture service.
      *
      * @param  array<string, mixed>  $block
      * @return list<array<string, mixed>>
      */
-    private function scenes(HeyGen $heygen, SlideRenderer $slides, Activity $a, array $block): array
+    private function scenes(HeyGen $heygen, SlideRenderer $slides, SlidePictures $pictures, SlideClips $clips, Activity $a, array $block): array
     {
         [$avatar, $voice] = $heygen->look((string) ($block['presenter'] ?? 'thandi'));
         $engine = $heygen->classroomEngine($avatar);
-        $footer = 'Julo Code Simulators · '.$a->version->programme->title.' · '.$a->title;
+        $programme = $a->version->programme->title;
+        $footer = 'Julo Code Simulators · '.$programme.' · '.$a->title;
         $all = (array) $block['scenes'];
+        $moving = SlideClips::available();
         $out = [];
-        foreach ($all as $i => $scene) {
-            if ($scene['kind'] === 'presenter') {
-                $out[] = ['type' => 'avatar_video', 'input' => ['type' => 'avatar', 'avatar_id' => $avatar, 'voice_id' => $voice, 'script' => $scene['say'], 'engine' => ['type' => $engine]]];
+        $temp = [];
+        try {
+            foreach ($all as $i => $scene) {
+                if ($scene['kind'] === 'presenter') {
+                    $out[] = ['type' => 'avatar_video', 'input' => ['type' => 'avatar', 'avatar_id' => $avatar, 'voice_id' => $voice, 'script' => $scene['say'], 'engine' => ['type' => $engine]]];
 
-                continue;
+                    continue;
+                }
+                // A check's answer scene shows the right answer marked (the scene before it asked the question).
+                $reveal = $scene['layout'] === 'check' && $i > 0 && ($all[$i - 1]['layout'] ?? '') === 'check' && ($all[$i - 1]['title'] ?? '') === $scene['title'];
+                $pic = $scene['layout'] === 'check' ? null : $pictures->find((string) ($scene['picture'] ?? $scene['title']), $programme);
+                $pic !== null && $temp[] = $pic['file'];
+                $clip = $moving ? $clips->make($scene, $footer, $i + 1, count($all), $reveal, $pic['file'] ?? null, $pic['credit'] ?? null) : null;
+                if ($clip !== null) {
+                    $temp[] = $clip;
+                    $asset = $heygen->uploadAsset((string) file_get_contents($clip), "slide-{$this->blockId}-{$i}.mp4", 'video/mp4');
+                    $out[] = ['type' => 'video', 'source' => ['type' => 'asset_id', 'asset_id' => $asset], 'script' => $scene['say'], 'voice_id' => $voice, 'playback' => ['mode' => 'fit_to_scene']];
+
+                    continue;
+                }
+                $png = $slides->render($scene, $footer, $i + 1, count($all), $reveal, ['picture' => $pic['file'] ?? null, 'credit' => $pic['credit'] ?? null]);
+                $asset = $heygen->uploadImage($png, "slide-{$this->blockId}-{$i}.png");
+                $out[] = ['type' => 'image', 'source' => ['type' => 'asset_id', 'asset_id' => $asset], 'script' => $scene['say'], 'voice_id' => $voice];
             }
-            // A check's answer scene shows the right answer marked (the scene before it asked the question).
-            $reveal = $scene['layout'] === 'check' && $i > 0 && ($all[$i - 1]['layout'] ?? '') === 'check' && ($all[$i - 1]['title'] ?? '') === $scene['title'];
-            $png = $slides->render($scene, $footer, $i + 1, count($all), $reveal);
-            $asset = $heygen->uploadImage($png, "slide-{$this->blockId}-{$i}.png");
-            $out[] = ['type' => 'image', 'source' => ['type' => 'asset_id', 'asset_id' => $asset], 'script' => $scene['say'], 'voice_id' => $voice];
+        } finally {
+            foreach ($temp as $f) {
+                @unlink($f);
+                str_ends_with($f, '/clip.mp4') && @rmdir(dirname($f));
+            }
         }
 
         return $out;

@@ -44,7 +44,7 @@ final class ClassroomVideos
     /** A small margin before a video starts, as the spoken length can run a little long. */
     public const MARGIN = 1.05;
 
-    public function __construct(private readonly HeyGen $heygen, private readonly PlatformSettings $settings) {}
+    public function __construct(private readonly HeyGen $heygen, private readonly PlatformSettings $settings, private readonly SlidePictures $pictures) {}
 
     /**
      * @param  list<array{kind: string, say: string}>  $scenes
@@ -61,7 +61,10 @@ final class ClassroomVideos
         [$engine, $type] = $this->look($presenter);
         $rate = self::AVATAR_RATES[$engine][$type] ?? self::UNKNOWN_RATE;
         [$factor, $videos] = $this->calibration();
-        $cost = ($presenterSec * $rate + $slideSec * self::SPEECH_RATE) * $factor;
+        // V-3: pictures drawn by AI cost a little each; stock photos are free (AI only when HQ has no stock key).
+        $slides = count(array_filter($scenes, fn ($s) => $s['kind'] === 'slide'));
+        $aiPictures = $this->pictures->pexelsKey() === '' && $this->pictures->openAiKey() !== '' ? $slides * SlidePictures::AI_PICTURE_COST : 0.0;
+        $cost = ($presenterSec * $rate + $slideSec * self::SPEECH_RATE) * $factor + $aiPictures;
 
         return ['seconds' => (int) round($presenterSec + $slideSec), 'presenter_seconds' => (int) round($presenterSec), 'slide_seconds' => (int) round($slideSec),
             'cost' => round($cost, 2), 'rates' => ['presenter' => $rate, 'slide' => self::SPEECH_RATE], 'engine' => $engine, 'look' => $type, 'calibrated' => $videos];

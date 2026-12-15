@@ -218,6 +218,8 @@ export interface ClassroomScene {
   details: string[];
   say: string;
   answer?: number;
+  /** V-3: words to find the slide's picture. */
+  picture?: string;
 }
 
 /** V-1: what "Make video" shows before HQ confirms. */

@@ -505,6 +505,7 @@ function ClassroomEditor({ b, onChange, readOnly, assets, video, busy, onScript,
             <Text label={t('ls.cv.points')} rows={4} value={s.points.map((p, j) => (s.details[j] ? `${p} | ${s.details[j]}` : p)).join('\n')} readOnly={readOnly}
               onChange={(v) => { const lines = v.split('\n').slice(0, 6); set(i, { points: lines.map((l) => l.split(' | ')[0] ?? ''), details: lines.map((l) => l.split(' | ')[1] ?? '') }); }} />
             <Text label={t('ls.cv.say')} rows={5} value={s.say} readOnly={readOnly} onChange={(say) => set(i, { say })} />
+            {s.kind === 'slide' && s.layout !== 'check' && <Text label={t('ls.cv.picture')} value={s.picture ?? ''} readOnly={readOnly} onChange={(picture) => set(i, { picture })} />}
             {!readOnly && <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => onChange({ ...b, scenes: b.scenes.filter((_, j) => j !== i) })}>{t('ls.cv.removeScene')}</Button>}
           </div>
         </details>

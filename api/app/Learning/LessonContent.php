@@ -63,7 +63,7 @@ final class LessonContent
      * V-1: a classroom video's scenes, cleaned: kind, layout, title, up to 6 points (with optional details) and the
      * words spoken. A check slide keeps which point is the right answer.
      *
-     * @return list<array{kind: string, layout: string, title: string, points: list<string>, details: list<string>, say: string, answer?: int}>
+     * @return list<array{kind: string, layout: string, title: string, points: list<string>, details: list<string>, say: string, answer?: int, picture?: string}>
      */
     public static function cleanScenes(mixed $scenes): array
     {
@@ -82,6 +82,9 @@ final class LessonContent
             $kind = in_array($x['kind'] ?? '', self::SCENE_KINDS, true) ? (string) $x['kind'] : 'slide';
             $layout = in_array($x['layout'] ?? '', self::SCENE_LAYOUTS, true) ? (string) $x['layout'] : ($kind === 'presenter' ? 'title' : 'bullets');
             $scene = ['kind' => $kind, 'layout' => $layout, 'title' => $title, 'points' => $points, 'details' => $details, 'say' => $say];
+            // V-3: words to find the slide's picture (a stock photo, or an AI picture when stock has none).
+            $picture = mb_substr(trim((string) ($x['picture'] ?? '')), 0, 80);
+            $picture !== '' && $kind === 'slide' && $scene['picture'] = $picture;
             if ($layout === 'check') {
                 $scene['answer'] = max(0, min(count($points) - 1, (int) ($x['answer'] ?? 0)));
             }
