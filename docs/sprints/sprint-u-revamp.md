@@ -96,3 +96,18 @@ Muzi's team test as learners and trainers and send feedback.
 - New guard test: every table with a `tenant_id` has forced row-level security (tenant_domains excepted: it maps a
   host to its academy before any academy is known).
 - Speed: web first load is 169.6 KB of 170 KB. U1-2 starts with a size pass to make room for the next screens.
+
+## U1-2: full-screen simulators and the timed real job (15 Dec 2026)
+
+- **Speed first:** English in the first load is now only learner and play text (16.6 KB); staff and QA text load
+  with staff screens (which wait for it, so no raw keys flash), or the first time any screen asks for a key it
+  lacks. First load 169.6 → 152.8 KB of 170, room for the screens to come. The public phone check's text moved to
+  the play part.
+- **Full screen:** every practice and real-job run fills the screen in the same tab (title and mode on top).
+- **Real job is time-bound:** a countdown (red in the last minute) and at zero the job is handed in as it stands.
+  Leaving a real job asks first ("Leave the real job? The clock keeps running…"). Leaving the screen (another tab or
+  app) is counted. The result card says time taken of the limit, "Time's up" when it ran out, and how often the
+  learner left the screen.
+- **Practice is untimed:** it shows the time so far against the target ("4:10 · aim for 12 min").
+- **Server:** for a real job the attempt records `limit_seconds`, `timed_out` (worked out on the server from the
+  duration, never trusted from the device) and `away`, for the provider reports (U3-2).

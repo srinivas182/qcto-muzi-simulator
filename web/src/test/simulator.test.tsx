@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LearnScenario } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
 
@@ -100,6 +100,33 @@ describe('Simulator', () => {
     fireEvent.click(await screen.findByRole('button', { name: /New RAM stick/ }));
     fireEvent.click(screen.getByRole('button', { name: /Memory slot A1/ }));
     expect(await screen.findByText('A safety step went wrong. On a real job that must never happen.')).toBeInTheDocument();
+  });
+
+  it('U1-2: the real job runs full screen and is handed in as it stands when the clock reaches zero; leaving asks first', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const short = { ...scenario, content: { ...scenario.content, job: { minutes: 1, customer: 'Quick job.' } } };
+      const calls = mockApi({ '/learn/enrolments/e1/scenarios/s1': { data: short }, '/learn/attempts/sync': syncer }, learner());
+      renderAt('/learn/enrolments/e1/simulators/s1');
+      fireEvent.click((await screen.findAllByRole('button', { name: 'Start' }))[1]!); // real job
+      const screenArea = await screen.findByRole('region', { name: 'A PC won’t boot' });
+      expect(screenArea.className).toContain('fixed inset-0');
+      expect(await within(screenArea).findByText('1:00 left')).toBeInTheDocument();
+      // Leaving asks first; keep working closes the question.
+      fireEvent.click(within(screenArea).getAllByRole('button', { name: /Leave|Stop/ })[0]!);
+      expect(await screen.findByRole('alertdialog', { name: 'Leave the real job?' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Keep working' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      // Time runs out: handed in, not finished, and the result says so.
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(await screen.findByText("Time's up: the job was handed in as it stood.")).toBeInTheDocument();
+      expect(screen.getByText('Not passed yet. Have another go.')).toBeInTheDocument();
+      await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/learn/attempts/sync'))).toBe(true));
+      const sync = calls.mock.calls.filter(([u]) => String(u).endsWith('/learn/attempts/sync')).map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+      expect(sync.flatMap((b) => b.attempts)).toContainEqual(expect.objectContaining({ mode: 'job', completed: false, result: expect.objectContaining({ timed_out: true, away: 0 }) }));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('the coach answers "why" after a mistake and helps when stuck; offline it falls back to the author', async () => {

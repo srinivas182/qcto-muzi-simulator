@@ -27,7 +27,7 @@ export default function Simulator() {
 }
 
 type Run = { mode: SimMode; n: number };
-type Finished = { mode: SimMode; state: SimState; score: SimScore; seconds: number; synced: boolean; before: LearnRewards | null; best: number | null };
+type Finished = { mode: SimMode; state: SimState; score: SimScore; seconds: number; synced: boolean; before: LearnRewards | null; best: number | null; away: number; timedOut: boolean };
 
 function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const { t, locale } = useI18n();
@@ -48,8 +48,21 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   // Guided ("show me how", W9): not scored and not sent to the academy; it ends with a recap and "now practise it".
   const [show, setShow] = useState<{ n: number; done: boolean } | null>(null);
   const [watched, setWatched] = useState(() => guided.watched(eid).includes(sc.id));
+  // U1-2: in a real job, leaving the screen (another tab or app) is counted and shown on the result.
+  const away = useRef(0);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (run?.mode !== 'job') return;
+    const onHide = () => { if (document.visibilityState === 'hidden') away.current++; };
+    const onUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('beforeunload', onUnload);
+    return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('beforeunload', onUnload); };
+  }, [run?.mode, run?.n]);
   const start = (mode: SimMode) => {
     finalCode.current = null;
+    away.current = 0;
+    setLeaving(false);
     attempt.current = attempts.start({ enrolment_id: eid, activity_id: sc.id, mode, content_version: sc.content_version, device: 'web' });
     setFinished(null);
     setShow(null);
@@ -84,11 +97,13 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
       const id = await attempt.current!;
       // P2c-2: a real coding job carries the final code; the server re-runs it before the attempt counts.
       const code = s.mode === 'job' && sc.content.workbench && finalCode.current !== null ? { code: finalCode.current } : {};
-      await attempts.finish(id, { completed: score.completed, score: score.score, duration_seconds: seconds, result: { events: s.events, variant: s.variant, ...code, ...(classId ? { class_session: classId } : {}) } });
+      const limit = (sc.content.job?.minutes ?? 0) * 60;
+      const timedOut = s.mode === 'job' && limit > 0 && seconds >= limit && !score.completed;
+      await attempts.finish(id, { completed: score.completed, score: score.score, duration_seconds: seconds, result: { events: s.events, variant: s.variant, ...code, ...(classId ? { class_session: classId } : {}), ...(s.mode === 'job' ? { away: away.current, timed_out: timedOut } : {}) } });
       const before = qc.getQueryData<{ data: LearnRewards }>(['learn-rewards', eid])?.data ?? null;
       const prev = before && !Array.isArray(before.simulators) ? before.simulators[sc.id]?.best ?? null : null;
       const progress = await syncAttempts();
-      setFinished({ mode: s.mode, state: s, score, seconds, synced: eid in progress, before, best: prev });
+      setFinished({ mode: s.mode, state: s, score, seconds, synced: eid in progress, before, best: prev, away: s.mode === 'job' ? away.current : 0, timedOut });
       void qc.invalidateQueries({ queryKey: ['learn-rewards', eid] });
       setRun(null);
       void qc.invalidateQueries({ queryKey: ['learn-home'] });
@@ -159,12 +174,30 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   }
 
   if (run) {
+    // U1-2: every run is full screen in the same tab (nothing else to tap by mistake, the timer always in view).
+    // Leaving a real job hands it in as it stands, after asking.
+    const quit = () => (run.mode === 'job' ? setLeaving(true) : setRun(null));
     return (
-      <div className="sw-in mx-auto max-w-3xl">
-        <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}</h1>
+      <div className="fixed inset-0 z-[60] overflow-y-auto bg-bg" role="region" aria-label={sc.title}>
+      <div className="sw-in mx-auto max-w-3xl px-4 py-4 sm:px-6">
+        <div className="mb-3 flex items-center gap-3">
+          <h1 className="min-w-0 flex-1 truncate text-[18px] font-bold text-ink">{sc.title}</h1>
+          <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold', run.mode === 'job' ? 'bg-[#F3E8FF] text-[#7C3AED]' : 'bg-[#E6F7F1] text-[#0B7A5C]')}>{t(run.mode === 'job' ? 'cp.step.job' : 'cp.step.practice')}</span>
+        </div>
+        {leaving && (
+          <div role="alertdialog" aria-label={t('sim.leaveJob')} className="mb-3 rounded-2xl border-[1.5px] border-[#F59E0B] bg-[#FFF8E6] p-4">
+            <p className="font-bold text-ink">{t('sim.leaveJob')}</p>
+            <p className="mt-1 text-[13px] text-muted">{t('sim.leaveJobBody')}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => setLeaving(false)}>{t('sim.keepWorking')}</Button>
+              <Button size="sm" variant="secondary" onClick={() => { setLeaving(false); setRun(null); }}>{t('sim.leaveAnyway')}</Button>
+            </div>
+          </div>
+        )}
         <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}><FinalCodeContext value={finalCode}><AiJobContext value={sc.ai_practice && run.mode === 'practice' && navigator.onLine ? aiJob : null}><AiAutoContext value={aiAuto && run.n === 1 && run.mode === 'practice' ? aiAuto : null}>
-          <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={() => setRun(null)} />
+          <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={quit} />
         </AiAutoContext></AiJobContext></FinalCodeContext></ServerRunContext>
+      </div>
       </div>
     );
   }
@@ -244,6 +277,9 @@ function Debrief({ eid, sc, f, onAgain, back, stepKey }: { eid: string; sc: Lear
         {newBest && f.best !== null && <p className="mt-2 text-[15px] font-bold text-[#8A5A00]">{t('rw.newBest', { old: f.best })}</p>}
         <p className={cx('mt-1 text-[40px] font-bold tabular-nums', score.passed ? 'text-[#0B7A5C]' : 'text-ink')}>{t('sim.score', { score: score.score })}</p>
         <p className="mt-1 flex items-center justify-center gap-1.5 text-[15px] font-semibold text-ink">{score.passed ? <Check className="size-5 text-[#0B7A5C]" /> : score.critical ? <ShieldAlert className="size-5 text-[#C92A2F]" /> : <CircleAlert className="size-5 text-[#B45309]" />}{t(verdict)}</p>
+        {f.timedOut && <p className="mt-2 text-[14px] font-semibold text-[#B45309]">{t('sim.timesUp')}</p>}
+        {f.mode === 'job' && (sc.content.job?.minutes ?? 0) > 0 && <p className="mt-1 text-[13px] text-muted">{t('sim.jobTime', { time: `${Math.floor(f.seconds / 60)}:${String(f.seconds % 60).padStart(2, '0')}`, limit: sc.content.job?.minutes ?? 0 })}</p>}
+        {f.away > 0 && <p className="mt-1 text-[13px] text-muted">{t('sim.away', { n: f.away })}</p>}
         <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-muted">{f.synced ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}{t(f.synced ? 'lp.synced' : 'lp.savedOffline')}</p>
         {f.mode === 'job' && score.passed && sc.content.workbench && <p className="mx-auto mt-2 max-w-md text-[13px] text-muted">{t('code.serverCheck')}</p>}
         {f.before && after && after.xp > f.before.xp && <div className="mt-3 flex justify-center"><XpGain from={f.before.xp} to={after.xp} /></div>}

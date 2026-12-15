@@ -169,11 +169,24 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     if (s.done) onDone(s, seconds); else onMove(s, seconds);
   }, [s, onMove, onDone]);
 
+  // U1-2: a real job counts down; practice counts up against the target time (no pressure, just the aim).
+  const limit = (content.job?.minutes ?? 0) * 60;
   useEffect(() => {
-    if (mode !== 'job') return;
-    const id = setInterval(() => setLeft((content.job?.minutes ?? 0) * 60 - secondsSince(started.current)), 1000);
+    if (clockless || limit <= 0 || (mode !== 'job' && mode !== 'practice')) return;
+    const id = setInterval(() => setLeft(limit - secondsSince(started.current)), 1000);
     return () => clearInterval(id);
-  }, [mode, content.job?.minutes]);
+  }, [mode, limit, clockless]);
+  // U1-2 (Srini, 15 Dec 2026): real jobs are time-bound: at zero the job is handed in as it stands.
+  const timedOut = useRef(false);
+  useEffect(() => {
+    if (mode !== 'job' || clockless || guided || limit <= 0 || left > 0 || s.done || timedOut.current) return;
+    timedOut.current = true;
+    onDone({ ...s, done: true }, secondsSince(started.current));
+  }, [left, mode, clockless, guided, limit, s, onDone]);
+
+  const clockTag = clockless || guided || limit <= 0 ? undefined
+    : mode === 'job' ? <span role="timer" className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-bold tabular-nums', left <= 60 ? 'bg-[#FFE8EC] text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{t('sim.timeLeft', { time: clock(Math.max(0, left)) })}</span>
+    : <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-muted"><Clock className="size-4" />{t('sim.aimFor', { time: clock(limit - left), aim: content.job?.minutes ?? 0 })}</span>;
 
   const act = (object: string) => {
     setTapped({ id: object, key: now() });
@@ -259,7 +272,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
         <Workbench key={content.workbench.file + content.workbench.task.title} wb={content.workbench} step={step} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
-          timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
+          timer={clockTag}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} />
       </Suspense>
     );
@@ -270,7 +283,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
         <LogDesk key={s.variant ?? 'case'} job={content.soc} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
-          timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
+          timer={clockTag}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
           practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />
       </Suspense>
@@ -282,7 +295,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
         <BizDesk key={s.variant ?? 'case'} job={content.biz} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
-          timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
+          timer={clockTag}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
           practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />
       </Suspense>
@@ -294,7 +307,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
         <GitLab key={content.git.task.title} level={content.git} step={step} mode={mode} hintsUsed={s.hints[step.id] ?? 0}
-          timer={mode === 'job' && !clockless ? <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', left < 0 ? 'text-[#C92A2F]' : 'text-ink')}><Clock className="size-4" />{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</span> : undefined}
+          timer={clockTag}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} />
       </Suspense>
     );
