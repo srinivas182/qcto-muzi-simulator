@@ -78,6 +78,14 @@ final class AttemptSync
                     $result = ['events' => array_slice($result['events'], 0, 2000), 'variant' => $variant]
                         + ($class !== null ? ['class_session' => $class] : [])
                         + ($finished !== null ? ['passed' => $scored['passed'], 'critical' => $scored['critical'], 'steps' => $scored['steps']] : []);
+                    // U1-2: a real job is time-bound. Handed in at the limit and not finished = timed out (worked out
+                    // here from the duration); how often the learner left the screen comes from the device.
+                    $limit = (int) ((($activity->content ?? [])['job'] ?? [])['minutes'] ?? 0) * 60;
+                    if ($finished !== null && $item['mode'] === 'job' && $limit > 0) {
+                        $result['limit_seconds'] = $limit;
+                        $result['timed_out'] = ! $scored['completed'] && (int) ($item['duration_seconds'] ?? 0) >= $limit;
+                        $result['away'] = max(0, min(1000, (int) ($item['result']['away'] ?? 0)));
+                    }
                     // P2c-2: a coding job that counts (real-job mode) passes only once the server has re-run the code.
                     if ($finished !== null && $item['mode'] === 'job' && isset(($activity->content ?? [])['workbench'])) {
                         $result['device_passed'] = $scored['passed'];

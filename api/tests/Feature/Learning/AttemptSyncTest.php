@@ -331,6 +331,11 @@ final class AttemptSyncTest extends AccessTestCase
         $events = [['step' => 'unplug', 'action' => 'tap', 'value' => 'case-panel'], ...self::RIGHT];
         $this->sync([$j = $this->item('S1', ['mode' => 'job', 'result' => ['events' => $events]])]);
         $this->assertSame([92, false, true], [$find($j['client_id'])->score, $find($j['client_id'])->result['passed'], $find($j['client_id'])->result['critical']]);
+        $this->assertSame([600, false, 0], [$find($j['client_id'])->result['limit_seconds'], $find($j['client_id'])->result['timed_out'], $find($j['client_id'])->result['away']]);
+
+        // U1-2: a real job handed in at the 10-minute limit, unfinished, is timed out (worked out here, not on the device).
+        $this->sync([$late = $this->item('S1', ['mode' => 'job', 'duration_seconds' => 600, 'result' => ['events' => [self::RIGHT[0]], 'away' => 2, 'timed_out' => false]])]);
+        $this->assertSame([true, 2, false], [$find($late['client_id'])->result['timed_out'], $find($late['client_id'])->result['away'], $find($late['client_id'])->completed]);
     }
 
     public function test_the_scenario_comes_with_lesson_links_and_the_learners_best_results(): void

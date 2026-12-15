@@ -1,0 +1,66 @@
+# Sprint U2-4: Technical Support simulator catalogue (spec, for approval)
+
+**Why (Srini, 15 Dec 2026):** "Muzi is more interested in this programme because it involves computers, networking,
+IT and all. We need as many detailed, different simulators as possible, from fixing issues to debugging to building a
+new network and others."
+
+**Today:** a 3D PC bench, laptop bench, network corner and server room (hardware jobs: parts, cables, POST beeps),
+plus the call-centre desk. Each simulator is a hand-written scenario. A family has 3–6 of them, so a keen learner
+sees them all within a week.
+
+## What the leaders do
+
+| Leader | Strength | Weakness for our learners and providers |
+|---|---|---|
+| Cisco Packet Tracer | Real network builder: devices, cables, IP, routing, ping | Desktop install, steep, no guidance or marking for beginners, no SA or QCTO alignment, no phone |
+| TestOut LabSim / CompTIA CertMaster Labs (A+, Network+) | Many realistic Windows and hardware labs, graded | Fixed labs that learners memorise; USD pricing; English only; heavy desktop browser |
+| Boson NetSim | Deep router and switch command line | Cisco exam focus; no help desk, no customer, no hardware |
+| Help-desk trainers (e.g. ITIL sims) | Tickets, SLAs, priorities | Text only; no hands-on fix behind the ticket |
+
+## Our approach: generators, not hand-written scenarios
+
+Like the security log desk (P4-1), each new simulator is an **engine** that makes a fresh, proven case from a
+seed: same seed, same case on every device; the answers are computed, never written by hand or AI. Every engine
+has **levels L1–L4** (more symptoms, red herrings, less time, fewer hints), so guided, practice and real job are
+always different cases and the 3-day new challenge is always harder (U2-1).
+
+## The new simulators (U2-4)
+
+| # | Simulator | What the learner does | Unit standards |
+|---|---|---|---|
+| 1 | **Command-line troubleshooter** | A Windows command prompt on a user's PC with a seeded fault (no IP / APIPA, wrong gateway, DNS down, cable unplugged, IP clash, Wi-Fi on the wrong network). Runs `ipconfig`, `ping`, `tracert`, `nslookup`, `ipconfig /release /renew`, `netsh` and finds and fixes the fault. | 14913, 14942, 14937, 14919, 14938 |
+| 2 | **Network builder** | Drag a router, switch, access point, PCs, printer and cables onto a small office floor plan; set IP addresses, mask, gateway and DHCP; test with ping. L1: 3 PCs and a switch. L4: two departments, a printer, Wi-Fi guests kept apart, and a fault to find in a network someone else built. | 14953, 14913, 14942, 14931 |
+| 3 | **Windows fix-it desk** | A Windows-style desktop with Device Manager, Event Viewer, Services, Task Manager, Disk Management and Printers. Seeded faults: missing driver, printer spooler stopped, disk full, start-up program slowing the PC, malware process, service set to manual. | 14919, 14938, 14945, 14921 |
+| 4 | **Help-desk shift** | A queue of tickets with an SLA timer per priority. Log, prioritise, ask the user the right questions (AI customer, already built), escalate or fix (opens simulators 1–3 for the hands-on part), close with a clear note. | 10313, 252210, 14919, 14927, 119462 |
+| 5 | **PC build and upgrade** (3D bench, existing) | New seeded jobs: build from parts for a budget and use case, RAM and SSD upgrade, compatibility traps (wrong RAM type, PSU too small), POST beep diagnosis. | 14939, 14921, 14917, 114636 |
+| 6 | **Preventive maintenance and safety** (3D, existing) | Seeded checklists: ESD, dust and cooling, cable hazards, fire class for an electrical fire, backup before work. Critical mistakes fail the job. | 114636 |
+
+Each one is marked on the same criteria as the real job card (safety, the fix, order of steps, the customer, time)
+and logs every attempt for the training provider's reports (U3-2).
+
+## Gaps we fill and best recommendations
+
+| Gap against the leaders | Recommendation | When |
+|---|---|---|
+| Fixed labs get memorised | Seeded engines with L1–L4: endless different cases, answers proven by the engine | U2-4 (this sprint) |
+| Network builders are desktop-only and expert-level | Touch-friendly floor-plan builder with guided L1 and a "find the fault in someone else's network" L4 | U2-4 |
+| Labs have no customer | Help-desk shift links the ticket, the customer conversation and the hands-on fix in one job, with SLA timers | U2-4 |
+| No local context | South African offices (a school lab, a clinic, a bank branch, a taxi-rank shop), rand budgets, load-shedding faults | U2-4 |
+| English only | All on-screen text in en, zu, xh, af (commands stay as Windows shows them) | U2-4 |
+| No proof for the provider | Every attempt logged with case seed, level, time, marks per criterion and replay | U2-4 logs; reports U3-2 |
+| Phones with little data | Engines are small (no 3D), work offline once loaded, under 25 KB per screen | U2-4 |
+
+Proposed for later: Linux terminal and basic server admin (System Support); router command line (Cisco-style) for
+Data Communications electives; printer and copier 3D bench (US 14941, 14945).
+
+## Sub-sprints
+
+| Sub-sprint | Scope |
+|---|---|
+| U2-4a | Engine kit (seed, levels, criteria, attempt log) + **command-line troubleshooter** |
+| U2-4b | **Network builder** |
+| U2-4c | **Windows fix-it desk** |
+| U2-4d | **Help-desk shift** (tickets, SLA, links to a, b, c) |
+| U2-4e | New seeded jobs on the 3D PC bench + maintenance and safety; link every engine to its unit standards so each topic gets guided, practice and real job from them |
+
+Each is its own pull request, merged only when all checks pass, with a status update after each.

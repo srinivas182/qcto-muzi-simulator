@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { MessageKey, Messages } from '@simuwork/core/locales/en';
-// B1: English in the shell without the HQ studio text (that part loads with HQ screens, like other languages').
-import enBase from 'virtual:locale/en/nohq';
+// U1-2: English in the first load is only the learner and play text; staff and HQ text load with their screens.
+import enBase from 'virtual:locale/en/base';
 
 /**
  * Tiny i18n: English ships with the app; other languages load on demand (a few KB each),
@@ -20,6 +20,7 @@ const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; play: Part; staff:
   xh: { learner: () => import('virtual:locale/xh/learner'), play: () => import('virtual:locale/xh/play'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), hq: () => import('virtual:locale/xh/hq'), hqcode: () => import('virtual:locale/xh/hqcode') },
 };
 
+const loadEnStaff: Part = () => Promise.all([import('virtual:locale/en/staff'), import('virtual:locale/en/qa')]).then(([a, b]) => ({ default: { ...a.default, ...b.default } }));
 const loadEnHq: Part = () => Promise.all([import('virtual:locale/en/hq'), import('virtual:locale/en/hqcode')]).then(([a, b]) => ({ default: { ...a.default, ...b.default } }));
 
 /**
@@ -54,6 +55,8 @@ interface I18n {
   needStaff: () => void;
   /** HQ screens call this so the HQ part (content studios) loads too. */
   needHq: () => void;
+  /** U1-2: English staff text has arrived (staff screens wait for it, so no raw keys flash). */
+  staffReady: boolean;
 }
 
 const Ctx = createContext<I18n | null>(null);
@@ -64,11 +67,20 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   const [staff, setStaff] = useState(false);
   const [hq, setHq] = useState(false);
   const [enHq, setEnHq] = useState<Record<string, string>>({});
+  const [enStaff, setEnStaff] = useState<Record<string, string>>({});
   // Until a part has loaded, English shows (no blank labels).
   const messages = useMemo(
-    () => (locale === 'en' ? ({ ...enBase, ...enHq } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`], ...loaded[`${locale}/hqcode`] }) as Messages,
-    [locale, loaded, enHq],
+    () => (locale === 'en' ? ({ ...enBase, ...enStaff, ...enHq } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`], ...loaded[`${locale}/hqcode`] }) as Messages,
+    [locale, loaded, enHq, enStaff],
   );
+
+  // English staff text (U1-2): loads with staff screens, or the first time any screen asks for a key it lacks.
+  useEffect(() => {
+    if (!staff) return;
+    let live = true;
+    loadEnStaff().then((m) => live && setEnStaff(m.default)).catch(() => undefined);
+    return () => { live = false; };
+  }, [staff]);
 
   // English HQ text: needed by HQ screens in every language (it is also the fallback for untranslated keys).
   useEffect(() => {
@@ -77,7 +89,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     loadEnHq().then((m) => live && setEnHq(m.default)).catch(() => undefined);
     return () => { live = false; };
   }, [hq]);
-  const en = useMemo(() => ({ ...enBase, ...enHq }) as Messages, [enHq]);
+  const en = useMemo(() => ({ ...enBase, ...enStaff, ...enHq }) as Messages, [enHq, enStaff]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -106,8 +118,12 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   }, []);
 
   const value = useMemo<I18n>(() => {
-    const lookup = (key: string): string | undefined =>
-      (messages as Record<string, string>)[key] ?? (en as Record<string, string>)[key] ?? lateEnglish[key];
+    const lookup = (key: string): string | undefined => {
+      const v = (messages as Record<string, string>)[key] ?? (en as Record<string, string>)[key] ?? lateEnglish[key];
+      // A learner screen using a staff key: fetch the staff text once (the label shows as soon as it arrives).
+      if (v === undefined && !staff) queueMicrotask(() => setStaff(true));
+      return v;
+    };
     return {
       locale,
       setLocale,
@@ -115,8 +131,9 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
       tx: (key, fallback, vars) => format(lookup(key) ?? fallback, vars),
       needStaff: () => setStaff(true),
       needHq: () => setHq(true),
+      staffReady: Object.keys(enStaff).length > 0,
     };
-  }, [locale, messages, setLocale, en]);
+  }, [locale, messages, setLocale, en, staff, enStaff]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

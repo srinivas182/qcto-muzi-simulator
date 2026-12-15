@@ -167,7 +167,7 @@ export function AppShell({ session }: { session: Session }) {
 
   const items = session.navigation;
   const learnerOnly = items.length > 0 && items.every((i) => i.id === 'learn' || i.id.startsWith('learn.'));
-  const { needStaff, needHq } = useI18n();
+  const { needStaff, needHq, staffReady } = useI18n();
   useEffect(() => {
     if (items.length > 0 && !learnerOnly) needStaff();
     if (session.area === 'platform') needHq();
@@ -312,9 +312,10 @@ export function AppShell({ session }: { session: Session }) {
         </header>
 
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9">
-          <AccessGuard session={session} />
+          {/* U1-2: staff screens wait for the staff text (a few KB, loaded once) so no raw keys flash. */}
+          {learnerOnly || items.length === 0 || staffReady ? <AccessGuard session={session} /> : <div aria-busy="true" className="h-64 animate-pulse rounded-2xl bg-surface-2" />}
         </main>
-        <Tour session={session} />
+        {(learnerOnly || staffReady) && <Tour session={session} />}
       </div>
 
       {learnerOnly && (
