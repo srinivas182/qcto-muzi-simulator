@@ -547,6 +547,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // U4-1: readiness per programme and topic, the cost of generating what is missing, the monthly AI budget.
             Route::get('/readiness', [ReadinessController::class, 'index'])->middleware('permission:content.author|content.review|content.publish')->name('readiness');
             Route::get('/programmes/{programme}/build/estimate', [ReadinessController::class, 'estimate'])->middleware('permission:content.author')->name('programmes.build.estimate');
+            Route::get('/programmes/{programme}/topics', [ReadinessController::class, 'topics'])->middleware('permission:content.author|content.review|content.publish')->name('programmes.topics'); // U4-2
             Route::put('/readiness/budget', [ReadinessController::class, 'budget'])->middleware('permission:settings.manage')->name('readiness.budget');
             Route::post('/programmes/{programme}/build', [ProgrammeBuildController::class, 'start'])->middleware(['permission:content.author', 'throttle:6,1'])->name('programmes.build.start');
             Route::post('/programmes/{programme}/build/publish', [ProgrammeBuildController::class, 'publish'])->middleware('permission:content.publish')->name('programmes.build.publish');

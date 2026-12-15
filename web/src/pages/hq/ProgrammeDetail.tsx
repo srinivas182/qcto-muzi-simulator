@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, CircleAlert, FileText, GitCompareArrows, Lock, PauseCircle, PlayCircle, Plus, Rocket, Send, Trash2, Undo2, Upload, X } from 'lucide-react';
 import type { DutyAreaItem, EvidenceType, ProgrammeStudioData, ProgrammeVersionContent, VersionChange } from '@simuwork/core';
@@ -14,12 +14,13 @@ import type { MessageKey } from '@simuwork/core/locales/en';
 import { AssessmentTab } from './AssessmentTab';
 import { ClassroomVideosTab } from './ClassroomVideosTab';
 import { ContentTab } from './ContentTab';
+import { TopicsTab } from './TopicsTab';
 import { CoverageTab } from './CoverageTab';
 import { ProductionTab } from './ProductionTab';
 import { programmeKey, useStudioMutation } from './programmeApi';
 
 const EVIDENCE: EvidenceType[] = ['document', 'record', 'photo', 'observation', 'sign_off', 'feedback'];
-type Tab = 'outcomes' | 'content' | 'videos' | 'assessment' | 'production' | 'coverage' | 'overview' | 'history';
+type Tab = 'topics' | 'outcomes' | 'content' | 'videos' | 'assessment' | 'production' | 'coverage' | 'overview' | 'history';
 
 export default function ProgrammeDetail() {
   const { code = '' } = useParams();
@@ -27,9 +28,11 @@ export default function ProgrammeDetail() {
   const { t } = useI18n();
   const toast = useToast();
   const studio = useStudioMutation(code);
+  const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>(() => {
-    const wanted = new URLSearchParams(window.location.search).get('tab');
-    return wanted === 'content' || wanted === 'assessment' || wanted === 'videos' ? wanted : 'outcomes';
+    const wanted = params.get('tab');
+    // U4-2: the programme opens on its topic cards (the one-page builder); the other tabs stay for the details.
+    return wanted === 'content' || wanted === 'assessment' || wanted === 'videos' || wanted === 'outcomes' ? wanted : 'topics';
   });
   const [viewPublished, setViewPublished] = useState(false);
   const [dialog, setDialog] = useState<'submit' | 'approve' | 'sendBack' | null>(null);
@@ -116,13 +119,13 @@ export default function ProgrammeDetail() {
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" className="inline-flex rounded-xl bg-surface-2 p-1">
-          {(['outcomes', 'content', ...(publishedNumber ? ['videos' as const] : []), 'assessment', 'production', 'coverage', 'overview', 'history'] as Tab[]).map((k) => (
+          {(['topics', 'outcomes', 'content', ...(publishedNumber ? ['videos' as const] : []), 'assessment', 'production', 'coverage', 'overview', 'history'] as Tab[]).map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx('h-9 rounded-lg px-4 text-[13px] font-semibold transition', tab === k ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>
               {t(`prog.tab.${k}` as MessageKey)}
             </button>
           ))}
         </div>
-        {isOpen && publishedNumber && tab !== 'history' && tab !== 'coverage' && tab !== 'content' && tab !== 'videos' && tab !== 'assessment' && (
+        {isOpen && publishedNumber && tab !== 'topics' && tab !== 'history' && tab !== 'coverage' && tab !== 'content' && tab !== 'videos' && tab !== 'assessment' && (
           <div className="flex items-center gap-2 text-[13px] text-muted">
             {t('prog.viewing')}
             <div className="inline-flex rounded-lg border border-line p-0.5">
@@ -136,6 +139,7 @@ export default function ProgrammeDetail() {
         )}
       </div>
 
+      {tab === 'topics' && <TopicsTab code={code} canAuthor={can(session, 'content.author')} />}
       {tab === 'outcomes' && <OutcomesTab content={shown} editable={editable} run={run} />}
       {tab === 'content' && <ContentTab code={code} published={!!publishedNumber} />}
       {tab === 'videos' && publishedNumber && <ClassroomVideosTab code={code} canAuthor={can(session, 'content.author')} />}

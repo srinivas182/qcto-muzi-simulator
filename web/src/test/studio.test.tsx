@@ -57,7 +57,7 @@ describe('Programme Studio', () => {
       '/platform/programmes/technical-support': (init?: RequestInit) => ({ data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: '2026-11-27T10:00:00Z', created_at: null }], current: content() }, method: init?.method }),
       '/platform/programmes/technical-support/draft': { data: content({ version: 2, status: 'draft' }) },
     }, hq(['programmes.view', 'content.author']));
-    renderAt('/hq/programmes/technical-support');
+    renderAt('/hq/programmes/technical-support?tab=outcomes'); // U4-2: the page opens on topic cards
 
     expect(await screen.findByText('Log each request as a ticket with accurate details.')).toBeInTheDocument();
     expect(screen.getByText(/Published versions never change/)).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe('Programme Studio', () => {
       '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [], current: content({ version: 2, status: 'draft' }) } },
       '/platform/programmes/technical-support/draft/outcomes/TS-1.1': { data: content({ version: 2, status: 'draft' }) },
     }, hq(['programmes.view', 'content.author']));
-    renderAt('/hq/programmes/technical-support');
+    renderAt('/hq/programmes/technical-support?tab=outcomes');
 
     fireEvent.click(await screen.findByRole('button', { name: /^TS-1.1:/ }));
     const box = screen.getByRole('textbox', { name: 'TS-1.1' });

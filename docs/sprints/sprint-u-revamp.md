@@ -242,3 +242,13 @@ every attempt is a fresh case.
 - *Gap (Docebo, 360Learning):* AI authoring with no view of what is missing or what it will cost. **Ours:** a readiness
   grid and a cost check before one click (this sprint).
 - *Proposed later:* the cost per provider when a provider pays for its own AI drafts; an alert at 80% of the budget.
+
+## U4-2: the programme on one page: topic cards and the topic editor (16 Dec 2026)
+
+- An HQ programme now opens on **Topics**: one card per topic with its readiness (ready, partly, missing), lessons,
+  simulators, quiz questions and open tester feedback. The other tabs stay for the details.
+- **The topic editor** opens beside the cards: the topic's outcomes; its lessons (live or not, with or without a video,
+  their questions), each one click from Lesson Studio; its simulators (skill and level), each one click from Scenario
+  Studio and with Preview; whether the topic quiz has enough questions (5); its open feedback, linked to the inbox.
+- **Generate what's missing** for that topic only (lessons, simulators, quizzes for its outcomes), with the cost shown
+  and the same AI key and budget checks as U4-1.
