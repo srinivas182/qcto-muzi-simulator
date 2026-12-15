@@ -71,7 +71,7 @@ function Play({ eid, sc, classId, classMode }: { eid: string; sc: LearnScenario;
 
   // Coding, Git, log investigations and business numbers need a bigger screen: they open in the web app.
   const kit = SCENE_INFO[sc.content.scene]?.kit;
-  if (kit === 'code' || kit === 'git' || kit === 'logs' || kit === 'biz' || kit === 'cli' || kit === 'build' || kit === 'win') { // U2-4a: the command prompt too
+  if (kit === 'code' || kit === 'git' || kit === 'logs' || kit === 'biz' || kit === 'cli' || kit === 'build' || kit === 'win' || kit === 'shift') { // U2-4a: the command prompt too
     return <Screen center><Card style={{ alignItems: 'center', gap: space.sm }}><T style={{ fontSize: 18, fontWeight: '700', textAlign: 'center' }}>{sc.title}</T><T tone="muted" style={{ textAlign: 'center' }}>{t('sim.webOnly')}</T></Card></Screen>;
   }
   if (run) return <Runner key={run.n} eid={eid} sc={sc} mode={run.mode} onMove={onMove} onDone={(s, sec) => void onDone(s, sec)} onQuit={() => setRun(null)} />;

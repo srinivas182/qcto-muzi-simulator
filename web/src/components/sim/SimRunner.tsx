@@ -21,6 +21,7 @@ const BizDesk = lazy(() => import('../../sim/biz/BizDesk'));
 const NetDesk = lazy(() => import('../../sim/net/NetDesk'));
 const NetBuildDesk = lazy(() => import('../../sim/netbuild/NetBuildDesk'));
 const WinDesk = lazy(() => import('../../sim/win/WinDesk'));
+const ShiftDesk = lazy(() => import('../../sim/shift/ShiftDesk'));
 
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
@@ -311,6 +312,18 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
         <SimsGate><NetBuildDesk key={s.variant ?? 'case'} job={content.netbuild} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
           timer={clockTag} onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} /></SimsGate>
+      </Suspense>
+    );
+  }
+
+  // U2-4d: a help-desk shift: a ticket queue whose tickets open the other desks (one shared shift clock).
+  if (SCENE_INFO[content.scene]?.kit === 'shift' && content.shift) {
+    return (
+      <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
+        <SimsGate><ShiftDesk key={s.variant ?? 'case'} job={content.shift} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
+          timer={clockTag} onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
+          deskRun={(desk, done, quit) => <SimRunner content={desk} mode={mode} customer={null} clockless onMove={() => undefined} onDone={(run) => done(run)} onQuit={quit} />}
+          practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} /></SimsGate>
       </Suspense>
     );
   }

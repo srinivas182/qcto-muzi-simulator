@@ -1,0 +1,95 @@
+{
+ "code": "TSH-01",
+ "title": "A quiet morning at the help desk",
+ "summary": "Three tickets: set their priorities, fix them in the right order at the command prompt and in Windows, and hand over.",
+ "family": "Help-desk shift",
+ "difficulty": "easy",
+ "minutes": 30,
+ "weight": 3,
+ "outcomes": [
+  "TS-1.2",
+  "TS-1.3",
+  "TS-1.1",
+  "TS-6.4"
+ ],
+ "content": {
+  "scene": "helpdesk-shift",
+  "pass_mark": 70,
+  "outcome": "TS-1.2",
+  "job": {
+   "minutes": 30,
+   "customer": ""
+  },
+  "shift": {
+   "ticket": {
+    "text": "Your shift on the IT help desk starts now. The queue is already filling up."
+   },
+   "cases": [
+    {
+     "level": 1,
+     "seed": 11,
+     "answers": {
+      "priorities": [
+       "P4",
+       "P1",
+       "P3"
+      ],
+      "order": [
+       "T-1043",
+       "T-1046",
+       "T-1042"
+      ]
+     }
+    },
+    {
+     "level": 1,
+     "seed": 23,
+     "answers": {
+      "priorities": [
+       "P2",
+       "P1",
+       "P2"
+      ],
+      "order": [
+       "T-1045",
+       "T-1041",
+       "T-1048"
+      ]
+     }
+    },
+    {
+     "level": 1,
+     "seed": 37,
+     "answers": {
+      "priorities": [
+       "P2",
+       "P1",
+       "P3"
+      ],
+      "order": [
+       "T-1043",
+       "T-1042",
+       "T-1046"
+      ]
+     }
+    },
+    {
+     "level": 1,
+     "seed": 52,
+     "answers": {
+      "priorities": [
+       "P1",
+       "P1",
+       "P2"
+      ],
+      "order": [
+       "T-1041",
+       "T-1045",
+       "T-1048"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
