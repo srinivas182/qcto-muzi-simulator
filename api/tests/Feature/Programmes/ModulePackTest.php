@@ -7,6 +7,7 @@ namespace Tests\Feature\Programmes;
 use App\Jobs\LaunchProgramme;
 use App\Models\Programme;
 use App\Models\ProgrammeSource;
+use App\Programmes\CurriculumDiff;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
@@ -67,6 +68,29 @@ final class ModulePackTest extends AccessTestCase
         Bus::assertDispatched(LaunchProgramme::class, fn (LaunchProgramme $job) => $job->videos === false);
         $this->fresh()->getJson($this->url('/platform/programmes/python-programmer/launch', self::HQ), $this->bearer($this->admin))
             ->assertJsonPath('data.status', 'running')->assertJsonPath('data.videos', false);
+    }
+
+    public function test_u4_3_a_new_pack_shows_what_changes_before_anything_is_saved(): void
+    {
+        $url = $this->url('/platform/programmes/python-programmer/module-pack/diff', self::HQ);
+        // Nothing published yet: everything is new.
+        $d = $this->fresh()->post($url, ['file' => $this->pack()], $this->json_($this->admin))->assertOk()->json('data');
+        $this->assertNull($d['published']);
+        $this->assertCount(2, $d['topics']['new']);
+        $this->assertSame(['PYP-KM03-KT01', 'PYP-KM03-KT02', 'PYP-PM03-PA0101', 'PYP-PM03-PA0102'], array_column($d['outcomes']['new'], 'code'));
+        $this->assertSame(0, DB::table('programme_versions')->where('programme_id', Programme::query()->where('code', 'python-programmer')->value('id'))->count()); // nothing saved
+
+        // Once published, the same pack changes nothing; a reworded or dropped outcome shows up.
+        $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => $this->pack(), 'publish' => '1'], $this->json_($this->admin))->assertCreated();
+        $same = $this->fresh()->post($url, ['file' => $this->pack()], $this->json_($this->admin))->assertOk()->json('data');
+        $this->assertSame(1, $same['published']);
+        $this->assertSame([[], [], [], 2], [$same['topics']['new'], $same['outcomes']['new'], $same['outcomes']['removed'], $same['topics']['kept']]);
+        $programme = Programme::query()->where('code', 'python-programmer')->firstOrFail();
+        $structure = ['duty_areas' => [['title' => 'KM-03 Principles of Programming with Python', 'outcomes' => [['code' => 'PYP-KM03-KT01', 'statement' => 'Something quite different']]]]];
+        $diff = app(TenantContext::class)->runAs(null, fn () => CurriculumDiff::compare($programme, $structure), platform: true);
+        $this->assertSame(['PYP-KM03-KT01'], array_column($diff['outcomes']['changed'], 'code'));
+        $this->assertSame(['PYP-KM03-KT02', 'PYP-PM03-PA0101', 'PYP-PM03-PA0102'], array_column($diff['outcomes']['removed'], 'code'));
+        $this->assertCount(1, $diff['topics']['removed']);
     }
 
     public function test_a_zip_without_qcto_modules_is_refused(): void

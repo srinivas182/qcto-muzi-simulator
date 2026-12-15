@@ -9,6 +9,7 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { useSignedIn } from '../../app/access';
 import { can } from '../../lib/session';
+import { PackDiff } from './PackDiff';
 
 type Kind = 'lesson' | 'simulator' | 'assessment';
 type Item = { id: string; code: string; title: string; status: string; ai: boolean; reviewed: boolean; changed: boolean } | null;
@@ -151,6 +152,7 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
         <div className="rounded-xl border-[1.5px] border-brand/40 bg-brand-soft/40 p-4">
           <p className="flex items-center gap-2 text-[14px] font-semibold text-ink"><FileUp className="size-4 text-brand" />{pack.name}</p>
           <p className="mt-1 text-[13px] text-muted">{t('bd.packLead')}</p>
+          <PackDiff code={code} file={pack} />
           <div className="mt-3 flex flex-wrap gap-2">
             {can(session, 'roles.manage_platform') && <Button loading={importPack.isPending} onClick={() => importPack.mutate({ f: pack, publish: true })}>{t('bd.packPublish')}</Button>}
             <Button variant={can(session, 'roles.manage_platform') ? 'secondary' : 'primary'} loading={importPack.isPending} onClick={() => importPack.mutate({ f: pack, publish: false })}>{t('bd.packReview')}</Button>

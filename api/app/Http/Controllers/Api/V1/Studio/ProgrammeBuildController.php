@@ -68,6 +68,16 @@ final class ProgrammeBuildController extends Controller
         return response()->json(['data' => $report], 201);
     }
 
+    /** U4-3: what a new pack would change against the published curriculum (new, removed, reworded), nothing saved. */
+    public function packDiff(Request $request, Programme $programme, ModulePack $pack): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file', 'max:'.ModulePack::MAX_KB, 'mimes:zip']]);
+        $file = $request->file('file');
+        abort_unless($file instanceof UploadedFile, 422);
+
+        return response()->json(['data' => $pack->preview($programme, (string) $file->getRealPath(), $file->getClientOriginalName())]);
+    }
+
     /** Saves the previewed curriculum as the next version (a platform admin may publish it at once). */
     public function apply(Request $request, Programme $programme): JsonResponse
     {

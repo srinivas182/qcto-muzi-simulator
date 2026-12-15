@@ -18,7 +18,7 @@ export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth', 'code', 'pc', 'ca'] as 
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'r2', 'pstat'] as const;
 
 /** P2b-2: the coding job form in Scenario Studio (and V-1..3: classroom videos, 'cv'). Loaded with the HQ part, kept apart so neither file passes 15 KB. */
-export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx'] as const; // 'rd' (U4-1): readiness
+export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif'] as const; // 'rd' (U4-1): readiness
 
 /**
  * Quality assurance (Sprint 5.4): the assessor workspace, workplace placements, moderation and results; and the

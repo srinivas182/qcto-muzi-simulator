@@ -252,3 +252,13 @@ every attempt is a fresh case.
   Studio and with Preview; whether the topic quiz has enough questions (5); its open feedback, linked to the inbox.
 - **Generate what's missing** for that topic only (lessons, simulators, quizzes for its outcomes), with the cost shown
   and the same AI key and budget checks as U4-1.
+
+## U4-3: import a new curriculum and see what changes (16 Dec 2026)
+
+- Choosing a curriculum pack (.zip) in Build a programme now **compares it with the published curriculum first**,
+  before Import is pressed, and saves nothing: topics new, removed and kept; outcomes new, removed, reworded (with the
+  new wording) and the same; and how many lessons and simulators are linked to outcomes that go away (they come
+  across and are linked again through the crosswalk: the MCS map, the AI, then an expert).
+- Works for all three pack layouts (QCTO module packs, unit-standard packs, one folder per unit standard).
+- After the import, Readiness and the topic cards show the new topics and outcomes; Generate missing makes what they
+  need, on top of what came across.
