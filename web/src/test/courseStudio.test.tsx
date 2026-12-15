@@ -80,46 +80,27 @@ describe('Course Studio', () => {
     expect(body.blocks[1]).toMatchObject({ type: 'keypoints', items: ['Wear an antistatic strap'] });
   });
 
-  it('13 Dec: a presenter video shows that it is being made, and Make is hidden until it is ready or failed', async () => {
+  it('V-1c: one video button per lesson: the presenter intro has no video button and points to the classroom video', async () => {
     const block = { id: 'av1', type: 'avatar' as const, script: 'Hi, I am Thandi.', presenter: 'thandi' as const, video_asset_id: null, low_asset_id: null };
-    mockApi({ '/platform/activities/a1': { data: lesson({ draft: { blocks: [block], i18n: {}, review: {} }, videos: { av1: { status: 'making', at: new Date().toISOString() } } }) } }, hq(['programmes.view', 'content.author']));
+    mockApi({ '/platform/activities/a1': { data: lesson({ draft: { blocks: [block], i18n: {}, review: {} } }) } }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support/lessons/a1');
-    expect(await screen.findByText(/Being made by the video service/)).toBeInTheDocument();
+    expect(await screen.findByText(/For the lesson's video, press/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Make presenter video' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Classroom video: write with AI' })).toBeInTheDocument();
   });
 
-  it('13 Dec: a failed presenter video says why, and can be made again', async () => {
-    const block = { id: 'av1', type: 'avatar' as const, script: 'Hi, I am Thandi.', presenter: 'thandi' as const, video_asset_id: null, low_asset_id: null };
-    mockApi({ '/platform/activities/a1': { data: lesson({ draft: { blocks: [block], i18n: {}, review: {} }, videos: { av1: { status: 'failed', at: new Date().toISOString(), error: 'Insufficient credits' } } }) } }, hq(['programmes.view', 'content.author']));
-    renderAt('/hq/programmes/technical-support/lessons/a1');
-    expect(await screen.findByText('The video could not be made: Insufficient credits')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Make presenter video' })).toBeInTheDocument();
-  });
-
-  it('13 Dec: a presenter intro goes to the top, AI writes its words, and Make video saves first', async () => {
+  it('13 Dec: a presenter intro goes to the top and AI writes its words', async () => {
     const calls = mockApi({
       '/platform/activities/a1': { data: lesson() },
       '/platform/activities/a1/avatar-script': { data: { script: 'Hi, I am Thandi. Today you open a PC safely.' } },
-      '/platform/activities/a1/avatar': { data: { queued: true } },
     }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support/lessons/a1');
     fireEvent.click(await screen.findByRole('button', { name: 'Add a block' }));
     fireEvent.click(screen.getByRole('button', { name: 'Presenter intro' }));
     expect(screen.getAllByText(/^\d\. /)[0]).toHaveTextContent('1. Presenter intro');
-    expect(screen.getByRole('status')).toHaveTextContent('You have unsaved changes.');
-    expect(screen.getByRole('button', { name: 'Make presenter video' })).toBeDisabled();
-
     fireEvent.click(screen.getByRole('button', { name: 'Write with AI' }));
     expect(await screen.findByDisplayValue('Hi, I am Thandi. Today you open a PC safely.')).toBeInTheDocument();
     expect(sent(calls, '/avatar-script', 'POST')).toEqual({ presenter: 'thandi' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Make presenter video' }));
-    await waitFor(() => expect(sent(calls, '/a1/avatar', 'POST')).toMatchObject({ block_id: expect.any(String) }));
-    const order = calls.mock.calls.map(([u, i]) => `${(i as RequestInit | undefined)?.method ?? 'GET'} ${String(u).split('/v1')[1]}`);
-    const saved = order.indexOf('PATCH /platform/activities/a1');
-    expect(saved).toBeGreaterThan(-1);
-    expect(saved).toBeLessThan(order.indexOf('POST /platform/activities/a1/avatar'));
-    expect(sent(calls, '/platform/activities/a1', 'PATCH').blocks[0]).toMatchObject({ type: 'avatar', script: 'Hi, I am Thandi. Today you open a PC safely.' });
   });
 
   it('translates beside the English text and only subject experts can mark a language reviewed', async () => {

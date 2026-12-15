@@ -90,30 +90,10 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
       if (!dirty) void qc.invalidateQueries({ queryKey: ['studio-activity', a.id] });
     }
   }, [videos.data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const avatar = useMutation({
-    mutationFn: (blockId: string) => api(`/platform/activities/${a.id}/avatar`, { method: 'POST', body: { block_id: blockId } }),
-    onSuccess: () => { toast(t('ls.avatarQueued')); setMaking(true); void videos.refetch(); },
-    onError: (e) => toast(errorText(e, t('common.error')), 'error'),
-  });
   const save = () => call.mutate({ path: '', method: 'PATCH', body: { blocks, i18n }, msg: t('ls.saved') });
   const guard = (fn: () => void) => () => (dirty ? toast(t('ls.saveFirst'), 'error') : fn());
-  // 13 Dec 2026: "Make presenter video" saves unsaved edits first, so nobody is told to save and click again.
+  // Saving before the classroom video's check, so nobody is told to save and click again.
   const [savingFor, setSavingFor] = useState<string | null>(null);
-  const makeVideo = async (blockId: string) => {
-    const saved = dirty;
-    if (saved) {
-      setSavingFor(blockId);
-      try {
-        await api(`/platform/activities/${a.id}`, { method: 'PATCH', body: { blocks, i18n } });
-      } catch (e) {
-        toast(errorText(e, t('common.error')), 'error');
-        return;
-      } finally {
-        setSavingFor(null);
-      }
-    }
-    avatar.mutate(blockId, { onSuccess: () => { if (saved) void qc.invalidateQueries({ queryKey: ['studio-activity', a.id] }); } });
-  };
   // 13 Dec 2026: the presenter's words drafted by AI from the lesson; the author reads and edits them before saving.
   const script = useMutation({
     mutationFn: ({ presenter }: { blockId: string; presenter: string }) => api<{ data: { script: string } }>(`/platform/activities/${a.id}/avatar-script`, { method: 'POST', body: { presenter } }),
@@ -219,8 +199,8 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
                 )}
               </div>
               {locale === 'en'
-                ? <BlockEditor b={b} onChange={(x) => setBlock(i, x)} readOnly={!author} assets={assets} onAsset={(x) => setAssets((all) => ({ ...all, [x.id]: x }))} scenarios={a.scenarios} outcomes={a.outcome_details} onAvatar={(blockId) => void makeVideo(blockId)} video={status[b.id]}
-                    videoBusy={savingFor === b.id || (avatar.isPending && avatar.variables === b.id)}
+                ? <BlockEditor b={b} onChange={(x) => setBlock(i, x)} readOnly={!author} assets={assets} onAsset={(x) => setAssets((all) => ({ ...all, [x.id]: x }))} scenarios={a.scenarios} outcomes={a.outcome_details} video={status[b.id]}
+                    videoBusy={savingFor === b.id}
                     onScript={a.ai_ready ? () => (b.type === 'classroom' ? writeClassroom() : writeScript(b)) : undefined}
                     scripting={(script.isPending && script.variables?.blockId === b.id) || (b.type === 'classroom' && call.isPending && call.variables?.path === '/classroom-script')}
                     onClassroom={(blockId) => void openClassroom(blockId)} hasClassroom={!!classroom} />
@@ -294,9 +274,9 @@ function Upload_({ kind, label, assetId, assets, onUploaded, readOnly }: { kind:
   );
 }
 
-function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, onAvatar, video, videoBusy, onScript, scripting, onClassroom, hasClassroom }: {
+function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, video, videoBusy, onScript, scripting, onClassroom, hasClassroom }: {
   b: LessonBlock; onChange: (b: LessonBlock) => void; readOnly: boolean; assets: Record<string, ContentAssetItem>; onAsset: (a: ContentAssetItem) => void;
-  scenarios: { code: string; title: string }[]; outcomes: { code: string; statement: string }[]; onAvatar?: (blockId: string) => void;
+  scenarios: { code: string; title: string }[]; outcomes: { code: string; statement: string }[];
   video?: { status: 'making' | 'ready' | 'failed'; at: string; error?: string };
   videoBusy?: boolean; onScript?: () => void; scripting?: boolean; onClassroom?: (blockId: string) => void; hasClassroom?: boolean;
 }) {
@@ -317,10 +297,11 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
           ? <p role="status" className="flex items-center gap-1.5 text-[12px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('ls.avatarMaking', { since: relativeTime(video.at, locale) })}</p>
           : video?.status === 'failed'
             ? <p role="alert" className="text-[12px] font-semibold text-[#B42318]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>
-            : <p className="text-[12px] text-muted">{b.video_asset_id ? t('ls.avatarMade') : t('ls.avatarNarrator')}</p>}
-        {hasClassroom && <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12px] text-muted">{t('ls.cv.introNote')}</p>}
+            : b.video_asset_id ? <p className="text-[12px] text-muted">{t('ls.avatarMade')}</p> : null}
+        {/* V-1c (Srini, 15 Dec): one video button per lesson. The lesson's video is the classroom video (it has its own
+            presenter opening and recap); this short intro is spoken by the animated narrator. */}
+        <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12px] text-muted">{t(hasClassroom ? 'ls.cv.introNote' : 'ls.cv.introUse')}</p>
         {b.video_asset_id && assets[b.video_asset_id]?.url && <video src={assets[b.video_asset_id]!.url} controls preload="metadata" className="aspect-video w-full max-w-xl rounded-lg bg-black object-contain" aria-label={t('ls.avatarPreview')} />}
-        {!readOnly && onAvatar && video?.status !== 'making' && <Button size="sm" variant="secondary" icon={<Clapperboard className="size-4" />} loading={videoBusy} disabled={!b.script.trim()} onClick={() => onAvatar(b.id)}>{t(b.video_asset_id ? 'ls.avatarRemake' : 'ls.avatarMake')}</Button>}
       </div>
     );
     case 'explainer': return (
@@ -588,35 +569,35 @@ function ClassroomGuide({ writing, b, video, assets, busy, readOnly, onShow, onM
   if (!b) return null;
   const words = b.scenes.reduce((n, s) => n + s.say.split(/\s+/).filter(Boolean).length, 0);
   const ready = !!b.video_asset_id && video?.status !== 'making';
-  const step = video?.status === 'making' ? 3 : ready ? 4 : b.scenes.length > 0 ? 2 : 1;
+  const at = video?.status === 'making' ? 3 : ready ? 4 : b.scenes.length > 0 ? 2 : 1;
   const url = b.video_asset_id ? assets[b.video_asset_id]?.url : undefined;
-  const Step = ({ n, title, children }: { n: number; title: string; children?: ReactNode }) => (
-    <li className={cx('flex gap-3 rounded-xl p-3', n === step ? 'bg-brand/5 ring-1 ring-brand/30' : '')}>
-      <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold', n < step || (n === 4 && ready) ? 'bg-[#1E7A46] text-white' : n === step ? 'bg-brand text-white' : 'bg-surface-2 text-muted')}>
-        {n < step || (n === 4 && ready) ? <CheckCircle2 className="size-4" /> : n}
+  const step = (n: number, title: string, children?: ReactNode) => (
+    <li key={n} className={cx('flex gap-3 rounded-xl p-3', n === at ? 'bg-brand/5 ring-1 ring-brand/30' : '')}>
+      <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold', n < at || (n === 4 && ready) ? 'bg-[#1E7A46] text-white' : n === at ? 'bg-brand text-white' : 'bg-surface-2 text-muted')}>
+        {n < at || (n === 4 && ready) ? <CheckCircle2 className="size-4" /> : n}
       </span>
-      <div className="min-w-0 flex-1"><p className={cx('text-[14px] font-semibold', n > step ? 'text-muted' : 'text-ink')}>{title}</p>{n === step || (n === 4 && ready) ? children : null}</div>
+      <div className="min-w-0 flex-1"><p className={cx('text-[14px] font-semibold', n > at ? 'text-muted' : 'text-ink')}>{title}</p>{n === at || (n === 4 && ready) ? children : null}</div>
     </li>
   );
   return (
     <Card className="p-4" aria-label={t('ls.type.classroom')}>
       <p className="mb-2 flex items-center gap-2 text-[15px] font-bold text-ink"><MonitorPlay className="size-5 text-brand" />{t('ls.type.classroom')}</p>
       <ol className="space-y-1">
-        <Step n={1} title={b.scenes.length ? t('ls.cv.g.s1done', { n: b.scenes.length, min: mins(words / 2.3) }) : t('ls.cv.g.s1')} />
-        <Step n={2} title={t('ls.cv.g.s2')}>
+        {step(1, b.scenes.length ? t('ls.cv.g.s1done', { n: b.scenes.length, min: mins(words / 2.3) }) : t('ls.cv.g.s1'))}
+        {step(2, t('ls.cv.g.s2'), <>
           <p className="mt-1 text-[13px] text-muted">{t('ls.cv.g.s2Lead')}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" onClick={onShow}>{t('ls.cv.g.show')}</Button>
             {!readOnly && <Button size="sm" icon={<Clapperboard className="size-4" />} loading={busy} onClick={onMake}>{t('ls.cv.make')}</Button>}
           </div>
-        </Step>
-        <Step n={3} title={t('ls.cv.g.s3')}>
+        </>)}
+        {step(3, t('ls.cv.g.s3'), <>
           {video?.status === 'making' && <p role="status" className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('ls.cv.making', { since: relativeTime(video.at, locale) })}</p>}
-        </Step>
-        <Step n={4} title={t('ls.cv.g.s4')}>
+        </>)}
+        {step(4, t('ls.cv.g.s4'), <>
           {url && <video src={url} controls preload="metadata" className="mt-2 aspect-video w-full max-w-2xl rounded-lg bg-black object-contain" aria-label={t('ls.type.classroom')} />}
           {ready && <p className="mt-1 text-[12px] text-muted">{t('ls.cv.g.s4Lead')}</p>}
-        </Step>
+        </>)}
       </ol>
       {video?.status === 'failed' && <p role="alert" className="mt-2 rounded-lg bg-[#FDECEA] px-3 py-2 text-[13px] font-semibold text-[#8A1C12]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>}
     </Card>
