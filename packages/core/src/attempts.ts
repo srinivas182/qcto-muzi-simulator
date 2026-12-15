@@ -226,6 +226,14 @@ export interface ClassroomEstimate {
   configured: boolean; balance: { amount: number; currency: string } | null; enough: boolean; message: string | null;
 }
 
+/**
+ * V-1b: once a lesson has its classroom video, the short presenter intro is not shown too: the classroom video has its
+ * own opening, and two greetings in a row confuse learners.
+ */
+export function withoutSpareIntro(blocks: LessonBlock[]): LessonBlock[] {
+  return blocks.some((b) => b.type === 'classroom' && !!b.video_asset_id) ? blocks.filter((b) => b.type !== 'avatar') : blocks;
+}
+
 export type LessonBlockType = LessonBlock['type'];
 export type ContentLocale = 'en' | 'zu' | 'xh' | 'af';
 export type LessonI18n = Partial<Record<'zu' | 'xh' | 'af', Record<string, Record<string, string | string[]>>>>;

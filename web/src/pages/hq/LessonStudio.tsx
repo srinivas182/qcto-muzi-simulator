@@ -132,6 +132,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
     if (classroom?.type === 'classroom' && classroom.scenes.length > 0 && !window.confirm(t('ls.cv.replace'))) return;
     call.mutate({ path: '/classroom-script', body: { presenter: classroom?.type === 'classroom' ? classroom.presenter : 'thandi' }, msg: t('ls.cv.written') });
   });
+  const writingClassroom = call.isPending && call.variables?.path === '/classroom-script';
   const [confirming, setConfirming] = useState<string | null>(null);
   const openClassroom = async (blockId: string) => {
     if (dirty) {
@@ -198,9 +199,15 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
 
       <div className="grid gap-6 xl:grid-cols-[1fr_400px]">
         <div className="space-y-3">
+          {locale === 'en' && (writingClassroom || classroom) && (
+            <ClassroomGuide writing={writingClassroom} b={classroom?.type === 'classroom' ? classroom : undefined} video={classroom ? status[classroom.id] : undefined}
+              assets={assets} busy={!!classroom && savingFor === classroom.id} readOnly={!author}
+              onShow={() => document.getElementById(`block-${classroom?.id ?? ''}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onMake={() => classroom && void openClassroom(classroom.id)} />
+          )}
           {blocks.length === 0 && <Card className="p-8 text-center text-[14px] text-muted">{t(a.ai_ready ? 'ls.emptyAi' : 'ls.empty')}</Card>}
           {blocks.map((b, i) => (
-            <Card key={b.id} className="p-4">
+            <Card key={b.id} id={`block-${b.id}`} className="scroll-mt-20 p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <span className="text-[12px] font-bold uppercase tracking-wide text-muted">{i + 1}. {t(`ls.type.${b.type}` as MessageKey)}</span>
                 {author && locale === 'en' && (
@@ -216,7 +223,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
                     videoBusy={savingFor === b.id || (avatar.isPending && avatar.variables === b.id)}
                     onScript={a.ai_ready ? () => (b.type === 'classroom' ? writeClassroom() : writeScript(b)) : undefined}
                     scripting={(script.isPending && script.variables?.blockId === b.id) || (b.type === 'classroom' && call.isPending && call.variables?.path === '/classroom-script')}
-                    onClassroom={(blockId) => void openClassroom(blockId)} />
+                    onClassroom={(blockId) => void openClassroom(blockId)} hasClassroom={!!classroom} />
                 : <TranslationEditor b={b} tr={i18n[locale as 'zu']?.[b.id] ?? {}} onChange={(f, v) => setTr(b.id, f, v)} readOnly={!author} />}
             </Card>
           ))}
@@ -287,11 +294,11 @@ function Upload_({ kind, label, assetId, assets, onUploaded, readOnly }: { kind:
   );
 }
 
-function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, onAvatar, video, videoBusy, onScript, scripting, onClassroom }: {
+function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcomes, onAvatar, video, videoBusy, onScript, scripting, onClassroom, hasClassroom }: {
   b: LessonBlock; onChange: (b: LessonBlock) => void; readOnly: boolean; assets: Record<string, ContentAssetItem>; onAsset: (a: ContentAssetItem) => void;
   scenarios: { code: string; title: string }[]; outcomes: { code: string; statement: string }[]; onAvatar?: (blockId: string) => void;
   video?: { status: 'making' | 'ready' | 'failed'; at: string; error?: string };
-  videoBusy?: boolean; onScript?: () => void; scripting?: boolean; onClassroom?: (blockId: string) => void;
+  videoBusy?: boolean; onScript?: () => void; scripting?: boolean; onClassroom?: (blockId: string) => void; hasClassroom?: boolean;
 }) {
   const { t, locale } = useI18n();
   switch (b.type) {
@@ -311,6 +318,7 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
           : video?.status === 'failed'
             ? <p role="alert" className="text-[12px] font-semibold text-[#B42318]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>
             : <p className="text-[12px] text-muted">{b.video_asset_id ? t('ls.avatarMade') : t('ls.avatarNarrator')}</p>}
+        {hasClassroom && <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12px] text-muted">{t('ls.cv.introNote')}</p>}
         {b.video_asset_id && assets[b.video_asset_id]?.url && <video src={assets[b.video_asset_id]!.url} controls preload="metadata" className="aspect-video w-full max-w-xl rounded-lg bg-black object-contain" aria-label={t('ls.avatarPreview')} />}
         {!readOnly && onAvatar && video?.status !== 'making' && <Button size="sm" variant="secondary" icon={<Clapperboard className="size-4" />} loading={videoBusy} disabled={!b.script.trim()} onClick={() => onAvatar(b.id)}>{t(b.video_asset_id ? 'ls.avatarRemake' : 'ls.avatarMake')}</Button>}
       </div>
@@ -557,5 +565,60 @@ function ClassroomConfirm({ activityId, blockId, onClose, onConfirm, busy }: { a
         </div>
       )}
     </Drawer>
+  );
+}
+
+/**
+ * V-1b: the classroom video, step by step, at the top of the lesson, so nobody is lost: the script is being written,
+ * then 1. script written, 2. check the scenes, 3. make the video (with the cost check), 4. ready to watch.
+ */
+function ClassroomGuide({ writing, b, video, assets, busy, readOnly, onShow, onMake }: {
+  writing: boolean; b?: Extract<LessonBlock, { type: 'classroom' }>; video?: { status: 'making' | 'ready' | 'failed'; at: string; error?: string; cost?: number | null };
+  assets: Record<string, ContentAssetItem>; busy: boolean; readOnly: boolean; onShow: () => void; onMake: () => void;
+}) {
+  const { t, locale } = useI18n();
+  if (writing) {
+    return (
+      <Card role="status" className="flex items-center gap-3 border-brand/30 bg-brand/5 p-4">
+        <Loader2 className="size-5 shrink-0 animate-spin text-brand" />
+        <div><p className="text-[14px] font-bold text-ink">{t('ls.cv.g.writing')}</p><p className="text-[13px] text-muted">{t('ls.cv.g.writingLead')}</p></div>
+      </Card>
+    );
+  }
+  if (!b) return null;
+  const words = b.scenes.reduce((n, s) => n + s.say.split(/\s+/).filter(Boolean).length, 0);
+  const ready = !!b.video_asset_id && video?.status !== 'making';
+  const step = video?.status === 'making' ? 3 : ready ? 4 : b.scenes.length > 0 ? 2 : 1;
+  const url = b.video_asset_id ? assets[b.video_asset_id]?.url : undefined;
+  const Step = ({ n, title, children }: { n: number; title: string; children?: ReactNode }) => (
+    <li className={cx('flex gap-3 rounded-xl p-3', n === step ? 'bg-brand/5 ring-1 ring-brand/30' : '')}>
+      <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold', n < step || (n === 4 && ready) ? 'bg-[#1E7A46] text-white' : n === step ? 'bg-brand text-white' : 'bg-surface-2 text-muted')}>
+        {n < step || (n === 4 && ready) ? <CheckCircle2 className="size-4" /> : n}
+      </span>
+      <div className="min-w-0 flex-1"><p className={cx('text-[14px] font-semibold', n > step ? 'text-muted' : 'text-ink')}>{title}</p>{n === step || (n === 4 && ready) ? children : null}</div>
+    </li>
+  );
+  return (
+    <Card className="p-4" aria-label={t('ls.type.classroom')}>
+      <p className="mb-2 flex items-center gap-2 text-[15px] font-bold text-ink"><MonitorPlay className="size-5 text-brand" />{t('ls.type.classroom')}</p>
+      <ol className="space-y-1">
+        <Step n={1} title={b.scenes.length ? t('ls.cv.g.s1done', { n: b.scenes.length, min: mins(words / 2.3) }) : t('ls.cv.g.s1')} />
+        <Step n={2} title={t('ls.cv.g.s2')}>
+          <p className="mt-1 text-[13px] text-muted">{t('ls.cv.g.s2Lead')}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={onShow}>{t('ls.cv.g.show')}</Button>
+            {!readOnly && <Button size="sm" icon={<Clapperboard className="size-4" />} loading={busy} onClick={onMake}>{t('ls.cv.make')}</Button>}
+          </div>
+        </Step>
+        <Step n={3} title={t('ls.cv.g.s3')}>
+          {video?.status === 'making' && <p role="status" className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('ls.cv.making', { since: relativeTime(video.at, locale) })}</p>}
+        </Step>
+        <Step n={4} title={t('ls.cv.g.s4')}>
+          {url && <video src={url} controls preload="metadata" className="mt-2 aspect-video w-full max-w-2xl rounded-lg bg-black object-contain" aria-label={t('ls.type.classroom')} />}
+          {ready && <p className="mt-1 text-[12px] text-muted">{t('ls.cv.g.s4Lead')}</p>}
+        </Step>
+      </ol>
+      {video?.status === 'failed' && <p role="alert" className="mt-2 rounded-lg bg-[#FDECEA] px-3 py-2 text-[13px] font-semibold text-[#8A1C12]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>}
+    </Card>
   );
 }

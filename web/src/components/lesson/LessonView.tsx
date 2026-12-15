@@ -3,7 +3,7 @@ import { Box, CheckCircle2, Headphones, Layers, Lightbulb, Sparkles, Square, Vol
 import { Explainer } from '../course/Explainer';
 import { AvatarIntro } from '../course/Narrator';
 import { FlipCard } from '../course/FlipCard';
-import { lessonReading, shuffledOrder, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
+import { lessonReading, shuffledOrder, withoutSpareIntro, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
 import { hasDeviceVoice, readParts } from '../../sim/audio';
 import { prefersReducedMotion } from '../../sim/motion';
 import { Markdown } from '../Markdown';
@@ -14,7 +14,7 @@ import { useI18n } from '../../lib/i18n';
  * Renders a lesson's blocks. Used by Course Studio's live preview and by the learner's course player.
  * Built for small screens and little data: on data saver, video becomes its text and narration stays text.
  */
-export function LessonView({ blocks, assets, scenarios, dataSaver = false, onAnswer, onTry, audio, locale, readAloud = false }: {
+export function LessonView({ blocks: given, assets, scenarios, dataSaver = false, onAnswer, onTry, audio, locale, readAloud = false }: {
   blocks: LessonBlock[];
   assets: Record<string, ContentAssetItem>;
   scenarios?: Record<string, string>;
@@ -27,6 +27,7 @@ export function LessonView({ blocks, assets, scenarios, dataSaver = false, onAns
   /** Show "Read to me" (the learner's player; not the studio preview). */
   readAloud?: boolean;
 }) {
+  const blocks = useMemo(() => withoutSpareIntro(given), [given]);
   const { t, locale: appLocale } = useI18n();
   // On data saver the device's own voice reads (costs no data), unless the device has no voice for the language:
   // then the natural clips are worth their few kilobytes, or the learner would hear nothing.

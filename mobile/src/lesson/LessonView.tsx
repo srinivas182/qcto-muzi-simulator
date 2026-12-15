@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { lessonReading, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
+import { lessonReading, withoutSpareIntro, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
 import { clipsFor, phoneLanguages, readParts } from '../lib/reader';
 import { AvatarIntro, CardsBlock, Explainer } from '../course/Course';
 import { useI18n } from '../lib/i18n';
@@ -12,12 +12,13 @@ import { haptics, radius, space, T, useTheme } from '../ui';
  * A lesson's blocks on the phone. Data saver (on by default) keeps narration as text, shows a picture only
  * when tapped, and replaces video with its text, so a lesson costs a few kilobytes.
  */
-export function LessonView({ blocks, assets, scenarios, dataSaver, onAnswer, onTry, audio, locale = 'en' }: {
+export function LessonView({ blocks: given, assets, scenarios, dataSaver, onAnswer, onTry, audio, locale = 'en' }: {
   blocks: LessonBlock[]; assets: Record<string, ContentAssetItem>; scenarios: Record<string, string>; dataSaver: boolean;
   onAnswer: (blockId: string, correct: boolean) => void; onTry: (code: string) => void;
   /** Natural voice clips per block (W2.4); saved on the phone with an offline pack. */
   audio?: Record<string, string[]>; locale?: string;
 }) {
+  const blocks = useMemo(() => withoutSpareIntro(given), [given]);
   const { t } = useI18n();
   const { c } = useTheme();
   const [phoneVoice, setPhoneVoice] = useState(true);

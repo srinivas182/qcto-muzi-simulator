@@ -32,8 +32,10 @@ describe('Course Studio', () => {
         balance: { amount: enough ? 100 : 5, currency: 'usd' }, message: enough ? null : 'Your HeyGen balance is not sufficient: $5.00 available, about $30.78 needed. Top up in HeyGen, then try again.' } },
     }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support/lessons/a1');
-    expect(await screen.findByText(/2 scenes/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Make video' }));
+    // V-1b: the steps at the top say where you are and what to press next.
+    expect(await screen.findByText('Script written: 2 scenes, about 1 min')).toBeInTheDocument();
+    expect(screen.getByText('Check the scenes, then make the video')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Make video' })[0]!);
     expect(await screen.findByText('About 10 min')).toBeInTheDocument();
     expect(screen.getByText('2 min presenter, 8 min slides')).toBeInTheDocument();
     expect(screen.getByText('$27.98')).toBeInTheDocument();
@@ -42,7 +44,7 @@ describe('Course Studio', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     enough = true;
-    fireEvent.click(screen.getByRole('button', { name: 'Make video' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Make video' })[1]!);
     expect(await screen.findByText('HeyGen balance: $100.00')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm and make video' }));
     await waitFor(() => expect(sent(calls, '/classroom-video', 'POST')).toEqual({ block_id: 'cv000001' }));
