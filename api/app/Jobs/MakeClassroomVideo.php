@@ -12,6 +12,7 @@ use App\Models\Activity;
 use App\Models\User;
 use App\Programmes\PilotLive;
 use App\Tenancy\TenantContext;
+use App\Video\ClassroomVideos;
 use App\Video\SlideRenderer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -46,7 +47,7 @@ final class MakeClassroomVideo implements ShouldQueue
     public const MAX_KB = 512000;
 
     public function __construct(public readonly string $activityId, public readonly string $blockId, public readonly string $actorId,
-        public ?string $videoId = null, public int $polls = 0, public ?float $balanceBefore = null) {}
+        public ?string $videoId = null, public int $polls = 0, public ?float $balanceBefore = null, public ?float $estimate = null) {}
 
     public static function statusKey(string $activityId, string $blockId): string
     {
@@ -70,12 +71,12 @@ final class MakeClassroomVideo implements ShouldQueue
 
     private function later(): void
     {
-        self::dispatch($this->activityId, $this->blockId, $this->actorId, $this->videoId, $this->polls + 1, $this->balanceBefore)->delay(60);
+        self::dispatch($this->activityId, $this->blockId, $this->actorId, $this->videoId, $this->polls + 1, $this->balanceBefore, $this->estimate)->delay(60);
     }
 
-    public function handle(HeyGen $heygen, SlideRenderer $slides, TenantContext $context, ContentAssets $assets, LessonStudio $studio, AuditLogger $audit): void
+    public function handle(HeyGen $heygen, SlideRenderer $slides, TenantContext $context, ContentAssets $assets, LessonStudio $studio, AuditLogger $audit, ClassroomVideos $videos): void
     {
-        $context->runAs(null, function () use ($heygen, $slides, $assets, $studio, $audit): void {
+        $context->runAs(null, function () use ($heygen, $slides, $assets, $studio, $audit, $videos): void {
             $a = Activity::query()->find($this->activityId);
             $actor = User::query()->find($this->actorId);
             $block = $a === null ? null : collect(LessonStudio::draftOf($a)['blocks'])->firstWhere('id', $this->blockId);
@@ -85,6 +86,7 @@ final class MakeClassroomVideo implements ShouldQueue
             try {
                 if ($this->videoId === null) {
                     $this->balanceBefore = $this->balanceUsd($heygen);
+                    $this->estimate = (float) $videos->estimate((array) $block['scenes'], (string) ($block['presenter'] ?? 'thandi'))['cost'];
                     $this->videoId = $heygen->startStudio($this->scenes($heygen, $slides, $a, $block), $a->title);
                     $this->mark('making');
                     $this->later();
@@ -114,11 +116,12 @@ final class MakeClassroomVideo implements ShouldQueue
             @unlink($tmp);
             $after = $this->balanceUsd($heygen);
             $cost = $this->balanceBefore !== null && $after !== null && $this->balanceBefore >= $after ? round($this->balanceBefore - $after, 2) : null;
+            $cost !== null && $this->estimate !== null && $videos->learn($this->estimate, $cost, $actor);
             $seconds = is_numeric($s['duration']) ? (int) round((float) $s['duration']) : null;
             $draft = LessonStudio::draftOf($a);
             $blocks = array_map(fn ($b) => $b['id'] === $this->blockId ? ['video_asset_id' => $asset->id, 'seconds' => $seconds] + $b : $b, $draft['blocks']);
             $a = $studio->save($a, ['blocks' => $blocks], $actor);
-            $audit->record('activities.classroom_video_made', $a, null, ['block' => $this->blockId, 'asset' => $asset->id, 'seconds' => $seconds, 'cost_usd' => $cost], $actor);
+            $audit->record('activities.classroom_video_made', $a, null, ['block' => $this->blockId, 'asset' => $asset->id, 'seconds' => $seconds, 'cost_usd' => $cost, 'estimate_usd' => $this->estimate], $actor);
             if ($a->status === Activity::PUBLISHED && PilotLive::allows($a)) {
                 try {
                     $studio->publish($a, $actor);
@@ -151,12 +154,13 @@ final class MakeClassroomVideo implements ShouldQueue
     private function scenes(HeyGen $heygen, SlideRenderer $slides, Activity $a, array $block): array
     {
         [$avatar, $voice] = $heygen->look((string) ($block['presenter'] ?? 'thandi'));
+        $engine = $heygen->classroomEngine($avatar);
         $footer = 'Julo Code Simulators · '.$a->version->programme->title.' · '.$a->title;
         $all = (array) $block['scenes'];
         $out = [];
         foreach ($all as $i => $scene) {
             if ($scene['kind'] === 'presenter') {
-                $out[] = ['type' => 'avatar_video', 'input' => ['type' => 'avatar', 'avatar_id' => $avatar, 'voice_id' => $voice, 'script' => $scene['say']]];
+                $out[] = ['type' => 'avatar_video', 'input' => ['type' => 'avatar', 'avatar_id' => $avatar, 'voice_id' => $voice, 'script' => $scene['say'], 'engine' => ['type' => $engine]]];
 
                 continue;
             }

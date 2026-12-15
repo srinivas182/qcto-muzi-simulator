@@ -93,3 +93,24 @@ confirms. If the HeyGen balance is too low, it says so and does not start. No ma
 - Web (`courseStudio.test.tsx`): the estimate box shows the length, the split, the cost and the balance. It shows
   the alert and keeps Confirm disabled when the balance is too low, and Confirm sends the block.
 - Local: Pint, PHPStan, API and web suites, lint, build. First load is 169.1 KB (limit 170 KB).
+
+## V-1d: the estimate follows HeyGen's real prices (15 Dec 2026)
+Srini: "show the correct value; one or two dollars difference is fine, a big difference does not work."
+The first estimate was $25.91 for a 10-minute video, against a $12 balance, using flat safe rates. Now:
+- **Presenter scenes** are priced at HeyGen's published API rate for the presenter's own look. The look's type
+  (studio avatar, digital twin or photo avatar) is read live from HeyGen (`GET /v3/avatars/looks/{id}`), and the
+  engine is the HQ choice when the look supports it, Avatar III being the cheapest. Rates per second:
+
+  | Engine | Digital twin | Studio avatar | Photo avatar |
+  |---|---|---|---|
+  | Avatar III | $0.0167 | $0.0167 | $0.0433 |
+  | Avatar IV | $0.0667 | $0.0667 | $0.05 |
+
+  The same engine is sent to HeyGen for the presenter scenes, so the price and the video match.
+- **Slide scenes** are priced at HeyGen's speech rate ($0.000333 a second).
+- **Learning from real videos:** after each video, the real cost (the balance change) is compared with the estimate.
+  Later estimates are corrected by the running average, and the box says how many real videos it was checked
+  against.
+- **Never half-made:** HeyGen refuses a video it cannot pay for before it starts, and refunds a failed render. The
+  platform also checks the balance first, with a 5% margin. A failed video cannot be resumed: making it again is a
+  new, full video, and the box says so.

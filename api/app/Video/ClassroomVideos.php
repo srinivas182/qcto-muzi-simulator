@@ -5,53 +5,66 @@ declare(strict_types=1);
 namespace App\Video;
 
 use App\Avatar\HeyGen;
+use App\Models\User;
 use App\Platform\PlatformSettings;
 use Throwable;
 
 /**
  * V-1: classroom videos made by HeyGen. Before HQ confirms, the estimate shows how long the video will be (presenter
- * minutes and narrated-slide minutes), what it should cost at HeyGen's rates, and HeyGen's live balance; a video is
- * not started when the balance is not enough. After a video is made, its real cost (the change in the balance) is
- * kept with the lesson, so HQ can compare.
+ * minutes and narrated-slide minutes), what it will cost, and HeyGen's live balance; a video is not started when the
+ * balance is not enough. HeyGen also refuses a video it cannot pay for before it starts, and refunds a video that
+ * fails, so a video is never half-made and charged.
  *
- * Rates (US dollars per second) are HQ settings with HeyGen's published API prices as the defaults: the presenter
- * on camera at Avatar IV ($0.10/s) and the presenter's voice over a slide at the narrated-scene rate ($0.0333/s,
- * charged like a prompt video, which is the higher of HeyGen's narration prices, so the estimate is on the safe side).
+ * V-1d (Srini, 15 Dec 2026: "show the correct value, one or two dollars difference is fine"): the price follows
+ * HeyGen's published per-second API rates for the presenter's own look (its type, read live from HeyGen, and the
+ * engine used), plus HeyGen's speech rate for the slides. After each video the real cost (the change in the balance)
+ * is compared with the estimate, and later estimates are corrected by the average of those comparisons.
  */
 final class ClassroomVideos
 {
-    public const SETTING_PRESENTER_RATE = 'classroom.rate_presenter';
+    /** HeyGen's published pay-as-you-go API rates, US dollars per second of video (developers.heygen.com/docs/pricing). */
+    public const AVATAR_RATES = [
+        'avatar_iii' => ['digital_twin' => 0.0167, 'studio_avatar' => 0.0167, 'photo_avatar' => 0.0433],
+        'avatar_iv' => ['digital_twin' => 0.0667, 'studio_avatar' => 0.0667, 'photo_avatar' => 0.05],
+        'avatar_v' => ['digital_twin' => 0.0667, 'studio_avatar' => 0.0667, 'photo_avatar' => 0.0667],
+    ];
 
-    public const SETTING_SLIDE_RATE = 'classroom.rate_slide';
+    /** When HeyGen does not say the look's type: the dearest rate of that engine, so the estimate is never short. */
+    public const UNKNOWN_RATE = 0.0667;
 
-    public const PRESENTER_RATE = 0.10;
+    /** HeyGen speech (Starfish) for the presenter's voice over a slide. */
+    public const SPEECH_RATE = 0.000333;
 
-    public const SLIDE_RATE = 0.0333;
+    /** The correction learned from real videos (real cost ÷ estimate), averaged; 1.0 until the first video. */
+    public const SETTING_CALIBRATION = 'classroom.calibration';
 
     /** Plain, unhurried teaching voice: about 2.3 words a second (138 a minute). */
     public const WORDS_PER_SECOND = 2.3;
 
-    /** A margin on top of the estimate before a video is started, so a long read does not run the wallet dry. */
-    public const MARGIN = 1.1;
+    /** A small margin before a video starts, as the spoken length can run a little long. */
+    public const MARGIN = 1.05;
 
     public function __construct(private readonly HeyGen $heygen, private readonly PlatformSettings $settings) {}
 
     /**
      * @param  list<array{kind: string, say: string}>  $scenes
-     * @return array{seconds: int, presenter_seconds: int, slide_seconds: int, cost: float, rates: array{presenter: float, slide: float}}
+     * @return array{seconds: int, presenter_seconds: int, slide_seconds: int, cost: float, rates: array{presenter: float, slide: float}, engine: string, look: string, calibrated: int}
      */
-    public function estimate(array $scenes): array
+    public function estimate(array $scenes, string $presenter = 'thandi'): array
     {
-        $presenter = 0.0;
-        $slide = 0.0;
+        $presenterSec = 0.0;
+        $slideSec = 0.0;
         foreach ($scenes as $s) {
             $sec = str_word_count($s['say']) / self::WORDS_PER_SECOND + 1.0; // a breath between scenes
-            $s['kind'] === 'presenter' ? $presenter += $sec : $slide += $sec;
+            $s['kind'] === 'presenter' ? $presenterSec += $sec : $slideSec += $sec;
         }
-        $rates = ['presenter' => $this->rate(self::SETTING_PRESENTER_RATE, self::PRESENTER_RATE), 'slide' => $this->rate(self::SETTING_SLIDE_RATE, self::SLIDE_RATE)];
+        [$engine, $type] = $this->look($presenter);
+        $rate = self::AVATAR_RATES[$engine][$type] ?? self::UNKNOWN_RATE;
+        [$factor, $videos] = $this->calibration();
+        $cost = ($presenterSec * $rate + $slideSec * self::SPEECH_RATE) * $factor;
 
-        return ['seconds' => (int) round($presenter + $slide), 'presenter_seconds' => (int) round($presenter), 'slide_seconds' => (int) round($slide),
-            'cost' => round($presenter * $rates['presenter'] + $slide * $rates['slide'], 2), 'rates' => $rates];
+        return ['seconds' => (int) round($presenterSec + $slideSec), 'presenter_seconds' => (int) round($presenterSec), 'slide_seconds' => (int) round($slideSec),
+            'cost' => round($cost, 2), 'rates' => ['presenter' => $rate, 'slide' => self::SPEECH_RATE], 'engine' => $engine, 'look' => $type, 'calibrated' => $videos];
     }
 
     /**
@@ -60,31 +73,60 @@ final class ClassroomVideos
      * @param  list<array{kind: string, say: string}>  $scenes
      * @return array<string, mixed>
      */
-    public function check(array $scenes): array
+    public function check(array $scenes, string $presenter = 'thandi'): array
     {
-        $e = $this->estimate($scenes);
         if (! $this->heygen->configured()) {
-            return $e + ['configured' => false, 'balance' => null, 'enough' => false, 'message' => 'Add the HeyGen key in HQ Settings first.'];
+            return $this->estimate($scenes, $presenter) + ['configured' => false, 'balance' => null, 'enough' => false, 'message' => 'Add the HeyGen key in HQ Settings first.'];
         }
+        $e = $this->estimate($scenes, $presenter);
         try {
             $balance = $this->heygen->balance();
         } catch (Throwable $x) {
             return $e + ['configured' => true, 'balance' => null, 'enough' => false, 'message' => $x->getMessage()];
         }
         if ($balance === null || $balance['currency'] !== 'usd') {
-            // Not a dollar wallet (a web plan's credits): we cannot compare, so HeyGen decides when the video starts.
+            // Not a dollar wallet: we cannot compare, so HeyGen decides when the video starts (it refuses before starting).
             return $e + ['configured' => true, 'balance' => $balance, 'enough' => true, 'message' => null];
         }
-        $enough = $balance['amount'] >= $e['cost'] * self::MARGIN;
+        $need = round($e['cost'] * self::MARGIN, 2);
+        $enough = $balance['amount'] >= $need;
 
         return $e + ['configured' => true, 'balance' => $balance, 'enough' => $enough, 'message' => $enough ? null
-            : sprintf('Your HeyGen balance is not sufficient: $%.2f available, about $%.2f needed. Top up in HeyGen, then try again.', $balance['amount'], $e['cost'] * self::MARGIN)];
+            : sprintf('Your HeyGen balance is not sufficient: $%.2f available, about $%.2f needed. Top up in HeyGen, then try again.', $balance['amount'], $need)];
     }
 
-    private function rate(string $key, float $default): float
+    /** After a video: learn from its real cost, so the next estimates are closer. */
+    public function learn(float $estimate, float $real, User $actor): void
     {
-        $v = $this->settings->get($key);
+        if ($estimate <= 0.0 || $real <= 0.0) {
+            return;
+        }
+        [$factor, $videos] = $this->calibration();
+        $ratio = max(0.25, min(4.0, $real / ($estimate / $factor)));
+        $n = min($videos, 9) + 1; // a running average over the last ten or so
+        $this->settings->put(self::SETTING_CALIBRATION, json_encode(['factor' => round(($factor * ($n - 1) + $ratio) / $n, 4), 'videos' => $videos + 1]) ?: null, $actor);
+    }
 
-        return is_numeric($v) && (float) $v >= 0 ? (float) $v : $default;
+    /** @return array{0: float, 1: int} */
+    private function calibration(): array
+    {
+        $v = json_decode((string) ($this->settings->get(self::SETTING_CALIBRATION) ?? ''), true);
+
+        return is_array($v) && is_numeric($v['factor'] ?? null) ? [max(0.25, min(4.0, (float) $v['factor'])), (int) ($v['videos'] ?? 0)] : [1.0, 0];
+    }
+
+    /** @return array{0: string, 1: string} engine and look type for the presenter, or Avatar IV and unknown when HeyGen can't say */
+    private function look(string $presenter): array
+    {
+        if (! $this->heygen->configured()) {
+            return ['avatar_iv', 'unknown'];
+        }
+        try {
+            [$avatar] = $this->heygen->look($presenter);
+
+            return [$this->heygen->classroomEngine($avatar), $this->heygen->lookInfo($avatar)['type']];
+        } catch (Throwable) {
+            return ['avatar_iv', 'unknown'];
+        }
     }
 }

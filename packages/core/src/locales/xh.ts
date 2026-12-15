@@ -2961,6 +2961,8 @@ const xh: Messages = {
   'ls.cv.split': "{p} min umboniso, {s} min izilayidi",
   'ls.cv.estimate': "Ixabiso le-HeyGen (uqikelelo)",
   'ls.cv.estimateNote': "Ixabiso lokwenyani liboniswa xa ividiyo ilungile.",
+  'ls.cv.learned': "Isekelwe kumaxabiso e-HeyGen omboniso wakho, kwahlolwa kwiividiyo zokwenyani eziyi-{n}.",
+  'ls.cv.safe': "I-HeyGen ijonga imali eseleyo phambi kokuqala kwaye ibuyisela imali yevidiyo esilelayo, ngoko ividiyo ayize yenziwe isiqingatha ihlawuliswe. Ukuyenza kwakhona yividiyo entsha epheleleyo.",
   'ls.cv.balance': "Imali eseleyo ku-HeyGen: {amount}",
   'ls.cv.noBalance': "I-HeyGen ayibonisanga imali eseleyo",
   'ls.cv.enough': "Yanele le vidiyo. Qinisekisa ukuze uqalise.",

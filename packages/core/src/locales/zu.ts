@@ -2961,6 +2961,8 @@ const zu: Messages = {
   'ls.cv.split': "{p} min umethuli, {s} min amaslayidi",
   'ls.cv.estimate': "Intengo ye-HeyGen (ukulinganisa)",
   'ls.cv.estimateNote': "Intengo yangempela iboniswa uma ividiyo isilungile.",
+  'ls.cv.learned': "Kusekelwe ezintengweni ze-HeyGen zomethuli wakho, kwahlolwa kumavidiyo angempela angu-{n}.",
+  'ls.cv.safe': "I-HeyGen ihlola imali esele ngaphambi kokuqala futhi ibuyisela imali yevidiyo ehlulekile, ngakho ividiyo ayilokothi yenziwe ngengxenye ikhokhiswe. Ukuyenza futhi kuyividiyo entsha egcwele.",
   'ls.cv.balance': "Imali esele ku-HeyGen: {amount}",
   'ls.cv.noBalance': "I-HeyGen ayibonisanga imali esele",
   'ls.cv.enough': "Yanele le vidiyo. Qinisekisa ukuze uqale.",

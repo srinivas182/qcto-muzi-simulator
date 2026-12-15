@@ -537,12 +537,13 @@ function ClassroomConfirm({ activityId, blockId, onClose, onConfirm, busy }: { a
             <div className="rounded-xl bg-surface-2 p-4"><dt className="text-[12px] font-semibold text-muted">{t('ls.cv.length')}</dt><dd className="mt-1 text-[22px] font-bold text-ink">{t('ls.cv.minutes', { min: mins(e.seconds) })}</dd>
               <dd className="text-[12px] text-muted">{t('ls.cv.split', { p: mins(e.presenter_seconds), s: mins(e.slide_seconds) })}</dd></div>
             <div className="rounded-xl bg-surface-2 p-4"><dt className="text-[12px] font-semibold text-muted">{t('ls.cv.estimate')}</dt><dd className="mt-1 text-[22px] font-bold text-ink">{money(e.cost)}</dd>
-              <dd className="text-[12px] text-muted">{t('ls.cv.estimateNote')}</dd></div>
+              <dd className="text-[12px] text-muted">{e.calibrated ? t('ls.cv.learned', { n: e.calibrated }) : t('ls.cv.estimateNote')}</dd></div>
           </dl>
           <div className={cx('rounded-xl p-4 text-[14px]', e.enough ? 'bg-[#E7F6F0] text-[#0B5D47]' : 'bg-[#FDECEA] text-[#8A1C12]')} role={e.enough ? 'status' : 'alert'}>
             <p className="font-semibold">{e.balance ? t('ls.cv.balance', { amount: money(e.balance.amount, e.balance.currency) }) : t('ls.cv.noBalance')}</p>
             <p className="mt-1">{e.message ?? t('ls.cv.enough')}</p>
           </div>
+          <p className="text-[12px] text-muted">{t('ls.cv.safe')}</p>
         </div>
       )}
     </Drawer>

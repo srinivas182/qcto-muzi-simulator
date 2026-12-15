@@ -220,7 +220,7 @@ final class LessonStudioController extends Controller
     {
         $block = $this->classroomBlock($request, $activity);
 
-        return response()->json(['data' => $videos->check($block['scenes'])]);
+        return response()->json(['data' => $videos->check($block['scenes'], (string) ($block['presenter'] ?? 'thandi'))]);
     }
 
     /** V-1: make the classroom video once HQ has confirmed the estimate. Refused when HeyGen's balance is too low. */
@@ -231,7 +231,7 @@ final class LessonStudioController extends Controller
         if (($now['status'] ?? null) === 'making' && Carbon::parse($now['at'])->diffInMinutes(now()) < 200) {
             throw ValidationException::withMessages(['block_id' => 'This video is already being made. It appears here when it is ready.']);
         }
-        $check = $videos->check($block['scenes']);
+        $check = $videos->check($block['scenes'], (string) ($block['presenter'] ?? 'thandi'));
         if (! $check['enough']) {
             throw ValidationException::withMessages(['balance' => (string) ($check['message'] ?? 'Your HeyGen balance is not sufficient.')]);
         }

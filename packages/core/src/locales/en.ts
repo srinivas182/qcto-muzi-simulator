@@ -2959,6 +2959,8 @@ const en = {
   'ls.cv.split': "{p} min presenter, {s} min slides",
   'ls.cv.estimate': "HeyGen cost (estimate)",
   'ls.cv.estimateNote': "The real cost is shown when the video is ready.",
+  'ls.cv.learned': "Based on HeyGen's prices for your presenter, checked against {n} real videos.",
+  'ls.cv.safe': "HeyGen checks the balance before it starts and refunds a video that fails, so a video is never half-made and charged. Making it again is a new, full video.",
   'ls.cv.balance': "HeyGen balance: {amount}",
   'ls.cv.noBalance': "HeyGen did not share the balance",
   'ls.cv.enough': "Enough for this video. Confirm to start.",

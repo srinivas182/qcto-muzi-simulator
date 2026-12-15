@@ -275,11 +275,12 @@ final class LessonStudioTest extends AccessTestCase
         // With a key: presenter seconds at $0.10, slide seconds at $0.0333; the live balance decides.
         [$hqUser, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
         $this->hq('PUT', '/settings/avatar', ['key' => 'hg_test_key_1234567890', 'sipho' => 'av1|vo1'], $hq)->assertOk();
-        $balances = [2.5, 2.5, 100.0, 100.0, 87.65];
+        $balances = [0.5, 0.5, 100.0, 100.0, 98.2];
         Http::fake([
             'api.heygen.com/v3/users/me' => function () use (&$balances) {
-                return Http::response(['data' => ['wallet' => ['remaining_balance' => array_shift($balances) ?? 87.65, 'currency' => 'usd']]]);
+                return Http::response(['data' => ['wallet' => ['remaining_balance' => array_shift($balances) ?? 98.2, 'currency' => 'usd']]]);
             },
+            'api.heygen.com/v3/avatars/looks/av1' => Http::response(['data' => ['id' => 'av1', 'avatar_type' => 'digital_twin', 'supported_api_engines' => ['avatar_iii', 'avatar_iv']]]),
             'api.heygen.com/v3/assets' => Http::response(['data' => ['asset_id' => 'img1', 'url' => 'https://x', 'mime_type' => 'image/png', 'size_bytes' => 1]]),
             'api.heygen.com/v3/videos' => Http::response(['data' => ['video_id' => 'vid1']]),
             'api.heygen.com/v3/videos/vid1' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/vid1.mp4', 'duration' => 512.4]]),
@@ -290,6 +291,9 @@ final class LessonStudioTest extends AccessTestCase
         $this->assertGreaterThan(60, $e['presenter_seconds']);
         $this->assertGreaterThan(100, $e['slide_seconds']);
         $this->assertStringContainsString('Your HeyGen balance is not sufficient', (string) $e['message']);
+        // V-1d: HeyGen's published rate for this look (a digital twin on Avatar III: $0.0167/s) plus speech for the slides.
+        $this->assertSame(['avatar_iii', 'digital_twin', 0.0167], [$e['engine'], $e['look'], $e['rates']['presenter']]);
+        $this->assertEqualsWithDelta($e['presenter_seconds'] * 0.0167 + $e['slide_seconds'] * 0.000333, $e['cost'], 0.05);
         $this->hq('POST', "/activities/{$id}/classroom-video", ['block_id' => $block])->assertUnprocessable()->assertJsonValidationErrors('balance');
 
         // Enough balance: slides are drawn and uploaded, one studio video starts, and the MP4 lands in the lesson.
@@ -306,14 +310,18 @@ final class LessonStudioTest extends AccessTestCase
             }
 
             return array_column($d['scenes'], 'type') === ['avatar_video', 'image', 'image', 'image', 'avatar_video']
-                && $d['scenes'][0]['input']['avatar_id'] === 'av1' && $d['scenes'][1]['voice_id'] === 'vo1' && $d['scenes'][1]['source']['asset_id'] === 'img1';
+                && $d['scenes'][0]['input']['avatar_id'] === 'av1' && $d['scenes'][0]['input']['engine']['type'] === 'avatar_iii' && $d['scenes'][1]['voice_id'] === 'vo1' && $d['scenes'][1]['source']['asset_id'] === 'img1';
         });
         app()->call([$next, 'handle']);
         $made = collect((array) $this->hq('GET', "/activities/{$id}")->assertOk()->json('data.draft.blocks'))->firstWhere('type', 'classroom');
         $this->assertNotNull($made['video_asset_id']);
         $this->assertSame(512, $made['seconds']);
         $this->assertSame('ready', $this->hq('GET', "/activities/{$id}")->json("data.videos.{$block}.status"));
-        $this->assertEquals(12.35, $this->hq('GET', "/activities/{$id}")->json("data.videos.{$block}.cost"));
+        $this->assertEquals(1.8, $this->hq('GET', "/activities/{$id}")->json("data.videos.{$block}.cost"));
         $this->assertAudited('activities.classroom_video_made');
+        // The real cost teaches later estimates: the next one is scaled to match what HeyGen really charged.
+        $after = $this->hq('GET', "/activities/{$id}/classroom-video?block_id={$block}")->json('data');
+        $this->assertSame(1, $after['calibrated']);
+        $this->assertGreaterThan($e['cost'], $after['cost']);
     }
 }
