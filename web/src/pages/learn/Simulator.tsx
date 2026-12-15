@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, MousePointerClick, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Trophy, Wifi, WifiOff, X } from 'lucide-react';
+import { NextStep, StepBar } from '../../components/course/StepNav';
 import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, type RoleplayTurn, type SimMode, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
@@ -105,7 +106,10 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   // AI customer roleplay (Sprint 6.3b): only when the provider switched it on and the device is online.
   const roleplay = useCallback((step: string, said: string, variant: string | null) =>
     api<{ data: RoleplayTurn }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/roleplay`, { method: 'POST', body: { step, said, variant, locale } }).then((r) => r.data), [eid, sc.id, locale]);
-  const back = <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>;
+  // U1-1: opened as a step of the topic (?step=), the bar shows Previous / Next; otherwise the old way back.
+  const stepKey = params.get('step');
+  const back = stepKey ? <StepBar eid={eid} stepKey={stepKey} />
+    : <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>;
 
   if (exploring) {
     return (
@@ -137,6 +141,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
             <Button icon={<Dumbbell className="size-4" />} onClick={() => start('practice')}>{t('sim.nowPractise')}</Button>
             <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={showMe}>{t('sim.guidedAgain')}</Button>
           </div>
+          {stepKey && <div className="mt-3 flex justify-center"><NextStep eid={eid} stepKey={stepKey} /></div>}
         </Card>
         <Card className="p-0">
           <h2 className="border-b border-line px-5 py-3 text-[15px] font-bold text-ink">{t('sim.guidedRecap')}</h2>
@@ -163,7 +168,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
       </div>
     );
   }
-  if (finished) return <Debrief eid={eid} sc={sc} f={finished} onAgain={start} back={back} />;
+  if (finished) return <Debrief eid={eid} sc={sc} f={finished} onAgain={start} back={back} stepKey={stepKey} />;
 
   if (classId) {
     return (
@@ -218,7 +223,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
 }
 
 /** How it went: the result, each step with mistakes marked, why it matters, and the lesson that covers it. */
-function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario; f: Finished; onAgain: (m: SimMode) => void; back: ReactNode }) {
+function Debrief({ eid, sc, f, onAgain, back, stepKey }: { eid: string; sc: LearnScenario; f: Finished; onAgain: (m: SimMode) => void; back: ReactNode; stepKey: string | null }) {
   const { t } = useI18n();
   const { score } = f;
   const verdict = score.passed ? (f.mode === 'job' ? 'sim.passedJob' : 'sim.passedPractice') : f.mode === 'job' && score.critical ? 'sim.criticalFail' : 'sim.notPassed';
@@ -245,8 +250,9 @@ function Debrief({ eid, sc, f, onAgain, back }: { eid: string; sc: LearnScenario
         {levelledUp && after && <div className="mx-auto mt-3 max-w-xs"><LevelUp level={after.level} /></div>}
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Button icon={<RotateCcw className="size-4" />} variant={score.passed && f.mode === 'practice' ? 'secondary' : 'primary'} onClick={() => onAgain(f.mode)}>{t('sim.again')}</Button>
-          {score.passed && f.mode === 'practice' && <Button icon={<Briefcase className="size-4" />} onClick={() => onAgain('job')}>{t('sim.asJob')}</Button>}
+          {score.passed && f.mode === 'practice' && !stepKey && <Button icon={<Briefcase className="size-4" />} onClick={() => onAgain('job')}>{t('sim.asJob')}</Button>}
         </div>
+        {stepKey && <div className="mt-3 flex justify-center"><NextStep eid={eid} stepKey={stepKey} /></div>}
       </Card>
 
       <Moments state={f.state} />

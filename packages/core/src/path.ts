@@ -1,4 +1,4 @@
-import type { LearnActivity } from './attempts';
+import { simulatorPath, type LearnActivity } from './attempts';
 
 /** J1, the learning path: one unit (a curriculum module, e.g. one unit standard) in the fixed rhythm. */
 export interface PathUnit {
@@ -116,3 +116,61 @@ export interface PackPractice {
 export const PASS_PRACTICE = 70;
 export const PASS_RECAP = 60;
 export const PASS_MOCK = 70;
+
+/**
+ * U1-1 (Srini, 15 Dec 2026): a topic as an ordered set of steps the learner walks with Next and Previous:
+ * every lesson, then for each skill in the topic a guided run, a practice run and a real job (each a different
+ * scenario where the skill has them, via simulatorPath), then the topic quiz.
+ */
+export type StepKind = 'lesson' | 'guided' | 'practice' | 'job' | 'quiz';
+
+export interface TopicStep {
+  /** Stable key: `${kind}:${activity id}`, or `quiz:${unit}`. */
+  key: string;
+  unit: number;
+  /** 1-based position inside the topic ("4.3"). */
+  index: number;
+  kind: StepKind;
+  /** The lesson or scenario to open; null for the quiz. */
+  activity: string | null;
+  title: string;
+  minutes: number;
+  done: boolean;
+  /** A real job opens once a practice run in the same skill is passed. */
+  locked: boolean;
+}
+
+export function topicSteps(seed: string, u: PathUnit, watched: ReadonlySet<string>): TopicStep[] {
+  const out: Omit<TopicStep, 'index'>[] = [];
+  for (const a of u.lessons) out.push({ key: `lesson:${a.id}`, unit: u.number, kind: 'lesson', activity: a.id, title: a.title, minutes: a.minutes, done: a.status === 'done', locked: false });
+  const families: string[] = [];
+  for (const a of u.simulators) if (!families.includes(a.family ?? '')) families.push(a.family ?? '');
+  const pick = simulatorPath(`${seed}|${u.number}`, u.simulators);
+  for (const f of families) {
+    const members = u.simulators.filter((a) => (a.family ?? '') === f);
+    const find = (set: Set<string>) => members.find((m) => set.has(m.id)) ?? members[0]!;
+    const g = find(pick.guided);
+    const p = find(pick.practice);
+    const j = find(pick.job);
+    const practised = members.some((m) => m.practice?.passed);
+    out.push({ key: `guided:${g.id}`, unit: u.number, kind: 'guided', activity: g.id, title: g.title, minutes: g.minutes, done: watched.has(g.id) || members.some((m) => m.practice != null || m.job != null), locked: false });
+    out.push({ key: `practice:${p.id}`, unit: u.number, kind: 'practice', activity: p.id, title: p.title, minutes: p.minutes, done: practised, locked: false });
+    out.push({ key: `job:${j.id}`, unit: u.number, kind: 'job', activity: j.id, title: j.title, minutes: j.minutes, done: members.some((m) => m.job?.passed), locked: !practised });
+  }
+  if (u.check) out.push({ key: `quiz:${u.number}`, unit: u.number, kind: 'quiz', activity: null, title: '', minutes: 5, done: u.check.done, locked: false });
+  return out.map((s, i) => ({ ...s, index: i + 1 }));
+}
+
+/** Every step of every topic, in course order (topic 0, "More practice", last). */
+export function courseSteps(seed: string, p: LearnPath, watched: ReadonlySet<string>): TopicStep[] {
+  const units = p.stops.filter((s): s is PathUnit => s.type === 'unit');
+  const ordered = [...units.filter((u) => u.number !== 0), ...units.filter((u) => u.number === 0)];
+  return ordered.flatMap((u) => topicSteps(seed, u, watched));
+}
+
+/** Where a step sits: the one before, the one after, and the first step not yet done (where "Continue" goes). */
+export function stepNeighbours(steps: TopicStep[], key: string | null): { at: TopicStep | null; prev: TopicStep | null; next: TopicStep | null; resume: TopicStep | null } {
+  const i = key === null ? -1 : steps.findIndex((s) => s.key === key);
+  const resume = steps.find((s) => !s.done && !s.locked) ?? null;
+  return { at: i >= 0 ? steps[i]! : null, prev: i > 0 ? steps[i - 1]! : null, next: i >= 0 && i < steps.length - 1 ? steps[i + 1]! : null, resume };
+}

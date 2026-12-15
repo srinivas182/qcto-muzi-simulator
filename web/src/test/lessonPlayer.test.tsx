@@ -93,8 +93,19 @@ describe('Course player', () => {
     const contents = await screen.findByRole('complementary', { name: 'Course contents' });
     expect(await within(contents).findByRole('link', { name: /Logging a request/ })).toHaveAttribute('aria-current', 'page');
     expect(contents).toHaveTextContent('0 / 12 cr');
-    expect(within(contents).getByRole('link', { name: /A PC won’t boot/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
-    expect(within(contents).getByRole('link', { name: /Practice test \(10 questions\)/ })).toHaveAttribute('href', '/learn/enrolments/e1/practice/practice/1');
+    // U1-1: the topic as numbered steps in order: lesson, guided, practice, real job (locked until practice), quiz.
+    const steps = within(contents).getAllByRole('link').filter((l) => /^1\.\d/.test(l.textContent ?? ''));
+    expect(steps.map((l) => (l.textContent ?? '').slice(0, 3))).toEqual(['1.1', '1.2', '1.3', '1.4', '1.5']);
+    expect(steps[1]).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?run=guided&step=guided%3As1');
+    expect(steps[2]).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?run=practice&step=practice%3As1');
+    expect(steps[3]).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?step=job%3As1');
+    expect(steps[3]).toHaveTextContent('Opens when you pass the practice');
+    expect(steps[4]).toHaveAttribute('href', '/learn/enrolments/e1/practice/practice/1');
+    expect(steps[4]).toHaveTextContent('Topic quiz');
+    // Every step shows where it is, with Previous / Next.
+    const bar = screen.getByRole('navigation', { name: 'Steps in this topic' });
+    expect(bar).toHaveTextContent('Topic 1 · step 1 of 5');
+    expect(within(bar).getByRole('link', { name: 'Next: Guided: A PC won’t boot' })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?run=guided&step=guided%3As1');
     expect(within(contents).getByRole('link', { name: /Recap checkpoint 1/ })).toHaveAttribute('href', '/learn/enrolments/e1/practice/recap/1');
     // Filters and collapse.
     fireEvent.click(within(contents).getByRole('radio', { name: 'Simulators' }));
@@ -103,8 +114,10 @@ describe('Course player', () => {
     fireEvent.click(within(contents).getByRole('button', { name: /US 114636/ }));
     expect(within(contents).queryByRole('link', { name: /Logging a request/ })).not.toBeInTheDocument();
     // The overview: up next, and the rest of the programme.
-    fireEvent.click(screen.getByRole('link', { name: 'All lessons' }));
-    expect(await screen.findByText('A PC won’t boot', { selector: 'span' })).toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole('link', { name: 'Course outline' }));
+    // The overview: Continue opens the first step not done, with the topic's steps as pills.
+    expect(await screen.findByText('Guided: A PC won’t boot')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Continue/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1?run=guided&step=guided%3As1');
   });
 
   it('W9: guided, practice and real job pick different scenarios, and real jobs open after a practice pass', async () => {

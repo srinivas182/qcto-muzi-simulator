@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, PartyPopper, Wifi, WifiOff } from 'lucide-react';
-import { lessonScore, type LearnHomeData, type LearnLesson } from '@simuwork/core';
+import { ArrowRight, PartyPopper, Wifi, WifiOff } from 'lucide-react';
+import { lessonScore, stepNeighbours, type LearnHomeData, type LearnLesson } from '@simuwork/core';
 import { AskCoach } from '../../components/course/AskCoach';
+import { StepBar } from '../../components/course/StepNav';
+import { stepHref, useSteps } from '../../lib/steps';
 import { LessonView } from '../../components/lesson/LessonView';
 import { Button, Card, Skeleton, Switch } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -56,7 +58,11 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
     void qc.invalidateQueries({ queryKey: ['learn-activities', eid] });
   };
 
+  // U1-1: Next goes to the next step of the topic (guided run, practice, real job, quiz); the old "next activity" is the fallback.
+  const steps = useSteps(eid);
+  const nextStep = steps ? stepNeighbours(steps, `lesson:${l.id}`).next : null;
   const goNext = async () => {
+    if (nextStep) { void navigate(stepHref(eid, nextStep)); return; }
     const home = await qc.fetchQuery({ queryKey: ['learn-home'], queryFn: () => api<{ data: LearnHomeData }>('/learn/home') });
     const next = home.data.enrolments.find((e) => e.id === eid)?.next;
     void navigate(next ? `/learn/enrolments/${eid}/${next.kind === 'lesson' ? 'lessons' : 'simulators'}/${next.id}` : `/learn/enrolments/${eid}`);
@@ -71,7 +77,7 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
           {finished.score !== null && <p className="mt-2 text-[15px] text-muted">{t('lp.doneScore', { right: s.right, n: s.checks })}</p>}
           <p className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-muted">{finished.synced ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}{t(finished.synced ? 'lp.synced' : 'lp.savedOffline')}</p>
           <div className="mt-6 flex flex-col gap-2">
-            <Button size="lg" icon={<ArrowRight className="size-5" />} onClick={() => void goNext()}>{t('lp.next')}</Button>
+            <Button size="lg" icon={<ArrowRight className="size-5" />} onClick={() => void goNext()}>{nextStep ? `${t('cp.step.next')}: ${t(`cp.step.${nextStep.kind}`)}` : t('lp.next')}</Button>
             <Link to={`/learn/enrolments/${eid}`} className="text-[14px] font-semibold text-brand hover:underline">{t('lp.allLessons')}</Link>
           </div>
         </Card>
@@ -81,7 +87,7 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
 
   return (
     <div className="sw-in mx-auto max-w-3xl">
-      <Link to={`/learn/enrolments/${eid}`} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>
+      <StepBar eid={eid} stepKey={`lesson:${l.id}`} className="mb-4" />
       <h1 className="text-[26px] font-bold tracking-tight text-ink">{l.title}</h1>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted">
         <span>{t('lp.minutes', { n: l.minutes })}{appLocale !== 'en' && l.locale === 'en' ? ` · ${t('lp.inEnglish')}` : ''}</span>

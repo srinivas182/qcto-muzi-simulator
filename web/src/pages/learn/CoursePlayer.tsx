@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { Link, Outlet, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Award, BookOpen, Box, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Play, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
-import type { LearnActivity, LearnHomeData, LearnPath, PathMock, PathNext, PathRecap, PathUnit } from '@simuwork/core';
+import { Award, Box, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Lock, Play, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
+import { stepNeighbours, topicSteps, type LearnActivity, type LearnHomeData, type LearnPath, type PathMock, type PathRecap, type PathUnit, type TopicStep } from '@simuwork/core';
 import { BadgeList } from '../../components/course/BadgeList';
 import { RecapCard } from '../../components/course/RecapCard';
+import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
+import { guided } from '../../lib/guided';
 import { Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 type Filter = 'all' | 'lessons' | 'simulators' | 'todo';
-const itemHref = (eid: string, a: { kind: string; id: string }) => `/learn/enrolments/${eid}/${a.kind === 'lesson' ? 'lessons' : 'simulators'}/${a.id}`;
 const practiceHref = (eid: string, kind: 'practice' | 'recap' | 'mock', n: number) => `/learn/enrolments/${eid}/practice/${kind}/${n}`;
-const nextHref = (eid: string, n: PathNext) => (n.kind === 'practice' ? practiceHref(eid, 'practice', n.unit) : n.kind === 'recap' ? practiceHref(eid, 'recap', n.checkpoint) : n.kind === 'mock' ? practiceHref(eid, 'mock', 1) : itemHref(eid, n));
 
 export function usePath(eid: string) {
   return useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
@@ -50,7 +50,7 @@ export default function CoursePlayer() {
               </>
             ) : <Skeleton className="mt-3 h-8" />}
           </div>
-          {p ? <Contents key={eid} eid={eid} path={p} current={aid ?? null} /> : <div className="space-y-2 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>}
+          {p ? <Contents key={eid} eid={eid} path={p} current={aid ? `lesson:${aid}` : null} /> : <div className="space-y-2 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>}
         </aside>
         <section className="min-w-0">
           <Outlet />
@@ -63,7 +63,7 @@ export default function CoursePlayer() {
 function Contents({ eid, path, current }: { eid: string; path: LearnPath; current: string | null }) {
   const { t } = useI18n();
   const units = path.stops.filter((s): s is PathUnit => s.type === 'unit');
-  const withCurrent = current ? units.find((u) => [...u.lessons, ...u.simulators].some((a) => a.id === current))?.number : undefined;
+  const withCurrent = current ? units.find((u) => u.lessons.some((a) => `lesson:${a.id}` === current))?.number : undefined;
   const nextUnit = path.next && 'unit' in path.next ? path.next.unit : undefined;
   const start = withCurrent ?? nextUnit ?? units.find((u) => !u.done)?.number;
   const [open, setOpen] = useState<Set<number>>(() => new Set(start !== undefined ? [start] : []));
@@ -95,18 +95,15 @@ function Contents({ eid, path, current }: { eid: string; path: LearnPath; curren
 
 function Module({ eid, u, open, onToggle, filter, current }: { eid: string; u: PathUnit; open: boolean; onToggle: () => void; filter: Filter; current: string | null }) {
   const { t } = useI18n();
-  const keep = (a: LearnActivity) => filter === 'all' || (filter === 'lessons' && a.kind === 'lesson') || (filter === 'simulators' && a.kind === 'scenario') || (filter === 'todo' && a.status !== 'done');
-  const items = [...u.lessons, ...u.simulators].filter(keep);
-  const showCheck = !!u.check && (filter === 'all' || (filter === 'todo' && !u.check.done));
-  const empty = u.lessons.length + u.simulators.length === 0 && !u.check;
-  if (filter !== 'all' && items.length === 0 && !showCheck) return null;
+  // U1-1: the topic as numbered steps in order: lessons, then guided → practice → real job per skill, then the quiz.
+  const steps = topicSteps(eid, u, new Set(guided.watched(eid)));
+  const keep = (s: TopicStep) => filter === 'all' || (filter === 'lessons' && s.kind === 'lesson') || (filter === 'simulators' && (s.kind === 'guided' || s.kind === 'practice' || s.kind === 'job')) || (filter === 'todo' && !s.done);
+  const items = steps.filter(keep);
+  const empty = steps.length === 0;
+  if (filter !== 'all' && items.length === 0) return null;
   const title = u.number === 0 ? t('pth.more') : u.title ?? t('pth.unit', { n: u.number });
-  const counts = [
-    u.lessons.length > 0 && t('cp.lessons', { n: u.lessons.length }),
-    u.simulators.length > 0 && t('cp.simulators', { n: u.simulators.length }),
-    u.check && t('cp.check'),
-    u.credits && `${u.credits} cr`,
-  ].filter(Boolean).join(' · ');
+  const done = steps.filter((s) => s.done).length;
+  const counts = [steps.length > 0 && t('cp.step.count', { done, n: steps.length }), u.credits && `${u.credits} cr`].filter(Boolean).join(' · ');
   return (
     <li className={cx('border-b border-line', open && !empty && 'bg-brand-soft/30')}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-surface-2">
@@ -116,41 +113,38 @@ function Module({ eid, u, open, onToggle, filter, current }: { eid: string; u: P
         </span>
         <span className="min-w-0 flex-1">
           <span className={cx('block text-[13px] font-semibold leading-snug', empty ? 'text-muted' : 'text-ink')}>{title}</span>
-          <span className="block text-[11px] text-muted">{empty ? t('cp.soon') : counts}{!empty && !u.done && u.percent > 0 ? ` · ${u.percent}%` : ''}</span>
+          <span className="block text-[11px] text-muted">{empty ? t('cp.soon') : counts}</span>
         </span>
         <ChevronDown className={cx('size-4 shrink-0 text-muted transition', open && 'rotate-180')} />
       </button>
       {open && (
         empty ? <p className="px-5 pb-3 pl-[3.75rem] text-[12px] text-muted">{t('cp.soonBody')}</p> : (
-          <ul className="pb-2">
-            {items.map((a) => <Item key={a.id} eid={eid} a={a} current={a.id === current} />)}
-            {showCheck && u.check && (
-              <li>
-                <Link to={practiceHref(eid, 'practice', u.number)} className="flex items-center gap-2.5 py-2 pl-[3.75rem] pr-5 text-[13px] text-ink hover:bg-surface-2">
-                  <span className={cx('size-4 shrink-0 rounded-full border-2', u.check.done ? 'border-[#0B7A5C] bg-[#0B7A5C]' : 'border-line')} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{t('pth.checkTitle', { n: u.check.questions })}</span>
-                  <ClipboardCheck className="size-3.5 shrink-0 text-muted" aria-hidden />
-                </Link>
-              </li>
-            )}
-          </ul>
+          <ol className="pb-2">
+            {items.map((s) => <Step key={s.key} eid={eid} s={s} current={s.key === current} />)}
+          </ol>
         )
       )}
     </li>
   );
 }
 
-function Item({ eid, a, current }: { eid: string; a: LearnActivity; current: boolean }) {
+function Step({ eid, s, current }: { eid: string; s: TopicStep; current: boolean }) {
   const { t } = useI18n();
-  const Icon = a.kind === 'lesson' ? BookOpen : Box;
+  const Icon = s.locked ? Lock : STEP_ICON[s.kind];
+  const name = s.kind === 'quiz' ? t('cp.step.quiz') : s.title;
   return (
     <li>
-      <Link to={itemHref(eid, a)} aria-current={current ? 'page' : undefined}
-        className={cx('flex items-center gap-2.5 py-2 pl-[3.75rem] pr-5 text-[13px] hover:bg-surface-2', current ? 'border-l-[3px] border-brand bg-brand-soft pl-[3.55rem] font-bold text-brand' : 'text-ink')}>
-        <span className={cx('size-4 shrink-0 rounded-full border-2', a.status === 'done' ? 'border-[#0B7A5C] bg-[#0B7A5C]' : a.status === 'started' || current ? 'border-brand' : 'border-line')}
-          aria-label={t(`lp.status.${a.status}`)} />
-        <span className="min-w-0 flex-1 truncate">{a.title}</span>
-        <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted"><Icon className="size-3.5" aria-label={t(a.kind === 'lesson' ? 'lp.lesson' : 'lp.simulator')} />{a.minutes}m</span>
+      <Link to={stepHref(eid, s)} aria-current={current ? 'page' : undefined}
+        className={cx('flex items-center gap-2.5 py-2 pl-5 pr-5 text-[13px] hover:bg-surface-2', current ? 'border-l-[3px] border-brand bg-brand-soft pl-[1.05rem] font-bold text-brand' : 'text-ink', s.locked && 'text-muted')}>
+        <span className="w-8 shrink-0 text-right text-[11px] font-bold tabular-nums text-muted">{s.unit > 0 ? `${s.unit}.${s.index}` : s.index}</span>
+        <span className={cx('grid size-6 shrink-0 place-items-center rounded-md', STEP_TONE[s.kind])} aria-hidden><Icon className="size-3.5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10.5px] font-bold uppercase tracking-wide text-muted">{t(`cp.step.${s.kind}`)}</span>
+          <span className="block truncate">{name}</span>
+        </span>
+        {s.done ? <Check className="size-4 shrink-0 text-[#0B7A5C]" aria-label={t('lp.status.done')} />
+          : s.locked ? <span className="sr-only">{t('cp.step.locked')}</span>
+          : <span className="shrink-0 text-[11px] text-muted">{s.minutes}m</span>}
       </Link>
     </li>
   );
@@ -188,8 +182,12 @@ export function CourseOverview() {
   const p = usePath(eid).data?.data;
   const activities = useQuery({ queryKey: ['learn-activities', eid], queryFn: () => api<{ data: { progress: number; activities: LearnActivity[] } }>(`/learn/enrolments/${eid}/activities`) });
   const sims = (activities.data?.data.activities ?? []).filter((a) => a.kind === 'scenario').length;
-  const n = p?.next;
-  const nextTitle = !n ? null : n.kind === 'practice' ? t('pth.nextPractice', { n: n.unit }) : n.kind === 'recap' ? t('pth.nextRecap', { n: n.checkpoint }) : n.kind === 'mock' ? t('pth.mock') : n.title;
+  // U1-1: Continue opens the first step not yet done, and shows where it sits in its topic.
+  const steps = useSteps(eid);
+  const label = useStepLabel();
+  const n = steps ? stepNeighbours(steps, null).resume : null;
+  const topic = n ? (steps ?? []).filter((s) => s.unit === n.unit) : [];
+  const unitTitle = n ? (p?.stops.find((s): s is PathUnit => s.type === 'unit' && s.number === n.unit)?.title ?? null) : null;
   const tile = (to: string, Icon: typeof Trophy, title: string, lead: string, tone = 'text-brand') => (
     <Link to={to} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 hover:border-brand">
       <Icon className={cx('size-5 shrink-0', tone)} />
@@ -198,17 +196,26 @@ export function CourseOverview() {
   );
   return (
     <div className="mx-auto max-w-3xl">
-      {!p ? <Skeleton className="h-28 rounded-3xl" /> : n ? (
-        <Link to={nextHref(eid, n)} className="relative flex items-center gap-5 overflow-hidden rounded-3xl bg-nav p-6 text-white hover:brightness-110">
+      {!p || !steps ? <Skeleton className="h-28 rounded-3xl" /> : n ? (
+        <div className="relative overflow-hidden rounded-3xl bg-nav p-6 text-white">
           <div aria-hidden className="absolute -right-10 -top-16 size-56 rounded-full bg-brand opacity-50 blur-[70px]" />
-          <span className="relative grid size-14 shrink-0 place-items-center rounded-full bg-white/15"><Play className="size-7" /></span>
-          <span className="relative min-w-0 flex-1">
-            <span className="block text-[12px] font-bold uppercase tracking-wide text-white/70">{t('pth.upNext')}{'unit' in n && n.unit > 0 ? ` · ${t('pth.unit', { n: n.unit })}` : ''}</span>
-            <span className="block text-[20px] font-bold leading-snug">{nextTitle}</span>
-            <span className="block text-[13px] text-white/75">{t('pth.minutes', { n: n.minutes })}</span>
-          </span>
-          <span className="relative rounded-xl bg-white px-4 py-2 text-[14px] font-bold text-nav">{'started' in n && n.started ? t('pth.continue') : t('pth.start')}</span>
-        </Link>
+          <p className="relative text-[12px] font-bold uppercase tracking-wide text-white/70">
+            {t('pth.upNext')}{n.unit > 0 ? ` · ${t('cp.step.where', { unit: n.unit, n: n.index, total: topic.length })}` : ''}
+          </p>
+          {unitTitle && <p className="relative mt-1 text-[13px] text-white/75">{unitTitle}</p>}
+          <p className="relative mt-1 text-[20px] font-bold leading-snug">{label(n)}</p>
+          <p className="relative text-[13px] text-white/75">{t('pth.minutes', { n: n.minutes })}</p>
+          <ol className="relative mt-3 flex flex-wrap gap-1.5" aria-label={t('cp.step.nav')}>
+            {topic.map((s) => (
+              <li key={s.key} className={cx('rounded-full px-2.5 py-0.5 text-[11px] font-bold', s.done ? 'bg-[#0B7A5C] text-white' : s.key === n.key ? 'bg-white text-nav' : 'bg-white/15 text-white/80')}>
+                {s.done ? '✓ ' : ''}{t(`cp.step.${s.kind}`)}
+              </li>
+            ))}
+          </ol>
+          <Link to={stepHref(eid, n)} className="relative mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-bold text-nav hover:brightness-95">
+            <Play className="size-4" />{steps.some((s) => s.done) ? t('pth.continue') : t('pth.start')}
+          </Link>
+        </div>
       ) : (
         <p className="flex items-center gap-2 rounded-2xl bg-[#E6F4EC] p-5 text-[15px] font-semibold text-[#1E7A46]"><Sparkles className="size-5" />{t('pth.allDone')}</p>
       )}
