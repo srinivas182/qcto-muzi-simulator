@@ -184,6 +184,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
+            Route::post('/staff/today/nudge-quiet', [StaffController::class, 'nudgeQuiet'])->middleware(['permission:learners.manage', 'throttle:5,1'])->name('staff.today.nudge'); // U3-1
             Route::get('/reports/provider', [ReportsController::class, 'provider'])->middleware('permission:reports.view')->name('reports.provider');
             Route::get('/reports/provider.csv', [ReportsController::class, 'providerCsv'])->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.provider.csv');
             Route::middleware('permission:reports.view|review_pack.view')->group(function (): void {

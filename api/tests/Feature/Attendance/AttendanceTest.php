@@ -6,6 +6,8 @@ namespace Tests\Feature\Attendance;
 
 use App\Attendance\Attendance;
 use App\Learners\IdNumbers;
+use App\Learning\ActivityCatalogue;
+use App\Models\Attempt;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
 use App\Models\Centre;
@@ -230,6 +232,39 @@ final class AttendanceTest extends AccessTestCase
         $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->sipho[0]))->assertOk()->assertExactJson(['data' => []]);
         [, $mod] = $this->person($this->ubuntu, 'moderator');
         $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($mod))->assertOk()->assertJsonPath('data.moderation.open', 0);
+    }
+
+    public function test_u3_1_the_provider_home_shows_what_needs_doing_who_is_live_and_the_seats_and_reminds_quiet_learners_in_one_click(): void
+    {
+        $sipho = $this->sipho[1];
+        $activity = app(TenantContext::class)->runAs(null, function (): string {
+            $a = app(ActivityCatalogue::class)->create($this->version, ['kind' => 'lesson', 'code' => 'TS-LIVE', 'title' => 'Working safely', 'weight' => 1, 'required' => true], []);
+            app(ActivityCatalogue::class)->publish($a);
+
+            return $a->id;
+        }, platform: true);
+        $thandi = $this->enrolled('Thandi Zanele')[1];
+        app(TenantContext::class)->runAs($this->ubuntu, function () use ($sipho, $thandi, $activity): void {
+            $sipho->update(['started_at' => now()->subDays(10), 'last_activity_at' => now()->subDays(9)]); // quiet for a week
+            $thandi->update(['started_at' => now()->subDay(), 'last_activity_at' => now()]);
+            Attempt::query()->create(['client_id' => (string) Str::uuid(), 'enrolment_id' => $thandi->id, 'activity_id' => $activity, 'mode' => 'practice', 'content_version' => 1, 'started_at' => now()->subMinutes(4), 'completed' => false, 'duration_seconds' => 0, 'result' => []]);
+        });
+        $m = $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->admin))->assertOk()->json('data');
+        $this->assertSame(['id' => 'quiet', 'count' => 1, 'to' => '/admin/reports', 'action' => 'nudge'], $m['needs'][0]);
+        $this->assertContains('seats_free', array_column($m['needs'], 'id'));
+        $this->assertSame(1, $m['live']['count']);
+        $this->assertSame('Thandi', $m['live']['people'][0]['name']); // first name only
+        $this->assertSame(10, $m['seats']['total']);
+        $this->assertSame(2, $m['seats']['used']);
+
+        // One click reminds every quiet learner, within the weekly limit.
+        $this->fresh()->postJson($this->url('/staff/today/nudge-quiet'), [], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.sent', 1);
+        $this->fresh()->postJson($this->url('/staff/today/nudge-quiet'), [], $this->bearer($this->admin))->assertOk()->assertJsonPath('data', ['sent' => 0, 'skipped' => 1]);
+        $this->assertAudited('learning.reminder_sent');
+        // A facilitator sees their classes' needs (no seats) and can't send the reminders without the right.
+        $f = $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->facilitator))->assertOk();
+        $f->assertJsonPath('data.needs.0.id', 'quiet')->assertJsonMissingPath('data.seats');
+        $this->fresh()->postJson($this->url('/staff/today/nudge-quiet'), [], $this->bearer($this->facilitator))->assertForbidden();
     }
 
     public function test_the_register_exports_as_csv_and_pdf_and_shows_on_class_progress(): void
