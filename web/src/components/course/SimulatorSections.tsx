@@ -59,7 +59,7 @@ export function SimulatorSections({ eid, activities }: { eid: string; activities
 
   const level = (a: LearnActivity): Difficulty => a.difficulty ?? 'easy';
   const lead: Record<Tab, string> = { guided: t('lp.sec.lead.guided'), practice: t('lp.sec.lead.practice'), job: t('lp.sec.lead.job') };
-  const levelName: Record<Difficulty, string> = { easy: t('lp.sec.easy'), medium: t('lp.sec.medium'), tough: t('lp.sec.tough') };
+  const levelName: Record<Difficulty, string> = { easy: t('lp.sec.easy'), medium: t('lp.sec.medium'), tough: t('lp.sec.tough'), expert: t('lp.sec.expert') };
   return (
     <Card className="mt-4 overflow-hidden p-0">
       <div className="border-b border-line px-4 pt-4">

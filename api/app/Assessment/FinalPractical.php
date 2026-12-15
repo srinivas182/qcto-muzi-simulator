@@ -26,7 +26,7 @@ use RuntimeException;
  */
 final class FinalPractical
 {
-    private const RANK = ['tough' => 3, 'medium' => 2, 'easy' => 1];
+    private const RANK = ['expert' => 4, 'tough' => 3, 'medium' => 2, 'easy' => 1]; // U2-1: L4 expert
 
     public const OBSERVATION_TITLE = 'Final practical: workplace observation';
 

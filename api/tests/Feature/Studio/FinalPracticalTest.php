@@ -49,7 +49,7 @@ final class FinalPracticalTest extends AccessTestCase
             $this->assertSame('published', $t->status); // pilot: live at once
             $sim = $sims->firstWhere('id', $t->activity_id);
             $family = $sims->filter(fn (Activity $a) => ($a->family ?: $programme->family ?: $programme->title) === ($sim->family ?: $programme->family ?: $programme->title));
-            $rank = ['easy' => 1, 'medium' => 2, 'tough' => 3];
+            $rank = ['easy' => 1, 'medium' => 2, 'tough' => 3, 'expert' => 4];
             $this->assertSame($family->max(fn (Activity $a) => $rank[$a->level()]), $rank[$sim->level()]); // the toughest of its family
         }
         $obs = $final->firstWhere('kind', 'observation');

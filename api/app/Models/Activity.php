@@ -62,7 +62,8 @@ class Activity extends Model
         return DB::table('activity_outcomes')->where('activity_id', $this->id)->orderBy('outcome_code')->pluck('outcome_code')->all();
     }
 
-    public const DIFFICULTIES = ['easy', 'medium', 'tough'];
+    /** U2-1: four levels, L1 easy to L4 expert (expert only when HQ sets it). */
+    public const DIFFICULTIES = ['easy', 'medium', 'tough', 'expert'];
 
     /** W9: the scenario's difficulty; when HQ has not set one, from its number of steps (up to 5 easy, up to 8 medium). */
     public function level(): string

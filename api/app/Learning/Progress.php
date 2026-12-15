@@ -89,12 +89,16 @@ final class Progress
 
     /**
      * @param  Collection<int, Attempt>  $mine
-     * @return array{best: int, passed: bool}|null
+     * @return array{best: int, passed: bool, passed_at: string|null, tries: int}|null
      */
     private static function best(Collection $mine, string $mode): ?array
     {
         $done = $mine->where('mode', $mode)->whereNotNull('finished_at');
+        // U2-1: when it was last passed (a new, harder challenge opens three days later) and how many tries.
+        $passed = $done->filter(fn (Attempt $x) => (bool) ($x->result['passed'] ?? false));
+        $last = $passed->max('finished_at');
 
-        return $done->isEmpty() ? null : ['best' => (int) $done->max('score'), 'passed' => $done->contains(fn (Attempt $x) => (bool) ($x->result['passed'] ?? false))];
+        return $done->isEmpty() ? null : ['best' => (int) $done->max('score'), 'passed' => $passed->isNotEmpty(),
+            'passed_at' => $last instanceof \DateTimeInterface ? $last->format(DATE_ATOM) : null, 'tries' => $done->count()];
     }
 }

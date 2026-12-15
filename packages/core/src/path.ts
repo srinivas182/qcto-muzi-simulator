@@ -1,4 +1,4 @@
-import { simulatorPath, type LearnActivity } from './attempts';
+import { familyPicks, levelOf, type LearnActivity } from './attempts';
 
 /** J1, the learning path: one unit (a curriculum module, e.g. one unit standard) in the fixed rhythm. */
 export interface PathUnit {
@@ -138,26 +138,25 @@ export interface TopicStep {
   done: boolean;
   /** A real job opens once a practice run in the same skill is passed. */
   locked: boolean;
+  /** U2-1: a simulator's level, 1 (easy) to 4 (expert); null for lessons and the quiz. */
+  level: 1 | 2 | 3 | 4 | null;
 }
 
 export function topicSteps(seed: string, u: PathUnit, watched: ReadonlySet<string>): TopicStep[] {
   const out: Omit<TopicStep, 'index'>[] = [];
-  for (const a of u.lessons) out.push({ key: `lesson:${a.id}`, unit: u.number, kind: 'lesson', activity: a.id, title: a.title, minutes: a.minutes, done: a.status === 'done', locked: false });
+  for (const a of u.lessons) out.push({ key: `lesson:${a.id}`, unit: u.number, kind: 'lesson', activity: a.id, title: a.title, minutes: a.minutes, done: a.status === 'done', locked: false, level: null });
   const families: string[] = [];
   for (const a of u.simulators) if (!families.includes(a.family ?? '')) families.push(a.family ?? '');
-  const pick = simulatorPath(`${seed}|${u.number}`, u.simulators);
   for (const f of families) {
     const members = u.simulators.filter((a) => (a.family ?? '') === f);
-    const find = (set: Set<string>) => members.find((m) => set.has(m.id)) ?? members[0]!;
-    const g = find(pick.guided);
-    const p = find(pick.practice);
-    const j = find(pick.job);
+    // U2-1: a different scenario in each mode, never a repeat while unseen ones are left, climbing the levels.
+    const { guided: g, practice: p, job: j } = familyPicks(`${seed}|${u.number}|${f}`, members, watched);
     const practised = members.some((m) => m.practice?.passed);
-    out.push({ key: `guided:${g.id}`, unit: u.number, kind: 'guided', activity: g.id, title: g.title, minutes: g.minutes, done: watched.has(g.id) || members.some((m) => m.practice != null || m.job != null), locked: false });
-    out.push({ key: `practice:${p.id}`, unit: u.number, kind: 'practice', activity: p.id, title: p.title, minutes: p.minutes, done: practised, locked: false });
-    out.push({ key: `job:${j.id}`, unit: u.number, kind: 'job', activity: j.id, title: j.title, minutes: j.minutes, done: members.some((m) => m.job?.passed), locked: !practised });
+    out.push({ key: `guided:${g.id}`, unit: u.number, kind: 'guided', activity: g.id, title: g.title, minutes: g.minutes, done: watched.has(g.id) || members.some((m) => m.practice != null || m.job != null), locked: false, level: levelOf(g) });
+    out.push({ key: `practice:${p.id}`, unit: u.number, kind: 'practice', activity: p.id, title: p.title, minutes: p.minutes, done: practised, locked: false, level: levelOf(p) });
+    out.push({ key: `job:${j.id}`, unit: u.number, kind: 'job', activity: j.id, title: j.title, minutes: j.minutes, done: members.some((m) => m.job?.passed), locked: !practised, level: levelOf(j) });
   }
-  if (u.check) out.push({ key: `quiz:${u.number}`, unit: u.number, kind: 'quiz', activity: null, title: '', minutes: 5, done: u.check.done, locked: false });
+  if (u.check) out.push({ key: `quiz:${u.number}`, unit: u.number, kind: 'quiz', activity: null, title: '', minutes: 5, done: u.check.done, locked: false, level: null });
   return out.map((s, i) => ({ ...s, index: i + 1 }));
 }
 

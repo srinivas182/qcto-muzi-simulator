@@ -111,3 +111,22 @@ Muzi's team test as learners and trainers and send feedback.
 - **Practice is untimed:** it shows the time so far against the target ("4:10 · aim for 12 min").
 - **Server:** for a real job the attempt records `limit_seconds`, `timed_out` (worked out on the server from the
   duration, never trusted from the device) and `away`, for the provider reports (U3-2).
+
+## U2-1: scenario pools, levels and new challenges (15 Dec 2026)
+
+- **Four levels:** L1 easy, L2 medium, L3 tough and a new **L4 expert** that HQ can set on a scenario (migration
+  widens the database check). Scenario Studio and the learner's sections show it.
+- **Never a repeat, climbing the levels** (`familyPicks`): in each skill, the real job (the one that counts) is the
+  easiest scenario not yet tried as a job, at most one level above the learner's best passed job; practice is
+  another scenario not yet practised (no harder than the job where possible); guided shows a third. Ties are broken
+  per learner, so a class doesn't all meet the same case. The topic outline shows each step's level.
+- **New challenge every 3 days** (`challenges`): after a real job is passed, the next unseen job one level up (or the
+  same level when none is higher) opens three days later. The course page shows "New challenge unlocked · Level n"
+  with Take the challenge, and pops up once per challenge; before it opens, it says in how many days.
+- **Attempt log:** every simulator attempt now records the skill family and level (with the steps, score, time,
+  `timed_out` and `away` from U1-2). The learner's results carry `passed_at` and `tries` per mode.
+- **Proposed for later:** the 3-day challenge as a WhatsApp or SMS message (needs Meta template approval and has a
+  cost per message); the new home screen (U1-3) shows it too.
+
+**Scenario pools:** the pools grow from the AI build on import (U2-3a) and from the seeded engines in U2-4, where
+every attempt is a fresh case.
