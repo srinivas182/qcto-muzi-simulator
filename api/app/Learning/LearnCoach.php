@@ -27,36 +27,96 @@ final class LearnCoach
     public function __construct(private readonly Claude $ai) {}
 
     /**
-     * @return array{answer: string, left: int}
+     * U1-3 "Ask about this lesson": in a lesson the answer comes from the lesson's own text only. Without the AI key (or
+     * when the AI is down) the coach still answers in a lesson, with the lesson's passages that match the question
+     * (source "lesson"; an empty answer means the lesson doesn't cover it).
+     *
+     * @return array{answer: string, left: int, source: 'ai'|'lesson'}
      */
     public function ask(Enrolment $e, string $question, ?Activity $lesson, ?int $unit, string $locale): array
     {
-        if (! $this->ai->configured()) {
-            throw new RuntimeException('The coach is not available right now.');
-        }
         $key = 'coach:'.$e->id.':'.now()->toDateString();
         $used = (int) Cache::get($key, 0);
         if ($used >= self::DAILY) {
-            return ['answer' => '', 'left' => 0];
+            return ['answer' => '', 'left' => 0, 'source' => 'ai'];
+        }
+        if (! $this->ai->configured()) {
+            if ($lesson === null) {
+                throw new RuntimeException('The coach is not available right now.');
+            }
+            Cache::put($key, $used + 1, now()->endOfDay());
+
+            return ['answer' => self::passages($this->material($e, $lesson, null), $question), 'left' => self::DAILY - $used - 1, 'source' => 'lesson'];
         }
         $material = $this->material($e, $lesson, $unit);
         $language = self::LANGUAGES[$locale] ?? 'English';
-        $data = $this->ai->json(
-            'You are a friendly coach for South African learners on a workplace IT technical support programme. Answer the learner\'s question '
-            .'using the course material given, in simple '.$language.' (short sentences, everyday words), in at most 120 words. Explain why, and give a '
-            .'tiny real-workplace example where it helps. If the question is not about the course or IT support work, say kindly that you can only help with this course. '
-            .'Never write anything unsafe. Do not invent facts beyond common IT knowledge.',
-            "Course material:\n".$material."\n\nLearner's question: ".Str::limit($question, 500, '')
-            ."\n\nReturn {\"answer\":\"...\"}.",
-            700,
-        );
+        $scope = $lesson !== null
+            ? 'Answer ONLY from the lesson text given. If the lesson does not cover the question, say so in one sentence and suggest asking the trainer. '
+            : 'Answer using the course material given. Do not invent facts beyond common knowledge of the occupation. ';
+        try {
+            $data = $this->ai->json(
+                'You are a friendly coach for South African learners on the occupational programme "'.Str::limit((string) $e->programme->title, 120, '').'". Answer the learner\'s question '
+                .'in simple '.$language.' (short sentences, everyday words), in at most 120 words. Explain why, and give a tiny real-workplace example where it helps. '
+                .$scope.'If the question is not about the course, say kindly that you can only help with this course. Never write anything unsafe.',
+                "Course material:\n".$material."\n\nLearner's question: ".Str::limit($question, 500, '')
+                ."\n\nReturn {\"answer\":\"...\"}.",
+                700,
+            );
+        } catch (RuntimeException $ex) {
+            if ($lesson === null) {
+                throw $ex;
+            }
+            $data = null; // the AI is down: answer from the lesson's passages instead
+        }
         Cache::put($key, $used + 1, now()->endOfDay());
+        if ($data === null) {
+            return ['answer' => self::passages($material, $question), 'left' => self::DAILY - $used - 1, 'source' => 'lesson'];
+        }
         $answer = trim((string) ($data['answer'] ?? ''));
         if ($answer === '') {
             throw new RuntimeException('The coach could not answer. Try asking in a different way.');
         }
 
-        return ['answer' => Str::limit($answer, 1500, '…'), 'left' => self::DAILY - $used - 1];
+        return ['answer' => Str::limit($answer, 1500, '…'), 'left' => self::DAILY - $used - 1, 'source' => 'ai'];
+    }
+
+    private const STOP = ['the', 'and', 'for', 'are', 'what', 'why', 'how', 'when', 'where', 'who', 'which', 'does', 'did', 'can', 'you', 'your', 'with', 'this', 'that',
+        'from', 'into', 'have', 'has', 'was', 'were', 'will', 'should', 'would', 'could', 'about', 'there', 'their', 'they', 'them', 'then', 'than', 'its', 'not', 'but', 'any', 'all'];
+
+    /**
+     * U1-3: the lesson passage (sentence) that shares the most words with the question (two when they tie); empty
+     * when none do. No AI: the words are the lesson's own.
+     */
+    public static function passages(string $material, string $question): string
+    {
+        $words = static fn (string $t): array => array_values(array_unique(array_filter(
+            preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($t)) ?: [],
+            fn (string $w) => mb_strlen($w) >= 3 && ! in_array($w, self::STOP, true),
+        )));
+        $asked = $words($question);
+        if ($asked === []) {
+            return '';
+        }
+        $pieces = [];
+        foreach (preg_split('/\n+/', $material) ?: [] as $para) {
+            foreach (preg_split('/(?<=[.!?])\s+(?=[A-Z0-9])/u', trim($para)) ?: [] as $sentence) {
+                $sentence = trim($sentence);
+                if (mb_strlen($sentence) >= 20 && ! str_starts_with($sentence, 'Lesson: ')) {
+                    $pieces[] = $sentence;
+                }
+            }
+        }
+        $scored = [];
+        foreach ($pieces as $i => $p) {
+            $hit = count(array_intersect($asked, $words($p)));
+            $hit > 0 && $scored[] = [$hit, $i, $p];
+        }
+        usort($scored, fn ($a, $b) => $b[0] <=> $a[0] ?: $a[1] <=> $b[1]);
+        // The best passage, and the next one only when it matches as well.
+        $best = array_values(array_filter(array_slice($scored, 0, 2), fn (array $x) => $x[0] === $scored[0][0]));
+        usort($best, fn ($a, $b) => $a[1] <=> $b[1]); // in the lesson's order
+
+        return Str::limit(implode("\n\n", array_column($best, 2)), 1500, '…');
     }
 
     /** The material in front of the learner: the lesson's text, or the unit's outcomes and lesson summaries. */

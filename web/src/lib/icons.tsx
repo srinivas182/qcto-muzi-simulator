@@ -2,7 +2,7 @@ import {
   BookOpen, Box, Briefcase, Building, Building2, CalendarCheck, ChartNoAxesColumn, ChartPie, Clapperboard, ClipboardCheck,
   FolderCheck, Gavel, Globe, GraduationCap, House, Inbox, KeyRound, LayoutDashboard, LifeBuoy, ListChecks, Package,
   Palette, PlayCircle, Plug, Presentation, Receipt, ScrollText, Settings, ShieldCheck, UserCog, UserPlus, Users, UsersRound,
-  Circle, WandSparkles, type LucideIcon,
+  Circle, CircleUser, Trophy, WandSparkles, type LucideIcon,
 } from 'lucide-react';
 
 /** Icons named in api/config/navigation.php. Only these are bundled. */
@@ -13,7 +13,7 @@ const ICONS: Record<string, LucideIcon> = {
   house: House, inbox: Inbox, 'key-round': KeyRound, 'layout-dashboard': LayoutDashboard, 'life-buoy': LifeBuoy,
   'list-checks': ListChecks, package: Package, palette: Palette, 'play-circle': PlayCircle, plug: Plug, presentation: Presentation,
   receipt: Receipt, 'scroll-text': ScrollText, settings: Settings, 'shield-check': ShieldCheck, 'user-cog': UserCog, 'user-plus': UserPlus,
-  users: Users, 'users-round': UsersRound, 'wand-sparkles': WandSparkles,
+  users: Users, 'users-round': UsersRound, 'wand-sparkles': WandSparkles, trophy: Trophy, 'circle-user': CircleUser, // U1-3
 };
 
 export const navIcon = (name: string): LucideIcon => ICONS[name] ?? Circle;

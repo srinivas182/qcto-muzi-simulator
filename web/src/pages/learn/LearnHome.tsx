@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, BookOpen, Box, CalendarClock, ClipboardCheck, ClipboardList, Flame, Layers, MapPin, Play, PlayCircle, QrCode, Radio, Sparkles, Star, Target, Users, Wifi } from 'lucide-react';
-import type { LearnActivity, LearnAssessmentItem, LearnEnrolment, LearnHomeData, LearnPath, LearnToday, PathUnit } from '@simuwork/core';
+import { ArrowRight, Box, CalendarClock, ClipboardCheck, ClipboardList, Flame, Layers, Lock, MapPin, Play, PlayCircle, QrCode, Radio, Sparkles, Star, Target, Users, Wifi } from 'lucide-react';
+import type { LearnAssessmentItem, LearnEnrolment, LearnHomeData, LearnPath, LearnRewards, LearnToday, TopicStep } from '@simuwork/core';
+import { ChallengeCard } from '../../components/course/ChallengeCard';
+import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
 import { useSignedIn } from '../../app/access';
 import { Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -12,8 +14,9 @@ import { greetingKey } from '../../lib/time';
 const itemHref = (eid: string, a: { kind: string; id: string }) => `/learn/enrolments/${eid}/${a.kind === 'lesson' ? 'lessons' : 'simulators'}/${a.id}`;
 
 /**
- * Learner home (Srini, 13 Dec 2026: "like the leaders"): one clear Continue at the top, a compact card per programme,
- * what is up next, and this week (streak, goal, stars, flashcards due, assessments). Joining a class by code stays.
+ * Learner home (Srini, 13 Dec 2026: "like the leaders"; U1-3, 16 Dec 2026: the approved v3 dashboard). One Continue at
+ * the top that opens the next step of the topic path, a new challenge when one is open, what is coming up (the next
+ * steps), today's goal and streak, and skills by outcome with what to practise. Joining a class by code stays.
  */
 export default function LearnHome() {
   const session = useSignedIn();
@@ -52,13 +55,14 @@ export default function LearnHome() {
       {!data ? <Skeleton className="mt-6 h-44 rounded-3xl" /> : !main ? <div className="mt-6"><Welcome /></div> : (
         <>
           <Hero e={main} />
+          {main.started && <Challenge eid={main.id} />}
           <div className="mt-7 grid gap-6 lg:grid-cols-[2fr_1fr]">
             <div className="min-w-0">
-              <h2 className="text-[16px] font-bold text-ink">{t('lh2.programmes')}</h2>
+              {main.started && <ComingUp e={main} />}
+              <h2 className={cx('text-[16px] font-bold text-ink', main.started && 'mt-7')}>{t('lh2.programmes')}</h2>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">{data.enrolments.map((e) => <ProgrammeCard key={e.id} e={e} />)}</div>
-              {main.started && <UpNext e={main} />}
             </div>
-            {main.started && <ThisWeek e={main} />}
+            {main.started && <div className="flex flex-col gap-6"><Today e={main} /><Skills eid={main.id} /></div>}
           </div>
         </>
       )}
@@ -72,34 +76,45 @@ function Hero({ e }: { e: LearnEnrolment }) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
-  const today = useQuery({ queryKey: ['learn-today', e.id, locale], enabled: e.started, queryFn: async () => (await api<{ data: LearnToday }>(`/learn/enrolments/${e.id}/today?locale=${locale}`)).data });
+  const steps = useSteps(e.id);
+  const label = useStepLabel();
   const start = useMutation({
     mutationFn: () => api(`/learn/enrolments/${e.id}/start`, { method: 'POST' }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learn-home'] }); toast(t('lh.started')); },
     onError: () => toast(t('common.error'), 'error'),
   });
   const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
-  const unit = today.data?.next && 'unit' in today.data.next ? today.data.next.unit : 0;
+  // U1-3: Continue opens the next step of the topic path (lesson, guided, practice, real job or quiz).
+  const step = steps?.find((s) => !s.done && !s.locked) ?? null;
   const n = e.next;
+  const Icon = step ? STEP_ICON[step.kind] : Play;
   return (
     <section aria-label={t('lh.continue')} className="relative mt-6 overflow-hidden rounded-3xl bg-nav p-6 text-white sm:p-7">
       <div aria-hidden className="absolute -right-16 -top-24 size-72 rounded-full bg-brand opacity-60 blur-[90px]" />
       <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-bold uppercase tracking-wide text-[#A5B4FC]">
-            {t(n && (n.started || e.progress > 0) ? 'lh.continue' : 'lh.startHere')} · {e.programme.title}{unit > 0 ? ` · ${t('pth.unit', { n: unit })}` : ''}
+            {t(e.progress > 0 || (n?.started ?? false) ? 'lh.continue' : 'lh.startHere')} · {e.programme.title}{step && step.unit > 0 ? ` · ${t('pth.unit', { n: step.unit })}` : ''}
           </p>
-          {n ? (
+          {e.started && step ? (
+            <>
+              <p className="mt-1.5 flex items-center gap-2 text-[24px] font-bold leading-tight"><Icon className="size-6 shrink-0" aria-hidden />{label(step)}</p>
+              <p className="mt-1 text-[14px] text-white/75">{t('lh3.stepOf', { n: step.index })}{step.minutes ? ` · ${t('lp.minutes', { n: step.minutes })}` : ''}{step.level ? ` · ${t('cp.step.level', { n: step.level })}` : ''}</p>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <Link to={stepHref(e.id, step)} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-bold text-nav hover:brightness-95"><Play className="size-4" />{t(e.progress > 0 ? 'pth.continue' : 'pth.start')}</Link>
+                <Link to={`/learn/enrolments/${e.id}`} className="inline-flex items-center gap-2 rounded-xl bg-white/12 px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-white/20">{t('lh2.openCourse')}</Link>
+              </div>
+            </>
+          ) : e.started && n ? (
             <>
               <p className="mt-1.5 text-[24px] font-bold leading-tight">{n.title}</p>
-              <p className="mt-1 text-[14px] text-white/75">{t(n.kind === 'lesson' ? 'lp.lesson' : 'lp.simulator')} · {t('lp.minutes', { n: n.minutes })}</p>
               <div className="mt-5 flex flex-wrap gap-2.5">
                 <Link to={itemHref(e.id, n)} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-bold text-nav hover:brightness-95"><Play className="size-4" />{t(n.started ? 'pth.continue' : 'pth.start')}</Link>
                 <Link to={`/learn/enrolments/${e.id}`} className="inline-flex items-center gap-2 rounded-xl bg-white/12 px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-white/20">{t('lh2.openCourse')}</Link>
               </div>
             </>
           ) : e.started ? (
-            <p className="mt-2 flex items-center gap-2 text-[16px] text-white/85"><Sparkles className="size-5 shrink-0" />{t('lh.comingSoon')}</p>
+            steps ? <p className="mt-2 flex items-center gap-2 text-[16px] text-white/85"><Sparkles className="size-5 shrink-0" />{t('lh.comingSoon')}</p> : <Skeleton className="mt-3 h-16 rounded-xl bg-white/10" />
           ) : (
             <>
               <p className="mt-1.5 text-[24px] font-bold leading-tight">{e.programme.title}</p>
@@ -112,6 +127,12 @@ function Hero({ e }: { e: LearnEnrolment }) {
       </div>
     </section>
   );
+}
+
+/** U1-3: a new challenge (a harder real job, three days after passing one) right under Continue. */
+function Challenge({ eid }: { eid: string }) {
+  const path = useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
+  return path.data ? <ChallengeCard eid={eid} path={path.data.data} /> : null;
 }
 
 function Ring({ percent, label }: { percent: number; label: string }) {
@@ -157,38 +178,42 @@ function ProgrammeCard({ e }: { e: LearnEnrolment }) {
   );
 }
 
-/** The next few things in the programme, in path order, so the learner sees what comes after the Continue card. */
-function UpNext({ e }: { e: LearnEnrolment }) {
+/** U1-3: the next steps after Continue, in path order, with their kind and level (locked ones show why). */
+function ComingUp({ e }: { e: LearnEnrolment }) {
   const { t } = useI18n();
-  const path = useQuery({ queryKey: ['learn-path', e.id], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${e.id}/path`) });
-  const units = (path.data?.data.stops ?? []).filter((s): s is PathUnit => s.type === 'unit');
-  const items: (LearnActivity & { unit: number })[] = units.flatMap((u) => [...u.lessons, ...u.simulators].map((a) => ({ ...a, unit: u.number }))).filter((a) => a.status !== 'done').slice(0, 4);
-  if (!path.data) return <Skeleton className="mt-6 h-40 rounded-2xl" />;
+  const steps = useSteps(e.id);
+  const label = useStepLabel();
+  if (!steps) return <Skeleton className="h-40 rounded-2xl" />;
+  const at = steps.findIndex((s) => !s.done && !s.locked);
+  const items: TopicStep[] = at < 0 ? [] : steps.slice(at + 1).filter((s) => !s.done).slice(0, 4);
   if (items.length === 0) return null;
   return (
     <>
-      <h2 className="mt-7 text-[16px] font-bold text-ink">{t('lh2.upNextIn', { title: e.programme.title })}</h2>
+      <h2 className="text-[16px] font-bold text-ink">{t('lh3.comingUp')}</h2>
       <Card className="mt-3 overflow-hidden p-0">
         <ul className="divide-y divide-line">
-          {items.map((a) => (
-            <li key={a.id}>
-              <Link to={itemHref(e.id, a)} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
-                <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', a.kind === 'lesson' ? 'bg-brand-soft text-brand' : 'bg-nav text-white')}>{a.kind === 'lesson' ? <BookOpen className="size-4" /> : <Box className="size-4" />}</span>
+          {items.map((s) => {
+            const Icon = STEP_ICON[s.kind];
+            const body = (
+              <>
+                <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', STEP_TONE[s.kind])}><Icon className="size-4" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-ink">{a.title}</span>
-                  <span className="block text-[12px] text-muted">{t(a.kind === 'lesson' ? 'lp.lesson' : 'lp.simulator')} · {t('lp.minutes', { n: a.minutes })}{a.unit > 0 ? ` · ${t('pth.unit', { n: a.unit })}` : ''}</span>
+                  <span className="block truncate font-semibold text-ink">{label(s)}</span>
+                  <span className="block text-[12px] text-muted">{s.unit > 0 ? `${t('pth.unit', { n: s.unit })} · ` : ''}{t('lh3.stepOf', { n: s.index })}{s.minutes ? ` · ${t('lp.minutes', { n: s.minutes })}` : ''}{s.level ? ` · ${t('cp.step.level', { n: s.level })}` : ''}</span>
                 </span>
-                {a.status === 'started' && <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-[12px] font-semibold text-brand">{t('lsec.started')}</span>}
-              </Link>
-            </li>
-          ))}
+                {s.locked && <Lock className="size-4 shrink-0 text-muted" aria-label={t('lh3.locked')} />}
+              </>
+            );
+            return <li key={s.key}>{s.locked ? <div className="flex items-center gap-3 px-4 py-3 opacity-70">{body}</div> : <Link to={stepHref(e.id, s)} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">{body}</Link>}</li>;
+          })}
         </ul>
       </Card>
     </>
   );
 }
 
-function ThisWeek({ e }: { e: LearnEnrolment }) {
+/** U1-3: today's goal (a ring), the streak, the weekly goal and stars, flashcards due and open assessments. */
+function Today({ e }: { e: LearnEnrolment }) {
   const { t, locale } = useI18n();
   const today = useQuery({ queryKey: ['learn-today', e.id, locale], queryFn: async () => (await api<{ data: LearnToday }>(`/learn/enrolments/${e.id}/today?locale=${locale}`)).data });
   const tasks = useQuery({ queryKey: ['learn-assessments', e.id], queryFn: () => api<{ data: LearnAssessmentItem[] }>(`/learn/enrolments/${e.id}/assessments`) });
@@ -198,9 +223,15 @@ function ThisWeek({ e }: { e: LearnEnrolment }) {
     <div className="rounded-xl bg-surface-2 px-3 py-2.5"><span className="flex items-center gap-1.5 text-[18px] font-bold text-ink"><Icon className={cx('size-4', tone)} />{value}</span><span className="text-[12px] text-muted">{label}</span></div>
   );
   return (
-    <aside aria-label={t('lh2.thisWeek')}>
-      <h2 className="text-[16px] font-bold text-ink">{t('lh2.thisWeek')}</h2>
+    <aside aria-label={t('lh3.today')}>
+      <h2 className="text-[16px] font-bold text-ink">{t('lh3.today')}</h2>
       <Card className="mt-3 p-4">
+        {r?.today && (
+          <div className="mb-3 flex items-center gap-3">
+            <DayRing done={r.today.done} goal={r.today.goal} />
+            <p className="text-[14px] text-ink">{r.today.done >= r.today.goal ? t('lh3.goalMet') : t('lh3.goalLeft', { n: r.today.goal - r.today.done })}</p>
+          </div>
+        )}
         {r && (
           <div className="grid grid-cols-3 gap-2">
             {stat(Flame, String(r.streak.days), t('lh2.streak'), 'text-[#F97316]')}
@@ -234,6 +265,50 @@ function ThisWeek({ e }: { e: LearnEnrolment }) {
         )}
       </Card>
     </aside>
+  );
+}
+
+function DayRing({ done, goal }: { done: number; goal: number }) {
+  const { t } = useI18n();
+  const r = 20;
+  const c = 2 * Math.PI * r;
+  const f = Math.min(1, done / Math.max(1, goal));
+  return (
+    <span className="relative size-14 shrink-0" role="img" aria-label={t('lh3.ring', { done, goal })}>
+      <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx="24" cy="24" r={r} fill="none" strokeWidth="6" className="stroke-surface-2" />
+        <circle cx="24" cy="24" r={r} fill="none" strokeWidth="6" strokeLinecap="round" className={f >= 1 ? 'stroke-[#0B7A5C]' : 'stroke-brand'} strokeDasharray={c} strokeDashoffset={c * (1 - f)} />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-[13px] font-bold text-ink">{done}/{goal}</span>
+    </span>
+  );
+}
+
+const SKILL_ORDER = { weak: 0, growing: 1, untried: 2, strong: 3 } as const;
+const SKILL_TONE = { weak: 'bg-[#FDE8E7] text-[#B42318]', growing: 'bg-[#FFF1DB] text-[#B45309]', untried: 'bg-surface-2 text-muted', strong: 'bg-[#E7F6F0] text-[#0B7A5C]' } as const;
+
+/** U1-3: skills by outcome, the ones that need work first, each with the simulator that trains it. */
+function Skills({ eid }: { eid: string }) {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`) });
+  const list = [...(q.data?.data.strengths ?? [])].sort((a, b) => SKILL_ORDER[a.status] - SKILL_ORDER[b.status]).slice(0, 4);
+  if (!q.data || list.length === 0) return null;
+  return (
+    <section aria-label={t('lh3.skills')}>
+      <h2 className="text-[16px] font-bold text-ink">{t('lh3.skills')}</h2>
+      <Card className="mt-3 p-4">
+        <ul className="grid gap-2.5">
+          {list.map((o) => (
+            <li key={o.outcome} className="flex items-start gap-2.5">
+              <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', SKILL_TONE[o.status])}>{t(`rw.st.${o.status}`)}</span>
+              <span className="min-w-0 flex-1 text-[13px] leading-snug text-ink">{o.text}</span>
+              {o.status !== 'strong' && <Link to={`/learn/enrolments/${eid}/simulators/${o.practise}?run=practice`} className="shrink-0 text-[12px] font-semibold text-brand hover:underline">{t('rw.practise')}</Link>}
+            </li>
+          ))}
+        </ul>
+        <Link to="/learn/progress" className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">{t('lh3.allSkills')}<ArrowRight className="size-3.5" /></Link>
+      </Card>
+    </section>
   );
 }
 

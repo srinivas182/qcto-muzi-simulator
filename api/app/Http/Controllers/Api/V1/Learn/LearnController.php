@@ -74,7 +74,7 @@ final class LearnController extends Controller
                     'rewards' => (function () use ($e): array {
                         $r = app(Rewards::class)->of($e);
 
-                        return ['xp' => $r['xp'], 'level' => $r['level'], 'streak' => $r['streak'], 'week' => $r['week'], 'stars' => $r['stars']];
+                        return ['xp' => $r['xp'], 'level' => $r['level'], 'streak' => $r['streak'], 'week' => $r['week'], 'today' => $r['today'], 'stars' => $r['stars']];
                     })(),
                     'class' => ($live = ClassSession::liveFor($e->cohort_id)) === null ? null : ClassMode::present($live), // "Your class is doing this now"
                 ];

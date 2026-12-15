@@ -64,7 +64,7 @@ describe('Learner home', () => {
     expect(screen.getByRole('link', { name: /Working a ticket to the end/ })).toHaveAttribute('href', '/learn/enrolments/e1/lessons/l2');
     expect(screen.queryByText('On the way')).not.toBeInTheDocument();
     renderAt('/learn/simulate');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Simulate' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Challenges' })).toBeInTheDocument(); // U1-3: Home · Courses · Challenges · Me
     expect(screen.queryByText('On the way')).not.toBeInTheDocument();
   });
 

@@ -36,9 +36,10 @@ return [
         ['id' => 'admin.website', 'section' => 'Account', 'label' => 'Website', 'icon' => 'globe', 'path' => '/admin/website', 'permission' => 'branding.manage'],
         ['id' => 'admin.audit', 'section' => 'Account', 'label' => 'Audit log', 'icon' => 'scroll-text', 'path' => '/admin/audit', 'permission' => 'audit.view_tenant'],
         ['id' => 'learn', 'section' => 'Learn', 'label' => 'Home', 'icon' => 'house', 'path' => '/learn', 'permission' => 'learning.use'],
-        ['id' => 'learn.simulate', 'section' => 'Learn', 'label' => 'Simulate', 'icon' => 'box', 'path' => '/learn/simulate', 'permission' => 'learning.use'],
         ['id' => 'learn.courses', 'section' => 'Learn', 'label' => 'Courses', 'icon' => 'play-circle', 'path' => '/learn/courses', 'permission' => 'learning.use'],
-        ['id' => 'learn.progress', 'section' => 'Learn', 'label' => 'Progress', 'icon' => 'chart-no-axes-column', 'path' => '/learn/progress', 'permission' => 'learning.use'],
+        // U1-3: the phone's bottom bar reads Home · Courses · Challenges · Me.
+        ['id' => 'learn.simulate', 'section' => 'Learn', 'label' => 'Challenges', 'icon' => 'trophy', 'path' => '/learn/simulate', 'permission' => 'learning.use'],
+        ['id' => 'learn.progress', 'section' => 'Learn', 'label' => 'Me', 'icon' => 'circle-user', 'path' => '/learn/progress', 'permission' => 'learning.use'],
         ['id' => 'review', 'section' => 'Review', 'label' => 'Review packs', 'icon' => 'folder-check', 'path' => '/review', 'permission' => 'review_pack.view'],
     ],
 
