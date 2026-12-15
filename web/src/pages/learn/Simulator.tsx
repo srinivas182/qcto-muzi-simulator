@@ -38,6 +38,8 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const [params] = useSearchParams();
   const classId = params.get('class');
   const classMode: SimMode = params.get('mode') === 'job' ? 'job' : 'practice';
+  // U2-2: a Part B job of the mid-course or final assessment comes back to it (one try, no "again").
+  const assess = ((x) => (x === 'mid' || x === 'final' ? x : null))(params.get('assess'));
   const lastSync = useRef(0);
   const [finished, setFinished] = useState<Finished | null>(null);
   const finalCode = useRef<string | null>(null);
@@ -201,7 +203,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
       </div>
     );
   }
-  if (finished) return <Debrief eid={eid} sc={sc} f={finished} onAgain={start} back={back} stepKey={stepKey} />;
+  if (finished) return <Debrief eid={eid} sc={sc} f={finished} onAgain={start} back={back} stepKey={stepKey} assess={assess} />;
 
   if (classId) {
     return (
@@ -256,7 +258,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
 }
 
 /** How it went: the result, each step with mistakes marked, why it matters, and the lesson that covers it. */
-function Debrief({ eid, sc, f, onAgain, back, stepKey }: { eid: string; sc: LearnScenario; f: Finished; onAgain: (m: SimMode) => void; back: ReactNode; stepKey: string | null }) {
+function Debrief({ eid, sc, f, onAgain, back, stepKey, assess = null }: { eid: string; sc: LearnScenario; f: Finished; onAgain: (m: SimMode) => void; back: ReactNode; stepKey: string | null; assess?: 'mid' | 'final' | null }) {
   const { t } = useI18n();
   const { score } = f;
   const verdict = score.passed ? (f.mode === 'job' ? 'sim.passedJob' : 'sim.passedPractice') : f.mode === 'job' && score.critical ? 'sim.criticalFail' : 'sim.notPassed';
@@ -284,10 +286,16 @@ function Debrief({ eid, sc, f, onAgain, back, stepKey }: { eid: string; sc: Lear
         {f.mode === 'job' && score.passed && sc.content.workbench && <p className="mx-auto mt-2 max-w-md text-[13px] text-muted">{t('code.serverCheck')}</p>}
         {f.before && after && after.xp > f.before.xp && <div className="mt-3 flex justify-center"><XpGain from={f.before.xp} to={after.xp} /></div>}
         {levelledUp && after && <div className="mx-auto mt-3 max-w-xs"><LevelUp level={after.level} /></div>}
+        {assess && f.mode === 'job' ? (
+          <div className="mt-5 flex justify-center">
+            <Link to={`/learn/enrolments/${eid}/assess/${assess}`} className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-[15px] font-bold text-white hover:brightness-110">{t('ca.backToAssessment')}</Link>
+          </div>
+        ) : (
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Button icon={<RotateCcw className="size-4" />} variant={score.passed && f.mode === 'practice' ? 'secondary' : 'primary'} onClick={() => onAgain(f.mode)}>{t('sim.again')}</Button>
           {score.passed && f.mode === 'practice' && !stepKey && <Button icon={<Briefcase className="size-4" />} onClick={() => onAgain('job')}>{t('sim.asJob')}</Button>}
         </div>
+        )}
         {stepKey && <div className="mt-3 flex justify-center"><NextStep eid={eid} stepKey={stepKey} /></div>}
       </Card>
 

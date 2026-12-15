@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Learning;
+
+use App\Content\ContentWave;
+use App\Learners\IdNumbers;
+use App\Learning\LearningPath;
+use App\Models\Attempt;
+use App\Models\Centre;
+use App\Models\Cohort;
+use App\Models\Enrolment;
+use App\Models\Learner;
+use App\Models\LicencePool;
+use App\Models\Package;
+use App\Models\ProgrammeVersion;
+use App\Programmes\GuideImporter;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Access\AccessTestCase;
+
+/** U2-2: the mid-course and final assessments (blueprint, fresh paper, Part A and B, pass rules, retake wait, plan). */
+final class CourseAssessmentTest extends AccessTestCase
+{
+    private string $token;
+
+    private Enrolment $enrolment;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2027-02-10 09:00:00');
+        app(GuideImporter::class)->import(publish: true);
+        app(ContentWave::class)->load('technical-support');
+        app(TenantContext::class)->clear();
+        $programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
+        $version = ProgrammeVersion::query()->where('programme_id', $programme)->where('status', 'published')->firstOrFail();
+        $package = Package::query()->create(['code' => 'ts', 'name' => 'TS', 'programme_id' => $programme, 'includes_simulators' => true, 'includes_courses' => true, 'billing' => 'term', 'term_months' => 12, 'min_seats' => 1]);
+        [$user, $this->token] = $this->person($this->ubuntu, 'learner');
+        $this->enrolment = app(TenantContext::class)->runAs($this->ubuntu, function () use ($user, $package, $version): Enrolment {
+            $pool = LicencePool::query()->forceCreate(['package_id' => $package->id, 'programme_id' => $version->programme_id, 'billing' => 'term', 'term_months' => 12, 'unit_price_cents' => 1, 'seats' => 5, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31', 'status' => 'active']);
+            $cohort = Cohort::query()->create(['centre_id' => Centre::query()->create(['name' => 'Main'])->id, 'programme_id' => $version->programme_id, 'programme_version_id' => $version->id,
+                'name' => 'TS', 'starts_on' => '2027-02-01', 'join_code' => strtoupper(Str::random(8))]);
+            $learner = Learner::query()->create(['user_id' => $user->id, 'first_names' => 'Sipho', 'surname' => 'Ndlovu', 'id_type' => 'passport', 'phone' => '+2782'.random_int(1000000, 9999999), 'status' => 'active'] + IdNumbers::protect('passport', 'P'.random_int(1000000, 9999999)));
+
+            return Enrolment::query()->create(['learner_id' => $learner->id, 'cohort_id' => $cohort->id, 'programme_id' => $version->programme_id, 'programme_version_id' => $version->id, 'licence_pool_id' => $pool->id, 'seat_taken_at' => '2027-02-01 08:00:00']);
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_a_fresh_blueprinted_paper_part_a_and_b_the_pass_rules_the_retake_wait_and_the_plan(): void
+    {
+        $eid = $this->enrolment->id;
+        $list = $this->learn('GET', "/learn/enrolments/{$eid}/course-assessments")->assertOk()->json('data');
+        $this->assertSame(['mid', 'final'], array_column($list, 'stage'));
+        $mid = $list[0];
+        $this->assertTrue($mid['available']);
+        $this->assertSame(1, $mid['jobs']);
+
+        // Start: the paper has questions from every unit it covers, and no answers; one unseen real job.
+        $paper = $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/mid")->assertCreated()->json('data');
+        $this->assertSame($paper['id'], $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/mid")->json('data.id')); // resumes the open one
+        $this->assertSame([], array_values(array_diff(array_column($paper['questions'], 'unit'), $mid['units']))); // only the units it covers
+        $this->assertGreaterThan(1, count(array_unique(array_column($paper['questions'], 'unit'))));
+        $this->assertArrayNotHasKey('answer', $paper['questions'][0]);
+        $this->assertCount(1, $paper['part_b']['jobs']);
+
+        // Part A all wrong but one unit, then the job passed: fails on the per-unit rule; a plan names the weak units.
+        $key = $this->answerKey();
+        $firstUnit = $paper['questions'][0]['unit'];
+        $answers = array_map(fn (array $q) => ['key' => $q['key'], 'choice' => $q['unit'] === $firstUnit ? $key[$q['key']] : ($key[$q['key']] + 1) % count($q['options'])], $paper['questions']);
+        $after = $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/attempts/{$paper['id']}/part-a", ['answers' => $answers])->assertOk()->json('data');
+        $this->assertTrue($after['a_submitted']);
+        $this->assertFalse($after['finished']); // waits for Part B
+        $this->assertSame([], $after['questions']);
+        $this->passJob($paper['part_b']['jobs'][0]['id'], 95);
+        $done = $this->learn('GET', "/learn/enrolments/{$eid}/course-assessments/attempts/{$paper['id']}")->assertOk()->json('data');
+        $this->assertTrue($done['finished']);
+        $this->assertFalse($done['passed']);
+        $this->assertSame(95, $done['part_b']['score']);
+        $this->assertNotEmpty($done['weak_units']);
+        $this->assertNotContains($firstUnit, $done['weak_units']);
+        $this->assertNotNull($done['next_try_at']);
+
+        // A retake waits three days; then it is a fresh paper (other questions first) and another unseen job.
+        $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/mid")->assertUnprocessable();
+        Carbon::setTestNow('2027-02-13 10:00:00');
+        $second = $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/mid")->assertCreated()->json('data');
+        $this->assertSame(2, $second['attempt']);
+        $this->assertNotSame(array_column($paper['questions'], 'key'), array_column($second['questions'], 'key'));
+        $this->assertNotSame($paper['part_b']['jobs'][0]['id'], $second['part_b']['jobs'][0]['id']);
+        $all = array_map(fn (array $q) => ['key' => $q['key'], 'choice' => $key[$q['key']]], $second['questions']);
+        $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/attempts/{$second['id']}/part-a", ['answers' => $all])->assertOk();
+        $this->passJob($second['part_b']['jobs'][0]['id'], 80);
+        $best = $this->learn('GET', "/learn/enrolments/{$eid}/course-assessments")->json('data.0');
+        $this->assertTrue($best['passed']);
+        $this->assertSame(90, $best['best']); // (100 + 80) / 2
+        $this->assertCount(2, $best['attempts']);
+        $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/mid")->assertUnprocessable(); // passed: done
+
+        // Time up: an unfinished attempt concludes with what it has (here nothing: 0).
+        $final = $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/final")->assertCreated()->json('data');
+        Carbon::setTestNow('2027-02-13 12:30:00');
+        $late = $this->learn('GET', "/learn/enrolments/{$eid}/course-assessments/attempts/{$final['id']}")->json('data');
+        $this->assertTrue($late['finished']);
+        $this->assertSame(0, $late['score']);
+
+        // Another learner can't see it.
+        [, $other] = $this->person($this->ubuntu, 'learner');
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/course-assessments/attempts/{$final['id']}"), $this->bearer($other))->assertNotFound();
+    }
+
+    /** @return array<string, int> */
+    private function answerKey(): array
+    {
+        $pools = app(TenantContext::class)->runAs($this->ubuntu, fn () => LearningPath::unitPools($this->enrolment, 'en')['pools']);
+
+        return collect($pools)->flatten(1)->pluck('answer', 'key')->all();
+    }
+
+    private function passJob(string $activityId, int $score): void
+    {
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => Attempt::query()->create([
+            'client_id' => (string) Str::uuid(), 'enrolment_id' => $this->enrolment->id, 'activity_id' => $activityId, 'mode' => 'job', 'content_version' => 1,
+            'started_at' => now()->subMinutes(5), 'finished_at' => now(), 'completed' => true, 'score' => $score, 'duration_seconds' => 300, 'result' => ['passed' => $score >= 70],
+        ]));
+    }
+
+    /** @param array<string, mixed> $body */
+    private function learn(string $method, string $path, array $body = []): TestResponse
+    {
+        return $this->fresh()->json($method, $this->url($path), $body, $this->bearer($this->token));
+    }
+}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Outlet, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Award, Box, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Lock, Play, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
-import { stepNeighbours, topicSteps, type LearnActivity, type LearnHomeData, type LearnPath, type PathMock, type PathRecap, type PathUnit, type TopicStep } from '@simuwork/core';
+import { stepNeighbours, topicSteps, type CourseAssessmentStage, type LearnActivity, type LearnHomeData, type LearnPath, type PathMock, type PathRecap, type PathUnit, type TopicStep } from '@simuwork/core';
 import { BadgeList } from '../../components/course/BadgeList';
 import { RecapCard } from '../../components/course/RecapCard';
 import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
@@ -64,6 +64,9 @@ export default function CoursePlayer() {
 function Contents({ eid, path, current }: { eid: string; path: LearnPath; current: string | null }) {
   const { t } = useI18n();
   const units = path.stops.filter((s): s is PathUnit => s.type === 'unit');
+  const assess = useQuery({ queryKey: ['learn-course-assessments', eid], queryFn: async () => (await api<{ data: CourseAssessmentStage[] }>(`/learn/enrolments/${eid}/course-assessments`)).data });
+  const mid = assess.data?.find((x) => x.stage === 'mid' && x.available);
+  const final = assess.data?.find((x) => x.stage === 'final' && x.available);
   const withCurrent = current ? units.find((u) => u.lessons.some((a) => `lesson:${a.id}` === current))?.number : undefined;
   const nextUnit = path.next && 'unit' in path.next ? path.next.unit : undefined;
   const start = withCurrent ?? nextUnit ?? units.find((u) => !u.done)?.number;
@@ -87,8 +90,10 @@ function Contents({ eid, path, current }: { eid: string; path: LearnPath; curren
       </div>
       <ol>
         {path.stops.map((s) => s.type === 'unit'
-          ? <Module key={`u${s.number}`} eid={eid} u={s} open={open.has(s.number)} onToggle={() => toggle(s.number)} filter={filter} current={current} />
+          ? [<Module key={`u${s.number}`} eid={eid} u={s} open={open.has(s.number)} onToggle={() => toggle(s.number)} filter={filter} current={current} />,
+            mid && mid.units.at(-1) === s.number && (filter === 'all' || filter === 'todo') ? <AssessStop key="mid" eid={eid} s={mid} /> : null]
           : filter === 'all' || filter === 'todo' ? (s.done && filter === 'todo' ? null : s.type === 'mock' ? <Mock key="mock" eid={eid} m={s} /> : <Recap key={`r${s.number}`} eid={eid} r={s} />) : null)}
+        {final && (filter === 'all' || filter === 'todo') && <AssessStop eid={eid} s={final} />}
       </ol>
     </>
   );
@@ -163,6 +168,22 @@ function Step({ eid, s, current }: { eid: string; s: TopicStep; current: boolean
 }
 
 /** P3-3: the mock summative. */
+/** U2-2: the mid-course (after the first half of the units) and final assessments in the outline. */
+function AssessStop({ eid, s }: { eid: string; s: CourseAssessmentStage }) {
+  const { t, locale } = useI18n();
+  const status = s.passed ? t('ca.passedBest', { n: s.best ?? 0 })
+    : s.next_try_at ? t('ca.tryAgainOn', { date: new Date(s.next_try_at).toLocaleDateString(locale, { day: 'numeric', month: 'long' }) })
+    : `${t('ca.partA', { n: s.questions, min: s.minutes })} ${t('ca.partB', { n: s.jobs })}`;
+  return (
+    <li className="border-b border-line">
+      <Link to={`/learn/enrolments/${eid}/assess/${s.stage}`} className="flex items-center gap-3 px-5 py-3 hover:bg-surface-2">
+        <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-white', s.passed ? 'bg-[#0B7A5C]' : 'bg-[#7C3AED]')}>{s.passed ? <Check className="size-4" /> : <ClipboardCheck className="size-3.5" />}</span>
+        <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold text-ink">{t(s.stage === 'mid' ? 'ca.mid' : 'ca.final')}</span><span className="block text-[11px] text-muted">{status}</span></span>
+      </Link>
+    </li>
+  );
+}
+
 function Mock({ eid, m }: { eid: string; m: PathMock }) {
   const { t } = useI18n();
   return (

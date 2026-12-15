@@ -302,6 +302,32 @@ final class LearningPath
     }
 
     /**
+     * U2-2: each unit's question pool (lesson check questions, in the learner's language where reviewed) and its
+     * published simulators, for the mid-course and final assessments.
+     *
+     * @return array{units: list<array{number: int, title: string}>, pools: array<int, Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, explain: string, hint: string|null, lesson: string}>>, sims: array<int, list<Activity>>}
+     */
+    public static function unitPools(Enrolment $e, string $locale): array
+    {
+        $activities = Progress::activities($e);
+        [$areas, $unitOf] = self::units($e);
+        $units = [];
+        $pools = [];
+        $sims = [];
+        foreach ($areas->filter(fn (DutyArea $a) => $a->number > 0) as $a) {
+            $units[] = ['number' => (int) $a->number, 'title' => (string) $a->title];
+        }
+        foreach ($units as $u) {
+            $n = $u['number'];
+            $mine = $activities->filter(fn (Activity $a) => self::unitFor($a, $unitOf) === $n);
+            $pools[$n] = self::pool($mine->filter(fn (Activity $a) => $a->kind === Activity::LESSON), $locale);
+            $sims[$n] = array_values($mine->filter(fn (Activity $a) => $a->kind === Activity::SCENARIO)->all());
+        }
+
+        return ['units' => $units, 'pools' => $pools, 'sims' => $sims];
+    }
+
+    /**
      * @return array{0: Collection<int, DutyArea>, 1: array<string, int>} the units, and each outcome code's unit number
      */
     private static function units(Enrolment $e): array
