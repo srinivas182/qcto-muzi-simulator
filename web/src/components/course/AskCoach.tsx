@@ -5,11 +5,13 @@ import { Button, Drawer, cx } from '../ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
-type Turn = { q: string; a: string };
+type Turn = { q: string; a: string; source: 'ai' | 'lesson' };
 
 /**
  * J1 "Ask the coach": in lessons, practice tests and recaps (never in real assessments). The coach answers about the
  * material in front of the learner, in their language. Questions are not stored; only a daily count.
+ * U1-3: in a lesson it is "Ask about this lesson" and answers from the lesson's text only; without the AI it shows the
+ * lesson's own passages that match the question.
  */
 export function AskCoach({ eid, lessonId, unit, className }: { eid: string; lessonId?: string; unit?: number; className?: string }) {
   const { t, locale } = useI18n();
@@ -19,15 +21,16 @@ export function AskCoach({ eid, lessonId, unit, className }: { eid: string; less
   const [left, setLeft] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const ask = useMutation({
-    mutationFn: (question: string) => api<{ data: { answer: string; left: number } }>(`/learn/enrolments/${eid}/ask`, { method: 'POST', body: { question, lesson_id: lessonId ?? null, unit: unit ?? null, locale } }),
-    onSuccess: (r, question) => { setTurns((x) => [...x, { q: question, a: r.data.answer }]); setLeft(r.data.left); setQ(''); setError(null); },
+    mutationFn: (question: string) => api<{ data: { answer: string; left: number; source?: 'ai' | 'lesson' } }>(`/learn/enrolments/${eid}/ask`, { method: 'POST', body: { question, lesson_id: lessonId ?? null, unit: unit ?? null, locale } }),
+    onSuccess: (r, question) => { setTurns((x) => [...x, { q: question, a: r.data.answer, source: r.data.source ?? 'ai' }]); setLeft(r.data.left); setQ(''); setError(null); },
     onError: (e) => setError(e instanceof ApiError ? e.message : t('common.error')),
   });
+  const title = lessonId ? t('lq.ask') : t('pth.ask');
   const send = () => { const v = q.trim(); if (v.length >= 3 && !ask.isPending) ask.mutate(v); };
   return (
     <>
-      <Button variant="secondary" size="sm" icon={<MessageCircleQuestion className="size-4" />} onClick={() => setOpen(true)} className={className}>{t('pth.ask')}</Button>
-      <Drawer open={open} onClose={() => setOpen(false)} title={t('pth.ask')} subtitle={t('pth.askLead')}
+      <Button variant="secondary" size="sm" icon={<MessageCircleQuestion className="size-4" />} onClick={() => setOpen(true)} className={className}>{title}</Button>
+      <Drawer open={open} onClose={() => setOpen(false)} title={title} subtitle={lessonId ? t('lq.lead') : t('pth.askLead')}
         footer={
           <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); send(); }}>
             <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} placeholder={t('pth.askPlaceholder')} aria-label={t('pth.askPlaceholder')}
@@ -40,8 +43,9 @@ export function AskCoach({ eid, lessonId, unit, className }: { eid: string; less
             <div key={i} className="grid gap-2">
               <p className="ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-[14px] text-white">{x.q}</p>
               <p className="flex max-w-[92%] gap-2 rounded-2xl rounded-bl-md bg-surface-2 px-3.5 py-2.5 text-[14px] leading-relaxed text-ink">
-                <Sparkles className="mt-0.5 size-4 shrink-0 text-brand" /><span className="whitespace-pre-line">{x.a}</span>
+                <Sparkles className="mt-0.5 size-4 shrink-0 text-brand" /><span className="whitespace-pre-line">{x.a || t('lq.notCovered')}</span>
               </p>
+              {x.source === 'lesson' && x.a && <p className="text-[12px] text-muted">{t('lq.fromLesson')}</p>}
             </div>
           ))}
           {ask.isPending && <p className="text-[13px] text-muted">{t('pth.thinking')}</p>}

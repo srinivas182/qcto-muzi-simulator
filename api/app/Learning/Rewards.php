@@ -35,6 +35,9 @@ final class Rewards
 
     public const WEEKLY_GOAL = 5;
 
+    /** U1-3: today's goal on the learner home (steps finished today). */
+    public const DAILY_GOAL = 2;
+
     public const PRACTICE_RUNS_A_DAY = 2;
 
     /** Stars for one finished run. */
@@ -248,6 +251,7 @@ final class Rewards
         $badges['always_there'] = $classRun >= self::ALWAYS_THERE;
         $weekStart = $now->startOfWeek()->toDateString();
         $thisWeek = $attempts->filter(fn ($a) => $a->completed && $activities->has($a->activity_id) && $a->finished_at->setTimezone(self::TZ)->toDateString() >= $weekStart)->count();
+        $today = $attempts->filter(fn ($a) => $a->completed && $activities->has($a->activity_id) && $a->finished_at->setTimezone(self::TZ)->toDateString() === $now->toDateString())->count();
 
         $xp += $extraXp;
 
@@ -256,6 +260,7 @@ final class Rewards
             'level' => self::level($xp),
             'streak' => ['days' => $streak, 'today' => isset($days[$now->toDateString()])],
             'week' => ['done' => $thisWeek, 'goal' => self::WEEKLY_GOAL],
+            'today' => ['done' => $today, 'goal' => self::DAILY_GOAL],
             'stars' => ['earned' => array_sum(array_column($sims, 'stars')), 'max' => 3 * $scenarios->count()],
             'simulators' => $sims,
             'strengths' => $strengths,

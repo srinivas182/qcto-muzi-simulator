@@ -130,3 +130,30 @@ Muzi's team test as learners and trainers and send feedback.
 
 **Scenario pools:** the pools grow from the AI build on import (U2-3a) and from the seeded engines in U2-4, where
 every attempt is a fresh case.
+
+## U1-3: the learner home (16 Dec 2026)
+
+- **Continue opens the next step of the topic path** (lesson, guided, practice, real job or the topic quiz), with its
+  unit, step number, minutes and level: the same order as the course outline (U1-1).
+- **New challenge** right under Continue when one is open (or when it opens), and at the top of Challenges.
+- **Coming up:** the next four steps after Continue, with their kind and level; locked ones say they open after the
+  step before.
+- **Today:** a ring for today's goal (2 steps a day, new on the server: `rewards.today`), the streak, the weekly goal
+  and stars, flashcards due and open assessments.
+- **Skills by outcome:** the four that need work first (weak, growing, not tried), each with Practise (opens the
+  simulator that trains it most in practice mode), and "See all my skills".
+- **Phone bottom bar:** Home · Courses · Challenges · Me. "Simulate" became Challenges (new challenges first, then every
+  simulator and the rush hour); "Progress" became Me (my report, assessments, stars and badges, my details).
+- **Ask about this lesson:** the lesson's coach button now says so; the answer comes from the lesson's text only. With
+  no AI key (or when the AI is down) it still answers, with the lesson's own sentence that best matches the question
+  ("These are the lesson's own words…"), or says the lesson doesn't cover it and to ask the trainer. Questions are not
+  stored (a daily count only), and only the lesson text and the question go to the AI.
+- Speed: first load 153.6 KB of 170; the learner language part about 13 KB of 15.
+
+### Gaps we fill and best recommendations (U1-3)
+
+- *Gap (Coursera, Duolingo):* a Continue button and a streak, but nothing about workplace skills. **Ours:** Continue goes
+  to the next practical step, and the home shows skills by QCTO outcome with what to practise (this sprint).
+- *Gap:* an AI tutor that needs a paid key to work at all. **Ours:** the lesson's own words answer when there is no
+  key (this sprint).
+- *Proposed later:* the daily goal set by the learner (1, 2 or 3 steps); the challenge as an opt-in WhatsApp message.

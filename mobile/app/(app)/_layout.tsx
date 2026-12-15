@@ -23,9 +23,10 @@ export default function AppLayout() {
       <OfflineBanner />
       <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}>
         <Tabs.Screen name="home" options={{ title: t('nav.learn'), tabBarIcon: ({ color }) => <House size={22} color={color} /> }} />
-        <Tabs.Screen name="simulate" options={{ title: t('nav.learn.simulate'), tabBarIcon: ({ color }) => <Box size={22} color={color} />, ...hide(learner) }} />
         <Tabs.Screen name="courses" options={{ title: t('nav.learn.courses'), tabBarIcon: ({ color }) => <GraduationCap size={22} color={color} />, ...hide(learner) }} />
-        <Tabs.Screen name="progress" options={{ title: t('nav.learn.progress'), tabBarIcon: ({ color }) => <BarChart3 size={22} color={color} />, ...hide(learner) }} />
+        <Tabs.Screen name="simulate" options={{ title: t('nav.learn.simulate'), tabBarIcon: ({ color }) => <Box size={22} color={color} />, ...hide(learner) }} />
+        {/* U1-3: the bar reads Home · Courses · Challenges · Me; progress lives under Me (as on the web). */}
+        <Tabs.Screen name="progress" options={{ title: t('nav.learn.progress'), tabBarIcon: ({ color }) => <BarChart3 size={22} color={color} />, ...hide(false) }} />
         <Tabs.Screen name="me" options={{ title: t('m.tabs.me'), tabBarIcon: ({ color }) => <CircleUserRound size={22} color={color} /> }} />
       </Tabs>
       {session && session.user.consent_required.length > 0 ? <ConsentSheet purposes={session.user.consent_required} /> : null}

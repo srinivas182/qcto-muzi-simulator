@@ -148,7 +148,7 @@ final class PathController extends Controller
 
             return response()->json(['message' => 'The coach is not available right now. Try again later, or ask your trainer.'], 503);
         }
-        if ($answer['left'] === 0 && $answer['answer'] === '') {
+        if ($answer['left'] === 0 && $answer['answer'] === '' && $answer['source'] === 'ai') {
             return response()->json(['message' => 'You have asked the coach '.LearnCoach::DAILY.' questions today. Ask again tomorrow, or ask your trainer.'], 429);
         }
 

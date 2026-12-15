@@ -1415,7 +1415,13 @@ final class AttemptSyncTest extends AccessTestCase
         $ask()->assertStatus(429);
         Cache::forget('coach:'.$eid.':'.now()->toDateString());
         config(['services.anthropic.key' => '']);
-        $ask()->assertStatus(503);
+        // U1-3: without the AI key, a lesson question is answered with the lesson's own matching passage.
+        $this->assertSame(['answer' => 'Always check the power cable first.', 'source' => 'lesson'], array_intersect_key($ask()->assertOk()->json('data'), ['answer' => 1, 'source' => 1]));
+        $offTopic = $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/ask"), ['question' => 'Who won the rugby?', 'lesson_id' => $this->a['L1']->id], $this->bearer($this->token));
+        $this->assertSame('', $offTopic->assertOk()->json('data.answer')); // the lesson doesn't cover it
+        // Outside a lesson (practice tests, recaps) the coach still needs the AI.
+        $this->travel(2)->minutes(); // past the per-minute limit on asking
+        $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/ask"), ['question' => 'Why the cable first?', 'unit' => 1], $this->bearer($this->token))->assertStatus(503);
 
         // Trainer view: learners per unit and who is quiet (counts only).
         [, $trainer] = $this->person($this->ubuntu, 'tp_admin');

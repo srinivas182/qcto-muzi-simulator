@@ -69,7 +69,7 @@ describe('sign-in', () => {
     await settle();
     expect(verifyBody).toMatchObject({ phone: '082 123 4567', code: '123456', client: 'mobile' });
     expect(await screen.findByText(/Good (morning|afternoon|evening), Thandiwe/)).toBeOnTheScreen();
-    expect(screen.getByRole('tab', { name: 'Simulate' })).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Challenges' })).toBeOnTheScreen();
   });
 
   it('gives a facilitator today\'s registers and opens one from the phone, with no learning tabs', async () => {
@@ -95,7 +95,7 @@ describe('sign-in', () => {
     expect(await screen.findByText('86%')).toBeOnTheScreen();
     expect(screen.getByText('1 runs · 0 observations · 2 tests to mark')).toBeOnTheScreen();
     expect(screen.getByText('Thandi Mokoena')).toBeOnTheScreen();
-    expect(screen.queryByRole('tab', { name: 'Simulate' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Challenges' })).toBeNull();
   });
 
   it('lets a moderator agree a sampled decision from the phone', async () => {
