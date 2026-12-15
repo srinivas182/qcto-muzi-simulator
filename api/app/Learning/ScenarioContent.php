@@ -132,6 +132,9 @@ final class ScenarioContent
         if ((self::sceneKits()[$scene] ?? 'bench') === 'logs') {
             return self::cleanSoc($c, $scene);
         }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'cli') {
+            return self::cleanNet($c, $scene);
+        }
         if ((self::sceneKits()[$scene] ?? 'bench') === 'code') {
             return self::cleanWorkbench($c, $scene);
         }
@@ -406,6 +409,58 @@ final class ScenarioContent
         return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'biz' => $biz] + ($outcome ? ['outcome' => $outcome] : []), $problems];
     }
 
+    /** U2-4a: the faults the network engine makes (web/src/sim/net/engine.ts). */
+    public const NET_FAULTS = ['cable', 'apipa', 'gateway', 'dns', 'clash', 'wifi'];
+
+    /** U2-4a: the steps of a network case: the same words as NET_STEPS in web/src/sim/net/practice.ts. */
+    private const NET_STEPS = [
+        'fault' => ['Find out what is wrong with the connection. What is the fault?', ['Start with ipconfig /all: is there a cable, an address, a gateway and a DNS server?', 'Then ping step by step: the gateway, the file server by IP, then by name.']],
+        'evidence' => ['Which command showed you the fault?', ['Think back: which output first looked wrong?']],
+        'fix' => ['Fix it at the PC.', ['Most fixes are one command: ipconfig /renew, netsh interface ip set address … dhcp, netsh interface ip set dns …, or netsh wlan connect.']],
+        'test' => ['Prove it works: ping the file server by name and a website by name.', ['A name that answers proves DNS, the gateway and the cable all at once.']],
+        'note' => ['Close the ticket: what was wrong, what you did, and how you checked it (for the user, in plain words).', []],
+    ];
+
+    /**
+     * U2-4a: a network troubleshooting job at the command prompt. Each case is a fault and a seed the network engine
+     * turns into an office and a PC; its answers (the fault and the commands that show it) were worked out by the
+     * engine and are proven in CI (net-cases.test.ts). The fix and the proof are checked by the engine on the device
+     * ("fixed", "ok"); the note is the learner's own words.
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanNet(array $c, string $scene): array
+    {
+        $j = is_array($c['net'] ?? null) ? $c['net'] : [];
+        $problems = [];
+        $ticket = is_array($j['ticket'] ?? null) && trim((string) ($j['ticket']['text'] ?? '')) !== '' ? ['text' => mb_substr(trim((string) $j['ticket']['text']), 0, 500)] : null;
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $cases = [];
+        $steps = [];
+        foreach (array_slice(is_array($j['cases'] ?? null) ? array_values($j['cases']) : [], 0, 12) as $i => $case) {
+            $a = is_array($case['answers'] ?? null) ? $case['answers'] : [];
+            $evidence = array_values(array_filter(array_map(fn ($e) => mb_substr(trim((string) $e), 0, 20), (array) ($a['evidence'] ?? [])), fn ($e) => $e !== ''));
+            if (! is_array($case) || ! in_array($case['fault'] ?? null, self::NET_FAULTS, true) || ! is_int($case['seed'] ?? null) || trim((string) ($a['fault'] ?? '')) === '' || $evidence === []) {
+                $problems[] = 'Case '.($i + 1).' needs a fault, a seed and the answers the network engine worked out.';
+
+                continue;
+            }
+            $id = 'c'.($i + 1);
+            $cases[] = ['id' => $id, 'fault' => (string) $case['fault'], 'seed' => (int) $case['seed'], 'answers' => ['fault' => mb_substr((string) $a['fault'], 0, 120), 'evidence' => $evidence]];
+            $answers = ['fault' => [(string) $a['fault']], 'evidence' => $evidence, 'fix' => ['fixed'], 'test' => ['ok'], 'note' => ['*']];
+            foreach (self::NET_STEPS as $sid => [$prompt, $hints]) {
+                $steps[] = ['id' => $id.$sid, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints, 'why' => '', 'outcome' => $outcome, 'lesson' => null, 'critical' => false,
+                    'only' => [$id], 'sets' => [], 'wrong' => [], 'target' => $sid, 'answers' => $answers[$sid]];
+            }
+        }
+        $cases === [] && $problems[] = 'Add at least one case (a fault and its seed).';
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => mb_substr(trim((string) ($c['job']['customer'] ?? '')), 0, 300)] : null;
+        $variants = array_map(fn (array $k) => ['id' => $k['id'], 'label' => $k['fault'], 'start' => []], $cases);
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'net' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
     /** P4-1: the attacks the log engine makes (web/src/sim/soc/engine.ts). */
     public const SOC_ATTACKS = ['bruteforce', 'sqli', 'portscan', 'phishing'];
 
@@ -557,13 +612,16 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net']));
         foreach ((array) ($out['biz']['cases'] ?? []) as $i => $case) {
             unset($out['biz']['cases'][$i]['answers']); // P4-2: like a log case, the answers stay on the server
         }
         // P4-1: a log case's answers stay on the server (the steps carry what the learner must match).
         foreach ((array) ($out['soc']['cases'] ?? []) as $i => $case) {
             unset($out['soc']['cases'][$i]['answers']);
+        }
+        foreach ((array) ($out['net']['cases'] ?? []) as $i => $case) {
+            unset($out['net']['cases'][$i]['answers']); // U2-4a: like a log case
         }
         // P2b-3: a Git job's reference solution never leaves the server.
         if (isset($out['git']) && is_array($out['git'])) {

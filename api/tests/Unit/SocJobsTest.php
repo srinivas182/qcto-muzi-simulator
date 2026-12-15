@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use App\Learning\ScenarioContent;
 use Database\Seeders\Content\CyberLogs;
+use Database\Seeders\Content\TechnicalSupportCli;
 use Database\Seeders\Content\TechnopreneurNumbers;
 use Tests\TestCase;
 
@@ -70,5 +71,31 @@ final class SocJobsTest extends TestCase
     private function sid(string $target): string
     {
         return ['ip' => 'ip', 'technique' => 'tech', 'first' => 'first', 'detail' => 'det', 'action' => 'act'][$target];
+    }
+
+    public function test_u2_4a_every_network_job_is_complete_and_scores_with_the_engines_answers(): void
+    {
+        $jobs = TechnicalSupportCli::scenarios();
+        $this->assertCount(6, $jobs);
+        $this->assertSame(['easy', 'medium', 'medium', 'tough', 'tough', 'expert'], array_column($jobs, 'difficulty'));
+        foreach ($jobs as $job) {
+            [$content, $problems] = ScenarioContent::clean($job['content']);
+            $this->assertSame([], $problems, $job['code']);
+            $this->assertCount(5 * count($content['variants']), $content['steps']);
+            $case = $content['net']['cases'][0];
+            $events = [
+                ['step' => 'c1fault', 'action' => 'type', 'value' => 'fault='.$case['answers']['fault']],
+                ['step' => 'c1evidence', 'action' => 'type', 'value' => 'evidence='.$case['answers']['evidence'][0]],
+                ['step' => 'c1fix', 'action' => 'type', 'value' => 'fix=fixed'],
+                ['step' => 'c1test', 'action' => 'type', 'value' => 'test=ok'],
+                ['step' => 'c1note', 'action' => 'type', 'value' => 'note=Renewed the address, pinged the file server and a website by name.'],
+            ];
+            $this->assertTrue(ScenarioContent::score($content, $events, 'job', 'c1')['passed'], $job['code']);
+            $wrong = $events;
+            $wrong[0]['value'] = 'fault=The printer is out of paper';
+            $this->assertFalse(ScenarioContent::score($content, $wrong, 'job', 'c1')['passed'], $job['code']);
+            $learner = ScenarioContent::localise($content, 'en');
+            $this->assertSame(['id', 'fault', 'seed'], array_keys($learner['net']['cases'][0]));
+        }
     }
 }

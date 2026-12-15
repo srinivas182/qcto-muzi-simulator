@@ -64,3 +64,25 @@ Data Communications electives; printer and copier 3D bench (US 14941, 14945).
 | U2-4e | New seeded jobs on the 3D PC bench + maintenance and safety; link every engine to its unit standards so each topic gets guided, practice and real job from them |
 
 Each is its own pull request, merged only when all checks pass, with a status update after each.
+
+## U2-4a report: engine kit and the command-line troubleshooter (16 Dec 2026)
+
+- **Engine** (`web/src/sim/net/engine.ts`): from a seed, a South African office (company, town, 10.0.x.0/24 network,
+  gateway, DNS and file server, printer, staff and guest Wi-Fi) and a user's PC with one of six faults: cable
+  unplugged, no DHCP address (169.254), wrong default gateway, wrong DNS server, IP clash with the printer, guest
+  Wi-Fi. A Windows command prompt that answers like the real one: `ipconfig` and `/all`, `/release`, `/renew`,
+  `/flushdns`, `ping`, `nslookup`, `tracert`, `arp -a`, `netsh wlan show interfaces`, `netsh wlan connect`,
+  `netsh interface ip set address|dns … dhcp|static`, `help`, `hostname`; unknown commands get Windows' own
+  "is not recognized" line. The PC panel has the physical fix (plug the cable in) and quick commands.
+- **Steps** (five per case): the fault, the command that showed it (any of the right ones), fix it (ticked by the
+  engine when the PC is healthy), prove it (ping the file server and a website by name, after the fix only), and a
+  ticket note in the learner's own words. Practice has hints and "New fault": a fresh seed on the spot, not saved.
+- **Proof in CI** (`net-cases.test.ts`): every fault on several seeds starts broken, shows with its evidence
+  commands, and the usual fix makes it healthy; every stored case's answers are recomputed from its seed.
+- **Six jobs** (`api/database/data/net`, family "Network troubleshooting (command prompt)"), loaded on deploy into
+  Technical Support: L1 no network at all (cable, DHCP), L2 internet down (gateway), L2 names don't resolve (DNS),
+  L3 connection keeps dropping (IP clash), L3 laptop can't see the shared drive (Wi-Fi), L4 any of the six against
+  the clock. Each job has 4–12 cases, so a learner meets a different office and fault each run. Linked to TS-4.2,
+  TS-4.1, TS-4.4, TS-6.1 and TS-1.3 (the crosswalk carries them onto the new unit-standard outcomes).
+- **Server:** `ScenarioContent::cleanNet` builds the same steps; the answers stay on the server; the phone app opens
+  it in the web app (like the log desk), where it fits the screen.

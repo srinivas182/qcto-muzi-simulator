@@ -20,5 +20,6 @@
   "code-workbench": "code",
   "soc-logs": "logs",
   "biz-numbers": "biz",
+  "net-cli": "cli",
   "git-terminal": "git"
 }

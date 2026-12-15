@@ -284,6 +284,13 @@
     "decision": "empty",
     "why": "empty"
   },
+  "net-cli": {
+    "fault": "empty",
+    "evidence": "empty",
+    "fix": "broken",
+    "test": "empty",
+    "note": "empty"
+  },
   "git-terminal": {
     "git": "ready"
   }

@@ -63,6 +63,8 @@ export interface ScenarioContent {
   soc?: SocJob;
   /** P4-2: a business numbers job (scene kit "biz"). Each case is a seed the business engine turns into a case. */
   biz?: BizJob;
+  /** U2-4a: a network troubleshooting job (scene kit "cli"). Each case is a fault and the seed of its office. */
+  net?: NetJob;
   /** P2a-3: a coding job's outcome (the server puts it on every step it builds). */
   outcome?: string | null;
 }
@@ -108,6 +110,12 @@ export interface SocJob {
   task: { title: string; detail: string };
   ticket: { from: string; role: string; text: string } | null;
   cases: { id: string; attack: 'bruteforce' | 'sqli' | 'portscan' | 'phishing'; seed: number }[];
+}
+
+/** U2-4a: a network troubleshooting job at the command prompt. A case (one per variant) is a fault and its seed. */
+export interface NetJob {
+  ticket: { text: string } | null;
+  cases: { id: string; fault: 'cable' | 'apipa' | 'gateway' | 'dns' | 'clash' | 'wifi'; seed: number }[];
 }
 
 /** P4-2: a business numbers job. A case (one per variant) is the seed of its township business. */
