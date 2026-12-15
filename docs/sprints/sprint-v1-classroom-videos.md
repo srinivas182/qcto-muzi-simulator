@@ -203,3 +203,18 @@ it can just end with thanks without the presenter."
   - a real moving clip is rendered with ffmpeg;
   - a still slide with a picture is drawn.
 - The V-1 test now expects moving video scenes with `fit_to_scene` when the server has ffmpeg.
+
+## V-3c: Pixabay for stock photos, and "How to connect" on every integration (15 Dec 2026)
+- Pexels has paused new API keys, so the free stock source is now **Pixabay**:
+  - the key is free and shown straight away once signed in;
+  - photos are free for commercial use;
+  - slides are credited "Image: name / Pixabay".
+
+  Order: Pixabay, then Pexels (existing keys only; its field shows only when a key is saved), then an AI picture.
+- Srini: "it doesn't guide me how to connect". Every card under HQ → Integrations now has numbered **How to connect**
+  steps, open until the service is connected, with a link to the provider's own key page:
+  - AI provider: Claude Console → Settings → API keys;
+  - Presenter videos: HeyGen API keys, and the note that the API balance is separate from a subscription;
+  - Pictures: Pixabay, with OpenAI for the AI fallback;
+  - Voices: Azure portal Speech resource, and ReadSpeaker;
+  - Email: Brevo.

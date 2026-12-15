@@ -10,13 +10,16 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * V-3: a real picture for each classroom-video slide. First a photo from Pexels (free for commercial use, credited
- * on the slide), searched with the words the AI chose for the slide. Only when Pexels has nothing that fits (or HQ
- * has no Pexels key) is a picture drawn by AI (OpenAI images, about two US cents each). Without either key the
+ * V-3: a real picture for each classroom-video slide. First a free stock photo, searched with the words the AI chose
+ * for the slide: Pixabay (V-3c, 15 Dec 2026: Pexels stopped issuing new API keys), or Pexels for an existing key; both
+ * free for commercial use, credited small on the slide. Only when stock has nothing that fits (or HQ has no stock
+ * key) is a picture drawn by AI (OpenAI images, about two US cents each). Without either key the
  * slides stay plain. Only the search words or the picture description go out: no learner data.
  */
 final class SlidePictures
 {
+    public const SETTING_PIXABAY = 'pictures.pixabay_key';
+
     public const SETTING_PEXELS = 'pictures.pexels_key';
 
     public const SETTING_OPENAI = 'pictures.openai_key';
@@ -25,6 +28,17 @@ final class SlidePictures
     public const AI_PICTURE_COST = 0.02;
 
     public function __construct(private readonly PlatformSettings $settings) {}
+
+    public function pixabayKey(): string
+    {
+        return (string) ($this->settings->get(self::SETTING_PIXABAY) ?? config('services.pixabay.key', ''));
+    }
+
+    /** Any free stock source set up (Pixabay or Pexels). */
+    public function stockKey(): bool
+    {
+        return $this->pixabayKey() !== '' || $this->pexelsKey() !== '';
+    }
 
     public function pexelsKey(): string
     {
@@ -38,7 +52,7 @@ final class SlidePictures
 
     public function configured(): bool
     {
-        return $this->pexelsKey() !== '' || $this->openAiKey() !== '';
+        return $this->stockKey() || $this->openAiKey() !== '';
     }
 
     /**
@@ -53,7 +67,31 @@ final class SlidePictures
             return null;
         }
 
-        return $this->stock($words) ?? $this->drawn($words, $context);
+        return $this->pixabay($words) ?? $this->stock($words) ?? $this->drawn($words, $context);
+    }
+
+    /** @return array{file: string, credit: string|null, ai: bool}|null */
+    private function pixabay(string $words): ?array
+    {
+        if ($this->pixabayKey() === '') {
+            return null;
+        }
+        try {
+            $r = Http::timeout(20)->get('https://pixabay.com/api/', ['key' => $this->pixabayKey(), 'q' => mb_substr($words, 0, 100), 'image_type' => 'photo',
+                'orientation' => 'horizontal', 'safesearch' => 'true', 'per_page' => 5]);
+            $hit = collect((array) $r->json('hits'))->first(fn ($h) => is_array($h) && is_string($h['largeImageURL'] ?? null));
+            if (! $r->successful() || ! is_array($hit)) {
+                return null;
+            }
+            $file = (string) tempnam(sys_get_temp_dir(), 'pic');
+            Http::timeout(30)->sink($file)->get((string) $hit['largeImageURL']);
+
+            return filesize($file) >= 2000 ? ['file' => $file, 'credit' => 'Image: '.mb_substr((string) ($hit['user'] ?? 'Pixabay'), 0, 40).' / Pixabay', 'ai' => false] : null;
+        } catch (Throwable $e) {
+            Log::info('Slide picture: Pixabay did not answer', ['error' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     /** @return array{file: string, credit: string|null, ai: bool}|null */

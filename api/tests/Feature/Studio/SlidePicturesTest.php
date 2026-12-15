@@ -29,6 +29,7 @@ final class SlidePicturesTest extends AccessTestCase
         [, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
         $put = fn (array $b) => $this->fresh()->putJson($this->url('/platform/settings/pictures', self::HQ), $b, $this->bearer($hq));
         $put(['pexels_key' => 'pexels_key_0123456789ABCD'])->assertOk()->assertJsonPath('data.pexels', 'ABCD')->assertJsonPath('data.configured', true)->assertJsonMissingPath('data.pexels_key');
+        $put(['pixabay_key' => '12345678-0123456789abcdef0123'])->assertOk()->assertJsonPath('data.pixabay', '0123');
         $put(['openai_key' => 'bad key!'])->assertUnprocessable();
         $this->assertAudited('platform.setting_saved', ['meta->setting' => SlidePictures::SETTING_PEXELS]);
     }
@@ -57,6 +58,10 @@ final class SlidePicturesTest extends AccessTestCase
             $this->assertNotNull($clip);
             $this->assertGreaterThan(1000, filesize((string) $clip));
         }
+        // V-3c: Pixabay comes first when it has a key.
+        config(['services.pixabay.key' => 'pixabay-test']);
+        Http::fake(['pixabay.com/api/*' => Http::response(['hits' => [['user' => 'Lindiwe', 'largeImageURL' => 'https://cdn.pixabay.test/2.jpg']]]), 'cdn.pixabay.test/*' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg'])]);
+        $this->assertSame('Image: Lindiwe / Pixabay', app(SlidePictures::class)->find('RAM module motherboard', 'Technical Support')['credit'] ?? null);
         $this->assertNotSame('', app(SlideRenderer::class)->render($scene, 'x', 1, 1, false, ['picture' => $stock['file'] ?? null, 'shown' => 1]));
     }
 }

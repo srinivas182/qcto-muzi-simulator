@@ -63,7 +63,7 @@ final class ClassroomVideos
         [$factor, $videos] = $this->calibration();
         // V-3: pictures drawn by AI cost a little each; stock photos are free (AI only when HQ has no stock key).
         $slides = count(array_filter($scenes, fn ($s) => $s['kind'] === 'slide'));
-        $aiPictures = $this->pictures->pexelsKey() === '' && $this->pictures->openAiKey() !== '' ? $slides * SlidePictures::AI_PICTURE_COST : 0.0;
+        $aiPictures = ! $this->pictures->stockKey() && $this->pictures->openAiKey() !== '' ? $slides * SlidePictures::AI_PICTURE_COST : 0.0;
         $cost = ($presenterSec * $rate + $slideSec * self::SPEECH_RATE) * $factor + $aiPictures;
 
         return ['seconds' => (int) round($presenterSec + $slideSec), 'presenter_seconds' => (int) round($presenterSec), 'slide_seconds' => (int) round($slideSec),

@@ -4,6 +4,7 @@ import { AudioLines, Play, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, Skeleton, useToast, RevealInput } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { ConnectSteps } from './ConnectSteps';
 
 type Saved = { by: string | null; at: string | null } | null;
 type Voices = {
@@ -107,6 +108,7 @@ export function VoicesCard() {
           <Button type="button" variant="secondary" icon={<Sparkles className="size-4" />} loading={make.isPending} disabled={!v.azure.configured && !v.readspeaker.configured} onClick={() => make.mutate()}>{t('set.v.make')}</Button>
         </div>
       </form>
+      <ConnectSteps open={!v.azure.configured && !v.readspeaker.configured} steps={['cv.how.v1', 'cv.how.v2', 'cv.how.v3', 'cv.how.v4']} link={{ href: 'https://portal.azure.com', label: 'cv.how.vLink' }} />
     </Card>
   );
 }
