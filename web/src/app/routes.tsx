@@ -77,6 +77,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/trial', lazy: page(() => import('../pages/hq/PresenterTrial')) }, // A3
           { path: 'hq/presenters', lazy: page(() => import('../pages/hq/TrainerPresenters')) }, // A4
           { path: 'hq/review', lazy: page(() => import('../pages/hq/ReviewQueue')) },
+          { path: 'hq/feedback', lazy: page(() => import('../pages/hq/FeedbackInbox')) }, // U2-3b
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },
           { path: 'hq/packages', lazy: page(() => import('../pages/hq/Packages')) },

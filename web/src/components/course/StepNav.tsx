@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 import { stepNeighbours, type TopicStep } from '@simuwork/core';
 import { cx } from '../ui';
+import { FeedbackButton } from './FeedbackButton';
 import { useI18n } from '../../lib/i18n';
 import { STEP_ICON, stepHref, useStepLabel, useSteps } from '../../lib/steps';
 
@@ -36,6 +37,7 @@ export function StepBar({ eid, stepKey, className }: { eid: string; stepKey: str
       <span className="flex-1 text-center text-[12px] font-semibold text-muted">
         {at.unit > 0 ? t('cp.step.where', { unit: at.unit, n: at.index, total: inTopic }) : t('cp.step.whereMore', { n: at.index, total: inTopic })}
       </span>
+      <FeedbackButton eid={eid} stepKey={at.key} activityId={at.activity} />
       {next ? <NextLink eid={eid} s={next} /> : <Link to={`/learn/enrolments/${eid}`} className="rounded-xl bg-brand px-3 py-1.5 text-[13px] font-bold text-white">{t('cp.step.done')}</Link>}
     </nav>
   );

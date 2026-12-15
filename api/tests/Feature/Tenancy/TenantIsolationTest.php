@@ -48,6 +48,17 @@ final class TenantIsolationTest extends TestCase
         $this->assertFalse((bool) $isSuper, 'Row-level security is bypassed for superusers. Connect as a normal role.');
     }
 
+    /** U2-3b: every table that holds an academy's rows (a tenant_id column) has forced row-level security. */
+    public function test_every_table_with_a_tenant_id_has_forced_row_level_security(): void
+    {
+        $open = DB::select("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            join information_schema.columns col on col.table_name = c.relname and col.table_schema = n.nspname and col.column_name = 'tenant_id'
+            where n.nspname = current_schema() and c.relkind = 'r' and not (c.relrowsecurity and c.relforcerowsecurity) order by 1");
+
+        // tenant_domains maps a host to its academy, so it is read before any academy is known.
+        $this->assertSame([], array_values(array_diff(array_column($open, 'relname'), ['tenant_domains'])), 'Tables with tenant_id but without forced RLS.');
+    }
+
     public function test_eloquent_returns_only_the_current_tenants_rows(): void
     {
         $this->context->setTenant($this->a);

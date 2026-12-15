@@ -72,6 +72,7 @@ use App\Http\Controllers\Api\V1\Sites\TasterController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\CodeRunController;
+use App\Http\Controllers\Api\V1\Studio\FeedbackController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Studio\ProgrammeBuildController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
@@ -319,6 +320,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/mastery/{code}', [PathController::class, 'masteryQuestions'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:60,1')->name('learn.mastery.quiz');
                 Route::post('/learn/enrolments/{enrolment}/mastery/{code}', [PathController::class, 'masterySubmit'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:30,1')->name('learn.mastery.submit');
                 Route::put('/learn/enrolments/{enrolment}/mastery/{code}/confidence', [PathController::class, 'masteryConfidence'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:60,1')->name('learn.mastery.confidence'); // P5-2
+                Route::post('/learn/enrolments/{enrolment}/feedback', [FeedbackController::class, 'store'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('learn.feedback'); // U2-3b
                 Route::get('/learn/enrolments/{enrolment}/badges', [PathController::class, 'badges'])->whereUuid('enrolment')->name('learn.badges'); // J2
                 Route::patch('/learn/enrolments/{enrolment}/badges/{badge}', [PathController::class, 'shareBadge'])->whereUuid(['enrolment', 'badge'])->name('learn.badges.share');
                 Route::post('/learn/enrolments/{enrolment}/ask', [PathController::class, 'coach'])->whereUuid('enrolment')->middleware('throttle:10,1')->name('learn.ask');
@@ -478,6 +480,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/programmes/{programme}/production', [ProductionController::class, 'show'])->name('programmes.production');
                 // SME review queue and comments (Sprint 6.4c).
                 Route::get('/review-queue', [ReviewQueueController::class, 'index'])->name('review-queue');
+                Route::get('/feedback', [FeedbackController::class, 'index'])->name('feedback.index'); // U2-3b
+                Route::patch('/feedback/{feedback}', [FeedbackController::class, 'resolve'])->whereUuid('feedback')->name('feedback.resolve');
                 Route::get('/content-comments/{type}/{id}', [ReviewQueueController::class, 'comments'])->whereIn('type', ContentComment::SUBJECTS)->whereUuid('id')->name('content-comments.index');
                 Route::post('/content-comments', [ReviewQueueController::class, 'store'])->middleware('throttle:60,1')->name('content-comments.store');
                 Route::patch('/content-comments/{comment}', [ReviewQueueController::class, 'resolve'])->whereUuid('comment')->name('content-comments.resolve');

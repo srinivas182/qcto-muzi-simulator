@@ -53,6 +53,7 @@ return [
         ['id' => 'hq.studio.scenarios', 'section' => 'Content', 'label' => 'Scenario Studio', 'icon' => 'box', 'path' => '/hq/studio/scenarios', 'permission' => 'content.author'],
         ['id' => 'hq.studio.courses', 'section' => 'Content', 'label' => 'Course Studio', 'icon' => 'clapperboard', 'path' => '/hq/studio/courses', 'permission' => 'content.author'],
         ['id' => 'hq.review', 'section' => 'Content', 'label' => 'Review queue', 'icon' => 'list-checks', 'path' => '/hq/review', 'permission' => 'content.review'],
+        ['id' => 'hq.feedback', 'section' => 'Content', 'label' => 'Tester feedback', 'icon' => 'inbox', 'path' => '/hq/feedback', 'permission' => 'content.review'],
         ['id' => 'hq.providers', 'section' => 'Business', 'label' => 'Training providers', 'icon' => 'building-2', 'path' => '/hq/providers', 'permission' => 'providers.view'],
         ['id' => 'hq.packages', 'section' => 'Business', 'label' => 'Packages', 'icon' => 'package', 'path' => '/hq/packages', 'permission' => 'packages.manage'],
         ['id' => 'hq.billing', 'section' => 'Business', 'label' => 'Billing', 'icon' => 'receipt', 'path' => '/hq/billing', 'permission' => 'billing.view'],
