@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Lightbulb, PartyPopper, RotateCcw, Share2, X } from 'lucide-react';
+import { NextStep, StepBar } from '../../components/course/StepNav';
 import { PASS_MOCK, PASS_PRACTICE, PASS_RECAP, type LearnPath, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
 import { AskCoach } from '../../components/course/AskCoach';
 import { shareBadge } from '../../lib/share';
@@ -48,7 +49,9 @@ export default function Practice() {
 
   return (
     <div className="sw-in mx-auto max-w-2xl">
-      <Link to={back} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('pth.back')}</Link>
+      {/* U1-1: the topic quiz is the last step of its topic: Previous / Next like every other step. */}
+      {kind === 'practice' ? <StepBar eid={eid} stepKey={`quiz:${number}`} className="mb-4" />
+        : <Link to={back} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('pth.back')}</Link>}
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold text-muted">{isMastery ? t('pth.masteryDo') : isMock ? t('pth.mockDo') : isRecap ? t('pth.recapDo') : t('pth.check')}</p>
@@ -60,7 +63,7 @@ export default function Practice() {
       {q.isError ? (
         <Card className="mt-5 p-6 text-[15px] text-muted">{q.error instanceof ApiError ? q.error.message : t('common.error')}</Card>
       ) : !q.data ? <Skeleton className="mt-5 h-72 rounded-2xl" /> : submit.data ? (
-        <Result r={submit.data.data} pass={isMastery ? 80 : isMock ? PASS_MOCK : isRecap ? PASS_RECAP : PASS_PRACTICE} unit={title} back={back} onAgain={again} />
+        <Result r={submit.data.data} pass={isMastery ? 80 : isMock ? PASS_MOCK : isRecap ? PASS_RECAP : PASS_PRACTICE} unit={title} back={back} onAgain={again} next={kind === 'practice' ? <NextStep eid={eid} stepKey={`quiz:${number}`} /> : null} />
       ) : (
         <Question q={q.data[i]!} n={i + 1} total={q.data.length} chosen={chosen[q.data[i]!.key]} hint={hint} exam={isMock || isMastery}
           onHint={() => setHint(true)} onChoose={(c) => setChosen((x) => (q.data[i]!.key in x ? x : { ...x, [q.data[i]!.key]: c }))}
@@ -120,7 +123,7 @@ function Question({ q, n, total, chosen, hint, onHint, onChoose, onNext, last, b
   );
 }
 
-function Result({ r, pass, unit, back, onAgain }: { r: PracticeResult; pass: number; unit: string; back: string; onAgain: () => void }) {
+function Result({ r, pass, unit, back, onAgain, next }: { r: PracticeResult; pass: number; unit: string; back: string; onAgain: () => void; next: ReactNode }) {
   const { t } = useI18n();
   const share = () => shareBadge(t('pth.shareText', { unit }), r.badge?.url ?? null);
   if (r.unit_done) {
@@ -137,6 +140,7 @@ function Result({ r, pass, unit, back, onAgain }: { r: PracticeResult; pass: num
             <Button icon={<Share2 className="size-4" />} onClick={() => void share()}>{t('pth.share')}</Button>
             <Link to={back} className="inline-flex h-10 items-center rounded-lg border-[1.5px] border-line px-4 text-[14px] font-semibold text-ink hover:border-brand">{t('pth.back')}</Link>
           </div>
+          {next && <div className="mt-3 flex justify-center">{next}</div>}
         </div>
       </Card>
     );
@@ -148,8 +152,9 @@ function Result({ r, pass, unit, back, onAgain }: { r: PracticeResult; pass: num
       <p className="mt-3 text-[15px] text-ink">{r.passed ? t('pth.passed', { n: r.score }) : t('pth.needed', { n: pass })}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         <Button variant={r.passed ? 'secondary' : 'primary'} icon={<RotateCcw className="size-4" />} onClick={onAgain}>{t('pth.tryAgain')}</Button>
-        <Link to={back} className={cx('inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold', r.passed ? 'bg-brand text-white' : 'border-[1.5px] border-line text-ink hover:border-brand')}>{t('pth.back')}</Link>
+        <Link to={back} className={cx('inline-flex h-10 items-center rounded-lg px-4 text-[14px] font-semibold', r.passed && !next ? 'bg-brand text-white' : 'border-[1.5px] border-line text-ink hover:border-brand')}>{t('pth.back')}</Link>
       </div>
+      {next && <div className="mt-3 flex justify-center">{next}</div>}
     </Card>
   );
 }

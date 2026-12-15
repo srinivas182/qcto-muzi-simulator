@@ -19,6 +19,8 @@ describe('J1 learning path', () => {
     renderAt('/learn/enrolments/e1/practice/practice/1');
     expect(await screen.findByText('What do you do first?')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'US 14913: Safety' })).toBeInTheDocument();
+    // U1-1: the topic quiz is a step of its topic.
+    expect(await screen.findByRole('navigation', { name: 'Steps in this topic' })).toHaveTextContent('Topic 1 · step 1 of 1');
     fireEvent.click(screen.getByRole('button', { name: /Hint/i }));
     expect(screen.getByText('Think about electricity.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Switch off and unplug/ }));

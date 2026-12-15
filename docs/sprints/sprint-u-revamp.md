@@ -1,0 +1,64 @@
+# Sprint U — Ease-of-use revamp (learner, training provider, HQ, reviewer)
+
+**Why:** the 15 Dec 2026 demo with Muzi Ndlovu. Feedback: learners must hunt across tabs; HQ has too many menus;
+"we look outdated next to the leading LMSs". Srini approved the version 3 previews on 15 Dec 2026
+(learner dashboard and phone, training provider home and three reports, HQ readiness, expert reviewer) and the
+version 2 previews (lesson flow, timed real job, marks and next challenge, assessments, topic editor, marks book).
+
+**Rule for every screen:** one obvious next action; no tab hunting; everything a learner does is logged and can be
+reported.
+
+## What the leaders do
+
+| Leader | What they do well | Weakness for our learners and providers |
+|---|---|---|
+| Coursera, LinkedIn Learning | Numbered outline, one Continue button, video plus transcript, streaks | Video and quiz only; no practical, no workplace evidence |
+| Duolingo | Daily goal, streak, new challenge nudges, levels that get harder | Not tied to occupational outcomes or assessment |
+| Moodle, TalentLMS | Gradebook, attempt history, report builder, exports | Hard to use; tabs and settings everywhere; no simulators |
+| Labster, Transfr (simulators) | 3D practical simulations, guided then assessed | Same scenario each time (learners memorise); weak provider reports; no SA languages; heavy data |
+| Docebo, 360Learning (authoring) | AI course drafting, review by experts in context | Expensive; no simulators or QCTO alignment |
+
+## Gaps we fill and best recommendations
+
+| # | Gap against the leaders | Recommendation | When |
+|---|---|---|---|
+| 1 | Learners get lost across tabs | Each topic is an ordered path: lesson → guided → practice → real job → quiz, with Next/Previous; the course opens on the next step | U1-1 (this sprint) |
+| 2 | Simulators repeat the same case | Scenario pools per mode and level; a learner never gets a scenario they have seen until the pool runs out | U2-1 |
+| 3 | No pressure that matches the workplace | Real job is timed (workplace norm ×1.5, longer per level), auto-submits at zero; practice untimed with a target time | U1-2 |
+| 4 | Learners drop off after passing | Levels L1–L4; passing unlocks a harder unseen job after 3 days, with push/pop-up (WhatsApp later, opt-in) | U2-1 |
+| 5 | Memorisable exams | Mid-course and final papers generated fresh each attempt from the outcome blueprint, timed, Part A questions + Part B unseen real jobs; 70% overall and 50% per area; retake after 3 days | U2-2 |
+| 6 | Content waits months for expert review | Srini, 15 Dec 2026: an import builds lessons (text), simulators (guided, practice, real job), quizzes and the question bank with AI and **publishes straight away**, with no draft or review step. Muzi's team test as learners and trainers before go-live and send feedback with a Give feedback button (highlight + verdict + comment); HQ fixes in place. Videos stay a separate, costed button | U2-3 |
+| 7 | Providers can't see attempt detail | Reports: every simulator try (job, time, marks per criterion, replay), every assessment try (paper, questions, jobs, time, score), consolidated per learner and per class; PDF, Excel, PoE pack; saved and emailed weekly | U3-2 |
+| 8 | Provider home is a list of menus | "Needs you today" with one-click actions, live now, class health | U3-1 |
+| 9 | HQ doesn't know what's missing | Readiness grid per programme and topic; "Generate missing" with cost and balance check first | U4-1 |
+| 10 | HQ builder spread over many tabs | One programme page with topic cards and a topic editor drawer (lesson, video, material, simulators, quiz, feedback), import new curriculum as a diff | U4-2, U4-3 |
+| 11 | Learner dashboard lists everything | Continue card, new challenge, coming up, today's goal and streak, skills by outcome; phone bottom bar Home · Courses · Challenges · Me | U1-3 |
+| 12 | Questions while studying | "Ask about this lesson": AI answers from the lesson text only (no learner data to AI) | U1-3 |
+
+Proposed for later: AI coach voice in home language during practice; expert ghost replay; skills passport with a
+shareable link; opt-in cohort leaderboard (first names); facilitator live class view with jump-in help.
+
+## Sub-sprints
+
+| Sprint | Sub-sprint | Scope |
+|---|---|---|
+| U1 Learner journey | U1-1 Topic path | Numbered outline with type icons per step; ordered steps per topic; Next/Previous on every step; course opens on the next step; lesson shows notes, video when there is one |
+| | U1-2 Full-screen jobs | Simulators full screen in the same tab; real job countdown, auto-submit, leave warning (logged); result card with marks per criterion and Next |
+| | U1-3 Learner home | New dashboard (desktop and phone), daily goal and streak, skills by outcome, Ask about this lesson |
+| U2 Content and challenge engine | U2-1 Scenarios and levels | Scenario pools per mode and level, never-repeat picker, L1–L4 unlock, 3-day challenge notifications, full attempt log |
+| | U2-2 Assessments | Mid-course and final: blueprint, fresh paper per attempt, timed Part A + Part B, pass rules, retake wait, plan for weak areas |
+| | U2-3 Import builds and publishes + feedback | Import → AI builds every topic's lessons, simulators, quizzes and question bank → published; Technical Support (new material) and Cybersecurity through it; Give feedback for testers and an HQ feedback inbox |
+| U3 Training provider | U3-1 Provider home | Needs you today, live now, classes, seats |
+| | U3-2 Reports | Learner simulator attempts, learner assessments, report builder, class consolidated, PDF / Excel / PoE, saved weekly email |
+| U4 HQ | U4-1 Readiness | Programmes readiness grid, Generate missing with cost and balance check |
+| | U4-2 Programme builder | One page: details, need, outcomes, topic cards; topic editor drawer; preview as learner |
+| | U4-3 Import new curriculum | Upload, show the diff (new / changed / removed outcomes and topics), update or generate on top |
+
+**Consolidated mark (Srini approved 15 Dec 2026):** best real job per topic, averaged over topics; mid-course and final
+shown separately with their best attempt.
+
+## Non-negotiables kept
+
+Locked footer; RLS on every new table with isolation tests; POPIA (no learner data to AI, counts only in HQ
+reports, opt-in WhatsApp); API under `/api/v1`, thin controllers; web first load ≤ 170 KB gzip (new screens are
+lazy chunks ≤ 25 KB); all text in en, zu, xh, af.
