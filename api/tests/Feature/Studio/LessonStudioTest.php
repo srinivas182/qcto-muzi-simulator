@@ -14,6 +14,7 @@ use App\Models\ProgrammeVersion;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeVersions;
 use App\Tenancy\TenantContext;
+use App\Video\SlideClips;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -311,8 +312,12 @@ final class LessonStudioTest extends AccessTestCase
                 return false;
             }
 
-            return array_column($d['scenes'], 'type') === ['avatar_video', 'image', 'image', 'image', 'avatar_video']
-                && $d['scenes'][0]['input']['avatar_id'] === 'av1' && $d['scenes'][0]['input']['engine']['type'] === 'avatar_iii' && $d['scenes'][1]['voice_id'] === 'vo1' && $d['scenes'][1]['source']['asset_id'] === 'img1';
+            // V-3: slides are moving clips when the server has ffmpeg (HeyGen fits them to the voice), still images otherwise.
+            $slide = SlideClips::available() ? 'video' : 'image';
+
+            return array_column($d['scenes'], 'type') === ['avatar_video', $slide, $slide, $slide, 'avatar_video']
+                && $d['scenes'][0]['input']['avatar_id'] === 'av1' && $d['scenes'][0]['input']['engine']['type'] === 'avatar_iii' && $d['scenes'][1]['voice_id'] === 'vo1' && $d['scenes'][1]['source']['asset_id'] === 'img1'
+                && ($slide === 'image' || $d['scenes'][1]['playback']['mode'] === 'fit_to_scene');
         });
         app()->call([$next, 'handle']);
         $made = collect((array) $this->hq('GET', "/activities/{$id}")->assertOk()->json('data.draft.blocks'))->firstWhere('type', 'classroom');

@@ -154,3 +154,52 @@ The first estimate was $25.91 for a 10-minute video, against a $12 balance, usin
   script; "make all" is refused without a key; with a balance it starts one video and nothing twice. SRT to WebVTT is
   tested, and so are the captions and low-data copy on a made video (V-1 test).
 - Web: the tab shows the total, the balance and the states; Write all and Make all (with Confirm) call the API.
+
+## V-3: engaging slides — pictures, points that appear as they are said, presenter only at the opening (15 Dec 2026)
+Srini: "include A, B and D, default video generation for all; C not needed. The presenter at the end makes no sense;
+it can just end with thanks without the presenter."
+
+### What the leaders do, and their gaps
+- **Synthesia and HeyGen templates:** stock media and animated text, but placed by hand scene by scene.
+- **AI course builders:** one stock image per lesson, static text, and no link to the job the learner will practise.
+
+### What we built (default for every new classroom video)
+- **A: a real picture on every slide.**
+  - The AI writes 3 to 6 plain search words per slide ("picture"); HQ can change them on the scene.
+  - The server finds a **Pexels** stock photo (free for commercial use, credited small on the slide).
+  - Check slides have no picture, so the question stays clear.
+- **D: an AI picture only when stock has none** (OpenAI `gpt-image-1`, low quality, 1536×1024, about $0.02).
+  - The prompt asks for a realistic South African workplace photo with no text, logos or recognisable people.
+  - If HQ has only the OpenAI key, the estimate adds $0.02 per slide.
+- **B: moving slides.** Each slide is rendered by ffmpeg on our server as a short clip:
+  - the picture zooms slowly (in its panel, or behind a title);
+  - the points appear one by one, spread over the scene's spoken length.
+
+  The clip is uploaded to HeyGen as a narrated **video scene** with `fit_to_scene`, so HeyGen fits it to the
+  presenter's voice. Without ffmpeg the slide falls back to a still picture slide.
+- **Presenter only at the opening:** the AI script now has the presenter on camera for scene 1 only. The recap is a
+  "Key points" slide, and the video ends on a "Thank you" slide (picture behind the title) that names the simulator
+  to practise in. This makes each video cheaper (about 1 minute of presenter time).
+- **HQ → Settings → Pictures for classroom videos:** Pexels key and OpenAI key, write-only (last four shown).
+- **The queue waits longer:** the worker timeout is 1,800 s and the queue's retry is 1,900 s, so drawing the moving
+  slides is never cut short or started twice.
+
+### Gaps we fill and best recommendations
+| Gap | Recommendation | Status |
+|---|---|---|
+| Plain text slides | Real picture per slide, chosen by AI from the script | V-3 (done) |
+| Stock has nothing for local scenes | AI picture fallback, cost shown first | V-3 (done) |
+| Static slides | Points appear as they are said; slow zoom on the picture | V-3 (done) |
+| Presenter recap adds cost and repetition | Presenter only at the opening; recap and thanks as slides | V-3 (done) |
+| Pictures of our own simulators | Screenshots of the matching 3D simulator step on practical slides | Proposed for later |
+| Picture review | HQ sees and swaps a slide's picture before making the video | Proposed for later |
+
+### Checks
+- `SlidePicturesTest`:
+  - the keys are write-only;
+  - stock photos come first, with credit;
+  - an AI picture is used only when stock is empty, and the prompt says no logos;
+  - the reveal times are tested;
+  - a real moving clip is rendered with ffmpeg;
+  - a still slide with a picture is drawn.
+- The V-1 test now expects moving video scenes with `fit_to_scene` when the server has ffmpeg.
