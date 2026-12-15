@@ -10,6 +10,7 @@ import { VoicesCard } from './VoicesCard';
 import { AvatarCard } from './AvatarCard';
 import { EmailCard } from './EmailCard';
 import { PicturesCard } from './PicturesCard';
+import { ConnectSteps } from './ConnectSteps';
 
 type Ai = { configured: boolean; source: 'settings' | 'env' | null; last4: string | null; model: string; saved: { by: string | null; at: string | null } | null };
 
@@ -71,6 +72,7 @@ function AiCard() {
               {ai.source === 'settings' && <Button type="button" variant="ghost" onClick={() => save.mutate({ key: null })}>{t('set.ai.remove')}</Button>}
             </div>
           </form>
+          <ConnectSteps open={!ai.configured} steps={['cv.how.ai1', 'cv.how.ai2', 'cv.how.ai3', 'cv.how.ai4']} link={{ href: 'https://platform.claude.com/settings/keys', label: 'cv.how.aiLink' }} />
         </Card>
       )}
     </>
@@ -82,7 +84,7 @@ const SECTIONS: { id: SectionId; group: 'set.g.content' | 'set.g.messages'; titl
   { id: 'ai', group: 'set.g.content', title: 'set.ai.title', icon: KeyRound, words: 'ai claude anthropic key model coach studio' },
   { id: 'voices', group: 'set.g.content', title: 'set.v.title', icon: AudioLines, words: 'voice azure readspeaker speech audio isizulu isixhosa' },
   { id: 'avatar', group: 'set.g.content', title: 'set.av.title', icon: Clapperboard, words: 'presenter video heygen synthesia avatar thandi sipho' },
-  { id: 'pictures', group: 'set.g.content', title: 'cv.pic.title', icon: ImageIcon, words: 'pictures photos images pexels openai classroom video slides' },
+  { id: 'pictures', group: 'set.g.content', title: 'cv.pic.title', icon: ImageIcon, words: 'pictures photos images pixabay pexels openai classroom video slides' },
   { id: 'email', group: 'set.g.messages', title: 'set.mail.title', icon: Mail, words: 'email smtp brevo mail sender' },
 ];
 

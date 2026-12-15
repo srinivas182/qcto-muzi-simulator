@@ -182,6 +182,9 @@ describe('HQ coverage and providers', () => {
     }, session({ area: 'platform', tenant: null, permissions: ['settings.manage'], navigation: nav('hq', 'hq.settings') }));
     renderAt('/hq/settings');
     expect(await screen.findByText('Not set up')).toBeInTheDocument();
+    // V-3c: step-by-step "How to connect", open while the key is not set up, with a link to the key page.
+    expect(screen.getByText(/Open Settings → API keys, press Create key/)).toBeVisible();
+    expect(screen.getByRole('link', { name: /Open Claude Console API keys/ })).toHaveAttribute('href', 'https://platform.claude.com/settings/keys');
     expect(screen.getByRole('button', { name: 'Test the key' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sk-ant-api03-secretsecretXyZ9' } });
     fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'claude-chosen' } });

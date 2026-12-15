@@ -4,6 +4,7 @@ import { Mail, Send } from 'lucide-react';
 import { Badge, Button, Card, Skeleton, useToast, RevealInput, cx } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { ConnectSteps } from './ConnectSteps';
 
 type Mailer = 'brevo' | 'smtp' | 'log';
 type MailInfo = {
@@ -114,6 +115,7 @@ export function EmailCard() {
           <Button type="button" variant="secondary" icon={<Send className="size-4" />} loading={test.isPending} onClick={() => test.mutate()}>{t('set.mail.test')}</Button>
         </div>
       </form>
+      <ConnectSteps open={!m.ready} steps={['cv.how.m1', 'cv.how.m2', 'cv.how.m3']} link={{ href: 'https://www.brevo.com', label: 'cv.how.mLink' }} />
     </Card>
   );
 }

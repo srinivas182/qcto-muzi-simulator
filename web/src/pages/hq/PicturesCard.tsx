@@ -4,8 +4,9 @@ import { Image as ImageIcon } from 'lucide-react';
 import { Badge, Button, Card, RevealInput, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { ConnectSteps } from './ConnectSteps';
 
-type Pictures = { pexels: string | null; openai: string | null; configured: boolean };
+type Pictures = { pixabay: string | null; pexels: string | null; openai: string | null; configured: boolean };
 
 /**
  * V-3: HQ → Settings → Pictures for classroom videos. A free Pexels key for stock photos, and an OpenAI key for the
@@ -16,11 +17,12 @@ export function PicturesCard() {
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['settings-pictures'], queryFn: () => api<{ data: Pictures }>('/platform/settings/pictures') });
+  const [pixabay, setPixabay] = useState('');
   const [pexels, setPexels] = useState('');
   const [openai, setOpenai] = useState('');
   const save = useMutation({
     mutationFn: (body: Record<string, string>) => api<{ data: Pictures }>('/platform/settings/pictures', { method: 'PUT', body }),
-    onSuccess: (r) => { qc.setQueryData(['settings-pictures'], r); setPexels(''); setOpenai(''); toast(t('cv.pic.saved')); },
+    onSuccess: (r) => { qc.setQueryData(['settings-pictures'], r); setPixabay(''); setPexels(''); setOpenai(''); toast(t('cv.pic.saved')); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors).flat().join(' ') || e.message : t('common.error'), 'error'),
   });
   const p = q.data?.data;
@@ -28,6 +30,7 @@ export function PicturesCard() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const body: Record<string, string> = {};
+    if (pixabay.trim()) body.pixabay_key = pixabay.trim();
     if (pexels.trim()) body.pexels_key = pexels.trim();
     if (openai.trim()) body.openai_key = openai.trim();
     if (Object.keys(body).length) save.mutate(body);
@@ -43,16 +46,23 @@ export function PicturesCard() {
         </div>
       </div>
       <form onSubmit={submit} className="mt-4 grid gap-3">
-        <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('cv.pic.pexels')}
-          <RevealInput type="password" autoComplete="off" spellCheck={false} value={pexels} onChange={(e) => setPexels(e.target.value)} placeholder={p.pexels ? `••••${p.pexels}` : ''} className={field} />
-          <span className="font-normal text-muted">{t('cv.pic.pexelsHint')}</span>
+        <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('cv.pic.pixabay')}
+          <RevealInput type="password" autoComplete="off" spellCheck={false} value={pixabay} onChange={(e) => setPixabay(e.target.value)} placeholder={p.pixabay ? `••••${p.pixabay}` : ''} className={field} />
         </label>
+        {/* Pexels stopped giving out new keys (Dec 2026): the field shows only for an existing key. */}
+        {p.pexels && (
+          <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('cv.pic.pexels')}
+            <RevealInput type="password" autoComplete="off" spellCheck={false} value={pexels} onChange={(e) => setPexels(e.target.value)} placeholder={`••••${p.pexels}`} className={field} />
+            <span className="font-normal text-muted">{t('cv.pic.pexelsHint')}</span>
+          </label>
+        )}
         <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('cv.pic.openai')}
           <RevealInput type="password" autoComplete="off" spellCheck={false} value={openai} onChange={(e) => setOpenai(e.target.value)} placeholder={p.openai ? `••••${p.openai}` : 'sk-…'} className={field} />
           <span className="font-normal text-muted">{t('cv.pic.openaiHint')}</span>
         </label>
-        <div><Button type="submit" loading={save.isPending} disabled={!pexels.trim() && !openai.trim()}>{t('common.save')}</Button></div>
+        <div><Button type="submit" loading={save.isPending} disabled={!pixabay.trim() && !pexels.trim() && !openai.trim()}>{t('common.save')}</Button></div>
       </form>
+      <ConnectSteps open={!p.configured} steps={['cv.how.pic1', 'cv.how.pic2', 'cv.how.pic3']} link={{ href: 'https://pixabay.com/api/docs/', label: 'cv.how.picLink' }} />
     </Card>
   );
 }

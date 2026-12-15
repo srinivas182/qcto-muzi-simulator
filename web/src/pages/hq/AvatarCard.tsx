@@ -5,6 +5,7 @@ import { Badge, Button, Card, Skeleton, useToast, RevealInput, cx } from '../../
 import { api, ApiError } from '../../lib/api';
 import { ChosenLook, PresenterPicker, useCatalogue } from './PresenterPicker';
 import { useI18n } from '../../lib/i18n';
+import { ConnectSteps } from './ConnectSteps';
 
 type Who = 'thandi' | 'sipho';
 type Provider = 'heygen' | 'synthesia';
@@ -104,6 +105,7 @@ export function AvatarCard() {
         ))}
         <div className="sm:col-span-2"><Button type="submit" loading={save.isPending}>{t('common.save')}</Button></div>
       </form>
+      <ConnectSteps open={!v.configured} steps={['cv.how.av1', 'cv.how.av2', 'cv.how.av3', 'cv.how.av4']} link={{ href: 'https://platform.heygen.com/api-keys', label: 'cv.how.avLink' }} />
       {picking && (
         <PresenterPicker key={picking} name={t(`av.name.${picking}`)} gender={picking === 'thandi' ? 'female' : 'male'} open onClose={() => setPicking(null)}
           current={v.looks?.[picking] ?? null} saving={save.isPending} onUse={(look) => save.mutate({ provider: 'heygen', [picking]: look })} />
