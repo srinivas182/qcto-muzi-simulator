@@ -221,3 +221,24 @@ every attempt is a fresh case.
 - **Download for Excel** (CSV) for both, audited (`reports.exported`), for staff with the export right.
 - Proposed next (U3-2b): the PDF and PoE pack of the same, the report builder (choose columns and classes, save it),
   and the saved report emailed weekly.
+
+## U4-1: HQ readiness and Generate missing (16 Dec 2026)
+
+- **HQ → Readiness** (new menu item): every programme with its topics as coloured squares (ready: a live lesson, a
+  live simulator and at least 5 quiz questions; partly ready; missing), the percentage ready and the counts. Each
+  square says its topic, lessons, simulators and questions.
+- **Generate missing** per programme: choose lessons (text), simulators (guided, practice and real job) and quizzes;
+  it shows how many of each are missing and the **cost before anything starts** (about R… for n items), with this
+  month's AI spend and budget. It won't start without the AI key, or when the cost is more than the budget left
+  (the launch's "draft the gaps" step obeys the same check). In a programme live for testing, each item goes live as
+  it is made; videos stay a separate button.
+- **AI spend:** every AI call now records its tokens per month and model (no content, no learner data); the rand
+  figure is an estimate from prices set on the server (`ANTHROPIC_PRICE_IN`, `ANTHROPIC_PRICE_OUT`, `USD_ZAR`;
+  defaults 3 and 15 US$ per million tokens and R18.50: set the real ones). HQ sets the **monthly AI budget**
+  (Settings right), audited.
+
+### Gaps we fill and best recommendations (U4-1)
+
+- *Gap (Docebo, 360Learning):* AI authoring with no view of what is missing or what it will cost. **Ours:** a readiness
+  grid and a cost check before one click (this sprint).
+- *Proposed later:* the cost per provider when a provider pays for its own AI drafts; an alert at 80% of the budget.

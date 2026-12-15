@@ -77,6 +77,7 @@ use App\Http\Controllers\Api\V1\Studio\CodeRunController;
 use App\Http\Controllers\Api\V1\Studio\FeedbackController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Studio\ProgrammeBuildController;
+use App\Http\Controllers\Api\V1\Studio\ReadinessController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
 use App\Http\Controllers\Api\V1\Workplace\MentorController;
 use App\Models\ContentComment;
@@ -543,6 +544,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::post('/programmes/{programme}/curriculum/read', [ProgrammeBuildController::class, 'read'])->middleware(['permission:programmes.manage', 'throttle:6,1'])->name('programmes.curriculum.read');
             Route::post('/programmes/{programme}/module-pack', [ProgrammeBuildController::class, 'pack'])->middleware(['permission:programmes.manage', 'throttle:6,1'])->name('programmes.module_pack');
             Route::post('/programmes/{programme}/curriculum', [ProgrammeBuildController::class, 'apply'])->middleware('permission:programmes.manage')->name('programmes.curriculum.apply');
+            // U4-1: readiness per programme and topic, the cost of generating what is missing, the monthly AI budget.
+            Route::get('/readiness', [ReadinessController::class, 'index'])->middleware('permission:content.author|content.review|content.publish')->name('readiness');
+            Route::get('/programmes/{programme}/build/estimate', [ReadinessController::class, 'estimate'])->middleware('permission:content.author')->name('programmes.build.estimate');
+            Route::put('/readiness/budget', [ReadinessController::class, 'budget'])->middleware('permission:settings.manage')->name('readiness.budget');
             Route::post('/programmes/{programme}/build', [ProgrammeBuildController::class, 'start'])->middleware(['permission:content.author', 'throttle:6,1'])->name('programmes.build.start');
             Route::post('/programmes/{programme}/build/publish', [ProgrammeBuildController::class, 'publish'])->middleware('permission:content.publish')->name('programmes.build.publish');
             // Assessment plan and question banks (Sprint 5.1a).

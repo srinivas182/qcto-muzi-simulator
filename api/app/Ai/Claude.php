@@ -69,6 +69,7 @@ final class Claude
         if (! $res->successful()) {
             throw new RuntimeException('The AI service did not answer (HTTP '.$res->status().'). Try again.');
         }
+        AiUsage::record($this->model(), (int) $res->json('usage.input_tokens', 0), (int) $res->json('usage.output_tokens', 0)); // U4-1: tokens only
         if ($res->json('stop_reason') === 'max_tokens') {
             throw new RuntimeException('The AI draft was too long and was cut off. Try a smaller batch (for example fewer questions).');
         }

@@ -47,6 +47,7 @@ return [
         ['id' => 'hq', 'section' => 'Overview', 'label' => 'Dashboard', 'icon' => 'layout-dashboard', 'path' => '/hq', 'permission' => 'platform.dashboard.view'],
         ['id' => 'hq.reports', 'section' => 'Overview', 'label' => 'Reports', 'icon' => 'chart-pie', 'path' => '/hq/reports', 'permission' => 'providers.view'],
         ['id' => 'hq.programmes', 'section' => 'Content', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/hq/programmes', 'permission' => 'programmes.view'],
+        ['id' => 'hq.readiness', 'section' => 'Content', 'label' => 'Readiness', 'icon' => 'list-checks', 'path' => '/hq/readiness', 'permission' => 'content.author'], // U4-1
         ['id' => 'hq.build', 'section' => 'Content', 'label' => 'Build a programme', 'icon' => 'wand-sparkles', 'path' => '/hq/build', 'permission' => 'content.author'], // B1
         ['id' => 'hq.trial', 'section' => 'Content', 'label' => 'Presenter trial', 'icon' => 'clapperboard', 'path' => '/hq/trial', 'permission' => 'settings.manage'], // A3
         ['id' => 'hq.presenters', 'section' => 'Content', 'label' => 'Trainer presenters', 'icon' => 'presentation', 'path' => '/hq/presenters', 'permission' => 'settings.manage'], // A4

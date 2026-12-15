@@ -73,6 +73,7 @@ export const routes: RouteObject[] = [
           // Studio cards (13 Dec 2026): a programme's own page of lessons or simulators.
           { path: 'hq/studio/scenarios/:code', lazy: async () => { const S = (await import('../pages/hq/StudioHome')).StudioProgramme; return { Component: () => <S kind="scenario" /> }; } },
           { path: 'hq/studio/courses/:code', lazy: async () => { const S = (await import('../pages/hq/StudioHome')).StudioProgramme; return { Component: () => <S kind="lesson" /> }; } },
+          { path: 'hq/readiness', lazy: page(() => import('../pages/hq/Readiness')) }, // U4-1
           { path: 'hq/build', lazy: page(() => import('../pages/hq/BuildProgramme')) }, // B1
           { path: 'hq/trial', lazy: page(() => import('../pages/hq/PresenterTrial')) }, // A3
           { path: 'hq/presenters', lazy: page(() => import('../pages/hq/TrainerPresenters')) }, // A4

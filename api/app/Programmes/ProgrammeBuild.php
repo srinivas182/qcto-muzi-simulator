@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Programmes;
 
+use App\Ai\AiUsage;
+use App\Ai\Claude;
 use App\Assessment\AssessmentPlans;
 use App\Audit\AuditLogger;
 use App\Avatar\AvatarVideos;
@@ -49,7 +51,23 @@ final class ProgrammeBuild
         private readonly AvatarVideos $avatar,
         private readonly AuditLogger $audit,
         private readonly TenantContext $context,
+        private readonly AiUsage $usage,
+        private readonly Claude $ai,
     ) {}
+
+    /**
+     * U4-1: what "Generate missing" would draft, its cost estimate in rand, and this month's AI spend and budget.
+     *
+     * @param  list<string>  $kinds
+     * @return array{counts: array<string, int>, estimate: array{items: int, zar: float}, month: array{spent: float, budget: float|null, left: float|null, calls: int}, ai: bool}
+     */
+    public function estimate(Programme $programme, array $kinds): array
+    {
+        $missing = $this->board($programme)['missing'];
+        $counts = array_intersect_key($missing, array_flip($kinds));
+
+        return ['counts' => $counts, 'estimate' => AiUsage::estimate($counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
+    }
 
     public static function key(string $programmeId): string
     {
@@ -109,6 +127,14 @@ final class ProgrammeBuild
         $running = Cache::get(self::key($programme->id));
         if (is_array($running) && ($running['status'] ?? '') === 'running' && Carbon::parse($running['at'] ?? now())->diffInMinutes(now()) < 30) {
             throw ValidationException::withMessages(['build' => 'A build is already running for this programme.']);
+        }
+        // U4-1: the AI key first, and the cost within this month's budget (when HQ set one).
+        $plan = $this->estimate($programme, $kinds);
+        if (! $plan['ai']) {
+            throw ValidationException::withMessages(['build' => 'Add the AI key in HQ → Integrations first.']);
+        }
+        if ($plan['month']['left'] !== null && $plan['estimate']['zar'] > $plan['month']['left']) {
+            throw ValidationException::withMessages(['build' => sprintf('Not enough AI budget left this month: this needs about R%.2f and R%.2f is left. Raise the monthly budget, or generate fewer kinds.', $plan['estimate']['zar'], $plan['month']['left'])]);
         }
         $board = $this->board($programme);
         $order = ['simulator', 'lesson', 'assessment'];
