@@ -109,3 +109,34 @@ Each is its own pull request, merged only when all checks pass, with a status up
 
 **Note for U2-4c:** the languages' "play" text part is at 13.1 of 15 KB. The next desks get their own text part,
 loaded with the desk.
+
+## U2-4c report: the Windows fix-it desk (16 Dec 2026)
+
+- **Text part first:** the desks' words moved to a new "sims" language part (prefix `tsd.`), loaded only when a
+  Technical Support desk opens (2.0 KB a language). The play part went back down to about 12 KB.
+- **Engine** (`web/src/sim/win/engine.ts`): from a fault and a seed, a user's Windows PC at a South African office
+  with one of six faults: a device with no driver (code 28), the Print Spooler stopped, C: almost full, too many
+  heavy start-up programs, a malicious program (an `svch0st.exe`-style look-alike running from AppData), or a service
+  the user needs set to Disabled (Windows Update, Windows Audio, DHCP Client). It knows which tools show each fault.
+- **The desk** (`WinDesk.tsx`): Device Manager (search automatically, or browse the file server, as offices do for
+  printer drivers), Services (start, stop, start-up type), Task Manager (processes by CPU, start-up apps by impact),
+  Storage with Disk Cleanup, Event Viewer (the errors a technician reads first) and Windows Security (scan,
+  quarantine). Every action answers in one line, like Windows does.
+- **Safety is marked:** ending a Windows system process, deleting the user's Documents, or switching off the
+  antivirus is a critical mistake on the fix step: it fails a real job even if the PC ends up working. Half fixes are
+  caught too (ending the malware without quarantining it; starting a disabled service).
+- **Steps** (five per case): the fault, the tool that showed it, fix it safely (ticked by the engine), check it for
+  the user (print a test page, restart and time it, scan again…), and the ticket note.
+- **Seven jobs** (`api/database/data/win`, family "Windows fix-it"): L1 a device stopped working, L1 nobody can print,
+  L2 out of space, L2 slow start-up, L3 a service switched off, L3 slow and acting strangely (malware), L4 any of the
+  six against the clock. Linked to TS-3.1, TS-3.2, TS-3.3, TS-4.1, TS-3.4, TS-1.4 and TS-6.1. All proven in CI
+  (`win-cases.test.ts`): every PC starts broken, the expert fix heals it with no harm, stored answers are recomputed.
+
+### Gaps we fill and best recommendations
+
+- *Gap (leaders such as TestOut/CompTIA labs):* scripted, one fault per lab, the same every time. **Ours:** a new PC
+  and fault per seed, a never-repeat pick, and practice "New fault" on the spot (in this sprint).
+- *Gap:* labs rarely mark unsafe actions. **Ours:** dangerous moves are critical mistakes (in this sprint).
+- *Recommended later:* Windows messages are in English (as on the office PCs learners will use); the desk's labels
+  are in all four languages. Proposed for U2-4d: the help-desk shift links these PCs to tickets, so a learner moves
+  from a ticket to the right desk with a service-level timer running.

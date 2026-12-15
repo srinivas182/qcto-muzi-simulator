@@ -299,6 +299,13 @@
     "test": "empty",
     "note": "empty"
   },
+  "win-desk": {
+    "fault": "empty",
+    "evidence": "empty",
+    "fix": "broken",
+    "verify": "empty",
+    "note": "empty"
+  },
   "git-terminal": {
     "git": "ready"
   }

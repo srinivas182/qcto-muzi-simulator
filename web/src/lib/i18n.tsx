@@ -14,12 +14,13 @@ export { format, isLocale, LOCALES, sectionKey, type Locale } from '@simuwork/co
 type Part = () => Promise<{ default: Record<string, string> }>;
 
 /** Each language loads in two parts (see packages/core/src/locales/parts.ts): learners never download staff text. */
-const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; play: Part; staff: Part; qa: Part; hq: Part; hqcode: Part }> = {
-  zu: { learner: () => import('virtual:locale/zu/learner'), play: () => import('virtual:locale/zu/play'), staff: () => import('virtual:locale/zu/staff'), qa: () => import('virtual:locale/zu/qa'), hq: () => import('virtual:locale/zu/hq'), hqcode: () => import('virtual:locale/zu/hqcode') },
-  af: { learner: () => import('virtual:locale/af/learner'), play: () => import('virtual:locale/af/play'), staff: () => import('virtual:locale/af/staff'), qa: () => import('virtual:locale/af/qa'), hq: () => import('virtual:locale/af/hq'), hqcode: () => import('virtual:locale/af/hqcode') },
-  xh: { learner: () => import('virtual:locale/xh/learner'), play: () => import('virtual:locale/xh/play'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), hq: () => import('virtual:locale/xh/hq'), hqcode: () => import('virtual:locale/xh/hqcode') },
+const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; play: Part; staff: Part; qa: Part; hq: Part; hqcode: Part; sims: Part }> = {
+  zu: { learner: () => import('virtual:locale/zu/learner'), play: () => import('virtual:locale/zu/play'), staff: () => import('virtual:locale/zu/staff'), qa: () => import('virtual:locale/zu/qa'), hq: () => import('virtual:locale/zu/hq'), hqcode: () => import('virtual:locale/zu/hqcode'), sims: () => import('virtual:locale/zu/sims') },
+  af: { learner: () => import('virtual:locale/af/learner'), play: () => import('virtual:locale/af/play'), staff: () => import('virtual:locale/af/staff'), qa: () => import('virtual:locale/af/qa'), hq: () => import('virtual:locale/af/hq'), hqcode: () => import('virtual:locale/af/hqcode'), sims: () => import('virtual:locale/af/sims') },
+  xh: { learner: () => import('virtual:locale/xh/learner'), play: () => import('virtual:locale/xh/play'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), hq: () => import('virtual:locale/xh/hq'), hqcode: () => import('virtual:locale/xh/hqcode'), sims: () => import('virtual:locale/xh/sims') },
 };
 
+const loadEnSims: Part = () => import('virtual:locale/en/sims');
 const loadEnStaff: Part = () => Promise.all([import('virtual:locale/en/staff'), import('virtual:locale/en/qa')]).then(([a, b]) => ({ default: { ...a.default, ...b.default } }));
 const loadEnHq: Part = () => Promise.all([import('virtual:locale/en/hq'), import('virtual:locale/en/hqcode')]).then(([a, b]) => ({ default: { ...a.default, ...b.default } }));
 
@@ -57,6 +58,9 @@ interface I18n {
   needHq: () => void;
   /** U1-2: English staff text has arrived (staff screens wait for it, so no raw keys flash). */
   staffReady: boolean;
+  /** U2-4c: the simulator desks' text (part "sims"); the desks call this and wait for simsReady. */
+  needSims: () => void;
+  simsReady: boolean;
 }
 
 const Ctx = createContext<I18n | null>(null);
@@ -68,10 +72,12 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   const [hq, setHq] = useState(false);
   const [enHq, setEnHq] = useState<Record<string, string>>({});
   const [enStaff, setEnStaff] = useState<Record<string, string>>({});
+  const [sims, setSims] = useState(false);
+  const [enSims, setEnSims] = useState<Record<string, string>>({});
   // Until a part has loaded, English shows (no blank labels).
   const messages = useMemo(
-    () => (locale === 'en' ? ({ ...enBase, ...enStaff, ...enHq } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`], ...loaded[`${locale}/hqcode`] }) as Messages,
-    [locale, loaded, enHq, enStaff],
+    () => (locale === 'en' ? ({ ...enBase, ...enStaff, ...enHq, ...enSims } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/hq`], ...loaded[`${locale}/hqcode`], ...loaded[`${locale}/sims`] }) as Messages,
+    [locale, loaded, enHq, enStaff, enSims],
   );
 
   // English staff text (U1-2): loads with staff screens, or the first time any screen asks for a key it lacks.
@@ -81,6 +87,12 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     loadEnStaff().then((m) => live && setEnStaff(m.default)).catch(() => undefined);
     return () => { live = false; };
   }, [staff]);
+  useEffect(() => {
+    if (!sims) return;
+    let live = true;
+    loadEnSims().then((m) => live && setEnSims(m.default)).catch(() => undefined);
+    return () => { live = false; };
+  }, [sims]);
 
   // English HQ text: needed by HQ screens in every language (it is also the fallback for untranslated keys).
   useEffect(() => {
@@ -89,13 +101,13 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     loadEnHq().then((m) => live && setEnHq(m.default)).catch(() => undefined);
     return () => { live = false; };
   }, [hq]);
-  const en = useMemo(() => ({ ...enBase, ...enStaff, ...enHq }) as Messages, [enHq, enStaff]);
+  const en = useMemo(() => ({ ...enBase, ...enStaff, ...enHq, ...enSims }) as Messages, [enHq, enStaff, enSims]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
     if (locale === 'en') return;
     let live = true;
-    const wanted: ('learner' | 'play' | 'staff' | 'qa' | 'hq' | 'hqcode')[] = ['learner', 'play', ...(staff ? ['staff' as const, 'qa' as const] : []), ...(hq ? ['hq' as const, 'hqcode' as const] : [])];
+    const wanted: ('learner' | 'play' | 'staff' | 'qa' | 'hq' | 'hqcode' | 'sims')[] = ['learner', 'play', ...(staff ? ['staff' as const, 'qa' as const] : []), ...(hq ? ['hq' as const, 'hqcode' as const] : []), ...(sims ? ['sims' as const] : [])];
     for (const part of wanted) {
       const key = `${locale}/${part}`;
       if (loaded[key]) continue;
@@ -106,7 +118,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     return () => {
       live = false;
     };
-  }, [locale, loaded, staff, hq]);
+  }, [locale, loaded, staff, hq, sims]);
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
@@ -121,7 +133,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     const lookup = (key: string): string | undefined => {
       const v = (messages as Record<string, string>)[key] ?? (en as Record<string, string>)[key] ?? lateEnglish[key];
       // A learner screen using a staff key: fetch the staff text once (the label shows as soon as it arrives).
-      if (v === undefined && !staff) queueMicrotask(() => setStaff(true));
+      if (v === undefined && key.startsWith('tsd.')) { if (!sims) queueMicrotask(() => setSims(true)); } else if (v === undefined && !staff) queueMicrotask(() => setStaff(true));
       return v;
     };
     return {
@@ -132,8 +144,10 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
       needStaff: () => setStaff(true),
       needHq: () => setHq(true),
       staffReady: Object.keys(enStaff).length > 0,
+      needSims: () => setSims(true),
+      simsReady: Object.keys(enSims).length > 0 && (locale === 'en' || loaded[`${locale}/sims`] !== undefined),
     };
-  }, [locale, messages, setLocale, en, staff, enStaff]);
+  }, [locale, messages, setLocale, en, staff, enStaff, sims, enSims, loaded]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

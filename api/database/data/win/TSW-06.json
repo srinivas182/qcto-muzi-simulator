@@ -1,0 +1,74 @@
+{
+ "code": "TSW-06",
+ "title": "The PC is slow and acting strangely",
+ "summary": "A suspicious program is eating the processor: find it, quarantine it with Windows Security and report it.",
+ "family": "Windows fix-it",
+ "difficulty": "tough",
+ "minutes": 18,
+ "weight": 2,
+ "outcomes": [
+  "TS-3.3",
+  "TS-1.4",
+  "TS-6.1"
+ ],
+ "content": {
+  "scene": "win-desk",
+  "pass_mark": 70,
+  "outcome": "TS-3.3",
+  "job": {
+   "minutes": 18,
+   "customer": ""
+  },
+  "win": {
+   "ticket": {
+    "text": "My PC is crazy slow and the fan never stops. I opened an invoice attachment yesterday."
+   },
+   "cases": [
+    {
+     "fault": "malware",
+     "seed": 11,
+     "answers": {
+      "fault": "A malicious program is running",
+      "evidence": [
+       "Task Manager",
+       "Windows Security"
+      ]
+     }
+    },
+    {
+     "fault": "malware",
+     "seed": 23,
+     "answers": {
+      "fault": "A malicious program is running",
+      "evidence": [
+       "Task Manager",
+       "Windows Security"
+      ]
+     }
+    },
+    {
+     "fault": "malware",
+     "seed": 37,
+     "answers": {
+      "fault": "A malicious program is running",
+      "evidence": [
+       "Task Manager",
+       "Windows Security"
+      ]
+     }
+    },
+    {
+     "fault": "malware",
+     "seed": 52,
+     "answers": {
+      "fault": "A malicious program is running",
+      "evidence": [
+       "Task Manager",
+       "Windows Security"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

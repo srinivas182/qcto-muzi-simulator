@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bell, BellOff, Box, CheckCircle2, Headset, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
 import { shuffledOrder, simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
 import { Button, cx } from '../ui';
@@ -20,6 +20,7 @@ const LogDesk = lazy(() => import('../../sim/soc/LogDesk'));
 const BizDesk = lazy(() => import('../../sim/biz/BizDesk'));
 const NetDesk = lazy(() => import('../../sim/net/NetDesk'));
 const NetBuildDesk = lazy(() => import('../../sim/netbuild/NetBuildDesk'));
+const WinDesk = lazy(() => import('../../sim/win/WinDesk'));
 
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
@@ -296,10 +297,10 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   if (SCENE_INFO[content.scene]?.kit === 'cli' && content.net) {
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
-        <NetDesk key={s.variant ?? 'case'} job={content.net} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
+        <SimsGate><NetDesk key={s.variant ?? 'case'} job={content.net} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
           timer={clockTag}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
-          practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />
+          practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} /></SimsGate>
       </Suspense>
     );
   }
@@ -308,8 +309,19 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   if (SCENE_INFO[content.scene]?.kit === 'build' && content.netbuild) {
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
-        <NetBuildDesk key={s.variant ?? 'case'} job={content.netbuild} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
-          timer={clockTag} onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} />
+        <SimsGate><NetBuildDesk key={s.variant ?? 'case'} job={content.netbuild} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
+          timer={clockTag} onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} /></SimsGate>
+      </Suspense>
+    );
+  }
+
+  // U2-4c: a Windows fix-it job is its own desktop, scored through the same steps (one case per variant).
+  if (SCENE_INFO[content.scene]?.kit === 'win' && content.win) {
+    return (
+      <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
+        <SimsGate><WinDesk key={s.variant ?? 'case'} job={content.win} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
+          timer={clockTag} onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
+          practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} /></SimsGate>
       </Suspense>
     );
   }
@@ -503,4 +515,11 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       </div>
     </div>
   );
+}
+
+/** U2-4c: the Technical Support desks' text loads with them (its own language part); the desk waits for it. */
+function SimsGate({ children }: { children: ReactNode }) {
+  const { needSims, simsReady, t } = useI18n();
+  useEffect(() => { needSims(); }, [needSims]);
+  return simsReady ? children : <div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>;
 }

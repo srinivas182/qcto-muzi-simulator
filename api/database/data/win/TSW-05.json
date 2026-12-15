@@ -1,0 +1,74 @@
+{
+ "code": "TSW-05",
+ "title": "A Windows service is switched off",
+ "summary": "Something the user needs has stopped working after a \"clean-up tool\" ran: find the disabled service and bring it back.",
+ "family": "Windows fix-it",
+ "difficulty": "tough",
+ "minutes": 18,
+ "weight": 2,
+ "outcomes": [
+  "TS-3.1",
+  "TS-3.2",
+  "TS-6.1"
+ ],
+ "content": {
+  "scene": "win-desk",
+  "pass_mark": 70,
+  "outcome": "TS-3.1",
+  "job": {
+   "minutes": 18,
+   "customer": ""
+  },
+  "win": {
+   "ticket": {
+    "text": "After my nephew ran a speed-up tool on my PC, something stopped working."
+   },
+   "cases": [
+    {
+     "fault": "service",
+     "seed": 11,
+     "answers": {
+      "fault": "A Windows service the user needs is disabled",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "service",
+     "seed": 23,
+     "answers": {
+      "fault": "A Windows service the user needs is disabled",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "service",
+     "seed": 37,
+     "answers": {
+      "fault": "A Windows service the user needs is disabled",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "service",
+     "seed": 52,
+     "answers": {
+      "fault": "A Windows service the user needs is disabled",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

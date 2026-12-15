@@ -27,13 +27,17 @@ export const HQ_CODE_PREFIXES = ['cj', 'cv'] as const;
  */
 export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1'] as const;
 
-export type LocalePart = 'learner' | 'play' | 'staff' | 'qa' | 'hq' | 'hqcode';
-export const LOCALE_PARTS: LocalePart[] = ['learner', 'play', 'staff', 'qa', 'hq', 'hqcode'];
+/** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
+export const SIMS_PREFIXES = ['tsd'] as const;
+
+export type LocalePart = 'learner' | 'play' | 'staff' | 'qa' | 'hq' | 'hqcode' | 'sims';
+export const LOCALE_PARTS: LocalePart[] = ['learner', 'play', 'staff', 'qa', 'hq', 'hqcode', 'sims'];
 
 export const partOf = (key: string): LocalePart => {
   const head = key.split('.')[0] ?? '';
   if ((LEARNER_PREFIXES as readonly string[]).includes(head)) return 'learner';
   if ((PLAY_PREFIXES as readonly string[]).includes(head)) return 'play';
+  if ((SIMS_PREFIXES as readonly string[]).includes(head)) return 'sims';
   if ((QA_PREFIXES as readonly string[]).includes(head)) return 'qa';
   if ((HQ_CODE_PREFIXES as readonly string[]).includes(head)) return 'hqcode';
   return (HQ_PREFIXES as readonly string[]).includes(head) ? 'hq' : 'staff';

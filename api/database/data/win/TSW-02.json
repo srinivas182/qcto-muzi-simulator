@@ -1,0 +1,74 @@
+{
+ "code": "TSW-02",
+ "title": "Nobody can print from this PC",
+ "summary": "The print queue is stuck: find the stopped service, start it so it stays started, and print a test page.",
+ "family": "Windows fix-it",
+ "difficulty": "easy",
+ "minutes": 12,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.1",
+  "TS-3.1",
+  "TS-6.1"
+ ],
+ "content": {
+  "scene": "win-desk",
+  "pass_mark": 70,
+  "outcome": "TS-4.1",
+  "job": {
+   "minutes": 12,
+   "customer": ""
+  },
+  "win": {
+   "ticket": {
+    "text": "Every time I print, nothing comes out and the document just disappears from the queue."
+   },
+   "cases": [
+    {
+     "fault": "spooler",
+     "seed": 11,
+     "answers": {
+      "fault": "The Print Spooler service has stopped",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "spooler",
+     "seed": 23,
+     "answers": {
+      "fault": "The Print Spooler service has stopped",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "spooler",
+     "seed": 37,
+     "answers": {
+      "fault": "The Print Spooler service has stopped",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "spooler",
+     "seed": 52,
+     "answers": {
+      "fault": "The Print Spooler service has stopped",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

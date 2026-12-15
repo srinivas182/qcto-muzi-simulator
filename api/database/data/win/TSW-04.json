@@ -1,0 +1,69 @@
+{
+ "code": "TSW-04",
+ "title": "The PC takes ages to start",
+ "summary": "Start-up is slow: find the programs that start with Windows and switch off the ones the user doesn't need, keeping security on.",
+ "family": "Windows fix-it",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TS-3.2",
+  "TS-6.1"
+ ],
+ "content": {
+  "scene": "win-desk",
+  "pass_mark": 70,
+  "outcome": "TS-3.2",
+  "job": {
+   "minutes": 15,
+   "customer": ""
+  },
+  "win": {
+   "ticket": {
+    "text": "My PC takes three minutes to start every morning. It used to be quick."
+   },
+   "cases": [
+    {
+     "fault": "startup",
+     "seed": 11,
+     "answers": {
+      "fault": "Too many programs start with Windows",
+      "evidence": [
+       "Task Manager"
+      ]
+     }
+    },
+    {
+     "fault": "startup",
+     "seed": 23,
+     "answers": {
+      "fault": "Too many programs start with Windows",
+      "evidence": [
+       "Task Manager"
+      ]
+     }
+    },
+    {
+     "fault": "startup",
+     "seed": 37,
+     "answers": {
+      "fault": "Too many programs start with Windows",
+      "evidence": [
+       "Task Manager"
+      ]
+     }
+    },
+    {
+     "fault": "startup",
+     "seed": 52,
+     "answers": {
+      "fault": "Too many programs start with Windows",
+      "evidence": [
+       "Task Manager"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}
