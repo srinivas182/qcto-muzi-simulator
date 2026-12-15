@@ -140,3 +140,28 @@ loaded with the desk.
 - *Recommended later:* Windows messages are in English (as on the office PCs learners will use); the desk's labels
   are in all four languages. Proposed for U2-4d: the help-desk shift links these PCs to tickets, so a learner moves
   from a ticket to the right desk with a service-level timer running.
+
+## U2-4d report: the help-desk shift (16 Dec 2026)
+
+- **Engine** (`web/src/sim/shift/engine.ts`): from a level and a seed, a morning queue at an office IT help desk:
+  three tickets (L1) to six (L4), by phone, email, walk-in or portal. Each ticket says who is affected (impact) and
+  by when (urgency); the priority comes from the impact × urgency matrix, and each priority has a service level
+  (P1 30 min, P2 1 hour, P3 2 hours, P4 4 hours). Every shift has a priority 1 ticket; no fault appears twice.
+  Behind every ticket is a real fault for a desk: the command prompt and Windows from L1, the network builder from L3.
+- **The shift** (`ShiftDesk.tsx`): set each ticket's priority, choose the first ticket, then work the queue in order.
+  "Open T-1043" opens that ticket's own desk inside the shift (the same desks and checks as their own jobs); fixed
+  there, the ticket closes with the user's reply. Shift time runs four times faster than the clock, and each ticket
+  shows its time left: a ticket fixed after its service level counts a mistake. Then the shift handover note.
+- **Customer lines are written by the engine:** no AI, so nothing about the learner leaves the PC, and it works
+  without keys (the AI customer remains for the phone-call conversations).
+- **Four jobs** (family "Help-desk shift", `api/database/data/shift`): L1 a quiet morning, L2 a busy morning, L3 a
+  network outage, L4 month-end. Linked to TS-1.2, TS-1.3, TS-1.1 and TS-6.4. CI (`shift-cases.test.ts`) recomputes
+  every stored priority and order, and checks that every ticket's desk starts broken.
+
+### Gaps we fill and best recommendations
+
+- *Gap (leaders' help-desk sims, e.g. ticket-handling e-learning):* tickets are read and answered, never fixed.
+  **Ours:** each ticket is fixed hands-on at its real desk, inside one shift clock (in this sprint).
+- *Gap:* service levels are taught as theory. **Ours:** each ticket counts down, and late fixes cost marks (in this sprint).
+- *Recommended later:* escalation (TS-1.4) as a choice on tickets the desk can't fix; a provider report of each
+  learner's priorities right and service levels met per shift (with U3-2 reports).

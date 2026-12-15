@@ -1,0 +1,103 @@
+{
+ "code": "TSH-02",
+ "title": "A busy morning at the help desk",
+ "summary": "Four tickets, one of them urgent for a whole team: prioritise, fix within the service levels and hand over.",
+ "family": "Help-desk shift",
+ "difficulty": "medium",
+ "minutes": 40,
+ "weight": 3,
+ "outcomes": [
+  "TS-1.2",
+  "TS-1.3",
+  "TS-1.1",
+  "TS-6.4"
+ ],
+ "content": {
+  "scene": "helpdesk-shift",
+  "pass_mark": 70,
+  "outcome": "TS-1.2",
+  "job": {
+   "minutes": 40,
+   "customer": ""
+  },
+  "shift": {
+   "ticket": {
+    "text": "Your shift on the IT help desk starts now. The queue is already filling up."
+   },
+   "cases": [
+    {
+     "level": 2,
+     "seed": 11,
+     "answers": {
+      "priorities": [
+       "P2",
+       "P1",
+       "P4",
+       "P3"
+      ],
+      "order": [
+       "T-1043",
+       "T-1040",
+       "T-1050",
+       "T-1048"
+      ]
+     }
+    },
+    {
+     "level": 2,
+     "seed": 23,
+     "answers": {
+      "priorities": [
+       "P1",
+       "P1",
+       "P2",
+       "P3"
+      ],
+      "order": [
+       "T-1042",
+       "T-1045",
+       "T-1046",
+       "T-1051"
+      ]
+     }
+    },
+    {
+     "level": 2,
+     "seed": 37,
+     "answers": {
+      "priorities": [
+       "P3",
+       "P1",
+       "P4",
+       "P3"
+      ],
+      "order": [
+       "T-1043",
+       "T-1042",
+       "T-1049",
+       "T-1047"
+      ]
+     }
+    },
+    {
+     "level": 2,
+     "seed": 52,
+     "answers": {
+      "priorities": [
+       "P3",
+       "P1",
+       "P3",
+       "P1"
+      ],
+      "order": [
+       "T-1044",
+       "T-1050",
+       "T-1040",
+       "T-1047"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

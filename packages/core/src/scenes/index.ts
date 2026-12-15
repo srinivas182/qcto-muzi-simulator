@@ -9,7 +9,7 @@ export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
 /** `kit`: bench (3D, the default), desk (simulated desktop apps, Sprint 6.2), talk, or code (P2a coding workbench). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs' | 'biz' | 'cli' | 'build' | 'win'; detail_kb?: number; objects: Record<string, SceneObject> }
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs' | 'biz' | 'cli' | 'build' | 'win' | 'shift'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -325,6 +325,11 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     fix: o('broken', 'The network', 'Inethiwekhi', 'Inethiwekhi', 'Die netwerk'),
     test: o('empty', 'Proof it works', 'Ubufakazi bokuthi kuyasebenza', 'Ubungqina bokuba kuyasebenza', 'Bewys dat dit werk'),
     note: o('empty', 'Handover note', 'Inothi lokudlulisa', 'Inqaku lokunikezela', 'Oorhandigingsnota'),
+  } },
+  // U2-4d: the help-desk shift. A queue of tickets, each fixed at the desk its fault needs.
+  'helpdesk-shift': { id: 'helpdesk-shift', title: 'Help-desk shift (ticket queue, priorities, service levels)', kit: 'shift', programmes: ['technical-support', 'systems-support'], objects: {
+    queue: o('empty', 'The ticket queue', 'Uhlu lwamathikithi', 'Uluhlu lweetikiti', 'Die kaartjie-tou'),
+    handover: o('empty', 'Shift handover', 'Ukudlulisela umsebenzi', 'Ukunikezela ngomsebenzi', 'Skofoorhandiging'),
   } },
   // U2-4c: the Windows fix-it desk. A user's PC with one fault, made by the engine from a seed.
   'win-desk': { id: 'win-desk', title: 'Windows fix-it (Device Manager, Services, Task Manager, Storage, Event Viewer)', kit: 'win', programmes: ['technical-support', 'systems-support'], objects: {

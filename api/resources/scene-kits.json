@@ -22,6 +22,7 @@
   "biz-numbers": "biz",
   "net-cli": "cli",
   "net-build": "build",
+  "helpdesk-shift": "shift",
   "win-desk": "win",
   "git-terminal": "git"
 }

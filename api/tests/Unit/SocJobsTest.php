@@ -8,6 +8,7 @@ use App\Learning\ScenarioContent;
 use Database\Seeders\Content\CyberLogs;
 use Database\Seeders\Content\TechnicalSupportBuild;
 use Database\Seeders\Content\TechnicalSupportCli;
+use Database\Seeders\Content\TechnicalSupportShift;
 use Database\Seeders\Content\TechnicalSupportWindows;
 use Database\Seeders\Content\TechnopreneurNumbers;
 use Tests\TestCase;
@@ -145,5 +146,31 @@ final class SocJobsTest extends TestCase
         }
         [, $problems] = ScenarioContent::clean(['scene' => 'win-desk', 'win' => ['cases' => [['fault' => 'virus', 'seed' => 1], ['fault' => 'disk', 'seed' => 2, 'answers' => ['fault' => 'x', 'evidence' => ['Regedit']]]]]]);
         $this->assertCount(3, $problems);
+    }
+
+    public function test_u2_4d_every_help_desk_shift_is_complete_and_scores(): void
+    {
+        $jobs = TechnicalSupportShift::scenarios();
+        $this->assertCount(4, $jobs);
+        foreach ($jobs as $job) {
+            [$content, $problems] = ScenarioContent::clean($job['content']);
+            $this->assertSame([], $problems, $job['code']);
+            $a = $content['shift']['cases'][0]['answers'];
+            $n = count($a['priorities']);
+            $this->assertSame($content['shift']['cases'][0]['level'] + 2, $n);
+            $events = [];
+            foreach ($a['priorities'] as $k => $p) {
+                $events[] = ['step' => 'c1prio'.($k + 1), 'action' => 'type', 'value' => 'prio'.($k + 1)."={$p}"];
+            }
+            $events[] = ['step' => 'c1first', 'action' => 'type', 'value' => "first={$a['order'][0]}"];
+            for ($k = 1; $k <= $n; $k++) {
+                $events[] = ['step' => "c1fix{$k}", 'action' => 'type', 'value' => "fix{$k}=fixed"];
+            }
+            $events[] = ['step' => 'c1handover', 'action' => 'type', 'value' => 'handover=All fixed; nothing open for the next shift.'];
+            $this->assertTrue(ScenarioContent::score($content, $events, 'job', 'c1')['passed'], $job['code']);
+            $this->assertSame(['id', 'level', 'seed'], array_keys(ScenarioContent::localise($content, 'en')['shift']['cases'][0]));
+        }
+        [, $problems] = ScenarioContent::clean(['scene' => 'helpdesk-shift', 'shift' => ['cases' => [['level' => 2, 'seed' => 1, 'answers' => ['priorities' => ['P1'], 'order' => ['T-1040']]]]]]);
+        $this->assertCount(2, $problems);
     }
 }

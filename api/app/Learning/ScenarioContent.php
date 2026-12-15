@@ -141,6 +141,9 @@ final class ScenarioContent
         if ((self::sceneKits()[$scene] ?? 'bench') === 'win') {
             return self::cleanWin($c, $scene);
         }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'shift') {
+            return self::cleanShift($c, $scene);
+        }
         if ((self::sceneKits()[$scene] ?? 'bench') === 'code') {
             return self::cleanWorkbench($c, $scene);
         }
@@ -577,6 +580,65 @@ final class ScenarioContent
         return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'win' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
     }
 
+    /** U2-4d: the same words as SHIFT_STEPS in web/src/sim/shift/practice.ts. */
+    private const SHIFT_STEPS = [
+        'prio' => ['Set the priority of this ticket: who is affected (impact) and how soon they need it (urgency).', ['Use the matrix: a whole team with a deadline today is P1; one person with no rush is P4.']],
+        'first' => ['Which ticket do you work on first?', ['The highest priority first. With the same priority, the one with less time left.']],
+        'fix' => ['Work on the next ticket: open it, fix it at its desk, and get back to the queue.', ['The ticket opens the desk the fault needs: the command prompt, Windows or the network.']],
+        'handover' => ['Hand over the shift: what you fixed, what is still open, and anything the next person must watch.', []],
+    ];
+
+    /**
+     * U2-4d: a help-desk shift. Each case is a level and a seed the shift engine turns into a queue of tickets; its
+     * answers (each ticket's priority from the impact × urgency matrix, and the right order) are proven in CI
+     * (shift-cases.test.ts). Each ticket is fixed at its own desk and checked there ("fixed"; fixed after its service
+     * level counts a mistake); the handover is the learner's own words.
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanShift(array $c, string $scene): array
+    {
+        $j = is_array($c['shift'] ?? null) ? $c['shift'] : [];
+        $problems = [];
+        $ticket = is_array($j['ticket'] ?? null) && trim((string) ($j['ticket']['text'] ?? '')) !== '' ? ['text' => mb_substr(trim((string) $j['ticket']['text']), 0, 500)] : null;
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $cases = [];
+        $steps = [];
+        foreach (array_slice(is_array($j['cases'] ?? null) ? array_values($j['cases']) : [], 0, 12) as $i => $case) {
+            $a = is_array($case) && is_array($case['answers'] ?? null) ? $case['answers'] : [];
+            $prio = array_values(array_filter((array) ($a['priorities'] ?? []), fn ($p) => in_array($p, ['P1', 'P2', 'P3', 'P4'], true)));
+            $order = array_values(array_filter((array) ($a['order'] ?? []), fn ($o) => is_string($o) && preg_match('/^T-\d{3,5}$/', $o) === 1));
+            $level = is_array($case) ? ($case['level'] ?? null) : null;
+            if (! in_array($level, [1, 2, 3, 4], true) || ! is_int($case['seed'] ?? null) || count($prio) !== $level + 2 || count($order) !== $level + 2) {
+                $problems[] = 'Case '.($i + 1).' needs a level, a seed and the answers the shift engine worked out.';
+
+                continue;
+            }
+            $id = 'c'.($i + 1);
+            $cases[] = ['id' => $id, 'level' => $level, 'seed' => (int) $case['seed'], 'answers' => ['priorities' => $prio, 'order' => $order]];
+            $plan = [];
+            foreach ($prio as $k => $p) {
+                $plan['prio'.($k + 1)] = ['prio', [$p]];
+            }
+            $plan['first'] = ['first', [$order[0]]];
+            foreach ($order as $k => $o) {
+                $plan['fix'.($k + 1)] = ['fix', ['fixed']];
+            }
+            $plan['handover'] = ['handover', ['*']];
+            foreach ($plan as $sid => [$kind, $answers]) {
+                [$prompt, $hints] = self::SHIFT_STEPS[$kind];
+                $steps[] = ['id' => $id.$sid, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints, 'why' => '', 'outcome' => $outcome, 'lesson' => null, 'critical' => false,
+                    'only' => [$id], 'sets' => [], 'wrong' => [], 'target' => $sid, 'answers' => $answers];
+            }
+        }
+        $cases === [] && $problems[] = 'Add at least one case (a level and a seed).';
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => mb_substr(trim((string) ($c['job']['customer'] ?? '')), 0, 300)] : null;
+        $variants = array_map(fn (array $k) => ['id' => $k['id'], 'label' => 'L'.$k['level'].' seed '.$k['seed'], 'start' => []], $cases);
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'shift' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
     /** P4-1: the attacks the log engine makes (web/src/sim/soc/engine.ts). */
     public const SOC_ATTACKS = ['bruteforce', 'sqli', 'portscan', 'phishing'];
 
@@ -728,7 +790,7 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net', 'netbuild', 'win']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net', 'netbuild', 'win', 'shift']));
         foreach ((array) ($out['biz']['cases'] ?? []) as $i => $case) {
             unset($out['biz']['cases'][$i]['answers']); // P4-2: like a log case, the answers stay on the server
         }
@@ -744,6 +806,9 @@ final class ScenarioContent
         }
         foreach ((array) ($out['win']['cases'] ?? []) as $i => $case) {
             unset($out['win']['cases'][$i]['answers']); // U2-4c
+        }
+        foreach ((array) ($out['shift']['cases'] ?? []) as $i => $case) {
+            unset($out['shift']['cases'][$i]['answers']); // U2-4d
         }
         // P2b-3: a Git job's reference solution never leaves the server.
         if (isset($out['git']) && is_array($out['git'])) {
