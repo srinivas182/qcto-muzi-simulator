@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { lessonReading, type ContentAssetItem, type LessonBlock } from '@simuwork/core';
 import { clipsFor, phoneLanguages, readParts } from '../lib/reader';
@@ -104,6 +104,16 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips, locale
     }
     case 'video':
       return <View style={[styles.point, { backgroundColor: c.surface, borderColor: c.line }]}><Rich text={b.text} /></View>;
+    case 'classroom': {
+      // V-1: the classroom video opens in the phone's player (it streams; nothing is kept on the phone).
+      const v = b.video_asset_id ? assets[b.video_asset_id] : undefined;
+      return v ? (
+        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(v.url)} style={[styles.point, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <T style={{ color: c.brand, fontWeight: '800' }}>{t('lv.watchClass')}</T>
+          {b.seconds ? <T variant="caption" tone="muted">{t('lv.watchClassMin', { min: Math.max(1, Math.round(b.seconds / 60)) })}</T> : null}
+        </Pressable>
+      ) : null;
+    }
     case 'check':
       return <CheckBlock b={b} onAnswer={onAnswer} />;
     case 'explainer':

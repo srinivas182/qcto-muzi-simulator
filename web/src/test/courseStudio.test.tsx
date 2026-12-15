@@ -19,6 +19,35 @@ const sent = (calls: ReturnType<typeof mockApi>, end: string, method: string) =>
 };
 
 describe('Course Studio', () => {
+  it('V-1: the classroom video shows length, HeyGen cost and balance before it starts, and refuses when the balance is too low', async () => {
+    const block = { id: 'cv000001', type: 'classroom' as const, presenter: 'sipho' as const, video_asset_id: null, seconds: null, scenes: [
+      { kind: 'presenter' as const, layout: 'title' as const, title: 'Working safely inside a PC', points: [], details: [], say: 'Sawubona, I am Sipho.' },
+      { kind: 'slide' as const, layout: 'steps' as const, title: 'The safe sequence', points: ['Shut down', 'Unplug'], details: ['', ''], say: 'First, shut down.' },
+    ] };
+    let enough = false;
+    const calls = mockApi({
+      '/platform/activities/a1': { data: lesson({ draft: { blocks: [block], i18n: {}, review: {} } }) },
+      '/platform/activities/a1/classroom-video': (init?: RequestInit) => init?.method === 'POST' ? { data: { queued: true } } : { data: {
+        seconds: 600, presenter_seconds: 120, slide_seconds: 480, cost: 27.98, configured: true, enough,
+        balance: { amount: enough ? 100 : 5, currency: 'usd' }, message: enough ? null : 'Your HeyGen balance is not sufficient: $5.00 available, about $30.78 needed. Top up in HeyGen, then try again.' } },
+    }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support/lessons/a1');
+    expect(await screen.findByText(/2 scenes/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Make video' }));
+    expect(await screen.findByText('About 10 min')).toBeInTheDocument();
+    expect(screen.getByText('2 min presenter, 8 min slides')).toBeInTheDocument();
+    expect(screen.getByText('$27.98')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Your HeyGen balance is not sufficient');
+    expect(screen.getByRole('button', { name: 'Confirm and make video' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    enough = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Make video' }));
+    expect(await screen.findByText('HeyGen balance: $100.00')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and make video' }));
+    await waitFor(() => expect(sent(calls, '/classroom-video', 'POST')).toEqual({ block_id: 'cv000001' }));
+  });
+
   it('SS-2: the lesson shows where the provider\'s material teaches it', async () => {
     mockApi({ '/platform/activities/a1': { data: lesson() }, '/platform/activities/a1/material': { data: [{ filename: 'SS_LG Module 5.pdf', kind: 'learner_guide', module: 'M05', text: 'A network designer first meets the users.' }] } }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support/lessons/a1');

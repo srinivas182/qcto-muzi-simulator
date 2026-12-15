@@ -1,0 +1,95 @@
+# Sprint V-1: classroom videos for every lesson (15 Dec 2026)
+
+Srini, 15 Dec 2026: every course needs full classroom videos, made automatically. "Write with AI" writes the script,
+"Make video" makes the video. Before it starts, HQ sees how long the video will be and what HeyGen will charge, and
+confirms. If the HeyGen balance is too low, it says so and does not start. No manual steps.
+
+## What market leaders do
+- **Synthesia, HeyGen (web studio):** multi-scene videos with an avatar and slides, but every scene is set up by hand.
+  You see the cost only after rendering, or as credits used.
+- **Coursebox, Docebo Shape, Mindsmith:** an AI course with text-to-speech narration over generated slides. There is
+  no presenter, or an avatar only on premium plans. There is no check against a video budget.
+- **Colossyan:** scenario videos with avatars. Scripts are written by hand per scene, and credits are paid per minute.
+
+## Their weaknesses for our users
+- Building a 10-minute classroom video by hand takes hours per lesson. Doing it for hundreds of QCTO lessons isn't
+  realistic.
+- Nobody shows the cost and the remaining balance *before* rendering, so a long video can fail half-way or overspend.
+- An avatar for the whole lesson is expensive (Avatar IV is $6 a minute). Slides only, with no presenter, feel cold.
+- The video isn't tied to the lesson, the outcomes or the provider's own material.
+
+## What we built
+- **Classroom video block** (`classroom`) in a lesson: up to 16 scenes, each one of these:
+  - **presenter on camera** (title layout), or
+  - **a slide with the presenter's voice**: title, points, steps, common mistakes (wrong way and right way), or a
+    quick check (the question, then the answer marked).
+
+  Each scene keeps what the slide shows and what the presenter says. HQ can edit any scene.
+- **Classroom video: write with AI** (top of Course Studio, and on the block). It writes the whole script, about
+  1,100 to 1,500 spoken words (8 to 11 minutes), from three sources: the lesson, its QCTO outcomes and the
+  provider's own material (SS-2). The scenes come in this order:
+  1. presenter opening;
+  2. what you will be able to do;
+  3. what it is;
+  4. why it matters at work (a South African story);
+  5. the steps;
+  6. a worked example;
+  7. common mistakes;
+  8. tips;
+  9. a quick check, then its answer;
+  10. presenter recap;
+  11. now practise it (the right simulator).
+
+  The script is saved into the lesson. Only lesson content goes to the AI.
+- **Make video** opens a check first:
+  - the **length** (presenter minutes and slide minutes);
+  - the **estimated HeyGen cost**;
+  - the **live HeyGen balance** (`GET /v3/users/me` → wallet).
+
+  If the balance is under the estimate plus 10%, the box says **"Your HeyGen balance is not sufficient: $X available,
+  about $Y needed. Top up in HeyGen, then try again."** and Confirm is disabled. The server checks again on Confirm.
+- **Confirm** starts one background job. The job does this:
+  1. draws every slide on the server (`SlideRenderer`: GD with the bundled Poppins fonts, 1280×720);
+  2. uploads the slides to HeyGen (`POST /v3/assets`);
+  3. starts **one HeyGen studio video** (`POST /v3/videos`, `type: studio`): presenter scenes are the avatar on camera,
+     slide scenes are the slide with the presenter's voice, and SRT captions are asked for;
+  4. checks back every minute;
+  5. stores the MP4 with the lesson (up to 500 MB);
+  6. records its length and **real cost** (the change in the balance);
+  7. in a pilot programme, publishes a live lesson again, so learners see it at once.
+
+  A second click while it is being made is refused, so a video is never paid for twice.
+- **Learners:** the video plays at the top of the lesson on the web. On data saver it waits for a tap. The phone app
+  opens it in the phone's player.
+- **Rates** are HQ settings with HeyGen's published prices as defaults:
+  - presenter on camera: `classroom.rate_presenter`, $0.10 a second;
+  - slide narration: `classroom.rate_slide`, $0.0333 a second, the higher narration price, so the estimate errs on
+    the safe side.
+
+  After the first videos, compare the real cost shown on the block, and lower the slide rate if HeyGen charges less.
+
+## Gaps we fill and best recommendations
+| Gap against the leaders | Recommendation | Status |
+|---|---|---|
+| Hours of hand work per video | AI writes the whole classroom script from the lesson, outcomes and provider material | V-1 (done) |
+| Cost seen only after rendering | Length, estimated cost and live balance before Confirm; refused when the balance is too low | V-1 (done) |
+| Avatar for the whole lesson is expensive | Presenter on camera only for opening and recap; slides with the presenter's voice for the teaching | V-1 (done) |
+| Video not tied to the lesson | One video per lesson, stored with it, published by itself in a pilot | V-1 (done) |
+| Real spend unknown | Real cost per video from the balance change, shown on the block and audited | V-1 (done) |
+| One lesson at a time | "All lessons" for a programme: total length, cost and balance check, then every video in a queue | V-2 (proposed) |
+| Big downloads on phones | A low-data copy (360p) for data saver; captions shown under the video | V-2 (proposed) |
+| English only | isiZulu, isiXhosa and Afrikaans scripts and voices | Later |
+| Fixed rates | HQ Settings screen for the two rates, and auto-adjust from real costs | V-2 (proposed) |
+
+## Checks
+- API (`LessonStudioTest::test_v1_classroom_video_...`):
+  - AI script into a classroom block;
+  - no key means it can't start;
+  - a low balance is refused, with the message;
+  - enough balance gives one studio video: presenter, slide, slide, slide, presenter, with the right avatar, voice
+    and uploaded slides;
+  - a second click is refused;
+  - the MP4 is stored, with its length (512 s) and real cost ($12.35).
+- Web (`courseStudio.test.tsx`): the estimate box shows the length, the split, the cost and the balance. It shows
+  the alert and keeps Confirm disabled when the balance is too low, and Confirm sends the block.
+- Local: Pint, PHPStan, API and web suites, lint, build. First load is 169.1 KB (limit 170 KB).

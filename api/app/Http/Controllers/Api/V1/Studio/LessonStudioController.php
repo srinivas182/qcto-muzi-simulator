@@ -9,6 +9,7 @@ use App\Audit\AuditLogger;
 use App\Avatar\AvatarVideos;
 use App\Http\Controllers\Controller;
 use App\Jobs\MakeAvatarVideo;
+use App\Jobs\MakeClassroomVideo;
 use App\Learning\ActivityCatalogue;
 use App\Learning\ContentAssets;
 use App\Learning\LessonContent;
@@ -21,11 +22,13 @@ use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Programmes\SourceExcerpts;
+use App\Video\ClassroomVideos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -188,6 +191,72 @@ final class LessonStudioController extends Controller
         return response()->json(['data' => ['script' => $script]]);
     }
 
+    /**
+     * V-1 "Write with AI" for the classroom video: writes the whole script (scenes with slides and spoken words) and
+     * puts it in the lesson's classroom block, made at the top (after the presenter intro) when there is none.
+     */
+    public function classroomScript(Request $request, Activity $activity): JsonResponse
+    {
+        $this->lessonOnly($activity);
+        $data = $request->validate(['presenter' => ['nullable', Rule::in(LessonContent::PRESENTERS)]]);
+        $presenter = $data['presenter'] ?? 'thandi';
+        $scenes = $this->studio->classroomScript($activity, $presenter);
+        $blocks = LessonStudio::draftOf($activity)['blocks'];
+        $at = collect($blocks)->search(fn (array $b) => $b['type'] === 'classroom');
+        if ($at === false) {
+            $after = collect($blocks)->search(fn (array $b) => $b['type'] === 'avatar');
+            array_splice($blocks, $after === false ? 0 : $after + 1, 0, [['id' => Str::lower(Str::random(8)), 'type' => 'classroom', 'presenter' => $presenter, 'scenes' => $scenes, 'video_asset_id' => null]]);
+        } else {
+            $blocks[$at] = ['scenes' => $scenes, 'presenter' => $presenter] + $blocks[$at];
+        }
+        $saved = $this->studio->save($activity, ['blocks' => $blocks], $this->actor($request));
+        app(AuditLogger::class)->record('activities.classroom_script_drafted', $activity, null, ['scenes' => count($scenes)], $this->actor($request));
+
+        return response()->json(['data' => $this->detail($saved)]);
+    }
+
+    /** V-1: before "Make video": how long, what it should cost, HeyGen's live balance, and whether it can start. */
+    public function classroomEstimate(Request $request, Activity $activity, ClassroomVideos $videos): JsonResponse
+    {
+        $block = $this->classroomBlock($request, $activity);
+
+        return response()->json(['data' => $videos->check($block['scenes'])]);
+    }
+
+    /** V-1: make the classroom video once HQ has confirmed the estimate. Refused when HeyGen's balance is too low. */
+    public function classroomVideo(Request $request, Activity $activity, ClassroomVideos $videos): JsonResponse
+    {
+        $block = $this->classroomBlock($request, $activity);
+        $now = MakeClassroomVideo::statusOf($activity->id, (string) $block['id']);
+        if (($now['status'] ?? null) === 'making' && Carbon::parse($now['at'])->diffInMinutes(now()) < 200) {
+            throw ValidationException::withMessages(['block_id' => 'This video is already being made. It appears here when it is ready.']);
+        }
+        $check = $videos->check($block['scenes']);
+        if (! $check['enough']) {
+            throw ValidationException::withMessages(['balance' => (string) ($check['message'] ?? 'Your HeyGen balance is not sufficient.')]);
+        }
+        /** @var User $actor */
+        $actor = $request->user();
+        Cache::put(MakeClassroomVideo::statusKey($activity->id, (string) $block['id']), ['status' => 'making', 'at' => now()->toIso8601String()], now()->addDays(7));
+        MakeClassroomVideo::dispatch($activity->id, (string) $block['id'], $actor->id);
+        app(AuditLogger::class)->record('activities.classroom_video_requested', $activity, null, ['block' => $block['id'], 'estimate_usd' => $check['cost'], 'seconds' => $check['seconds']], $actor);
+
+        return response()->json(['data' => ['queued' => true]], 202);
+    }
+
+    /** @return array<string, mixed> the classroom block named in the request, saved with its script */
+    private function classroomBlock(Request $request, Activity $activity): array
+    {
+        $this->lessonOnly($activity);
+        $data = $request->validate(['block_id' => ['required', 'string', 'regex:/^[a-z0-9]{6,12}$/']]);
+        $block = collect(LessonStudio::draftOf($activity)['blocks'])->firstWhere('id', $data['block_id']);
+        if (($block['type'] ?? '') !== 'classroom' || ($block['scenes'] ?? []) === []) {
+            throw ValidationException::withMessages(['block_id' => 'Write the classroom script first (Write with AI), and save it.']);
+        }
+
+        return $block;
+    }
+
     /** W11: a whole simulator from one description; created as an AI draft for preview, review and publishing. */
     public function describe(Request $request, Programme $programme): JsonResponse
     {
@@ -291,7 +360,8 @@ final class LessonStudioController extends Controller
             'assets' => ContentAsset::query()->whereIn('id', $assetIds->filter(fn ($id) => preg_match('/^[0-9a-f-]{36}$/', (string) $id) === 1))->get()->mapWithKeys(fn (ContentAsset $x) => [$x->id => $x->present()]),
             'ai_ready' => app(Claude::class)->configured(),
             // Presenter videos: making (since when), ready, or failed with the service's reason, per avatar block.
-            'videos' => (object) collect($draft['blocks'])->where('type', 'avatar')->mapWithKeys(fn ($b) => [$b['id'] => MakeAvatarVideo::statusOf($a->id, (string) $b['id'])])->filter()->all(),
+            'videos' => (object) collect($draft['blocks'])->whereIn('type', ['avatar', 'classroom'])->mapWithKeys(fn ($b) => [$b['id'] => $b['type'] === 'classroom'
+                ? MakeClassroomVideo::statusOf($a->id, (string) $b['id']) : MakeAvatarVideo::statusOf($a->id, (string) $b['id'])])->filter()->all(),
         ];
     }
 

@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Jobs;
+
+use App\Audit\AuditLogger;
+use App\Avatar\HeyGen;
+use App\Learning\ContentAssets;
+use App\Learning\LessonStudio;
+use App\Models\Activity;
+use App\Models\User;
+use App\Programmes\PilotLive;
+use App\Tenancy\TenantContext;
+use App\Video\SlideRenderer;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * V-1: makes a lesson's classroom video in one go. Draws every slide, uploads them to HeyGen, starts one HeyGen
+ * "studio" video (presenter scenes on camera, slide scenes with the presenter's voice), checks back every minute,
+ * then stores the MP4 with the lesson and puts it in the classroom block, with its length and real cost. In a pilot
+ * programme a live lesson is published again at once, so learners see it without anyone clicking Publish.
+ */
+final class MakeClassroomVideo implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /** One step per run; waiting is a new job carrying the video id, so a retry never pays for a second video. */
+    public int $tries = 1;
+
+    public int $timeout = 900;
+
+    /** A long video can take a while: checks for up to three hours. */
+    public const MAX_POLLS = 180;
+
+    /** A classroom video is long: up to 500 MB (720p, about 15 minutes at most). */
+    public const MAX_KB = 512000;
+
+    public function __construct(public readonly string $activityId, public readonly string $blockId, public readonly string $actorId,
+        public ?string $videoId = null, public int $polls = 0, public ?float $balanceBefore = null) {}
+
+    public static function statusKey(string $activityId, string $blockId): string
+    {
+        return "classroom-video:{$activityId}:{$blockId}";
+    }
+
+    /** @return array{status: string, at: string, error?: string}|null */
+    public static function statusOf(string $activityId, string $blockId): ?array
+    {
+        $s = Cache::get(self::statusKey($activityId, $blockId));
+
+        return is_array($s) ? $s : null;
+    }
+
+    private function mark(string $status, ?string $error = null): void
+    {
+        $prev = self::statusOf($this->activityId, $this->blockId);
+        Cache::put(self::statusKey($this->activityId, $this->blockId), ['status' => $status, 'at' => $status === 'making' && $prev !== null && $prev['status'] === 'making' ? $prev['at'] : now()->toIso8601String()]
+            + ($error === null ? [] : ['error' => $error]), now()->addDays(7));
+    }
+
+    private function later(): void
+    {
+        self::dispatch($this->activityId, $this->blockId, $this->actorId, $this->videoId, $this->polls + 1, $this->balanceBefore)->delay(60);
+    }
+
+    public function handle(HeyGen $heygen, SlideRenderer $slides, TenantContext $context, ContentAssets $assets, LessonStudio $studio, AuditLogger $audit): void
+    {
+        $context->runAs(null, function () use ($heygen, $slides, $assets, $studio, $audit): void {
+            $a = Activity::query()->find($this->activityId);
+            $actor = User::query()->find($this->actorId);
+            $block = $a === null ? null : collect(LessonStudio::draftOf($a)['blocks'])->firstWhere('id', $this->blockId);
+            if ($a === null || $actor === null || ($block['type'] ?? '') !== 'classroom') {
+                return;
+            }
+            try {
+                if ($this->videoId === null) {
+                    $this->balanceBefore = $this->balanceUsd($heygen);
+                    $this->videoId = $heygen->startStudio($this->scenes($heygen, $slides, $a, $block), $a->title);
+                    $this->mark('making');
+                    $this->later();
+
+                    return;
+                }
+                $s = $heygen->status($this->videoId);
+            } catch (\Throwable $e) {
+                Log::warning('Classroom video failed', ['activity' => $a->id, 'block' => $this->blockId, 'error' => $e->getMessage()]);
+                $this->mark('failed', $e->getMessage());
+
+                return;
+            }
+            if ($s['status'] === 'failed') {
+                $this->mark('failed', 'HeyGen could not make this video'.(is_string($s['error']) && $s['error'] !== '' ? ': '.mb_substr($s['error'], 0, 200) : '.').' Check the presenter in HQ Settings, then make it again.');
+
+                return;
+            }
+            if ($s['status'] !== 'completed' || ! is_string($s['url']) || $s['url'] === '') {
+                $this->polls >= self::MAX_POLLS ? $this->mark('failed', 'The video took over three hours. Check it in HeyGen, then make it again.') : $this->later();
+
+                return;
+            }
+            $tmp = (string) tempnam(sys_get_temp_dir(), 'classroom');
+            Http::timeout(600)->sink($tmp)->get($s['url']);
+            $asset = $assets->store(new UploadedFile($tmp, "classroom-{$this->blockId}.mp4", 'video/mp4', null, true), 'video', $actor, self::MAX_KB);
+            @unlink($tmp);
+            $after = $this->balanceUsd($heygen);
+            $cost = $this->balanceBefore !== null && $after !== null && $this->balanceBefore >= $after ? round($this->balanceBefore - $after, 2) : null;
+            $seconds = is_numeric($s['duration']) ? (int) round((float) $s['duration']) : null;
+            $draft = LessonStudio::draftOf($a);
+            $blocks = array_map(fn ($b) => $b['id'] === $this->blockId ? ['video_asset_id' => $asset->id, 'seconds' => $seconds] + $b : $b, $draft['blocks']);
+            $a = $studio->save($a, ['blocks' => $blocks], $actor);
+            $audit->record('activities.classroom_video_made', $a, null, ['block' => $this->blockId, 'asset' => $asset->id, 'seconds' => $seconds, 'cost_usd' => $cost], $actor);
+            if ($a->status === Activity::PUBLISHED && PilotLive::allows($a)) {
+                try {
+                    $studio->publish($a, $actor);
+                } catch (ValidationException $e) {
+                    Log::info('Classroom video made; the lesson could not be published again', ['activity' => $a->id, 'errors' => $e->errors()]);
+                }
+            }
+            Cache::put(self::statusKey($this->activityId, $this->blockId), ['status' => 'ready', 'at' => now()->toIso8601String(), 'cost' => $cost], now()->addDays(30));
+        }, platform: true);
+    }
+
+    private function balanceUsd(HeyGen $heygen): ?float
+    {
+        try {
+            $b = $heygen->balance();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $b !== null && $b['currency'] === 'usd' ? $b['amount'] : null;
+    }
+
+    /**
+     * HeyGen scenes: presenter scenes are the avatar on camera; slide scenes are the drawn slide with the presenter's
+     * voice. Only lesson content goes to HeyGen.
+     *
+     * @param  array<string, mixed>  $block
+     * @return list<array<string, mixed>>
+     */
+    private function scenes(HeyGen $heygen, SlideRenderer $slides, Activity $a, array $block): array
+    {
+        [$avatar, $voice] = $heygen->look((string) ($block['presenter'] ?? 'thandi'));
+        $footer = 'Julo Code Simulators · '.$a->version->programme->title.' · '.$a->title;
+        $all = (array) $block['scenes'];
+        $out = [];
+        foreach ($all as $i => $scene) {
+            if ($scene['kind'] === 'presenter') {
+                $out[] = ['type' => 'avatar_video', 'input' => ['type' => 'avatar', 'avatar_id' => $avatar, 'voice_id' => $voice, 'script' => $scene['say']]];
+
+                continue;
+            }
+            // A check's answer scene shows the right answer marked (the scene before it asked the question).
+            $reveal = $scene['layout'] === 'check' && $i > 0 && ($all[$i - 1]['layout'] ?? '') === 'check' && ($all[$i - 1]['title'] ?? '') === $scene['title'];
+            $png = $slides->render($scene, $footer, $i + 1, count($all), $reveal);
+            $asset = $heygen->uploadImage($png, "slide-{$this->blockId}-{$i}.png");
+            $out[] = ['type' => 'image', 'source' => ['type' => 'asset_id', 'asset_id' => $asset], 'script' => $scene['say'], 'voice_id' => $voice];
+        }
+
+        return $out;
+    }
+}

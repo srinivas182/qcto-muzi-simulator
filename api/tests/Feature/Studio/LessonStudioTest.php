@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Studio;
 
+use App\Jobs\MakeClassroomVideo;
 use App\Learning\LessonContent;
 use App\Learning\LessonStudio;
 use App\Models\Activity;
@@ -16,6 +17,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -236,5 +238,82 @@ final class LessonStudioTest extends AccessTestCase
         $this->assertGreaterThanOrEqual(1, $data['summary']['lessons']);
         $this->assertSame(0, $data['summary']['banked']);
         $this->assertSame(count($data['outcomes']), $data['summary']['outcomes']);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function classroomScenes(): array
+    {
+        $say = fn (int $n) => implode(' ', array_fill(0, $n, 'word'));
+
+        return [
+            ['kind' => 'presenter', 'layout' => 'title', 'title' => 'Working safely inside a PC', 'points' => ['Technical Support'], 'say' => 'Sawubona, I am Sipho. '.$say(90)],
+            ['kind' => 'slide', 'layout' => 'steps', 'title' => 'The safe sequence', 'points' => ['Shut down', 'Unplug', 'Drain', 'Strap'], 'say' => $say(140)],
+            ['kind' => 'slide', 'layout' => 'mistakes', 'title' => 'Common mistakes', 'points' => ['Standby is not off'], 'details' => ['Unplug it'], 'say' => $say(120)],
+            ['kind' => 'slide', 'layout' => 'check', 'title' => 'What do you do first?', 'points' => ['Open the case', 'Unplug'], 'answer' => 1, 'say' => $say(40)],
+            ['kind' => 'presenter', 'layout' => 'title', 'title' => 'Key points', 'points' => [], 'say' => $say(90)],
+        ];
+    }
+
+    public function test_v1_classroom_video_script_estimate_balance_check_and_one_video_into_the_lesson(): void
+    {
+        Storage::fake('public');
+        $id = $this->lesson();
+        $this->hq('PATCH', "/activities/{$id}", ['blocks' => self::BLOCKS])->assertOk();
+
+        // Write with AI: the whole script goes into a classroom block at the top.
+        Http::fake(['api.anthropic.com/*' => Http::response(self::aiAnswer(['scenes' => self::classroomScenes()]))]);
+        $draft = $this->hq('POST', "/activities/{$id}/classroom-script", ['presenter' => 'sipho'])->assertOk()->json('data.draft.blocks');
+        $this->assertSame('classroom', $draft[0]['type']);
+        $this->assertCount(5, $draft[0]['scenes']);
+        $this->assertSame(1, $draft[0]['scenes'][3]['answer']);
+        Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), 'Wear an antistatic strap'));
+        $block = $draft[0]['id'];
+
+        // No HeyGen key: the estimate says so and nothing can start.
+        $this->hq('GET', "/activities/{$id}/classroom-video?block_id={$block}")->assertOk()->assertJsonPath('data.configured', false)->assertJsonPath('data.enough', false);
+
+        // With a key: presenter seconds at $0.10, slide seconds at $0.0333; the live balance decides.
+        [$hqUser, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
+        $this->hq('PUT', '/settings/avatar', ['key' => 'hg_test_key_1234567890', 'sipho' => 'av1|vo1'], $hq)->assertOk();
+        $balances = [2.5, 2.5, 100.0, 100.0, 87.65];
+        Http::fake([
+            'api.heygen.com/v3/users/me' => function () use (&$balances) {
+                return Http::response(['data' => ['wallet' => ['remaining_balance' => array_shift($balances) ?? 87.65, 'currency' => 'usd']]]);
+            },
+            'api.heygen.com/v3/assets' => Http::response(['data' => ['asset_id' => 'img1', 'url' => 'https://x', 'mime_type' => 'image/png', 'size_bytes' => 1]]),
+            'api.heygen.com/v3/videos' => Http::response(['data' => ['video_id' => 'vid1']]),
+            'api.heygen.com/v3/videos/vid1' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/vid1.mp4', 'duration' => 512.4]]),
+            'files.heygen.test/*' => Http::response((string) file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
+        ]);
+        $e = $this->hq('GET', "/activities/{$id}/classroom-video?block_id={$block}")->assertOk()->json('data');
+        $this->assertSame([true, false], [$e['configured'], $e['enough']]);
+        $this->assertGreaterThan(60, $e['presenter_seconds']);
+        $this->assertGreaterThan(100, $e['slide_seconds']);
+        $this->assertStringContainsString('Your HeyGen balance is not sufficient', (string) $e['message']);
+        $this->hq('POST', "/activities/{$id}/classroom-video", ['block_id' => $block])->assertUnprocessable()->assertJsonValidationErrors('balance');
+
+        // Enough balance: slides are drawn and uploaded, one studio video starts, and the MP4 lands in the lesson.
+        Queue::fake();
+        $this->hq('POST', "/activities/{$id}/classroom-video", ['block_id' => $block])->assertAccepted();
+        $this->hq('POST', "/activities/{$id}/classroom-video", ['block_id' => $block])->assertUnprocessable(); // already being made: never pays twice
+        app()->call([new MakeClassroomVideo($id, $block, $hqUser->id), 'handle']);
+        $next = Queue::pushed(MakeClassroomVideo::class)->last();
+        $this->assertSame(['vid1', 1, 100.0], [$next->videoId, $next->polls, $next->balanceBefore]);
+        Http::assertSent(function (HttpRequest $r): bool {
+            $d = $r->data();
+            if (! str_ends_with($r->url(), '/v3/videos') || ($d['type'] ?? '') !== 'studio') {
+                return false;
+            }
+
+            return array_column($d['scenes'], 'type') === ['avatar_video', 'image', 'image', 'image', 'avatar_video']
+                && $d['scenes'][0]['input']['avatar_id'] === 'av1' && $d['scenes'][1]['voice_id'] === 'vo1' && $d['scenes'][1]['source']['asset_id'] === 'img1';
+        });
+        app()->call([$next, 'handle']);
+        $made = collect((array) $this->hq('GET', "/activities/{$id}")->assertOk()->json('data.draft.blocks'))->firstWhere('type', 'classroom');
+        $this->assertNotNull($made['video_asset_id']);
+        $this->assertSame(512, $made['seconds']);
+        $this->assertSame('ready', $this->hq('GET', "/activities/{$id}")->json("data.videos.{$block}.status"));
+        $this->assertEquals(12.35, $this->hq('GET', "/activities/{$id}")->json("data.videos.{$block}.cost"));
+        $this->assertAudited('activities.classroom_video_made');
     }
 }

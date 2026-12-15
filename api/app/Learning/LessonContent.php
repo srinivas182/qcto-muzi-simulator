@@ -32,7 +32,14 @@ use Illuminate\Support\Str;
  */
 final class LessonContent
 {
-    public const TYPES = ['text', 'keypoints', 'image', 'narration', 'video', 'check', 'try', 'explainer', 'avatar', 'cards', 'mistakes'];
+    public const TYPES = ['text', 'keypoints', 'image', 'narration', 'video', 'check', 'try', 'explainer', 'avatar', 'cards', 'mistakes', 'classroom'];
+
+    /** V-1: a classroom video's scenes: the presenter on camera, or a slide the presenter's voice talks over. */
+    public const SCENE_KINDS = ['presenter', 'slide'];
+
+    public const SCENE_LAYOUTS = ['title', 'bullets', 'steps', 'mistakes', 'check'];
+
+    public const MAX_SCENES = 16;
 
     /** The explainer's picture library (drawn on the phone; keep in step with packages/core/src/explainer.ts). */
     public const ICONS = ['tool', 'screwdriver', 'phone', 'laptop', 'monitor', 'printer', 'network', 'server', 'cloud', 'lock', 'shield', 'warning', 'fire', 'plug', 'battery', 'bolt', 'chip', 'drone', 'robot', 'code', 'bug', 'chart', 'database', 'headset', 'chat', 'person', 'team', 'customer', 'clock', 'calendar', 'money', 'receipt', 'checklist', 'ticket', 'mail', 'idea', 'check', 'cross', 'search', 'gear', 'recycle', 'glove', 'goggles', 'map', 'wind', 'star', 'rocket', 'handshake'];
@@ -44,13 +51,45 @@ final class LessonContent
         'text' => ['body'], 'keypoints' => ['items'], 'image' => ['alt'], 'narration' => ['script'],
         'video' => ['text'], 'check' => ['prompt', 'options', 'explain', 'hint'], 'try' => [],
         'explainer' => ['captions', 'highlights'], 'avatar' => ['script'], 'cards' => ['fronts', 'backs'],
-        'mistakes' => ['wrongs', 'rights', 'whys'],
+        'mistakes' => ['wrongs', 'rights', 'whys'], 'classroom' => [],
     ];
 
     public const LOCALES = ['zu', 'xh', 'af'];
 
     /** P3-1: room for a question bank (about 20 bank checks) besides the lesson itself. */
     public const MAX_BLOCKS = 60;
+
+    /**
+     * V-1: a classroom video's scenes, cleaned: kind, layout, title, up to 6 points (with optional details) and the
+     * words spoken. A check slide keeps which point is the right answer.
+     *
+     * @return list<array{kind: string, layout: string, title: string, points: list<string>, details: list<string>, say: string, answer?: int}>
+     */
+    public static function cleanScenes(mixed $scenes): array
+    {
+        $out = [];
+        foreach (array_slice(is_array($scenes) ? array_values($scenes) : [], 0, self::MAX_SCENES) as $x) {
+            if (! is_array($x)) {
+                continue;
+            }
+            $say = mb_substr(trim((string) preg_replace('/\s+/', ' ', (string) ($x['say'] ?? ''))), 0, 2000);
+            $title = mb_substr(trim((string) ($x['title'] ?? '')), 0, 90);
+            if ($say === '' || $title === '') {
+                continue;
+            }
+            $points = array_values(array_filter(array_map(fn ($p) => mb_substr(trim((string) $p), 0, 120), array_slice((array) ($x['points'] ?? []), 0, 6)), fn ($p) => $p !== ''));
+            $details = array_map(fn ($i) => mb_substr(trim((string) (((array) ($x['details'] ?? []))[$i] ?? '')), 0, 120), array_keys($points));
+            $kind = in_array($x['kind'] ?? '', self::SCENE_KINDS, true) ? (string) $x['kind'] : 'slide';
+            $layout = in_array($x['layout'] ?? '', self::SCENE_LAYOUTS, true) ? (string) $x['layout'] : ($kind === 'presenter' ? 'title' : 'bullets');
+            $scene = ['kind' => $kind, 'layout' => $layout, 'title' => $title, 'points' => $points, 'details' => $details, 'say' => $say];
+            if ($layout === 'check') {
+                $scene['answer'] = max(0, min(count($points) - 1, (int) ($x['answer'] ?? 0)));
+            }
+            $out[] = $scene;
+        }
+
+        return $out;
+    }
 
     /**
      * Normalise blocks and list what is wrong (for saving a draft, problems are allowed; for publishing, not).
@@ -126,6 +165,13 @@ final class LessonContent
                     $block['video_asset_id'] = isset($b['video_asset_id']) && $b['video_asset_id'] !== '' ? (string) $b['video_asset_id'] : null;
                     $block['low_asset_id'] = isset($b['low_asset_id']) && $b['low_asset_id'] !== '' ? (string) $b['low_asset_id'] : null;
                     $block['script'] === '' && $problems[] = "Block {$n}: write what the presenter says.";
+                    break;
+                case 'classroom':
+                    $block['presenter'] = in_array($b['presenter'] ?? '', self::PRESENTERS, true) ? (string) $b['presenter'] : 'thandi';
+                    $block['scenes'] = self::cleanScenes($b['scenes'] ?? []);
+                    $block['video_asset_id'] = isset($b['video_asset_id']) && $b['video_asset_id'] !== '' ? (string) $b['video_asset_id'] : null;
+                    $block['seconds'] = isset($b['seconds']) ? max(0, (int) $b['seconds']) : null;
+                    $block['scenes'] === [] && $problems[] = "Block {$n}: a classroom video needs its script (use Write with AI).";
                     break;
                 case 'cards':
                     $fronts = array_slice(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 200), (array) ($b['fronts'] ?? [])), 0, 12);
