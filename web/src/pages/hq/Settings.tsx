@@ -82,7 +82,7 @@ const SECTIONS: { id: SectionId; group: 'set.g.content' | 'set.g.messages'; titl
   { id: 'ai', group: 'set.g.content', title: 'set.ai.title', icon: KeyRound, words: 'ai claude anthropic key model coach studio' },
   { id: 'voices', group: 'set.g.content', title: 'set.v.title', icon: AudioLines, words: 'voice azure readspeaker speech audio isizulu isixhosa' },
   { id: 'avatar', group: 'set.g.content', title: 'set.av.title', icon: Clapperboard, words: 'presenter video heygen synthesia avatar thandi sipho' },
-  { id: 'pictures', group: 'set.g.content', title: 'set.pic.title', icon: ImageIcon, words: 'pictures photos images pexels openai classroom video slides' },
+  { id: 'pictures', group: 'set.g.content', title: 'cv.pic.title', icon: ImageIcon, words: 'pictures photos images pexels openai classroom video slides' },
   { id: 'email', group: 'set.g.messages', title: 'set.mail.title', icon: Mail, words: 'email smtp brevo mail sender' },
 ];
 

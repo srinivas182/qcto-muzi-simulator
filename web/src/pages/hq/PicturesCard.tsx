@@ -20,7 +20,7 @@ export function PicturesCard() {
   const [openai, setOpenai] = useState('');
   const save = useMutation({
     mutationFn: (body: Record<string, string>) => api<{ data: Pictures }>('/platform/settings/pictures', { method: 'PUT', body }),
-    onSuccess: (r) => { qc.setQueryData(['settings-pictures'], r); setPexels(''); setOpenai(''); toast(t('set.pic.saved')); },
+    onSuccess: (r) => { qc.setQueryData(['settings-pictures'], r); setPexels(''); setOpenai(''); toast(t('cv.pic.saved')); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors).flat().join(' ') || e.message : t('common.error'), 'error'),
   });
   const p = q.data?.data;
@@ -38,18 +38,18 @@ export function PicturesCard() {
       <div className="flex flex-wrap items-start gap-3">
         <ImageIcon className="mt-0.5 size-5 text-brand" />
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">{t('set.pic.title')}<Badge tone={p.configured ? 'success' : 'warning'}>{t(p.configured ? 'set.ai.on' : 'set.ai.off')}</Badge></p>
-          <p className="mt-1 text-[13px] text-muted">{t('set.pic.lead')}</p>
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">{t('cv.pic.title')}<Badge tone={p.configured ? 'success' : 'warning'}>{t(p.configured ? 'set.ai.on' : 'set.ai.off')}</Badge></p>
+          <p className="mt-1 text-[13px] text-muted">{t('cv.pic.lead')}</p>
         </div>
       </div>
       <form onSubmit={submit} className="mt-4 grid gap-3">
-        <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('set.pic.pexels')}
+        <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('cv.pic.pexels')}
           <RevealInput type="password" autoComplete="off" spellCheck={false} value={pexels} onChange={(e) => setPexels(e.target.value)} placeholder={p.pexels ? `••••${p.pexels}` : ''} className={field} />
-          <span className="font-normal text-muted">{t('set.pic.pexelsHint')}</span>
+          <span className="font-normal text-muted">{t('cv.pic.pexelsHint')}</span>
         </label>
-        <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('set.pic.openai')}
+        <label className="grid gap-1 text-[13px] font-semibold text-ink">{t('cv.pic.openai')}
           <RevealInput type="password" autoComplete="off" spellCheck={false} value={openai} onChange={(e) => setOpenai(e.target.value)} placeholder={p.openai ? `••••${p.openai}` : 'sk-…'} className={field} />
-          <span className="font-normal text-muted">{t('set.pic.openaiHint')}</span>
+          <span className="font-normal text-muted">{t('cv.pic.openaiHint')}</span>
         </label>
         <div><Button type="submit" loading={save.isPending} disabled={!pexels.trim() && !openai.trim()}>{t('common.save')}</Button></div>
       </form>

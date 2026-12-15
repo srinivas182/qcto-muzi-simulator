@@ -109,8 +109,8 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
   // "Make video" first shows the length, the HeyGen cost and the live balance, and only starts on Confirm.
   const classroom = blocks.find((x) => x.type === 'classroom');
   const writeClassroom = guard(() => {
-    if (classroom?.type === 'classroom' && classroom.scenes.length > 0 && !window.confirm(t('ls.cv.replace'))) return;
-    call.mutate({ path: '/classroom-script', body: { presenter: classroom?.type === 'classroom' ? classroom.presenter : 'thandi' }, msg: t('ls.cv.written') });
+    if (classroom?.type === 'classroom' && classroom.scenes.length > 0 && !window.confirm(t('cv.replace'))) return;
+    call.mutate({ path: '/classroom-script', body: { presenter: classroom?.type === 'classroom' ? classroom.presenter : 'thandi' }, msg: t('cv.written') });
   });
   const writingClassroom = call.isPending && call.variables?.path === '/classroom-script';
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -124,7 +124,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
   };
   const classroomVideo = useMutation({
     mutationFn: (blockId: string) => api(`/platform/activities/${a.id}/classroom-video`, { method: 'POST', body: { block_id: blockId } }),
-    onSuccess: () => { setConfirming(null); toast(t('ls.cv.queued')); setMaking(true); void videos.refetch(); },
+    onSuccess: () => { setConfirming(null); toast(t('cv.queued')); setMaking(true); void videos.refetch(); },
     onError: (e) => toast(errorText(e, t('common.error')), 'error'),
   });
 
@@ -150,7 +150,7 @@ function Editor({ code, a, t }: { code: string; a: StudioActivityDetail; t: Retu
         </div>
         <div className="flex flex-wrap gap-2">
           {author && a.ai_ready && locale === 'en' && <Button variant="secondary" icon={<Sparkles className="size-4" />} loading={call.isPending && call.variables?.path === '/ai-draft'} onClick={() => (blocks.length && !window.confirm(t('ls.aiReplace')) ? undefined : call.mutate({ path: '/ai-draft', msg: t('ls.aiDone') }))}>{t('ls.aiDraft')}</Button>}
-          {author && a.ai_ready && locale === 'en' && <Button variant="secondary" icon={<MonitorPlay className="size-4" />} loading={call.isPending && call.variables?.path === '/classroom-script'} onClick={writeClassroom}>{t('ls.cv.write')}</Button>}
+          {author && a.ai_ready && locale === 'en' && <Button variant="secondary" icon={<MonitorPlay className="size-4" />} loading={call.isPending && call.variables?.path === '/classroom-script'} onClick={writeClassroom}>{t('cv.write')}</Button>}
           {author && a.ai_ready && locale !== 'en' && <Button variant="secondary" icon={<Languages className="size-4" />} loading={call.isPending && call.variables?.path === '/translate'} onClick={guard(() => call.mutate({ path: '/translate', body: { locales: [locale] }, msg: t('ls.translated') }))}>{t('ls.aiTranslate')}</Button>}
           {author && <Button variant="secondary" icon={<Save className="size-4" />} disabled={!dirty} loading={call.isPending && call.variables?.method === 'PATCH'} onClick={save}>{t('common.save')}</Button>}
           {publisher && <Button icon={<Upload className="size-4" />} loading={call.isPending && call.variables?.path === '/publish'} onClick={guard(() => call.mutate({ path: '/publish', msg: t('ls.publishedMsg') }))}>{t('ls.publish')}</Button>}
@@ -300,7 +300,7 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
             : b.video_asset_id ? <p className="text-[12px] text-muted">{t('ls.avatarMade')}</p> : null}
         {/* V-1c (Srini, 15 Dec): one video button per lesson. The lesson's video is the classroom video (it has its own
             presenter opening and recap); this short intro is spoken by the animated narrator. */}
-        <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12px] text-muted">{t(hasClassroom ? 'ls.cv.introNote' : 'ls.cv.introUse')}</p>
+        <p className="rounded-lg bg-surface-2 px-3 py-2 text-[12px] text-muted">{t(hasClassroom ? 'cv.introNote' : 'cv.introUse')}</p>
         {b.video_asset_id && assets[b.video_asset_id]?.url && <video src={assets[b.video_asset_id]!.url} controls preload="metadata" className="aspect-video w-full max-w-xl rounded-lg bg-black object-contain" aria-label={t('ls.avatarPreview')} />}
       </div>
     );
@@ -478,7 +478,7 @@ function ClassroomEditor({ b, onChange, readOnly, assets, video, busy, onScript,
   const url = b.video_asset_id ? assets[b.video_asset_id]?.url : undefined;
   return (
     <div className="space-y-3">
-      <p className="text-[13px] text-muted">{t('ls.cv.lead')}</p>
+      <p className="text-[13px] text-muted">{t('cv.lead')}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
           <span className="mb-1 block text-[12px] font-semibold text-ink">{t('ls.f.presenter')}</span>
@@ -486,37 +486,37 @@ function ClassroomEditor({ b, onChange, readOnly, assets, video, busy, onScript,
             <option value="thandi">{t('av.name.thandi')}</option><option value="sipho">{t('av.name.sipho')}</option>
           </select>
         </label>
-        {!readOnly && onScript && <Button size="sm" variant="secondary" icon={<Sparkles className="size-4" />} loading={scripting} onClick={onScript}>{t('ls.cv.write')}</Button>}
-        {b.scenes.length > 0 && <span className="text-[12px] font-semibold text-muted">{t('ls.cv.size', { n: b.scenes.length, min: mins(words / 2.3) })}</span>}
+        {!readOnly && onScript && <Button size="sm" variant="secondary" icon={<Sparkles className="size-4" />} loading={scripting} onClick={onScript}>{t('cv.write')}</Button>}
+        {b.scenes.length > 0 && <span className="text-[12px] font-semibold text-muted">{t('cv.size', { n: b.scenes.length, min: mins(words / 2.3) })}</span>}
       </div>
       {b.scenes.map((s, i) => (
         <details key={i} className="rounded-xl border border-line p-3" open={false}>
-          <summary className="cursor-pointer text-[13px] font-semibold text-ink">{i + 1}. {s.kind === 'presenter' ? t('ls.cv.onCamera') : t('ls.cv.slide')} · {s.title}</summary>
+          <summary className="cursor-pointer text-[13px] font-semibold text-ink">{i + 1}. {s.kind === 'presenter' ? t('cv.onCamera') : t('cv.slide')} · {s.title}</summary>
           <div className="mt-3 space-y-2">
             <div className="grid gap-2 sm:grid-cols-2">
-              <select aria-label={t('ls.cv.kind')} value={s.kind} disabled={readOnly} onChange={(e) => set(i, { kind: e.target.value as ClassroomScene['kind'] })} className={inputClass}>
-                <option value="presenter">{t('ls.cv.onCamera')}</option><option value="slide">{t('ls.cv.slide')}</option>
+              <select aria-label={t('cv.kind')} value={s.kind} disabled={readOnly} onChange={(e) => set(i, { kind: e.target.value as ClassroomScene['kind'] })} className={inputClass}>
+                <option value="presenter">{t('cv.onCamera')}</option><option value="slide">{t('cv.slide')}</option>
               </select>
-              <select aria-label={t('ls.cv.layout')} value={s.layout} disabled={readOnly} onChange={(e) => set(i, { layout: e.target.value as ClassroomScene['layout'] })} className={inputClass}>
-                {SCENE_LAYOUTS.map((l) => <option key={l} value={l}>{t(`ls.cv.l.${l}` as MessageKey)}</option>)}
+              <select aria-label={t('cv.layout')} value={s.layout} disabled={readOnly} onChange={(e) => set(i, { layout: e.target.value as ClassroomScene['layout'] })} className={inputClass}>
+                {SCENE_LAYOUTS.map((l) => <option key={l} value={l}>{t(`cv.l.${l}` as MessageKey)}</option>)}
               </select>
             </div>
-            <Text label={t('ls.cv.title')} value={s.title} readOnly={readOnly} onChange={(title) => set(i, { title })} />
-            <Text label={t('ls.cv.points')} rows={4} value={s.points.map((p, j) => (s.details[j] ? `${p} | ${s.details[j]}` : p)).join('\n')} readOnly={readOnly}
+            <Text label={t('cv.title')} value={s.title} readOnly={readOnly} onChange={(title) => set(i, { title })} />
+            <Text label={t('cv.points')} rows={4} value={s.points.map((p, j) => (s.details[j] ? `${p} | ${s.details[j]}` : p)).join('\n')} readOnly={readOnly}
               onChange={(v) => { const lines = v.split('\n').slice(0, 6); set(i, { points: lines.map((l) => l.split(' | ')[0] ?? ''), details: lines.map((l) => l.split(' | ')[1] ?? '') }); }} />
-            <Text label={t('ls.cv.say')} rows={5} value={s.say} readOnly={readOnly} onChange={(say) => set(i, { say })} />
-            {s.kind === 'slide' && s.layout !== 'check' && <Text label={t('ls.cv.picture')} value={s.picture ?? ''} readOnly={readOnly} onChange={(picture) => set(i, { picture })} />}
-            {!readOnly && <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => onChange({ ...b, scenes: b.scenes.filter((_, j) => j !== i) })}>{t('ls.cv.removeScene')}</Button>}
+            <Text label={t('cv.say')} rows={5} value={s.say} readOnly={readOnly} onChange={(say) => set(i, { say })} />
+            {s.kind === 'slide' && s.layout !== 'check' && <Text label={t('cv.picture')} value={s.picture ?? ''} readOnly={readOnly} onChange={(picture) => set(i, { picture })} />}
+            {!readOnly && <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => onChange({ ...b, scenes: b.scenes.filter((_, j) => j !== i) })}>{t('cv.removeScene')}</Button>}
           </div>
         </details>
       ))}
       {video?.status === 'making'
-        ? <p role="status" className="flex items-center gap-1.5 text-[12px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('ls.cv.making', { since: relativeTime(video.at, locale) })}</p>
+        ? <p role="status" className="flex items-center gap-1.5 text-[12px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('cv.making', { since: relativeTime(video.at, locale) })}</p>
         : video?.status === 'failed'
           ? <p role="alert" className="text-[12px] font-semibold text-[#B42318]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>
-          : b.video_asset_id ? <p className="text-[12px] text-muted">{t('ls.cv.made', { min: mins(b.seconds ?? 0) })}{typeof video?.cost === 'number' ? ` ${t('ls.cv.cost', { cost: video.cost.toFixed(2) })}` : ''}</p> : null}
+          : b.video_asset_id ? <p className="text-[12px] text-muted">{t('cv.made', { min: mins(b.seconds ?? 0) })}{typeof video?.cost === 'number' ? ` ${t('cv.cost', { cost: video.cost.toFixed(2) })}` : ''}</p> : null}
       {url && <video src={url} controls preload="metadata" className="aspect-video w-full max-w-2xl rounded-lg bg-black object-contain" aria-label={t('ls.type.classroom')} />}
-      {!readOnly && onMake && video?.status !== 'making' && b.scenes.length > 0 && <Button size="sm" icon={<Clapperboard className="size-4" />} loading={busy} onClick={() => onMake(b.id)}>{t(b.video_asset_id ? 'ls.cv.remake' : 'ls.cv.make')}</Button>}
+      {!readOnly && onMake && video?.status !== 'making' && b.scenes.length > 0 && <Button size="sm" icon={<Clapperboard className="size-4" />} loading={busy} onClick={() => onMake(b.id)}>{t(b.video_asset_id ? 'cv.remake' : 'cv.make')}</Button>}
     </div>
   );
 }
@@ -530,21 +530,21 @@ function ClassroomConfirm({ activityId, blockId, onClose, onConfirm, busy }: { a
   const e = q.data;
   const money = (n: number, cur = 'usd') => (cur === 'usd' ? `$${n.toFixed(2)}` : `${Math.round(n)} ${cur}`);
   return (
-    <Drawer open onClose={onClose} title={t('ls.cv.confirmTitle')} subtitle={t('ls.cv.confirmLead')}
-      footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button icon={<Clapperboard className="size-4" />} disabled={!e?.enough} loading={busy} onClick={onConfirm}>{t('ls.cv.confirm')}</Button></div>}>
+    <Drawer open onClose={onClose} title={t('cv.confirmTitle')} subtitle={t('cv.confirmLead')}
+      footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button icon={<Clapperboard className="size-4" />} disabled={!e?.enough} loading={busy} onClick={onConfirm}>{t('cv.confirm')}</Button></div>}>
       {q.isError ? <p role="alert" className="text-[14px] text-[#B42318]">{t('common.error')}</p> : !e ? <Skeleton className="h-48 rounded-xl" /> : (
         <div className="space-y-4">
           <dl className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-surface-2 p-4"><dt className="text-[12px] font-semibold text-muted">{t('ls.cv.length')}</dt><dd className="mt-1 text-[22px] font-bold text-ink">{t('ls.cv.minutes', { min: mins(e.seconds) })}</dd>
-              <dd className="text-[12px] text-muted">{t('ls.cv.split', { p: mins(e.presenter_seconds), s: mins(e.slide_seconds) })}</dd></div>
-            <div className="rounded-xl bg-surface-2 p-4"><dt className="text-[12px] font-semibold text-muted">{t('ls.cv.estimate')}</dt><dd className="mt-1 text-[22px] font-bold text-ink">{money(e.cost)}</dd>
-              <dd className="text-[12px] text-muted">{e.calibrated ? t('ls.cv.learned', { n: e.calibrated }) : t('ls.cv.estimateNote')}</dd></div>
+            <div className="rounded-xl bg-surface-2 p-4"><dt className="text-[12px] font-semibold text-muted">{t('cv.length')}</dt><dd className="mt-1 text-[22px] font-bold text-ink">{t('cv.minutes', { min: mins(e.seconds) })}</dd>
+              <dd className="text-[12px] text-muted">{t('cv.split', { p: mins(e.presenter_seconds), s: mins(e.slide_seconds) })}</dd></div>
+            <div className="rounded-xl bg-surface-2 p-4"><dt className="text-[12px] font-semibold text-muted">{t('cv.estimate')}</dt><dd className="mt-1 text-[22px] font-bold text-ink">{money(e.cost)}</dd>
+              <dd className="text-[12px] text-muted">{e.calibrated ? t('cv.learned', { n: e.calibrated }) : t('cv.estimateNote')}</dd></div>
           </dl>
           <div className={cx('rounded-xl p-4 text-[14px]', e.enough ? 'bg-[#E7F6F0] text-[#0B5D47]' : 'bg-[#FDECEA] text-[#8A1C12]')} role={e.enough ? 'status' : 'alert'}>
-            <p className="font-semibold">{e.balance ? t('ls.cv.balance', { amount: money(e.balance.amount, e.balance.currency) }) : t('ls.cv.noBalance')}</p>
-            <p className="mt-1">{e.message ?? t('ls.cv.enough')}</p>
+            <p className="font-semibold">{e.balance ? t('cv.balance', { amount: money(e.balance.amount, e.balance.currency) }) : t('cv.noBalance')}</p>
+            <p className="mt-1">{e.message ?? t('cv.enough')}</p>
           </div>
-          <p className="text-[12px] text-muted">{t('ls.cv.safe')}</p>
+          <p className="text-[12px] text-muted">{t('cv.safe')}</p>
         </div>
       )}
     </Drawer>
@@ -564,7 +564,7 @@ function ClassroomGuide({ writing, b, video, assets, busy, readOnly, onShow, onM
     return (
       <Card role="status" className="flex items-center gap-3 border-brand/30 bg-brand/5 p-4">
         <Loader2 className="size-5 shrink-0 animate-spin text-brand" />
-        <div><p className="text-[14px] font-bold text-ink">{t('ls.cv.g.writing')}</p><p className="text-[13px] text-muted">{t('ls.cv.g.writingLead')}</p></div>
+        <div><p className="text-[14px] font-bold text-ink">{t('cv.g.writing')}</p><p className="text-[13px] text-muted">{t('cv.g.writingLead')}</p></div>
       </Card>
     );
   }
@@ -585,20 +585,20 @@ function ClassroomGuide({ writing, b, video, assets, busy, readOnly, onShow, onM
     <Card className="p-4" aria-label={t('ls.type.classroom')}>
       <p className="mb-2 flex items-center gap-2 text-[15px] font-bold text-ink"><MonitorPlay className="size-5 text-brand" />{t('ls.type.classroom')}</p>
       <ol className="space-y-1">
-        {step(1, b.scenes.length ? t('ls.cv.g.s1done', { n: b.scenes.length, min: mins(words / 2.3) }) : t('ls.cv.g.s1'))}
-        {step(2, t('ls.cv.g.s2'), <>
-          <p className="mt-1 text-[13px] text-muted">{t('ls.cv.g.s2Lead')}</p>
+        {step(1, b.scenes.length ? t('cv.g.s1done', { n: b.scenes.length, min: mins(words / 2.3) }) : t('cv.g.s1'))}
+        {step(2, t('cv.g.s2'), <>
+          <p className="mt-1 text-[13px] text-muted">{t('cv.g.s2Lead')}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={onShow}>{t('ls.cv.g.show')}</Button>
-            {!readOnly && <Button size="sm" icon={<Clapperboard className="size-4" />} loading={busy} onClick={onMake}>{t('ls.cv.make')}</Button>}
+            <Button size="sm" variant="secondary" onClick={onShow}>{t('cv.g.show')}</Button>
+            {!readOnly && <Button size="sm" icon={<Clapperboard className="size-4" />} loading={busy} onClick={onMake}>{t('cv.make')}</Button>}
           </div>
         </>)}
-        {step(3, t('ls.cv.g.s3'), <>
-          {video?.status === 'making' && <p role="status" className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('ls.cv.making', { since: relativeTime(video.at, locale) })}</p>}
+        {step(3, t('cv.g.s3'), <>
+          {video?.status === 'making' && <p role="status" className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-brand"><Loader2 className="size-3.5 animate-spin" />{t('cv.making', { since: relativeTime(video.at, locale) })}</p>}
         </>)}
-        {step(4, t('ls.cv.g.s4'), <>
+        {step(4, t('cv.g.s4'), <>
           {url && <video src={url} controls preload="metadata" className="mt-2 aspect-video w-full max-w-2xl rounded-lg bg-black object-contain" aria-label={t('ls.type.classroom')} />}
-          {ready && <p className="mt-1 text-[12px] text-muted">{t('ls.cv.g.s4Lead')}</p>}
+          {ready && <p className="mt-1 text-[12px] text-muted">{t('cv.g.s4Lead')}</p>}
         </>)}
       </ol>
       {video?.status === 'failed' && <p role="alert" className="mt-2 rounded-lg bg-[#FDECEA] px-3 py-2 text-[13px] font-semibold text-[#8A1C12]">{t('ls.avatarFailed', { reason: video.error ?? '' })}</p>}

@@ -39,13 +39,13 @@ export function ClassroomVideosTab({ code, canAuthor }: { code: string; canAutho
   const err = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors).flat().join(' ') || e.message : t('common.error'), 'error');
   const write = useMutation({
     mutationFn: () => api<{ data: Overview & { queued: number } }>(`/platform/programmes/${code}/classroom-videos/scripts`, { method: 'POST', body: {} }),
-    onSuccess: (r) => { qc.setQueryData(key, r.data); toast(t('ls.cv.a.queued', { n: r.data.queued })); },
+    onSuccess: (r) => { qc.setQueryData(key, r.data); toast(t('cv.a.queued', { n: r.data.queued })); },
     onError: err,
   });
   const [confirm, setConfirm] = useState(false);
   const make = useMutation({
     mutationFn: () => api<{ data: Overview & { started: number } }>(`/platform/programmes/${code}/classroom-videos`, { method: 'POST' }),
-    onSuccess: (r) => { qc.setQueryData(key, r.data); setConfirm(false); toast(t('ls.cv.a.started', { n: r.data.started })); },
+    onSuccess: (r) => { qc.setQueryData(key, r.data); setConfirm(false); toast(t('cv.a.started', { n: r.data.started })); },
     onError: err,
   });
   const o = q.data;
@@ -55,40 +55,40 @@ export function ClassroomVideosTab({ code, canAuthor }: { code: string; canAutho
   return (
     <div className="space-y-4">
       <Card className="p-5">
-        <p className="flex items-center gap-2 text-[16px] font-bold text-ink"><MonitorPlay className="size-5 text-brand" />{t('ls.cv.a.title')}</p>
-        <p className="mt-1 text-[13px] text-muted">{t('ls.cv.a.lead')}</p>
+        <p className="flex items-center gap-2 text-[16px] font-bold text-ink"><MonitorPlay className="size-5 text-brand" />{t('cv.a.title')}</p>
+        <p className="mt-1 text-[13px] text-muted">{t('cv.a.lead')}</p>
         <ol className="mt-4 grid gap-3 md:grid-cols-2">
           <li className="rounded-xl border border-line p-4">
-            <p className="text-[14px] font-semibold text-ink">1. {t('ls.cv.a.s1', { n: missing })}</p>
-            <p className="mt-1 text-[12px] text-muted">{t('ls.cv.a.s1Lead')}</p>
-            {canAuthor && <Button className="mt-3" size="sm" variant="secondary" icon={<Sparkles className="size-4" />} disabled={missing === 0} loading={write.isPending} onClick={() => write.mutate()}>{t('ls.cv.a.writeAll')}</Button>}
+            <p className="text-[14px] font-semibold text-ink">1. {t('cv.a.s1', { n: missing })}</p>
+            <p className="mt-1 text-[12px] text-muted">{t('cv.a.s1Lead')}</p>
+            {canAuthor && <Button className="mt-3" size="sm" variant="secondary" icon={<Sparkles className="size-4" />} disabled={missing === 0} loading={write.isPending} onClick={() => write.mutate()}>{t('cv.a.writeAll')}</Button>}
           </li>
           <li className={cx('rounded-xl border p-4', confirm ? 'border-brand ring-1 ring-brand/30' : 'border-line')}>
-            <p className="text-[14px] font-semibold text-ink">2. {t('ls.cv.a.s2', { n: m.videos })}</p>
-            {m.videos > 0 && <p className="mt-1 text-[13px] text-ink">{t('ls.cv.a.total', { min: mins(m.seconds), cost: money(m.cost) })}</p>}
-            {m.balance && <p className={cx('mt-1 text-[13px] font-semibold', m.enough ? 'text-[#0B5D47]' : 'text-[#8A1C12]')}>{t('ls.cv.balance', { amount: money(m.balance.amount, m.balance.currency) })}</p>}
+            <p className="text-[14px] font-semibold text-ink">2. {t('cv.a.s2', { n: m.videos })}</p>
+            {m.videos > 0 && <p className="mt-1 text-[13px] text-ink">{t('cv.a.total', { min: mins(m.seconds), cost: money(m.cost) })}</p>}
+            {m.balance && <p className={cx('mt-1 text-[13px] font-semibold', m.enough ? 'text-[#0B5D47]' : 'text-[#8A1C12]')}>{t('cv.balance', { amount: money(m.balance.amount, m.balance.currency) })}</p>}
             {m.message && m.videos > 0 && <p role="alert" className="mt-1 text-[12px] text-[#8A1C12]">{m.message}</p>}
-            {canAuthor && !confirm && <Button className="mt-3" size="sm" icon={<Clapperboard className="size-4" />} disabled={m.videos === 0 || !m.enough} onClick={() => setConfirm(true)}>{t('ls.cv.a.makeAll')}</Button>}
+            {canAuthor && !confirm && <Button className="mt-3" size="sm" icon={<Clapperboard className="size-4" />} disabled={m.videos === 0 || !m.enough} onClick={() => setConfirm(true)}>{t('cv.a.makeAll')}</Button>}
             {canAuthor && confirm && (
               <div className="mt-3 rounded-lg bg-brand/5 p-3">
-                <p className="text-[13px] text-ink">{t('ls.cv.a.confirmText', { n: m.videos, min: mins(m.seconds), cost: money(m.cost) })}</p>
+                <p className="text-[13px] text-ink">{t('cv.a.confirmText', { n: m.videos, min: mins(m.seconds), cost: money(m.cost) })}</p>
                 <div className="mt-2 flex gap-2">
-                  <Button size="sm" loading={make.isPending} onClick={() => make.mutate()}>{t('ls.cv.a.confirm')}</Button>
+                  <Button size="sm" loading={make.isPending} onClick={() => make.mutate()}>{t('cv.a.confirm')}</Button>
                   <Button size="sm" variant="secondary" onClick={() => setConfirm(false)}>{t('common.cancel')}</Button>
                 </div>
               </div>
             )}
           </li>
         </ol>
-        <p className="mt-3 text-[12px] text-muted">{t('ls.cv.safe')}</p>
+        <p className="mt-3 text-[12px] text-muted">{t('cv.safe')}</p>
       </Card>
       <Card className="overflow-hidden p-0">
         <table className="w-full text-[13px]">
           <thead><tr className="text-left text-muted">
-            <th className="px-5 py-2 font-semibold">{t('ls.cv.a.lesson')}</th>
-            <th className="px-3 py-2 font-semibold">{t('ls.cv.a.state')}</th>
-            <th className="px-3 py-2 text-right font-semibold">{t('ls.cv.length')}</th>
-            <th className="px-5 py-2 text-right font-semibold">{t('ls.cv.estimate')}</th>
+            <th className="px-5 py-2 font-semibold">{t('cv.a.lesson')}</th>
+            <th className="px-3 py-2 font-semibold">{t('cv.a.state')}</th>
+            <th className="px-3 py-2 text-right font-semibold">{t('cv.length')}</th>
+            <th className="px-5 py-2 text-right font-semibold">{t('cv.estimate')}</th>
           </tr></thead>
           <tbody className="divide-y divide-line">
             {o.lessons.map((r) => (
@@ -97,8 +97,8 @@ export function ClassroomVideosTab({ code, canAuthor }: { code: string; canAutho
                   {r.error && <span className="block text-[12px] text-[#8A1C12]">{r.error}</span>}</td>
                 <td className="px-3 py-2.5"><Badge tone={TONE[r.state]}>
                   {r.state === 'writing' || r.state === 'making' ? <Loader2 className="mr-1 inline size-3 animate-spin" /> : r.state === 'ready' ? <CheckCircle2 className="mr-1 inline size-3" /> : null}
-                  {t(`ls.cv.a.st.${r.state}` as MessageKey)}</Badge></td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-ink">{r.seconds ? t('ls.cv.minutes', { min: mins(r.seconds) }) : '·'}</td>
+                  {t(`cv.a.st.${r.state}` as MessageKey)}</Badge></td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-ink">{r.seconds ? t('cv.minutes', { min: mins(r.seconds) }) : '·'}</td>
                 <td className="px-5 py-2.5 text-right tabular-nums text-muted">{r.cost !== null && r.state !== 'ready' ? money(r.cost) : '·'}</td>
               </tr>
             ))}
