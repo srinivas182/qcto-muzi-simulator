@@ -40,6 +40,14 @@
 		handle /api/v1/internal/* {
 			respond 404
 		}
+		# V-2a (Srini, 15 Dec 2026): <domain>/admin (and /hq) opens the HQ sign-in at admin.<domain>.
+		@hqShortcut {
+			host {$PLATFORM_DOMAIN:localhost} www.{$PLATFORM_DOMAIN:localhost}
+			path /admin /admin/ /admin/* /hq /hq/ /hq/*
+		}
+		handle @hqShortcut {
+			redir https://admin.{$PLATFORM_DOMAIN:localhost}/sign-in 302
+		}
 		@php path /api/* /up /sanctum/* /broadcasting/*
 		handle @php {
 			php_server
