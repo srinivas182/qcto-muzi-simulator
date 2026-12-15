@@ -1,0 +1,74 @@
+{
+ "code": "TSN-04",
+ "title": "The network keeps dropping",
+ "summary": "The connection works, then stops: find what is clashing and fix it for good.",
+ "family": "Network troubleshooting (command prompt)",
+ "difficulty": "tough",
+ "minutes": 18,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.2",
+  "TS-4.4",
+  "TS-1.3"
+ ],
+ "content": {
+  "scene": "net-cli",
+  "pass_mark": 70,
+  "outcome": "TS-4.2",
+  "job": {
+   "minutes": 18,
+   "customer": ""
+  },
+  "net": {
+   "ticket": {
+    "text": "My network keeps dropping and Windows says something about a conflict. The printer is acting up too."
+   },
+   "cases": [
+    {
+     "fault": "clash",
+     "seed": 11,
+     "answers": {
+      "fault": "Another device has the same IP address",
+      "evidence": [
+       "ipconfig",
+       "arp"
+      ]
+     }
+    },
+    {
+     "fault": "clash",
+     "seed": 23,
+     "answers": {
+      "fault": "Another device has the same IP address",
+      "evidence": [
+       "ipconfig",
+       "arp"
+      ]
+     }
+    },
+    {
+     "fault": "clash",
+     "seed": 37,
+     "answers": {
+      "fault": "Another device has the same IP address",
+      "evidence": [
+       "ipconfig",
+       "arp"
+      ]
+     }
+    },
+    {
+     "fault": "clash",
+     "seed": 52,
+     "answers": {
+      "fault": "Another device has the same IP address",
+      "evidence": [
+       "ipconfig",
+       "arp"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

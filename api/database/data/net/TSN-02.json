@@ -1,0 +1,78 @@
+{
+ "code": "TSN-02",
+ "title": "Internet down, files fine",
+ "summary": "The PC reaches the office server but not the internet: find the setting that is wrong.",
+ "family": "Network troubleshooting (command prompt)",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.2",
+  "TS-4.4",
+  "TS-6.1"
+ ],
+ "content": {
+  "scene": "net-cli",
+  "pass_mark": 70,
+  "outcome": "TS-4.2",
+  "job": {
+   "minutes": 15,
+   "customer": ""
+  },
+  "net": {
+   "ticket": {
+    "text": "I can open the shared files but no websites load. My colleague's PC is fine."
+   },
+   "cases": [
+    {
+     "fault": "gateway",
+     "seed": 11,
+     "answers": {
+      "fault": "The default gateway is wrong",
+      "evidence": [
+       "ipconfig",
+       "ping",
+       "tracert"
+      ]
+     }
+    },
+    {
+     "fault": "gateway",
+     "seed": 23,
+     "answers": {
+      "fault": "The default gateway is wrong",
+      "evidence": [
+       "ipconfig",
+       "ping",
+       "tracert"
+      ]
+     }
+    },
+    {
+     "fault": "gateway",
+     "seed": 37,
+     "answers": {
+      "fault": "The default gateway is wrong",
+      "evidence": [
+       "ipconfig",
+       "ping",
+       "tracert"
+      ]
+     }
+    },
+    {
+     "fault": "gateway",
+     "seed": 52,
+     "answers": {
+      "fault": "The default gateway is wrong",
+      "evidence": [
+       "ipconfig",
+       "ping",
+       "tracert"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

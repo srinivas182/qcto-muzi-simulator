@@ -18,6 +18,7 @@ const Workbench = lazy(() => import('../../sim/workbench/Workbench'));
 const GitLab = lazy(() => import('../../sim/git/GitLab'));
 const LogDesk = lazy(() => import('../../sim/soc/LogDesk'));
 const BizDesk = lazy(() => import('../../sim/biz/BizDesk'));
+const NetDesk = lazy(() => import('../../sim/net/NetDesk'));
 
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
@@ -283,6 +284,18 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     return (
       <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
         <LogDesk key={s.variant ?? 'case'} job={content.soc} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
+          timer={clockTag}
+          onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
+          practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />
+      </Suspense>
+    );
+  }
+
+  // U2-4a: a network troubleshooting job is its own command prompt, scored through the same steps (one case per variant).
+  if (SCENE_INFO[content.scene]?.kit === 'cli' && content.net) {
+    return (
+      <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
+        <NetDesk key={s.variant ?? 'case'} job={content.net} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
           timer={clockTag}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
           practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />

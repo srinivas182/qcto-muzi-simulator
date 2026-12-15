@@ -29,6 +29,7 @@ use Database\Seeders\Content\Showcase3dPhone;
 use Database\Seeders\Content\SpatialNotebooks;
 use Database\Seeders\Content\TechnicalSupport;
 use Database\Seeders\Content\TechnicalSupport25;
+use Database\Seeders\Content\TechnicalSupportCli;
 use Database\Seeders\Content\TechnicalSupportDesk;
 use Database\Seeders\Content\TechnicalSupportHardware;
 use Database\Seeders\Content\TechnicalSupportMore;
@@ -65,6 +66,7 @@ final class ContentWave
         ['cpp-programmer', CppWorkbench::class], // P2c-1: C++ on the workbench (runs on the server)
         ['cybersecurity-defender', CyberLogs::class], // P4-1: log investigations (attack trails made by the log engine)
         ['technopreneur', TechnopreneurNumbers::class], // P4-2: business numbers (township cases made by the business engine)
+        ['technical-support', TechnicalSupportCli::class], // U2-4a: network troubleshooting at the command prompt (faults made by the network engine)
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}
