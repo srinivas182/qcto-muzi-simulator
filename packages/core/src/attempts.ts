@@ -208,7 +208,7 @@ export type LessonBlock =
   /** P3-1: common mistakes, each with the right way and why. */
   | { id: string; type: 'mistakes'; wrongs: string[]; rights: string[]; whys: string[] }
   /** V-1: a full classroom video: scenes (presenter on camera, or a slide with the presenter's voice), made by HeyGen. */
-  | { id: string; type: 'classroom'; presenter: 'thandi' | 'sipho'; scenes: ClassroomScene[]; video_asset_id: string | null; seconds?: number | null };
+  | { id: string; type: 'classroom'; presenter: 'thandi' | 'sipho'; scenes: ClassroomScene[]; video_asset_id: string | null; seconds?: number | null; /** V-2 */ low_asset_id?: string | null; captions_asset_id?: string | null };
 
 export interface ClassroomScene {
   kind: 'presenter' | 'slide';

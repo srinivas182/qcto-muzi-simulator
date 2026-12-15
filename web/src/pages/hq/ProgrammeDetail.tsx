@@ -12,13 +12,14 @@ import { can } from '../../lib/session';
 import { relativeTime } from '../../lib/time';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { AssessmentTab } from './AssessmentTab';
+import { ClassroomVideosTab } from './ClassroomVideosTab';
 import { ContentTab } from './ContentTab';
 import { CoverageTab } from './CoverageTab';
 import { ProductionTab } from './ProductionTab';
 import { programmeKey, useStudioMutation } from './programmeApi';
 
 const EVIDENCE: EvidenceType[] = ['document', 'record', 'photo', 'observation', 'sign_off', 'feedback'];
-type Tab = 'outcomes' | 'content' | 'assessment' | 'production' | 'coverage' | 'overview' | 'history';
+type Tab = 'outcomes' | 'content' | 'videos' | 'assessment' | 'production' | 'coverage' | 'overview' | 'history';
 
 export default function ProgrammeDetail() {
   const { code = '' } = useParams();
@@ -28,7 +29,7 @@ export default function ProgrammeDetail() {
   const studio = useStudioMutation(code);
   const [tab, setTab] = useState<Tab>(() => {
     const wanted = new URLSearchParams(window.location.search).get('tab');
-    return wanted === 'content' || wanted === 'assessment' ? wanted : 'outcomes';
+    return wanted === 'content' || wanted === 'assessment' || wanted === 'videos' ? wanted : 'outcomes';
   });
   const [viewPublished, setViewPublished] = useState(false);
   const [dialog, setDialog] = useState<'submit' | 'approve' | 'sendBack' | null>(null);
@@ -115,13 +116,13 @@ export default function ProgrammeDetail() {
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" className="inline-flex rounded-xl bg-surface-2 p-1">
-          {(['outcomes', 'content', 'assessment', 'production', 'coverage', 'overview', 'history'] as Tab[]).map((k) => (
+          {(['outcomes', 'content', ...(publishedNumber ? ['videos' as const] : []), 'assessment', 'production', 'coverage', 'overview', 'history'] as Tab[]).map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx('h-9 rounded-lg px-4 text-[13px] font-semibold transition', tab === k ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>
               {t(`prog.tab.${k}` as MessageKey)}
             </button>
           ))}
         </div>
-        {isOpen && publishedNumber && tab !== 'history' && tab !== 'coverage' && tab !== 'content' && tab !== 'assessment' && (
+        {isOpen && publishedNumber && tab !== 'history' && tab !== 'coverage' && tab !== 'content' && tab !== 'videos' && tab !== 'assessment' && (
           <div className="flex items-center gap-2 text-[13px] text-muted">
             {t('prog.viewing')}
             <div className="inline-flex rounded-lg border border-line p-0.5">
@@ -137,6 +138,7 @@ export default function ProgrammeDetail() {
 
       {tab === 'outcomes' && <OutcomesTab content={shown} editable={editable} run={run} />}
       {tab === 'content' && <ContentTab code={code} published={!!publishedNumber} />}
+      {tab === 'videos' && publishedNumber && <ClassroomVideosTab code={code} canAuthor={can(session, 'content.author')} />}
       {tab === 'assessment' && <AssessmentTab code={code} published={!!publishedNumber} />}
       {tab === 'production' && <ProductionTab code={code} />}
       {tab === 'coverage' && <CoverageTab code={code} content={current} editable={author} />}

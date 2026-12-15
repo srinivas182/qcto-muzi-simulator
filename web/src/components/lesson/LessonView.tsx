@@ -127,8 +127,14 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips = [], l
     }
     case 'classroom': {
       // V-1: the classroom video, once HQ made it. On data saver it waits for a tap (it is a big download).
-      const v = b.video_asset_id ? assets[b.video_asset_id] : undefined;
-      return v ? <video controls preload={dataSaver ? 'none' : 'metadata'} src={v.url} className="aspect-video w-full rounded-xl bg-black" aria-label={b.scenes[0]?.title ?? 'Classroom video'} /> : null;
+      // V-2: on data saver the 360p copy (a fraction of the data), and captions when HeyGen gave subtitles.
+      const v = b.video_asset_id ? assets[(dataSaver ? b.low_asset_id : null) ?? b.video_asset_id] : undefined;
+      const cc = b.captions_asset_id ? assets[b.captions_asset_id] : undefined;
+      return v ? (
+        <video controls preload={dataSaver ? 'none' : 'metadata'} src={v.url} className="aspect-video w-full rounded-xl bg-black" aria-label={b.scenes[0]?.title ?? 'Classroom video'}>
+          {cc && <track kind="captions" src={cc.url} srcLang="en" label="English" />}
+        </video>
+      ) : null;
     }
     case 'check':
       return <Check b={b} onAnswer={onAnswer} />;

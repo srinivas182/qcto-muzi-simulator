@@ -372,15 +372,16 @@ final class HeyGen
         return $id;
     }
 
-    /** @return array{status: string, url: mixed, duration: mixed, error: mixed} status: pending · processing · completed · failed */
+    /** @return array{status: string, url: mixed, duration: mixed, subtitles: mixed, error: mixed} status: pending · processing · completed · failed */
     public function status(string $videoId): array
     {
         $r = $this->http()->get(self::API.'/videos/'.rawurlencode($videoId));
         if ($r->status() === 404) {
-            return ['status' => 'failed', 'url' => null, 'duration' => null, 'error' => null];
+            return ['status' => 'failed', 'url' => null, 'duration' => null, 'subtitles' => null, 'error' => null];
         }
 
         return ['status' => (string) $r->json('data.status', 'processing'), 'url' => $r->json('data.video_url'), 'duration' => $r->json('data.duration'),
+            'subtitles' => $r->json('data.subtitle_url') ?? $r->json('data.caption_url'),
             'error' => $r->json('data.failure_message') ?? $r->json('data.error.message')];
     }
 

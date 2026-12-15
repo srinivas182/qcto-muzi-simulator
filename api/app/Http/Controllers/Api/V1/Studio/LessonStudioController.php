@@ -22,13 +22,13 @@ use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Programmes\SourceExcerpts;
+use App\Video\ClassroomBatch;
 use App\Video\ClassroomVideos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -199,18 +199,7 @@ final class LessonStudioController extends Controller
     {
         $this->lessonOnly($activity);
         $data = $request->validate(['presenter' => ['nullable', Rule::in(LessonContent::PRESENTERS)]]);
-        $presenter = $data['presenter'] ?? 'thandi';
-        $scenes = $this->studio->classroomScript($activity, $presenter);
-        $blocks = LessonStudio::draftOf($activity)['blocks'];
-        $at = collect($blocks)->search(fn (array $b) => $b['type'] === 'classroom');
-        if ($at === false) {
-            $after = collect($blocks)->search(fn (array $b) => $b['type'] === 'avatar');
-            array_splice($blocks, $after === false ? 0 : $after + 1, 0, [['id' => Str::lower(Str::random(8)), 'type' => 'classroom', 'presenter' => $presenter, 'scenes' => $scenes, 'video_asset_id' => null]]);
-        } else {
-            $blocks[$at] = ['scenes' => $scenes, 'presenter' => $presenter] + $blocks[$at];
-        }
-        $saved = $this->studio->save($activity, ['blocks' => $blocks], $this->actor($request));
-        app(AuditLogger::class)->record('activities.classroom_script_drafted', $activity, null, ['scenes' => count($scenes)], $this->actor($request));
+        $saved = $this->studio->writeClassroom($activity, $data['presenter'] ?? 'thandi', $this->actor($request));
 
         return response()->json(['data' => $this->detail($saved)]);
     }
@@ -242,6 +231,31 @@ final class LessonStudioController extends Controller
         app(AuditLogger::class)->record('activities.classroom_video_requested', $activity, null, ['block' => $block['id'], 'estimate_usd' => $check['cost'], 'seconds' => $check['seconds']], $actor);
 
         return response()->json(['data' => ['queued' => true]], 202);
+    }
+
+    /** V-2: every lesson's classroom video state, the total length and cost still to make, and HeyGen's balance. */
+    public function classroomAll(Programme $programme, ClassroomBatch $batch): JsonResponse
+    {
+        return response()->json(['data' => $batch->overview($programme)])->header('Cache-Control', 'private, no-cache');
+    }
+
+    /** V-2: queue the AI classroom script for every lesson that has none. */
+    public function classroomWriteAll(Request $request, Programme $programme, ClassroomBatch $batch): JsonResponse
+    {
+        $data = $request->validate(['presenter' => ['nullable', Rule::in(LessonContent::PRESENTERS)]]);
+        $n = $batch->writeAll($programme, $data['presenter'] ?? 'thandi', $this->actor($request));
+        app(AuditLogger::class)->record('programmes.classroom_scripts_queued', $programme, null, ['lessons' => $n], $this->actor($request));
+
+        return response()->json(['data' => ['queued' => $n] + $batch->overview($programme)], 202);
+    }
+
+    /** V-2: make every video that has a script and none yet, only when HeyGen's balance covers them all. */
+    public function classroomMakeAll(Request $request, Programme $programme, ClassroomBatch $batch): JsonResponse
+    {
+        $n = $batch->makeAll($programme, $this->actor($request));
+        app(AuditLogger::class)->record('programmes.classroom_videos_requested', $programme, null, ['videos' => $n], $this->actor($request));
+
+        return response()->json(['data' => ['started' => $n] + $batch->overview($programme)], 202);
     }
 
     /** @return array<string, mixed> the classroom block named in the request, saved with its script */
@@ -349,7 +363,7 @@ final class LessonStudioController extends Controller
             ];
         }
         $draft = LessonStudio::draftOf($a);
-        $assetIds = collect($draft['blocks'])->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null, $b['video_asset_id'] ?? null])->filter()->unique()->values();
+        $assetIds = collect($draft['blocks'])->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null, $b['video_asset_id'] ?? null, $b['captions_asset_id'] ?? null])->filter()->unique()->values();
 
         return $this->summary($a) + [
             'draft' => $draft,

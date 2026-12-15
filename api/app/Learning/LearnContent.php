@@ -45,7 +45,7 @@ final class LearnContent
             // A4: the academy's own trainer presents the intro where they made it (English, like the stock videos).
             [$blocks] = TrainerPresenters::apply($a, $blocks, $a->content ?? []);
         }
-        $assetIds = collect($blocks)->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null, $b['video_asset_id'] ?? null])
+        $assetIds = collect($blocks)->flatMap(fn ($b) => [$b['asset_id'] ?? null, $b['low_asset_id'] ?? null, $b['audio_asset_id'] ?? null, $b['video_asset_id'] ?? null, $b['captions_asset_id'] ?? null])
             ->filter(fn ($id) => preg_match('/^[0-9a-f-]{36}$/', (string) $id) === 1)->unique();
 
         return [

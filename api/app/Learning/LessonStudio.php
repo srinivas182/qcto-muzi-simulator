@@ -13,6 +13,7 @@ use App\Programmes\Crosswalk;
 use App\Programmes\PilotLive;
 use App\Programmes\SourceExcerpts;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -196,6 +197,28 @@ final class LessonStudio
         }
 
         return $scenes;
+    }
+
+    /**
+     * V-1/V-2: writes the classroom script with AI and puts it in the lesson's classroom block (made after the
+     * presenter intro when there is none). The lesson is saved as a draft; in a pilot programme a live lesson is
+     * published again so the script is kept with it.
+     */
+    public function writeClassroom(Activity $a, string $presenter, User $actor): Activity
+    {
+        $scenes = $this->classroomScript($a, $presenter);
+        $blocks = self::draftOf($a)['blocks'];
+        $at = collect($blocks)->search(fn (array $b) => $b['type'] === 'classroom');
+        if ($at === false) {
+            $after = collect($blocks)->search(fn (array $b) => $b['type'] === 'avatar');
+            array_splice($blocks, $after === false ? 0 : $after + 1, 0, [['id' => Str::lower(Str::random(8)), 'type' => 'classroom', 'presenter' => $presenter, 'scenes' => $scenes, 'video_asset_id' => null]]);
+        } else {
+            $blocks[$at] = ['scenes' => $scenes, 'presenter' => $presenter] + $blocks[$at];
+        }
+        $saved = $this->save($a, ['blocks' => $blocks], $actor);
+        $this->audit->record('activities.classroom_script_drafted', $saved, null, ['scenes' => count($scenes)], $actor);
+
+        return $saved;
     }
 
     /**

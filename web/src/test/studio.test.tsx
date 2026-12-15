@@ -19,6 +19,31 @@ const content = (over: Partial<ProgrammeVersionContent> = {}): ProgrammeVersionC
 const hq = (permissions: string[]) => session({ area: 'platform', tenant: null, permissions, navigation: nav('hq', 'hq.programmes') });
 
 describe('Programme Studio', () => {
+  it('V-2: the Classroom videos tab writes every missing script and makes every video after one total check', async () => {
+    const row = (id: string, state: string, cost: number | null) => ({ id, code: `TS-L0${id}`, title: `Lesson ${id}`, state, seconds: 600, cost, error: null });
+    let overview = { lessons: [row('1', 'ready', 4.1), row('2', 'script', 4.3), row('3', 'none', null)], counts: { ready: 1, script: 1, none: 1 },
+      to_make: { videos: 1, seconds: 600, cost: 4.3, configured: true, balance: { amount: 12, currency: 'usd' }, enough: true, message: null } };
+    const calls = mockApi({
+      '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active' }, versions: [{ version: 1, status: 'published', change_notes: null, published_at: '2026-11-27T10:00:00Z', created_at: null }], current: content() } },
+      '/platform/programmes/technical-support/classroom-videos': (init?: RequestInit) => {
+        if (init?.method === 'POST') overview = { ...overview, lessons: [overview.lessons[0]!, { ...overview.lessons[1]!, state: 'making' }, overview.lessons[2]!], counts: { ready: 1, making: 1, none: 1 } as never };
+        return { data: { ...overview, started: 1 } };
+      },
+      '/platform/programmes/technical-support/classroom-videos/scripts': { data: { ...overview, queued: 1 } },
+    }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Classroom videos' }));
+    expect(await screen.findByText('Total: about 10 min of video, about $4.30 on HeyGen.')).toBeInTheDocument();
+    expect(screen.getByText('HeyGen balance: $12.00')).toBeInTheDocument();
+    expect(screen.getByText('Script ready')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Write all scripts with AI' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/classroom-videos/scripts') && (i as RequestInit).method === 'POST')).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Make all videos' }));
+    expect(screen.getByText(/Make 1 videos, about 10 min in total, for about \$4\.30\?/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and make all' }));
+    expect(await screen.findByText('Being made')).toBeInTheDocument();
+  });
+
   it('lists programmes with their draft status', async () => {
     mockApi({ '/platform/programmes': { data: [{ code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', summary: 'Support', version: 1, published_at: '2026-11-27T10:00:00Z', counts: { duty_areas: 6, outcomes: 24, evidence: 15 }, draft: { version: 2, status: 'in_review' } }] } }, hq(['programmes.view']));
     renderAt('/hq/programmes');
