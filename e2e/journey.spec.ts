@@ -36,6 +36,8 @@ async function openOnPath(page: Page, kind: 'lessons' | 'simulators', name: RegE
   const contents = page.getByRole('complementary', { name: 'Course contents' });
   await expect(contents).toBeVisible();
   await expect(contents.getByRole('radiogroup', { name: 'Show' })).toBeVisible(); // the modules have loaded
+  // U1-1: the outline shows each topic's steps; "Simulators" lists every scenario, to open a named one.
+  if (kind === 'simulators') await contents.getByRole('radio', { name: 'Simulators' }).click();
   const expand = contents.getByRole('button', { name: 'Expand all' });
   if (await expand.isVisible()) await expand.click();
   const folded = contents.locator('button[aria-expanded="false"]');

@@ -97,10 +97,12 @@ function Module({ eid, u, open, onToggle, filter, current }: { eid: string; u: P
   const { t } = useI18n();
   // U1-1: the topic as numbered steps in order: lessons, then guided → practice → real job per skill, then the quiz.
   const steps = topicSteps(eid, u, new Set(guided.watched(eid)));
-  const keep = (s: TopicStep) => filter === 'all' || (filter === 'lessons' && s.kind === 'lesson') || (filter === 'simulators' && (s.kind === 'guided' || s.kind === 'practice' || s.kind === 'job')) || (filter === 'todo' && !s.done);
-  const items = steps.filter(keep);
+  const keep = (s: TopicStep) => filter === 'all' || (filter === 'lessons' && s.kind === 'lesson') || (filter === 'todo' && !s.done);
+  const items = filter === 'simulators' ? [] : steps.filter(keep);
+  // "Simulators" lists every scenario in the topic (not only the ones picked for each step), to open any of them.
+  const sims = filter === 'simulators' ? u.simulators : [];
   const empty = steps.length === 0;
-  if (filter !== 'all' && items.length === 0) return null;
+  if (filter !== 'all' && items.length + sims.length === 0) return null;
   const title = u.number === 0 ? t('pth.more') : u.title ?? t('pth.unit', { n: u.number });
   const done = steps.filter((s) => s.done).length;
   const counts = [steps.length > 0 && t('cp.step.count', { done, n: steps.length }), u.credits && `${u.credits} cr`].filter(Boolean).join(' · ');
@@ -121,6 +123,15 @@ function Module({ eid, u, open, onToggle, filter, current }: { eid: string; u: P
         empty ? <p className="px-5 pb-3 pl-[3.75rem] text-[12px] text-muted">{t('cp.soonBody')}</p> : (
           <ol className="pb-2">
             {items.map((s) => <Step key={s.key} eid={eid} s={s} current={s.key === current} />)}
+            {sims.map((a) => (
+              <li key={a.id}>
+                <Link to={`/learn/enrolments/${eid}/simulators/${a.id}`} className="flex items-center gap-2.5 py-2 pl-[3.75rem] pr-5 text-[13px] text-ink hover:bg-surface-2">
+                  <Box className="size-4 shrink-0 text-muted" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{a.title}</span>
+                  {(a.job?.passed || a.practice?.passed) && <Check className="size-4 shrink-0 text-[#0B7A5C]" aria-label={t('lp.status.done')} />}
+                </Link>
+              </li>
+            ))}
           </ol>
         )
       )}

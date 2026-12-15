@@ -110,6 +110,7 @@ describe('Course player', () => {
     // Filters and collapse.
     fireEvent.click(within(contents).getByRole('radio', { name: 'Simulators' }));
     expect(within(contents).queryByRole('link', { name: /Logging a request/ })).not.toBeInTheDocument();
+    expect(within(contents).getByRole('link', { name: /A PC won’t boot/ })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/s1');
     fireEvent.click(within(contents).getByRole('radio', { name: 'All' }));
     fireEvent.click(within(contents).getByRole('button', { name: /US 114636/ }));
     expect(within(contents).queryByRole('link', { name: /Logging a request/ })).not.toBeInTheDocument();
