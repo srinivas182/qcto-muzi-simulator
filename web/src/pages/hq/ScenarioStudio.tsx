@@ -152,7 +152,7 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
                 <Labelled label={t('ss.difficulty')}>
                   <select className={inputClass} value={a.difficulty ?? ''} disabled={!author} onChange={(e) => call.mutate({ path: '', method: 'PATCH', body: { difficulty: e.target.value || null }, msg: t('ls.saved') })}>
                     <option value="">{t('ss.difficultyAuto', { level: t(`lp.sec.${a.level ?? 'easy'}` as 'lp.sec.easy') })}</option>
-                    <option value="easy">{t('lp.sec.easy')}</option><option value="medium">{t('lp.sec.medium')}</option><option value="tough">{t('lp.sec.tough')}</option>
+                    <option value="easy">{t('lp.sec.easy')}</option><option value="medium">{t('lp.sec.medium')}</option><option value="tough">{t('lp.sec.tough')}</option><option value="expert">{t('lp.sec.expert')}</option>
                   </select>
                 </Labelled>
                 <Labelled label={t('ss.scene')}><select className={inputClass} value={sc.scene} disabled={!author} onChange={(e) => setSc({ ...sc, scene: e.target.value, ...(SCENE_INFO[e.target.value]?.kit === 'code' && !sc.workbench ? { workbench: blankWorkbench() } : {}) })}>{Object.keys(a.scenes).map((s) => <option key={s} value={s}>{SCENE_INFO[s]?.title ?? s}</option>)}</select></Labelled>

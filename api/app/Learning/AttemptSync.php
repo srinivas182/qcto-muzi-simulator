@@ -75,7 +75,8 @@ final class AttemptSync
                     $score = $finished !== null ? $scored['score'] : null;
                     $class = isset($result['class_session']) && preg_match('/^[0-9a-f-]{36}$/', (string) $result['class_session']) === 1 ? (string) $result['class_session'] : null;
                     $code = is_string($result['code'] ?? null) ? mb_substr($result['code'], 0, 20000) : null;
-                    $result = ['events' => array_slice($result['events'], 0, 2000), 'variant' => $variant]
+                    // U2-1: the attempt log keeps the skill family and level the job was at when it was done.
+                    $result = ['events' => array_slice($result['events'], 0, 2000), 'variant' => $variant, 'family' => $activity->family ?? '', 'level' => $activity->level()]
                         + ($class !== null ? ['class_session' => $class] : [])
                         + ($finished !== null ? ['passed' => $scored['passed'], 'critical' => $scored['critical'], 'steps' => $scored['steps']] : []);
                     // U1-2: a real job is time-bound. Handed in at the limit and not finished = timed out (worked out

@@ -265,8 +265,12 @@ final class AttemptSyncTest extends AccessTestCase
         $this->sync([$this->item('S1')]); // a passed practice run (3 of 3 steps right)
         $board = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/activities"), $this->bearer($this->token))->assertOk();
         $s1 = collect($board->json('data.activities'))->firstWhere('code', 'TS-S1');
-        $this->assertSame(['family' => 'Boot faults', 'difficulty' => 'tough', 'practice' => ['best' => 100, 'passed' => true], 'job' => null],
+        $this->assertSame(['family' => 'Boot faults', 'difficulty' => 'tough', 'practice' => ['best' => 100, 'passed' => true, 'passed_at' => '2027-02-10T08:06:00+00:00', 'tries' => 1], 'job' => null],
             array_intersect_key($s1, array_flip(['family', 'difficulty', 'practice', 'job'])));
+        // U2-1: the attempt log keeps the family and level; L4 (expert) can be set by HQ.
+        $logged = app(TenantContext::class)->runAs($this->ubuntu, fn () => Attempt::query()->where('activity_id', $this->a['S1']->id)->firstOrFail()->result);
+        $this->assertSame(['Boot faults', 'tough'], [$logged['family'] ?? null, $logged['level'] ?? null]);
+        $patch(['difficulty' => 'expert'])->assertOk()->assertJsonPath('data.level', 'expert');
         $this->assertArrayNotHasKey('family', collect($board->json('data.activities'))->firstWhere('code', 'TS-L1')); // lessons have none
 
         $patch(['family' => '', 'difficulty' => null])->assertOk()->assertJsonPath('data.family', null)->assertJsonPath('data.level', 'easy'); // 3 steps: easy

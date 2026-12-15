@@ -151,36 +151,94 @@ export interface LearnActivity {
   /** Scenarios (W9): the skill family ('' = the programme's), the difficulty, and the best result in each scored mode. */
   family?: string;
   difficulty?: Difficulty;
-  practice?: { best: number; passed: boolean } | null;
-  job?: { best: number; passed: boolean } | null;
+  practice?: { best: number; passed: boolean; passed_at?: string | null; tries?: number } | null;
+  job?: { best: number; passed: boolean; passed_at?: string | null; tries?: number } | null;
 }
 
-export type Difficulty = 'easy' | 'medium' | 'tough';
-export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'tough'];
+/** U2-1: four levels, L1 (easy) to L4 (expert). */
+export type Difficulty = 'easy' | 'medium' | 'tough' | 'expert';
+export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'tough', 'expert'];
+export const LEVEL: Record<Difficulty, 1 | 2 | 3 | 4> = { easy: 1, medium: 2, tough: 3, expert: 4 };
+export const levelOf = (a: LearnActivity): 1 | 2 | 3 | 4 => LEVEL[a.difficulty ?? 'easy'];
+
+/** U2-1: a new, harder real job opens this many days after the learner passes one in the same skill. */
+export const CHALLENGE_DAYS = 3;
 
 /**
- * W9: the learner's path through a programme's simulators. Within each skill family, the guided, practice and
- * real-job picks are different scenarios where the family has them, so a learner meets a new job in each mode;
- * the rotation is fixed per enrolment (the same on every device) and differs between learners. Real jobs in a
- * family open once the learner has passed a practice run of any scenario in it.
+ * U2-1 (Srini, 15 Dec 2026): within one skill family, which scenario each mode opens. Never a repeat while unseen
+ * ones are left, and climbing the levels. The real job (the one that counts) is chosen first: the easiest scenario
+ * not yet tried as a job, at most one level above the learner's best passed job. Practice is another scenario not
+ * yet practised, no harder than the job where possible; guided shows a third. Ties are broken per learner (the same
+ * on every device, different between learners), so a class doesn't all meet the same case.
  */
-export function simulatorPath(seed: string, list: LearnActivity[]): { guided: Set<string>; practice: Set<string>; job: Set<string>; open: Set<string> } {
-  const families = new Map<string, LearnActivity[]>();
-  for (const a of list) {
-    if (a.kind !== 'scenario') continue;
-    const key = a.family ?? '';
-    families.set(key, [...(families.get(key) ?? []), a]);
-  }
+export function familyPicks(seed: string, members: LearnActivity[], watched: ReadonlySet<string> = new Set()): { guided: LearnActivity; practice: LearnActivity; job: LearnActivity } {
+  const order = [...members].sort((a, b) => levelOf(a) - levelOf(b) || hash(`${seed}|${a.id}`) - hash(`${seed}|${b.id}`));
+  const first = order[0]!;
+  const reach = Math.max(0, ...order.filter((m) => m.job?.passed).map(levelOf)) + 1;
+  const job = order.find((m) => m.job == null && levelOf(m) <= reach) ?? order.find((m) => m.job == null) ?? order.find((m) => !m.job?.passed) ?? first;
+  const rest = order.length > 1 ? order.filter((m) => m.id !== job.id) : order;
+  const practice = rest.find((m) => m.practice == null && levelOf(m) <= levelOf(job)) ?? rest.find((m) => m.practice == null)
+    ?? [...rest].sort((a, b) => (a.practice?.best ?? 0) - (b.practice?.best ?? 0))[0] ?? first;
+  const others = rest.length > 1 ? rest.filter((m) => m.id !== practice.id) : rest;
+  const seen = (m: LearnActivity) => watched.has(m.id) || m.practice != null || m.job != null;
+  const guided = others.find((m) => !seen(m)) ?? others.find((m) => !watched.has(m.id)) ?? others[0] ?? first;
+  return { guided, practice, job };
+}
+
+/**
+ * W9: the learner's path through a programme's simulators (U2-1: picks from familyPicks). Real jobs in a family
+ * open once the learner has passed a practice run of any scenario in it.
+ */
+export function simulatorPath(seed: string, list: LearnActivity[], watched: ReadonlySet<string> = new Set()): { guided: Set<string>; practice: Set<string>; job: Set<string>; open: Set<string> } {
   const out = { guided: new Set<string>(), practice: new Set<string>(), job: new Set<string>(), open: new Set<string>() };
-  for (const [key, members] of families) {
-    const n = members.length;
-    const o = hash(`${seed}|${key}`) % n;
-    out.guided.add(members[o]!.id);
-    out.practice.add(members[(o + 1) % n]!.id);
-    out.job.add(members[(o + 2) % n]!.id);
+  for (const [key, members] of families(list)) {
+    const p = familyPicks(`${seed}|${key}`, members, watched);
+    out.guided.add(p.guided.id);
+    out.practice.add(p.practice.id);
+    out.job.add(p.job.id);
     if (members.some((m) => m.practice?.passed)) for (const m of members) out.open.add(m.id);
   }
   return out;
+}
+
+function families(list: LearnActivity[]): Map<string, LearnActivity[]> {
+  const out = new Map<string, LearnActivity[]>();
+  for (const a of list) {
+    if (a.kind !== 'scenario') continue;
+    const key = a.family ?? '';
+    out.set(key, [...(out.get(key) ?? []), a]);
+  }
+  return out;
+}
+
+export interface Challenge {
+  /** The real job to try next: unseen, one level up from the best passed (or the same level when none is higher). */
+  activity: LearnActivity;
+  family: string;
+  level: 1 | 2 | 3 | 4;
+  /** When it opens: CHALLENGE_DAYS after the last real job passed in this skill. */
+  opens_at: string;
+  open: boolean;
+}
+
+/**
+ * U2-1: after a learner passes a real job, a new, slightly harder one in the same skill opens three days later
+ * ("New challenge unlocked"). One per skill family; none once every scenario in it has been tried as a job.
+ */
+export function challenges(list: LearnActivity[], now: Date = new Date()): Challenge[] {
+  const out: Challenge[] = [];
+  for (const [family, members] of families(list)) {
+    const passed = members.filter((m) => m.job?.passed && m.job.passed_at);
+    if (passed.length === 0) continue;
+    const best = Math.max(...passed.map(levelOf));
+    const fresh = members.filter((m) => m.job == null).sort((a, b) => levelOf(a) - levelOf(b));
+    const next = fresh.find((m) => levelOf(m) > best) ?? fresh.find((m) => levelOf(m) === best) ?? fresh[0];
+    if (!next) continue;
+    const last = Math.max(...passed.map((m) => Date.parse(m.job!.passed_at!)));
+    const opens = new Date(last + CHALLENGE_DAYS * 86_400_000);
+    out.push({ activity: next, family, level: levelOf(next), opens_at: opens.toISOString(), open: opens.getTime() <= now.getTime() });
+  }
+  return out.sort((a, b) => Date.parse(a.opens_at) - Date.parse(b.opens_at));
 }
 
 /** A small stable string hash (FNV-1a), for the rotation. */

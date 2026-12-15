@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Award, Box, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Lock, Play, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
-import { stepNeighbours, topicSteps, type LearnActivity, type LearnHomeData, type LearnPath, type PathMock, type PathRecap, type PathUnit, type TopicStep } from '@simuwork/core';
+import { Award, Box, Briefcase, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Lock, Play, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
+import { challenges, stepNeighbours, topicSteps, type LearnActivity, type LearnHomeData, type LearnPath, type PathMock, type PathRecap, type PathUnit, type TopicStep } from '@simuwork/core';
 import { BadgeList } from '../../components/course/BadgeList';
 import { RecapCard } from '../../components/course/RecapCard';
 import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
 import { guided } from '../../lib/guided';
-import { Card, cx, Skeleton } from '../../components/ui';
+import { Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
@@ -150,7 +150,7 @@ function Step({ eid, s, current }: { eid: string; s: TopicStep; current: boolean
         <span className="w-8 shrink-0 text-right text-[11px] font-bold tabular-nums text-muted">{s.unit > 0 ? `${s.unit}.${s.index}` : s.index}</span>
         <span className={cx('grid size-6 shrink-0 place-items-center rounded-md', STEP_TONE[s.kind])} aria-hidden><Icon className="size-3.5" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[10.5px] font-bold uppercase tracking-wide text-muted">{t(`cp.step.${s.kind}`)}</span>
+          <span className="block text-[10.5px] font-bold uppercase tracking-wide text-muted">{t(`cp.step.${s.kind}`)}{s.level ? ` · ${t('cp.step.level', { n: s.level })}` : ''}</span>
           <span className="block truncate">{name}</span>
         </span>
         {s.done ? <Check className="size-4 shrink-0 text-[#0B7A5C]" aria-label={t('lp.status.done')} />
@@ -159,6 +159,40 @@ function Step({ eid, s, current }: { eid: string; s: TopicStep; current: boolean
       </Link>
     </li>
   );
+}
+
+/**
+ * U2-1 (Srini, 15 Dec 2026): after a real job is passed, a new, slightly harder one in the same skill opens three
+ * days later. Open: a card to take it (and a one-time pop-up); not yet: when it opens.
+ */
+function ChallengeCard({ eid, path }: { eid: string; path: LearnPath }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const sims = path.stops.flatMap((s) => (s.type === 'unit' ? s.simulators : []));
+  const list = challenges(sims);
+  const open = list.find((c) => c.open) ?? null;
+  const next = open ? null : list[0] ?? null;
+  useEffect(() => {
+    if (!open) return;
+    const key = `sw-challenge-${eid}`;
+    try {
+      if (localStorage.getItem(key) === open.activity.id) return;
+      localStorage.setItem(key, open.activity.id);
+    } catch { /* show it this time */ }
+    toast(t('cp.ch.popup', { n: open.level }));
+  }, [open, eid, toast, t]);
+  if (open) {
+    return (
+      <div className="mt-4 rounded-2xl border-[1.5px] border-[#F59E0B] bg-[#FFF8E6] p-4">
+        <p className="flex items-center gap-2 text-[13px] font-bold text-[#8A4B0F]"><Briefcase className="size-4" />{t('cp.ch.title')} · {t('cp.ch.level', { n: open.level })}</p>
+        <p className="mt-1 text-[15px] font-semibold text-ink">{t('cp.ch.lead', { title: open.activity.title })}</p>
+        <Link to={`/learn/enrolments/${eid}/simulators/${open.activity.id}?run=job`} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-[14px] font-bold text-white hover:brightness-110">{t('cp.ch.take')}</Link>
+      </div>
+    );
+  }
+  if (!next) return null;
+  const days = Math.max(1, Math.ceil((Date.parse(next.opens_at) - Date.now()) / 86_400_000));
+  return <p className="mt-4 flex items-center gap-2 rounded-2xl border border-line bg-surface p-3 text-[13px] text-muted"><Briefcase className="size-4 shrink-0" />{t('cp.ch.soon', { n: next.level, days })}</p>;
 }
 
 /** P3-3: the mock summative. */
@@ -230,6 +264,7 @@ export function CourseOverview() {
       ) : (
         <p className="flex items-center gap-2 rounded-2xl bg-[#E6F4EC] p-5 text-[15px] font-semibold text-[#1E7A46]"><Sparkles className="size-5" />{t('pth.allDone')}</p>
       )}
+      {p && <ChallengeCard eid={eid} path={p} />}
       <p className="mt-3 text-[13px] text-muted lg:hidden">{t('cp.pickBelow')}</p>
       <p className="mt-3 hidden text-[13px] text-muted lg:block">{t('cp.pickLeft')}</p>
       <div className="mt-6"><RecapCard eid={eid} /></div>
