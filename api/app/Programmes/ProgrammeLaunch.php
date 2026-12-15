@@ -119,12 +119,21 @@ final class ProgrammeLaunch
             if ($view['sources'] === []) {
                 return 'Nothing to link: all content is tagged with this curriculum.';
             }
-            $this->crosswalk->propose($programme, $actor);
-            $n = $this->crosswalk->applyProposed($programme, $actor);
+            // U2-4e: the links MCS drew come first, so a pack links its content even before the AI key is set.
+            $mcs = $this->crosswalk->applyBuiltIn($programme, $actor);
+            $n = 0;
+            $noAi = false;
+            try {
+                $this->crosswalk->propose($programme, $actor);
+                $n = $this->crosswalk->applyProposed($programme, $actor);
+            } catch (ValidationException) {
+                $noAi = true; // no AI key (or the AI is down): the MCS links stand, and the rest wait for the AI or an expert
+            }
             $left = $this->crosswalk->view($programme)['sources'];
             $none = count(array_filter($left, fn (array $s) => ! array_intersect(OutcomeCrosswalk::LINKING, array_column($s['links'], 'status'))));
 
-            return "{$n} links applied by AI, awaiting an expert".($none > 0 ? "; {$none} earlier outcomes matched nothing." : '.');
+            return ($mcs > 0 ? "{$mcs} links from the MCS map, " : '')."{$n} links applied by AI, awaiting an expert"
+                .($none > 0 ? "; {$none} earlier outcomes matched nothing".($noAi ? ' (add the AI key in HQ → Integrations to propose them)' : '').'.' : '.');
         });
         $this->step($programme, 'gaps', function () use ($programme, $actor, $videos): string {
             try {

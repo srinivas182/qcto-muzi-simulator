@@ -110,6 +110,41 @@ final class Crosswalk
         ];
     }
 
+    /**
+     * U2-4e: applies the links MCS drew for this programme (CrosswalkMaps) to every earlier outcome that links nothing
+     * yet, so content links at launch without an AI key. Each is marked "linked by MCS, awaiting an expert"; an
+     * expert's decision (confirmed or removed) is never overwritten.
+     */
+    public function applyBuiltIn(Programme $programme, ?User $actor = null): int
+    {
+        if (! isset(CrosswalkMaps::MAPS[$programme->code])) {
+            return 0;
+        }
+        $version = $this->published($programme);
+        $view = $this->view($programme);
+        $codes = array_column($view['outcomes'], 'code');
+        $n = 0;
+        DB::transaction(function () use ($programme, $version, $view, $codes, &$n): void {
+            foreach ($view['sources'] as $s) {
+                if (array_intersect(OutcomeCrosswalk::LINKING, array_column($s['links'], 'status')) !== []) {
+                    continue;
+                }
+                foreach (CrosswalkMaps::targets($programme->code, $s['code'], $codes) as $to) {
+                    $row = OutcomeCrosswalk::query()->firstOrNew(['programme_id' => $programme->id, 'from_code' => $s['code'], 'to_code' => $to]);
+                    if ($row->exists && $row->status !== OutcomeCrosswalk::PROPOSED) {
+                        continue;
+                    }
+                    $row->fill(['status' => OutcomeCrosswalk::MCS, 'reason' => CrosswalkMaps::REASON])->save();
+                    $this->link($version, $s['code'], $to);
+                    $n++;
+                }
+            }
+        });
+        $n > 0 && $this->record('programmes.crosswalk_mcs_linked', $programme, ['links' => $n], $actor);
+
+        return $n;
+    }
+
     /** The AI proposes links for every earlier outcome without a confirmed one. Only outcome statements are sent. */
     public function propose(Programme $programme, User $actor): int
     {
@@ -175,7 +210,7 @@ final class Crosswalk
      */
     public function confirmAll(Programme $programme, User $actor): int
     {
-        $rows = OutcomeCrosswalk::query()->where('programme_id', $programme->id)->whereIn('status', [OutcomeCrosswalk::PROPOSED, OutcomeCrosswalk::AI])->get(['from_code', 'to_code']);
+        $rows = OutcomeCrosswalk::query()->where('programme_id', $programme->id)->whereIn('status', [OutcomeCrosswalk::PROPOSED, OutcomeCrosswalk::AI, OutcomeCrosswalk::MCS])->get(['from_code', 'to_code']);
         foreach ($rows as $r) {
             $this->confirm($programme, $r->from_code, $r->to_code, $actor);
         }

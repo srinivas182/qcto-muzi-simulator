@@ -8,6 +8,7 @@ use App\Learning\ScenarioContent;
 use Database\Seeders\Content\CyberLogs;
 use Database\Seeders\Content\TechnicalSupportBuild;
 use Database\Seeders\Content\TechnicalSupportCli;
+use Database\Seeders\Content\TechnicalSupportSafety;
 use Database\Seeders\Content\TechnicalSupportShift;
 use Database\Seeders\Content\TechnicalSupportWindows;
 use Database\Seeders\Content\TechnopreneurNumbers;
@@ -171,6 +172,27 @@ final class SocJobsTest extends TestCase
             $this->assertSame(['id', 'level', 'seed'], array_keys(ScenarioContent::localise($content, 'en')['shift']['cases'][0]));
         }
         [, $problems] = ScenarioContent::clean(['scene' => 'helpdesk-shift', 'shift' => ['cases' => [['level' => 2, 'seed' => 1, 'answers' => ['priorities' => ['P1'], 'order' => ['T-1040']]]]]]);
+        $this->assertCount(2, $problems);
+    }
+
+    public function test_u2_4e_every_safety_walk_is_complete_and_a_dangerous_choice_fails_a_real_job(): void
+    {
+        $jobs = TechnicalSupportSafety::scenarios();
+        $this->assertCount(4, $jobs);
+        foreach ($jobs as $job) {
+            [$content, $problems] = ScenarioContent::clean($job['content']);
+            $this->assertSame([], $problems, $job['code']);
+            $this->assertCount(4 * count($content['variants']), $content['steps']);
+            $events = [];
+            foreach (['spot' => 'found', 'act' => 'safe', 'maint' => 'done', 'log' => 'Tagged out the frayed cable and cleaned the PC.'] as $target => $value) {
+                $events[] = ['step' => "c1{$target}", 'action' => 'type', 'value' => "{$target}={$value}"];
+            }
+            $this->assertTrue(ScenarioContent::score($content, $events, 'job', 'c1')['passed'], $job['code']);
+            $harm = $events;
+            array_splice($harm, 1, 0, [['step' => 'c1act', 'action' => 'type', 'value' => 'act=harm:battery']]);
+            $this->assertFalse(ScenarioContent::score($content, $harm, 'job', 'c1')['passed'], $job['code']);
+        }
+        [, $problems] = ScenarioContent::clean(['scene' => 'safety-walk', 'safety' => ['cases' => [['level' => 7, 'seed' => 1]]]]);
         $this->assertCount(2, $problems);
     }
 }

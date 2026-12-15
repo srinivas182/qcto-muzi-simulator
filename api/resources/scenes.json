@@ -299,6 +299,10 @@
     "test": "empty",
     "note": "empty"
   },
+  "safety-walk": {
+    "workshop": "empty",
+    "log": "empty"
+  },
   "helpdesk-shift": {
     "queue": "empty",
     "handover": "empty"

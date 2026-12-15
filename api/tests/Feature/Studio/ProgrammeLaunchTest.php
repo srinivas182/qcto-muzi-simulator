@@ -168,6 +168,44 @@ final class ProgrammeLaunchTest extends AccessTestCase
         $this->assertTrue(Programme::query()->where('code', 'technical-support')->firstOrFail()->pilot_live);
     }
 
+    public function test_u2_4e_a_unit_standard_pack_links_its_simulators_from_the_mcs_map_even_without_an_ai_key(): void
+    {
+        config(['services.anthropic.key' => null]);
+        Bus::fake([BuildProgrammeItem::class]);
+        $structure = ['summary' => 'Technical support.', 'purpose' => 'Support users.', 'qualifications' => [], 'to_confirm' => [], 'file' => 'ts.zip', 'duty_areas' => [
+            ['title' => 'US 14919 Resolve computer user`s problems', 'credits' => 10, 'outcomes' => [['code' => 'TS-US14919', 'statement' => 'Resolve computer user problems', 'plain_words' => null]]],
+            ['title' => 'US 14942 Network communication', 'credits' => 8, 'outcomes' => [
+                ['code' => 'TS-US14942-SO1', 'statement' => 'Describe network communication', 'plain_words' => null],
+                ['code' => 'TS-US14942-SO2', 'statement' => 'Test network communication', 'plain_words' => null]]],
+            ['title' => 'US 114636 Preventative maintenance and safety', 'credits' => 4, 'outcomes' => [['code' => 'TS-US114636', 'statement' => 'Preventive maintenance and safety', 'plain_words' => null]]],
+        ]];
+        $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        $new = app(CurriculumImport::class)->apply($programme, $structure, true, $this->adminUser);
+        app(TenantContext::class)->clear();
+
+        $this->hq('POST', '/programmes/technical-support/launch')->assertAccepted();
+        $state = $this->hq('GET', '/programmes/technical-support/launch')->assertOk()->json('data');
+        $this->assertSame('done', $state['steps']['link']['status'], (string) json_encode($state));
+        $this->assertStringContainsString('links from the MCS map', (string) $state['steps']['link']['note']);
+        $this->assertStringContainsString('add the AI key', (string) $state['steps']['link']['note']);
+        // TS-4.2 (ping, ipconfig) reaches both outcomes of US 14942; TS-1.2 reaches US 14919; nobody confirmed them.
+        $links = OutcomeCrosswalk::query()->where('status', OutcomeCrosswalk::MCS)->get(['from_code', 'to_code'])->map(fn ($r) => $r->from_code.'>'.$r->to_code)->all();
+        $this->assertContains('TS-4.2>TS-US14942-SO1', $links);
+        $this->assertContains('TS-4.2>TS-US14942-SO2', $links);
+        $this->assertContains('TS-1.2>TS-US14919', $links);
+        $this->assertSame(0, OutcomeCrosswalk::query()->whereNotNull('confirmed_by')->count());
+        $linked = DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')->where('activities.programme_version_id', $new->id);
+        $this->assertGreaterThan(0, (clone $linked)->where('outcome_code', 'TS-US14942-SO2')->count());
+        $this->assertGreaterThan(0, (clone $linked)->where('outcome_code', 'TS-US114636')->count());
+        $this->assertAudited('programmes.crosswalk_mcs_linked');
+        // Shown as "linked by MCS" in the crosswalk; an expert's Confirm all confirms them under the expert's name.
+        $view = $this->hq('GET', '/programmes/technical-support/crosswalk')->json('data.sources');
+        $this->assertContains('mcs', array_merge(...array_map(fn (array $s) => array_column($s['links'], 'status'), $view)));
+        [, $sme] = $this->fresh()->person(null, 'sme_reviewer', ['email' => 'nomsa@muzhi.test']);
+        $this->hq('POST', '/programmes/technical-support/crosswalk/confirm-all', [], $sme)->assertOk();
+        $this->assertSame(0, OutcomeCrosswalk::query()->where('status', OutcomeCrosswalk::MCS)->count());
+    }
+
     private function importCurriculum(): ProgrammeVersion
     {
         $structure = ['summary' => 'Technical support.', 'purpose' => 'Support users.', 'qualifications' => [], 'to_confirm' => [], 'file' => 'ts.pdf', 'duty_areas' => [

@@ -9,7 +9,7 @@ export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
 /** `kit`: bench (3D, the default), desk (simulated desktop apps, Sprint 6.2), talk, or code (P2a coding workbench). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs' | 'biz' | 'cli' | 'build' | 'win' | 'shift'; detail_kb?: number; objects: Record<string, SceneObject> }
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs' | 'biz' | 'cli' | 'build' | 'win' | 'shift' | 'safety'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -325,6 +325,11 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     fix: o('broken', 'The network', 'Inethiwekhi', 'Inethiwekhi', 'Die netwerk'),
     test: o('empty', 'Proof it works', 'Ubufakazi bokuthi kuyasebenza', 'Ubungqina bokuba kuyasebenza', 'Bewys dat dit werk'),
     note: o('empty', 'Handover note', 'Inothi lokudlulisa', 'Inqaku lokunikezela', 'Oorhandigingsnota'),
+  } },
+  // U2-4e: the workshop safety walk and preventive maintenance (US 114636).
+  'safety-walk': { id: 'safety-walk', title: 'Workshop safety walk and preventive maintenance', kit: 'safety', programmes: ['technical-support', 'laptop-pc-repair', 'systems-support'], objects: {
+    workshop: o('empty', 'The workshop', 'Indawo yokusebenzela', 'Iworkshop', 'Die werkswinkel'),
+    log: o('empty', 'Maintenance log', 'Irekhodi lokunakekela', 'Irekhodi lolondolozo', 'Onderhoudslogboek'),
   } },
   // U2-4d: the help-desk shift. A queue of tickets, each fixed at the desk its fault needs.
   'helpdesk-shift': { id: 'helpdesk-shift', title: 'Help-desk shift (ticket queue, priorities, service levels)', kit: 'shift', programmes: ['technical-support', 'systems-support'], objects: {
