@@ -144,6 +144,9 @@ final class ScenarioContent
         if ((self::sceneKits()[$scene] ?? 'bench') === 'shift') {
             return self::cleanShift($c, $scene);
         }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'safety') {
+            return self::cleanSafety($c, $scene);
+        }
         if ((self::sceneKits()[$scene] ?? 'bench') === 'code') {
             return self::cleanWorkbench($c, $scene);
         }
@@ -580,6 +583,51 @@ final class ScenarioContent
         return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'win' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
     }
 
+    /** U2-4e: the same words as SAFETY_STEPS in web/src/sim/safety/practice.ts. */
+    private const SAFETY_STEPS = [
+        'spot' => ['Walk the workshop: tap every hazard you see.', ['Look for electricity, heat, liquids, batteries, blocked routes and things that can fall.', 'Some things are fine: a sealed first-aid kit, a labelled e-waste bin, a mat that is earthed.']],
+        'act' => ['Make each hazard safe: choose the right action.', ["Remove the danger at its source, and report what you can't fix yourself."]],
+        'maint' => ['Do the maintenance job: tap the steps in the right order.', ['Power off and unplug always comes first. Test always comes last.']],
+        'log' => ['Write the maintenance and safety log: what you found, what you did, and what still needs someone else.', []],
+    ];
+
+    /**
+     * U2-4e: a workshop safety walk and preventive maintenance job. Each case is a level and a seed the safety engine
+     * turns into a workshop; the engine checks each step on the device ("found", "safe", "done"). Making a hazard
+     * safe is a critical step: a dangerous choice fails a real job. CI proves every workshop (safety-cases.test.ts).
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanSafety(array $c, string $scene): array
+    {
+        $j = is_array($c['safety'] ?? null) ? $c['safety'] : [];
+        $problems = [];
+        $ticket = is_array($j['ticket'] ?? null) && trim((string) ($j['ticket']['text'] ?? '')) !== '' ? ['text' => mb_substr(trim((string) $j['ticket']['text']), 0, 500)] : null;
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $cases = [];
+        $steps = [];
+        foreach (array_slice(is_array($j['cases'] ?? null) ? array_values($j['cases']) : [], 0, 12) as $i => $case) {
+            if (! is_array($case) || ! in_array($case['level'] ?? null, [1, 2, 3, 4], true) || ! is_int($case['seed'] ?? null)) {
+                $problems[] = 'Case '.($i + 1).' needs a level (1 to 4) and a seed.';
+
+                continue;
+            }
+            $id = 'c'.($i + 1);
+            $cases[] = ['id' => $id, 'level' => (int) $case['level'], 'seed' => (int) $case['seed']];
+            foreach (['spot' => 'found', 'act' => 'safe', 'maint' => 'done', 'log' => '*'] as $sid => $answer) {
+                [$prompt, $hints] = self::SAFETY_STEPS[$sid];
+                $steps[] = ['id' => $id.$sid, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints, 'why' => '', 'outcome' => $outcome, 'lesson' => null, 'critical' => $sid === 'act',
+                    'only' => [$id], 'sets' => [], 'wrong' => [], 'target' => $sid, 'answers' => [$answer]];
+            }
+        }
+        $cases === [] && $problems[] = 'Add at least one case (a level and a seed).';
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => mb_substr(trim((string) ($c['job']['customer'] ?? '')), 0, 300)] : null;
+        $variants = array_map(fn (array $k) => ['id' => $k['id'], 'label' => 'L'.$k['level'].' seed '.$k['seed'], 'start' => []], $cases);
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'safety' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
     /** U2-4d: the same words as SHIFT_STEPS in web/src/sim/shift/practice.ts. */
     private const SHIFT_STEPS = [
         'prio' => ['Set the priority of this ticket: who is affected (impact) and how soon they need it (urgency).', ['Use the matrix: a whole team with a deadline today is P1; one person with no rush is P4.']],
@@ -790,7 +838,7 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net', 'netbuild', 'win', 'shift']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net', 'netbuild', 'win', 'shift', 'safety']));
         foreach ((array) ($out['biz']['cases'] ?? []) as $i => $case) {
             unset($out['biz']['cases'][$i]['answers']); // P4-2: like a log case, the answers stay on the server
         }

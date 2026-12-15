@@ -141,7 +141,7 @@ function StatusPicker({ channel, outcome, value, title, editable, onChange }: {
   );
 }
 
-interface CrosswalkLink { to: string; statement: string | null; status: 'proposed' | 'ai' | 'confirmed'; reason: string | null }
+interface CrosswalkLink { to: string; statement: string | null; status: 'proposed' | 'ai' | 'mcs' | 'confirmed'; reason: string | null }
 interface CrosswalkView {
   sources: { code: string; statement: string | null; items: number; links: CrosswalkLink[] }[];
   outcomes: { code: string; statement: string; area: string }[];
@@ -210,7 +210,7 @@ function CrosswalkPanel({ code }: { code: string }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] font-bold text-muted">{l.to}</span>
                     <span className="min-w-0 flex-1 text-[13px] text-ink">{l.statement}</span>
-                    {l.status === 'confirmed' ? <Badge tone="success">{t('cw.confirmed')}</Badge> : l.status === 'ai' ? <Badge tone="brand">{t('cw.aiLinked')}</Badge> : <Badge tone="warning">{t('cw.proposedBadge')}</Badge>}
+                    {l.status === 'confirmed' ? <Badge tone="success">{t('cw.confirmed')}</Badge> : l.status === 'ai' ? <Badge tone="brand">{t('cw.aiLinked')}</Badge> : l.status === 'mcs' ? <Badge tone="brand">{t('cw.mcsLinked')}</Badge> : <Badge tone="warning">{t('cw.proposedBadge')}</Badge>}
                   </div>
                   {l.reason && <p className="mt-1 text-[12px] text-muted">{l.reason}</p>}
                   {expert && (

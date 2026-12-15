@@ -35,6 +35,7 @@ use Database\Seeders\Content\TechnicalSupportDesk;
 use Database\Seeders\Content\TechnicalSupportHardware;
 use Database\Seeders\Content\TechnicalSupportMore;
 use Database\Seeders\Content\TechnicalSupportNetwork;
+use Database\Seeders\Content\TechnicalSupportSafety;
 use Database\Seeders\Content\TechnicalSupportShift;
 use Database\Seeders\Content\TechnicalSupportWindows;
 use Database\Seeders\Content\TechnopreneurNumbers;
@@ -73,6 +74,7 @@ final class ContentWave
         ['technical-support', TechnicalSupportBuild::class], // U2-4b: the network builder (offices made by the builder engine)
         ['technical-support', TechnicalSupportWindows::class], // U2-4c: Windows fix-it (PCs made by the Windows engine)
         ['technical-support', TechnicalSupportShift::class], // U2-4d: help-desk shift (queues made by the shift engine)
+        ['technical-support', TechnicalSupportSafety::class], // U2-4e: workshop safety walk and maintenance (US 114636)
     ];
 
     public function __construct(private readonly TenantContext $context, private readonly ActivityCatalogue $catalogue) {}

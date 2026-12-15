@@ -165,3 +165,35 @@ loaded with the desk.
 - *Gap:* service levels are taught as theory. **Ours:** each ticket counts down, and late fixes cost marks (in this sprint).
 - *Recommended later:* escalation (TS-1.4) as a choice on tickets the desk can't fix; a provider report of each
   learner's priorities right and service levels met per shift (with U3-2 reports).
+
+## U2-4e report: links to the unit standards, and the workshop safety walk (16 Dec 2026)
+
+- **Content links itself to an imported pack, without an AI key.** `CrosswalkMaps` holds the links MCS drew from
+  the outcomes the simulators were written for (TS-1.1 to TS-6.4) to the unit standards of the Technical Support pack
+  (for example TS-4.2 ping/ipconfig → US 14942 and 14913; TS-2.3/2.4 → US 114636 safety and maintenance; TS-1.2
+  service levels → US 10313 and 14919). At launch ("Import, build and publish"), these are applied first and marked
+  **"Linked by MCS · awaiting expert"**: nobody is recorded as having confirmed them, an expert confirms or removes each
+  in the crosswalk, and Confirm all includes them. A link reaches every outcome of the unit standard (US n, or its
+  sessions US n-SO k). The AI then proposes links for what is left; with no AI key the launch no longer stops there:
+  it notes "add the AI key to propose them" and carries on. So every topic of the pack gets its guided run, practice
+  and real job from the simulators on day one.
+- **Workshop safety walk and preventive maintenance** (new desk, `web/src/sim/safety`), for US 114636 and TS-2.3/2.4:
+  - From a level and a seed, a repair workshop (in a South African town) as places and things: 3 (L1) to 6 (L4)
+    hazards from 13 (frayed cable, swollen battery, drink by an open power supply, chained multiplugs, no antistatic
+    mat, blocked fire exit, expired extinguisher, drives left in e-waste, cables across the walkway, a live open PC,
+    toner spill, unattended soldering iron, heavy items stored high) among things that are fine.
+  - Steps: tap every hazard (tapping something fine is a mistake); make each safe (each has one right action; a
+    dangerous choice is a critical mistake and fails a real job, a weak one just asks again); do a maintenance job by
+    tapping its steps in order (dust clean-out, laser printer clean, thermal paste); sign the log.
+  - Four jobs (family "Workshop safety and maintenance", TSF-01 to TSF-04, six workshops each). CI
+    (`safety-cases.test.ts`) plays every stored workshop right with no harm.
+
+### Gaps we fill and best recommendations
+
+- *Gap:* leaders teach safety with slides and a quiz. **Ours:** a workshop to walk, with real consequences for a
+  dangerous choice (in this sprint).
+- *Gap:* new programmes need an AI key and an expert before content counts. **Ours:** the MCS map links content at
+  once, honestly labelled, while experts confirm (in this sprint).
+- *Proposed later:* the hazard and procedure texts are in English for now (the desk's labels are in all four
+  languages); translate them with the next language pass. More 3D bench work (a seeded POST/beep-code diagnosis before
+  the 3D repair) needs new 3D parts, and is proposed after the learner home (U1-3).

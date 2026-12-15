@@ -71,6 +71,8 @@ export interface ScenarioContent {
   win?: WinJob;
   /** U2-4d: a help-desk shift (scene kit "shift"). Each case is a level and a seed. */
   shift?: ShiftJob;
+  /** U2-4e: a workshop safety walk and maintenance job (scene kit "safety"). Each case is a level and a seed. */
+  safety?: SafetyJob;
   /** P2a-3: a coding job's outcome (the server puts it on every step it builds). */
   outcome?: string | null;
 }
@@ -138,6 +140,12 @@ export interface WinJob {
 
 /** U2-4d: a help-desk shift: a queue of tickets, each fixed at its own desk. A case is a level and the seed of its queue. */
 export interface ShiftJob {
+  ticket: { text: string } | null;
+  cases: { id: string; level: 1 | 2 | 3 | 4; seed: number }[];
+}
+
+/** U2-4e: walk a repair workshop for hazards, make them safe, do a maintenance job in order. A case is a level and a seed. */
+export interface SafetyJob {
   ticket: { text: string } | null;
   cases: { id: string; level: 1 | 2 | 3 | 4; seed: number }[];
 }

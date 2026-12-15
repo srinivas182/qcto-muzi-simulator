@@ -1,0 +1,52 @@
+{
+ "code": "TSF-02",
+ "title": "Safety walk before a customer visit",
+ "summary": "Four hazards hide in the workshop. Make them safe, then do the maintenance job in the right order.",
+ "family": "Workshop safety and maintenance",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TS-2.3",
+  "TS-2.4",
+  "TS-2.2"
+ ],
+ "content": {
+  "scene": "safety-walk",
+  "pass_mark": 70,
+  "outcome": "TS-2.3",
+  "job": {
+   "minutes": 15,
+   "customer": ""
+  },
+  "safety": {
+   "ticket": null,
+   "cases": [
+    {
+     "level": 2,
+     "seed": 11
+    },
+    {
+     "level": 2,
+     "seed": 23
+    },
+    {
+     "level": 2,
+     "seed": 37
+    },
+    {
+     "level": 2,
+     "seed": 52
+    },
+    {
+     "level": 2,
+     "seed": 61
+    },
+    {
+     "level": 2,
+     "seed": 73
+    }
+   ]
+  }
+ }
+}
