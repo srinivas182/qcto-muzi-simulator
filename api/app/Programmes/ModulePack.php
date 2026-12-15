@@ -27,7 +27,7 @@ use ZipArchive;
  */
 final class ModulePack
 {
-    public const MAX_KB = 122880; // 120 MB upload
+    public const MAX_KB = 307200; // 300 MB upload (U2-3: Technical Support's pack is 259 MB)
 
     private const MAX_ENTRIES = 600;
 
@@ -41,6 +41,7 @@ final class ModulePack
         private readonly TenantContext $context,
         private readonly AuditLogger $audit,
         private readonly UnitStandardPack $unitStandards,
+        private readonly StandardsFolderPack $standardFolders,
     ) {}
 
     /**
@@ -67,6 +68,11 @@ final class ModulePack
      */
     private function importFiles(Programme $programme, array $files, string $zipName, bool $publish, User $actor): array
     {
+        // U2-3: a legacy qualification sent as one folder per unit standard (Technical Support, SAQA 78964).
+        $folders = array_map(fn (array $f) => ['module' => StandardsFolderPack::module($f['name']), 'kind' => StandardsFolderPack::kind($f['name'])] + $f, $files['readable']);
+        if (StandardsFolderPack::detect($folders)) {
+            return $this->importStandardFolders($programme, ['readable' => $folders] + $files, $zipName, $publish, $actor);
+        }
         // SS-1: a legacy qualification built on unit standards (Systems Support, SAQA 48573) has its own layout.
         if (UnitStandardPack::detect($files['readable'])) {
             return $this->importUnitStandards($programme, $files, $zipName, $publish, $actor);
@@ -137,6 +143,45 @@ final class ModulePack
     }
 
     /**
+     * U2-3: skills programmes → unit standards (topics) → sessions (outcomes), from the curriculum outline and each
+     * unit standard's folder.
+     *
+     * @param  array<string, mixed>  $files  readable files already labelled with StandardsFolderPack's modules and kinds
+     * @return array<string, mixed>
+     */
+    private function importStandardFolders(Programme $programme, array $files, string $zipName, bool $publish, User $actor): array
+    {
+        $readable = $files['readable'];
+        ['structure' => $structure, 'tree' => $tree] = $this->standardFolders->build($programme, $readable, $files['unreadable'], $zipName);
+        if ($tree['modules'] === []) {
+            throw ValidationException::withMessages(['file' => 'No unit standards could be read from the curriculum outline in this pack.']);
+        }
+        $version = $this->context->runAs(null, function () use ($programme, $readable, $structure, $publish, $actor): ProgrammeVersion {
+            $this->saveSources($programme, $readable);
+
+            return $this->curriculum->apply($programme, $structure, $publish, $actor, launch: false);
+        }, platform: true);
+        $modules = array_map(fn (array $m) => [
+            'code' => $m['code'], 'title' => $m['title'], 'credits' => $m['credits'], 'topics' => 1, 'skills' => 0, 'activities' => $m['sessions'],
+            'documents' => count(array_filter($readable, fn ($f) => $f['module'] === $m['code'])),
+        ], $tree['modules']);
+        $report = [
+            'version' => $version->number, 'status' => $version->status, 'kind' => 'unit_standard_folders', 'saqa_id' => $tree['saqa_id'],
+            'modules' => $modules,
+            'totals' => [
+                'modules' => count($tree['programmes']), 'topics' => count($modules), 'activities' => array_sum(array_column($modules, 'activities')),
+                'documents' => count($readable), 'words' => array_sum(array_column($readable, 'words')),
+                'duplicates' => count($files['duplicates']), 'credits' => $tree['credits'],
+            ],
+            'to_confirm' => $structure['to_confirm'],
+        ];
+        $this->context->runAs(null, fn () => $this->audit->record('programmes.module_pack_imported', $version, null,
+            ['programme' => $programme->code, 'file' => Str::limit($zipName, 120, ''), 'kind' => 'unit_standard_folders'] + $report['totals'], $actor), platform: true);
+
+        return $report;
+    }
+
+    /**
      * Every document in the zip, read in memory (never unpacked to disk, so no path in the zip can escape).
      *
      * @return array{readable: list<array{name: string, module: string|null, kind: string, ext: string, tmp: string, text: string, sha: string, words: int}>, duplicates: list<string>, unreadable: list<string>, ignored: list<string>}
@@ -172,7 +217,7 @@ final class ModulePack
             $name = $e['name'];
             $base = basename($name);
             $ext = strtolower(pathinfo($base, PATHINFO_EXTENSION));
-            if (str_starts_with($base, '.') || str_starts_with($base, '~$') || str_contains($name, '__MACOSX/')) {
+            if (str_starts_with($base, '.') || str_starts_with($base, '~') || str_contains($name, '__MACOSX/')) { // ~$… and ~WRL… are Word's lock and temp files
                 continue;
             }
             if (! in_array($ext, self::READABLE, true)) {
