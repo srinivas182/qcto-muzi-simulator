@@ -124,6 +124,11 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips = [], l
         ? <div className="rounded-xl bg-surface-2 p-4 text-[15px] text-ink"><Markdown source={b.text} /></div>
         : <video controls preload="none" src={v.url} className="w-full rounded-xl bg-black" aria-label={b.text.slice(0, 80)} />;
     }
+    case 'classroom': {
+      // V-1: the classroom video, once HQ made it. On data saver it waits for a tap (it is a big download).
+      const v = b.video_asset_id ? assets[b.video_asset_id] : undefined;
+      return v ? <video controls preload={dataSaver ? 'none' : 'metadata'} src={v.url} className="aspect-video w-full rounded-xl bg-black" aria-label={b.scenes[0]?.title ?? 'Classroom video'} /> : null;
+    }
     case 'check':
       return <Check b={b} onAnswer={onAnswer} />;
     case 'explainer':

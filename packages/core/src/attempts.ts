@@ -206,7 +206,25 @@ export type LessonBlock =
   /** W4: flashcards for spaced review. */
   | { id: string; type: 'cards'; fronts: string[]; backs: string[] }
   /** P3-1: common mistakes, each with the right way and why. */
-  | { id: string; type: 'mistakes'; wrongs: string[]; rights: string[]; whys: string[] };
+  | { id: string; type: 'mistakes'; wrongs: string[]; rights: string[]; whys: string[] }
+  /** V-1: a full classroom video: scenes (presenter on camera, or a slide with the presenter's voice), made by HeyGen. */
+  | { id: string; type: 'classroom'; presenter: 'thandi' | 'sipho'; scenes: ClassroomScene[]; video_asset_id: string | null; seconds?: number | null };
+
+export interface ClassroomScene {
+  kind: 'presenter' | 'slide';
+  layout: 'title' | 'bullets' | 'steps' | 'mistakes' | 'check';
+  title: string;
+  points: string[];
+  details: string[];
+  say: string;
+  answer?: number;
+}
+
+/** V-1: what "Make video" shows before HQ confirms. */
+export interface ClassroomEstimate {
+  seconds: number; presenter_seconds: number; slide_seconds: number; cost: number;
+  configured: boolean; balance: { amount: number; currency: string } | null; enough: boolean; message: string | null;
+}
 
 export type LessonBlockType = LessonBlock['type'];
 export type ContentLocale = 'en' | 'zu' | 'xh' | 'af';
@@ -248,7 +266,7 @@ export interface StudioActivityDetail extends StudioActivity {
   assets: Record<string, ContentAssetItem>;
   ai_ready: boolean;
   /** Presenter videos per avatar block: being made (since), ready, or failed with the service's reason. */
-  videos?: Record<string, { status: 'making' | 'ready' | 'failed'; at: string; error?: string }>;
+  videos?: Record<string, { status: 'making' | 'ready' | 'failed'; at: string; error?: string; cost?: number | null }>;
 }
 
 /** Apply a language's translation to blocks (fields missing in the translation stay in English). */

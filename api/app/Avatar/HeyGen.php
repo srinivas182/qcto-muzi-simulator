@@ -279,15 +279,72 @@ final class HeyGen
         }
     }
 
-    /** @return array{status: string, url: string|null} status: pending · processing · completed · failed */
+    /**
+     * V-1: what is left in the HeyGen API wallet (GET /v3/users/me → wallet). Null when HeyGen does not say.
+     *
+     * @return array{amount: float, currency: string}|null
+     */
+    public function balance(): ?array
+    {
+        $r = $this->http()->get(self::API.'/users/me');
+        if (! $r->successful()) {
+            throw new RuntimeException('Could not read the HeyGen balance: '.$this->error($r));
+        }
+        $amount = $r->json('data.wallet.remaining_balance');
+        if (! is_numeric($amount)) {
+            $credits = $r->json('data.remaining_credits') ?? $r->json('data.subscription.remaining_credits');
+
+            return is_numeric($credits) ? ['amount' => (float) $credits, 'currency' => 'credits'] : null;
+        }
+
+        return ['amount' => (float) $amount, 'currency' => strtolower((string) ($r->json('data.wallet.currency') ?? 'usd'))];
+    }
+
+    /** V-1: uploads a slide (PNG) to HeyGen's assets; returns its asset id. */
+    public function uploadImage(string $png, string $name): string
+    {
+        $r = $this->http()->timeout(60)->attach('file', $png, $name, ['Content-Type' => 'image/png'])->post(self::API.'/assets');
+        $id = (string) $r->json('data.asset_id');
+        if (! $r->successful() || $id === '') {
+            throw new RuntimeException('HeyGen did not take the slide: '.$this->error($r));
+        }
+
+        return $id;
+    }
+
+    /**
+     * V-1: one classroom video from scenes (HeyGen "studio" video): presenter scenes are the avatar on camera,
+     * slide scenes are the slide with the presenter's voice. Returns the video id.
+     *
+     * @param  list<array<string, mixed>>  $scenes  HeyGen scene objects
+     */
+    public function startStudio(array $scenes, string $title): string
+    {
+        $r = $this->http()->timeout(60)->post(self::API.'/videos', [
+            'type' => 'studio', 'title' => mb_substr($title, 0, 120), 'aspect_ratio' => '16:9', 'resolution' => '720p',
+            'caption' => ['file_format' => 'srt'], 'scenes' => $scenes,
+        ]);
+        $id = (string) $r->json('data.video_id');
+        if (! $r->successful() || $id === '') {
+            $msg = $this->error($r);
+            throw new RuntimeException(str_contains(strtolower($msg), 'balance') || str_contains(strtolower($msg), 'insufficient') || $r->status() === 402
+                ? 'Your HeyGen balance is not sufficient for this video. Top up in HeyGen, then try again.'
+                : 'HeyGen did not start the video: '.$msg);
+        }
+
+        return $id;
+    }
+
+    /** @return array{status: string, url: mixed, duration: mixed, error: mixed} status: pending · processing · completed · failed */
     public function status(string $videoId): array
     {
         $r = $this->http()->get(self::API.'/videos/'.rawurlencode($videoId));
         if ($r->status() === 404) {
-            return ['status' => 'failed', 'url' => null];
+            return ['status' => 'failed', 'url' => null, 'duration' => null, 'error' => null];
         }
 
-        return ['status' => (string) $r->json('data.status', 'processing'), 'url' => $r->json('data.video_url')];
+        return ['status' => (string) $r->json('data.status', 'processing'), 'url' => $r->json('data.video_url'), 'duration' => $r->json('data.duration'),
+            'error' => $r->json('data.failure_message') ?? $r->json('data.error.message')];
     }
 
     /**

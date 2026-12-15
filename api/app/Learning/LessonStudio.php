@@ -143,6 +143,62 @@ final class LessonStudio
     }
 
     /**
+     * V-1: a full classroom video script for the lesson (8 to 12 minutes), written from the lesson, its outcomes and
+     * the provider's own material: presenter opening, what you will learn, what it is, why it matters (a South African
+     * example), the steps, a worked example, common mistakes, tips, a quick check (question and answer), the
+     * presenter's recap, and "now practise it". Each scene is a slide (title and short points) and the words spoken.
+     * Only lesson content is sent to the AI: no learner data.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function classroomScript(Activity $a, string $presenter = 'thandi'): array
+    {
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $a->programme_version_id)->whereIn('code', $a->outcomeCodes())
+            ->orderBy('position')->get(['code', 'statement', 'plain_words']);
+        $programme = $a->version->programme;
+        $teaching = collect(self::draftOf($a)['blocks'])->map(fn (array $b) => match ($b['type']) {
+            'text' => (string) ($b['body'] ?? ''),
+            'keypoints' => 'Tips: '.implode('; ', (array) ($b['items'] ?? [])),
+            'narration', 'avatar' => (string) ($b['script'] ?? ''),
+            'explainer' => 'Steps: '.implode(' ', (array) ($b['captions'] ?? [])),
+            'mistakes' => 'Common mistakes: '.implode('; ', array_map(fn ($w, $r) => "{$w} (right way: {$r})", (array) ($b['wrongs'] ?? []), (array) ($b['rights'] ?? []))),
+            'check' => ($b['bank'] ?? false) ? '' : 'Question: '.($b['prompt'] ?? ''),
+            default => '',
+        })->filter()->implode("\n");
+        $sims = Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::SCENARIO)->pluck('title', 'code');
+        $name = ucfirst(in_array($presenter, LessonContent::PRESENTERS, true) ? $presenter : 'thandi');
+        $system = "You are {$name}, a warm, experienced South African workplace trainer who teaches a full classroom lesson on video to learners on QCTO occupational programmes. "
+            .'Many learners read English as a second language: plain words, short sentences that are easy to say aloud, real South African workplaces. '
+            .'Never invent facts about laws or standards. No emojis, stage directions or sound effects in what is spoken.';
+        $prompt = "Programme: {$programme->title}\nLesson: {$a->title}\nAim: ".($a->summary ?? '')
+            ."\nOutcomes it must teach:\n".$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
+            ."\nWhat the lesson already teaches:\n".mb_substr($teaching, 0, 6000)
+            ."\nSimulators learners can practise in (code: title):\n".$sims->map(fn ($t, $c) => "- {$c}: {$t}")->implode("\n")
+            ."\n\nWrite the full classroom video for this lesson, 1100 to 1500 spoken words in total (about 8 to 11 minutes), as 11 to 14 scenes in this order:\n"
+            ."1. presenter, layout title: greet, say your name once, why this lesson matters, what is coming (80-120 words). points: [\"{$programme->title}\"].\n"
+            .'2. slide, bullets: what you will be able to do (4-5 points).'."\n"
+            .'3-4. slides: what it is, explained simply (bullets, points with short details).'."\n"
+            .'5. slide, bullets: why it matters at work, with one real South African workplace story.'."\n"
+            .'6. slide, steps: how to do it, step by step (4-6 steps).'."\n"
+            .'7. slide, steps: a worked example of a real job from start to finish.'."\n"
+            .'8. slide, mistakes: 4-5 common mistakes (points = the mistake, details = the right way).'."\n"
+            .'9. slide, bullets: tips from the workplace (4-5).'."\n"
+            .'10. slide, check: a quick-check question as the title, 3 options as points, answer = index of the right one; in say, read the question and options and ask them to pause and think (stop there).'."\n"
+            .'11. slide, check: the same question, title and points and answer again; in say, give the answer and explain why.'."\n"
+            .'12. presenter, title: recap the key points in plain words (80-120 words). points: ["Key points"].'."\n"
+            .'13. slide, title: now practise it: name the best simulator from the list (if one fits) and what to do in it; say goodbye.'."\n"
+            .'Slides show only short words (title up to 60 characters, points up to 90, details up to 90); the full explanation is in say, which talks over the slide in a natural teaching voice, 80 to 160 words per slide. '
+            .'Return {"scenes":[{"kind":"presenter|slide","layout":"title|bullets|steps|mistakes|check","title":"...","points":["..."],"details":["..."],"answer":0,"say":"..."}]}.';
+        $prompt .= SourceExcerpts::prompt(app(SourceExcerpts::class)->for($programme->id, $outcomes, SourceExcerpts::LESSON_KINDS));
+        $scenes = LessonContent::cleanScenes($this->ask($system, $prompt, 9000)['scenes'] ?? []);
+        if (count($scenes) < 4) {
+            throw ValidationException::withMessages(['ai' => 'The AI did not write a full classroom script. Try again.']);
+        }
+
+        return $scenes;
+    }
+
+    /**
      * Draft translations of the current English text. They are marked as AI drafts until reviewed.
      *
      * @param  list<string>  $locales

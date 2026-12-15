@@ -502,6 +502,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/programmes/{programme}/production/draft', [ProductionController::class, 'draft'])->middleware('throttle:10,1')->name('programmes.production.draft');
                 Route::post('/activities/{activity}/avatar', [LessonStudioController::class, 'avatar'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.avatar');
                 Route::post('/activities/{activity}/avatar-script', [LessonStudioController::class, 'avatarScript'])->whereUuid('activity')->middleware('throttle:20,1')->name('activities.avatar-script');
+                // V-1: classroom videos (script by AI, estimate with HeyGen's balance, then make)
+                Route::post('/activities/{activity}/classroom-script', [LessonStudioController::class, 'classroomScript'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.classroom-script');
+                Route::get('/activities/{activity}/classroom-video', [LessonStudioController::class, 'classroomEstimate'])->whereUuid('activity')->middleware('throttle:30,1')->name('activities.classroom-estimate');
+                Route::post('/activities/{activity}/classroom-video', [LessonStudioController::class, 'classroomVideo'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.classroom-video');
                 Route::post('/activities/{activity}/ai-draft', [LessonStudioController::class, 'aiDraft'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.ai-draft');
                 Route::post('/programmes/{programme}/simulators/describe', [LessonStudioController::class, 'describe'])->middleware('throttle:10,1')->name('programmes.simulators.describe'); // W11
                 Route::post('/activities/{activity}/ai-improve', [LessonStudioController::class, 'improve'])->whereUuid('activity')->middleware('throttle:10,1')->name('activities.ai-improve'); // W11

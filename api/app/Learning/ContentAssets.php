@@ -13,13 +13,15 @@ use Illuminate\Validation\ValidationException;
 /** Uploads for lessons and scenarios: checked by real file type and size, stored once per content hash. */
 final class ContentAssets
 {
-    public function store(UploadedFile $file, string $kind, User $actor): ContentAsset
+    /** @param  int|null  $maxKb  V-1: a larger limit for files the server itself fetched (classroom videos) */
+    public function store(UploadedFile $file, string $kind, User $actor, ?int $maxKb = null): ContentAsset
     {
         $limits = config("content.limits.{$kind}");
         if (! is_array($limits)) {
             throw ValidationException::withMessages(['kind' => 'Choose picture, audio or video.']);
         }
-        [$maxKb, $types] = $limits;
+        [$limitKb, $types] = $limits;
+        $maxKb ??= (int) $limitKb;
         $mime = (string) $file->getMimeType(); // from the file's content, not its name
         if (! in_array($mime, $types, true)) {
             throw ValidationException::withMessages(['file' => 'This file type is not allowed here.']);
