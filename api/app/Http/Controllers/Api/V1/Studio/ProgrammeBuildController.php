@@ -11,11 +11,13 @@ use App\Models\User;
 use App\Programmes\CurriculumImport;
 use App\Programmes\ModulePack;
 use App\Programmes\ProgrammeBuild;
+use App\Programmes\ProgrammeLaunch;
 use App\Programmes\ProgrammePresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * B1 "Build a programme in one go": import the curriculum, generate the lesson, simulator and assessment for every
@@ -42,7 +44,7 @@ final class ProgrammeBuildController extends Controller
      * P1b: imports a module pack (.zip): the structure read word for word with QCTO codes, the documents kept as
      * source material. Nothing is launched.
      */
-    public function pack(Request $request, Programme $programme, ModulePack $pack): JsonResponse
+    public function pack(Request $request, Programme $programme, ModulePack $pack, ProgrammeLaunch $launch): JsonResponse
     {
         $data = $request->validate(['file' => ['required', 'file', 'max:'.ModulePack::MAX_KB, 'mimes:zip'], 'publish' => ['sometimes', 'boolean']]);
         /** @var User $actor */
@@ -50,7 +52,20 @@ final class ProgrammeBuildController extends Controller
         $file = $request->file('file');
         abort_unless($file instanceof UploadedFile, 422);
 
-        return response()->json(['data' => $pack->import($programme, (string) $file->getRealPath(), $file->getClientOriginalName(), (bool) ($data['publish'] ?? false), $actor)], 201);
+        $publish = (bool) ($data['publish'] ?? false);
+        $report = $pack->import($programme, (string) $file->getRealPath(), $file->getClientOriginalName(), $publish, $actor);
+        // U2-3 (Srini, 15 Dec 2026): "Import, build and publish" is the only click: lessons, simulators and quizzes
+        // are built with AI and go live in the background (no videos: they cost money and stay a separate button).
+        if ($publish && ($report['status'] ?? null) === 'published' && $actor->hasPermission('roles.manage_platform')) {
+            try {
+                $launch->start($programme->refresh(), $actor);
+                $report['launched'] = true;
+            } catch (ValidationException) {
+                $report['launched'] = false; // already building, or paused: the Launch card says which
+            }
+        }
+
+        return response()->json(['data' => $report], 201);
     }
 
     /** Saves the previewed curriculum as the next version (a platform admin may publish it at once). */

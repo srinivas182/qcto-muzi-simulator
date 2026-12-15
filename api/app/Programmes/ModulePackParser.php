@@ -66,6 +66,8 @@ final class ModulePackParser
             unset($t);
             ksort($m['skills']);
             $m['skills'] = array_values($m['skills']);
+            // U2-3: a code split across lines leaves its tail on the title (") 00Compliance with …").
+            $m['title'] = trim((string) preg_replace('/^[^\pL]*?(?:\d{2})?(?=\pL)/u', '', $m['title']));
             $out[] = $m;
         }
 

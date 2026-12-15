@@ -62,3 +62,26 @@ shown separately with their best attempt.
 Locked footer; RLS on every new table with isolation tests; POPIA (no learner data to AI, counts only in HQ
 reports, opt-in WhatsApp); API under `/api/v1`, thin controllers; web first load ≤ 170 KB gzip (new screens are
 lazy chunks ≤ 25 KB); all text in en, zu, xh, af.
+
+## U2-3a: the two new packs (15 Dec 2026)
+
+**Cyber Security Analyst (SAQA 118986, QCTO occupational certificate 252901-001-00):** curriculum, EAS, KM-01–09
+(104 knowledge topics), PM-01–08 (48 practical skills), WM-01–03, each with learner guide, workbook, facilitator guide,
+summative and memo. The existing module-pack import reads it as it is; the work-experience titles lost a code fragment
+(") 00Compliance…"), now trimmed. A new programme in HQ (not Cybersecurity Defender, SP-220330).
+
+**Technical Support (FETC: IT Technical Support, SAQA 78964, NQF 4, 171 credits):** a curriculum outline of 8 skills
+programmes and one folder per unit standard (learner guide, facilitator guide, assessment guide, workbook, summative,
+memo), plus Julocode's formative and summative assessment per unit standard. New reader `StandardsFolderPack`:
+
+- The outline is a Word 97 table; antiword drops merged cells, so the outline is read with catdoc (added to the image).
+- Topics: the 33 unit standards in teaching order (skills programmes 1–8; three extra electives with guides last).
+- Outcomes: each learner guide SESSION (one per specific outcome), its learning outcomes as criteria
+  (`TSP-US14917-SO1`). A unit standard without sessions gets one outcome and is listed to confirm.
+- Every document is kept as source material by unit standard and kind (learner guide, memo, formative, …); Word's
+  lock and temp files (~$…, ~WRL…) are skipped.
+- Upload limit 120 → 300 MB (the pack is 259 MB).
+
+**Import, build and publish (Srini, 15 Dec 2026):** with publish, the import starts the launch straight away
+(lessons, simulators and quizzes built with AI and published as they are made; no videos). No draft or review step;
+Muzi's team test as learners and trainers and send feedback.

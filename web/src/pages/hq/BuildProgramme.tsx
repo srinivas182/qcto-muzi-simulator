@@ -68,7 +68,9 @@ function Step({ n, title, lead, children }: { n: number; title: string; lead: st
 type PackReport = {
   version: number; status: string;
   /** SS-1: a legacy qualification built on unit standards (topics are unit standards, activities learning outcomes). */
-  kind?: 'unit_standards'; saqa_id?: string | null;
+  kind?: 'unit_standards' | 'unit_standard_folders'; saqa_id?: string | null;
+  /** U2-3: with "Import, build and publish", the build started straight after the import. */
+  launched?: boolean;
   modules: { code: string; title: string; credits: number | null; topics: number; skills: number; activities: number; documents: number }[];
   totals: { modules: number; topics: number; activities: number; documents: number; words: number; duplicates: number; credits: number | null };
   to_confirm: string[];
@@ -78,12 +80,13 @@ type PackReport = {
 function PackResult({ report }: { report: PackReport }) {
   const { t, locale } = useI18n();
   const n = (x: number) => x.toLocaleString(locale);
-  const us = report.kind === 'unit_standards';
+  const us = report.kind === 'unit_standards' || report.kind === 'unit_standard_folders';
   return (
     <div className="mb-4">
       <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-ink">
         <CheckCircle2 className="size-4 text-[#0B7A5C]" />{t(report.status === 'published' ? 'bd.packDonePublished' : 'bd.packDoneReview', { n: report.version })}
       </p>
+      {report.launched && <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-brand"><Loader2 className="size-4 animate-spin" />{t('bd.packBuilding')}</p>}
       <p className="mt-1 text-[13px] text-muted">{t(us ? 'bd.usTotals' : 'bd.packTotals', { modules: report.totals.modules, topics: report.totals.topics, activities: report.totals.activities, documents: report.totals.documents, words: n(report.totals.words), credits: report.totals.credits ?? '—', saqa: report.saqa_id ?? '—' })}</p>
       {report.to_confirm.length > 0 && (
         <div className="mt-3 rounded-xl border border-[#F59E0B]/50 bg-[#FFF8E6] p-3 text-[13px] text-[#5C3B00]">

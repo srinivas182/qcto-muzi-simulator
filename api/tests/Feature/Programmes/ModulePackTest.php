@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Programmes;
 
+use App\Jobs\LaunchProgramme;
 use App\Models\Programme;
 use App\Models\ProgrammeSource;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Access\AccessTestCase;
@@ -26,6 +28,7 @@ final class ModulePackTest extends AccessTestCase
     {
         parent::setUp();
         Storage::fake('local');
+        Bus::fake([LaunchProgramme::class]);
         app(GuideImporter::class)->import(publish: true);
         app(TenantContext::class)->runAs(null, fn () => Programme::query()->create(['code' => 'python-programmer', 'prefix' => 'PYP', 'title' => 'Python Programmer',
             'family' => 'Services SETA: ICT and business services', 'position' => 20]), platform: true);
@@ -59,8 +62,11 @@ final class ModulePackTest extends AccessTestCase
             $sources->map(fn ($s) => [$s->module, $s->kind, $s->filename])->all());
         Storage::disk('local')->assertExists((string) $sources[0]->path);
 
-        // Nothing was launched (no presenter videos before HQ has checked the material).
-        $this->fresh()->getJson($this->url('/platform/programmes/python-programmer/launch', self::HQ), $this->bearer($this->admin))->assertJsonPath('data', null);
+        // U2-3: "Import, build and publish": the build (lessons, simulators, quizzes; no videos) starts in the background.
+        $this->assertTrue($r['launched']);
+        Bus::assertDispatched(LaunchProgramme::class, fn (LaunchProgramme $job) => $job->videos === false);
+        $this->fresh()->getJson($this->url('/platform/programmes/python-programmer/launch', self::HQ), $this->bearer($this->admin))
+            ->assertJsonPath('data.status', 'running')->assertJsonPath('data.videos', false);
     }
 
     public function test_a_zip_without_qcto_modules_is_refused(): void
@@ -150,5 +156,50 @@ final class ModulePackTest extends AccessTestCase
         $this->assertSame(['M04 Computer Network Fundamentals', 'M08 IT Support Services'], DB::table('duty_areas')->where('programme_version_id', $version->id)->orderBy('number')->pluck('title')->all());
         $sources = app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->orderBy('filename')->get(['module', 'kind', 'filename'])->map(fn ($s) => "{$s->module} {$s->kind}")->all(), platform: true);
         $this->assertSame(['M04 assessor_guide', 'M04 learner_guide', 'M04 poe', 'M04 practical_assessment', 'M08 learner_guide'], collect($sources)->sort()->values()->all());
+    }
+
+    public function test_a_pack_with_one_folder_per_unit_standard_becomes_topics_in_the_outline_order_with_sessions_as_outcomes(): void
+    {
+        // U2-3: Technical Support (SAQA 78964): the outline lists skills programmes in teaching order; each unit
+        // standard has its own folder; the learner guide's SESSIONs are its specific outcomes.
+        $outline = "FURTHER EDUCATION AND TRAINING CERTIFICATE: INFORMATION TECHNOLOGY TECHNICAL SUPPORT\nID 78964 LEVEL 4 - 171 CREDITS\n"
+            ."SKILLS PROGRAM 4\nBASIC COMPUTING\nFOURTH MONTH\tBASIC COMPUTING\tELO 2\n\tExplain computer architecture concepts\t14917\tC\t7\t27\n"
+            ."SKILLS PROGRAM 5\nUNDERSTANDING COMPUTER NETWORKS\n\tExplain the principles of computer networks\t14913\tC\t5\t36\n"
+            ."Apply comprehension skills to engage oral texts in a business environment\t12154\n5\nFINAL INTERGRATED ASSESSMENT\n";
+        $guide = fn (string $s1, string $s2) => "LEARNER GUIDE\nSESSION 1.\n{$s1}.\nLearning Outcomes\nThe explanation identifies the functions of the elements.\nThe explanation outlines how they relate.\nA computer is built from parts.\n"
+            .str_repeat('Teaching text about computers and networks. ', 10)."\nSESSION 2.\n{$s2}\nLearning Outcomes\nThe description is clear and complete.\n".str_repeat('More teaching text. ', 10);
+        $path = tempnam(sys_get_temp_dir(), 'ts').'.zip';
+        $z = new ZipArchive;
+        $z->open($path, ZipArchive::CREATE);
+        $z->addFromString('Tech Support/FETC - IT Technical Support - 78964 (Curriculum Outline).txt', $outline);
+        $z->addFromString('Tech Support/Cores/SAQA - 14917/SAQA - 14917- Learner Guide.txt', $guide('Explain computer architecture elements', 'Explain the organisation of a computer.'));
+        $z->addFromString('Tech Support/Cores/SAQA - 14917/SAQA - 14917- Summative memorandum.txt', str_repeat('Model answers for US 14917. ', 5));
+        $z->addFromString('Tech Support/Cores/SAQA - 14913/SAQA - 14913 - Learner Guide.txt', $guide('Describe data communication', 'Demonstrate knowledge of main features of LANs'));
+        $z->addFromString('Tech Support/Cores/SAQA - 12154/12154 - Learner Guide.txt', "Learner guide without sessions.\n".str_repeat('Listening skills. ', 10));
+        $z->addFromString('Assessments/14913 Formative Assessment.txt', str_repeat('Formative questions for US 14913. ', 5));
+        $z->addFromString('Assessments/~$QA - 14913 - Learner Guide.txt', str_repeat('Word lock file. ', 10));
+        $z->close();
+        $prefix = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'python-programmer')->value('prefix'), platform: true);
+
+        $r = $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => new UploadedFile($path, 'Tech_Support.zip', 'application/zip', null, true), 'publish' => '1'], $this->json_($this->admin))
+            ->assertCreated()->json('data');
+        $this->assertSame(['unit_standard_folders', '78964', 2, 3, 4, 17], [$r['kind'], $r['saqa_id'], $r['totals']['modules'], $r['totals']['topics'], $r['totals']['activities'], $r['totals']['credits']]);
+        $this->assertSame(['US14917', 'US14913', 'US12154'], array_column($r['modules'], 'code'));
+        $this->assertContains('US 12154: no sessions could be read from the learner guide; one outcome for the whole unit standard.', $r['to_confirm']);
+        $this->assertTrue($r['launched']);
+
+        $version = DB::table('programme_versions')->where('programme_id', DB::table('programmes')->where('code', 'python-programmer')->value('id'))->where('number', $r['version'])->first();
+        $this->assertSame(['US 14917 Explain computer architecture concepts', 'US 14913 Explain the principles of computer networks', 'US 12154 Apply comprehension skills to engage oral texts in a business environment'],
+            DB::table('duty_areas')->where('programme_version_id', $version->id)->orderBy('number')->pluck('title')->all());
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $version->id)->orderBy('code')->get(['code', 'plain_words', 'statement']);
+        $this->assertSame(["{$prefix}-US12154", "{$prefix}-US14913-SO1", "{$prefix}-US14913-SO2", "{$prefix}-US14917-SO1", "{$prefix}-US14917-SO2"], $outcomes->pluck('code')->all());
+        $so = $outcomes->firstWhere('code', "{$prefix}-US14917-SO1");
+        $this->assertSame('Explain computer architecture elements', $so->plain_words);
+        $this->assertStringContainsString('Criteria: The explanation identifies the functions of the elements; The explanation outlines how they relate.', $so->statement);
+        $this->assertStringNotContainsString('A computer is built from parts', $so->statement);
+
+        // The documents are kept by unit standard and kind; Word's lock file is skipped.
+        $sources = app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->get(['module', 'kind'])->map(fn ($s) => "{$s->module} {$s->kind}")->sort()->values()->all(), platform: true);
+        $this->assertSame([' curriculum', 'US12154 learner_guide', 'US14913 formative', 'US14913 learner_guide', 'US14917 learner_guide', 'US14917 memo'], $sources);
     }
 }
