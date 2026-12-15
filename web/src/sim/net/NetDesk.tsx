@@ -27,7 +27,7 @@ export default function NetDesk({ job, variant, step, stepIndex, steps, mode, hi
   const c = job.cases.find((x) => x.id === variant) ?? job.cases[0]!;
   const net = useMemo(() => generate(c.fault, c.seed), [c.fault, c.seed]);
   const [state, setState] = useState<NetState>(() => startState(net));
-  const [lines, setLines] = useState<string[]>(() => ['Microsoft Windows [Version 10.0.22631]', '(c) Microsoft Corporation. All rights reserved.', '', t('code.net.tryHelp'), '']);
+  const [lines, setLines] = useState<string[]>(() => ['Microsoft Windows [Version 10.0.22631]', '(c) Microsoft Corporation. All rights reserved.', '', t('tsd.net.tryHelp'), '']);
   const [cmd, setCmd] = useState('');
   const [history, setHistory] = useState<string[]>([]);
   const [text, setText] = useState('');
@@ -63,16 +63,16 @@ export default function NetDesk({ job, variant, step, stepIndex, steps, mode, hi
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface-2 px-4 py-3">
           <RefreshCw className="size-5 shrink-0 text-brand" />
-          <p className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{t('code.net.freshRun')}</p>
-          <Button size="sm" variant="ghost" onClick={() => setFresh(null)}>{t('code.net.backToJob')}</Button>
+          <p className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{t('tsd.net.freshRun')}</p>
+          <Button size="sm" variant="ghost" onClick={() => setFresh(null)}>{t('tsd.net.backToJob')}</Button>
         </div>
         {freshDone ? (
           <div className="rounded-2xl border border-line bg-surface p-5 text-center">
             <CheckCircle2 className="mx-auto size-8 text-[#0B7A5C]" />
-            <p className="mt-2 font-semibold text-ink">{t('code.net.freshDone')}</p>
+            <p className="mt-2 font-semibold text-ink">{t('tsd.net.freshDone')}</p>
             <div className="mt-3 flex justify-center gap-2">
-              <Button size="sm" onClick={() => { setFreshDone(false); setFresh({ content: practiceContent(job), n: fresh.n + 1 }); }}>{t('code.net.another')}</Button>
-              <Button size="sm" variant="secondary" onClick={() => setFresh(null)}>{t('code.net.backToJob')}</Button>
+              <Button size="sm" onClick={() => { setFreshDone(false); setFresh({ content: practiceContent(job), n: fresh.n + 1 }); }}>{t('tsd.net.another')}</Button>
+              <Button size="sm" variant="secondary" onClick={() => setFresh(null)}>{t('tsd.net.backToJob')}</Button>
             </div>
           </div>
         ) : <div key={fresh.n}>{practiceRun(fresh.content, () => setFreshDone(true), () => setFresh(null))}</div>}
@@ -86,15 +86,15 @@ export default function NetDesk({ job, variant, step, stepIndex, steps, mode, hi
       <div className="rounded-2xl border border-line bg-surface p-4">
         <div className="flex flex-wrap items-center gap-2">
           <Ticket className="size-5 shrink-0 text-brand" />
-          <p className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{job.ticket?.text ?? t('code.net.ticket', { user: net.office.user, company: net.office.company, town: net.office.town })}</p>
+          <p className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{job.ticket?.text ?? t('tsd.net.ticket', { user: net.office.user, company: net.office.company, town: net.office.town })}</p>
           {timer}
           <Button size="sm" variant="ghost" icon={<X className="size-4" />} onClick={onQuit}>{t('sim.quit')}</Button>
         </div>
-        <p className="mt-1 text-[12px] text-muted">{t('code.net.office', { company: net.office.company, town: net.office.town, server: net.office.fileName, ssid: net.office.staffSsid })}</p>
+        <p className="mt-1 text-[12px] text-muted">{t('tsd.net.office', { company: net.office.company, town: net.office.town, server: net.office.fileName, ssid: net.office.staffSsid })}</p>
         <div className="mt-3 rounded-xl bg-brand-soft p-3">
-          <p className="text-[12px] font-bold text-brand">{t('code.net.step', { n: stepIndex + 1, total: steps.length })}</p>
+          <p className="text-[12px] font-bold text-brand">{t('tsd.net.step', { n: stepIndex + 1, total: steps.length })}</p>
           <p className="mt-0.5 text-[15px] font-semibold text-ink">{step.prompt}</p>
-          {mistakes > 0 && <p className="mt-1 text-[13px] font-semibold text-[#B45309]">{t('code.net.notYet')}</p>}
+          {mistakes > 0 && <p className="mt-1 text-[13px] font-semibold text-[#B45309]">{t('tsd.net.notYet')}</p>}
           {hints.map((h) => <p key={h} className="mt-1 flex gap-1.5 text-[13px] text-ink"><Lightbulb className="mt-0.5 size-4 shrink-0 text-[#B45309]" />{h}</p>)}
           {target === 'fault' && (
             <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
@@ -106,27 +106,27 @@ export default function NetDesk({ job, variant, step, stepIndex, steps, mode, hi
               {EVIDENCE.map((e) => <button key={e} type="button" onClick={() => onType('evidence', e)} className="rounded-lg border-[1.5px] border-line bg-surface px-3 py-1.5 font-mono text-[13px] text-ink hover:border-brand">{e}</button>)}
             </div>
           )}
-          {target === 'fix' && <p className="mt-1 text-[13px] text-muted">{t('code.net.fixHow')}</p>}
-          {target === 'test' && <p className="mt-1 text-[13px] text-muted">{t('code.net.testHow', { server: net.office.fileName })} {state.proved.server ? '✓' : ''} {state.proved.name ? '✓' : ''}</p>}
+          {target === 'fix' && <p className="mt-1 text-[13px] text-muted">{t('tsd.net.fixHow')}</p>}
+          {target === 'test' && <p className="mt-1 text-[13px] text-muted">{t('tsd.net.testHow', { server: net.office.fileName })} {state.proved.server ? '✓' : ''} {state.proved.name ? '✓' : ''}</p>}
           {target === 'note' && (
             <form className="mt-2 flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length >= 10) onType('note', text.trim()); }}>
-              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={600} aria-label={step.prompt} className={cx(inputClass, 'h-auto py-2')} placeholder={t('code.net.notePh')} />
-              <Button size="sm" type="submit" disabled={text.trim().length < 10}>{t('code.net.closeTicket')}</Button>
+              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={600} aria-label={step.prompt} className={cx(inputClass, 'h-auto py-2')} placeholder={t('tsd.net.notePh')} />
+              <Button size="sm" type="submit" disabled={text.trim().length < 10}>{t('tsd.net.closeTicket')}</Button>
             </form>
           )}
-          {practice && step.hints.length > hintsUsed && <button type="button" onClick={onHint} className="mt-2 text-[13px] font-semibold text-brand hover:underline">{t('code.net.hint')}</button>}
+          {practice && step.hints.length > hintsUsed && <button type="button" onClick={onHint} className="mt-2 text-[13px] font-semibold text-brand hover:underline">{t('tsd.net.hint')}</button>}
         </div>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[1fr_240px]">
         {/* The command prompt. */}
         <div className="overflow-hidden rounded-2xl border border-[#1f2937] bg-[#0C0C0C]">
-          <div ref={screen} role="log" aria-label={t('code.net.prompt')} className="h-[340px] overflow-y-auto whitespace-pre-wrap px-3 py-2 font-mono text-[12.5px] leading-[1.45] text-[#CCCCCC]">
+          <div ref={screen} role="log" aria-label={t('tsd.net.prompt')} className="h-[340px] overflow-y-auto whitespace-pre-wrap px-3 py-2 font-mono text-[12.5px] leading-[1.45] text-[#CCCCCC]">
             {lines.join('\n')}
           </div>
           <form className="flex items-center gap-1 border-t border-[#1f2937] px-3 py-2 font-mono text-[12.5px] text-[#CCCCCC]" onSubmit={(e) => { e.preventDefault(); enter(cmd); }}>
             <span className="shrink-0">{prompt}</span>
-            <input value={cmd} onChange={(e) => setCmd(e.target.value)} onKeyDown={recall} autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label={t('code.net.type')}
+            <input value={cmd} onChange={(e) => setCmd(e.target.value)} onKeyDown={recall} autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label={t('tsd.net.type')}
               className="min-w-0 flex-1 bg-transparent text-[#FFFFFF] outline-none" />
           </form>
         </div>
@@ -134,16 +134,16 @@ export default function NetDesk({ job, variant, step, stepIndex, steps, mode, hi
         <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3 text-[13px]">
           <p className="flex items-center gap-1.5 font-bold text-ink"><Monitor className="size-4" />{state.pc.host}</p>
           <p className="flex items-center gap-1.5 text-muted">{state.pc.wifi ? <Wifi className="size-4" /> : <Cable className="size-4" />}
-            {state.pc.wifi ? t('code.net.onWifi', { ssid: state.pc.ssid ?? '—' }) : state.pc.link ? t('code.net.cableIn') : t('code.net.cableOut')}</p>
-          {!state.pc.wifi && !state.pc.link && <Button size="sm" variant="secondary" onClick={() => { setState(plugIn(state)); setLines((l) => [...l, t('code.net.plugged'), '']); }}>{t('code.net.plugIn')}</Button>}
-          <p className="text-[12px] text-muted">{t('code.net.quick')}</p>
+            {state.pc.wifi ? t('tsd.net.onWifi', { ssid: state.pc.ssid ?? '—' }) : state.pc.link ? t('tsd.net.cableIn') : t('tsd.net.cableOut')}</p>
+          {!state.pc.wifi && !state.pc.link && <Button size="sm" variant="secondary" onClick={() => { setState(plugIn(state)); setLines((l) => [...l, t('tsd.net.plugged'), '']); }}>{t('tsd.net.plugIn')}</Button>}
+          <p className="text-[12px] text-muted">{t('tsd.net.quick')}</p>
           <div className="flex flex-wrap gap-1">
             {['ipconfig /all', `ping ${net.office.gateway}`, `ping ${net.office.fileName}`, 'nslookup www.gov.za', ...(state.pc.wifi ? ['netsh wlan show interfaces'] : [])].map((q) => (
               <button key={q} type="button" onClick={() => enter(q)} className="rounded-md bg-surface-2 px-2 py-1 font-mono text-[11.5px] text-ink hover:bg-brand-soft">{q}</button>
             ))}
           </div>
           {practice && practiceRun && (
-            <Button size="sm" variant="ghost" icon={<RefreshCw className="size-4" />} onClick={() => setFresh({ content: practiceContent(job), n: 1 })}>{t('code.net.newFault')}</Button>
+            <Button size="sm" variant="ghost" icon={<RefreshCw className="size-4" />} onClick={() => setFresh({ content: practiceContent(job), n: 1 })}>{t('tsd.net.newFault')}</Button>
           )}
         </div>
       </div>

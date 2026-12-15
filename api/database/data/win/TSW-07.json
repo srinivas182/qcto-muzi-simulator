@@ -1,0 +1,96 @@
+{
+ "code": "TSW-07",
+ "title": "Any Windows fault, against the clock",
+ "summary": "An expert ticket: the PC could have any of the six faults. Diagnose it from the tools, fix it safely and prove it.",
+ "family": "Windows fix-it",
+ "difficulty": "expert",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TS-3.2",
+  "TS-3.1",
+  "TS-3.3",
+  "TS-6.1"
+ ],
+ "content": {
+  "scene": "win-desk",
+  "pass_mark": 70,
+  "outcome": "TS-3.2",
+  "job": {
+   "minutes": 15,
+   "customer": ""
+  },
+  "win": {
+   "ticket": {
+    "text": "The user says their PC 'is broken'. That is all they told the help desk."
+   },
+   "cases": [
+    {
+     "fault": "malware",
+     "seed": 61,
+     "answers": {
+      "fault": "A malicious program is running",
+      "evidence": [
+       "Task Manager",
+       "Windows Security"
+      ]
+     }
+    },
+    {
+     "fault": "service",
+     "seed": 73,
+     "answers": {
+      "fault": "A Windows service the user needs is disabled",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "driver",
+     "seed": 89,
+     "answers": {
+      "fault": "A device has no working driver",
+      "evidence": [
+       "Device Manager",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "disk",
+     "seed": 97,
+     "answers": {
+      "fault": "The C: drive is almost full",
+      "evidence": [
+       "Storage",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "spooler",
+     "seed": 103,
+     "answers": {
+      "fault": "The Print Spooler service has stopped",
+      "evidence": [
+       "Services",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "startup",
+     "seed": 111,
+     "answers": {
+      "fault": "Too many programs start with Windows",
+      "evidence": [
+       "Task Manager"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

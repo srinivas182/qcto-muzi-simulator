@@ -8,6 +8,7 @@ use App\Learning\ScenarioContent;
 use Database\Seeders\Content\CyberLogs;
 use Database\Seeders\Content\TechnicalSupportBuild;
 use Database\Seeders\Content\TechnicalSupportCli;
+use Database\Seeders\Content\TechnicalSupportWindows;
 use Database\Seeders\Content\TechnopreneurNumbers;
 use Tests\TestCase;
 
@@ -118,6 +119,31 @@ final class SocJobsTest extends TestCase
             $this->assertArrayNotHasKey('answers', ScenarioContent::localise($content, 'en')['netbuild']['cases'][0]);
         }
         [, $problems] = ScenarioContent::clean(['scene' => 'net-build', 'netbuild' => ['cases' => [['kind' => 'fix', 'level' => 3, 'seed' => 1, 'fault' => 'loop'], ['kind' => 'build', 'level' => 9, 'seed' => 1]]]]);
+        $this->assertCount(3, $problems);
+    }
+
+    public function test_u2_4c_every_windows_job_is_complete_and_scores_and_harm_fails_a_real_job(): void
+    {
+        $jobs = TechnicalSupportWindows::scenarios();
+        $this->assertCount(7, $jobs);
+        foreach ($jobs as $job) {
+            [$content, $problems] = ScenarioContent::clean($job['content']);
+            $this->assertSame([], $problems, $job['code']);
+            $this->assertCount(5 * count($content['variants']), $content['steps']);
+            $a = $content['win']['cases'][0]['answers'];
+            $good = ['fault' => $a['fault'], 'evidence' => $a['evidence'][0], 'fix' => 'fixed', 'verify' => 'ok', 'note' => 'Started the service again and printed a test page.'];
+            $events = [];
+            foreach ($good as $target => $value) {
+                $events[] = ['step' => "c1{$target}", 'action' => 'type', 'value' => "{$target}={$value}"];
+            }
+            $this->assertTrue(ScenarioContent::score($content, $events, 'job', 'c1')['passed'], $job['code']);
+            // A dangerous move on the fix (ending a system process) fails a real job, even after the PC is fixed.
+            $harm = $events;
+            array_splice($harm, 2, 0, [['step' => 'c1fix', 'action' => 'type', 'value' => 'fix=harm:ended csrss.exe']]);
+            $this->assertFalse(ScenarioContent::score($content, $harm, 'job', 'c1')['passed'], $job['code']);
+            $this->assertSame(['id', 'fault', 'seed'], array_keys(ScenarioContent::localise($content, 'en')['win']['cases'][0]));
+        }
+        [, $problems] = ScenarioContent::clean(['scene' => 'win-desk', 'win' => ['cases' => [['fault' => 'virus', 'seed' => 1], ['fault' => 'disk', 'seed' => 2, 'answers' => ['fault' => 'x', 'evidence' => ['Regedit']]]]]]);
         $this->assertCount(3, $problems);
     }
 }

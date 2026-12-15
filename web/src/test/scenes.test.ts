@@ -17,7 +17,7 @@ describe('3D scene kit', () => {
     const desk = Object.keys(SCENE_INFO).filter((k) => SCENE_INFO[k]!.kit === 'desk');
     expect(Object.keys(SCENE_DEFS).sort()).toEqual(bench.sort());
     expect(Object.keys(DESK_SCENES).sort()).toEqual(desk.sort());
-    for (const [id, info] of Object.entries(SCENE_INFO).filter(([, v]) => v.kit !== 'talk' && v.kit !== 'code' && v.kit !== 'git' && v.kit !== 'logs' && v.kit !== 'biz' && v.kit !== 'cli' && v.kit !== 'build')) {
+    for (const [id, info] of Object.entries(SCENE_INFO).filter(([, v]) => v.kit !== 'talk' && v.kit !== 'code' && v.kit !== 'git' && v.kit !== 'logs' && v.kit !== 'biz' && v.kit !== 'cli' && v.kit !== 'build' && v.kit !== 'win')) {
       const drawn = info.kit === 'desk' ? deskIds(DESK_SCENES[id]!) : idsIn(SCENE_DEFS[id]!);
       expect([...drawn].sort(), id).toEqual(Object.keys(info.objects).sort());
       for (const [obj, o] of Object.entries(info.objects)) {

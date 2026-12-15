@@ -67,6 +67,8 @@ export interface ScenarioContent {
   net?: NetJob;
   /** U2-4b: a network building or fixing job (scene kit "build"). Each case is a kind, a level and a seed. */
   netbuild?: NetBuildJob;
+  /** U2-4c: a Windows fix-it job (scene kit "win"). Each case is a fault and a seed. */
+  win?: WinJob;
   /** P2a-3: a coding job's outcome (the server puts it on every step it builds). */
   outcome?: string | null;
 }
@@ -124,6 +126,12 @@ export interface NetJob {
 export interface NetBuildJob {
   ticket: { text: string } | null;
   cases: { id: string; kind: 'build' | 'fix'; level: 1 | 2 | 3 | 4; seed: number; fault: 'uplink' | 'dhcp-off' | 'printer-in-pool' | 'loop' | 'guest-open' | 'wrong-gateway' | null }[];
+}
+
+/** U2-4c: fix a user's Windows PC. A case (one per variant) is a fault and the seed of its PC. */
+export interface WinJob {
+  ticket: { text: string } | null;
+  cases: { id: string; fault: 'driver' | 'spooler' | 'disk' | 'startup' | 'malware' | 'service'; seed: number }[];
 }
 
 /** P4-2: a business numbers job. A case (one per variant) is the seed of its township business. */

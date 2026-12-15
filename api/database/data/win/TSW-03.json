@@ -1,0 +1,74 @@
+{
+ "code": "TSW-03",
+ "title": "The PC is out of space",
+ "summary": "The C: drive is full: free space safely without touching the user's documents.",
+ "family": "Windows fix-it",
+ "difficulty": "medium",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TS-3.2",
+  "TS-3.4",
+  "TS-6.1"
+ ],
+ "content": {
+  "scene": "win-desk",
+  "pass_mark": 70,
+  "outcome": "TS-3.2",
+  "job": {
+   "minutes": 15,
+   "customer": ""
+  },
+  "win": {
+   "ticket": {
+    "text": "Windows keeps saying my disk is full and I can't save anything."
+   },
+   "cases": [
+    {
+     "fault": "disk",
+     "seed": 11,
+     "answers": {
+      "fault": "The C: drive is almost full",
+      "evidence": [
+       "Storage",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "disk",
+     "seed": 23,
+     "answers": {
+      "fault": "The C: drive is almost full",
+      "evidence": [
+       "Storage",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "disk",
+     "seed": 37,
+     "answers": {
+      "fault": "The C: drive is almost full",
+      "evidence": [
+       "Storage",
+       "Event Viewer"
+      ]
+     }
+    },
+    {
+     "fault": "disk",
+     "seed": 52,
+     "answers": {
+      "fault": "The C: drive is almost full",
+      "evidence": [
+       "Storage",
+       "Event Viewer"
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

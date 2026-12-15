@@ -138,6 +138,9 @@ final class ScenarioContent
         if ((self::sceneKits()[$scene] ?? 'bench') === 'build') {
             return self::cleanNetBuild($c, $scene);
         }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'win') {
+            return self::cleanWin($c, $scene);
+        }
         if ((self::sceneKits()[$scene] ?? 'bench') === 'code') {
             return self::cleanWorkbench($c, $scene);
         }
@@ -520,6 +523,60 @@ final class ScenarioContent
         return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'netbuild' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
     }
 
+    /** U2-4c: the faults the Windows engine makes (web/src/sim/win/engine.ts). */
+    public const WIN_FAULTS = ['driver', 'spooler', 'disk', 'startup', 'malware', 'service'];
+
+    /** U2-4c: the tools a Windows case's evidence may name (WIN_TOOLS in the engine). */
+    public const WIN_TOOLS = ['Device Manager', 'Services', 'Task Manager', 'Storage', 'Event Viewer', 'Windows Security'];
+
+    /** U2-4c: the same words as WIN_STEPS in web/src/sim/win/practice.ts. */
+    private const WIN_STEPS = [
+        'fault' => ['Find out what is wrong with this PC. What is the fault?', ['Listen to the ticket, then look: Event Viewer shows errors; Device Manager, Services and Task Manager show the rest.']],
+        'evidence' => ['Which tool showed you the fault?', ['Which window first showed something wrong?']],
+        'fix' => ['Fix it, safely.', ["Change only what is broken. Never end Windows system processes, switch off the antivirus or delete the user's files."]],
+        'verify' => ['Check that it works for the user.', ['Use the check button: it tests what the user needed.']],
+        'note' => ['Close the ticket: what was wrong, what you did, and how you checked it (in plain words for the user).', []],
+    ];
+
+    /**
+     * U2-4c: fix a user's Windows PC. Each case is a fault and a seed the Windows engine turns into a PC; its answers
+     * (the fault and the tools that show it) are proven in CI (win-cases.test.ts). The fix is a critical step: a
+     * dangerous move (ending a system process, deleting the user's files, switching off the antivirus) fails a real job.
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanWin(array $c, string $scene): array
+    {
+        $j = is_array($c['win'] ?? null) ? $c['win'] : [];
+        $problems = [];
+        $ticket = is_array($j['ticket'] ?? null) && trim((string) ($j['ticket']['text'] ?? '')) !== '' ? ['text' => mb_substr(trim((string) $j['ticket']['text']), 0, 500)] : null;
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $cases = [];
+        $steps = [];
+        foreach (array_slice(is_array($j['cases'] ?? null) ? array_values($j['cases']) : [], 0, 12) as $i => $case) {
+            $a = is_array($case) && is_array($case['answers'] ?? null) ? $case['answers'] : [];
+            $evidence = array_values(array_filter((array) ($a['evidence'] ?? []), fn ($e) => in_array($e, self::WIN_TOOLS, true)));
+            if (! is_array($case) || ! in_array($case['fault'] ?? null, self::WIN_FAULTS, true) || ! is_int($case['seed'] ?? null) || trim((string) ($a['fault'] ?? '')) === '' || $evidence === []) {
+                $problems[] = 'Case '.($i + 1).' needs a fault, a seed and the answers the Windows engine worked out.';
+
+                continue;
+            }
+            $id = 'c'.($i + 1);
+            $cases[] = ['id' => $id, 'fault' => (string) $case['fault'], 'seed' => (int) $case['seed'], 'answers' => ['fault' => mb_substr((string) $a['fault'], 0, 120), 'evidence' => $evidence]];
+            $answers = ['fault' => [(string) $a['fault']], 'evidence' => $evidence, 'fix' => ['fixed'], 'verify' => ['ok'], 'note' => ['*']];
+            foreach (self::WIN_STEPS as $sid => [$prompt, $hints]) {
+                $steps[] = ['id' => $id.$sid, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints, 'why' => '', 'outcome' => $outcome, 'lesson' => null, 'critical' => $sid === 'fix',
+                    'only' => [$id], 'sets' => [], 'wrong' => [], 'target' => $sid, 'answers' => $answers[$sid]];
+            }
+        }
+        $cases === [] && $problems[] = 'Add at least one case (a fault and its seed).';
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => mb_substr(trim((string) ($c['job']['customer'] ?? '')), 0, 300)] : null;
+        $variants = array_map(fn (array $k) => ['id' => $k['id'], 'label' => $k['fault'], 'start' => []], $cases);
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'win' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
     /** P4-1: the attacks the log engine makes (web/src/sim/soc/engine.ts). */
     public const SOC_ATTACKS = ['bruteforce', 'sqli', 'portscan', 'phishing'];
 
@@ -671,7 +728,7 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net', 'netbuild']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net', 'netbuild', 'win']));
         foreach ((array) ($out['biz']['cases'] ?? []) as $i => $case) {
             unset($out['biz']['cases'][$i]['answers']); // P4-2: like a log case, the answers stay on the server
         }
@@ -684,6 +741,9 @@ final class ScenarioContent
         }
         foreach ((array) ($out['netbuild']['cases'] ?? []) as $i => $case) {
             unset($out['netbuild']['cases'][$i]['answers']); // U2-4b
+        }
+        foreach ((array) ($out['win']['cases'] ?? []) as $i => $case) {
+            unset($out['win']['cases'][$i]['answers']); // U2-4c
         }
         // P2b-3: a Git job's reference solution never leaves the server.
         if (isset($out['git']) && is_array($out['git'])) {
