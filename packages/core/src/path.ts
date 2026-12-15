@@ -173,3 +173,22 @@ export function stepNeighbours(steps: TopicStep[], key: string | null): { at: To
   const resume = steps.find((s) => !s.done && !s.locked) ?? null;
   return { at: i >= 0 ? steps[i]! : null, prev: i > 0 ? steps[i - 1]! : null, next: i >= 0 && i < steps.length - 1 ? steps[i + 1]! : null, resume };
 }
+
+/** U2-2: one attempt at the mid-course or final assessment (never the answers). */
+export interface CourseAssessmentAttempt {
+  id: string; stage: 'mid' | 'final'; attempt: number; started_at: string; deadline_at: string;
+  a_submitted: boolean; finished: boolean; minutes_taken: number | null;
+  part_a: { score: number | null; units: { unit: number; right: number; asked: number; percent: number | null }[] };
+  part_b: { score: number | null; jobs: { id: string; unit: number; title: string; score: number | null; passed: boolean; seconds: number | null }[] };
+  score: number | null; passed: boolean | null; weak_units: number[]; next_try_at: string | null;
+}
+/** U2-2: the paper on the device: the attempt plus Part A's questions while it is open. */
+export interface CourseAssessmentPaper extends CourseAssessmentAttempt {
+  seconds_left: number;
+  questions: { key: string; unit: number; prompt: string; options: string[] }[];
+}
+/** U2-2: a stage for the learner: what it covers, whether it can start, every attempt and the best. */
+export interface CourseAssessmentStage {
+  stage: 'mid' | 'final'; units: number[]; questions: number; minutes: number; jobs: number; available: boolean;
+  passed: boolean; open: string | null; next_try_at: string | null; best: number | null; attempts: CourseAssessmentAttempt[];
+}

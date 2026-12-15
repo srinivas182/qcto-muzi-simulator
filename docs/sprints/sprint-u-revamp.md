@@ -157,3 +157,30 @@ every attempt is a fresh case.
 - *Gap:* an AI tutor that needs a paid key to work at all. **Ours:** the lesson's own words answer when there is no
   key (this sprint).
 - *Proposed later:* the daily goal set by the learner (1, 2 or 3 steps); the challenge as an opt-in WhatsApp message.
+
+## U2-2: the mid-course and final assessments (16 Dec 2026)
+
+- **Made automatically** from the programme, no authoring: the **mid-course** covers the first half of the units
+  (20 questions, 30 minutes, 1 real job); the **final** covers every unit (30 questions, 45 minutes, 2 real jobs).
+  Each is offered once its units have at least 8 questions.
+- **Blueprint and fresh papers:** Part A shares its questions evenly over the units it covers (a short unit gives way)
+  from the lessons' questions; a retake gets questions it hasn't had first. Part B picks real jobs the learner has
+  not done as a real job (nor in an earlier attempt), one per unit where it can. The answer key stays on the server.
+- **Timed:** Part A's minutes plus 25 minutes per job; Part B jobs run full screen like any real job (one try, then
+  back to the assessment). When time runs out, the attempt ends with what it has.
+- **Pass rules:** Part A and Part B count half each; pass with 70% overall and at least 50% in every unit of Part A.
+- **Retake:** after three days; once passed, it is done.
+- **Plan for weak areas:** the units under 70% in Part A, or whose job failed, with a link to revise.
+- **Where:** in the course outline (mid after the first half of the units, final at the end) and its own page with
+  the rules, the attempt, the result per unit and every attempt (Part A, Part B, overall, time).
+- **Record for reports:** every attempt (paper, marks per unit, jobs with marks and time, start, finish) is kept per
+  academy (new table `course_assessments`, forced RLS) for the provider reports in U3-2.
+
+### Gaps we fill and best recommendations (U2-2)
+
+- *Gap (Moodle, TalentLMS):* quizzes of fixed questions that learners pass around. **Ours:** a fresh paper and unseen
+  real jobs every attempt (this sprint).
+- *Gap (Labster):* simulations not part of a timed assessment. **Ours:** Part B is real jobs inside the assessment clock
+  (this sprint).
+- *Proposed later:* the provider sets the stage sizes and the pass rules per class; a facilitator can allow an early
+  retake.
