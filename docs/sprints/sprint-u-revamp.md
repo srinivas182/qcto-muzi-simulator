@@ -85,3 +85,14 @@ memo), plus Julocode's formative and summative assessment per unit standard. New
 **Import, build and publish (Srini, 15 Dec 2026):** with publish, the import starts the launch straight away
 (lessons, simulators and quizzes built with AI and published as they are made; no videos). No draft or review step;
 Muzi's team test as learners and trainers and send feedback.
+
+## U2-3b: Give feedback (15 Dec 2026)
+
+- Every step bar (lesson, simulator, topic quiz) has **Give feedback**: Looks right / Needs a change / Wrong or unsafe,
+  a comment (needed unless it looks right) and the words the tester highlighted on the page.
+- Stored per academy (`content_feedback`, forced RLS); HQ → **Tester feedback** lists wrong first, then changes,
+  with the programme, step, academy and the tester's first name only (POPIA), a link to the studio to fix it, and
+  Mark done / Reopen.
+- New guard test: every table with a `tenant_id` has forced row-level security (tenant_domains excepted: it maps a
+  host to its academy before any academy is known).
+- Speed: web first load is 169.6 KB of 170 KB. U1-2 starts with a size pass to make room for the next screens.

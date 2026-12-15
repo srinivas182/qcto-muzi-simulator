@@ -1700,6 +1700,33 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertFalse($get('/mastery')->json('data.ready'));
     }
 
+    public function test_u2_3b_testers_send_feedback_on_a_step_and_hq_resolves_it_in_the_inbox(): void
+    {
+        $eid = $this->enrolment->id;
+        $post = fn (array $body, ?string $token = null) => $this->fresh()->postJson($this->url("/learn/enrolments/{$eid}/feedback"), $body, $this->bearer($token ?? $this->token));
+        // "Needs a change" and "Wrong or unsafe" need a comment; "Looks right" does not.
+        $post(['step' => "lesson:{$this->a['L1']->id}", 'verdict' => 'change', 'activity_id' => $this->a['L1']->id])->assertUnprocessable()->assertJsonValidationErrors('body');
+        $post(['step' => "lesson:{$this->a['L1']->id}", 'verdict' => 'change', 'activity_id' => $this->a['L1']->id, 'body' => 'Wait 30 seconds, not 10.', 'quote' => 'wait 10 seconds'])->assertCreated();
+        $post(['step' => "job:{$this->a['S1']->id}", 'verdict' => 'right', 'activity_id' => $this->a['S1']->id])->assertCreated();
+        // Only the learner whose enrolment it is.
+        [, $other] = $this->person($this->ubuntu, 'learner');
+        $post(['step' => 'quiz:1', 'verdict' => 'right'], $other)->assertNotFound();
+
+        [, $hq] = $this->person(null, 'super_admin');
+        $inbox = $this->fresh()->getJson($this->url('/platform/feedback', self::HQ), $this->bearer($hq))->assertOk()->json('data');
+        $this->assertSame(['open' => 2, 'right' => 1, 'change' => 1, 'wrong' => 0], $inbox['counts']);
+        $first = $inbox['items'][0]; // needs a change before looks right
+        $this->assertSame(['change', 'Wait 30 seconds, not 10.', 'wait 10 seconds', 'Activity L1', 'lesson'], [$first['verdict'], $first['body'], $first['quote'], $first['activity']['title'], $first['activity']['kind']]);
+        $this->assertNotNull($first['academy']);
+        $this->assertStringNotContainsString(' ', (string) $first['author']); // first name only
+
+        $this->fresh()->patchJson($this->url("/platform/feedback/{$first['id']}", self::HQ), ['resolved' => true], $this->bearer($hq))->assertOk()->assertJsonPath('data.counts.open', 1);
+        $done = $this->fresh()->getJson($this->url('/platform/feedback?resolved=1', self::HQ), $this->bearer($hq))->json('data');
+        $this->assertSame([1, $first['id']], [$done['counts']['open'], $done['items'][0]['id']]);
+        // A learner cannot read the inbox.
+        $this->assertContains($this->fresh()->getJson($this->url('/platform/feedback', self::HQ), $this->bearer($this->token))->status(), [401, 403, 404]);
+    }
+
     public function test_p5_2_confidence_meter_flags_and_the_class_mastery_view(): void
     {
         $s1 = $this->a['S1']->outcomeCodes()[0];
