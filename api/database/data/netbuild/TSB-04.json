@@ -1,0 +1,84 @@
+{
+ "code": "TSB-04",
+ "title": "Fix the network someone else built",
+ "summary": "A network set up last week isn't working: find the fault and fix it.",
+ "family": "Network building",
+ "difficulty": "tough",
+ "minutes": 20,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.2",
+  "TS-4.4",
+  "TS-4.1"
+ ],
+ "content": {
+  "scene": "net-build",
+  "pass_mark": 70,
+  "outcome": "TS-4.2",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "netbuild": {
+   "ticket": {
+    "text": "Since the new network went in, some PCs and the printer don't work. Please find out why."
+   },
+   "cases": [
+    {
+     "kind": "fix",
+     "level": 3,
+     "seed": 11,
+     "fault": "uplink",
+     "answers": {
+      "fault": "A switch is not connected to the rest of the network"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 3,
+     "seed": 23,
+     "fault": "uplink",
+     "answers": {
+      "fault": "A switch is not connected to the rest of the network"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 3,
+     "seed": 11,
+     "fault": "dhcp-off",
+     "answers": {
+      "fault": "The router is not handing out addresses (DHCP is off)"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 3,
+     "seed": 23,
+     "fault": "dhcp-off",
+     "answers": {
+      "fault": "The router is not handing out addresses (DHCP is off)"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 3,
+     "seed": 11,
+     "fault": "printer-in-pool",
+     "answers": {
+      "fault": "The printer's fixed address is inside the DHCP range"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 3,
+     "seed": 23,
+     "fault": "printer-in-pool",
+     "answers": {
+      "fault": "The printer's fixed address is inside the DHCP range"
+     }
+    }
+   ]
+  }
+ }
+}

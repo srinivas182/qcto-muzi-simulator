@@ -135,6 +135,9 @@ final class ScenarioContent
         if ((self::sceneKits()[$scene] ?? 'bench') === 'cli') {
             return self::cleanNet($c, $scene);
         }
+        if ((self::sceneKits()[$scene] ?? 'bench') === 'build') {
+            return self::cleanNetBuild($c, $scene);
+        }
         if ((self::sceneKits()[$scene] ?? 'bench') === 'code') {
             return self::cleanWorkbench($c, $scene);
         }
@@ -461,6 +464,62 @@ final class ScenarioContent
         return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'net' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
     }
 
+    /** U2-4b: the faults the network builder engine puts in a "fix" job (web/src/sim/netbuild/engine.ts). */
+    public const NETBUILD_FAULTS = ['uplink', 'dhcp-off', 'printer-in-pool', 'loop', 'guest-open', 'wrong-gateway'];
+
+    /** U2-4b: the same words as NETBUILD_STEPS in web/src/sim/netbuild/practice.ts. */
+    private const NETBUILD_STEPS = [
+        'connect' => ['Cable the office: every device to a switch, the switches to the router.', ['Tap a device, then "Cable from here", then the device to plug it into.', 'Laptops and phones use the Wi-Fi: cable the access point instead.']],
+        'address' => ['Give everyone an address: switch on DHCP, give the printer and server fixed addresses outside the DHCP range, and put the laptops on the right Wi-Fi.', ['Tap the router to switch DHCP on. Its range is .100 to .199, so a fixed address like .20 is outside it.', 'The gateway for a fixed address is the router.', 'Keep guests apart: tick "Keep guests away from the office" on the access point.']],
+        'fault' => ['Something is wrong in this network. What is the fault?', ['Read the list of what the office needs: which ones fail?', 'Tap each device: check its cables and its address.']],
+        'fix' => ['Fix it.', ['Change one thing at a time and watch the list of needs.']],
+        'test' => ['Test it: from a PC, ping the internet and the office (the file server or printer).', ['Tap a PC, then the ping buttons.']],
+        'note' => ['Write the handover note: what you set up or fixed, and the addresses the office must keep.', []],
+    ];
+
+    /**
+     * U2-4b: build an office network, or fix one someone else built. Each case is a kind (build or fix), a level, a
+     * seed and (fix) the fault; the builder engine makes the office from them and checks the learner's network on
+     * the device ("wired", "ok", "fixed"). A fix case's answer (the fault) is proven in CI (netbuild-cases.test.ts).
+     *
+     * @param  array<string, mixed>  $c
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanNetBuild(array $c, string $scene): array
+    {
+        $j = is_array($c['netbuild'] ?? null) ? $c['netbuild'] : [];
+        $problems = [];
+        $ticket = is_array($j['ticket'] ?? null) && trim((string) ($j['ticket']['text'] ?? '')) !== '' ? ['text' => mb_substr(trim((string) $j['ticket']['text']), 0, 500)] : null;
+        $outcome = ($c['outcome'] ?? null) ? mb_substr((string) $c['outcome'], 0, 20) : null;
+        $cases = [];
+        $steps = [];
+        foreach (array_slice(is_array($j['cases'] ?? null) ? array_values($j['cases']) : [], 0, 12) as $i => $case) {
+            $kind = is_array($case) ? ($case['kind'] ?? null) : null;
+            $fault = is_array($case) ? ($case['fault'] ?? null) : null;
+            $answer = is_array($case) ? trim((string) ($case['answers']['fault'] ?? '')) : '';
+            if (! in_array($kind, ['build', 'fix'], true) || ! in_array($case['level'] ?? null, [1, 2, 3, 4], true) || ! is_int($case['seed'] ?? null)
+                || ($kind === 'fix' && (! in_array($fault, self::NETBUILD_FAULTS, true) || $answer === ''))) {
+                $problems[] = 'Case '.($i + 1).' needs a kind (build or fix), a level, a seed and, to fix, the fault and the answer the engine worked out.';
+
+                continue;
+            }
+            $id = 'c'.($i + 1);
+            $cases[] = ['id' => $id, 'kind' => $kind, 'level' => (int) $case['level'], 'seed' => (int) $case['seed'], 'fault' => $kind === 'fix' ? $fault : null]
+                + ($kind === 'fix' ? ['answers' => ['fault' => mb_substr($answer, 0, 120)]] : []);
+            $plan = $kind === 'build' ? ['connect' => ['wired'], 'address' => ['ok'], 'test' => ['ok'], 'note' => ['*']] : ['fault' => [$answer], 'fix' => ['fixed'], 'test' => ['ok'], 'note' => ['*']];
+            foreach ($plan as $sid => $answers) {
+                [$prompt, $hints] = self::NETBUILD_STEPS[$sid];
+                $steps[] = ['id' => $id.$sid, 'type' => 'type', 'prompt' => $prompt, 'hints' => $hints, 'why' => '', 'outcome' => $outcome, 'lesson' => null, 'critical' => false,
+                    'only' => [$id], 'sets' => [], 'wrong' => [], 'target' => $sid, 'answers' => $answers];
+            }
+        }
+        $cases === [] && $problems[] = 'Add at least one case (build or fix, a level and a seed).';
+        $job = is_array($c['job'] ?? null) ? ['minutes' => max(1, min(120, (int) ($c['job']['minutes'] ?? 15))), 'customer' => mb_substr(trim((string) ($c['job']['customer'] ?? '')), 0, 300)] : null;
+        $variants = array_map(fn (array $k) => ['id' => $k['id'], 'label' => $k['kind'].($k['fault'] ? ':'.$k['fault'] : ''), 'start' => []], $cases);
+
+        return [['scene' => $scene, 'pass_mark' => max(0, min(100, (int) ($c['pass_mark'] ?? 70))), 'job' => $job, 'variants' => $variants, 'steps' => $steps, 'netbuild' => ['ticket' => $ticket, 'cases' => $cases]] + ($outcome ? ['outcome' => $outcome] : []), $problems];
+    }
+
     /** P4-1: the attacks the log engine makes (web/src/sim/soc/engine.ts). */
     public const SOC_ATTACKS = ['bruteforce', 'sqli', 'portscan', 'phishing'];
 
@@ -612,7 +671,7 @@ final class ScenarioContent
     public static function localise(array $content, string $locale): array
     {
         $tr = isset($content['review'][$locale]['by']) ? (array) ($content['i18n'][$locale] ?? []) : [];
-        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net']));
+        $out = array_intersect_key($content, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'soc', 'biz', 'net', 'netbuild']));
         foreach ((array) ($out['biz']['cases'] ?? []) as $i => $case) {
             unset($out['biz']['cases'][$i]['answers']); // P4-2: like a log case, the answers stay on the server
         }
@@ -622,6 +681,9 @@ final class ScenarioContent
         }
         foreach ((array) ($out['net']['cases'] ?? []) as $i => $case) {
             unset($out['net']['cases'][$i]['answers']); // U2-4a: like a log case
+        }
+        foreach ((array) ($out['netbuild']['cases'] ?? []) as $i => $case) {
+            unset($out['netbuild']['cases'][$i]['answers']); // U2-4b
         }
         // P2b-3: a Git job's reference solution never leaves the server.
         if (isset($out['git']) && is_array($out['git'])) {

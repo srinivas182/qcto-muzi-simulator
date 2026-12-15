@@ -1,0 +1,55 @@
+{
+ "code": "TSB-03",
+ "title": "Two rooms and Wi-Fi",
+ "summary": "Two switches, staff and guest Wi-Fi kept apart, fixed addresses for the shared devices.",
+ "family": "Network building",
+ "difficulty": "tough",
+ "minutes": 30,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.1",
+  "TS-2.1",
+  "TS-4.2",
+  "TS-4.4"
+ ],
+ "content": {
+  "scene": "net-build",
+  "pass_mark": 70,
+  "outcome": "TS-4.1",
+  "job": {
+   "minutes": 30,
+   "customer": ""
+  },
+  "netbuild": {
+   "ticket": {
+    "text": "We've grown into a second room and need Wi-Fi for staff and visitors. Visitors must not see our files."
+   },
+   "cases": [
+    {
+     "kind": "build",
+     "level": 3,
+     "seed": 11,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 3,
+     "seed": 23,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 3,
+     "seed": 37,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 3,
+     "seed": 52,
+     "fault": null
+    }
+   ]
+  }
+ }
+}

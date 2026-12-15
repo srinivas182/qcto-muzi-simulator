@@ -86,3 +86,26 @@ Each is its own pull request, merged only when all checks pass, with a status up
   TS-4.1, TS-4.4, TS-6.1 and TS-1.3 (the crosswalk carries them onto the new unit-standard outcomes).
 - **Server:** `ScenarioContent::cleanNet` builds the same steps; the answers stay on the server; the phone app opens
   it in the web app (like the log desk), where it fits the screen.
+
+## U2-4b report: the network builder (16 Dec 2026)
+
+- **Engine** (`web/src/sim/netbuild/engine.ts`): from a kind (build or fix), a level and a seed, a South African
+  office by room: the router on the fibre line, one or two switches, PCs, a printer, a file server (L2+), a Wi-Fi
+  access point with a staff laptop and a visitor's phone (L3+). It works out what a technician checks: what is
+  plugged into what, who gets which address (DHCP leases from the router's range, or fixed), and what reaches what
+  (the internet, the office, guests kept apart), and refuses impossible cables (PC to PC, a laptop on a cable, a
+  second cable into a PC, no free port).
+- **What the office needs** (checked live, ticked on screen): every PC and laptop reaches the internet; printer and
+  server on fixed addresses outside the DHCP range with the router as gateway; no address used twice; no loop
+  between switches; staff laptops on the staff Wi-Fi; guests reach the internet but not the office.
+- **Build jobs:** cable the office (tap a device, "Cable from here", tap where it plugs in; unplug from the list),
+  give everyone an address (router DHCP and range, fixed addresses, Wi-Fi), test with ping from a PC, hand over.
+- **Fix jobs:** a network someone else built with one fault (a switch not uplinked, DHCP off, the printer's address
+  inside the DHCP range, a loop, guests reaching the office, a wrong gateway on the server): name it, fix it, test
+  it, hand over.
+- **Six jobs** (family "Network building"): L1 small office, L2 with a file server, L3 two rooms and Wi-Fi, L3 fix,
+  L4 the hard faults, L4 a full branch against the clock. 4–6 cases each; all proven in CI (`netbuild-cases.test.ts`).
+- Touch first (no dragging), so it works on a phone screen in the browser; the phone app opens it in the web app.
+
+**Note for U2-4c:** the languages' "play" text part is at 13.1 of 15 KB. The next desks get their own text part,
+loaded with the desk.

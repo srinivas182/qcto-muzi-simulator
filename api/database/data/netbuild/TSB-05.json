@@ -1,0 +1,84 @@
+{
+ "code": "TSB-05",
+ "title": "Expert: the hard network faults",
+ "summary": "A loop, an open guest Wi-Fi or a wrong gateway: find it, fix it and prove it.",
+ "family": "Network building",
+ "difficulty": "expert",
+ "minutes": 15,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.2",
+  "TS-4.4",
+  "TS-4.1"
+ ],
+ "content": {
+  "scene": "net-build",
+  "pass_mark": 70,
+  "outcome": "TS-4.2",
+  "job": {
+   "minutes": 15,
+   "customer": ""
+  },
+  "netbuild": {
+   "ticket": {
+    "text": "The whole network went down this morning, or something is not right with it. A client is waiting."
+   },
+   "cases": [
+    {
+     "kind": "fix",
+     "level": 4,
+     "seed": 11,
+     "fault": "loop",
+     "answers": {
+      "fault": "Two switches are cabled to each other twice (a loop)"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 4,
+     "seed": 23,
+     "fault": "loop",
+     "answers": {
+      "fault": "Two switches are cabled to each other twice (a loop)"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 4,
+     "seed": 11,
+     "fault": "guest-open",
+     "answers": {
+      "fault": "Guests on the Wi-Fi can reach the office file server"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 4,
+     "seed": 23,
+     "fault": "guest-open",
+     "answers": {
+      "fault": "Guests on the Wi-Fi can reach the office file server"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 4,
+     "seed": 11,
+     "fault": "wrong-gateway",
+     "answers": {
+      "fault": "The server has the wrong default gateway"
+     }
+    },
+    {
+     "kind": "fix",
+     "level": 4,
+     "seed": 23,
+     "fault": "wrong-gateway",
+     "answers": {
+      "fault": "The server has the wrong default gateway"
+     }
+    }
+   ]
+  }
+ }
+}

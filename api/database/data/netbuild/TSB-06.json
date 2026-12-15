@@ -1,0 +1,55 @@
+{
+ "code": "TSB-06",
+ "title": "Expert: a full office against the clock",
+ "summary": "Build the whole office network, Wi-Fi and fixed addresses included, against the clock.",
+ "family": "Network building",
+ "difficulty": "expert",
+ "minutes": 20,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.1",
+  "TS-2.1",
+  "TS-4.2",
+  "TS-4.4"
+ ],
+ "content": {
+  "scene": "net-build",
+  "pass_mark": 70,
+  "outcome": "TS-4.1",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "netbuild": {
+   "ticket": {
+    "text": "New branch opens tomorrow morning. Please have the whole network ready today."
+   },
+   "cases": [
+    {
+     "kind": "build",
+     "level": 4,
+     "seed": 11,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 4,
+     "seed": 23,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 4,
+     "seed": 37,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 4,
+     "seed": 52,
+     "fault": null
+    }
+   ]
+  }
+ }
+}

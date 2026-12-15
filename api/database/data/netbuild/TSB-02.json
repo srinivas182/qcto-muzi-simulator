@@ -1,0 +1,54 @@
+{
+ "code": "TSB-02",
+ "title": "Office with a file server",
+ "summary": "Set up the network for four PCs, a printer and a file server, each with the right kind of address.",
+ "family": "Network building",
+ "difficulty": "medium",
+ "minutes": 25,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.1",
+  "TS-2.1",
+  "TS-4.2"
+ ],
+ "content": {
+  "scene": "net-build",
+  "pass_mark": 70,
+  "outcome": "TS-4.1",
+  "job": {
+   "minutes": 25,
+   "customer": ""
+  },
+  "netbuild": {
+   "ticket": {
+    "text": "New office: four PCs, the printer and our file server all need to work on the network."
+   },
+   "cases": [
+    {
+     "kind": "build",
+     "level": 2,
+     "seed": 11,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 2,
+     "seed": 23,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 2,
+     "seed": 37,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 2,
+     "seed": 52,
+     "fault": null
+    }
+   ]
+  }
+ }
+}

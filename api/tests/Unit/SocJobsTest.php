@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use App\Learning\ScenarioContent;
 use Database\Seeders\Content\CyberLogs;
+use Database\Seeders\Content\TechnicalSupportBuild;
 use Database\Seeders\Content\TechnicalSupportCli;
 use Database\Seeders\Content\TechnopreneurNumbers;
 use Tests\TestCase;
@@ -97,5 +98,26 @@ final class SocJobsTest extends TestCase
             $learner = ScenarioContent::localise($content, 'en');
             $this->assertSame(['id', 'fault', 'seed'], array_keys($learner['net']['cases'][0]));
         }
+    }
+
+    public function test_u2_4b_every_network_builder_job_is_complete_and_scores(): void
+    {
+        $jobs = TechnicalSupportBuild::scenarios();
+        $this->assertCount(6, $jobs);
+        foreach ($jobs as $job) {
+            [$content, $problems] = ScenarioContent::clean($job['content']);
+            $this->assertSame([], $problems, $job['code']);
+            $this->assertCount(4 * count($content['variants']), $content['steps']);
+            $case = $content['netbuild']['cases'][0];
+            $first = $case['kind'] === 'build' ? ['connect' => 'wired', 'address' => 'ok'] : ['fault' => $case['answers']['fault'], 'fix' => 'fixed'];
+            $events = [];
+            foreach ($first + ['test' => 'ok', 'note' => 'Set up the network and kept the printer on a fixed address.'] as $target => $value) {
+                $events[] = ['step' => "c1{$target}", 'action' => 'type', 'value' => "{$target}={$value}"];
+            }
+            $this->assertTrue(ScenarioContent::score($content, $events, 'job', 'c1')['passed'], $job['code']);
+            $this->assertArrayNotHasKey('answers', ScenarioContent::localise($content, 'en')['netbuild']['cases'][0]);
+        }
+        [, $problems] = ScenarioContent::clean(['scene' => 'net-build', 'netbuild' => ['cases' => [['kind' => 'fix', 'level' => 3, 'seed' => 1, 'fault' => 'loop'], ['kind' => 'build', 'level' => 9, 'seed' => 1]]]]);
+        $this->assertCount(3, $problems);
     }
 }
