@@ -9,7 +9,7 @@ export type SceneLocale = 'en' | 'zu' | 'xh' | 'af';
 export interface SceneObject { start: string; label: Record<SceneLocale, string>; /** shown only, not touched (a screen, a status lamp) */ display?: boolean }
 /** `detail_kb`: download for the Detailed look (0: shapes only, so the switch is hidden). */
 /** `kit`: bench (3D, the default), desk (simulated desktop apps, Sprint 6.2), talk, or code (P2a coding workbench). */
-export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs' | 'biz' | 'cli'; detail_kb?: number; objects: Record<string, SceneObject> }
+export interface SceneInfo { id: string; title: string; programmes: string[]; kit?: 'bench' | 'desk' | 'talk' | 'code' | 'git' | 'logs' | 'biz' | 'cli' | 'build'; detail_kb?: number; objects: Record<string, SceneObject> }
 
 const o = (start: string, en: string, zu: string, xh: string, af: string, display = false): SceneObject => ({ start, label: { en, zu, xh, af }, ...(display ? { display } : {}) });
 
@@ -316,6 +316,15 @@ export const SCENE_INFO: Record<string, SceneInfo> = {
     fix: o('broken', 'The connection', 'Uxhumano', 'Uqhagamshelwano', 'Die verbinding'),
     test: o('empty', 'Proof it works', 'Ubufakazi bokuthi kuyasebenza', 'Ubungqina bokuba kuyasebenza', 'Bewys dat dit werk'),
     note: o('empty', 'Ticket note', 'Inothi lethikithi', 'Inqaku letikiti', 'Kaartjienota'),
+  } },
+  // U2-4b: the network builder. An office's devices by room, cabled and set up by the learner (or fixed).
+  'net-build': { id: 'net-build', title: 'Network builder (cable and set up an office network, or fix one)', kit: 'build', programmes: ['technical-support', 'systems-support'], objects: {
+    connect: o('empty', 'The cabling', 'Ukuxhunywa kwamakhebula', 'Ukuqhagamshelwa kweentambo', 'Die bekabeling'),
+    address: o('empty', 'The addresses', 'Amakheli', 'Iidilesi', 'Die adresse'),
+    fault: o('empty', 'The fault', 'Iphutha', 'Impazamo', 'Die fout'),
+    fix: o('broken', 'The network', 'Inethiwekhi', 'Inethiwekhi', 'Die netwerk'),
+    test: o('empty', 'Proof it works', 'Ubufakazi bokuthi kuyasebenza', 'Ubungqina bokuba kuyasebenza', 'Bewys dat dit werk'),
+    note: o('empty', 'Handover note', 'Inothi lokudlulisa', 'Inqaku lokunikezela', 'Oorhandigingsnota'),
   } },
   // P2b-3: the Git simulator. One job on a small repository; "git" reports pass when every goal is met.
   'git-terminal': { id: 'git-terminal', title: 'Git terminal (branches, merges, pull requests)', kit: 'git', programmes: ['javascript-programmer', 'python-programmer', 'cpp-programmer'], objects: {

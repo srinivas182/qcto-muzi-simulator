@@ -1,0 +1,54 @@
+{
+ "code": "TSB-01",
+ "title": "Set up a small office network",
+ "summary": "Cable three PCs and a printer, switch on DHCP and give the printer a fixed address.",
+ "family": "Network building",
+ "difficulty": "easy",
+ "minutes": 20,
+ "weight": 2,
+ "outcomes": [
+  "TS-4.1",
+  "TS-2.1",
+  "TS-4.2"
+ ],
+ "content": {
+  "scene": "net-build",
+  "pass_mark": 70,
+  "outcome": "TS-4.1",
+  "job": {
+   "minutes": 20,
+   "customer": ""
+  },
+  "netbuild": {
+   "ticket": {
+    "text": "We've moved into a small office. Please get the PCs and the printer on the network."
+   },
+   "cases": [
+    {
+     "kind": "build",
+     "level": 1,
+     "seed": 11,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 1,
+     "seed": 23,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 1,
+     "seed": 37,
+     "fault": null
+    },
+    {
+     "kind": "build",
+     "level": 1,
+     "seed": 52,
+     "fault": null
+    }
+   ]
+  }
+ }
+}

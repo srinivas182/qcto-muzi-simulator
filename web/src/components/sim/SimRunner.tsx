@@ -19,6 +19,7 @@ const GitLab = lazy(() => import('../../sim/git/GitLab'));
 const LogDesk = lazy(() => import('../../sim/soc/LogDesk'));
 const BizDesk = lazy(() => import('../../sim/biz/BizDesk'));
 const NetDesk = lazy(() => import('../../sim/net/NetDesk'));
+const NetBuildDesk = lazy(() => import('../../sim/netbuild/NetBuildDesk'));
 
 const now = () => Date.now();
 const secondsSince = (t0: number) => Math.max(0, Math.round((now() - t0) / 1000));
@@ -299,6 +300,16 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           timer={clockTag}
           onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit}
           practiceRun={mode === 'practice' ? (fresh, done, quit) => <SimRunner content={fresh} mode="practice" customer={null} onMove={() => undefined} onDone={done} onQuit={quit} /> : undefined} />
+      </Suspense>
+    );
+  }
+
+  // U2-4b: building (or fixing) an office network is its own floor plan, scored through the same steps.
+  if (SCENE_INFO[content.scene]?.kit === 'build' && content.netbuild) {
+    return (
+      <Suspense fallback={<div className="grid h-48 place-items-center text-[14px] text-muted">{t('sim.loading3d')}</div>}>
+        <NetBuildDesk key={s.variant ?? 'case'} job={content.netbuild} variant={s.variant} step={step} stepIndex={s.step} steps={s.steps} mode={mode} hintsUsed={s.hints[step.id] ?? 0} mistakes={s.mistakes[step.id] ?? 0}
+          timer={clockTag} onHint={() => dispatch({ type: 'hint', t: secondsSince(started.current) })} onType={typeIn} onQuit={onQuit} />
       </Suspense>
     );
   }

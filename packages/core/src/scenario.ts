@@ -65,6 +65,8 @@ export interface ScenarioContent {
   biz?: BizJob;
   /** U2-4a: a network troubleshooting job (scene kit "cli"). Each case is a fault and the seed of its office. */
   net?: NetJob;
+  /** U2-4b: a network building or fixing job (scene kit "build"). Each case is a kind, a level and a seed. */
+  netbuild?: NetBuildJob;
   /** P2a-3: a coding job's outcome (the server puts it on every step it builds). */
   outcome?: string | null;
 }
@@ -116,6 +118,12 @@ export interface SocJob {
 export interface NetJob {
   ticket: { text: string } | null;
   cases: { id: string; fault: 'cable' | 'apipa' | 'gateway' | 'dns' | 'clash' | 'wifi'; seed: number }[];
+}
+
+/** U2-4b: build an office network, or fix one someone else built. A case (one per variant) is made from its seed. */
+export interface NetBuildJob {
+  ticket: { text: string } | null;
+  cases: { id: string; kind: 'build' | 'fix'; level: 1 | 2 | 3 | 4; seed: number; fault: 'uplink' | 'dhcp-off' | 'printer-in-pool' | 'loop' | 'guest-open' | 'wrong-gateway' | null }[];
 }
 
 /** P4-2: a business numbers job. A case (one per variant) is the seed of its township business. */

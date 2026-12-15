@@ -43,10 +43,10 @@ final class ContentWaveTest extends TestCase
             // CW2: Technical Support has 25 simulators, five families of five, so the rotation always has three different jobs.
             $ts = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'technical-support'))->get();
             // R1: plus the showcase 3D jobs in their own family; C3b adds the power supply and upgrade jobs to it.
-            $this->assertCount(44, $ts); // 13 Dec 2026: + TS-S34 to TS-S38; U2-4a: + TSN-01 to TSN-06
+            $this->assertCount(50, $ts); // 13 Dec 2026: + TS-S34 to TS-S38; U2-4a: + TSN-01 to TSN-06; U2-4b: + TSB-01 to TSB-06
             $this->assertSame(['TS-S26', 'TS-S27', 'TS-S28', 'TS-S29', 'TS-S30', 'TS-S31', 'TS-S34'], $ts->where('family', 'Real 3D repairs')->pluck('code')->sort()->values()->all());
             // C5b: the multi-factor and knowledge-article jobs join their families (six there, five in the rest).
-            $this->assertSame(['Accounts and access' => 7, 'Hardware' => 6, 'Network troubleshooting (command prompt)' => 6, 'Networks and connectivity' => 6, 'Security and data' => 5, 'Service desk tickets' => 7], $ts->where('family', '!=', 'Real 3D repairs')->groupBy('family')->map->count()->sortKeys()->all());
+            $this->assertSame(['Accounts and access' => 7, 'Hardware' => 6, 'Network building' => 6, 'Network troubleshooting (command prompt)' => 6, 'Networks and connectivity' => 6, 'Security and data' => 5, 'Service desk tickets' => 7], $ts->where('family', '!=', 'Real 3D repairs')->groupBy('family')->map->count()->sortKeys()->all());
             // CW3: Cellphone Repair too.
             $cpr = Activity::query()->where('kind', 'scenario')->whereHas('version.programme', fn ($q) => $q->where('code', 'cellphone-repair'))->get();
             $this->assertCount(26, $cpr);
@@ -74,6 +74,6 @@ final class ContentWaveTest extends TestCase
         }, platform: true);
 
         // Running it again changes nothing (HQ may have edited what it loaded).
-        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 54 already there')->assertSuccessful();
+        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 60 already there')->assertSuccessful();
     }
 }
