@@ -494,6 +494,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:content.author')->group(function (): void {
                 Route::post('/programmes/{programme}/activities', [LessonStudioController::class, 'store'])->name('programmes.activities.store');
                 Route::put('/programmes/{programme}/activities/order', [LessonStudioController::class, 'order'])->middleware('throttle:60,1')->name('programmes.activities.order');
+                // V-2: classroom videos for every lesson of a programme (state, totals and balance; write all; make all)
+                Route::get('/programmes/{programme}/classroom-videos', [LessonStudioController::class, 'classroomAll'])->middleware('throttle:30,1')->name('programmes.classroom-videos');
+                Route::post('/programmes/{programme}/classroom-videos/scripts', [LessonStudioController::class, 'classroomWriteAll'])->middleware('throttle:10,1')->name('programmes.classroom-videos.scripts');
+                Route::post('/programmes/{programme}/classroom-videos', [LessonStudioController::class, 'classroomMakeAll'])->middleware('throttle:10,1')->name('programmes.classroom-videos.make');
                 Route::patch('/activities/{activity}', [LessonStudioController::class, 'update'])->whereUuid('activity')->name('activities.update');
                 Route::post('/code/run', [CodeRunController::class, 'author'])->middleware('throttle:60,1')->name('code.run'); // P2c: "Check this job" for C++
                 Route::post('/code/suggest-data', [CodeRunController::class, 'suggestData'])->middleware('throttle:10,1')->name('code.suggest-data'); // P2d-2

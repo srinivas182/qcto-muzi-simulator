@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Process\Process;
 
 /**
  * V-1: makes a lesson's classroom video in one go. Draws every slide, uploads them to HeyGen, starts one HeyGen
@@ -113,13 +114,15 @@ final class MakeClassroomVideo implements ShouldQueue
             $tmp = (string) tempnam(sys_get_temp_dir(), 'classroom');
             Http::timeout(600)->sink($tmp)->get($s['url']);
             $asset = $assets->store(new UploadedFile($tmp, "classroom-{$this->blockId}.mp4", 'video/mp4', null, true), 'video', $actor, self::MAX_KB);
+            $low = $this->lowData($tmp, $assets, $actor);
+            $captions = $this->captions($s['subtitles'] ?? null, $assets, $actor);
             @unlink($tmp);
             $after = $this->balanceUsd($heygen);
             $cost = $this->balanceBefore !== null && $after !== null && $this->balanceBefore >= $after ? round($this->balanceBefore - $after, 2) : null;
             $cost !== null && $this->estimate !== null && $videos->learn($this->estimate, $cost, $actor);
             $seconds = is_numeric($s['duration']) ? (int) round((float) $s['duration']) : null;
             $draft = LessonStudio::draftOf($a);
-            $blocks = array_map(fn ($b) => $b['id'] === $this->blockId ? ['video_asset_id' => $asset->id, 'seconds' => $seconds] + $b : $b, $draft['blocks']);
+            $blocks = array_map(fn ($b) => $b['id'] === $this->blockId ? ['video_asset_id' => $asset->id, 'seconds' => $seconds, 'low_asset_id' => $low, 'captions_asset_id' => $captions] + $b : $b, $draft['blocks']);
             $a = $studio->save($a, ['blocks' => $blocks], $actor);
             $audit->record('activities.classroom_video_made', $a, null, ['block' => $this->blockId, 'asset' => $asset->id, 'seconds' => $seconds, 'cost_usd' => $cost, 'estimate_usd' => $this->estimate], $actor);
             if ($a->status === Activity::PUBLISHED && PilotLive::allows($a)) {
@@ -131,6 +134,69 @@ final class MakeClassroomVideo implements ShouldQueue
             }
             Cache::put(self::statusKey($this->activityId, $this->blockId), ['status' => 'ready', 'at' => now()->toIso8601String(), 'cost' => $cost], now()->addDays(30));
         }, platform: true);
+    }
+
+    /**
+     * V-2: a low-data copy (360p, about 4 MB a minute less) for learners on data saver. Needs ffmpeg on the server;
+     * without it, or if it fails, learners on data saver get the normal video when they tap play.
+     */
+    private function lowData(string $mp4, ContentAssets $assets, User $actor): ?string
+    {
+        $out = $mp4.'-360.mp4';
+        $cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-i', $mp4, '-vf', 'scale=-2:360', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30',
+            '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-movflags', '+faststart', $out];
+        try {
+            $p = new Process($cmd);
+            $p->setTimeout(900)->run();
+            if (! $p->isSuccessful() || ! is_file($out) || filesize($out) < 1000) {
+                return null;
+            }
+
+            return $assets->store(new UploadedFile($out, "classroom-{$this->blockId}-360.mp4", 'video/mp4', null, true), 'video', $actor, self::MAX_KB)->id;
+        } catch (\Throwable $e) {
+            Log::info('Classroom video: no low-data copy', ['error' => $e->getMessage()]);
+
+            return null;
+        } finally {
+            @unlink($out);
+        }
+    }
+
+    /** V-2: HeyGen's subtitles (SRT) as WebVTT captions, stored with the lesson. */
+    private function captions(mixed $url, ContentAssets $assets, User $actor): ?string
+    {
+        if (! is_string($url) || ! str_starts_with($url, 'https://')) {
+            return null;
+        }
+        try {
+            $srt = (string) Http::timeout(60)->get($url)->body();
+            $vtt = self::toVtt($srt);
+            if ($vtt === null) {
+                return null;
+            }
+            $tmp = (string) tempnam(sys_get_temp_dir(), 'vtt');
+            file_put_contents($tmp, $vtt);
+            $id = $assets->store(new UploadedFile($tmp, "classroom-{$this->blockId}.vtt", 'text/vtt', null, true), 'caption', $actor)->id;
+            @unlink($tmp);
+
+            return $id;
+        } catch (\Throwable $e) {
+            Log::info('Classroom video: no captions', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /** SRT to WebVTT: a header, and commas to dots in the times. Null when there are no cues. */
+    public static function toVtt(string $srt): ?string
+    {
+        $srt = str_replace("\r", '', trim($srt));
+        if (str_starts_with($srt, 'WEBVTT')) {
+            return $srt."\n";
+        }
+        $body = preg_replace('/(\d{2}:\d{2}:\d{2}),(\d{3})/', '$1.$2', $srt) ?? '';
+
+        return str_contains($body, '-->') ? "WEBVTT\n\n".$body."\n" : null;
     }
 
     private function balanceUsd(HeyGen $heygen): ?float

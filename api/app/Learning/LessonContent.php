@@ -171,6 +171,9 @@ final class LessonContent
                     $block['scenes'] = self::cleanScenes($b['scenes'] ?? []);
                     $block['video_asset_id'] = isset($b['video_asset_id']) && $b['video_asset_id'] !== '' ? (string) $b['video_asset_id'] : null;
                     $block['seconds'] = isset($b['seconds']) ? max(0, (int) $b['seconds']) : null;
+                    // V-2: a low-data copy (360p) for data saver, and captions (WebVTT).
+                    $block['low_asset_id'] = isset($b['low_asset_id']) && $b['low_asset_id'] !== '' ? (string) $b['low_asset_id'] : null;
+                    $block['captions_asset_id'] = isset($b['captions_asset_id']) && $b['captions_asset_id'] !== '' ? (string) $b['captions_asset_id'] : null;
                     $block['scenes'] === [] && $problems[] = "Block {$n}: a classroom video needs its script (use Write with AI).";
                     break;
                 case 'cards':

@@ -79,19 +79,33 @@ final class ClassroomVideos
             return $this->estimate($scenes, $presenter) + ['configured' => false, 'balance' => null, 'enough' => false, 'message' => 'Add the HeyGen key in HQ Settings first.'];
         }
         $e = $this->estimate($scenes, $presenter);
+
+        return $e + $this->balanceFor($e['cost']);
+    }
+
+    /**
+     * V-2: HeyGen's live balance against a cost (one video, or all a programme still needs), and whether it is enough.
+     *
+     * @return array{configured: bool, balance: array{amount: float, currency: string}|null, enough: bool, message: string|null}
+     */
+    public function balanceFor(float $cost): array
+    {
+        if (! $this->heygen->configured()) {
+            return ['configured' => false, 'balance' => null, 'enough' => false, 'message' => 'Add the HeyGen key in HQ Settings first.'];
+        }
         try {
             $balance = $this->heygen->balance();
         } catch (Throwable $x) {
-            return $e + ['configured' => true, 'balance' => null, 'enough' => false, 'message' => $x->getMessage()];
+            return ['configured' => true, 'balance' => null, 'enough' => false, 'message' => $x->getMessage()];
         }
         if ($balance === null || $balance['currency'] !== 'usd') {
-            // Not a dollar wallet: we cannot compare, so HeyGen decides when the video starts (it refuses before starting).
-            return $e + ['configured' => true, 'balance' => $balance, 'enough' => true, 'message' => null];
+            // Not a dollar wallet: we cannot compare, so HeyGen decides when a video starts (it refuses before starting).
+            return ['configured' => true, 'balance' => $balance, 'enough' => true, 'message' => null];
         }
-        $need = round($e['cost'] * self::MARGIN, 2);
+        $need = round($cost * self::MARGIN, 2);
         $enough = $balance['amount'] >= $need;
 
-        return $e + ['configured' => true, 'balance' => $balance, 'enough' => $enough, 'message' => $enough ? null
+        return ['configured' => true, 'balance' => $balance, 'enough' => $enough, 'message' => $enough ? null
             : sprintf('Your HeyGen balance is not sufficient: $%.2f available, about $%.2f needed. Top up in HeyGen, then try again.', $balance['amount'], $need)];
     }
 

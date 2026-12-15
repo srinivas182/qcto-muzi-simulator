@@ -107,7 +107,7 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips, locale
       return <View style={[styles.point, { backgroundColor: c.surface, borderColor: c.line }]}><Rich text={b.text} /></View>;
     case 'classroom': {
       // V-1: the classroom video opens in the phone's player (it streams; nothing is kept on the phone).
-      const v = b.video_asset_id ? assets[b.video_asset_id] : undefined;
+      const v = b.video_asset_id ? assets[(dataSaver ? b.low_asset_id : null) ?? b.video_asset_id] : undefined;
       return v ? (
         <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(v.url)} style={[styles.point, { backgroundColor: c.surface, borderColor: c.line }]}>
           <T style={{ color: c.brand, fontWeight: '800' }}>{t('lv.watchClass')}</T>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Studio;
 
 use App\Jobs\MakeClassroomVideo;
+use App\Jobs\WriteClassroomScript;
 use App\Learning\LessonContent;
 use App\Learning\LessonStudio;
 use App\Models\Activity;
@@ -283,7 +284,8 @@ final class LessonStudioTest extends AccessTestCase
             'api.heygen.com/v3/avatars/looks/av1' => Http::response(['data' => ['id' => 'av1', 'avatar_type' => 'digital_twin', 'supported_api_engines' => ['avatar_iii', 'avatar_iv']]]),
             'api.heygen.com/v3/assets' => Http::response(['data' => ['asset_id' => 'img1', 'url' => 'https://x', 'mime_type' => 'image/png', 'size_bytes' => 1]]),
             'api.heygen.com/v3/videos' => Http::response(['data' => ['video_id' => 'vid1']]),
-            'api.heygen.com/v3/videos/vid1' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/vid1.mp4', 'duration' => 512.4]]),
+            'api.heygen.com/v3/videos/vid1' => Http::response(['data' => ['status' => 'completed', 'video_url' => 'https://files.heygen.test/vid1.mp4', 'duration' => 512.4, 'subtitle_url' => 'https://files.heygen.test/vid1.srt']]),
+            'files.heygen.test/vid1.srt' => Http::response("1\n00:00:00,000 --> 00:00:03,500\nSawubona, I am Sipho.\n", 200, ['Content-Type' => 'text/plain']),
             'files.heygen.test/*' => Http::response((string) file_get_contents(base_path('tests/Fixtures/tiny.mp4')), 200, ['Content-Type' => 'video/mp4']),
         ]);
         $e = $this->hq('GET', "/activities/{$id}/classroom-video?block_id={$block}")->assertOk()->json('data');
@@ -316,6 +318,11 @@ final class LessonStudioTest extends AccessTestCase
         $made = collect((array) $this->hq('GET', "/activities/{$id}")->assertOk()->json('data.draft.blocks'))->firstWhere('type', 'classroom');
         $this->assertNotNull($made['video_asset_id']);
         $this->assertSame(512, $made['seconds']);
+        // V-2: captions (WebVTT from HeyGen's subtitles) and, where the server has ffmpeg, a 360p low-data copy.
+        $this->assertNotNull($made['captions_asset_id']);
+        $vtt = $this->hq('GET', "/activities/{$id}")->json("data.assets.{$made['captions_asset_id']}");
+        $this->assertSame('caption', $vtt['kind']);
+        trim((string) shell_exec('command -v ffmpeg')) !== '' && $this->assertNotNull($made['low_asset_id']);
         $this->assertSame('ready', $this->hq('GET', "/activities/{$id}")->json("data.videos.{$block}.status"));
         $this->assertEquals(1.8, $this->hq('GET', "/activities/{$id}")->json("data.videos.{$block}.cost"));
         $this->assertAudited('activities.classroom_video_made');
@@ -323,5 +330,39 @@ final class LessonStudioTest extends AccessTestCase
         $after = $this->hq('GET', "/activities/{$id}/classroom-video?block_id={$block}")->json('data');
         $this->assertSame(1, $after['calibrated']);
         $this->assertGreaterThan($e['cost'], $after['cost']);
+    }
+
+    public function test_v2_classroom_videos_for_a_whole_programme_with_totals_and_one_balance_check(): void
+    {
+        $id = $this->lesson();
+        Http::fake(['api.anthropic.com/*' => Http::response(self::aiAnswer(['scenes' => self::classroomScenes()]))]);
+        $this->hq('POST', "/activities/{$id}/classroom-script", ['presenter' => 'sipho'])->assertOk();
+        app(TenantContext::class)->runAs(null, fn () => Activity::query()->whereKey($id)->update(['status' => 'published']), platform: true);
+
+        // No key: the overview still lists the lessons, with what is left to make, but nothing can start.
+        $o = $this->hq('GET', '/programmes/technical-support/classroom-videos')->assertOk()->json('data');
+        $row = collect($o['lessons'])->firstWhere('id', $id);
+        $this->assertSame('script', $row['state']);
+        $this->assertSame(1, $o['to_make']['videos']);
+        $this->assertFalse($o['to_make']['enough']);
+        $this->hq('POST', '/programmes/technical-support/classroom-videos')->assertUnprocessable();
+
+        // Write all: lessons with no script are queued for the AI, the one with a script is left alone.
+        Queue::fake();
+        $w = $this->hq('POST', '/programmes/technical-support/classroom-videos/scripts', ['presenter' => 'thandi'])->assertAccepted()->json('data');
+        Queue::assertPushed(WriteClassroomScript::class, $w['queued']);
+        Queue::assertNotPushed(WriteClassroomScript::class, fn ($j) => $j->activityId === $id);
+
+        // Make all: one balance check against the total; then one video per lesson with a script.
+        [, $hq] = $this->person(null, 'super_admin', ['email' => 'zanele@hq.test']);
+        $this->hq('PUT', '/settings/avatar', ['key' => 'hg_test_key_1234567890', 'sipho' => 'av1|vo1', 'thandi' => 'av2|vo2'], $hq)->assertOk();
+        Http::fake(['api.heygen.com/v3/users/me' => Http::response(['data' => ['wallet' => ['remaining_balance' => 50, 'currency' => 'usd']]]),
+            'api.heygen.com/*' => Http::response(['data' => []])]);
+        $m = $this->hq('POST', '/programmes/technical-support/classroom-videos')->assertAccepted()->json('data');
+        $this->assertSame(1, $m['started']);
+        Queue::assertPushed(MakeClassroomVideo::class, 1);
+        $this->assertSame('making', collect($m['lessons'])->firstWhere('id', $id)['state']);
+        $this->hq('POST', '/programmes/technical-support/classroom-videos')->assertUnprocessable(); // nothing left to start
+        $this->assertSame("WEBVTT\n\n1\n00:00:00.000 --> 00:00:03.500\nHi.\n", MakeClassroomVideo::toVtt("1\r\n00:00:00,000 --> 00:00:03,500\r\nHi."));
     }
 }

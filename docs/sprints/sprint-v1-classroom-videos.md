@@ -114,3 +114,43 @@ The first estimate was $25.91 for a 10-minute video, against a $12 balance, usin
 - **Never half-made:** HeyGen refuses a video it cannot pay for before it starts, and refunds a failed render. The
   platform also checks the balance first, with a 5% margin. A failed video cannot be resumed: making it again is a
   new, full video, and the box says so.
+
+## V-2: every lesson of a programme in one go, a low-data copy and captions (15 Dec 2026)
+### What the leaders do, and their gaps
+- **Synthesia and HeyGen bulk/API:** you can submit many videos, but there is no view per course of what is missing,
+  and no total cost before starting.
+- **LMS course builders (Coursebox, Docebo):** whole-course generation, but narration only, no budget check, and no
+  low-data versions for phones on prepaid data.
+
+### What we built
+- **Programme → "Classroom videos" tab** (on a published programme):
+  - every lesson with its video's state: no script, writing the script, script ready, being made, ready or failed
+    (with HeyGen's reason), its length, and its estimate;
+  - the list refreshes by itself while scripts are written or videos are made.
+- **1. Write all scripts with AI:** queues the AI for every lesson that has no classroom script (`WriteClassroomScript`
+  jobs). Lessons that already have one are left alone.
+- **2. Make all videos:** one check of the total length and cost of every video still to make against HeyGen's live
+  balance. Then Confirm starts one video per lesson that has a script and no video. It is refused with the "not
+  sufficient" message when the balance does not cover them all, and nothing is ever started twice.
+- **Low-data copy:** after a video is made, the server makes a 360p copy with ffmpeg (now in the image). Learners on
+  data saver get it on web and phone.
+- **Captions:** HeyGen's subtitles (SRT) are turned into WebVTT and stored with the lesson. The web player shows them
+  as English captions.
+- **`<domain>/admin`** (and `/hq`) opens the HQ sign-in at `admin.<domain>` (V-2a, Caddy).
+
+### Gaps we fill and best recommendations
+| Gap | Recommendation | Status |
+|---|---|---|
+| No course-level view of missing videos | Classroom videos tab with every lesson's state | V-2 (done) |
+| Cost of a whole course unknown | One total and balance check before Make all | V-2 (done) |
+| Big downloads on prepaid data | 360p copy on data saver | V-2 (done) |
+| Learners in noisy places or with hearing loss | Captions from HeyGen's subtitles | V-2 (done) |
+| Plain slides | A real picture on each slide (free stock photos chosen by AI, and our own 3D simulator shots), and points that appear as they are said | Proposed V-3 (free) |
+| Presenter only at the start and end | Optional presenter in a corner on every slide, extra cost shown first | Proposed V-3 (option) |
+| English only | isiZulu, isiXhosa and Afrikaans scripts, voices and captions | Later |
+
+### Checks
+- API (`test_v2_classroom_videos_...`): the overview lists lessons and totals; "write all" queues only lessons with no
+  script; "make all" is refused without a key; with a balance it starts one video and nothing twice. SRT to WebVTT is
+  tested, and so are the captions and low-data copy on a made video (V-1 test).
+- Web: the tab shows the total, the balance and the states; Write all and Make all (with Confirm) call the API.

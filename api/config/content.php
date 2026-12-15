@@ -14,6 +14,8 @@ return [
         'image' => [400, ['image/jpeg', 'image/png', 'image/webp']],
         'audio' => [1500, ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/webm']],
         'video' => [25000, ['video/mp4', 'video/webm']],
+        // V-2: classroom video captions (WebVTT), made by the server from HeyGen's subtitles.
+        'caption' => [300, ['text/vtt', 'text/plain']],
     ],
 
     /*
