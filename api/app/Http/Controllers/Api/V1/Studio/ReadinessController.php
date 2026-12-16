@@ -25,9 +25,15 @@ final class ReadinessController extends Controller
 
     public function estimate(Request $request, Programme $programme, ProgrammeBuild $build): JsonResponse
     {
-        $kinds = $request->validate(['kinds' => ['required', 'array', 'min:1'], 'kinds.*' => [Rule::in(ProgrammeBuild::KINDS)]])['kinds'];
+        $data = $request->validate(['kinds' => ['required', 'array', 'min:1'], 'kinds.*' => [Rule::in(ProgrammeBuild::KINDS)], 'outcomes' => ['sometimes', 'array', 'max:100'], 'outcomes.*' => ['string', 'max:20']]);
 
-        return response()->json(['data' => $build->estimate($programme, array_values(array_unique($kinds)))])->header('Cache-Control', 'private, no-store');
+        return response()->json(['data' => $build->estimate($programme, array_values(array_unique($data['kinds'])), isset($data['outcomes']) ? array_values($data['outcomes']) : null)])->header('Cache-Control', 'private, no-store');
+    }
+
+    /** U4-2: the programme's topics for the one-page builder, each with what it has and its open feedback. */
+    public function topics(Programme $programme, Readiness $readiness): JsonResponse
+    {
+        return response()->json(['data' => $readiness->topics($programme)])->header('Cache-Control', 'private, no-store');
     }
 
     public function budget(Request $request, PlatformSettings $settings, AiUsage $usage): JsonResponse

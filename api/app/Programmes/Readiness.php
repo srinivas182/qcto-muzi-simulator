@@ -58,4 +58,53 @@ final class Readiness
             return $out;
         }, platform: true);
     }
+
+    /**
+     * U4-2: one programme's topics for the one-page builder: each topic's outcomes, its lessons (with a video or not, and
+     * their quiz questions), its simulators (level and skill), its open tester feedback, and its readiness.
+     *
+     * @return array{version: int|null, topics: list<array<string, mixed>>}
+     */
+    public function topics(Programme $programme): array
+    {
+        return $this->context->runAs(null, function () use ($programme): array {
+            $version = $programme->published()->first();
+            if (! $version instanceof ProgrammeVersion) {
+                return ['version' => null, 'topics' => []];
+            }
+            $areas = DB::table('duty_areas')->where('programme_version_id', $version->id)->orderBy('number')->get(['id', 'number', 'title']);
+            $outcomes = DB::table('outcomes')->where('programme_version_id', $version->id)->orderBy('position')->get(['code', 'statement', 'duty_area_id'])->groupBy('duty_area_id');
+            $items = Activity::query()->where('programme_version_id', $version->id)->where('status', '<>', 'retired')->orderBy('position')->get(['id', 'code', 'title', 'kind', 'status', 'content', 'family', 'difficulty']);
+            $links = DB::table('activity_outcomes')->whereIn('activity_id', $items->pluck('id'))->get(['activity_id', 'outcome_code'])->groupBy('outcome_code');
+            $feedback = DB::table('content_feedback')->whereIn('activity_id', $items->pluck('id'))->whereNull('resolved_at')
+                ->selectRaw("activity_id, count(*) as open, sum(case when verdict = 'wrong' then 1 else 0 end) as wrong")->groupBy('activity_id')->get()->keyBy('activity_id');
+            $byId = $items->keyBy('id');
+            $topics = [];
+            foreach ($areas as $a) {
+                $codes = collect($outcomes[$a->id] ?? []);
+                $mine = $codes->flatMap(fn ($o) => collect($links[$o->code] ?? [])->pluck('activity_id'))->unique()->map(fn ($id) => $byId->get($id))->filter()->values();
+                $lessons = $mine->where('kind', Activity::LESSON)->map(function (Activity $l): array {
+                    $blocks = (array) ($l->content['blocks'] ?? []);
+
+                    return ['id' => $l->id, 'code' => $l->code, 'title' => $l->title, 'status' => $l->status,
+                        'video' => collect($blocks)->contains(fn ($b) => in_array($b['type'] ?? '', ['video', 'avatar', 'classroom'], true) && (($b['asset_id'] ?? $b['video_asset_id'] ?? null) !== null)),
+                        'questions' => count(array_filter($blocks, fn ($b) => ($b['type'] ?? '') === 'check'))];
+                })->values();
+                $sims = $mine->where('kind', Activity::SCENARIO)->map(fn (Activity $x) => ['id' => $x->id, 'code' => $x->code, 'title' => $x->title, 'status' => $x->status, 'level' => $x->level(), 'family' => (string) ($x->family ?? '')])->values();
+                $live = fn ($list) => $list->where('status', Activity::PUBLISHED);
+                $questions = (int) $live($lessons)->sum('questions');
+                $has = ['lesson' => $live($lessons)->isNotEmpty(), 'simulator' => $live($sims)->isNotEmpty(), 'quiz' => $questions >= self::QUIZ_MIN];
+                $fb = $mine->map(fn (Activity $x) => $feedback->get($x->id))->filter();
+                $topics[] = [
+                    'number' => (int) $a->number, 'title' => (string) $a->title,
+                    'outcomes' => $codes->map(fn ($o) => ['code' => (string) $o->code, 'statement' => (string) $o->statement])->values()->all(),
+                    'lessons' => $lessons->all(), 'simulators' => $sims->all(), 'questions' => $questions,
+                    'feedback' => ['open' => (int) $fb->sum('open'), 'wrong' => (int) $fb->sum('wrong')],
+                    'status' => ! in_array(false, $has, true) ? 'ready' : (in_array(true, $has, true) ? 'partly' : 'missing'),
+                ];
+            }
+
+            return ['version' => $version->number, 'topics' => $topics];
+        }, platform: true);
+    }
 }

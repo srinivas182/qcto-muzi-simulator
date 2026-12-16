@@ -60,6 +60,27 @@ final class ReadinessTest extends AccessTestCase
         $this->assertAudited('platform.setting_saved');
     }
 
+    public function test_u4_2_the_topic_editor_lists_each_topic_and_generates_for_one_topic_only(): void
+    {
+        $data = $this->hq('GET', '/programmes/technical-support/topics')->assertOk()->json('data');
+        $this->assertNotNull($data['version']);
+        $topic = collect($data['topics'])->first(fn (array $t) => $t['simulators'] !== []);
+        $this->assertNotEmpty($topic['outcomes']);
+        $this->assertArrayHasKey('video', $topic['lessons'][0] ?? ['video' => false]);
+        $this->assertSame(['open' => 0, 'wrong' => 0], $topic['feedback']);
+        $codes = array_column($topic['outcomes'], 'code');
+        $one = $this->hq('GET', '/programmes/technical-support/build/estimate?kinds[]=assessment&'.implode('&', array_map(fn ($c) => 'outcomes[]='.urlencode($c), $codes)))->json('data.counts.assessment');
+        $all = $this->hq('GET', '/programmes/technical-support/build/estimate?kinds[]=assessment')->json('data.counts.assessment');
+        $this->assertLessThanOrEqual($all, $one);
+        config(['services.anthropic.key' => 'test-key']);
+        Bus::fake();
+        if ($one > 0) {
+            $state = $this->hq('POST', '/programmes/technical-support/build', ['kinds' => ['assessment'], 'outcomes' => $codes])->assertAccepted()->json('data');
+            $this->assertSame($one, $state['total']);
+            $this->assertSame([], array_values(array_diff(array_column($state['items'], 'outcome'), $codes)));
+        }
+    }
+
     /** @param array<string, mixed> $body */
     private function hq(string $method, string $path, array $body = []): TestResponse
     {

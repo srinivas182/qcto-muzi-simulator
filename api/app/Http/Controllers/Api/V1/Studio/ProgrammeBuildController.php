@@ -108,11 +108,13 @@ final class ProgrammeBuildController extends Controller
     /** Starts generating what is missing, for every outcome. */
     public function start(Request $request, Programme $programme): JsonResponse
     {
-        $data = $request->validate(['kinds' => ['required', 'array', 'min:1'], 'kinds.*' => [Rule::in(ProgrammeBuild::KINDS)], 'videos' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['kinds' => ['required', 'array', 'min:1'], 'kinds.*' => [Rule::in(ProgrammeBuild::KINDS)], 'videos' => ['sometimes', 'boolean'],
+            'outcomes' => ['sometimes', 'array', 'min:1', 'max:100'], 'outcomes.*' => ['string', 'max:20']]);
         /** @var User $actor */
         $actor = $request->user();
 
-        return response()->json(['data' => $this->build->start($programme, array_values(array_unique($data['kinds'])), $actor, (bool) ($data['videos'] ?? true))], 202);
+        return response()->json(['data' => $this->build->start($programme, array_values(array_unique($data['kinds'])), $actor, (bool) ($data['videos'] ?? true),
+            isset($data['outcomes']) ? array_values(array_unique($data['outcomes'])) : null)], 202);
     }
 
     /** Publishes every item a subject expert has reviewed. */

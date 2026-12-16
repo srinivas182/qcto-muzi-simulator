@@ -59,12 +59,20 @@ final class ProgrammeBuild
      * U4-1: what "Generate missing" would draft, its cost estimate in rand, and this month's AI spend and budget.
      *
      * @param  list<string>  $kinds
+     * @param  list<string>|null  $outcomes  U4-2: only these outcomes (one topic)
      * @return array{counts: array<string, int>, estimate: array{items: int, zar: float}, month: array{spent: float, budget: float|null, left: float|null, calls: int}, ai: bool}
      */
-    public function estimate(Programme $programme, array $kinds): array
+    public function estimate(Programme $programme, array $kinds, ?array $outcomes = null): array
     {
-        $missing = $this->board($programme)['missing'];
-        $counts = array_intersect_key($missing, array_flip($kinds));
+        $counts = array_fill_keys($kinds, 0);
+        foreach ($this->board($programme)['outcomes'] as $o) {
+            if ($outcomes !== null && ! in_array($o['code'], $outcomes, true)) {
+                continue;
+            }
+            foreach ($kinds as $k) {
+                $o[$k] === null && $counts[$k]++;
+            }
+        }
 
         return ['counts' => $counts, 'estimate' => AiUsage::estimate($counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
     }
@@ -120,16 +128,17 @@ final class ProgrammeBuild
      * end with a "Try it" link to it.
      *
      * @param  list<string>  $kinds
+     * @param  list<string>|null  $outcomes  U4-2: only these outcomes (one topic, from the topic editor)
      * @return array<string, mixed>
      */
-    public function start(Programme $programme, array $kinds, User $actor, bool $videos = true): array
+    public function start(Programme $programme, array $kinds, User $actor, bool $videos = true, ?array $outcomes = null): array
     {
         $running = Cache::get(self::key($programme->id));
         if (is_array($running) && ($running['status'] ?? '') === 'running' && Carbon::parse($running['at'] ?? now())->diffInMinutes(now()) < 30) {
             throw ValidationException::withMessages(['build' => 'A build is already running for this programme.']);
         }
         // U4-1: the AI key first, and the cost within this month's budget (when HQ set one).
-        $plan = $this->estimate($programme, $kinds);
+        $plan = $this->estimate($programme, $kinds, $outcomes);
         if (! $plan['ai']) {
             throw ValidationException::withMessages(['build' => 'Add the AI key in HQ → Integrations first.']);
         }
@@ -140,6 +149,9 @@ final class ProgrammeBuild
         $order = ['simulator', 'lesson', 'assessment'];
         $items = [];
         foreach ($board['outcomes'] as $o) {
+            if ($outcomes !== null && ! in_array($o['code'], $outcomes, true)) {
+                continue;
+            }
             foreach ($order as $k) {
                 if (in_array($k, $kinds, true) && $o[$k] === null) {
                     $items[] = ['outcome' => $o['code'], 'kind' => $k, 'status' => 'queued', 'code' => null];
