@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Studio;
 
 use App\Jobs\BuildProgrammeItem;
+use App\Jobs\LaunchProgramme;
 use App\Learning\ActivityCatalogue;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
@@ -12,6 +13,7 @@ use App\Models\Programme;
 use App\Models\User;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeBuild;
+use App\Programmes\ProgrammeLaunch;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
@@ -171,5 +173,26 @@ final class ProgrammeBuildTest extends AccessTestCase
         $this->assertFalse($state['videos']);
         Bus::assertChained(array_fill(0, 18, BuildProgrammeItem::class));
         $this->assertFalse((new \ReflectionProperty(BuildProgrammeItem::class, 'videos'))->getValue(new BuildProgrammeItem($p->id, 'TS-1.1', 'lesson', $this->adminUser->id, false)));
+    }
+
+    /** 16 Dec 2026: on the worker there is no context; the HQ actor (no tenant) must still be found, or nothing is built. */
+    public function test_the_queued_jobs_find_the_hq_actor_without_a_context(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['message' => 'down']], 500)]);
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'technical-support')->firstOrFail(), platform: true);
+        $item = ['outcome' => 'TS-1.1', 'kind' => 'lesson', 'status' => 'queued', 'code' => null];
+        Cache::put(ProgrammeBuild::key($p->id), ['status' => 'running', 'total' => 1, 'done' => 0, 'failed' => 0, 'items' => [$item]], now()->addHour());
+        app(TenantContext::class)->clear();
+        (new BuildProgrammeItem($p->id, 'TS-1.1', 'lesson', $this->adminUser->id, false))->handle(app(ProgrammeBuild::class));
+        // The item was attempted (the AI being down marks it failed); before the fix it stayed "queued" untouched.
+        $state = Cache::get(ProgrammeBuild::key($p->id));
+        $this->assertNotSame('queued', $state['items'][0]['status']);
+        $this->assertSame(1, $state['done'] + $state['failed']);
+
+        app(TenantContext::class)->clear();
+        Cache::forget(ProgrammeLaunch::key($p->id));
+        Bus::fake();
+        (new LaunchProgramme($p->id, $this->adminUser->id))->handle(app(ProgrammeLaunch::class));
+        $this->assertNotNull(Cache::get(ProgrammeLaunch::key($p->id)));
     }
 }
