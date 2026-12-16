@@ -19,7 +19,7 @@ describe('Learner home', () => {
   it('shows my programme, cohort, days left and asks me to complete my details', async () => {
     mockApi({ '/learn/home': { data: home } }, learner());
     renderAt('/learn');
-    expect(await screen.findByRole('heading', { name: 'Technical Support' })).toBeInTheDocument();
+    expect((await screen.findAllByRole('heading', { name: 'Technical Support' })).length).toBeGreaterThan(0);
     expect(await screen.findByText(/120 days left/)).toBeInTheDocument();
     expect(screen.getAllByText(/TS February 2027/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Ayesha Patel/)).toBeInTheDocument();

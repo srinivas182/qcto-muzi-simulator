@@ -217,8 +217,8 @@ function MyCourses({ enrolments }: { enrolments: LearnEnrolment[] }) {
           return (
             <li key={e.id}><Link to={`/learn/enrolments/${e.id}`} className="flex items-center gap-3 hover:text-brand">
               <Ring percent={e.progress} done={e.progress >= 100} />
-              <span className="min-w-0"><span className="block text-[15px] font-bold leading-snug text-ink">{e.programme.title}</span>
-                <span className="block text-[12px] text-muted">{e.cohort.name} · {e.progress >= 100 ? t('lh4.passed') : notYet ? t('lh.startsOn', { date: new Date(e.starts_on).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }) : e.days_left !== null ? t('lh.daysLeft', { n: e.days_left }) : t('lh.noEnd')}</span></span>
+              <div className="min-w-0"><h3 className="text-[15px] font-bold leading-snug text-ink">{e.programme.title}</h3>
+                <span className="block text-[12px] text-muted">{e.cohort.name} · {e.progress >= 100 ? t('lh4.passed') : notYet ? t('lh.startsOn', { date: new Date(e.starts_on).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }) : e.days_left !== null ? t('lh.daysLeft', { n: e.days_left }) : t('lh.noEnd')}</span></div>
             </Link></li>
           );
         })}
