@@ -28,6 +28,7 @@ const tone = (n: number | null | undefined) => (n === null || n === undefined ? 
  * U5-4b (approved preview T4): "Build a report" in three choices (what, who, when), then the report beside it. For a
  * class: one row per learner with every try consolidated (simulator tries, real jobs, best and average, level, the
  * mid-course and final, time, consolidated mark, status), the class row, and the real jobs the class finds hardest.
+ * Until a report is chosen the academy overview shows under the prompt, so the page is never empty.
  * One learner opens their own report; "Progress & time" is the academy overview. The choice can be saved as my default.
  */
 export function ReportBuilder({ overview }: { overview: ReactNode }) {
@@ -86,7 +87,7 @@ export function ReportBuilder({ overview }: { overview: ReactNode }) {
         </div>
       </aside>
       <div className="min-w-0">
-        {!shown ? <Card className="p-6 text-[14px] text-muted">{t('rb.pick')}</Card>
+        {!shown ? <div className="space-y-6"><Card className="p-6 text-[14px] text-muted">{t('rb.pick')}</Card>{overview}</div>
           : shown.what.includes('sims') || shown.what.includes('assess') ? <ClassMarks c={shown} />
             : shown.what.includes('outcomes') && shown.cohort ? <Card className="p-6 text-[14px]"><Link to={`/admin/cohorts/${shown.cohort}/report`} className="font-semibold text-brand hover:underline">{t('rb.openOutcomes')}</Link></Card>
               : overview}
