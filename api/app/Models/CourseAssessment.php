@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $started_at
  * @property Carbon $deadline_at
  * @property array<string, array{0: int, 1: int}>|null $part_a unit → [right, asked]
+ * @property list<array{key: string, unit: int, choice: int|null, right: bool}>|null $answers U5-4a: every Part A answer
  * @property int|null $a_score
  * @property Carbon|null $a_submitted_at
  * @property array<string, array{score: int|null, passed: bool, seconds: int|null}>|null $part_b job id → its best real job in the window
@@ -36,11 +37,11 @@ class CourseAssessment extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['enrolment_id', 'stage', 'attempt', 'paper', 'jobs', 'started_at', 'deadline_at', 'part_a', 'a_score', 'a_submitted_at', 'part_b', 'b_score', 'score', 'passed', 'finished_at'];
+    protected $fillable = ['enrolment_id', 'stage', 'attempt', 'paper', 'jobs', 'started_at', 'deadline_at', 'part_a', 'answers', 'a_score', 'a_submitted_at', 'part_b', 'b_score', 'score', 'passed', 'finished_at'];
 
     protected function casts(): array
     {
-        return ['paper' => 'array', 'jobs' => 'array', 'part_a' => 'array', 'part_b' => 'array', 'passed' => 'boolean',
+        return ['paper' => 'array', 'jobs' => 'array', 'part_a' => 'array', 'part_b' => 'array', 'answers' => 'array', 'passed' => 'boolean',
             'started_at' => 'datetime', 'deadline_at' => 'datetime', 'a_submitted_at' => 'datetime', 'finished_at' => 'datetime'];
     }
 

@@ -56,13 +56,15 @@ export interface HqSimulators {
 /** U3-2: one simulator try, as the provider reports it. */
 export interface TryRow {
   id: string; at: string | null; activity_id: string; title: string; family: string; level: number | null; unit: number; mode: 'practice' | 'job';
-  seconds: number; limit_seconds: number | null; timed_out: boolean; away: number; score: number | null; passed: boolean; completed: boolean;
+  seconds: number; limit_seconds: number | null; timed_out: boolean; away: number; score: number | null; passed: boolean; critical?: boolean; completed: boolean;
   criteria: { outcome: string; right: number; total: number }[];
 }
 /** U3-2: a learner's tries, topics, assessment attempts and the consolidated mark. */
 export interface AttemptsReport {
   consolidated: { mark: number | null; topics: number; with_job: number };
-  topics: { unit: number; title: string; practice: number; jobs: number; best_job: number | null; passed: boolean }[];
+  topics: { unit: number; title: string; practice: number; jobs: number; best_job: number | null; passed: boolean; avg_job?: number | null; first_job?: number | null; level?: number | null }[];
+  /** U5-4a: outcomes right first time over every try, weakest first. */
+  weak?: { outcome: string; right: number; total: number; percent: number }[];
   simulators: TryRow[];
   assessments: import('./path').CourseAssessmentAttempt[];
   mid: { best: number | null; tries: number; passed: boolean };

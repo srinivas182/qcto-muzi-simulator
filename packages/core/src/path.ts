@@ -177,12 +177,20 @@ export function stepNeighbours(steps: TopicStep[], key: string | null): { at: To
 /** U2-2: one attempt at the mid-course or final assessment (never the answers). */
 export interface CourseAssessmentAttempt {
   id: string; stage: 'mid' | 'final'; attempt: number; started_at: string; deadline_at: string;
+  /** U5-4a: a short paper reference ('MID-7F2A') and how many Part A questions it had. */
+  paper?: string; question_count?: number;
   a_submitted: boolean; finished: boolean; minutes_taken: number | null;
   part_a: { score: number | null; units: { unit: number; right: number; asked: number; percent: number | null }[] };
   part_b: { score: number | null; jobs: { id: string; unit: number; title: string; score: number | null; passed: boolean; seconds: number | null }[] };
   score: number | null; passed: boolean | null; weak_units: number[]; next_try_at: string | null;
 }
 /** U2-2: the paper on the device: the attempt plus Part A's questions while it is open. */
+/** U5-4a (preview T3): one attempt's paper for the provider: every question, the answer and whether it was right. */
+export interface StaffPaper extends CourseAssessmentAttempt {
+  answers_kept: boolean;
+  items: { n: number; unit: number; outcome: string | null; prompt: string; answer: string | null; right_answer: string | null; right: boolean | null }[];
+  unit_titles: Record<string, string>;
+}
 export interface CourseAssessmentPaper extends CourseAssessmentAttempt {
   seconds_left: number;
   questions: { key: string; unit: number; prompt: string; options: string[] }[];

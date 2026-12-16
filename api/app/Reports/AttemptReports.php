@@ -46,14 +46,31 @@ final class AttemptReports
             }
             $mine = $tries->where('unit', $u['number']);
             $jobs = $mine->where('mode', 'job');
+            $scored = $jobs->whereNotNull('score')->sortBy('at');
             $topics[] = ['unit' => $u['number'], 'title' => $u['title'], 'practice' => $mine->where('mode', 'practice')->count(), 'jobs' => $jobs->count(),
-                'best_job' => $jobs->max('score'), 'passed' => $jobs->contains('passed', true)];
+                'best_job' => $jobs->max('score'), 'passed' => $jobs->contains('passed', true),
+                // U5-4a (preview T2): the average, the first real job (for the trend) and the highest level passed.
+                'avg_job' => $scored->isEmpty() ? null : (int) round((float) $scored->avg('score')), 'first_job' => $scored->first()['score'] ?? null,
+                'level' => $jobs->where('passed', true)->max('level')];
         }
         $service = app(CourseAssessments::class);
         $assessments = CourseAssessment::query()->where('enrolment_id', $e->id)->orderBy('stage')->orderBy('attempt')->get()
             ->map(fn (CourseAssessment $a) => CourseAssessments::summary($service->refresh($a)))->values();
 
+        // U5-4a: outcomes right first time over every try, weakest first.
+        $weak = [];
+        foreach ($tries as $t) {
+            foreach ($t['criteria'] as $c) {
+                $weak[$c['outcome']] ??= ['outcome' => $c['outcome'], 'right' => 0, 'total' => 0];
+                $weak[$c['outcome']]['right'] += $c['right'];
+                $weak[$c['outcome']]['total'] += $c['total'];
+            }
+        }
+        $weak = array_values(array_map(fn (array $w) => $w + ['percent' => $w['total'] > 0 ? (int) round(100 * $w['right'] / $w['total']) : 0], $weak));
+        usort($weak, fn (array $a, array $b) => $a['percent'] <=> $b['percent']);
+
         return [
+            'weak' => array_slice($weak, 0, 6),
             'consolidated' => self::consolidated($topics),
             'topics' => $topics,
             'simulators' => $tries->all(),
@@ -129,7 +146,7 @@ final class AttemptReports
             'id' => $a->id, 'at' => $a->finished_at?->toIso8601String(), 'activity_id' => $a->activity_id, 'title' => (string) ($activity->title ?? ''),
             'family' => (string) ($r['family'] ?? $activity->family ?? ''), 'level' => $r['level'] ?? null, 'unit' => $unit, 'mode' => $a->mode,
             'seconds' => $a->duration_seconds, 'limit_seconds' => $r['limit_seconds'] ?? null, 'timed_out' => (bool) ($r['timed_out'] ?? false), 'away' => (int) ($r['away'] ?? 0),
-            'score' => $a->score, 'passed' => (bool) ($r['passed'] ?? false), 'completed' => $a->completed, 'criteria' => array_values($criteria),
+            'score' => $a->score, 'passed' => (bool) ($r['passed'] ?? false), 'critical' => (bool) ($r['critical'] ?? false), 'completed' => $a->completed, 'criteria' => array_values($criteria),
         ];
     }
 }

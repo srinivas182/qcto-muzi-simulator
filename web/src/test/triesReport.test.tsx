@@ -1,9 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { AttemptsReport, MarksRow } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
 import { MarksBook } from '../components/reports/MarksBook';
-import { TriesReport } from '../components/reports/TriesReport';
 import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -23,18 +22,32 @@ describe('U3-2 reports', () => {
         part_a: { score: 50, units: [{ unit: 1, right: 4, asked: 5, percent: 80 }] }, part_b: { score: 65, jobs: [{ id: 's2', unit: 2, title: 'Printer offline', score: 65, passed: false, seconds: 900 }] } }],
       mid: { best: 58, tries: 1, passed: false }, final: { best: null, tries: 0, passed: false },
     };
-    mockApi({ '/enrolments/e1/attempts': { data: r } }, session({ permissions: ['reports.view', 'reports.export'], navigation: nav('admin') }));
-    renderAt('/admin'); // signs the harness in; the report renders on its own below
-    wrap(<TriesReport eid="e1" name="Sipho" />);
-    const section = await screen.findByRole('region', { name: 'Tries and marks' });
-    expect(within(section).getByText('70%')).toBeInTheDocument();
-    expect(within(section).getByText('58% · 1 attempt(s)')).toBeInTheDocument();
-    expect(within(section).getByText('Not tried')).toBeInTheDocument();
-    expect(within(section).getByText('Every simulator try (2)')).toBeInTheDocument();
-    expect(within(section).getByText('TS-2.2 3/4')).toBeInTheDocument();
-    expect(within(section).getByText('Left the screen 1×')).toBeInTheDocument();
-    within(section).getByRole('radio', { name: 'Practice' }).click();
-    expect(await within(section).findByText('6:40')).toBeInTheDocument();
+    const learner = { learner: { name: 'Sipho Ndlovu', enrolment_id: 'e1', cohort: 'TS Feb', programme: 'Technical Support', status: 'active', started_at: null, progress: 40 } };
+    const paper = { ...r.assessments[0]!, paper: 'MID-7F2A', answers_kept: true, unit_titles: { 1: 'Boot faults' },
+      items: [{ n: 1, unit: 1, outcome: 'TS-1.1', prompt: 'First check when a PC shows no lights?', answer: 'Power at wall', right_answer: 'Power at wall', right: true },
+        { n: 2, unit: 1, outcome: 'TS-1.2', prompt: 'Three beeps on this BIOS means…', answer: 'CPU fault', right_answer: 'RAM', right: false }] };
+    mockApi({ '/enrolments/e1/attempts': { data: { ...r, weak: [{ outcome: 'TS-2.2', right: 3, total: 4, percent: 75 }] } }, '/enrolments/e1/report': { data: learner }, '/enrolments/e1/course-assessments/a1': { data: paper } },
+      session({ permissions: ['reports.view', 'reports.export'], navigation: nav('admin', 'admin.reports', 'assess') }));
+    // U5-4a (preview T2): totals, every try with marks by outcome and replay, by topic, weak criteria.
+    renderAt('/reports/learners/e1');
+    expect(await screen.findByRole('heading', { name: 'Sipho Ndlovu · simulator attempts' })).toBeInTheDocument();
+    const totals = await screen.findByRole('region', { name: 'Totals' });
+    expect(totals).toHaveTextContent('Attempts2');
+    expect(totals).toHaveTextContent('Real jobs passed1 / 1');
+    expect(totals).toHaveTextContent('70%');
+    expect(screen.getByText('TS-2.2 3/4')).toBeInTheDocument();
+    expect(screen.getByText('Left the screen 1×')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Replay A PC won’t boot' })[0]).toHaveAttribute('href', '/assess/runs/t1');
+    expect(within(screen.getByRole('region', { name: 'Weak criteria across all attempts' })).getByText('75%')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'practice' } });
+    expect(await screen.findByText('6:40')).toBeInTheDocument();
+    expect(screen.queryByText('10:10 / 15:00')).not.toBeInTheDocument();
+    // U5-4a (preview T3): every assessment try; open one: each question, the answer, right or not.
+    fireEvent.click(screen.getByRole('tab', { name: 'Assessments' }));
+    const mid = await screen.findByRole('region', { name: 'Mid-course assessment' });
+    expect(within(mid).getByRole('row', { name: /MID-7F2A|1/ })).toBeInTheDocument();
+    expect(await screen.findByText('First check when a PC shows no lights?')).toBeInTheDocument();
+    expect(screen.getByText('Right answer: RAM')).toBeInTheDocument();
   });
 
   it('the class marks book lists each learner with the consolidated mark and the assessments', async () => {

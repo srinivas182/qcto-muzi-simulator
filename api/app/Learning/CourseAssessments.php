@@ -149,17 +149,20 @@ final class CourseAssessments
         $byKey = collect($key)->flatten(1)->keyBy('key');
         $given = collect($answers)->keyBy('key');
         $part = [];
+        $kept = [];
         foreach ($a->paper as $p) {
             $u = (string) $p['unit'];
             $part[$u] ??= [0, 0];
             $part[$u][1]++;
             $q = $byKey->get($p['key']);
             $choice = $given->get($p['key'])['choice'] ?? null;
-            ! $late && $q !== null && $choice !== null && (int) $choice === $q['answer'] && $part[$u][0]++;
+            $right = ! $late && $q !== null && $choice !== null && (int) $choice === $q['answer'];
+            $right && $part[$u][0]++;
+            $kept[] = ['key' => (string) $p['key'], 'unit' => (int) $p['unit'], 'choice' => $choice === null ? null : (int) $choice, 'right' => $right]; // U5-4a
         }
         $right = array_sum(array_column($part, 0));
         $asked = max(1, array_sum(array_column($part, 1)));
-        $a->fill(['part_a' => $part, 'a_score' => (int) round(100 * $right / $asked), 'a_submitted_at' => now()])->save();
+        $a->fill(['part_a' => $part, 'answers' => $kept, 'a_score' => (int) round(100 * $right / $asked), 'a_submitted_at' => now()])->save();
         $this->audit->record('course_assessment.part_a', $a, null, ['score' => $a->a_score, 'late' => $late], $actor);
 
         return $this->refresh($a);
@@ -199,6 +202,44 @@ final class CourseAssessments
         return $a;
     }
 
+    /** U5-4a: a short paper reference for reports ("MID-7F2A"), the same for one attempt every time. */
+    public static function paperId(CourseAssessment $a): string
+    {
+        return strtoupper($a->stage).'-'.strtoupper(substr(str_replace('-', '', $a->id), 0, 4));
+    }
+
+    /**
+     * U5-4a (preview T3): one attempt's paper for the provider: each Part A question with its topic, the learner's
+     * answer and whether it was right (and the right answer), the score by topic, and Part B's jobs.
+     *
+     * @return array<string, mixed>
+     */
+    public function staffPaper(CourseAssessment $a): array
+    {
+        $a = $this->refresh($a);
+        $data = LearningPath::unitPools($a->enrolment, 'en');
+        $byKey = collect($data['pools'])->flatten(1)->keyBy('key');
+        $titles = collect($data['units'])->pluck('title', 'number');
+        $answers = collect((array) $a->answers)->keyBy('key');
+        $questions = [];
+        foreach ($a->paper as $i => $p) {
+            $q = $byKey->get($p['key']);
+            $given = $answers->get($p['key']);
+            $choice = $given['choice'] ?? null;
+            $questions[] = ['n' => $i + 1, 'unit' => (int) $p['unit'], 'outcome' => $q['outcome'] ?? null, 'prompt' => (string) ($q['prompt'] ?? ''),
+                'answer' => $choice === null ? null : (string) ($q['options'][$choice] ?? ''), 'right_answer' => $q === null ? null : (string) ($q['options'][$q['answer']] ?? ''),
+                'right' => $given === null ? null : (bool) $given['right']];
+        }
+
+        $summary = self::summary($a);
+        $unitTitles = [];
+        foreach ($summary['part_a']['units'] as $u) {
+            $unitTitles[(string) $u['unit']] = (string) ($titles[$u['unit']] ?? '');
+        }
+
+        return $summary + ['answers_kept' => $a->answers !== null, 'items' => $questions, 'unit_titles' => $unitTitles];
+    }
+
     /**
      * What the learner (and later the provider report) sees of an attempt: marks per part and per unit, jobs, time,
      * the result and the plan for weak areas. Never the answers.
@@ -212,7 +253,7 @@ final class CourseAssessments
         $weak = $a->finished_at === null ? [] : $units->filter(fn (array $u) => ($u['percent'] ?? 0) < self::PASS)->pluck('unit')->merge($failedJobUnits)->unique()->sort()->values()->all();
 
         return [
-            'id' => $a->id, 'stage' => $a->stage, 'attempt' => $a->attempt, 'started_at' => $a->started_at->toIso8601String(), 'deadline_at' => $a->deadline_at->toIso8601String(),
+            'id' => $a->id, 'paper' => self::paperId($a), 'stage' => $a->stage, 'attempt' => $a->attempt, 'question_count' => count($a->paper), 'started_at' => $a->started_at->toIso8601String(), 'deadline_at' => $a->deadline_at->toIso8601String(),
             'a_submitted' => $a->a_submitted_at !== null, 'finished' => $a->finished_at !== null,
             'minutes_taken' => $a->finished_at === null ? null : max(1, (int) ceil($a->started_at->diffInSeconds($a->finished_at) / 60)),
             'part_a' => ['score' => $a->a_score, 'units' => $units->all()],
@@ -238,7 +279,7 @@ final class CourseAssessments
      * not seen in earlier attempts first, in a seeded random order.
      *
      * @param  list<int>  $units
-     * @param  array<int, Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, explain: string, hint: string|null, lesson: string}>>  $pools
+     * @param  array<int, Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, outcome: string|null, explain: string, hint: string|null, lesson: string}>>  $pools
      * @param  Collection<string, int>  $seen
      * @return list<array{key: string, unit: int}>
      */

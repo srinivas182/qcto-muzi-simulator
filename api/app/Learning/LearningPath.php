@@ -133,7 +133,7 @@ final class LearningPath
      * Ten questions for a unit's practice test or a recap checkpoint, in the learner's language. Recaps ask the
      * learner's own earlier mistakes first.
      *
-     * @return list<array{key: string, prompt: string, options: list<string>, answer: int, explain: string, hint: string|null, lesson: string}>
+     * @return list<array{key: string, prompt: string, options: list<string>, answer: int, outcome: string|null, explain: string, hint: string|null, lesson: string}>
      */
     public static function questions(Enrolment $e, string $kind, int $number, string $locale): array
     {
@@ -305,7 +305,7 @@ final class LearningPath
      * U2-2: each unit's question pool (lesson check questions, in the learner's language where reviewed) and its
      * published simulators, for the mid-course and final assessments.
      *
-     * @return array{units: list<array{number: int, title: string}>, pools: array<int, Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, explain: string, hint: string|null, lesson: string}>>, sims: array<int, list<Activity>>}
+     * @return array{units: list<array{number: int, title: string}>, pools: array<int, Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, outcome: string|null, explain: string, hint: string|null, lesson: string}>>, sims: array<int, list<Activity>>}
      */
     public static function unitPools(Enrolment $e, string $locale): array
     {
@@ -371,7 +371,7 @@ final class LearningPath
         return null;
     }
 
-    /** @return Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, explain: string, hint: string|null, lesson: string}> */
+    /** @return Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, outcome: string|null, explain: string, hint: string|null, lesson: string}> */
     private static function poolFor(Enrolment $e, string $kind, int $number, string $locale): Collection
     {
         $activities = Progress::activities($e)->where('kind', Activity::LESSON);
@@ -396,7 +396,7 @@ final class LearningPath
      * Every check question in these lessons, in the learner's language where a reviewed translation exists.
      *
      * @param  Collection<int, Activity>  $lessons
-     * @return Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, explain: string, hint: string|null, lesson: string}>
+     * @return Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, outcome: string|null, explain: string, hint: string|null, lesson: string}>
      */
     private static function pool(Collection $lessons, string $locale): Collection
     {
@@ -407,7 +407,7 @@ final class LearningPath
                 ->filter(fn ($b) => ($b['type'] ?? '') === 'check' && ($b['id'] ?? '') !== '' && count((array) ($b['options'] ?? [])) >= 2)
                 ->map(fn ($b) => [
                     'key' => $a->id.':'.$b['id'], 'prompt' => (string) $b['prompt'], 'options' => array_values(array_map('strval', (array) $b['options'])),
-                    'answer' => (int) $b['answer'], 'explain' => (string) ($b['explain'] ?? ''), 'hint' => isset($b['hint']) && $b['hint'] !== '' ? (string) $b['hint'] : null, 'lesson' => $a->title,
+                    'answer' => (int) $b['answer'], 'outcome' => isset($b['outcome']) && is_string($b['outcome']) ? $b['outcome'] : null, 'explain' => (string) ($b['explain'] ?? ''), 'hint' => isset($b['hint']) && $b['hint'] !== '' ? (string) $b['hint'] : null, 'lesson' => $a->title,
                 ]);
         })->values();
     }
