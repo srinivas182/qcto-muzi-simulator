@@ -42,6 +42,10 @@ return [
         'key' => env('ANTHROPIC_API_KEY', ''),
         'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-5-5'),
         'url' => env('ANTHROPIC_URL', 'https://api.anthropic.com'),
+        // U4-1: for the cost estimate before "Generate missing" (an estimate: set the real prices and rate here).
+        'price_in_usd_per_mtok' => (float) env('ANTHROPIC_PRICE_IN', 3),
+        'price_out_usd_per_mtok' => (float) env('ANTHROPIC_PRICE_OUT', 15),
+        'usd_zar' => (float) env('USD_ZAR', 18.5),
     ],
 
     // P2c: the code runner (runner/), on the internal sandbox network. Never reachable from the internet.
