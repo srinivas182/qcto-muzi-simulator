@@ -257,7 +257,7 @@ export function AppShell({ session }: { session: Session }) {
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9">
+        <main id="main" tabIndex={-1} className={cx('mx-auto w-full flex-1', learnerOnly ? 'max-w-[1240px]' : 'max-w-[1440px]', 'px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9')}>
           {/* U1-2: staff screens wait for the staff text (a few KB, loaded once) so no raw keys flash. */}
           {learnerOnly || items.length === 0 || staffReady ? <AccessGuard session={session} /> : <div aria-busy="true" className="h-64 animate-pulse rounded-2xl bg-surface-2" />}
         </main>

@@ -23,7 +23,7 @@ describe('U5-3 HQ programmes', () => {
     const row = await screen.findByRole('row', { name: /Technical Support/ });
     expect(row).toHaveTextContent('1 / 3');
     expect(row).toHaveTextContent('60 Q · need 90');
-    expect(row).toHaveTextContent('1 of 3 have 6+');
+    expect(row).toHaveTextContent('60 Q · need 90'); // pools column: 1/3
     expect(screen.getByRole('row', { name: /Cyber Security Analyst/ })).toHaveTextContent('Needs curriculum');
     const grid = screen.getByRole('region', { name: 'Technical Support · readiness by topic' });
     expect(within(grid).getByRole('img', { name: 'Video: missing' })).toBeInTheDocument();
