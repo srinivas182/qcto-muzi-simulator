@@ -6,6 +6,7 @@ import { useSignedIn } from '../../app/access';
 import { Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { ProviderBoard } from './ProviderBoard';
 
 /**
  * R1 (13 Dec 2026, "each role dashboard … best user experience like the leaders"): a provider's home shows what each
@@ -28,8 +29,9 @@ export function StaffToday() {
 
   return (
     <div className="mb-10 grid gap-6">
-      {(d.needs || d.live) && <NeedsToday needs={d.needs ?? []} live={d.live ?? null} seats={d.seats ?? null} />}
-      {d.numbers && (
+      {/* U5-2 (preview T1): the board replaces the older needs, numbers and class cards. */}
+      {d.board ? <ProviderBoard d={{ ...d, board: d.board }} /> : (d.needs || d.live) && <NeedsToday needs={d.needs ?? []} live={d.live ?? null} seats={d.seats ?? null} />}
+      {d.numbers && !d.board && (
         <section aria-label={t('r1.numbers')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {([
             [Users, t('sa.learners'), String(d.numbers.learners), false, '/admin/learners'],
@@ -47,7 +49,7 @@ export function StaffToday() {
 
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <div className="grid content-start gap-6">
-          {classes.data && classes.data.classes.length > 0 && (
+          {!d.board && classes.data && classes.data.classes.length > 0 && (
             <section>
               <Head title={t('mc.title')} to="/teach" more={t('r1.all')} />
               <div className="grid gap-3 sm:grid-cols-2">

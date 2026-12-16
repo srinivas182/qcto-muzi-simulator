@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
-import { ArrowUpRight, Palette, ScrollText, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, BarChart3, Palette, Plus, ScrollText, ShieldCheck } from 'lucide-react';
 import { useSignedIn } from '../../app/access';
 import { Card, cx } from '../../components/ui';
 import { navIcon } from '../../lib/icons';
@@ -33,17 +33,26 @@ export default function Dashboard() {
 
   return (
     <div className="sw-in">
-      <div className="mb-6">
-        <p className="text-[13px] font-semibold text-muted">{hq ? t('auth.hqTitle') : academy}</p>
-        <h1 className="mt-1 text-[28px] font-bold tracking-tight text-ink">{t(greetingKey(hour), { name: first })}</h1>
-        <p className="mt-1 max-w-xl text-[14px] text-muted">{hq ? t('home.hqLead') : t('home.adminLead', { academy })}</p>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-semibold text-muted">{hq ? t('auth.hqTitle') : academy}</p>
+          <h1 className="mt-1 text-[28px] font-bold tracking-tight text-ink">{t(greetingKey(hour), { name: first })}</h1>
+          <p className="mt-1 max-w-xl text-[14px] text-muted">{hq ? t('home.hqLead') : t('home.adminLead', { academy })}</p>
+        </div>
+        {/* U5-2 (preview T1): the two things a provider does most, one click from home. */}
+        {!hq && (
+          <div className="flex flex-wrap gap-2">
+            {can(session, 'learners.manage') && <Link to="/admin/learners?add=1" className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:border-brand"><Plus className="size-4" />{t('pv.addLearners')}</Link>}
+            {can(session, 'reports.view') && <Link to="/admin/reports" className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-[14px] font-semibold text-white hover:brightness-110"><BarChart3 className="size-4" />{t('pv.buildReport')}</Link>}
+          </div>
+        )}
       </div>
 
       <Suspense fallback={null}>{hq ? <HqToday /> : <StaffToday />}</Suspense>
 
       {hq && can(session, 'settings.manage') && <Suspense fallback={null}><SetupChecklist /></Suspense>}
 
-      {setup.length > 0 && (
+      {hq && setup.length > 0 && (
         <section className="mb-10">
           <h2 className="mb-3 text-[13px] font-bold uppercase tracking-[0.12em] text-muted">{t('home.setup')}</h2>
           <div className="grid gap-4 md:grid-cols-3">
@@ -63,7 +72,7 @@ export default function Dashboard() {
         </section>
       )}
 
-      <section>
+      {hq && <section>
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-[13px] font-bold uppercase tracking-[0.12em] text-muted">{t('home.quickLinks')}</h2>
         </div>
@@ -81,7 +90,7 @@ export default function Dashboard() {
             );
           })}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

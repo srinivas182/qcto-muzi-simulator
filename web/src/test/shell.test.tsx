@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, nav, renderAt, session } from './harness';
 
@@ -26,6 +26,8 @@ describe('app shell', () => {
     ];
     mockApi({}, session({ navigation: items }));
     renderAt('/admin');
+    // U5-2: the grouped menu is under "Open menu" (the top bar shows the everyday pages).
+    fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }));
     const group = (await screen.findAllByRole('button', { name: /business/i }))[0]!;
     expect(screen.getAllByRole('link', { name: 'Billing' })).not.toHaveLength(0);
     fireEvent.click(group);
@@ -112,5 +114,14 @@ describe('app shell', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText(/Good (morning|afternoon|evening), Nomsa/)).toBeInTheDocument();
+  });
+
+  it('U5-2: a provider admin gets a short top bar (Home, Classes, Learners, Reports, Seats) and the rest under All menus', async () => {
+    mockApi({}, session({ navigation: nav('admin', 'admin.reports', 'admin.learners', 'admin.cohorts', 'admin.staff', 'admin.licences', 'admin.billing', 'admin.audit') }));
+    renderAt('/admin');
+    const bar = (await screen.findAllByRole('navigation', { name: 'Main' }))[0]!;
+    expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Classes', 'Learners', 'Reports', 'Seats']);
+    fireEvent.click(within(bar).getByRole('button', { name: /All menus/ }));
+    expect(await screen.findByRole('link', { name: 'Audit log' })).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HqReport, StaffTodayData } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -47,6 +47,41 @@ describe('Role dashboards (R1–R2, 13 Dec 2026)', () => {
     const live = screen.getByRole('region', { name: 'Learning now' });
     expect(live).toHaveTextContent('Thandi · A PC won’t boot');
     expect(screen.getByRole('link', { name: /Seats in use/ })).toHaveTextContent('18 / 25');
+  });
+
+  it('U5-2 (preview T1): headline numbers, needs per learner with one-click fixes, live table and my classes', async () => {
+    const today: StaffTodayData = {
+      needs: [{ id: 'quiet', count: 3, to: '/admin/reports', action: 'nudge' }],
+      live: { count: 1, people: [{ enrolment_id: 'e9', name: 'Sipho M.', activity: 'Server room', mode: 'job', minutes: 9, left: 6 }] },
+      seats: { used: 54, total: 60, ending_soon: 0 },
+      board: {
+        kpis: { learners: 54, active_week: 47, jobs_passed: 128, jobs_week: 21, mid_avg: 71, mid_pass: 70, ready_final: 9 },
+        cases: [
+          { kind: 'safety', enrolment_id: 'e1', learner: 'Ayanda N.', activity_id: 'a1', activity: 'Replace a PSU', attempt_id: 'r1', score: 40, tries: null, at: null },
+          { kind: 'stuck', enrolment_id: 'e2', learner: 'Bongani T.', activity_id: 'a2', activity: 'Dead PSU', attempt_id: null, score: 42, tries: 4, at: null },
+        ],
+        classes: [{ id: 'c1', name: 'Durban Feb 2027', programme: 'Technical Support', learners: 18, progress: 40, jobs_passed: 61, mid_avg: 74, final_passed: 1 }],
+      },
+    };
+    const calls = mockApi({ '/staff/today': { data: today }, '/enrolments/e2/messages': { data: { id: 'm1' } } },
+      session({ permissions: ['staff.manage', 'learners.manage', 'reports.view'], navigation: nav('admin', 'assess') }));
+    renderAt('/admin');
+    const numbers = await screen.findByRole('region', { name: 'At a glance' });
+    expect(numbers).toHaveTextContent('Active this week47 / 54');
+    expect(numbers).toHaveTextContent('+21 this week');
+    expect(screen.getByRole('link', { name: 'Build a report' })).toHaveAttribute('href', '/admin/reports');
+    expect(screen.getByRole('link', { name: /Add learners/ })).toHaveAttribute('href', '/admin/learners?add=1');
+    const needs = screen.getByRole('region', { name: 'Needs you today' });
+    expect(within(needs).getByText(/Needs you today · 3/)).toBeInTheDocument();
+    expect(within(needs).getByRole('link', { name: 'Replay' })).toHaveAttribute('href', '/assess/runs/r1');
+    fireEvent.click(within(needs).getByRole('button', { name: 'Assign help' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send message' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/enrolments/e2/messages') && (i as RequestInit).method === 'POST')).toBe(true));
+    const live = screen.getByRole('region', { name: 'Learning now' });
+    expect(live).toHaveTextContent('Real job · Server room');
+    expect(live).toHaveTextContent('6 min left');
+    const classes = screen.getByRole('region', { name: 'My classes' });
+    expect(within(classes).getByRole('row', { name: /Durban Feb 2027/ })).toHaveTextContent('74%');
   });
 
   it('HQ home shows the platform at a glance, programmes and quiet providers', async () => {

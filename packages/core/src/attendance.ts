@@ -62,7 +62,16 @@ export interface StaffTodayData {
   /** U3-1: what needs this person today, each with where to go or what one click does. */
   needs?: { id: 'quiet' | 'registers' | 'judge' | 'assessments' | 'workplace' | 'seats_ending' | 'seats_free'; count: number; to: string; action: 'nudge' | null }[];
   /** U3-1: learners in a lesson or simulator right now (first names). */
-  live?: { count: number; people: { name: string; activity: string; mode: string; minutes: number }[] };
+  live?: { count: number; people: { enrolment_id?: string; name: string; activity: string; mode: string; minutes: number; left?: number | null }[] };
+  /** U5-2 (preview T1): the provider board: headline numbers, per-learner cases, and my classes. */
+  board?: ProviderBoard;
   /** U3-1: seats in use across the academy's active licences (managers). */
   seats?: { used: number; total: number; ending_soon: number };
+}
+
+/** U5-2: the provider home (preview T1). */
+export interface ProviderBoard {
+  kpis: { learners: number; active_week: number; jobs_passed: number; jobs_week: number; mid_avg: number | null; mid_pass: number; ready_final: number };
+  cases: { kind: 'safety' | 'stuck' | 'retake'; enrolment_id: string; learner: string; activity_id: string | null; activity: string | null; attempt_id: string | null; score: number | null; tries: number | null; stage?: 'mid' | 'final'; at: string | null }[];
+  classes: { id: string; name: string; programme: string; learners: number; progress: number; jobs_passed: number; mid_avg: number | null; final_passed: number }[];
 }
