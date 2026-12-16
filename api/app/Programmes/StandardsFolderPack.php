@@ -233,7 +233,7 @@ final class StandardsFolderPack
         try {
             $r = Process::timeout(60)->run(['catdoc', '-w', '-d', 'utf-8', $tmp]);
 
-            return $r->successful() ? $r->output() : '';
+            return $r->successful() ? ModulePack::utf8($r->output()) : '';
         } catch (Throwable) {
             return '';
         }
