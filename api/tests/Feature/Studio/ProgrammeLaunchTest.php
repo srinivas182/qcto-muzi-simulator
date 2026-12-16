@@ -206,6 +206,26 @@ final class ProgrammeLaunchTest extends AccessTestCase
         $this->assertSame(0, OutcomeCrosswalk::query()->where('status', OutcomeCrosswalk::MCS)->count());
     }
 
+    public function test_every_deploy_links_the_content_to_the_unit_standards_of_a_curriculum_imported_earlier(): void
+    {
+        $structure = ['summary' => 'Technical support.', 'purpose' => 'Support users.', 'qualifications' => [], 'to_confirm' => [], 'file' => 'ts.zip', 'duty_areas' => [
+            ['title' => 'US 14942 Network communication', 'credits' => 8, 'outcomes' => [['code' => 'TS-US14942', 'statement' => 'Test network communication', 'plain_words' => null]]],
+            ['title' => 'US 114636 Preventative maintenance and safety', 'credits' => 4, 'outcomes' => [['code' => 'TS-US114636', 'statement' => 'Preventive maintenance and safety', 'plain_words' => null]]],
+        ]];
+        $programme = Programme::query()->where('code', 'technical-support')->firstOrFail();
+        $new = app(CurriculumImport::class)->apply($programme, $structure, true, $this->adminUser); // imported before the map existed: nothing linked
+        app(TenantContext::class)->clear();
+        $linked = fn (string $code) => DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')
+            ->where('activities.programme_version_id', $new->id)->where('outcome_code', $code)->count();
+        $this->assertSame(0, $linked('TS-US14942'));
+
+        $this->artisan('content:wave1', ['programme' => 'technical-support'])->assertSuccessful();
+        $this->assertGreaterThan(0, $linked('TS-US14942'));
+        $this->assertGreaterThan(0, $linked('TS-US114636'));
+        $this->assertSame(0, OutcomeCrosswalk::query()->whereNotNull('confirmed_by')->count()); // nobody confirmed them
+        $this->artisan('content:wave1', ['programme' => 'technical-support'])->assertSuccessful(); // idempotent
+    }
+
     private function importCurriculum(): ProgrammeVersion
     {
         $structure = ['summary' => 'Technical support.', 'purpose' => 'Support users.', 'qualifications' => [], 'to_confirm' => [], 'file' => 'ts.pdf', 'duty_areas' => [

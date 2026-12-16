@@ -49,13 +49,15 @@ return [
         ['id' => 'hq.programmes', 'section' => 'Content', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/hq/programmes', 'permission' => 'programmes.view'],
         ['id' => 'hq.readiness', 'section' => 'Content', 'label' => 'Readiness', 'icon' => 'list-checks', 'path' => '/hq/readiness', 'permission' => 'content.author'], // U4-1
         ['id' => 'hq.build', 'section' => 'Content', 'label' => 'Build a programme', 'icon' => 'wand-sparkles', 'path' => '/hq/build', 'permission' => 'content.author'], // B1
-        ['id' => 'hq.trial', 'section' => 'Content', 'label' => 'Presenter trial', 'icon' => 'clapperboard', 'path' => '/hq/trial', 'permission' => 'settings.manage'], // A3
-        ['id' => 'hq.presenters', 'section' => 'Content', 'label' => 'Trainer presenters', 'icon' => 'presentation', 'path' => '/hq/presenters', 'permission' => 'settings.manage'], // A4
-        ['id' => 'hq.simulators', 'section' => 'Content', 'label' => 'Simulator gallery', 'icon' => 'box', 'path' => '/hq/simulators', 'permission' => 'programmes.view'],
-        ['id' => 'hq.studio.scenarios', 'section' => 'Content', 'label' => 'Scenario Studio', 'icon' => 'box', 'path' => '/hq/studio/scenarios', 'permission' => 'content.author'],
-        ['id' => 'hq.studio.courses', 'section' => 'Content', 'label' => 'Course Studio', 'icon' => 'clapperboard', 'path' => '/hq/studio/courses', 'permission' => 'content.author'],
-        ['id' => 'hq.review', 'section' => 'Content', 'label' => 'Review queue', 'icon' => 'list-checks', 'path' => '/hq/review', 'permission' => 'content.review'],
         ['id' => 'hq.feedback', 'section' => 'Content', 'label' => 'Tester feedback', 'icon' => 'inbox', 'path' => '/hq/feedback', 'permission' => 'content.review'],
+        // 16 Dec 2026 ("HQ too hard"): the everyday menu is Programmes, Readiness, Build, Tester feedback; the specialist
+        // studios sit under Tools, folded until opened (each is also one click from a programme's topic editor).
+        ['id' => 'hq.trial', 'section' => 'Tools', 'label' => 'Presenter trial', 'icon' => 'clapperboard', 'path' => '/hq/trial', 'permission' => 'settings.manage'], // A3
+        ['id' => 'hq.presenters', 'section' => 'Tools', 'label' => 'Trainer presenters', 'icon' => 'presentation', 'path' => '/hq/presenters', 'permission' => 'settings.manage'], // A4
+        ['id' => 'hq.simulators', 'section' => 'Tools', 'label' => 'Simulator gallery', 'icon' => 'box', 'path' => '/hq/simulators', 'permission' => 'programmes.view'],
+        ['id' => 'hq.studio.scenarios', 'section' => 'Tools', 'label' => 'Scenario Studio', 'icon' => 'box', 'path' => '/hq/studio/scenarios', 'permission' => 'content.author'],
+        ['id' => 'hq.studio.courses', 'section' => 'Tools', 'label' => 'Course Studio', 'icon' => 'clapperboard', 'path' => '/hq/studio/courses', 'permission' => 'content.author'],
+        ['id' => 'hq.review', 'section' => 'Tools', 'label' => 'Review queue', 'icon' => 'list-checks', 'path' => '/hq/review', 'permission' => 'content.review'],
         ['id' => 'hq.providers', 'section' => 'Business', 'label' => 'Training providers', 'icon' => 'building-2', 'path' => '/hq/providers', 'permission' => 'providers.view'],
         ['id' => 'hq.packages', 'section' => 'Business', 'label' => 'Packages', 'icon' => 'package', 'path' => '/hq/packages', 'permission' => 'packages.manage'],
         ['id' => 'hq.billing', 'section' => 'Business', 'label' => 'Billing', 'icon' => 'receipt', 'path' => '/hq/billing', 'permission' => 'billing.view'],

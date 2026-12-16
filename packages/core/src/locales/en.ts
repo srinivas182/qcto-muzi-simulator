@@ -36,6 +36,7 @@ const en = {
   'section.learn': 'Learn',
   'section.review': 'Review',
   'section.content': 'Content',
+  'section.tools': "Tools",
   'section.business': 'Business',
   'section.system': 'System',
 

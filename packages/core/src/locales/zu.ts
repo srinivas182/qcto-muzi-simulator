@@ -38,6 +38,7 @@ const zu: Messages = {
   'section.learn': 'Funda',
   'section.review': 'Ukubuyekeza',
   'section.content': 'Okuqukethwe',
+  'section.tools': "Amathuluzi",
   'section.business': 'Ibhizinisi',
   'section.system': 'Uhlelo',
 
