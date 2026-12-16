@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Programmes\ModulePack;
 use App\Programmes\PackImports;
 use App\Programmes\ProgrammeLaunch;
+use App\Tenancy\TenantContext;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -42,8 +43,8 @@ final class ImportModulePack implements ShouldQueue
     {
         @ini_set('memory_limit', '1536M');
         set_time_limit(0);
-        $programme = Programme::query()->find($this->programmeId);
-        $actor = User::query()->find($this->actorId);
+        // The worker has no request: look the programme and HQ person up as the platform.
+        [$programme, $actor] = app(TenantContext::class)->runAs(null, fn () => [Programme::query()->find($this->programmeId), User::query()->find($this->actorId)], platform: true);
         try {
             if (! $programme instanceof Programme || ! $actor instanceof User) {
                 return;
@@ -52,7 +53,7 @@ final class ImportModulePack implements ShouldQueue
             $report = $pack->import($programme, Storage::disk('local')->path($this->path), $this->name, $this->publish, $actor);
             // U2-3: "Import, build and publish" is the only click: lessons, simulators and quizzes are then built with AI
             // and go live in the background (no videos).
-            if ($this->publish && ($report['status'] ?? null) === 'published' && $actor->hasPermission('roles.manage_platform')) {
+            if ($this->publish && ($report['status'] ?? null) === 'published' && app(TenantContext::class)->runAs(null, fn () => $actor->hasPermission('roles.manage_platform'), platform: true)) {
                 try {
                     $launch->start($programme->refresh(), $actor);
                     $report['launched'] = true;
