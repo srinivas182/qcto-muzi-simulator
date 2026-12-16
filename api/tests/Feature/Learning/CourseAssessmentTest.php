@@ -119,6 +119,43 @@ final class CourseAssessmentTest extends AccessTestCase
         $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/course-assessments/attempts/{$final['id']}"), $this->bearer($other))->assertNotFound();
     }
 
+    public function test_u3_2_the_provider_reports_every_try_every_assessment_attempt_the_consolidated_mark_and_the_marks_book(): void
+    {
+        $eid = $this->enrolment->id;
+        $pools = app(TenantContext::class)->runAs($this->ubuntu, fn () => LearningPath::unitPools($this->enrolment, 'en'));
+        $withSims = array_values(array_filter(array_column($pools['units'], 'number'), fn (int $n) => $pools['sims'][$n] !== []));
+        $first = $pools['sims'][$withSims[0]][0];
+        $second = $pools['sims'][$withSims[1]][0];
+        $this->passJob($first->id, 60, 'practice');
+        $this->passJob($first->id, 90);
+        $this->passJob($first->id, 70);
+        $this->passJob($second->id, 50);
+        $paper = $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/mid")->assertCreated()->json('data');
+
+        [, $admin] = $this->person($this->ubuntu, 'tp_admin');
+        $r = $this->fresh()->getJson($this->url("/enrolments/{$eid}/attempts"), $this->bearer($admin))->assertOk()->json('data');
+        $this->assertCount(4, $r['simulators']);
+        $this->assertSame(['practice', 'job', 'job', 'job'], array_reverse(array_column($r['simulators'], 'mode'))); // newest first
+        $topic = collect($r['topics'])->firstWhere('unit', $withSims[0]);
+        $this->assertSame(['practice' => 1, 'jobs' => 2, 'best_job' => 90], array_intersect_key($topic, ['practice' => 1, 'jobs' => 1, 'best_job' => 1]));
+        // Best real job per topic, averaged over the topics with simulators (untried topics count 0).
+        $this->assertSame((int) round((90 + 50) / count($r['topics'])), $r['consolidated']['mark']);
+        $this->assertSame(2, $r['consolidated']['with_job']);
+        $this->assertSame(['best' => null, 'tries' => 1, 'passed' => false], $r['mid']);
+        $this->assertSame($paper['id'], $r['assessments'][0]['id']);
+
+        $book = $this->fresh()->getJson($this->url("/cohorts/{$this->enrolment->cohort_id}/marks"), $this->bearer($admin))->assertOk()->json('data.0');
+        $this->assertSame(['name' => 'Sipho Ndlovu', 'consolidated' => $r['consolidated']['mark'], 'job_tries' => 3, 'jobs_passed' => 2], array_intersect_key($book, ['name' => 1, 'consolidated' => 1, 'job_tries' => 1, 'jobs_passed' => 1]));
+        $csv = (string) $this->fresh()->get($this->url("/cohorts/{$this->enrolment->cohort_id}/marks.csv"), $this->bearer($admin))->assertOk()->getContent();
+        $this->assertStringStartsWith('learner,consolidated_mark,topics_passed', $csv);
+        $this->assertStringContainsString('"Sipho Ndlovu"', $csv);
+        $tries = (string) $this->fresh()->get($this->url("/enrolments/{$eid}/attempts.csv"), $this->bearer($admin))->assertOk()->getContent();
+        $this->assertStringContainsString('Mid-course assessment attempt 1', $tries);
+        $this->assertAudited('reports.exported');
+        // A learner can't read the provider's report.
+        $this->learn('GET', "/enrolments/{$eid}/attempts")->assertForbidden();
+    }
+
     /** @return array<string, int> */
     private function answerKey(): array
     {
@@ -127,10 +164,11 @@ final class CourseAssessmentTest extends AccessTestCase
         return collect($pools)->flatten(1)->pluck('answer', 'key')->all();
     }
 
-    private function passJob(string $activityId, int $score): void
+    private function passJob(string $activityId, int $score, string $mode = 'job'): void
     {
+        Carbon::setTestNow(now()->addSecond()); // in order
         app(TenantContext::class)->runAs($this->ubuntu, fn () => Attempt::query()->create([
-            'client_id' => (string) Str::uuid(), 'enrolment_id' => $this->enrolment->id, 'activity_id' => $activityId, 'mode' => 'job', 'content_version' => 1,
+            'client_id' => (string) Str::uuid(), 'enrolment_id' => $this->enrolment->id, 'activity_id' => $activityId, 'mode' => $mode, 'content_version' => 1,
             'started_at' => now()->subMinutes(5), 'finished_at' => now(), 'completed' => true, 'score' => $score, 'duration_seconds' => 300, 'result' => ['passed' => $score >= 70],
         ]));
     }

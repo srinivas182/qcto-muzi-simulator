@@ -52,3 +52,25 @@ export interface HqSimulators {
   programme: { code: string; title: string };
   simulators: { id: string; code: string; title: string; runs: number; providers: number; pass_rate: number | null; average: number | null; hardest: HardStep | null }[];
 }
+
+/** U3-2: one simulator try, as the provider reports it. */
+export interface TryRow {
+  id: string; at: string | null; activity_id: string; title: string; family: string; level: number | null; unit: number; mode: 'practice' | 'job';
+  seconds: number; limit_seconds: number | null; timed_out: boolean; away: number; score: number | null; passed: boolean; completed: boolean;
+  criteria: { outcome: string; right: number; total: number }[];
+}
+/** U3-2: a learner's tries, topics, assessment attempts and the consolidated mark. */
+export interface AttemptsReport {
+  consolidated: { mark: number | null; topics: number; with_job: number };
+  topics: { unit: number; title: string; practice: number; jobs: number; best_job: number | null; passed: boolean }[];
+  simulators: TryRow[];
+  assessments: import('./path').CourseAssessmentAttempt[];
+  mid: { best: number | null; tries: number; passed: boolean };
+  final: { best: number | null; tries: number; passed: boolean };
+}
+/** U3-2: one row of the class marks book. */
+export interface MarksRow {
+  enrolment_id: string; name: string; consolidated: number | null; topics_passed: number; topics: number;
+  practice_tries: number; job_tries: number; jobs_passed: number;
+  mid: { best: number | null; tries: number; passed: boolean }; final: { best: number | null; tries: number; passed: boolean }; last_active: string | null;
+}
