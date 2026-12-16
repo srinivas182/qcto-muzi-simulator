@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Box, Check, ClipboardCheck, ClipboardList, Lock, Monitor, Play, PlayCircle, QrCode, Radio, Sparkles, Target, Users, Wifi } from 'lucide-react';
+import { ArrowRight, Box, Check, MessageSquare, ClipboardCheck, ClipboardList, Lock, Monitor, Play, PlayCircle, QrCode, Radio, Sparkles, Target, Users, Wifi } from 'lucide-react';
 import type { CourseAssessmentStage, LearnEnrolment, LearnHomeData, LearnPath, LearnRewards, PathUnit, TopicStep } from '@simuwork/core';
+import { useMessages } from '../../components/shell/LearnerBar';
 import { ChallengeCard } from '../../components/course/ChallengeCard';
 import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
 import { useSignedIn } from '../../app/access';
@@ -56,14 +57,16 @@ export default function LearnHome() {
           <div className="flex min-w-0 flex-col gap-5">
             <Hero e={main} />
             {main.started && (
-              <div className="grid gap-5 md:grid-cols-2 [&>*:only-child]:md:col-span-2">
+              <div className="grid items-start gap-5 md:grid-cols-2 [&>*:only-child]:md:col-span-2">
                 <Challenge eid={main.id} />
                 <ComingUp e={main} />
               </div>
             )}
+            {/* U5-1b (preview L2): on a phone, today's goal comes straight after the challenge and Coming up. */}
+            {main.started && <div className="lg:hidden"><Today e={main} /></div>}
             <MyCourses enrolments={data.enrolments} />
           </div>
-          {main.started && <div className="flex flex-col gap-5"><Today e={main} /><Skills eid={main.id} /></div>}
+          {main.started && <div className="flex flex-col gap-5"><div className="hidden lg:block"><Today e={main} /></div><Skills eid={main.id} /></div>}
         </div>
       )}
 
@@ -163,7 +166,7 @@ function Hero({ e }: { e: LearnEnrolment }) {
 /** U1-3/U5-1: the new challenge (a harder real job, three days after passing one). */
 function Challenge({ eid }: { eid: string }) {
   const { path } = useUnits(eid);
-  return path ? <ChallengeCard eid={eid} path={path} /> : null;
+  return path ? <ChallengeCard eid={eid} path={path} className="" /> : null;
 }
 
 /** U5-1: coming up: the mid-course and final assessments (when they open), then the next steps. */
@@ -175,6 +178,9 @@ function ComingUp({ e }: { e: LearnEnrolment }) {
   const at = steps ? steps.findIndex((s) => !s.done && !s.locked) : -1;
   const next: TopicStep[] = steps && at >= 0 ? steps.slice(at + 1).filter((s) => !s.done).slice(0, 2) : [];
   const stages = (assess.data ?? []).filter((s) => s.available && !s.passed).slice(0, 1);
+  // U5-1b: the latest message from the facilitator for this programme.
+  const box = useMessages();
+  const message = (box.data?.items ?? []).find((m) => m.enrolment_id === e.id) ?? null;
   return (
     <section aria-label={t('lh3.comingUp')} className={CARD}>
       <h2 className={EYEBROW}>{t('lh3.comingUp')}</h2>
@@ -186,6 +192,13 @@ function ComingUp({ e }: { e: LearnEnrolment }) {
               <span className="block text-[12px] text-muted">{s.next_try_at ? t('lh4.tryAgain') : t('lh4.assessWhen', { n: s.units.at(-1) ?? 1, min: s.minutes })}</span></span>
           </Link></li>
         ))}
+        {message && (
+          <li className="flex items-start gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted"><MessageSquare className="size-4" /></span>
+            <span className="min-w-0"><span className="block text-[14px] font-semibold text-ink">{t('lh4.msgFrom', { name: message.from ?? t('lh4.facilitator') })}</span>
+              <span className="block text-[12px] text-muted">“{message.body}”</span></span>
+          </li>
+        )}
         {next.map((s) => {
           const Icon = STEP_ICON[s.kind];
           const row = (
@@ -198,7 +211,7 @@ function ComingUp({ e }: { e: LearnEnrolment }) {
           );
           return <li key={s.key}>{s.locked ? <div className="flex items-start gap-3 opacity-70">{row}</div> : <Link to={stepHref(e.id, s)} className="flex items-start gap-3 hover:text-brand">{row}</Link>}</li>;
         })}
-        {stages.length === 0 && next.length === 0 && <li className="text-[13px] text-muted">{steps ? t('lh2.allDone') : '…'}</li>}
+        {stages.length === 0 && next.length === 0 && !message && <li className="text-[13px] text-muted">{steps ? t('lh2.allDone') : '…'}</li>}
       </ul>
     </section>
   );

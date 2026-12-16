@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\Learn\CourseAssessmentController;
 use App\Http\Controllers\Api\V1\Learn\FlashcardController;
 use App\Http\Controllers\Api\V1\Learn\LearnController;
 use App\Http\Controllers\Api\V1\Learn\LearnListenController;
+use App\Http\Controllers\Api\V1\Learn\MessageController;
 use App\Http\Controllers\Api\V1\Learn\PathController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
@@ -303,6 +304,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/cohorts/{cohort}/join-code', [CohortController::class, 'newCode'])->whereUuid('cohort')->name('cohorts.join-code');
                 Route::post('/cohorts/{cohort}/archive', [CohortController::class, 'archive'])->whereUuid('cohort')->name('cohorts.archive');
             });
+            Route::post('/enrolments/{enrolment}/messages', [MessageController::class, 'send'])->whereUuid('enrolment')->middleware(['permission:learners.manage|classes.manage', 'throttle:30,1'])->name('enrolments.messages'); // U5-1b: facilitators too
             Route::middleware('permission:learners.manage')->group(function (): void {
                 Route::post('/cohorts/{cohort}/enrolments', [CohortController::class, 'enrol'])->whereUuid('cohort')->name('cohorts.enrol');
                 Route::post('/enrolments/{enrolment}/nudge', [ShareController::class, 'nudge'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('enrolments.nudge');
@@ -330,6 +332,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learn/enrolments/{enrolment}/mastery/{code}', [PathController::class, 'masterySubmit'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:30,1')->name('learn.mastery.submit');
                 Route::put('/learn/enrolments/{enrolment}/mastery/{code}/confidence', [PathController::class, 'masteryConfidence'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:60,1')->name('learn.mastery.confidence'); // P5-2
                 // U2-2: the mid-course and final assessments.
+                Route::get('/learn/messages', [MessageController::class, 'index'])->name('learn.messages'); // U5-1b
+                Route::post('/learn/messages/read', [MessageController::class, 'read'])->name('learn.messages.read');
                 Route::get('/learn/enrolments/{enrolment}/course-assessments', [CourseAssessmentController::class, 'index'])->whereUuid('enrolment')->name('learn.course-assessments');
                 Route::post('/learn/enrolments/{enrolment}/course-assessments/{stage}', [CourseAssessmentController::class, 'start'])->whereUuid('enrolment')->whereIn('stage', ['mid', 'final'])->middleware('throttle:10,1')->name('learn.course-assessments.start');
                 Route::get('/learn/enrolments/{enrolment}/course-assessments/attempts/{assessment}', [CourseAssessmentController::class, 'show'])->whereUuid(['enrolment', 'assessment'])->name('learn.course-assessments.show');

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { LearnActivity, LearnHomeData, PathUnit } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -38,8 +38,8 @@ describe('U1-3 learner home', () => {
     expect(await within(hero).findByText('Lesson: Lesson l2')).toBeInTheDocument();
     expect(within(hero).getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/learn/enrolments/e1/lessons/l2');
     expect(await screen.findByRole('heading', { name: 'Coming up' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: '9 of 15 minutes today' })).toBeInTheDocument();
-    expect(screen.getByText('6 more keeps your 4-day streak')).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: '9 of 15 minutes today' }).length).toBeGreaterThan(0); // once for the phone, once for the wide screen
+    expect(screen.getAllByText('6 more keeps your 4-day streak').length).toBeGreaterThan(0);
     const skills = await screen.findByRole('region', { name: 'Skills by outcome' });
     // Can do first, then Practise, then Needs help.
     expect(within(skills).getAllByRole('listitem')[0]).toHaveTextContent('Can doLog each request as a ticket');
@@ -50,5 +50,24 @@ describe('U1-3 learner home', () => {
     // The phone bar reads Home · Courses · Challenges · Me.
     const bar = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!;
     expect(within(bar).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'Courses', 'Challenges', 'Me']);
+  });
+
+  it('U5-1b: the top bar has the streak and the bell; the facilitator message shows in Coming up and opening the bell reads it', async () => {
+    const calls = mockApi({
+      '/learn/home': { data: home },
+      '/learn/enrolments/e1/path': { data: { progress: 20, credits: { earned: 0, total: 5 }, units_done: 0, units: 1, next: null, stops: [unit] } },
+      '/learn/messages': { data: { unread: 1, items: [{ id: 'm1', enrolment_id: 'e1', programme: 'Technical Support', from: 'Mr Moyo', body: 'Watch the ESD strap step again', at: '2027-02-10T09:00:00Z', read: false }] } },
+      '/learn/messages/read': { data: { read: 1 } },
+    }, session({ permissions: ['learning.use'], navigation: nav('learn', 'learn.courses', 'learn.simulate', 'learn.progress') }));
+    renderAt('/learn');
+    expect(await screen.findByText('4-day streak')).toBeInTheDocument();
+    const coming = await screen.findByRole('region', { name: 'Coming up' });
+    expect(await within(coming).findByText('Message from Mr Moyo')).toBeInTheDocument();
+    // The wide bar says My courses and My skills.
+    const top = screen.getAllByRole('navigation', { name: 'Main' })[0]!;
+    expect(within(top).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'My courses', 'Challenges', 'My skills']);
+    fireEvent.click(screen.getByRole('button', { name: 'Messages, 1 new' }));
+    expect(await screen.findByText('Messages from your facilitator')).toBeInTheDocument();
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/learn/messages/read') && (i as RequestInit | undefined)?.method === 'POST')).toBe(true));
   });
 });

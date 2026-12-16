@@ -14,6 +14,7 @@ import { AskButton } from '../assistant/AskButton';
 import { CommandPalette } from './CommandPalette';
 import { ConsentGate } from './ConsentGate';
 import { LanguageMenu, MenuItem, Popover, ThemeMenu, useChangeLocale } from './Menus';
+import { LearnerBar } from './LearnerBar';
 import type { PaletteItem } from './palette';
 import { Tour, TOUR_EVENT } from './Tour';
 
@@ -261,7 +262,8 @@ export function AppShell({ session }: { session: Session }) {
               <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
                 {items.map((item) => (
                   <NavLink key={item.id} to={item.path} end data-tour={`nav:${item.id}`} className={({ isActive }) => cx('rounded-xl px-3 py-2 text-[14px] font-semibold', isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
-                    {tx('nav.' + item.id, item.label)}
+                    {/* U5-1b (preview L1): the wide bar says My courses and My skills; the phone bar keeps the short words. */}
+                    {tx('lh4.top.' + item.id, tx('nav.' + item.id, item.label))}
                   </NavLink>
                 ))}
               </nav>
@@ -278,6 +280,7 @@ export function AppShell({ session }: { session: Session }) {
           </div>
 
           <div className="ml-auto flex items-center gap-1">
+            {learnerOnly && AREA === 'tenant' && <LearnerBar />}
             <button
               onClick={() => setPaletteOpen(true)}
               className="flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-2.5 text-[13px] text-muted shadow-xs hover:border-brand/40 hover:text-ink sm:w-56 sm:px-3"

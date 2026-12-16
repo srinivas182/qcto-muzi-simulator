@@ -46,3 +46,9 @@ export function expertMoves(steps: { type: string; target?: string; slot?: strin
     return [{ type: 'tap', object: st.target ?? '' }];
   });
 }
+
+/** U5-1b: facilitator messages to the learner (the bell and Coming up). */
+export interface LearnMessages {
+  unread: number;
+  items: { id: string; enrolment_id: string; programme: string; from: string | null; body: string; at: string; read: boolean }[];
+}
