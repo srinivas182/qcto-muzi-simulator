@@ -9,6 +9,7 @@ use App\Models\Programme;
 use App\Models\ProgrammeSource;
 use App\Programmes\CurriculumDiff;
 use App\Programmes\GuideImporter;
+use App\Programmes\PackImports;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
@@ -44,7 +45,7 @@ final class ModulePackTest extends AccessTestCase
         $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => $zip], $this->json_($finance))->assertForbidden();
 
         $r = $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => $zip, 'publish' => '1'], $this->json_($this->admin))
-            ->assertCreated()->json('data');
+            ->assertAccepted()->json('data.report'); // 16 Dec: imported by the worker (sync in tests)
         $this->assertSame([1, 'published'], [$r['version'], $r['status']]);
         $this->assertSame(['modules' => 2, 'topics' => 2, 'activities' => 2, 'documents' => 3, 'duplicates' => 1, 'credits' => 10],
             array_intersect_key($r['totals'], array_flip(['modules', 'topics', 'activities', 'documents', 'duplicates', 'credits'])));
@@ -81,7 +82,7 @@ final class ModulePackTest extends AccessTestCase
         $this->assertSame(0, DB::table('programme_versions')->where('programme_id', Programme::query()->where('code', 'python-programmer')->value('id'))->count()); // nothing saved
 
         // Once published, the same pack changes nothing; a reworded or dropped outcome shows up.
-        $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => $this->pack(), 'publish' => '1'], $this->json_($this->admin))->assertCreated();
+        $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => $this->pack(), 'publish' => '1'], $this->json_($this->admin))->assertAccepted();
         $same = $this->fresh()->post($url, ['file' => $this->pack()], $this->json_($this->admin))->assertOk()->json('data');
         $this->assertSame(1, $same['published']);
         $this->assertSame([[], [], [], 2], [$same['topics']['new'], $same['outcomes']['new'], $same['outcomes']['removed'], $same['topics']['kept']]);
@@ -101,7 +102,12 @@ final class ModulePackTest extends AccessTestCase
         $z->addFromString('notes.txt', str_repeat('Just some notes without any module codes. ', 5));
         $z->close();
         $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => new UploadedFile($path, 'notes.zip', 'application/zip', null, true)], $this->json_($this->admin))
-            ->assertUnprocessable()->assertJsonValidationErrors('file');
+            ->assertAccepted()->assertJsonPath('data.status', 'failed');
+        // The reason stays on the Build page (GET), not a toast that fades.
+        $state = $this->fresh()->getJson($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), $this->json_($this->admin))->assertOk()->json('data');
+        $this->assertSame(['failed', 'notes.zip'], [$state['status'], $state['file']]);
+        $this->assertNotSame('', $state['message']);
+        $this->assertSame([], Storage::disk('local')->files(PackImports::DIR)); // the upload is removed after reading
     }
 
     /** @return array<string, string> */
@@ -167,7 +173,7 @@ final class ModulePackTest extends AccessTestCase
         $code = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->value('prefix'), platform: true);
 
         $r = $this->fresh()->post($this->url('/platform/programmes/systems-support/module-pack', self::HQ), ['file' => new UploadedFile($path, 'Systems_Support.zip', 'application/zip', null, true), 'publish' => '1'], $this->json_($this->admin))
-            ->assertCreated()->json('data');
+            ->assertAccepted()->json('data.report'); // 16 Dec: imported by the worker (sync in tests)
         $this->assertSame(['unit_standards', '48573', 2, 13, 5], [$r['kind'], $r['saqa_id'], $r['totals']['modules'], $r['totals']['credits'], $r['totals']['documents']]);
         $this->assertSame(['M04', 'M08'], array_column($r['modules'], 'code'));
         // Without the PDF's word positions there are no learning outcomes yet: one outcome per unit standard, flagged.
@@ -206,7 +212,7 @@ final class ModulePackTest extends AccessTestCase
         $prefix = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'python-programmer')->value('prefix'), platform: true);
 
         $r = $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => new UploadedFile($path, 'Tech_Support.zip', 'application/zip', null, true), 'publish' => '1'], $this->json_($this->admin))
-            ->assertCreated()->json('data');
+            ->assertAccepted()->json('data.report'); // 16 Dec: imported by the worker (sync in tests)
         $this->assertSame(['unit_standard_folders', '78964', 2, 3, 4, 17], [$r['kind'], $r['saqa_id'], $r['totals']['modules'], $r['totals']['topics'], $r['totals']['activities'], $r['totals']['credits']]);
         $this->assertSame(['US14917', 'US14913', 'US12154'], array_column($r['modules'], 'code'));
         $this->assertContains('US 12154: no sessions could be read from the learner guide; one outcome for the whole unit standard.', $r['to_confirm']);
