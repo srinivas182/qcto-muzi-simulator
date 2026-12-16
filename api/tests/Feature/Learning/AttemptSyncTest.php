@@ -656,6 +656,10 @@ final class AttemptSyncTest extends AccessTestCase
 
         $home = $this->fresh()->getJson($this->url('/learn/home', 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertOk()->json('data.enrolments.0.rewards');
         $this->assertSame(125, $home['xp']);
+        // U5-1: today's goal in minutes (15) and the seven days of this week, Monday first.
+        $this->assertSame(15, $home['today']['goal_minutes']);
+        $this->assertIsInt($home['today']['minutes']);
+        $this->assertCount(7, $home['today']['week']);
 
         [, $other] = $this->fresh()->person($this->ubuntu, 'learner');
         $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/rewards", 'ubuntu.simuwork.test'), $this->bearer($other))->assertNotFound();

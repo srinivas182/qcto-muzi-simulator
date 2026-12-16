@@ -20,9 +20,9 @@ describe('Learner home', () => {
     mockApi({ '/learn/home': { data: home } }, learner());
     renderAt('/learn');
     expect(await screen.findByRole('heading', { name: 'Technical Support' })).toBeInTheDocument();
-    expect(screen.getByText(/TS February 2027/)).toBeInTheDocument();
-    expect(screen.getByText('120 days left')).toBeInTheDocument();
-    expect(screen.getByText('Ayesha Patel')).toBeInTheDocument();
+    expect(await screen.findByText(/120 days left/)).toBeInTheDocument();
+    expect(screen.getAllByText(/TS February 2027/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Ayesha Patel/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Complete your details/ })).toHaveAttribute('href', '/learn/details');
   });
 
