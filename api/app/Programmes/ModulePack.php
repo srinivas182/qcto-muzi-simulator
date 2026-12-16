@@ -63,6 +63,48 @@ final class ModulePack
     }
 
     /**
+     * U4-3: read the pack and show what would change against the published curriculum, without saving anything.
+     *
+     * @return array<string, mixed>
+     */
+    public function preview(Programme $programme, string $zipPath, string $zipName): array
+    {
+        set_time_limit(300);
+        $files = $this->files($zipPath);
+        try {
+            $folders = array_map(fn (array $f) => ['module' => StandardsFolderPack::module($f['name']), 'kind' => StandardsFolderPack::kind($f['name'])] + $f, $files['readable']);
+            if (StandardsFolderPack::detect($folders)) {
+                $structure = $this->standardFolders->build($programme, $folders, $files['unreadable'], $zipName)['structure'];
+            } elseif (UnitStandardPack::detect($files['readable'])) {
+                $readable = array_map(fn (array $f) => ['module' => UnitStandardPack::module($f['name']), 'kind' => UnitStandardPack::kind($f['name'])] + $f, $files['readable']);
+                $structure = $this->unitStandards->build($programme, $readable, $files['unreadable'], $zipName)['structure'];
+            } else {
+                $moduleTexts = [];
+                foreach ($files['readable'] as $f) {
+                    if ($f['module'] !== null && in_array($f['kind'], ['learner_guide', 'practical', 'practical_assessment', 'assessment'], true)) {
+                        $moduleTexts[$f['module']][] = $f['text'];
+                    }
+                }
+                $tree = $this->parser->parse($this->curriculumText($files['readable']), $moduleTexts);
+                if ($tree['modules'] === []) {
+                    throw ValidationException::withMessages(['file' => 'No QCTO modules (KM, PM) were found in this pack. Is it the programme\'s module pack?']);
+                }
+                $structure = $this->structure($programme, $tree, $files, $zipName);
+            }
+            if ((array) ($structure['duty_areas'] ?? []) === []) {
+                throw ValidationException::withMessages(['file' => 'No topics could be read from this pack.']);
+            }
+
+            return $this->context->runAs(null, fn () => CurriculumDiff::compare($programme, $structure), platform: true)
+                + ['documents' => count($files['readable']), 'file' => Str::limit($zipName, 120, '')];
+        } finally {
+            foreach ($files['readable'] as $f) {
+                @unlink($f['tmp']);
+            }
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $files
      * @return array<string, mixed>
      */

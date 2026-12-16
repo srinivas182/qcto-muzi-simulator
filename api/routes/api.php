@@ -543,6 +543,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/programmes/{programme}/build', [ProgrammeBuildController::class, 'show'])->middleware('permission:content.author|content.review|content.publish')->name('programmes.build');
             Route::post('/programmes/{programme}/curriculum/read', [ProgrammeBuildController::class, 'read'])->middleware(['permission:programmes.manage', 'throttle:6,1'])->name('programmes.curriculum.read');
             Route::post('/programmes/{programme}/module-pack', [ProgrammeBuildController::class, 'pack'])->middleware(['permission:programmes.manage', 'throttle:6,1'])->name('programmes.module_pack');
+            Route::post('/programmes/{programme}/module-pack/diff', [ProgrammeBuildController::class, 'packDiff'])->middleware(['permission:programmes.manage', 'throttle:6,1'])->name('programmes.module_pack.diff'); // U4-3
             Route::post('/programmes/{programme}/curriculum', [ProgrammeBuildController::class, 'apply'])->middleware('permission:programmes.manage')->name('programmes.curriculum.apply');
             // U4-1: readiness per programme and topic, the cost of generating what is missing, the monthly AI budget.
             Route::get('/readiness', [ReadinessController::class, 'index'])->middleware('permission:content.author|content.review|content.publish')->name('readiness');
