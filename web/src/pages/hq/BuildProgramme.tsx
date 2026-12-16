@@ -78,6 +78,8 @@ type PackReport = {
 };
 
 /** What a module pack brought in: every module with its topics, activities and documents, and anything to confirm. */
+type PackState = { status: 'queued' | 'reading' | 'done' | 'failed'; file?: string; publish?: boolean; report?: PackReport; message?: string; at: string };
+
 function PackResult({ report }: { report: PackReport }) {
   const { t, locale } = useI18n();
   const n = (x: number) => x.toLocaleString(locale);
@@ -126,11 +128,24 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
   const [preview, setPreview] = useState<Structure | null>(null);
   // P1b (14 Dec 2026): a module pack (.zip) is read exactly and imported in one step, after a confirmation.
   const [pack, setPack] = useState<File | null>(null);
-  const [report, setReport] = useState<PackReport | null>(null);
-  useEffect(() => { setPreview(null); setPack(null); setReport(null); }, [code]);
+  useEffect(() => { setPreview(null); setPack(null); }, [code]);
+  // 16 Dec 2026: the worker imports the pack (a big pack takes longer than a web request may run). The page follows
+  // it every few seconds; the result, or why it failed, stays here (also after leaving and coming back).
+  const state = useQuery({
+    queryKey: ['pack-import', code], enabled: can(session, 'programmes.manage'),
+    queryFn: async () => (await api<{ data: PackState | null }>(`/platform/programmes/${code}/module-pack`)).data,
+    refetchInterval: (q) => (q.state.data?.status === 'queued' || q.state.data?.status === 'reading' ? 3000 : false),
+  });
+  const s = state.data ?? null;
+  const busy = s?.status === 'queued' || s?.status === 'reading';
+  const report = s?.status === 'done' ? s.report ?? null : null;
+  const done = useRef<string | null>(null);
+  useEffect(() => {
+    if (s?.status === 'done' && done.current !== s.at) { done.current = s.at; void qc.invalidateQueries({ queryKey: ['hq-programmes'] }); void qc.invalidateQueries({ queryKey: ['build', code] }); }
+  }, [s, qc, code]);
   const importPack = useMutation({
-    mutationFn: ({ f, publish }: { f: File; publish: boolean }) => { const body = new FormData(); body.append('file', f); body.append('publish', publish ? '1' : '0'); return api<{ data: PackReport }>(`/platform/programmes/${code}/module-pack`, { method: 'POST', body }); },
-    onSuccess: (r) => { setPack(null); setReport(r.data); void qc.invalidateQueries({ queryKey: ['hq-programmes'] }); void qc.invalidateQueries({ queryKey: ['build', code] }); },
+    mutationFn: ({ f, publish }: { f: File; publish: boolean }) => { const body = new FormData(); body.append('file', f); body.append('publish', publish ? '1' : '0'); return api<{ data: PackState }>(`/platform/programmes/${code}/module-pack`, { method: 'POST', body }); },
+    onSuccess: (r) => { setPack(null); qc.setQueryData(['pack-import', code], r.data); void state.refetch(); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
   const read = useMutation({
@@ -147,22 +162,34 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
 
   return (
     <Step n={1} title={t('bd.s1')} lead={t('bd.s1Lead')}>
-      <input ref={file} type="file" accept=".pdf,.docx,.txt,.md,.zip" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setReport(null); if (f.name.toLowerCase().endsWith('.zip')) setPack(f); else read.mutate(f); } e.target.value = ''; }} />
+      <input ref={file} type="file" accept=".pdf,.docx,.txt,.md,.zip" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { if (f.name.toLowerCase().endsWith('.zip')) setPack(f); else read.mutate(f); } e.target.value = ''; }} />
       {pack && (
         <div className="rounded-xl border-[1.5px] border-brand/40 bg-brand-soft/40 p-4">
           <p className="flex items-center gap-2 text-[14px] font-semibold text-ink"><FileUp className="size-4 text-brand" />{pack.name}</p>
           <p className="mt-1 text-[13px] text-muted">{t('bd.packLead')}</p>
           <PackDiff code={code} file={pack} />
           <div className="mt-3 flex flex-wrap gap-2">
-            {can(session, 'roles.manage_platform') && <Button loading={importPack.isPending} onClick={() => importPack.mutate({ f: pack, publish: true })}>{t('bd.packPublish')}</Button>}
+            {can(session, 'roles.manage_platform') && <Button loading={importPack.isPending} disabled={busy} onClick={() => importPack.mutate({ f: pack, publish: true })}>{t('bd.packPublish')}</Button>}
             <Button variant={can(session, 'roles.manage_platform') ? 'secondary' : 'primary'} loading={importPack.isPending} onClick={() => importPack.mutate({ f: pack, publish: false })}>{t('bd.packReview')}</Button>
             <Button variant="ghost" disabled={importPack.isPending} onClick={() => setPack(null)}>{t('bd.discard')}</Button>
           </div>
-          {importPack.isPending && <p className="mt-2 flex items-center gap-2 text-[13px] text-muted"><Loader2 className="size-4 animate-spin" />{t('bd.packReading')}</p>}
+          {importPack.isPending && <p className="mt-2 flex items-center gap-2 text-[13px] text-muted"><Loader2 className="size-4 animate-spin" />{t('bd.packUploading')}</p>}
+        </div>
+      )}
+      {busy && (
+        <div role="status" className="mb-4 rounded-xl border-[1.5px] border-brand/40 bg-brand-soft/40 p-4">
+          <p className="flex items-center gap-2 text-[14px] font-semibold text-ink"><Loader2 className="size-4 animate-spin text-brand" />{t('bd.packBackground', { file: s?.file ?? '' })}</p>
+          <p className="mt-1 text-[13px] text-muted">{t('bd.packLeave')}</p>
+        </div>
+      )}
+      {s?.status === 'failed' && (
+        <div role="alert" className="mb-4 rounded-xl border-[1.5px] border-[#F5C2C0] bg-[#FDE8E7] p-4 text-[#7A1C14]">
+          <p className="flex items-center gap-2 text-[14px] font-bold"><AlertTriangle className="size-4" />{t('bd.packFailed', { file: s.file ?? '' })}</p>
+          <p className="mt-1 text-[13px]">{s.message}</p>
         </div>
       )}
       {report && <PackResult report={report} />}
-      {!preview && !pack && (
+      {!preview && !pack && !busy && (
         <div className="flex flex-wrap items-center gap-3">
           <Button icon={read.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />} disabled={read.isPending || hasDraft} onClick={() => file.current?.click()}>
             {read.isPending ? t('bd.reading') : t('bd.upload')}

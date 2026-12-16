@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Studio;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ImportModulePack;
 use App\Models\EvidenceRequirement;
 use App\Models\Programme;
 use App\Models\User;
 use App\Programmes\CurriculumImport;
 use App\Programmes\ModulePack;
+use App\Programmes\PackImports;
 use App\Programmes\ProgrammeBuild;
-use App\Programmes\ProgrammeLaunch;
 use App\Programmes\ProgrammePresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -44,28 +46,29 @@ final class ProgrammeBuildController extends Controller
      * P1b: imports a module pack (.zip): the structure read word for word with QCTO codes, the documents kept as
      * source material. Nothing is launched.
      */
-    public function pack(Request $request, Programme $programme, ModulePack $pack, ProgrammeLaunch $launch): JsonResponse
+    public function pack(Request $request, Programme $programme, PackImports $imports): JsonResponse
     {
         $data = $request->validate(['file' => ['required', 'file', 'max:'.ModulePack::MAX_KB, 'mimes:zip'], 'publish' => ['sometimes', 'boolean']]);
         /** @var User $actor */
         $actor = $request->user();
         $file = $request->file('file');
         abort_unless($file instanceof UploadedFile, 422);
-
-        $publish = (bool) ($data['publish'] ?? false);
-        $report = $pack->import($programme, (string) $file->getRealPath(), $file->getClientOriginalName(), $publish, $actor);
-        // U2-3 (Srini, 15 Dec 2026): "Import, build and publish" is the only click: lessons, simulators and quizzes
-        // are built with AI and go live in the background (no videos: they cost money and stay a separate button).
-        if ($publish && ($report['status'] ?? null) === 'published' && $actor->hasPermission('roles.manage_platform')) {
-            try {
-                $launch->start($programme->refresh(), $actor);
-                $report['launched'] = true;
-            } catch (ValidationException) {
-                $report['launched'] = false; // already building, or paused: the Launch card says which
-            }
+        if ($imports->running($programme)) {
+            throw ValidationException::withMessages(['file' => 'An import of this programme is already running. Wait for it to finish.']);
         }
+        // 16 Dec 2026: the worker imports it (a big pack takes longer than a web request may run); the page follows it.
+        $path = (string) $file->storeAs(PackImports::DIR, Str::uuid().'.zip', 'local');
+        $publish = (bool) ($data['publish'] ?? false);
+        $imports->put($programme->id, ['status' => 'queued', 'file' => $file->getClientOriginalName(), 'publish' => $publish]);
+        ImportModulePack::dispatch($programme->id, $path, $file->getClientOriginalName(), $publish, $actor->id);
 
-        return response()->json(['data' => $report], 201);
+        return response()->json(['data' => $imports->state($programme)], 202);
+    }
+
+    /** The latest pack import of this programme: queued, reading, done (with its report) or failed (with why). */
+    public function packStatus(Programme $programme, PackImports $imports): JsonResponse
+    {
+        return response()->json(['data' => $imports->state($programme)])->header('Cache-Control', 'no-store');
     }
 
     /** U4-3: what a new pack would change against the published curriculum (new, removed, reworded), nothing saved. */
