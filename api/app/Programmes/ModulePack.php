@@ -224,6 +224,22 @@ final class ModulePack
     }
 
     /**
+     * 16 Dec 2026 (Technical Support pack: "invalid byte sequence for encoding UTF8: 0xe9"): file names and text from
+     * Windows tools may be Windows-1252 (or the zip's old DOS code page). The database stores UTF-8 only, so anything
+     * else is converted, and NUL bytes (which PostgreSQL refuses) are dropped.
+     */
+    public static function utf8(string $s): string
+    {
+        $s = str_replace("\0", '', $s);
+        if (mb_check_encoding($s, 'UTF-8')) {
+            return $s;
+        }
+        $converted = mb_convert_encoding($s, 'UTF-8', 'Windows-1252');
+
+        return mb_check_encoding($converted, 'UTF-8') ? $converted : mb_scrub($s, 'UTF-8');
+    }
+
+    /**
      * Every document in the zip, read in memory (never unpacked to disk, so no path in the zip can escape).
      *
      * @return array{readable: list<array{name: string, module: string|null, kind: string, ext: string, tmp: string, text: string, sha: string, words: int}>, duplicates: list<string>, unreadable: list<string>, ignored: list<string>}
@@ -256,7 +272,7 @@ final class ModulePack
         $out = ['readable' => [], 'duplicates' => [], 'unreadable' => [], 'ignored' => []];
         $seen = [];
         foreach ($entries as $e) {
-            $name = $e['name'];
+            $name = self::utf8($e['name']); // zip names from Windows are often not UTF-8 ("é" as 0xE9)
             $base = basename($name);
             $ext = strtolower(pathinfo($base, PATHINFO_EXTENSION));
             if (str_starts_with($base, '.') || str_starts_with($base, '~') || str_contains($name, '__MACOSX/')) { // ~$… and ~WRL… are Word's lock and temp files
@@ -276,7 +292,7 @@ final class ModulePack
             }
             file_put_contents($tmp, $stream);
             fclose($stream);
-            $text = $this->text($tmp, $ext);
+            $text = self::utf8($this->text($tmp, $ext));
             if (mb_strlen(trim($text)) < 50) {
                 $out['unreadable'][] = $name;
                 @unlink($tmp);
@@ -356,7 +372,7 @@ final class ModulePack
     private function text(string $tmp, string $ext): string
     {
         if (in_array($ext, ['txt', 'md'], true)) {
-            return mb_convert_encoding((string) file_get_contents($tmp), 'UTF-8', 'UTF-8');
+            return self::utf8((string) file_get_contents($tmp)); // Notepad files may be Windows-1252
         }
         try {
             if ($ext === 'docx') {
@@ -364,7 +380,7 @@ final class ModulePack
             }
             $result = $ext === 'pdf'
                 ? Process::timeout(60)->run(['pdftotext', '-layout', '-enc', 'UTF-8', $tmp, '-'])
-                : Process::timeout(60)->run(['antiword', '-w', '0', $tmp]);
+                : Process::timeout(60)->run(['antiword', '-w', '0', $tmp]); // antiword writes Latin-1: utf8() below converts it
 
             return $result->successful() ? $result->output() : '';
         } catch (Throwable) {

@@ -94,6 +94,16 @@ final class ModulePackTest extends AccessTestCase
         $this->assertCount(1, $diff['topics']['removed']);
     }
 
+    public function test_a_pack_from_windows_with_non_utf8_names_and_text_imports(): void
+    {
+        $r = $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => $this->pack(true), 'publish' => '1'], $this->json_($this->admin))
+            ->assertAccepted()->assertJsonPath('data.status', 'done')->json('data.report');
+        $this->assertSame(1, $r['version']);
+        // The text is stored as UTF-8 ("Résumé"), without the NUL byte; the zip library already decodes old DOS names.
+        $text = (string) app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->where('filename', 'like', '%notes.txt')->value('text'), platform: true);
+        $this->assertStringContainsString('Résumé of the KM-03 guide. ', $text);
+    }
+
     public function test_a_zip_without_qcto_modules_is_refused(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'z').'.zip';
@@ -116,7 +126,7 @@ final class ModulePackTest extends AccessTestCase
         return $this->bearer($token) + ['Accept' => 'application/json'];
     }
 
-    private function pack(): UploadedFile
+    private function pack(bool $windowsNames = false): UploadedFile
     {
         $curriculum = "Contents\n1. 900221-000-00-KM-03, Principles of Programming with Python, NQF Level 4, Credits 4\n2. 900221-000-00-PM-03, Program with Python, NQF Level 4, Credits 6\n"
             ."1. Skills Programme Purpose\n\nImplement solutions to solve real-life problems with Python.\n\n"
@@ -134,6 +144,9 @@ final class ModulePackTest extends AccessTestCase
         $z->addFromString('SP 230375-Python Programmer/Practicals/900221-000-00-PM-03.docx', self::docx($practical));
         $z->addFromString('SP 230375-Python Programmer/Practicals/broken.docx', 'not a word file');
         $z->addFromString('SP 230375-Python Programmer/logo.png', 'png');
+        if ($windowsNames) { // a Windows zip: a file name and text in Windows-1252 ("é" is the byte 0xE9), and a NUL byte
+            $z->addFromString("SP 230375-Python Programmer/900221-000-00-KM-03/R\xe9sum\xe9 notes.txt", "R\xe9sum\xe9 of the KM-03 guide\0. ".str_repeat('A loop repeats its body while its condition holds. ', 10));
+        }
         $z->close();
 
         return new UploadedFile($path, 'SP_230375-Python_Programmer.zip', 'application/zip', null, true);
