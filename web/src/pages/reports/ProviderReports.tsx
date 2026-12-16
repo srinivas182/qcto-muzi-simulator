@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { ReportBuilder } from './ReportBuilder';
 import { useQuery } from '@tanstack/react-query';
 import { FileDown } from 'lucide-react';
 import type { ProviderReport } from '@simuwork/core';
@@ -9,7 +10,7 @@ import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 
 /** Provider: every class at a glance, eight weeks of trends, seats and pass rates, each table as CSV (Sprint 9.3). */
-export default function ProviderReports() {
+export function AcademyOverview() {
   const { t } = useI18n();
   const { data: session } = useSession();
   const q = useQuery({ queryKey: ['provider-report'], queryFn: () => api<{ data: ProviderReport }>('/reports/provider') });
@@ -21,7 +22,7 @@ export default function ProviderReports() {
   const pct = (v: number | null) => (v === null ? '–' : `${v}%`);
   return (
     <div className="sw-in space-y-6">
-      <div className="flex items-end gap-3"><div className="flex-1"><h1 className="text-[26px] font-bold tracking-tight text-ink">{t('pr.title')}</h1><p className="text-[14px] text-muted">{t('pr.lead')}</p></div>{csv('trends')}</div>
+      <div className="flex items-end gap-3"><div className="flex-1"><h2 className="text-[22px] font-bold tracking-tight text-ink">{t('pr.title')}</h2><p className="text-[14px] text-muted">{t('pr.lead')}</p></div>{csv('trends')}</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <WeekBars label={t('pr.active')} weeks={weeks} values={r.trends.map((w) => w.active)} />
         <WeekBars label={t('pr.runs')} weeks={weeks} values={r.trends.map((w) => w.runs)} />
@@ -75,4 +76,9 @@ export default function ProviderReports() {
       </div>
     </div>
   );
+}
+
+/** U5-4b (approved preview T4): Reports opens on "Build a report"; the academy overview is one of its choices. */
+export default function ProviderReports() {
+  return <ReportBuilder overview={<AcademyOverview />} />;
 }

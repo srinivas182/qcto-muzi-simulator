@@ -162,6 +162,17 @@ final class CourseAssessmentTest extends AccessTestCase
         $this->assertSame(['best' => null, 'tries' => 1, 'passed' => false], $r['mid']);
         $this->assertSame($paper['id'], $r['assessments'][0]['id']);
 
+        // U5-4b (preview T4): the class consolidated over a date range, with the class row and the hardest real jobs.
+        $cid = $this->enrolment->cohort_id;
+        $cons = $this->fresh()->getJson($this->url("/cohorts/{$cid}/consolidated"), $this->bearer($admin))->assertOk()->json('data');
+        $this->assertSame(['sim_tries' => 4, 'job_tries' => 3, 'jobs_passed' => 2, 'best_job' => 90, 'avg_job' => 70], array_intersect_key($cons['rows'][0], ['sim_tries' => 1, 'job_tries' => 1, 'jobs_passed' => 1, 'best_job' => 1, 'avg_job' => 1]));
+        $this->assertContains($cons['rows'][0]['status'], ['on_track', 'at_risk']);
+        $this->assertSame(3, $cons['totals']['job_tries']);
+        $this->assertSame($first->title, $cons['hardest'][0]['title']); // tried twice as a real job
+        $empty = $this->fresh()->getJson($this->url("/cohorts/{$cid}/consolidated?from=2030-01-01&to=2030-02-01"), $this->bearer($admin))->assertOk()->json('data');
+        $this->assertSame(0, $empty['rows'][0]['sim_tries']);
+        $this->fresh()->getJson($this->url("/cohorts/{$cid}/consolidated?from=2030-02-01&to=2030-01-01"), $this->bearer($admin))->assertUnprocessable();
+
         $book = $this->fresh()->getJson($this->url("/cohorts/{$this->enrolment->cohort_id}/marks"), $this->bearer($admin))->assertOk()->json('data.0');
         $this->assertSame(['name' => 'Sipho Ndlovu', 'consolidated' => $r['consolidated']['mark'], 'job_tries' => 3, 'jobs_passed' => 2], array_intersect_key($book, ['name' => 1, 'consolidated' => 1, 'job_tries' => 1, 'jobs_passed' => 1]));
         $csv = (string) $this->fresh()->get($this->url("/cohorts/{$this->enrolment->cohort_id}/marks.csv"), $this->bearer($admin))->assertOk()->getContent();

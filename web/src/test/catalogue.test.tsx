@@ -318,7 +318,9 @@ describe('HQ coverage and providers', () => {
       '/platform/programmes/technical-support/launch': (init?: RequestInit) => { if (init?.method === 'POST') state = done; return { data: state }; },
     }, hq(['programmes.view', 'roles.manage_platform']));
     renderAt('/hq/programmes/technical-support');
-    expect(await screen.findByRole('checkbox', { name: 'with presenter videos' })).toBeChecked();
+    const box = await screen.findByRole('checkbox', { name: 'with presenter videos' });
+    expect(box).not.toBeChecked(); // 16 Dec 2026: off by default (videos cost credits); tick it to include them
+    fireEvent.click(box);
     fireEvent.click(await screen.findByRole('button', { name: 'Launch' }));
     expect(await screen.findByText(/24 links applied by AI/)).toBeInTheDocument();
     expect(screen.getByText('Presenter intro and video for every lesson')).toBeInTheDocument();
