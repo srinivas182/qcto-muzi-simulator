@@ -25,7 +25,7 @@ export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif', 'hp'] as const;
  * website builder and applications inbox (Sprint 10). Loaded with the staff part (both are for provider staff);
  * kept apart so neither file grows past its 15 KB budget.
  */
-export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1', 'mb', 'pv', 'lr'] as const; // 'mb' (U3-2): tries, assessment attempts and the marks book
+export const QA_PREFIXES = ['rv', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1', 'mb', 'pv', 'lr', 'rb'] as const; // 'mb' (U3-2): tries, assessment attempts and the marks book
 
 /** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
 export const SIMS_PREFIXES = ['tsd'] as const;

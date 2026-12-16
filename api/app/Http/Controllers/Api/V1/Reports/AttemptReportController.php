@@ -13,6 +13,7 @@ use App\Models\Enrolment;
 use App\Models\User;
 use App\Reports\AttemptReports;
 use App\Reports\ProviderReports;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -61,6 +62,16 @@ final class AttemptReportController extends Controller
     public function cohort(Cohort $cohort): JsonResponse
     {
         return response()->json(['data' => $this->reports->cohort($cohort)])->header('Cache-Control', 'private, no-store');
+    }
+
+    /** U5-4b (preview T4): the class consolidated marks over a date range, with the hardest real jobs. */
+    public function consolidated(Request $request, Cohort $cohort): JsonResponse
+    {
+        $data = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from']]);
+        $from = isset($data['from']) ? CarbonImmutable::parse((string) $data['from'])->startOfDay() : null;
+        $to = isset($data['to']) ? CarbonImmutable::parse((string) $data['to'])->endOfDay() : null;
+
+        return response()->json(['data' => $this->reports->consolidatedClass($cohort, $from, $to) + ['class' => ['id' => $cohort->id, 'name' => $cohort->name]]])->header('Cache-Control', 'private, no-store');
     }
 
     public function cohortCsv(Request $request, Cohort $cohort): Response

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ClassReport, LearnerReport } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -67,12 +67,43 @@ describe('Provider and HQ reports', () => {
     mockApi({ '/reports/provider': { data: { trends: weeks, classes: [{ id: 'c1', name: 'TS March', programme: 'Technical Support', learners: 12, progress: 40, attendance: 78, below_80: 3, quiet: 2 }],
       seats: [{ id: 'p1', package: 'TS 12 months', seats: 20, used: 12, ends_on: '2027-12-31', billing: 'term' }], programmes: [{ code: 'technical-support', title: 'Technical Support', job_runs: 30, job_pass_rate: 70, decisions: 10, competent_rate: 80 }] } } },
     session({ permissions: ['reports.view', 'reports.export'], navigation: nav('admin', 'admin.reports') }));
+    localStorage.removeItem('sw.report.saved');
     renderAt('/admin/reports');
+    // U5-4b: Reports opens on "Build a report"; Progress & time shows the academy overview.
+    expect(await screen.findByRole('heading', { name: 'Build a report' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simulator attempts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mid + final assessments' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Progress & time spent' }));
+    const go = await screen.findByRole('button', { name: 'Show report' });
+    await waitFor(() => expect(go).toBeEnabled()); // once the classes are in
+    fireEvent.click(go);
     expect(await screen.findByText('TS March')).toBeInTheDocument();
     expect(screen.getByText('3 below 80%')).toBeInTheDocument();
     expect(screen.getByText('12 of 20 used')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /^Simulator runs: / })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'CSV' })[0]).toHaveAttribute('href', expect.stringContaining('/reports/provider.csv?table=trends'));
+  });
+
+  it('U5-4b (preview T4): builds a class consolidated report with the class row and the hardest real jobs', async () => {
+    localStorage.removeItem('sw.report.saved');
+    const stage = (best: number | null, tries: number, passed = false) => ({ best, tries, passed });
+    const cons = { class: { id: 'c1', name: 'Durban Feb 2027' },
+      rows: [{ enrolment_id: 'e1', name: 'Lerato P.', sim_tries: 31, job_tries: 9, jobs_passed: 8, best_job: 94, avg_job: 85, level: 4, seconds: 33600, mid: stage(88, 1, true), final: stage(79, 1, true), consolidated: 84, status: 'ready', retake_on: null },
+        { enrolment_id: 'e2', name: 'Ayanda N.', sim_tries: 23, job_tries: 5, jobs_passed: 3, best_job: 86, avg_job: 68, level: 2, seconds: 15000, mid: stage(76, 2, true), final: stage(66, 1), consolidated: 68, status: 'retake', retake_on: '2027-02-19T08:30:00Z' }],
+      totals: { learners: 2, sim_tries: 54, job_tries: 14, jobs_passed: 11, avg_job: 77, mid_avg: 82, final_passed: 1, final_tried: 2, seconds: 48600, consolidated: 76 },
+      hardest: [{ activity_id: 'a1', title: 'Server room, no display', unit: 3, level: 3, tries: 11, avg: 58, critical: 0, lost_on: ['TS-1.4', 'TS-3.3'] }] };
+    mockApi({ '/reports/provider': { data: { trends: weeks, classes: [{ id: 'c1', name: 'Durban Feb 2027', programme: 'Technical Support', learners: 2, progress: 40, attendance: 78, below_80: 0, quiet: 0 }], seats: [], programmes: [] } },
+      '/cohorts/c1/consolidated': { data: cons } }, session({ permissions: ['reports.view', 'reports.export'], navigation: nav('admin', 'admin.reports') }));
+    renderAt('/admin/reports');
+    const go = await screen.findByRole('button', { name: 'Show report' });
+    await waitFor(() => expect(go).toBeEnabled()); // once the classes are in
+    fireEvent.click(go);
+    const marks = await screen.findByRole('region', { name: 'Consolidated marks' });
+    expect(within(marks).getByRole('row', { name: /Lerato P\./ })).toHaveTextContent('Ready');
+    expect(within(marks).getByRole('row', { name: /Ayanda N\./ })).toHaveTextContent('Retake');
+    expect(within(marks).getByRole('link', { name: 'Ayanda N.' })).toHaveAttribute('href', '/reports/learners/e2');
+    expect(within(marks).getByText('1 of 2 passed')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Hardest real jobs in this class (lowest average)' })).getByText('TS-1.4 · TS-3.3')).toBeInTheDocument();
   });
 
   it('gives HQ provider counts and a programme’s hardest steps', async () => {

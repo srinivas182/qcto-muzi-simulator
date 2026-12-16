@@ -76,3 +76,13 @@ export interface MarksRow {
   practice_tries: number; job_tries: number; jobs_passed: number;
   mid: { best: number | null; tries: number; passed: boolean }; final: { best: number | null; tries: number; passed: boolean }; last_active: string | null;
 }
+
+/** U5-4b (preview T4): one class's consolidated marks over a date range. */
+export interface ClassConsolidated {
+  class: { id: string; name: string };
+  rows: { enrolment_id: string; name: string; sim_tries: number; job_tries: number; jobs_passed: number; best_job: number | null; avg_job: number | null; level: number | null; seconds: number;
+    mid: { best: number | null; tries: number; passed: boolean }; final: { best: number | null; tries: number; passed: boolean }; consolidated: number | null;
+    status: 'ready' | 'on_track' | 'retake' | 'at_risk'; retake_on: string | null }[];
+  totals: { learners: number; sim_tries: number; job_tries: number; jobs_passed: number; avg_job: number | null; mid_avg: number | null; final_passed: number; final_tried: number; seconds: number; consolidated: number | null };
+  hardest: { activity_id: string; title: string; unit: number; level: number | null; tries: number; avg: number; critical: number; lost_on: string[] }[];
+}

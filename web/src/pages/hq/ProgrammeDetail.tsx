@@ -539,8 +539,8 @@ function LaunchCard({ code }: { code: string }) {
     queryKey: key, queryFn: async () => (await api<{ data: LaunchState }>(`/platform/programmes/${code}/launch`)).data,
     refetchInterval: (query) => (query.state.data?.status === 'running' ? 3000 : false),
   });
-  // 13 Dec 2026: ticked by default; every lesson's presenter intro and video are made in the same launch.
-  const [videos, setVideos] = useState(true);
+  // 16 Dec 2026: off by default (videos cost HeyGen credits); while a launch runs the box shows what that launch does.
+  const [videos, setVideos] = useState(false);
   const start = useMutation({
     mutationFn: () => api<{ data: LaunchState }>(`/platform/programmes/${code}/launch`, { method: 'POST', body: { videos } }),
     onSuccess: (r) => { qc.setQueryData(key, r.data); void qc.invalidateQueries({ queryKey: programmeKey(code) }); },
@@ -556,7 +556,7 @@ function LaunchCard({ code }: { code: string }) {
           <p className="text-[13px] text-muted">{t('launch.lead')}</p>
         </div>
         <label className="flex items-center gap-2 text-[13px] font-medium text-ink">
-          <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={videos} disabled={running} onChange={(e) => setVideos(e.target.checked)} />
+          <input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={running ? Boolean(state?.videos) : videos} disabled={running} onChange={(e) => setVideos(e.target.checked)} />
           {t('launch.withVideos')}
         </label>
         <Button icon={<Rocket className="size-4" />} loading={start.isPending || running} onClick={() => start.mutate()}>
