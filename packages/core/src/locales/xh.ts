@@ -38,6 +38,7 @@ const xh: Messages = {
   'section.learn': 'Funda',
   'section.review': 'Uphononongo',
   'section.content': 'Umxholo',
+  'section.tools': "Izixhobo",
   'section.business': 'Ishishini',
   'section.system': 'Inkqubo',
 

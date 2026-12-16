@@ -126,7 +126,13 @@ final class Crosswalk
         $n = 0;
         DB::transaction(function () use ($programme, $version, $view, $codes, &$n): void {
             foreach ($view['sources'] as $s) {
-                if (array_intersect(OutcomeCrosswalk::LINKING, array_column($s['links'], 'status')) !== []) {
+                $linking = array_filter($s['links'], fn (array $l) => in_array($l['status'], OutcomeCrosswalk::LINKING, true));
+                if ($linking !== []) {
+                    // Content loaded since (a new wave on deploy) carries this outcome too: link it the same way.
+                    foreach ($linking as $l) {
+                        $this->link($version, $s['code'], $l['to']);
+                    }
+
                     continue;
                 }
                 foreach (CrosswalkMaps::targets($programme->code, $s['code'], $codes) as $to) {
@@ -350,7 +356,7 @@ final class Crosswalk
     }
 
     /** @param array<string, mixed> $data */
-    private function record(string $event, Programme $programme, array $data, User $actor): void
+    private function record(string $event, Programme $programme, array $data, ?User $actor): void
     {
         $this->context->runAs(null, fn () => $this->audit->record($event, $programme, null, ['programme' => $programme->code] + $data, $actor), platform: true);
     }

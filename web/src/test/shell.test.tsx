@@ -30,7 +30,7 @@ describe('app shell', () => {
     expect(screen.getAllByRole('link', { name: 'Billing' })).not.toHaveLength(0);
     fireEvent.click(group);
     expect(group).toHaveAttribute('aria-expanded', 'false');
-    expect(localStorage.getItem('sw.menu.folded')).toBe('["Business"]');
+    expect(localStorage.getItem('sw.menu.folded')).toBe('["Tools","Business"]'); // HQ's Tools group starts folded
     expect((await screen.findAllByRole('button', { name: /overview/i }))[0]).toBeDisabled();
     fireEvent.click(group);
     expect(group).toHaveAttribute('aria-expanded', 'true');

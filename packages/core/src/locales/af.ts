@@ -38,6 +38,7 @@ const af: Messages = {
   'section.learn': 'Leer',
   'section.review': 'Hersiening',
   'section.content': 'Inhoud',
+  'section.tools': "Gereedskap",
   'section.business': 'Besigheid',
   'section.system': 'Stelsel',
 

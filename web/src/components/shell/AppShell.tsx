@@ -54,8 +54,9 @@ function revealInMenu(menu: HTMLElement | null) {
 }
 
 const FOLDED_KEY = 'sw.menu.folded';
+/** Folded groups on this device; the first time, HQ's Tools group starts folded so the everyday menu stays short. */
 function readFolded(): string[] {
-  try { return JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as string[]; } catch { return []; }
+  try { const v = localStorage.getItem(FOLDED_KEY); return v === null ? ['Tools'] : (JSON.parse(v) as string[]); } catch { return ['Tools']; }
 }
 
 /**
