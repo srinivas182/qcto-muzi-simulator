@@ -48,8 +48,7 @@ describe('Programme Studio', () => {
     mockApi({ '/platform/programmes': { data: [{ code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', summary: 'Support', version: 1, published_at: '2026-11-27T10:00:00Z', counts: { duty_areas: 6, outcomes: 24, evidence: 15 }, draft: { version: 2, status: 'in_review' } }] } }, hq(['programmes.view']));
     renderAt('/hq/programmes');
     expect(await screen.findByText('Technical Support')).toBeInTheDocument();
-    expect(screen.getByText('6 duty areas · 24 outcomes · 15 evidence items')).toBeInTheDocument();
-    expect(screen.getByText('In review v2')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Technical Support/ })).toHaveTextContent('In review'); // U5-3: the readiness table
   });
 
   it('shows published content read-only and lets an author start a draft', async () => {

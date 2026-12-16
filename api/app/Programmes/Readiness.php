@@ -21,38 +21,71 @@ final class Readiness
 
     public function __construct(private readonly TenantContext $context) {}
 
-    /** @return list<array<string, mixed>> */
+    /** U5-3 (preview H1): a scenario pool is full at 6 per topic; the assessment bank wants 30 questions per topic. */
+    public const POOL = 6;
+
+    public const BANK_PER_TOPIC = 30;
+
+    /**
+     * Per programme: its status and, per topic, what is live (lesson, video, guided/practice/real-job pools, quiz) and
+     * reviewed; the totals for the Programmes table (preview H1).
+     *
+     * @return list<array<string, mixed>>
+     */
     public function grid(): array
     {
         return $this->context->runAs(null, function (): array {
             $out = [];
             foreach (Programme::query()->orderBy('title')->get() as $p) {
                 $version = $p->published()->first();
+                $inReview = ProgrammeVersion::query()->where('programme_id', $p->id)->where('status', ProgrammeVersion::IN_REVIEW)->exists();
                 if (! $version instanceof ProgrammeVersion) {
-                    $out[] = ['code' => $p->code, 'title' => $p->title, 'version' => null, 'topics' => [], 'ready' => 0, 'partly' => 0, 'missing' => 0, 'percent' => 0];
+                    $out[] = ['code' => $p->code, 'title' => $p->title, 'version' => null, 'status' => $p->status === 'paused' ? 'paused' : ($inReview ? 'in_review' : 'needs_curriculum'),
+                        'topics' => [], 'ready' => 0, 'partly' => 0, 'missing' => 0, 'percent' => 0, 'totals' => null];
 
                     continue;
                 }
                 $areas = DB::table('duty_areas')->where('programme_version_id', $version->id)->where('number', '>', 0)->orderBy('number')->get(['id', 'number', 'title']);
                 $codes = DB::table('outcomes')->where('programme_version_id', $version->id)->get(['code', 'duty_area_id'])->groupBy('duty_area_id');
-                $live = Activity::query()->where('programme_version_id', $version->id)->where('status', Activity::PUBLISHED)->get(['id', 'kind', 'content']);
+                $live = Activity::query()->where('programme_version_id', $version->id)->where('status', Activity::PUBLISHED)->get(['id', 'kind', 'content', 'difficulty']);
                 $links = DB::table('activity_outcomes')->whereIn('activity_id', $live->pluck('id'))->get(['activity_id', 'outcome_code'])->groupBy('outcome_code');
+                $reviews = DB::table('simulator_reviews')->whereIn('activity_id', $live->pluck('id'))->pluck('status', 'activity_id');
+                $feedback = DB::table('content_feedback')->whereIn('activity_id', $live->pluck('id'))->whereNull('resolved_at')->selectRaw('activity_id, count(*) as n')->groupBy('activity_id')->pluck('n', 'activity_id');
                 $byId = $live->keyBy('id');
                 $topics = [];
                 foreach ($areas as $a) {
                     $ids = collect($codes[$a->id] ?? [])->flatMap(fn ($o) => collect($links[$o->code] ?? [])->pluck('activity_id'))->unique();
                     $mine = $ids->map(fn ($id) => $byId->get($id))->filter();
                     $lessons = $mine->where('kind', Activity::LESSON);
-                    $questions = $lessons->sum(fn (Activity $l) => count(array_filter((array) ($l->content['blocks'] ?? []), fn ($b) => ($b['type'] ?? '') === 'check')));
-                    $sims = $mine->where('kind', Activity::SCENARIO)->count();
-                    $has = ['lesson' => $lessons->count() > 0, 'simulator' => $sims > 0, 'quiz' => $questions >= self::QUIZ_MIN];
-                    $topics[] = ['number' => (int) $a->number, 'title' => (string) $a->title, 'lessons' => $lessons->count(), 'simulators' => $sims, 'questions' => $questions,
+                    $blocks = $lessons->flatMap(fn (Activity $l) => (array) ($l->content['blocks'] ?? []));
+                    $questions = $blocks->filter(fn ($b) => ($b['type'] ?? '') === 'check' && ! ($b['bank'] ?? false))->count();
+                    $bank = $blocks->filter(fn ($b) => ($b['type'] ?? '') === 'check')->count();
+                    $videos = $lessons->filter(fn (Activity $l) => collect((array) ($l->content['blocks'] ?? []))->contains(fn ($b) => in_array($b['type'] ?? '', ['video', 'avatar', 'classroom'], true) && (($b['asset_id'] ?? $b['video_asset_id'] ?? null) !== null)))->count();
+                    $sims = $mine->where('kind', Activity::SCENARIO);
+                    $levels = $sims->map(fn (Activity $x) => $x->level())->countBy()->all();
+                    $practice = ($levels['easy'] ?? 0) + ($levels['medium'] ?? 0);
+                    $job = ($levels['medium'] ?? 0) + ($levels['tough'] ?? 0) + ($levels['expert'] ?? 0);
+                    $simIds = $sims->pluck('id');
+                    $has = ['lesson' => $lessons->count() > 0, 'simulator' => $sims->count() > 0, 'quiz' => $questions >= self::QUIZ_MIN];
+                    $topics[] = ['number' => (int) $a->number, 'title' => (string) $a->title, 'lessons' => $lessons->count(), 'simulators' => $sims->count(), 'questions' => $questions,
+                        'videos' => $videos, 'guided' => $sims->count() > 0, 'practice' => $practice, 'job' => $job, 'bank' => $bank,
+                        'validated' => $simIds->filter(fn ($id) => ($reviews[$id] ?? null) === 'validated')->count(),
+                        'comments' => (int) $mine->sum(fn (Activity $x) => (int) ($feedback[$x->id] ?? 0)) + $simIds->filter(fn ($id) => ($reviews[$id] ?? null) === 'changes')->count(),
                         'status' => ! in_array(false, $has, true) ? 'ready' : (in_array(true, $has, true) ? 'partly' : 'missing')];
                 }
                 $count = fn (string $s) => count(array_filter($topics, fn (array $t) => $t['status'] === $s));
-                $out[] = ['code' => $p->code, 'title' => $p->title, 'version' => $version->number, 'topics' => $topics,
-                    'ready' => $count('ready'), 'partly' => $count('partly'), 'missing' => $count('missing'),
-                    'percent' => $topics === [] ? 0 : (int) round(100 * $count('ready') / count($topics))];
+                $n = fn (callable $f) => count(array_filter($topics, $f));
+                $percent = $topics === [] ? 0 : (int) round(100 * $count('ready') / count($topics));
+                $comments = array_sum(array_column($topics, 'comments'));
+                $out[] = ['code' => $p->code, 'title' => $p->title, 'version' => $version->number,
+                    'status' => $p->status === 'paused' ? 'paused' : ($inReview ? 'in_review' : ($topics !== [] && $percent === 100 ? 'live' : 'building')),
+                    'topics' => $topics, 'ready' => $count('ready'), 'partly' => $count('partly'), 'missing' => $count('missing'), 'percent' => $percent,
+                    'totals' => [
+                        'lessons' => $n(fn ($t) => $t['lessons'] > 0), 'videos' => $n(fn ($t) => $t['videos'] > 0),
+                        'simulators' => $n(fn ($t) => $t['practice'] > 0 && $t['job'] > 0), 'pools' => $n(fn ($t) => $t['simulators'] >= self::POOL),
+                        'quizzes' => $n(fn ($t) => $t['questions'] >= self::QUIZ_MIN), 'bank' => array_sum(array_column($topics, 'bank')),
+                        'bank_target' => count($topics) * self::BANK_PER_TOPIC, 'reviews' => $comments,
+                    ]];
             }
 
             return $out;
