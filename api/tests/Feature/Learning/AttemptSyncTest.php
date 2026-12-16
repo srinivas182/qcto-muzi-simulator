@@ -1744,6 +1744,14 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame([1, $first['id']], [$done['counts']['open'], $done['items'][0]['id']]);
         // A learner cannot read the inbox.
         $this->assertContains($this->fresh()->getJson($this->url('/platform/feedback', self::HQ), $this->bearer($this->token))->status(), [401, 403, 404]);
+
+        // U5-4c (preview R1): the reviewer sees their own notes with "fixed" once HQ resolves them, and signs off a topic.
+        $post(['step' => 'topic:1', 'verdict' => 'right', 'body' => 'Topic 1 reviewed and signed off'])->assertCreated();
+        $mine = $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/feedback"), $this->bearer($this->token))->assertOk()->json('data');
+        $this->assertSame([1], $mine['signed_off']);
+        $this->assertCount(2, $mine['items']);
+        $this->assertTrue(collect($mine['items'])->firstWhere('id', $first['id'])['fixed']);
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/feedback"), $this->bearer($other))->assertNotFound();
     }
 
     public function test_p5_2_confidence_meter_flags_and_the_class_mastery_view(): void

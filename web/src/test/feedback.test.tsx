@@ -35,6 +35,32 @@ describe('U2-3b tester feedback', () => {
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ step: 'lesson:a1', verdict: 'change', activity_id: 'a1', body: 'Wait 30 seconds, not 10.', quote: null });
   });
 
+  it('U5-4c (preview R1): in review mode a banner and the panel beside the step: feedback, earlier notes, and sign-off', async () => {
+    localStorage.setItem('sw.review', '1');
+    let mine = { signed_off: [] as number[], items: [{ id: 'f0', step: 'job:s1', verdict: 'change', body: 'Real job time too short', quote: null, fixed: false, at: '2026-12-15T10:00:00Z' }] };
+    const fetch = mockApi({
+      '/learn/enrolments/e1/lessons/a1': { data: lesson },
+      '/learn/enrolments/e1/path': path,
+      '/learn/enrolments/e1/feedback': (init?: RequestInit) => {
+        if (init?.method === 'POST') { const b = JSON.parse(String(init.body)); if (String(b.step).startsWith('topic:')) mine = { ...mine, signed_off: [1] }; return { data: { id: 'f9' } }; }
+        return { data: mine };
+      },
+    }, learner());
+    renderAt('/learn/enrolments/e1/lessons/a1');
+    expect(await screen.findByText(/Review mode: you see exactly what learners see/)).toBeInTheDocument();
+    expect(await screen.findByText('0 of 1 topics reviewed')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Give feedback on this step' })); // opens beside the step on wide screens
+    const panel = await screen.findByRole('complementary', { name: 'Give feedback on this step' });
+    expect(within(panel).getByText('Real job time too short')).toBeInTheDocument();
+    expect(within(panel).getByText('With HQ')).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Looks right' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Send to HQ' }));
+    await waitFor(() => expect(fetch.mock.calls.some(([u, i]) => String(u).endsWith('/feedback') && (i as RequestInit | undefined)?.method === 'POST')).toBe(true));
+    fireEvent.click(within(panel).getByRole('button', { name: "I've reviewed this topic" }));
+    expect(await within(panel).findByText('You signed off this topic')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Give feedback/ })).not.toBeInTheDocument();
+  });
+
   it('HQ sees wrong first, opens the studio to fix it, and marks it done', async () => {
     const item = (id: string, verdict: string, body: string | null) => ({ id, step: verdict === 'wrong' ? 'job:s1' : 'lesson:a1', verdict, body, quote: verdict === 'wrong' ? 'opened while plugged in' : null, created_at: '2026-12-15T10:00:00Z',
       resolved_at: null, resolved_by: null, academy: 'Muzhi Academy', programme: 'Technical Support', programme_code: 'technical-support',
