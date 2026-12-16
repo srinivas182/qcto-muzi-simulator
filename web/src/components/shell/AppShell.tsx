@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { AccessGuard } from '../../app/access';
 import { activeItem, sections } from '@simuwork/core';
-import { ChevronDown, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
+import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
 import { AREA } from '../../lib/area';
 import { navIcon } from '../../lib/icons';
 import { LOCALES, sectionKey, useI18n, type Locale } from '../../lib/i18n';
@@ -18,8 +18,31 @@ import { LearnerBar } from './LearnerBar';
 import type { PaletteItem } from './palette';
 import { Tour, TOUR_EVENT } from './Tour';
 
+const COLLAPSE_KEY = 'sw-nav-collapsed';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
+function BrandMark({ session, collapsed }: { session: Session; collapsed: boolean }) {
+  const { t } = useI18n();
+  const branding = session.tenant?.branding;
+  const name = branding?.display_name ?? t('auth.hqTitle');
+  return (
+    <div className="flex h-16 items-center gap-3 px-4">
+      {branding?.logo_url ? (
+        <img src={branding.logo_url} alt="" className="size-9 shrink-0 rounded-xl bg-white object-contain p-1" />
+      ) : (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand text-[15px] font-bold text-white shadow-inner">
+          {name.slice(0, 1)}
+        </span>
+      )}
+      {!collapsed && (
+        <div className="min-w-0">
+          <div className="truncate text-[15px] font-bold text-white">{name}</div>
+          {AREA === 'hq' && <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">{t('shell.hq')}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Scroll only the menu (never the page) so the current item is visible. */
 function revealInMenu(menu: HTMLElement | null) {
@@ -38,11 +61,29 @@ function readFolded(): string[] {
 }
 
 /**
+ * U5-2/U5-3 (approved previews T1 and H1): the everyday pages (a provider: Home, Classes, Learners, Reports, Seats; HQ:
+ * Programmes, Providers, Packages, Reviews, Integrations) come first in the side menu; people with only a few pages
+ * see them all as they are.
+ */
+export const TOP_IDS = ['admin', 'admin.cohorts', 'teach', 'admin.learners', 'admin.reports', 'admin.licences', 'assess', 'moderate', 'mentor', 'review',
+  'hq.programmes', 'hq.providers', 'hq.packages', 'hq.review', 'hq.settings'];
+export const TOP_MAX = 5;
+
+export function topItems(items: NavItem[]): { top: NavItem[]; more: NavItem[] } {
+  if (items.length <= TOP_MAX + 1) return { top: [], more: items };
+  const has = (id: string) => items.some((i) => i.id === id);
+  // A manager's Classes already covers "My classes"; a facilitator without it keeps My classes.
+  const ids = TOP_IDS.filter((id) => !(id === 'teach' && has('admin.cohorts')));
+  const top = ids.map((id) => items.find((i) => i.id === id)).filter((i): i is NavItem => i !== undefined).slice(0, TOP_MAX);
+  return { top, more: items.filter((i) => !top.includes(i)) };
+}
+
+/**
  * The side menu. Groups fold (remembered on this device; the group with the current page always stays open), and
  * the menu scrolls on its own with a thin scrollbar that shows only on hover, plus soft edges when there is more.
  */
 function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed: boolean; onNavigate?: () => void }) {
-  const { tx } = useI18n();
+  const { t, tx } = useI18n();
   const location = useLocation();
   const current = activeItem(items, location.pathname);
   const [folded, setFolded] = useState<string[]>(readFolded);
@@ -51,6 +92,31 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
     try { localStorage.setItem(FOLDED_KEY, JSON.stringify(next)); } catch { /* private mode */ }
     return next;
   });
+  // U5 (Srini, 16 Dec 2026: "always good to have menu left side"): the everyday pages sit first, then the other groups.
+  const { top, more: rest } = topItems(items);
+  const link = (item: NavItem, label: string) => {
+    const Icon = navIcon(item.icon);
+    const active = current?.id === item.id;
+    return (
+      <NavLink
+        to={item.path}
+        end
+        data-tour={`nav:${item.id}`}
+        onClick={onNavigate}
+        title={collapsed ? label : undefined}
+        aria-current={active ? 'page' : undefined}
+        className={cx(
+          'group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition',
+          active ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/[0.07] hover:text-white',
+          collapsed && 'justify-center px-0',
+        )}
+      >
+        {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-accent" />}
+        <Icon className="size-[18px] shrink-0" aria-hidden />
+        {!collapsed && <span className="truncate">{label}</span>}
+      </NavLink>
+    );
+  };
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const nav = useRef<HTMLElement | null>(null);
   const measure = (el: HTMLElement | null) => {
@@ -65,7 +131,12 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
   return (
     <nav aria-label="Main" ref={nav} onScroll={(e) => measure(e.currentTarget)}
       className={cx('sw-menu-scroll flex-1 overflow-y-auto px-3 pb-4', edges.top && 'sw-fade-top', edges.bottom && 'sw-fade-bottom')}>
-      {sections(items).map(([section, list]) => {
+      {top.length > 0 && (
+        <ul aria-label={t('shell.everyday')} className="mb-2 space-y-0.5 border-b border-white/10 pb-3">
+          {top.map((item) => <li key={item.id}>{link(item, tx('nav.top.' + item.id, tx('nav.' + item.id, item.label)))}</li>)}
+        </ul>
+      )}
+      {sections(rest).map(([section, list]) => {
         const hasCurrent = list.some((i) => i.id === current?.id);
         const open = collapsed || hasCurrent || !folded.includes(section);
         const title = tx(sectionKey(section), section);
@@ -80,32 +151,7 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
             )}
             {open && (
               <ul className="space-y-0.5">
-                {list.map((item) => {
-                  const Icon = navIcon(item.icon);
-                  const label = tx('nav.' + item.id, item.label);
-                  const active = current?.id === item.id;
-                  return (
-                    <li key={item.id}>
-                      <NavLink
-                        to={item.path}
-                        end
-                        data-tour={`nav:${item.id}`}
-                        onClick={onNavigate}
-                        title={collapsed ? label : undefined}
-                        aria-current={active ? 'page' : undefined}
-                        className={cx(
-                          'group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition',
-                          active ? 'bg-white/12 text-white' : 'text-white/70 hover:bg-white/[0.07] hover:text-white',
-                          collapsed && 'justify-center px-0',
-                        )}
-                      >
-                        {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-accent" />}
-                        <Icon className="size-[18px] shrink-0" aria-hidden />
-                        {!collapsed && <span className="truncate">{label}</span>}
-                      </NavLink>
-                    </li>
-                  );
-                })}
+                {list.map((item) => <li key={item.id}>{link(item, tx('nav.' + item.id, item.label))}</li>)}
               </ul>
             )}
           </div>
@@ -134,6 +180,13 @@ export function AppShell({ session }: { session: Session }) {
   const location = useLocation();
   const signOut = useSignOut();
   const changeLocale = useChangeLocale(true);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -146,6 +199,15 @@ export function AppShell({ session }: { session: Session }) {
   }, [items.length, learnerOnly, needStaff, needHq, session.area]);
   const current = activeItem(items, location.pathname);
 
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
+      } catch {
+        /* ignore */
+      }
+      return !c;
+    });
 
   const doSignOut = useCallback(() => signOut.mutate(undefined, { onSettled: () => navigate('/sign-in', { replace: true }) }), [signOut, navigate]);
 
@@ -195,18 +257,27 @@ export function AppShell({ session }: { session: Session }) {
         {t('shell.skip')}
       </a>
 
+      {!learnerOnly && (
+        <aside className={cx('sticky top-0 hidden h-dvh shrink-0 flex-col bg-nav transition-[width] duration-200 lg:flex', collapsed ? 'w-[76px]' : 'w-64')}>
+          <BrandMark session={session} collapsed={collapsed} />
+          <NavList items={items} collapsed={collapsed} />
+          <button
+            onClick={toggleCollapsed}
+            className="m-3 flex h-9 items-center justify-center gap-2 rounded-xl text-[13px] font-medium text-white/60 hover:bg-white/[0.07] hover:text-white"
+            aria-label={collapsed ? t('shell.expand') : t('shell.collapse')}
+          >
+            {collapsed ? <ChevronsRight className="size-4" /> : <><ChevronsLeft className="size-4" />{t('shell.collapse')}</>}
+          </button>
+        </aside>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <SupportBanner session={session} />
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-bg/85 px-3 backdrop-blur-md sm:px-5">
           {!learnerOnly && (
-            <>
-              <button onClick={() => setMobileOpen(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-ink hover:bg-surface-2 lg:hidden" aria-label={t('shell.menu')}>
-                <Menu className="size-5" />
-              </button>
-              <div className="mr-3"><BrandInline session={session} /></div>
-              <TopNav items={items} onMore={() => setMobileOpen(true)} />
-            </>
+            <button onClick={() => setMobileOpen(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-ink hover:bg-surface-2 lg:hidden" aria-label={t('shell.menu')}>
+              <Menu className="size-5" />
+            </button>
           )}
           {learnerOnly && (
             <>
@@ -221,6 +292,16 @@ export function AppShell({ session }: { session: Session }) {
               </nav>
             </>
           )}
+          <div className="hidden min-w-0 items-center gap-2 text-[14px] md:flex">
+            {current && !learnerOnly && (
+              <>
+                <span className="text-muted">{tx(sectionKey(current.section), current.section)}</span>
+                <span className="text-line">/</span>
+                <span className="truncate font-semibold text-ink">{tx('nav.' + current.id, current.label)}</span>
+              </>
+            )}
+          </div>
+
           <div className="ml-auto flex items-center gap-1">
             {learnerOnly && AREA === 'tenant' && <LearnerBar />}
             <button
@@ -257,7 +338,7 @@ export function AppShell({ session }: { session: Session }) {
           </div>
         </header>
 
-        <main id="main" tabIndex={-1} className={cx('mx-auto w-full flex-1', learnerOnly ? 'max-w-[1240px]' : 'max-w-[1440px]', 'px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9')}>
+        <main id="main" tabIndex={-1} className={cx('mx-auto w-full flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9', learnerOnly ? 'max-w-[1240px]' : 'max-w-[1440px]')}>
           {/* U1-2: staff screens wait for the staff text (a few KB, loaded once) so no raw keys flash. */}
           {learnerOnly || items.length === 0 || staffReady ? <AccessGuard session={session} /> : <div aria-busy="true" className="h-64 animate-pulse rounded-2xl bg-surface-2" />}
         </main>
@@ -297,50 +378,8 @@ export function AppShell({ session }: { session: Session }) {
   );
 }
 
-/**
- * U5-2/U5-3 (approved previews T1 and H1, 16 Dec 2026): staff and HQ get a short top bar with the everyday pages
- * (a provider: Home, Classes, Learners, Reports, Seats; HQ: Programmes, Providers, Packages, Reviews, Integrations).
- * Everything else is one click away under "All menus", grouped as before. People with only a few pages see them all.
- */
-export const TOP_IDS = ['admin', 'admin.cohorts', 'teach', 'admin.learners', 'admin.reports', 'admin.licences', 'assess', 'moderate', 'mentor', 'review',
-  'hq.programmes', 'hq.providers', 'hq.packages', 'hq.review', 'hq.settings'];
-export const TOP_MAX = 5;
-
-export function topItems(items: NavItem[]): { top: NavItem[]; more: NavItem[] } {
-  if (items.length <= TOP_MAX + 1) return { top: items, more: [] };
-  const has = (id: string) => items.some((i) => i.id === id);
-  // A manager's Classes already covers "My classes"; a facilitator without it keeps My classes.
-  const ids = TOP_IDS.filter((id) => !(id === 'teach' && has('admin.cohorts')));
-  const top = ids.map((id) => items.find((i) => i.id === id)).filter((i): i is NavItem => i !== undefined).slice(0, TOP_MAX);
-  return { top, more: items.filter((i) => !top.includes(i)) };
-}
-
-function TopNav({ items, onMore }: { items: NavItem[]; onMore: () => void }) {
-  const { t, tx } = useI18n();
-  const location = useLocation();
-  const current = activeItem(items, location.pathname);
-  const { top, more } = topItems(items);
-  const inMore = more.some((i) => i.id === current?.id);
-  return (
-    <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-      {top.map((item) => (
-        <NavLink key={item.id} to={item.path} end={item.path === '/admin' || item.path === '/hq'} data-tour={`nav:${item.id}`}
-          className={() => cx('rounded-xl px-3 py-2 text-[14px] font-semibold', current?.id === item.id ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
-          {tx('nav.top.' + item.id, tx('nav.' + item.id, item.label))}
-        </NavLink>
-      ))}
-      {more.length > 0 && (
-        <button type="button" onClick={onMore} className={cx('inline-flex items-center gap-1 rounded-xl px-3 py-2 text-[14px] font-semibold', inMore ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
-          {inMore && current ? tx('nav.' + current.id, current.label) : t('shell.allMenus')}<ChevronDown className="size-4" aria-hidden />
-        </button>
-      )}
-    </nav>
-  );
-}
-
 function BrandInline({ session }: { session: Session }) {
-  const { t } = useI18n();
-  const b = session.tenant?.branding ?? { display_name: t('auth.hqTitle'), logo_url: null };
+  const b = session.tenant?.branding;
   return (
     <NavLink to={homePath(session)} className="flex items-center gap-2.5">
       {b?.logo_url ? <img src={b.logo_url} alt="" className="size-8 rounded-lg object-contain" /> : <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white">{(b?.display_name ?? 'S').slice(0, 1)}</span>}

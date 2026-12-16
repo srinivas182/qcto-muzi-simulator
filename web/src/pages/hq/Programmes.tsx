@@ -72,9 +72,9 @@ export default function Programmes() {
 
       {list.isPending ? <Skeleton className="h-72 rounded-2xl" /> : (
         <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[980px] text-left text-[13px]">
+          <table className="w-full min-w-[900px] text-left text-[13px]">
             <thead className="bg-surface-2 text-[12px] text-muted"><tr>
-              {['hp.programme', 'hp.status', 'hp.topics', 'hp.lessons', 'hp.h.videos', 'hp.sims', 'hp.pools', 'hp.quizzes', 'hp.h.bank', 'hp.reviews'].map((k) => <th key={k} className="whitespace-nowrap px-2 py-2.5 font-semibold">{t(k as 'hp.programme')}</th>)}
+              {['hp.programme', 'hp.status', 'hp.topics', 'hp.lessons', 'hp.h.videos', 'hp.sims', 'hp.pools', 'hp.quizzes', 'hp.h.bank', 'hp.reviews'].map((k) => <th key={k} className="px-2 py-2.5 align-bottom font-semibold">{t(k as 'hp.programme')}</th>)}
               <th className="px-2 py-2.5"><span className="sr-only">{t('hp.actions')}</span></th>
             </tr></thead>
             <tbody className="divide-y divide-line">
@@ -84,11 +84,11 @@ export default function Programmes() {
                 const tt = r?.totals;
                 const todo = r ? r.topics.length - r.ready : 0;
                 return (
-                  <tr key={p.code} aria-selected={current?.p.code === p.code} onClick={() => setPicked(p.code)} className={cx('cursor-pointer align-top whitespace-nowrap text-ink hover:bg-surface-2/60', current?.p.code === p.code && 'bg-brand-soft/30')}>
+                  <tr key={p.code} aria-selected={current?.p.code === p.code} onClick={() => setPicked(p.code)} className={cx('cursor-pointer align-top text-ink hover:bg-surface-2/60', current?.p.code === p.code && 'bg-brand-soft/30')}>
                     <td className="px-2 py-3"><Link to={`/hq/programmes/${p.code}`} onClick={(e) => e.stopPropagation()} className="font-bold hover:text-brand">{p.title}</Link>
                       <span className="block text-[12px] text-muted">{p.prefix}{n > 0 ? ` · ${t('hp.nTopics', { n })}` : ''}{p.version ? ` · v${p.version}` : ''}</span></td>
-                    <td className="px-2 py-3"><span className={cx('rounded-full px-2.5 py-0.5 text-[12px] font-bold', STATUS_TONE[s])}>{t(`hp.st.${s}`)}</span></td>
-                    <td className="w-32 px-2 py-3">{n > 0 ? <>
+                    <td className="px-2 py-3"><span className={cx('whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-bold', STATUS_TONE[s])}>{t(`hp.st.${s}`)}</span></td>
+                    <td className="w-28 px-2 py-3">{n > 0 ? <>
                       <span className="font-bold tabular-nums">{r!.ready} / {n}</span>
                       <span className="mt-1 block h-2 rounded-full bg-surface-2"><span className={cx('block h-2 rounded-full', r!.percent === 100 ? 'bg-[#0B7A5C]' : 'bg-brand')} style={{ width: `${r!.percent}%` }} /></span>
                     </> : <span className="text-muted">–</span>}</td>
@@ -103,8 +103,8 @@ export default function Programmes() {
                     </> : <td colSpan={7} className="whitespace-normal px-2 py-3 text-muted">{p.version ? '' : t('hp.noCurriculum')}</td>}
                     <td className="px-2 py-3 text-right">
                       {r && r.version !== null && todo > 0 && author
-                        ? <Button size="sm" icon={<Sparkles className="size-4" />} onClick={(e) => { e.stopPropagation(); setPicked(p.code); document.getElementById('hq-generate')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>{t('hp.generate', { n: todo })}</Button>
-                        : <Link to={p.version ? `/hq/programmes/${p.code}` : `/hq/build?p=${p.code}`} onClick={(e) => e.stopPropagation()} className="inline-flex h-8 items-center rounded-lg border border-line px-3 text-[13px] font-semibold text-ink hover:border-brand">{t(p.version ? 'hp.openBtn' : 'hp.import')}</Link>}
+                        ? <Button size="sm" icon={<Sparkles className="size-4" />} onClick={(e) => { e.stopPropagation(); setPicked(p.code); document.getElementById('hq-generate')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>{t('hp.generateShort', { n: todo })}</Button>
+                        : <Link to={p.version ? `/hq/programmes/${p.code}` : `/hq/build?p=${p.code}`} onClick={(e) => e.stopPropagation()} className="inline-flex h-8 items-center whitespace-nowrap rounded-lg border border-line px-3 text-[13px] font-semibold text-ink hover:border-brand">{t(p.version ? 'hp.openBtn' : 'hp.import')}</Link>}
                     </td>
                   </tr>
                 );
