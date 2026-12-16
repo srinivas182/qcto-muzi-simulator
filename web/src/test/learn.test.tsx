@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LearnHomeData, QctoDetails } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -77,5 +77,25 @@ describe('Learner home', () => {
     expect(screen.getByText(/Arrays start at 0, so the last index is length - 1/)).toBeInTheDocument();
     expect(screen.getByText('Seen 3 times, most in "Taxi rank board"')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Practise with AI' })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/c2?run=practice&ai=off-by-one');
+  });
+
+  it('U5-1b: Challenges lists the real jobs passed by level with the mark; Me has my skills, marks, passport, language and data saver', async () => {
+    const sim = (id: string, title: string, difficulty: 'easy' | 'medium' | 'tough', job: { best: number; passed: boolean; passed_at: string } | null) => ({ id, kind: 'scenario' as const, code: id, title, summary: null, minutes: 12, required: true, content_version: 1, outcomes: [], status: 'new' as const, best_score: null, attempts: 0, family: 'PSU', difficulty, practice: null, job });
+    const stops = [{ type: 'unit', number: 1, title: 'Power', credits: 4, outcomes: 1, check: null, minutes: 60, done: false, started: true, percent: 50, lessons: [],
+      simulators: [sim('a', 'Dead PSU', 'easy', { best: 74, passed: true, passed_at: '2027-02-12T09:05:00Z' }), sim('b', 'Finance 16 GB upgrade', 'medium', { best: 82, passed: true, passed_at: '2027-02-17T11:20:00Z' }), sim('c', 'Server room, no display', 'tough', null)] }];
+    mockApi({ '/learn/home': { data: { ...home, enrolments: [{ ...home.enrolments[0]!, started: true }] } }, '/learn/enrolments/e1/activities': { data: { progress: 10, activities: [] } },
+      '/learn/enrolments/e1/path': { data: { progress: 50, credits: { earned: 0, total: 4 }, units_done: 0, units: 1, next: null, stops } },
+      '/learn/enrolments/e1/rewards': { data: { strengths: [{ outcome: 'TS-1', text: 'Diagnose a PC', ratio: 0.9, status: 'strong', practise: 'a' }, { outcome: 'TS-2', text: 'Explain to customer', ratio: 0.2, status: 'weak', practise: 'b' }], badges: [{ id: 'real_job', earned: true }] } } },
+    session({ permissions: ['learning.use'], navigation: nav('learn', 'learn.simulate', 'learn.progress') }));
+    renderAt('/learn/simulate');
+    const ladder = await screen.findByRole('list', { name: 'Real jobs passed' });
+    expect(within(ladder).getAllByRole('listitem')[0]).toHaveTextContent('Level 2 · Finance 16 GB upgrade');
+    expect(within(ladder).getAllByRole('listitem')[0]).toHaveTextContent('82');
+    renderAt('/learn/progress');
+    expect(await screen.findByText('Diagnose a PC')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /My marks/ })).toHaveAttribute('href', '/learn/enrolments/e1/report');
+    expect(screen.getByRole('link', { name: /My skills passport/ })).toHaveAttribute('href', '/learn/enrolments/e1/rewards');
+    expect(screen.getByRole('button', { name: 'isiZulu' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Data saver' })).toBeInTheDocument();
   });
 });
