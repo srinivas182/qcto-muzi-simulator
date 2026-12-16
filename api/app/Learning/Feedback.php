@@ -69,6 +69,23 @@ final class Feedback
         }, platform: true);
     }
 
+    /**
+     * U5-4c (approved preview R1): a reviewer's own feedback on this enrolment's course, newest first, with whether HQ
+     * has fixed it; and the topics they have signed off ("I've reviewed this topic", step "topic:n"). Signed off by the
+     * expert themselves, never on their behalf.
+     *
+     * @return array{items: list<array{id: string, step: string, verdict: string, body: string|null, quote: string|null, fixed: bool, at: string}>, signed_off: list<int>}
+     */
+    public function mine(Enrolment $enrolment, User $author): array
+    {
+        $rows = ContentFeedback::query()->where('enrolment_id', $enrolment->id)->where('author_id', $author->id)->latest()->limit(300)->get();
+        $signed = $rows->filter(fn (ContentFeedback $f) => str_starts_with($f->step, 'topic:'))->map(fn (ContentFeedback $f) => (int) substr($f->step, 6))->unique()->sort()->values()->all();
+
+        return ['signed_off' => $signed, 'items' => $rows->reject(fn (ContentFeedback $f) => str_starts_with($f->step, 'topic:'))->map(fn (ContentFeedback $f) => [
+            'id' => $f->id, 'step' => $f->step, 'verdict' => $f->verdict, 'body' => $f->body, 'quote' => $f->quote, 'fixed' => $f->resolved_at !== null, 'at' => $f->created_at->toIso8601String(),
+        ])->values()->all()];
+    }
+
     public function resolve(string $id, bool $resolved, User $by): void
     {
         $this->context->runAs(null, fn () => ContentFeedback::query()->whereKey($id)->firstOrFail()

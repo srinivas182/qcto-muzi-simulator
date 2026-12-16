@@ -339,6 +339,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learn/enrolments/{enrolment}/course-assessments/{stage}', [CourseAssessmentController::class, 'start'])->whereUuid('enrolment')->whereIn('stage', ['mid', 'final'])->middleware('throttle:10,1')->name('learn.course-assessments.start');
                 Route::get('/learn/enrolments/{enrolment}/course-assessments/attempts/{assessment}', [CourseAssessmentController::class, 'show'])->whereUuid(['enrolment', 'assessment'])->name('learn.course-assessments.show');
                 Route::post('/learn/enrolments/{enrolment}/course-assessments/attempts/{assessment}/part-a', [CourseAssessmentController::class, 'submit'])->whereUuid(['enrolment', 'assessment'])->middleware('throttle:10,1')->name('learn.course-assessments.part-a');
+                Route::get('/learn/enrolments/{enrolment}/feedback', [FeedbackController::class, 'mine'])->whereUuid('enrolment')->name('learn.feedback.mine'); // U5-4c
                 Route::post('/learn/enrolments/{enrolment}/feedback', [FeedbackController::class, 'store'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('learn.feedback'); // U2-3b
                 Route::get('/learn/enrolments/{enrolment}/badges', [PathController::class, 'badges'])->whereUuid('enrolment')->name('learn.badges'); // J2
                 Route::patch('/learn/enrolments/{enrolment}/badges/{badge}', [PathController::class, 'shareBadge'])->whereUuid(['enrolment', 'badge'])->name('learn.badges.share');

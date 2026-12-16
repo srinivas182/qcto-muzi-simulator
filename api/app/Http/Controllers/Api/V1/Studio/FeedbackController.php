@@ -37,6 +37,18 @@ final class FeedbackController extends Controller
         return response()->json(['data' => ['id' => $f->id]], 201);
     }
 
+    /** U5-4c: my own feedback on this course and the topics I have signed off. */
+    public function mine(Request $request, Enrolment $enrolment): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! Learner::query()->whereKey($enrolment->learner_id)->where('user_id', $user->id)->exists()) {
+            throw new NotFoundHttpException;
+        }
+
+        return response()->json(['data' => $this->feedback->mine($enrolment, $user)])->header('Cache-Control', 'no-store');
+    }
+
     public function index(Request $request): JsonResponse
     {
         return response()->json(['data' => $this->feedback->inbox($request->boolean('resolved'))]);

@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, ClipboardCheck, IdCard, Languages, Medal, Target, Wifi } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, IdCard, Languages, Medal, MessageSquareText, Target, Wifi } from 'lucide-react';
 import type { LearnRewards } from '@simuwork/core';
 import { Reminders } from '../../../components/course/Reminders';
+import { reviewMode } from '../../../components/course/ReviewPanel';
 import { useChangeLocale } from '../../../components/shell/Menus';
 import { Card, cx, Skeleton, Switch } from '../../../components/ui';
 import { api } from '../../../lib/api';
@@ -37,6 +38,7 @@ function Me({ eid }: { eid: string }) {
   const { t, locale } = useI18n();
   const change = useChangeLocale(true);
   const [saver, setSaver] = useState(dataSaver.get);
+  const [review, setReview] = useState(reviewMode.get);
   const q = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`) });
   const r = q.data?.data;
   const skills = r ? [...r.strengths].filter((o) => o.status !== 'untried').sort((a, b) => ORDER[a.status] - ORDER[b.status]).slice(0, 4) : [];
@@ -75,6 +77,12 @@ function Me({ eid }: { eid: string }) {
         <Wifi className="size-5 shrink-0 text-brand" />
         <div className="flex-1"><p className="font-semibold text-ink">{t('lp.dataSaver')}</p><p className="text-[13px] text-muted">{t('lh4.saverLead')}</p></div>
         <Switch checked={saver} onChange={(v) => { setSaver(v); dataSaver.set(v); }} label={t('lp.dataSaver')} />
+      </Card>
+      {/* U5-4c (preview R1): trainers and experts testing the course turn on review mode on their device. */}
+      <Card className="flex items-center gap-4 p-5">
+        <MessageSquareText className="size-5 shrink-0 text-[#3730A3]" />
+        <div className="flex-1"><p className="font-semibold text-ink">{t('rv2.mode')}</p><p className="text-[13px] text-muted">{t('rv2.modeLead')}</p></div>
+        <Switch checked={review} onChange={(v) => { setReview(v); reviewMode.set(v); }} label={t('rv2.mode')} />
       </Card>
       <Row to="/learn/details" icon={<IdCard className="size-5 text-brand" />} title={t('lh3.myDetails')} lead={t('lh4.detailsLead')} />
     </div>
