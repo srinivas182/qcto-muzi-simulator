@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Programmes;
 
+use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
@@ -14,6 +15,8 @@ use App\Programmes\ProgrammePresenter;
 use App\Programmes\ProgrammeStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /** HQ view of the catalogue: every programme and every version, drafts included. */
 final class PlatformProgrammeController extends Controller
@@ -33,6 +36,31 @@ final class PlatformProgrammeController extends Controller
             ]);
 
         return response()->json(['data' => $programmes]);
+    }
+
+    /**
+     * U5-3 (preview H1, "+ New programme"): HQ adds a programme by its name and short code, then imports its curriculum
+     * or module pack on Build a programme. It has no version until the import publishes one.
+     */
+    public function store(Request $request, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'min:3', 'max:150'],
+            'prefix' => ['required', 'string', 'regex:/^[A-Z][A-Z0-9]{1,9}$/', Rule::unique('programmes', 'prefix')],
+            'family' => ['nullable', 'string', 'max:120'],
+        ]);
+        $base = Str::slug((string) $data['title']) ?: strtolower((string) $data['prefix']);
+        $code = $base;
+        for ($i = 2; Programme::query()->where('code', $code)->exists(); $i++) {
+            $code = "{$base}-{$i}";
+        }
+        $programme = Programme::query()->create(['code' => Str::limit($code, 60, ''), 'prefix' => $data['prefix'], 'title' => $data['title'],
+            'family' => (string) ($data['family'] ?? 'Information technology'), 'position' => (int) Programme::query()->max('position') + 1, 'status' => 'active']);
+        /** @var User $actor */
+        $actor = $request->user();
+        $audit->record('programme.created', $programme, null, ['code' => $programme->code], $actor);
+
+        return response()->json(['data' => ['code' => $programme->code]], 201);
     }
 
     /** Pilot go-live: HQ puts the programme's content live before the experts' review (they review afterwards). */

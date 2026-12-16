@@ -576,6 +576,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // Pilot go-live (13 Dec 2026): a platform admin puts a programme's content live before the experts' review.
             Route::get('/programmes/{programme}/launch', [PlatformProgrammeController::class, 'launchState'])->middleware('permission:roles.manage_platform')->name('programmes.launch.state');
             Route::post('/programmes/{programme}/launch', [PlatformProgrammeController::class, 'launch'])->middleware(['permission:roles.manage_platform', 'throttle:5,1'])->name('programmes.launch');
+            Route::post('/programmes', [PlatformProgrammeController::class, 'store'])->middleware(['permission:programmes.manage', 'throttle:10,1'])->name('programmes.store'); // U5-3
             Route::put('/programmes/{programme}/status', [PlatformProgrammeController::class, 'status'])->middleware(['permission:roles.manage_platform', 'throttle:20,1'])->name('programmes.status');
             Route::put('/programmes/{programme}/pilot', [PlatformProgrammeController::class, 'pilot'])->middleware(['permission:roles.manage_platform', 'throttle:10,1'])->name('programmes.pilot');
             // C6c: the AI proposes crosswalk links; only an expert's own click confirms or rejects one.

@@ -35,6 +35,11 @@ final class ReadinessTest extends AccessTestCase
         $this->assertSame(count($ts['topics']), $ts['ready'] + $ts['partly'] + $ts['missing']);
         $this->assertContains($ts['topics'][0]['status'], ['ready', 'partly', 'missing']);
         $this->assertArrayHasKey('simulators', $ts['topics'][0]);
+        // U5-3 (preview H1): the programme's status, the totals for the table, and per topic the video, pools and reviews.
+        $this->assertContains($ts['status'], ['live', 'building', 'in_review']);
+        $this->assertSame(count($ts['topics']) * 30, $ts['totals']['bank_target']);
+        $this->assertGreaterThan(0, $ts['totals']['simulators']);
+        $this->assertSame(['videos', 'guided', 'practice', 'job', 'bank', 'validated', 'comments'], array_values(array_intersect(array_keys($ts['topics'][0]), ['videos', 'guided', 'practice', 'job', 'bank', 'validated', 'comments'])));
 
         // The AI's tokens this month, in rand (an estimate from the configured prices).
         config(['services.anthropic.price_in_usd_per_mtok' => 3.0, 'services.anthropic.price_out_usd_per_mtok' => 15.0, 'services.anthropic.usd_zar' => 20.0]);
@@ -79,6 +84,18 @@ final class ReadinessTest extends AccessTestCase
             $this->assertSame($one, $state['total']);
             $this->assertSame([], array_values(array_diff(array_column($state['items'], 'outcome'), $codes)));
         }
+    }
+
+    public function test_u5_3_hq_adds_a_programme_by_name_and_short_code(): void
+    {
+        $r = $this->hq('POST', '/programmes', ['title' => 'Cyber Security Analyst', 'prefix' => 'CSA'])->assertCreated();
+        $this->assertSame('cyber-security-analyst', $r->json('data.code'));
+        $this->hq('POST', '/programmes', ['title' => 'Cyber Security Analyst', 'prefix' => 'CSA'])->assertUnprocessable()->assertJsonValidationErrors('prefix');
+        $this->assertSame('cyber-security-analyst-2', $this->hq('POST', '/programmes', ['title' => 'Cyber Security Analyst', 'prefix' => 'CSA2'])->json('data.code'));
+        $this->hq('POST', '/programmes', ['title' => 'X', 'prefix' => 'bad'])->assertUnprocessable();
+        $row = collect($this->hq('GET', '/readiness')->json('data.programmes'))->firstWhere('code', 'cyber-security-analyst');
+        $this->assertSame('needs_curriculum', $row['status']);
+        $this->assertAudited('programme.created');
     }
 
     /** @param array<string, mixed> $body */

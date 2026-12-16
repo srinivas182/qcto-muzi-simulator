@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Box, ClipboardCheck, Eye, MessageSquareWarning, Sparkles, Video } from 'lucide-react';
 import { Badge, Button, Card, cx, Drawer, Skeleton, useToast } from '../../components/ui';
@@ -27,7 +27,9 @@ const TONE: Record<Status, 'success' | 'warning' | 'danger'> = { ready: 'success
 export function TopicsTab({ code, canAuthor }: { code: string; canAuthor: boolean }) {
   const { t } = useI18n();
   const q = useQuery({ queryKey: ['hq-topics', code], queryFn: async () => (await api<{ data: { version: number | null; topics: Topic[] } }>(`/platform/programmes/${code}/topics`)).data });
-  const [open, setOpen] = useState<number | null>(null);
+  // U5-3: a square on the Programmes page opens its topic here (?topic=n).
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState<number | null>(() => { const n = Number(params.get('topic')); return Number.isInteger(n) && n > 0 ? n : null; });
   const d = q.data;
   if (!d) return <Skeleton className="h-72 rounded-2xl" />;
   if (d.version === null) return <Card className="p-6 text-[14px] text-muted">{t('tpx.noVersion')}</Card>;
