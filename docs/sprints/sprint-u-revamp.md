@@ -184,3 +184,23 @@ every attempt is a fresh case.
   (this sprint).
 - *Proposed later:* the provider sets the stage sizes and the pass rules per class; a facilitator can allow an early
   retake.
+
+## U3-1: the training provider home (16 Dec 2026)
+
+- **Needs you today** at the top, most urgent first, each with Open (and a one-click action where there is one):
+  learners quiet for a week (**Remind them** sends the standard reminder to all of them at once, within the same
+  limits as the daily reminders: once a week, three in a row, never when the learner turned reminders off; audited),
+  registers still open today, results waiting for an assessor, learners who didn't pass a mid-course or final
+  assessment in the last two weeks, workplace days to confirm, licences ending within 30 days, and free seats.
+- **Learning now:** learners in a lesson or simulator in the last 15 minutes (first names, what and how long),
+  with live classes as before.
+- **Seats in use** (managers): used of total across the academy's active licences.
+- A manager sees the whole academy; a facilitator sees their own classes (and no seats). The rest of the home (numbers,
+  my classes, registers, assessing, moderation) stays below.
+
+### Gaps we fill and best recommendations (U3-1)
+
+- *Gap (Moodle, TalentLMS):* dashboards of menus and charts, no "do this now". **Ours:** a short list of today's work
+  with the action one click away (this sprint).
+- *Proposed later:* the reminder by WhatsApp template (needs Meta approval and costs per message); a facilitator's live
+  view of who is stuck in a simulator, with jump-in help.

@@ -29,6 +29,26 @@ describe('Role dashboards (R1–R2, 13 Dec 2026)', () => {
     expect(screen.getByRole('link', { name: /TS Feb.*12 of 18 in/ })).toHaveAttribute('href', '/teach/attendance/r1');
   });
 
+  it('U3-1: needs you today with a one-click reminder, who is learning now, and the seats', async () => {
+    const today: StaffTodayData = {
+      needs: [{ id: 'quiet', count: 3, to: '/admin/reports', action: 'nudge' }, { id: 'judge', count: 2, to: '/assess', action: null }],
+      live: { count: 1, people: [{ name: 'Thandi', activity: 'A PC won’t boot', mode: 'job', minutes: 4 }] },
+      seats: { used: 18, total: 25, ending_soon: 0 },
+    };
+    const calls = mockApi({ '/staff/today': { data: today }, '/staff/today/nudge-quiet': { data: { sent: 2, skipped: 1 } } },
+      session({ permissions: ['staff.manage', 'learners.manage'], navigation: nav('admin') }));
+    renderAt('/admin');
+    const needs = await screen.findByRole('region', { name: 'Needs you today' });
+    expect(within(needs).getByText('3 learner(s) quiet for a week')).toBeInTheDocument();
+    expect(within(needs).getByText('2 result(s) waiting for your judgement')).toBeInTheDocument();
+    within(needs).getByRole('button', { name: 'Remind them' }).click();
+    expect(await screen.findByText('Reminders sent: 2. Skipped (reminded this week or turned off): 1.')).toBeInTheDocument();
+    expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/staff/today/nudge-quiet') && (i as RequestInit).method === 'POST')).toBe(true);
+    const live = screen.getByRole('region', { name: 'Learning now' });
+    expect(live).toHaveTextContent('Thandi · A PC won’t boot');
+    expect(screen.getByRole('link', { name: /Seats in use/ })).toHaveTextContent('18 / 25');
+  });
+
   it('HQ home shows the platform at a glance, programmes and quiet providers', async () => {
     const report: HqReport = {
       providers: [{ id: 'p1', name: 'Muzhi Academy', status: 'active', seats: 50, used: 20, active_week: 12, last_activity: null, quiet: false },

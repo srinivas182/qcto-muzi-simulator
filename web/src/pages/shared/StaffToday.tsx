@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Box, Briefcase, CalendarCheck, ClipboardCheck, Clock, Gavel, Inbox, Radio, Users } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, ArrowRight, BellRing, Box, Briefcase, CalendarCheck, ClipboardCheck, Clock, Gavel, Inbox, KeyRound, Radio, Users } from 'lucide-react';
 import type { MyClass, StaffTodayData } from '@simuwork/core';
 import { useSignedIn } from '../../app/access';
-import { Card, cx, Skeleton } from '../../components/ui';
+import { Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
@@ -28,6 +28,7 @@ export function StaffToday() {
 
   return (
     <div className="mb-10 grid gap-6">
+      {(d.needs || d.live) && <NeedsToday needs={d.needs ?? []} live={d.live ?? null} seats={d.seats ?? null} />}
       {d.numbers && (
         <section aria-label={t('r1.numbers')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {([
@@ -138,6 +139,61 @@ export function StaffToday() {
             </Link>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+const NEED_ICON = { quiet: BellRing, registers: CalendarCheck, judge: Gavel, assessments: ClipboardCheck, workplace: Briefcase, seats_ending: KeyRound, seats_free: Users } as const;
+
+/** U3-1: "Needs you today" with one-click actions, who is learning right now, and the seats. */
+function NeedsToday({ needs, live, seats }: { needs: NonNullable<StaffTodayData['needs']>; live: StaffTodayData['live'] | null; seats: StaffTodayData['seats'] | null }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const nudge = useMutation({
+    mutationFn: async () => (await api<{ data: { sent: number; skipped: number } }>('/staff/today/nudge-quiet', { method: 'POST' })).data,
+    onSuccess: (r) => { toast(t('r1.n.sent', { n: r.sent, skipped: r.skipped })); void qc.invalidateQueries({ queryKey: ['staff-today'] }); },
+    onError: () => toast(t('common.error'), 'error'),
+  });
+  return (
+    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <section aria-label={t('r1.n.title')} className="rounded-2xl border border-line bg-surface p-4">
+        <h2 className="text-[16px] font-bold text-ink">{t('r1.n.title')}</h2>
+        {needs.length === 0 ? <p className="mt-2 text-[14px] text-muted">{t('r1.n.none')}</p> : (
+          <ul className="mt-2 divide-y divide-line">
+            {needs.map((n) => {
+              const Icon = NEED_ICON[n.id];
+              return (
+                <li key={n.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"><Icon className="size-4" /></span>
+                  <span className="min-w-0 flex-1 text-[14px] text-ink">{t(`r1.n.${n.id}`, { n: n.count })}</span>
+                  {n.action === 'nudge' && <Button size="sm" icon={<BellRing className="size-4" />} loading={nudge.isPending} onClick={() => nudge.mutate()}>{t('r1.n.remind')}</Button>}
+                  <Link to={n.to} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">{t('r1.n.open')}<ArrowRight className="size-3.5" /></Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <div className="grid content-start gap-4">
+        {live && (
+          <section aria-label={t('r1.n.live')} className="rounded-2xl border border-line bg-surface p-4">
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-ink"><span className={cx('size-2.5 rounded-full', live.count > 0 ? 'animate-pulse bg-[#16A34A]' : 'bg-line')} />{t('r1.n.live')} · {live.count}</h2>
+            {live.count === 0 ? <p className="mt-1 text-[13px] text-muted">{t('r1.n.nobody')}</p> : (
+              <ul className="mt-2 grid gap-1.5 text-[13px] text-ink">
+                {live.people.map((p, i) => <li key={i} className="flex justify-between gap-2"><span className="min-w-0 truncate"><b>{p.name}</b> · {p.activity}</span><span className="shrink-0 text-muted">{t(p.mode === 'job' ? 'r1.n.job' : p.mode === 'practice' ? 'r1.n.practice' : 'r1.n.lesson')} · {t('lp.minutes', { n: p.minutes })}</span></li>)}
+              </ul>
+            )}
+          </section>
+        )}
+        {seats && (
+          <Link to="/admin/licences" className="rounded-2xl border border-line bg-surface p-4 hover:border-brand">
+            <span className="flex items-center gap-2 text-[13px] text-muted"><KeyRound className="size-4 text-brand" />{t('r1.n.seats')}</span>
+            <span className="mt-1 block text-[22px] font-bold text-ink">{seats.used} / {seats.total}</span>
+            <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-brand" style={{ width: `${seats.total ? Math.min(100, (100 * seats.used) / seats.total) : 0}%` }} /></span>
+          </Link>
+        )}
       </div>
     </div>
   );

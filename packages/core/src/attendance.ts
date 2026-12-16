@@ -59,4 +59,10 @@ export interface StaffTodayData {
   assess?: { runs: number; observe: number; mark: number; next: import('./assessment').QueueRun[] };
   moderation?: { open: number; next: { id: string; reason: string; learner: string; at: string }[] };
   numbers?: { learners: number; attendance_week: number | null; at_risk: number; runs_week: number };
+  /** U3-1: what needs this person today, each with where to go or what one click does. */
+  needs?: { id: 'quiet' | 'registers' | 'judge' | 'assessments' | 'workplace' | 'seats_ending' | 'seats_free'; count: number; to: string; action: 'nudge' | null }[];
+  /** U3-1: learners in a lesson or simulator right now (first names). */
+  live?: { count: number; people: { name: string; activity: string; mode: string; minutes: number }[] };
+  /** U3-1: seats in use across the academy's active licences (managers). */
+  seats?: { used: number; total: number; ending_soon: number };
 }
