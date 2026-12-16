@@ -34,7 +34,7 @@ describe('Course player', () => {
     const hero = await screen.findByRole('region', { name: 'Continue' });
     expect(hero).toHaveTextContent('Working safely inside a PC');
     expect(within(hero).getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/learn/enrolments/e1/lessons/a1');
-    expect(within(hero).getByRole('link', { name: 'Open course' })).toHaveAttribute('href', '/learn/enrolments/e1');
+    expect(within(hero).getByRole('link', { name: 'Course outline' })).toHaveAttribute('href', '/learn/enrolments/e1');
   });
 
   it('counts the first answer to each check, finishes only when all are answered, and syncs the result', async () => {

@@ -38,6 +38,9 @@ final class Rewards
     /** U1-3: today's goal on the learner home (steps finished today). */
     public const DAILY_GOAL = 2;
 
+    /** U5-1 (approved preview L1): today's goal in minutes of learning. */
+    public const DAILY_MINUTES = 15;
+
     public const PRACTICE_RUNS_A_DAY = 2;
 
     /** Stars for one finished run. */
@@ -252,6 +255,11 @@ final class Rewards
         $weekStart = $now->startOfWeek()->toDateString();
         $thisWeek = $attempts->filter(fn ($a) => $a->completed && $activities->has($a->activity_id) && $a->finished_at->setTimezone(self::TZ)->toDateString() >= $weekStart)->count();
         $today = $attempts->filter(fn ($a) => $a->completed && $activities->has($a->activity_id) && $a->finished_at->setTimezone(self::TZ)->toDateString() === $now->toDateString())->count();
+        $minutes = (int) floor($attempts->filter(fn ($a) => $a->finished_at !== null && $a->finished_at->setTimezone(self::TZ)->toDateString() === $now->toDateString())->sum('duration_seconds') / 60);
+        $weekDays = [];
+        for ($d = 0; $d < 7; $d++) {
+            $weekDays[] = isset($days[$now->startOfWeek()->addDays($d)->toDateString()]);
+        }
 
         $xp += $extraXp;
 
@@ -260,7 +268,7 @@ final class Rewards
             'level' => self::level($xp),
             'streak' => ['days' => $streak, 'today' => isset($days[$now->toDateString()])],
             'week' => ['done' => $thisWeek, 'goal' => self::WEEKLY_GOAL],
-            'today' => ['done' => $today, 'goal' => self::DAILY_GOAL],
+            'today' => ['done' => $today, 'goal' => self::DAILY_GOAL, 'minutes' => $minutes, 'goal_minutes' => self::DAILY_MINUTES, 'week' => $weekDays],
             'stars' => ['earned' => array_sum(array_column($sims, 'stars')), 'max' => 3 * $scenarios->count()],
             'simulators' => $sims,
             'strengths' => $strengths,

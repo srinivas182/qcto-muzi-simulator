@@ -10,7 +10,7 @@ export interface RewardSummary {
   streak: { days: number; today: boolean };
   week: { done: number; goal: number };
   /** U1-3: steps finished today against the daily goal. */
-  today?: { done: number; goal: number };
+  today?: { done: number; goal: number; minutes?: number; goal_minutes?: number; week?: boolean[] };
   stars: { earned: number; max: number };
 }
 export type BadgeId = 'first_run' | 'three_stars' | 'first_time_fix' | 'real_job' | 'safety_first' | 'customer_champion' | 'streak_7' | 'job_ready' | 'always_there';

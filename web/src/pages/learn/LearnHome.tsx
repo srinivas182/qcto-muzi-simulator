@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Box, CalendarClock, ClipboardCheck, ClipboardList, Flame, Layers, Lock, MapPin, Play, PlayCircle, QrCode, Radio, Sparkles, Star, Target, Users, Wifi } from 'lucide-react';
-import type { LearnAssessmentItem, LearnEnrolment, LearnHomeData, LearnPath, LearnRewards, LearnToday, TopicStep } from '@simuwork/core';
+import { ArrowRight, Box, Check, ClipboardCheck, ClipboardList, Lock, Monitor, Play, PlayCircle, QrCode, Radio, Sparkles, Target, Users, Wifi } from 'lucide-react';
+import type { CourseAssessmentStage, LearnEnrolment, LearnHomeData, LearnPath, LearnRewards, PathUnit, TopicStep } from '@simuwork/core';
 import { ChallengeCard } from '../../components/course/ChallengeCard';
 import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
 import { useSignedIn } from '../../app/access';
@@ -20,7 +20,7 @@ const itemHref = (eid: string, a: { kind: string; id: string }) => `/learn/enrol
  */
 export default function LearnHome() {
   const session = useSignedIn();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [now] = useState(() => new Date());
   const first = session.user.name.split(' ')[0] ?? session.user.name;
   const home = useQuery({ queryKey: ['learn-home'], queryFn: () => api<{ data: LearnHomeData }>('/learn/home') });
@@ -29,12 +29,9 @@ export default function LearnHome() {
   const main = data ? (data.enrolments.find((e) => e.started && e.next) ?? data.enrolments.find((e) => e.started) ?? data.enrolments[0] ?? null) : null;
 
   return (
-    <div className="sw-in mx-auto max-w-6xl">
+    <div className="sw-in mx-auto max-w-[1180px]">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[13px] font-semibold text-muted">{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          <h1 className="mt-1 text-[28px] font-bold tracking-tight text-ink">{t(greetingKey(now.getHours()), { name: first })}</h1>
-        </div>
+        <h1 className="text-[28px] font-bold tracking-tight text-ink">{t(greetingKey(now.getHours()), { name: first })}</h1>
         {data?.learner && data.learner.qcto_missing > 0 && (
           <Link to="/learn/details" className="flex items-center gap-2 rounded-full border border-[#F5C26B] bg-[#FFF7E6] px-3.5 py-1.5 text-[13px] text-[#7A4A00] hover:brightness-[0.98] dark:border-[#9A5B00] dark:bg-[#9A5B00]/20 dark:text-[#F5C26B]">
             <ClipboardList className="size-4 shrink-0" />
@@ -53,18 +50,21 @@ export default function LearnHome() {
       ))}
 
       {!data ? <Skeleton className="mt-6 h-44 rounded-3xl" /> : !main ? <div className="mt-6"><Welcome /></div> : (
-        <>
-          <Hero e={main} />
-          {main.started && <Challenge eid={main.id} />}
-          <div className="mt-7 grid gap-6 lg:grid-cols-[2fr_1fr]">
-            <div className="min-w-0">
-              {main.started && <ComingUp e={main} />}
-              <h2 className={cx('text-[16px] font-bold text-ink', main.started && 'mt-7')}>{t('lh2.programmes')}</h2>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">{data.enrolments.map((e) => <ProgrammeCard key={e.id} e={e} />)}</div>
-            </div>
-            {main.started && <div className="flex flex-col gap-6"><Today e={main} /><Skills eid={main.id} /></div>}
+        // U5-1 (approved preview L1, 15 Dec 2026): left, Continue, the challenge and what is coming up, my courses;
+        // right, today's goal, my skills and the skills passport.
+        <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_380px]">
+          <div className="flex min-w-0 flex-col gap-5">
+            <Hero e={main} />
+            {main.started && (
+              <div className="grid gap-5 md:grid-cols-2 [&>*:only-child]:md:col-span-2">
+                <Challenge eid={main.id} />
+                <ComingUp e={main} />
+              </div>
+            )}
+            <MyCourses enrolments={data.enrolments} />
           </div>
-        </>
+          {main.started && <div className="flex flex-col gap-5"><Today e={main} /><Skills eid={main.id} /></div>}
+        </div>
       )}
 
       <JoinByCode />
@@ -72,243 +72,253 @@ export default function LearnHome() {
   );
 }
 
+const CARD = 'rounded-2xl border border-line bg-surface p-5';
+const EYEBROW = 'text-[12px] font-bold uppercase tracking-wide text-muted';
+
+/** The topic's units by number, for titles. */
+function useUnits(eid: string) {
+  const path = useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
+  const units = new Map((path.data?.data.stops ?? []).filter((s): s is PathUnit => s.type === 'unit').map((u) => [u.number, u]));
+  return { path: path.data?.data ?? null, units };
+}
+
+/**
+ * U5-1: Continue where you left off. The programme on the left; on the right the topic, the next step, the topic's step
+ * pills (done, now, to do) and one big Continue, with the course outline beside it.
+ */
 function Hero({ e }: { e: LearnEnrolment }) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const steps = useSteps(e.id);
   const label = useStepLabel();
+  const { units } = useUnits(e.id);
   const start = useMutation({
     mutationFn: () => api(`/learn/enrolments/${e.id}/start`, { method: 'POST' }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learn-home'] }); toast(t('lh.started')); },
     onError: () => toast(t('common.error'), 'error'),
   });
   const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
-  // U1-3: Continue opens the next step of the topic path (lesson, guided, practice, real job or quiz).
   const step = steps?.find((s) => !s.done && !s.locked) ?? null;
+  const topic = step ? (steps ?? []).filter((s) => s.unit === step.unit) : [];
+  const unit = step ? units.get(step.unit) : undefined;
   const n = e.next;
   const Icon = step ? STEP_ICON[step.kind] : Play;
   return (
-    <section aria-label={t('lh.continue')} className="relative mt-6 overflow-hidden rounded-3xl bg-nav p-6 text-white sm:p-7">
-      <div aria-hidden className="absolute -right-16 -top-24 size-72 rounded-full bg-brand opacity-60 blur-[90px]" />
-      <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
-        <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-bold uppercase tracking-wide text-[#A5B4FC]">
-            {t(e.progress > 0 || (n?.started ?? false) ? 'lh.continue' : 'lh.startHere')} · {e.programme.title}{step && step.unit > 0 ? ` · ${t('pth.unit', { n: step.unit })}` : ''}
-          </p>
-          {e.started && step ? (
-            <>
-              <p className="mt-1.5 flex items-center gap-2 text-[24px] font-bold leading-tight"><Icon className="size-6 shrink-0" aria-hidden />{label(step)}</p>
-              <p className="mt-1 text-[14px] text-white/75">{t('lh3.stepOf', { n: step.index })}{step.minutes ? ` · ${t('lp.minutes', { n: step.minutes })}` : ''}{step.level ? ` · ${t('cp.step.level', { n: step.level })}` : ''}</p>
-              <div className="mt-5 flex flex-wrap gap-2.5">
-                <Link to={stepHref(e.id, step)} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-bold text-nav hover:brightness-95"><Play className="size-4" />{t(e.progress > 0 ? 'pth.continue' : 'pth.start')}</Link>
-                <Link to={`/learn/enrolments/${e.id}`} className="inline-flex items-center gap-2 rounded-xl bg-white/12 px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-white/20">{t('lh2.openCourse')}</Link>
-              </div>
-            </>
-          ) : e.started && n ? (
-            <>
-              <p className="mt-1.5 text-[24px] font-bold leading-tight">{n.title}</p>
-              <div className="mt-5 flex flex-wrap gap-2.5">
-                <Link to={itemHref(e.id, n)} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-bold text-nav hover:brightness-95"><Play className="size-4" />{t(n.started ? 'pth.continue' : 'pth.start')}</Link>
-                <Link to={`/learn/enrolments/${e.id}`} className="inline-flex items-center gap-2 rounded-xl bg-white/12 px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-white/20">{t('lh2.openCourse')}</Link>
-              </div>
-            </>
-          ) : e.started ? (
-            steps ? <p className="mt-2 flex items-center gap-2 text-[16px] text-white/85"><Sparkles className="size-5 shrink-0" />{t('lh.comingSoon')}</p> : <Skeleton className="mt-3 h-16 rounded-xl bg-white/10" />
-          ) : (
-            <>
-              <p className="mt-1.5 text-[24px] font-bold leading-tight">{e.programme.title}</p>
-              <Button className="mt-5" size="lg" icon={<PlayCircle className="size-5" />} loading={start.isPending} onClick={() => start.mutate()}>{t('lh.start')}</Button>
-              {e.seat_returns_on && <p className="mt-2 text-[13px] text-white/70">{t('lh.startBy', { date: date(e.seat_returns_on) })}</p>}
-            </>
-          )}
-        </div>
-        <Ring percent={e.progress} label={t('lh.progress')} />
+    <section aria-label={t('lh.continue')} className="grid overflow-hidden rounded-2xl border-2 border-brand bg-surface md:grid-cols-[260px_1fr]">
+      <div className="relative flex min-h-36 flex-col justify-end overflow-hidden bg-gradient-to-br from-[#0F2A3D] to-[#123247] p-5 text-white">
+        <Monitor aria-hidden className="mb-2 size-12 text-[#93C5FD]" />
+        <p className="text-[13px] text-white/80">{e.programme.title}</p>
+        <p className="text-[12px] text-white/60">{e.cohort.name}{e.cohort.facilitators.length > 0 && <> · <Users className="inline size-3.5" aria-hidden /> {e.cohort.facilitators.join(', ')}</>}</p>
+        <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-white/15"><span className="block h-full rounded-full bg-[#93C5FD]" style={{ width: `${e.progress}%` }} /></span>
+        <span className="mt-1 text-[12px] text-white/70">{t('lh4.done', { n: e.progress })}</span>
+      </div>
+      <div className="p-5 sm:p-6">
+        <p className={EYEBROW}>{t(e.progress > 0 || (n?.started ?? false) ? 'lh4.continue' : 'lh.startHere')}</p>
+        {e.started && step ? (
+          <>
+            <h2 className="mt-1.5 text-[22px] font-bold leading-tight text-ink">{step.unit > 0 ? t('lh4.topic', { n: step.unit, title: unit?.title ?? '' }) : label(step)}</h2>
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[14px] text-muted">
+              {t('lh4.next')} <Icon className="size-4 text-brand" aria-hidden /><b className="font-semibold text-ink">{label(step)}</b>
+              {step.minutes ? <span>· {t('lh4.about', { n: step.minutes })}</span> : null}
+            </p>
+            {topic.length > 1 && (
+              <ol aria-label={t('lh4.steps')} className="mt-3 flex flex-wrap gap-1.5">
+                {topic.map((s) => (
+                  <li key={s.key} className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold',
+                    s.done ? 'bg-[#E7F6F0] text-[#0B7A5C]' : s.key === step.key ? 'bg-brand-soft text-brand' : 'bg-surface-2 text-muted')}>
+                    {s.done ? <Check className="size-3.5" aria-label={t('lh4.stepDone')} /> : s.key === step.key ? <span className="size-2 rounded-full bg-brand" aria-label={t('lh4.stepNow')} /> : null}
+                    {t(`lh4.kind.${s.kind}`)}
+                  </li>
+                ))}
+              </ol>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Link to={stepHref(e.id, step)} className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-3 text-[16px] font-bold text-white hover:brightness-110"><Play className="size-4" />{t(e.progress > 0 ? 'pth.continue' : 'pth.start')}</Link>
+              <Link to={`/learn/enrolments/${e.id}`} className="inline-flex items-center gap-2 rounded-xl border border-line px-5 py-3 text-[15px] font-semibold text-ink hover:border-brand">{t('lh4.outline')}</Link>
+            </div>
+          </>
+        ) : e.started && n ? (
+          <>
+            <h2 className="mt-1.5 text-[22px] font-bold leading-tight text-ink">{n.title}</h2>
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Link to={itemHref(e.id, n)} className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-3 text-[16px] font-bold text-white hover:brightness-110"><Play className="size-4" />{t(n.started ? 'pth.continue' : 'pth.start')}</Link>
+              <Link to={`/learn/enrolments/${e.id}`} className="inline-flex items-center gap-2 rounded-xl border border-line px-5 py-3 text-[15px] font-semibold text-ink hover:border-brand">{t('lh4.outline')}</Link>
+            </div>
+          </>
+        ) : e.started ? (
+          steps ? <p className="mt-2 flex items-center gap-2 text-[15px] text-muted"><Sparkles className="size-5 shrink-0" />{t('lh.comingSoon')}</p> : <Skeleton className="mt-3 h-16 rounded-xl" />
+        ) : (
+          <>
+            <h2 className="mt-1.5 text-[22px] font-bold leading-tight text-ink">{e.programme.title}</h2>
+            <Button className="mt-4" size="lg" icon={<PlayCircle className="size-5" />} loading={start.isPending} onClick={() => start.mutate()}>{t('lh.start')}</Button>
+            {e.seat_returns_on && <p className="mt-2 text-[13px] text-muted">{t('lh.startBy', { date: date(e.seat_returns_on) })}</p>}
+          </>
+        )}
       </div>
     </section>
   );
 }
 
-/** U1-3: a new challenge (a harder real job, three days after passing one) right under Continue. */
+/** U1-3/U5-1: the new challenge (a harder real job, three days after passing one). */
 function Challenge({ eid }: { eid: string }) {
-  const path = useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
-  return path.data ? <ChallengeCard eid={eid} path={path.data.data} /> : null;
+  const { path } = useUnits(eid);
+  return path ? <ChallengeCard eid={eid} path={path} /> : null;
 }
 
-function Ring({ percent, label }: { percent: number; label: string }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  return (
-    <div className="flex shrink-0 flex-col items-center" role="img" aria-label={`${label}: ${percent}%`}>
-      <span className="relative size-24">
-        <svg viewBox="0 0 80 80" className="absolute inset-0 -rotate-90" aria-hidden>
-          <circle cx="40" cy="40" r={r} fill="none" strokeWidth="8" className="stroke-white/15" />
-          <circle cx="40" cy="40" r={r} fill="none" strokeWidth="8" strokeLinecap="round" stroke="#A5B4FC" strokeDasharray={c} strokeDashoffset={c * (1 - percent / 100)} />
-        </svg>
-        <span className="absolute inset-0 grid place-items-center text-[20px] font-bold">{percent}%</span>
-      </span>
-      <span className="mt-1 text-[12px] text-white/70">{label}</span>
-    </div>
-  );
-}
-
-function ProgrammeCard({ e }: { e: LearnEnrolment }) {
-  const { t, locale } = useI18n();
-  const [now] = useState(() => Date.now());
-  const notYet = new Date(e.starts_on).getTime() > now;
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
-  return (
-    <Link to={`/learn/enrolments/${e.id}`} className="group flex gap-4 rounded-2xl border border-line bg-surface p-5 transition hover:border-brand hover:shadow-sm">
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft font-mono text-[14px] font-bold text-brand">{e.programme.prefix}</span>
-      <span className="min-w-0 flex-1">
-        <h3 className="text-[16px] font-bold leading-snug text-ink">{e.programme.title}</h3>
-        <span className="block text-[12px] text-muted">{e.cohort.name} · {t('lh.version', { n: e.version })}</span>
-        <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
-          <span className="flex items-center gap-1"><MapPin className="size-3.5" />{e.cohort.centre}</span>
-          {e.cohort.facilitators.length > 0 && <span className="flex items-center gap-1"><Users className="size-3.5" />{e.cohort.facilitators.map((f) => <span key={f}>{f}</span>)}</span>}
-          <span className="flex items-center gap-1"><CalendarClock className="size-3.5" />{notYet ? t('lh.startsOn', { date: date(e.starts_on) }) : e.days_left !== null ? t('lh.daysLeft', { n: e.days_left }) : t('lh.noEnd')}</span>
-        </span>
-        <span className="mt-3 block h-2 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-brand" style={{ width: `${e.progress}%` }} /></span>
-        <span className="mt-1.5 flex justify-between gap-2 text-[12px] text-muted">
-          <span className="truncate">{e.next ? t('lh2.next', { title: e.next.title }) : e.started ? t('lh2.allDone') : t('lh2.notStarted')}</span>
-          <span className="shrink-0 font-semibold text-ink">{e.progress}%</span>
-        </span>
-      </span>
-    </Link>
-  );
-}
-
-/** U1-3: the next steps after Continue, in path order, with their kind and level (locked ones show why). */
+/** U5-1: coming up: the mid-course and final assessments (when they open), then the next steps. */
 function ComingUp({ e }: { e: LearnEnrolment }) {
   const { t } = useI18n();
   const steps = useSteps(e.id);
   const label = useStepLabel();
-  if (!steps) return <Skeleton className="h-40 rounded-2xl" />;
-  const at = steps.findIndex((s) => !s.done && !s.locked);
-  const items: TopicStep[] = at < 0 ? [] : steps.slice(at + 1).filter((s) => !s.done).slice(0, 4);
-  if (items.length === 0) return null;
+  const assess = useQuery({ queryKey: ['learn-course-assessments', e.id], queryFn: async () => (await api<{ data: CourseAssessmentStage[] }>(`/learn/enrolments/${e.id}/course-assessments`)).data });
+  const at = steps ? steps.findIndex((s) => !s.done && !s.locked) : -1;
+  const next: TopicStep[] = steps && at >= 0 ? steps.slice(at + 1).filter((s) => !s.done).slice(0, 2) : [];
+  const stages = (assess.data ?? []).filter((s) => s.available && !s.passed).slice(0, 1);
   return (
-    <>
-      <h2 className="text-[16px] font-bold text-ink">{t('lh3.comingUp')}</h2>
-      <Card className="mt-3 overflow-hidden p-0">
-        <ul className="divide-y divide-line">
-          {items.map((s) => {
-            const Icon = STEP_ICON[s.kind];
-            const body = (
-              <>
-                <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl', STEP_TONE[s.kind])}><Icon className="size-4" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-ink">{label(s)}</span>
-                  <span className="block text-[12px] text-muted">{s.unit > 0 ? `${t('pth.unit', { n: s.unit })} · ` : ''}{t('lh3.stepOf', { n: s.index })}{s.minutes ? ` · ${t('lp.minutes', { n: s.minutes })}` : ''}{s.level ? ` · ${t('cp.step.level', { n: s.level })}` : ''}</span>
-                </span>
-                {s.locked && <Lock className="size-4 shrink-0 text-muted" aria-label={t('lh3.locked')} />}
-              </>
-            );
-            return <li key={s.key}>{s.locked ? <div className="flex items-center gap-3 px-4 py-3 opacity-70">{body}</div> : <Link to={stepHref(e.id, s)} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">{body}</Link>}</li>;
-          })}
-        </ul>
-      </Card>
-    </>
+    <section aria-label={t('lh3.comingUp')} className={CARD}>
+      <h2 className={EYEBROW}>{t('lh3.comingUp')}</h2>
+      <ul className="mt-3 grid gap-3">
+        {stages.map((s) => (
+          <li key={s.stage}><Link to={`/learn/enrolments/${e.id}/assess/${s.stage}`} className="flex items-start gap-3 hover:text-brand">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#F3E8FF] text-[#7C3AED]"><ClipboardCheck className="size-4" /></span>
+            <span><span className="block text-[14px] font-semibold text-ink">{t(s.stage === 'mid' ? 'ca.mid' : 'ca.final')}</span>
+              <span className="block text-[12px] text-muted">{s.next_try_at ? t('lh4.tryAgain') : t('lh4.assessWhen', { n: s.units.at(-1) ?? 1, min: s.minutes })}</span></span>
+          </Link></li>
+        ))}
+        {next.map((s) => {
+          const Icon = STEP_ICON[s.kind];
+          const row = (
+            <>
+              <span className={cx('grid size-8 shrink-0 place-items-center rounded-lg', STEP_TONE[s.kind])}><Icon className="size-4" /></span>
+              <span className="min-w-0"><span className="block truncate text-[14px] font-semibold text-ink">{label(s)}</span>
+                <span className="block text-[12px] text-muted">{s.unit > 0 ? `${t('pth.unit', { n: s.unit })} · ` : ''}{s.minutes ? t('lp.minutes', { n: s.minutes }) : ''}</span></span>
+              {s.locked && <Lock className="ml-auto size-4 shrink-0 text-muted" aria-label={t('lh3.locked')} />}
+            </>
+          );
+          return <li key={s.key}>{s.locked ? <div className="flex items-start gap-3 opacity-70">{row}</div> : <Link to={stepHref(e.id, s)} className="flex items-start gap-3 hover:text-brand">{row}</Link>}</li>;
+        })}
+        {stages.length === 0 && next.length === 0 && <li className="text-[13px] text-muted">{steps ? t('lh2.allDone') : '…'}</li>}
+      </ul>
+    </section>
   );
 }
 
-/** U1-3: today's goal (a ring), the streak, the weekly goal and stars, flashcards due and open assessments. */
-function Today({ e }: { e: LearnEnrolment }) {
+/** U5-1: my courses, each with its ring. */
+function MyCourses({ enrolments }: { enrolments: LearnEnrolment[] }) {
   const { t, locale } = useI18n();
-  const today = useQuery({ queryKey: ['learn-today', e.id, locale], queryFn: async () => (await api<{ data: LearnToday }>(`/learn/enrolments/${e.id}/today?locale=${locale}`)).data });
-  const tasks = useQuery({ queryKey: ['learn-assessments', e.id], queryFn: () => api<{ data: LearnAssessmentItem[] }>(`/learn/enrolments/${e.id}/assessments`) });
-  const open = (tasks.data?.data ?? []).filter((x) => x.result !== 'competent').slice(0, 3);
-  const r = e.rewards;
-  const stat = (Icon: typeof Flame, value: string, label: string, tone: string) => (
-    <div className="rounded-xl bg-surface-2 px-3 py-2.5"><span className="flex items-center gap-1.5 text-[18px] font-bold text-ink"><Icon className={cx('size-4', tone)} />{value}</span><span className="text-[12px] text-muted">{label}</span></div>
-  );
+  const [now] = useState(() => Date.now());
   return (
-    <aside aria-label={t('lh3.today')}>
-      <h2 className="text-[16px] font-bold text-ink">{t('lh3.today')}</h2>
-      <Card className="mt-3 p-4">
-        {r?.today && (
-          <div className="mb-3 flex items-center gap-3">
-            <DayRing done={r.today.done} goal={r.today.goal} />
-            <p className="text-[14px] text-ink">{r.today.done >= r.today.goal ? t('lh3.goalMet') : t('lh3.goalLeft', { n: r.today.goal - r.today.done })}</p>
-          </div>
-        )}
-        {r && (
-          <div className="grid grid-cols-3 gap-2">
-            {stat(Flame, String(r.streak.days), t('lh2.streak'), 'text-[#F97316]')}
-            {stat(Target, `${r.week.done}/${r.week.goal}`, t('lh2.goal'), 'text-brand')}
-            {stat(Star, String(r.stars.earned), t('lh2.stars'), 'text-[#E5A100]')}
-          </div>
-        )}
-        {today.data && today.data.cards_due > 0 && (
-          <Link to={`/learn/enrolments/${e.id}/cards`} className="mt-3 flex items-center gap-3 rounded-xl bg-nav px-3.5 py-3 text-white hover:brightness-110">
-            <Layers className="size-5 shrink-0" />
-            <span className="flex-1"><span className="block text-[14px] font-semibold">{t('pth.cards', { n: today.data.cards_due })}</span><span className="block text-[12px] text-white/70">{t('lsec.cardsLead')}</span></span>
-            <ArrowRight className="size-4" />
-          </Link>
-        )}
-        {today.data && (
-          <p className="mt-3 text-[12px] text-muted">{t('pth.weekLessons', { n: today.data.week.lessons })} · {t('pth.weekSims', { n: today.data.week.simulators })}</p>
-        )}
-        <p className="mt-4 text-[13px] font-bold text-ink">{t('lh2.assessments')}</p>
-        {open.length === 0 ? <p className="mt-1 text-[13px] text-muted">{t('lh2.noAssessments')}</p> : (
-          <ul className="mt-1.5 grid gap-1.5">
-            {open.map((x) => (
-              <li key={x.id}>
-                <Link to={`/learn/enrolments/${e.id}/assessments`} className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-surface-2">
-                  <ClipboardCheck className="size-4 shrink-0 text-brand" />
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{x.title}</span>
-                  {x.result === 'not_yet' && <span className="text-[11px] font-semibold text-[#B42318]">{t('lh2.tryAgain')}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-    </aside>
+    <section aria-label={t('lh4.myCourses')} className={CARD}>
+      <h2 className={EYEBROW}>{t('lh4.myCourses')}</h2>
+      <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {enrolments.map((e) => {
+          const notYet = new Date(e.starts_on).getTime() > now;
+          return (
+            <li key={e.id}><Link to={`/learn/enrolments/${e.id}`} className="flex items-center gap-3 hover:text-brand">
+              <Ring percent={e.progress} done={e.progress >= 100} />
+              <div className="min-w-0"><h3 className="text-[15px] font-bold leading-snug text-ink">{e.programme.title}</h3>
+                <span className="block text-[12px] text-muted">{e.cohort.name} · {e.progress >= 100 ? t('lh4.passed') : notYet ? t('lh.startsOn', { date: new Date(e.starts_on).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }) : e.days_left !== null ? t('lh.daysLeft', { n: e.days_left }) : t('lh.noEnd')}</span></div>
+            </Link></li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
-function DayRing({ done, goal }: { done: number; goal: number }) {
-  const { t } = useI18n();
-  const r = 20;
+function Ring({ percent, done = false }: { percent: number; done?: boolean }) {
+  const r = 22;
   const c = 2 * Math.PI * r;
-  const f = Math.min(1, done / Math.max(1, goal));
   return (
-    <span className="relative size-14 shrink-0" role="img" aria-label={t('lh3.ring', { done, goal })}>
-      <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx="24" cy="24" r={r} fill="none" strokeWidth="6" className="stroke-surface-2" />
-        <circle cx="24" cy="24" r={r} fill="none" strokeWidth="6" strokeLinecap="round" className={f >= 1 ? 'stroke-[#0B7A5C]' : 'stroke-brand'} strokeDasharray={c} strokeDashoffset={c * (1 - f)} />
+    <span className="relative size-14 shrink-0" role="img" aria-label={`${percent}%`}>
+      <svg viewBox="0 0 54 54" className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx="27" cy="27" r={r} fill="none" strokeWidth="5" className="stroke-surface-2" />
+        <circle cx="27" cy="27" r={r} fill="none" strokeWidth="5" strokeLinecap="round" className={done ? 'stroke-[#0B7A5C]' : 'stroke-brand'} strokeDasharray={c} strokeDashoffset={c * (1 - percent / 100)} />
       </svg>
-      <span className="absolute inset-0 grid place-items-center text-[13px] font-bold text-ink">{done}/{goal}</span>
+      <span className="absolute inset-0 grid place-items-center text-[13px] font-bold text-ink">{done ? <Check className="size-5 text-[#0B7A5C]" /> : `${percent}%`}</span>
     </span>
   );
 }
 
-const SKILL_ORDER = { weak: 0, growing: 1, untried: 2, strong: 3 } as const;
-const SKILL_TONE = { weak: 'bg-[#FDE8E7] text-[#B42318]', growing: 'bg-[#FFF1DB] text-[#B45309]', untried: 'bg-surface-2 text-muted', strong: 'bg-[#E7F6F0] text-[#0B7A5C]' } as const;
+/** U5-1: today's goal in minutes, the streak, the days of this week. */
+function Today({ e }: { e: LearnEnrolment }) {
+  const { t } = useI18n();
+  const r = e.rewards;
+  const d = r?.today;
+  const minutes = d?.minutes ?? 0;
+  const goal = d?.goal_minutes ?? 15;
+  const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const today = (new Date().getDay() + 6) % 7;
+  return (
+    <section aria-label={t('lh3.today')} className={CARD}>
+      <h2 className={EYEBROW}>{t('lh4.todayGoal')}</h2>
+      <div className="mt-3 flex items-center gap-4">
+        <MinutesRing done={minutes} goal={goal} />
+        <div><p className="text-[16px] font-bold text-ink">{t('lh4.minutes', { n: minutes, goal })}</p>
+          <p className="text-[13px] text-muted">{minutes >= goal ? t('lh3.goalMet') : r && r.streak.days > 0 ? t('lh4.keepStreak', { n: goal - minutes, days: r.streak.days }) : t('lh4.moreToGoal', { n: goal - minutes })}</p></div>
+      </div>
+      <ol aria-label={t('lh4.week')} className="mt-3 flex gap-1.5">
+        {days.map((x, i) => <li key={i} className={cx('grid size-7 place-items-center rounded-full text-[11px] font-bold', d?.week?.[i] ? 'bg-[#E7F6F0] text-[#0B7A5C]' : i === today ? 'bg-[#FFF1DB] text-[#B45309]' : 'bg-surface-2 text-muted')}>{x}</li>)}
+      </ol>
+    </section>
+  );
+}
 
-/** U1-3: skills by outcome, the ones that need work first, each with the simulator that trains it. */
+function MinutesRing({ done, goal }: { done: number; goal: number }) {
+  const { t } = useI18n();
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const f = Math.min(1, done / Math.max(1, goal));
+  return (
+    <span className="relative size-[68px] shrink-0" role="img" aria-label={t('lh4.ring', { n: done, goal })}>
+      <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" className="stroke-surface-2" />
+        <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" strokeLinecap="round" className={f >= 1 ? 'stroke-[#0B7A5C]' : 'stroke-[#F59E0B]'} strokeDasharray={c} strokeDashoffset={c * (1 - f)} />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-[14px] font-bold text-ink">{done}/{goal}</span>
+    </span>
+  );
+}
+
+const SKILL_ORDER = { strong: 0, growing: 1, weak: 2, untried: 3 } as const;
+const SKILL_TONE = { weak: 'bg-[#FDE8E7] text-[#B42318]', growing: 'bg-[#FFF1DB] text-[#B45309]', untried: 'bg-surface-2 text-muted', strong: 'bg-[#E7F6F0] text-[#0B7A5C]' } as const;
+const BADGE_ICON: Record<string, string> = { first_run: '🚀', three_stars: '⭐', first_time_fix: '🎯', real_job: '💼', safety_first: '🛡️', customer_champion: '🤝', streak_7: '🔥', job_ready: '🏅', always_there: '📅' };
+
+/** U5-1: my skills by outcome (Can do, Practise, Needs help), Practise my weakest skill, and the skills passport. */
 function Skills({ eid }: { eid: string }) {
   const { t } = useI18n();
   const q = useQuery({ queryKey: ['learn-rewards', eid], queryFn: () => api<{ data: LearnRewards }>(`/learn/enrolments/${eid}/rewards`) });
-  const list = [...(q.data?.data.strengths ?? [])].sort((a, b) => SKILL_ORDER[a.status] - SKILL_ORDER[b.status]).slice(0, 4);
-  if (!q.data || list.length === 0) return null;
+  const r = q.data?.data;
+  if (!r) return null;
+  const tried = r.strengths.filter((o) => o.status !== 'untried');
+  const list = [...tried].sort((a, b) => SKILL_ORDER[a.status] - SKILL_ORDER[b.status]).slice(0, 4);
+  const weakest = [...tried].sort((a, b) => (a.ratio ?? 0) - (b.ratio ?? 0))[0] ?? r.strengths[0];
+  const earned = r.badges.filter((b) => b.earned);
   return (
-    <section aria-label={t('lh3.skills')}>
-      <h2 className="text-[16px] font-bold text-ink">{t('lh3.skills')}</h2>
-      <Card className="mt-3 p-4">
-        <ul className="grid gap-2.5">
-          {list.map((o) => (
-            <li key={o.outcome} className="flex items-start gap-2.5">
-              <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', SKILL_TONE[o.status])}>{t(`rw.st.${o.status}`)}</span>
-              <span className="min-w-0 flex-1 text-[13px] leading-snug text-ink">{o.text}</span>
-              {o.status !== 'strong' && <Link to={`/learn/enrolments/${eid}/simulators/${o.practise}?run=practice`} className="shrink-0 text-[12px] font-semibold text-brand hover:underline">{t('rw.practise')}</Link>}
-            </li>
-          ))}
-        </ul>
-        <Link to="/learn/progress" className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">{t('lh3.allSkills')}<ArrowRight className="size-3.5" /></Link>
-      </Card>
-    </section>
+    <>
+      <section aria-label={t('lh3.skills')} className={CARD}>
+        <div className="flex items-baseline justify-between gap-2"><h2 className={EYEBROW}>{t('lh4.mySkills')}</h2>
+          <span className="text-[12px] text-muted">{t('lh4.canDoOf', { n: r.strengths.filter((o) => o.status === 'strong').length, total: r.strengths.length })}</span></div>
+        {list.length === 0 ? <p className="mt-3 text-[13px] text-muted">{t('lh4.noSkills')}</p> : (
+          <ul className="mt-3 grid gap-2.5">
+            {list.map((o) => (
+              <li key={o.outcome} className="flex items-start gap-2.5">
+                <span className={cx('shrink-0 rounded-md px-2 py-0.5 text-[12px] font-bold', SKILL_TONE[o.status])}>{t(`lh4.st.${o.status}`)}</span>
+                <span className="min-w-0 text-[13px] leading-snug text-ink">{o.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {weakest && <Link to={`/learn/enrolments/${eid}/simulators/${weakest.practise}?run=practice`} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold text-ink hover:border-brand"><Target className="size-4 text-[#B42318]" />{t('lh4.weakest')}</Link>}
+        <Link to="/learn/progress" className="ml-3 inline-flex items-center gap-1 text-[12px] font-semibold text-brand hover:underline">{t('lh3.allSkills')}</Link>
+      </section>
+      <Link to={`/learn/enrolments/${eid}/rewards`} aria-label={t('lh4.passport')} className={cx(CARD, 'block hover:border-brand')}>
+        <h2 className={EYEBROW}>{t('lh4.passport')}</h2>
+        <p className="mt-1 text-[13px] text-muted">{t('lh4.badges', { n: earned.length })}</p>
+        <p className="mt-2 flex gap-1.5 text-[28px] leading-none">{r.badges.slice(0, 6).map((b) => <span key={b.id} className={b.earned ? '' : 'opacity-25 grayscale'} aria-hidden>{BADGE_ICON[b.id] ?? '🏅'}</span>)}</p>
+      </Link>
+    </>
   );
 }
 
