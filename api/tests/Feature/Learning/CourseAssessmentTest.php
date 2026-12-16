@@ -90,6 +90,20 @@ final class CourseAssessmentTest extends AccessTestCase
         $this->assertNotEmpty($done['weak_units']);
         $this->assertNotContains($firstUnit, $done['weak_units']);
         $this->assertNotNull($done['next_try_at']);
+        // U5-4a (preview T3): the provider sees this paper: its reference, every question with the answer and whether it was right.
+        [, $admin] = $this->person($this->ubuntu, 'tp_admin');
+        $staff = $this->fresh()->getJson($this->url("/enrolments/{$eid}/course-assessments/{$paper['id']}"), $this->bearer($admin))->assertOk()->json('data');
+        $this->assertMatchesRegularExpression('/^MID-[0-9A-F]{4}$/', $staff['paper']);
+        $this->assertCount(count($paper['questions']), $staff['items']);
+        $this->assertTrue($staff['answers_kept']);
+        $first = collect($staff['items'])->firstWhere('unit', $firstUnit);
+        $this->assertTrue($first['right']);
+        $this->assertSame($first['right_answer'], $first['answer']);
+        $this->assertFalse(collect($staff['items'])->firstWhere(fn ($q) => $q['unit'] !== $firstUnit)['right']);
+        $this->assertNotSame('', $staff['unit_titles'][(string) $firstUnit]);
+        $this->assertNotSame('', $staff['items'][0]['prompt']);
+        // The learner can't open the staff view.
+        $this->fresh()->getJson($this->url("/enrolments/{$eid}/course-assessments/{$paper['id']}"), $this->bearer($this->token))->assertForbidden();
 
         // A retake waits three days; then it is a fresh paper (other questions first) and another unseen job.
         $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/mid")->assertUnprocessable();
@@ -138,6 +152,10 @@ final class CourseAssessmentTest extends AccessTestCase
         $this->assertSame(['practice', 'job', 'job', 'job'], array_reverse(array_column($r['simulators'], 'mode'))); // newest first
         $topic = collect($r['topics'])->firstWhere('unit', $withSims[0]);
         $this->assertSame(['practice' => 1, 'jobs' => 2, 'best_job' => 90], array_intersect_key($topic, ['practice' => 1, 'jobs' => 1, 'best_job' => 1]));
+        // U5-4a (preview T2): the average real job, the first (for the trend), and the weakest criteria across tries.
+        $this->assertSame(['avg_job' => 80, 'first_job' => 90], array_intersect_key($topic, ['avg_job' => 1, 'first_job' => 1]));
+        $this->assertArrayHasKey('weak', $r);
+        $this->assertArrayHasKey('critical', $r['simulators'][0]);
         // Best real job per topic, averaged over the topics with simulators (untried topics count 0).
         $this->assertSame((int) round((90 + 50) / count($r['topics'])), $r['consolidated']['mark']);
         $this->assertSame(2, $r['consolidated']['with_job']);

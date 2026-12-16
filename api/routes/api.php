@@ -195,6 +195,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/cohorts/{cohort}/report', [PerformanceController::class, 'cohort'])->whereUuid('cohort')->name('reports.cohort');
                 // U3-2: every try and assessment attempt, the consolidated mark, the class marks book.
                 Route::get('/enrolments/{enrolment}/attempts', [AttemptReportController::class, 'learner'])->whereUuid('enrolment')->name('reports.learner.attempts');
+                Route::get('/enrolments/{enrolment}/course-assessments/{assessment}', [AttemptReportController::class, 'paper'])->whereUuid(['enrolment', 'assessment'])->name('reports.learner.paper'); // U5-4a
                 Route::get('/cohorts/{cohort}/marks', [AttemptReportController::class, 'cohort'])->whereUuid('cohort')->name('reports.cohort.marks');
             });
             Route::get('/enrolments/{enrolment}/attempts.csv', [AttemptReportController::class, 'learnerCsv'])->whereUuid('enrolment')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.learner.attempts.csv'); // U3-2

@@ -6,7 +6,9 @@ namespace App\Http\Controllers\Api\V1\Reports;
 
 use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
+use App\Learning\CourseAssessments;
 use App\Models\Cohort;
+use App\Models\CourseAssessment;
 use App\Models\Enrolment;
 use App\Models\User;
 use App\Reports\AttemptReports;
@@ -27,6 +29,14 @@ final class AttemptReportController extends Controller
     public function learner(Enrolment $enrolment): JsonResponse
     {
         return response()->json(['data' => $this->reports->learner($enrolment)])->header('Cache-Control', 'private, no-store');
+    }
+
+    /** U5-4a (preview T3): one mid-course or final attempt: every question, the answer, right or not, by topic, and the jobs. */
+    public function paper(Enrolment $enrolment, CourseAssessment $assessment, CourseAssessments $assessments): JsonResponse
+    {
+        abort_unless($assessment->enrolment_id === $enrolment->id, 404);
+
+        return response()->json(['data' => $assessments->staffPaper($assessment)])->header('Cache-Control', 'private, no-store');
     }
 
     public function learnerCsv(Request $request, Enrolment $enrolment): Response
