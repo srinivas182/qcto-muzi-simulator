@@ -27,9 +27,9 @@ export default function Learners() {
   const manage = can(session, 'learners.manage');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [adding, setAdding] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [params] = useSearchParams();
+  const [adding, setAdding] = useState(params.get('add') === '1'); // U5-2: "+ Add learners" on the provider home
+  const [importing, setImporting] = useState(false);
   const [openId, setOpenId] = useState<string | null>(params.get('open')); // e.g. from an accepted application
   const list = useQuery({ queryKey: ['learners'], queryFn: () => api<List>('/learners') });
 

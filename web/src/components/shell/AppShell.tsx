@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { AccessGuard } from '../../app/access';
 import { activeItem, sections } from '@simuwork/core';
-import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
+import { ChevronDown, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
 import { AREA } from '../../lib/area';
 import { navIcon } from '../../lib/icons';
 import { LOCALES, sectionKey, useI18n, type Locale } from '../../lib/i18n';
@@ -18,31 +18,8 @@ import { LearnerBar } from './LearnerBar';
 import type { PaletteItem } from './palette';
 import { Tour, TOUR_EVENT } from './Tour';
 
-const COLLAPSE_KEY = 'sw-nav-collapsed';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-function BrandMark({ session, collapsed }: { session: Session; collapsed: boolean }) {
-  const { t } = useI18n();
-  const branding = session.tenant?.branding;
-  const name = branding?.display_name ?? t('auth.hqTitle');
-  return (
-    <div className="flex h-16 items-center gap-3 px-4">
-      {branding?.logo_url ? (
-        <img src={branding.logo_url} alt="" className="size-9 shrink-0 rounded-xl bg-white object-contain p-1" />
-      ) : (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand text-[15px] font-bold text-white shadow-inner">
-          {name.slice(0, 1)}
-        </span>
-      )}
-      {!collapsed && (
-        <div className="min-w-0">
-          <div className="truncate text-[15px] font-bold text-white">{name}</div>
-          {AREA === 'hq' && <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">{t('shell.hq')}</div>}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** Scroll only the menu (never the page) so the current item is visible. */
 function revealInMenu(menu: HTMLElement | null) {
@@ -157,13 +134,6 @@ export function AppShell({ session }: { session: Session }) {
   const location = useLocation();
   const signOut = useSignOut();
   const changeLocale = useChangeLocale(true);
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(COLLAPSE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -176,15 +146,6 @@ export function AppShell({ session }: { session: Session }) {
   }, [items.length, learnerOnly, needStaff, needHq, session.area]);
   const current = activeItem(items, location.pathname);
 
-  const toggleCollapsed = () =>
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
-      } catch {
-        /* ignore */
-      }
-      return !c;
-    });
 
   const doSignOut = useCallback(() => signOut.mutate(undefined, { onSettled: () => navigate('/sign-in', { replace: true }) }), [signOut, navigate]);
 
@@ -234,27 +195,18 @@ export function AppShell({ session }: { session: Session }) {
         {t('shell.skip')}
       </a>
 
-      {!learnerOnly && (
-        <aside className={cx('sticky top-0 hidden h-dvh shrink-0 flex-col bg-nav transition-[width] duration-200 lg:flex', collapsed ? 'w-[76px]' : 'w-64')}>
-          <BrandMark session={session} collapsed={collapsed} />
-          <NavList items={items} collapsed={collapsed} />
-          <button
-            onClick={toggleCollapsed}
-            className="m-3 flex h-9 items-center justify-center gap-2 rounded-xl text-[13px] font-medium text-white/60 hover:bg-white/[0.07] hover:text-white"
-            aria-label={collapsed ? t('shell.expand') : t('shell.collapse')}
-          >
-            {collapsed ? <ChevronsRight className="size-4" /> : <><ChevronsLeft className="size-4" />{t('shell.collapse')}</>}
-          </button>
-        </aside>
-      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <SupportBanner session={session} />
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-bg/85 px-3 backdrop-blur-md sm:px-5">
           {!learnerOnly && (
-            <button onClick={() => setMobileOpen(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-ink hover:bg-surface-2 lg:hidden" aria-label={t('shell.menu')}>
-              <Menu className="size-5" />
-            </button>
+            <>
+              <button onClick={() => setMobileOpen(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-ink hover:bg-surface-2 lg:hidden" aria-label={t('shell.menu')}>
+                <Menu className="size-5" />
+              </button>
+              <div className="mr-3"><BrandInline session={session} /></div>
+              <TopNav items={items} onMore={() => setMobileOpen(true)} />
+            </>
           )}
           {learnerOnly && (
             <>
@@ -269,16 +221,6 @@ export function AppShell({ session }: { session: Session }) {
               </nav>
             </>
           )}
-          <div className="hidden min-w-0 items-center gap-2 text-[14px] md:flex">
-            {current && !learnerOnly && (
-              <>
-                <span className="text-muted">{tx(sectionKey(current.section), current.section)}</span>
-                <span className="text-line">/</span>
-                <span className="truncate font-semibold text-ink">{tx('nav.' + current.id, current.label)}</span>
-              </>
-            )}
-          </div>
-
           <div className="ml-auto flex items-center gap-1">
             {learnerOnly && AREA === 'tenant' && <LearnerBar />}
             <button
@@ -355,8 +297,50 @@ export function AppShell({ session }: { session: Session }) {
   );
 }
 
+/**
+ * U5-2/U5-3 (approved previews T1 and H1, 16 Dec 2026): staff and HQ get a short top bar with the everyday pages
+ * (a provider: Home, Classes, Learners, Reports, Seats; HQ: Programmes, Providers, Packages, Reviews, Integrations).
+ * Everything else is one click away under "All menus", grouped as before. People with only a few pages see them all.
+ */
+export const TOP_IDS = ['admin', 'admin.cohorts', 'teach', 'admin.learners', 'admin.reports', 'admin.licences', 'assess', 'moderate', 'mentor', 'review',
+  'hq.programmes', 'hq.providers', 'hq.packages', 'hq.review', 'hq.settings'];
+export const TOP_MAX = 5;
+
+export function topItems(items: NavItem[]): { top: NavItem[]; more: NavItem[] } {
+  if (items.length <= TOP_MAX + 1) return { top: items, more: [] };
+  const has = (id: string) => items.some((i) => i.id === id);
+  // A manager's Classes already covers "My classes"; a facilitator without it keeps My classes.
+  const ids = TOP_IDS.filter((id) => !(id === 'teach' && has('admin.cohorts')));
+  const top = ids.map((id) => items.find((i) => i.id === id)).filter((i): i is NavItem => i !== undefined).slice(0, TOP_MAX);
+  return { top, more: items.filter((i) => !top.includes(i)) };
+}
+
+function TopNav({ items, onMore }: { items: NavItem[]; onMore: () => void }) {
+  const { t, tx } = useI18n();
+  const location = useLocation();
+  const current = activeItem(items, location.pathname);
+  const { top, more } = topItems(items);
+  const inMore = more.some((i) => i.id === current?.id);
+  return (
+    <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+      {top.map((item) => (
+        <NavLink key={item.id} to={item.path} end={item.path === '/admin' || item.path === '/hq'} data-tour={`nav:${item.id}`}
+          className={() => cx('rounded-xl px-3 py-2 text-[14px] font-semibold', current?.id === item.id ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
+          {tx('nav.top.' + item.id, tx('nav.' + item.id, item.label))}
+        </NavLink>
+      ))}
+      {more.length > 0 && (
+        <button type="button" onClick={onMore} className={cx('inline-flex items-center gap-1 rounded-xl px-3 py-2 text-[14px] font-semibold', inMore ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
+          {inMore && current ? tx('nav.' + current.id, current.label) : t('shell.allMenus')}<ChevronDown className="size-4" aria-hidden />
+        </button>
+      )}
+    </nav>
+  );
+}
+
 function BrandInline({ session }: { session: Session }) {
-  const b = session.tenant?.branding;
+  const { t } = useI18n();
+  const b = session.tenant?.branding ?? { display_name: t('auth.hqTitle'), logo_url: null };
   return (
     <NavLink to={homePath(session)} className="flex items-center gap-2.5">
       {b?.logo_url ? <img src={b.logo_url} alt="" className="size-8 rounded-lg object-contain" /> : <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white">{(b?.display_name ?? 'S').slice(0, 1)}</span>}

@@ -7,7 +7,6 @@ namespace App\Staff;
 use App\Assessment\AssessorWorkspace;
 use App\Attendance\Attendance;
 use App\Learning\CohortProgress;
-use App\Models\Activity;
 use App\Models\Attempt;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
@@ -33,7 +32,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class StaffToday
 {
-    public function __construct(private readonly AssessorWorkspace $assess) {}
+    public function __construct(private readonly AssessorWorkspace $assess, private readonly ProviderBoard $board) {}
 
     /** @return array<string, mixed> */
     public function for(User $user): array
@@ -71,8 +70,9 @@ final class StaffToday
         }
         if ($user->hasPermission('attendance.mark') || $user->hasPermission('staff.manage')) {
             $scope = $this->scope($user);
-            $out['live'] = $this->live($scope);
+            $out['live'] = $this->board->live($scope);
             $out['needs'] = $this->needs($user, $scope, $out, $now);
+            $out['board'] = $this->board->for($scope, $now); // U5-2: the provider home (preview T1)
         }
 
         return $out;
@@ -128,25 +128,6 @@ final class StaffToday
     public function quiet(Builder $scope): array
     {
         return array_values((clone $scope)->whereNotNull('started_at')->get()->filter(fn (Enrolment $e) => CohortProgress::atRisk($e))->all());
-    }
-
-    /**
-     * U3-1: learners in a simulator or lesson right now (started in the last 15 minutes, not finished), first names only.
-     *
-     * @param  Builder<Enrolment>  $scope
-     * @return array{count: int, people: list<array{name: string, activity: string, mode: string, minutes: int}>}
-     */
-    private function live(Builder $scope): array
-    {
-        $runs = Attempt::query()->whereIn('enrolment_id', (clone $scope)->select('id'))->whereNull('finished_at')->where('started_at', '>=', now()->subMinutes(15))
-            ->orderByDesc('started_at')->get(['enrolment_id', 'activity_id', 'mode', 'started_at'])->unique('enrolment_id')->values();
-        $names = Enrolment::query()->whereIn('enrolments.id', $runs->pluck('enrolment_id'))->join('learners', 'learners.id', '=', 'enrolments.learner_id')->pluck('learners.first_names', 'enrolments.id');
-        $titles = Activity::query()->whereIn('id', $runs->pluck('activity_id'))->pluck('title', 'id');
-
-        return ['count' => $runs->count(), 'people' => $runs->take(6)->map(fn (Attempt $a) => [
-            'name' => (string) (strtok((string) ($names[$a->enrolment_id] ?? ''), ' ') ?: ''), 'activity' => (string) ($titles[$a->activity_id] ?? ''), 'mode' => $a->mode,
-            'minutes' => max(1, (int) ceil($a->started_at->diffInSeconds(now()) / 60)),
-        ])->all()];
     }
 
     /** @return array{used: int, total: int, ending_soon: int} */

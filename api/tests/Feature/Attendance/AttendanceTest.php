@@ -12,6 +12,7 @@ use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
 use App\Models\Centre;
 use App\Models\Cohort;
+use App\Models\CourseAssessment;
 use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LicencePool;
@@ -253,9 +254,31 @@ final class AttendanceTest extends AccessTestCase
         $this->assertSame(['id' => 'quiet', 'count' => 1, 'to' => '/admin/reports', 'action' => 'nudge'], $m['needs'][0]);
         $this->assertContains('seats_free', array_column($m['needs'], 'id'));
         $this->assertSame(1, $m['live']['count']);
-        $this->assertSame('Thandi', $m['live']['people'][0]['name']); // first name only
+        $this->assertSame('Thandi N.', $m['live']['people'][0]['name']); // U5-2: first name and the surname's initial (preview T1)
+        $this->assertNull($m['live']['people'][0]['left']); // practice has no clock
         $this->assertSame(10, $m['seats']['total']);
         $this->assertSame(2, $m['seats']['used']);
+
+        // U5-2 (preview T1): the board. Stuck in practice (4 tries this week, best under 50), a real job failed on a
+        // safety step, and a failed mid-course waiting for its retake, each per learner; the headline numbers and the class.
+        app(TenantContext::class)->runAs($this->ubuntu, function () use ($sipho, $thandi, $activity): void {
+            foreach ([20, 30, 35, 40] as $i => $score) {
+                Attempt::query()->create(['client_id' => (string) Str::uuid(), 'enrolment_id' => $sipho->id, 'activity_id' => $activity, 'mode' => 'practice', 'content_version' => 1, 'started_at' => now()->subHours(5 - $i), 'finished_at' => now()->subHours(5 - $i)->addMinutes(9), 'completed' => true, 'score' => $score, 'duration_seconds' => 540, 'result' => ['passed' => false]]);
+            }
+            Attempt::query()->create(['client_id' => (string) Str::uuid(), 'enrolment_id' => $thandi->id, 'activity_id' => $activity, 'mode' => 'job', 'content_version' => 1, 'started_at' => now()->subHours(2), 'finished_at' => now()->subHours(2)->addMinutes(12), 'completed' => true, 'score' => 55, 'duration_seconds' => 720, 'result' => ['passed' => false, 'critical' => true]]);
+            Attempt::query()->create(['client_id' => (string) Str::uuid(), 'enrolment_id' => $sipho->id, 'activity_id' => $activity, 'mode' => 'job', 'content_version' => 1, 'started_at' => now()->subHours(3), 'finished_at' => now()->subHours(3)->addMinutes(12), 'completed' => true, 'score' => 81, 'duration_seconds' => 720, 'result' => ['passed' => true]]);
+            CourseAssessment::query()->create(['enrolment_id' => $thandi->id, 'stage' => 'mid', 'attempt' => 1, 'paper' => [], 'jobs' => [], 'started_at' => now()->subDay(), 'deadline_at' => now()->subDay()->addHour(), 'score' => 52, 'passed' => false, 'finished_at' => now()->subDay()->addMinutes(40)]);
+        });
+        $b = $this->fresh()->getJson($this->url('/staff/today'), $this->bearer($this->admin))->assertOk()->json('data.board');
+        $this->assertSame(['safety', 'stuck', 'retake'], array_column($b['cases'], 'kind'));
+        $this->assertSame(['Thandi N.', 'Sipho N.', 'Thandi N.'], array_column($b['cases'], 'learner'));
+        $this->assertSame(['tries' => 4, 'score' => 40], ['tries' => $b['cases'][1]['tries'], 'score' => $b['cases'][1]['score']]);
+        $this->assertSame('mid', $b['cases'][2]['stage']);
+        $this->assertSame(1, $b['kpis']['jobs_passed']);
+        $this->assertSame(52, $b['kpis']['mid_avg']);
+        $this->assertSame(2, $b['kpis']['active_week']);
+        $this->assertSame(1, $b['classes'][0]['jobs_passed']);
+        $this->assertSame(52, $b['classes'][0]['mid_avg']);
 
         // One click reminds every quiet learner, within the weekly limit.
         $this->fresh()->postJson($this->url('/staff/today/nudge-quiet'), [], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.sent', 1);
