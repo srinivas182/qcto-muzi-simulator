@@ -6,6 +6,7 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 const InterviewBoard = lazy(() => import('../admin/InterviewBoard'));
+const StipendProofs = lazy(() => import('../admin/StipendProofs'));
 
 type Item = { project_id: string; project: string; company: string; ends_on: string; learners: number };
 type Learner = { enrolment_id: string; name: string; class: string; centre: string; status: string; placement: { site: string | null; mentor_name: string; mentor_phone: string; starts_on: string; mentor_over: boolean } | null };
@@ -33,6 +34,7 @@ export default function CompanyHome() {
               )}
               {current && <ProjectLearners id={current} />}
               {current && <Suspense fallback={null}><InterviewBoard projectId={current} company /></Suspense>}
+              {current && <Suspense fallback={null}><StipendProofs projectId={current} company /></Suspense>}
             </>
           )}
     </div>

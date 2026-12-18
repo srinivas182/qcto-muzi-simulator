@@ -70,6 +70,7 @@ use App\Http\Controllers\Api\V1\Programmes\SimulatorReviewController;
 use App\Http\Controllers\Api\V1\Projects\CompanyController;
 use App\Http\Controllers\Api\V1\Projects\CompanyPortalController;
 use App\Http\Controllers\Api\V1\Projects\ProjectController;
+use App\Http\Controllers\Api\V1\Projects\StipendController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\AddonController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
@@ -209,6 +210,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(false);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
+            Route::middleware(['permission:stipends.manage', 'throttle:60,1'])->group(function (): void { // U7-4b: monthly stipend proof (finance)
+                Route::get('/projects/{project}/stipends', [StipendController::class, 'index'])->whereUuid('project')->name('projects.stipends');
+                Route::post('/projects/{project}/stipends', [StipendController::class, 'store'])->whereUuid('project')->name('projects.stipends.store');
+                Route::get('/stipend-proofs/{proof}/{which}', [StipendController::class, 'file'])->whereUuid('proof')->whereIn('which', ['register', 'statement'])->name('stipends.file');
+            });
             Route::get('/learners/{learner}/bank', [ContractController::class, 'bank'])->whereUuid('learner')->middleware(['permission:stipends.manage', 'throttle:30,1'])->name('learners.bank'); // U7-3c
             // U7-2a: SETA projects (contracts), tranches and the board.
             Route::middleware('permission:projects.view')->group(function (): void {
@@ -236,6 +242,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:company.portal')->prefix('/company')->name('company.')->group(function (): void {
                 Route::get('/', [CompanyPortalController::class, 'index'])->name('index');
                 Route::get('/projects/{project}', [CompanyPortalController::class, 'show'])->whereUuid('project')->name('show');
+                Route::get('/projects/{project}/stipends', [StipendController::class, 'companyIndex'])->whereUuid('project')->name('stipends'); // U7-4b
+                Route::post('/projects/{project}/stipends', [StipendController::class, 'companyStore'])->whereUuid('project')->middleware('throttle:30,1')->name('stipends.store');
                 Route::get('/projects/{project}/interviews', [InterviewController::class, 'companyBoard'])->whereUuid('project')->name('interviews'); // U7-3b
                 Route::post('/projects/{project}/slots', [InterviewController::class, 'companyAddSlot'])->whereUuid('project')->middleware('throttle:60,1')->name('slots.store');
                 Route::delete('/projects/{project}/slots/{slot}', [InterviewController::class, 'companyRemoveSlot'])->whereUuid(['project', 'slot'])->name('slots.destroy');

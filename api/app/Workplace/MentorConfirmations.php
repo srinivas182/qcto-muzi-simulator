@@ -38,11 +38,11 @@ final class MentorConfirmations
     ) {}
 
     /** Make a new link (stopping any earlier one) and send it to the mentor. Returns the channel used. */
-    public function sendLink(Tenant $tenant, Workplace $w, User $actor): string
+    public function sendLink(Tenant $tenant, Workplace $w, ?User $actor): string
     {
         $token = Str::random(40);
         MentorLink::query()->where('workplace_id', $w->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
-        $link = MentorLink::query()->create(['workplace_id' => $w->id, 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(self::LINK_DAYS), 'created_by' => $actor->id]);
+        $link = MentorLink::query()->create(['workplace_id' => $w->id, 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(self::LINK_DAYS), 'created_by' => $actor?->id]);
         $learner = $w->enrolment->learner;
         $text = sprintf('%s: please confirm the workplace days of %s at %s. Open %s — a code will be sent to this phone.',
             $tenant->name, $learner->first_names, $w->employer, 'https://'.DomainService::primaryHost($tenant).'/m/'.$token);
@@ -51,6 +51,26 @@ final class MentorConfirmations
         $this->audit->record('workplace.mentor_link_sent', $w, null, ['channel' => $channel], $actor);
 
         return $channel;
+    }
+
+    /**
+     * U7-4b: days waiting more than a week get the mentor a fresh link (once a week per workplace).
+     *
+     * @return int links sent
+     */
+    public function nudgeOverdue(Tenant $tenant): int
+    {
+        $sent = 0;
+        $waiting = LogbookEntry::query()->where('status', 'submitted')->where('created_at', '<', now()->subDays(7))->distinct()->pluck('workplace_id');
+        foreach (Workplace::query()->with('enrolment.learner')->whereIn('id', $waiting)->get() as $w) {
+            if ($w->confirm_by !== 'link' || MentorLink::query()->where('workplace_id', $w->id)->where('created_at', '>', now()->subDays(7))->exists()) {
+                continue;
+            }
+            $this->sendLink($tenant, $w, null);
+            $sent++;
+        }
+
+        return $sent;
     }
 
     public function link(string $token): ?MentorLink
