@@ -11,6 +11,7 @@ use App\Models\ProgrammeSource;
 use App\Programmes\CurriculumDiff;
 use App\Programmes\GuideImporter;
 use App\Programmes\PackImports;
+use App\Programmes\SourceExcerpts;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
@@ -279,5 +280,13 @@ final class ModulePackTest extends AccessTestCase
         // The documents are kept by unit standard and kind; Word's lock file is skipped.
         $sources = app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->get(['module', 'kind'])->map(fn ($s) => "{$s->module} {$s->kind}")->sort()->values()->all(), platform: true);
         $this->assertSame([' curriculum', 'US12154 learner_guide', 'US14913 formative', 'US14913 learner_guide', 'US14917 learner_guide', 'US14917 memo'], $sources);
+
+        // 18 Dec 2026: each outcome finds its own unit standard's documents, and the Pack check shows them per unit standard.
+        $this->assertSame(['module' => 'US14917', 'anchors' => ['14917']], SourceExcerpts::locate("{$prefix}-US14917-SO1"));
+        $this->assertSame(['module' => 'US12154', 'anchors' => ['12154']], SourceExcerpts::locate("{$prefix}-US12154"));
+        $check = $this->fresh()->getJson($this->url('/platform/programmes/python-programmer/pack-check', self::HQ), $this->bearer($this->admin))->assertOk()->json('data.modules');
+        $this->assertSame(['US14917', 'US14913', 'US12154'], array_column($check, 'module'));
+        $this->assertSame('Explain computer architecture concepts', $check[0]['title']);
+        $this->assertSame(['learner_guide' => 1, 'workbook' => 0, 'practical' => 0, 'assessment' => 0, 'memo' => 1], $check[0]['documents']);
     }
 }

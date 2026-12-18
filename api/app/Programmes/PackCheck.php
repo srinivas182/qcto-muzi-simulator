@@ -46,7 +46,7 @@ final class PackCheck
                 if ($m === null) {
                     continue;
                 }
-                $modules[$m] ??= ['module' => $m, 'title' => trim((string) preg_replace('/^(?:KM|PM|WM)-?\d{2}\s*/', '', (string) $r->title)), 'codes' => []];
+                $modules[$m] ??= ['module' => $m, 'title' => trim((string) preg_replace('/^(?:(?:KM|PM|WM)-?\d{2}|US\s?\d{4,6})\s*/', '', (string) $r->title)), 'codes' => []];
                 $modules[$m]['codes'][] = (string) $r->code;
             }
         }
@@ -85,7 +85,7 @@ final class PackCheck
         if (str_word_count($text) < 20) {
             throw ValidationException::withMessages(['file' => "Could not read {$name}. If it is a scan, try a clearer copy; if it is an old Word file, save it as .docx."]);
         }
-        $module = $module !== null && preg_match('/^(?:(?:KM|PM|WM)-\d{2}|M\d{2})$/', $module) === 1 ? $module : ModulePack::module($name);
+        $module = $module !== null && preg_match('/^(?:(?:KM|PM|WM)-\d{2}|M\d{2}|US\d{4,6})$/', $module) === 1 ? $module : (ModulePack::module($name) ?? StandardsFolderPack::module($name));
         $kind = in_array($kind, self::UPLOAD_KINDS, true) ? $kind : ModulePack::kind($name);
         $sha = hash_file('sha256', (string) $upload->getRealPath()) ?: hash('sha256', $text);
         $path = "programme-sources/{$programme->id}/{$sha}.{$ext}";
