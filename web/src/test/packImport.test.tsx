@@ -47,4 +47,28 @@ describe('module pack import in the background', () => {
     const sent = calls.mock.calls.find(([u, i]) => String(u).endsWith('/sources') && (i as RequestInit)?.method === 'POST')![1] as RequestInit;
     expect((sent.body as FormData).get('module')).toBe('KM-03');
   });
+
+  it('U6-4: one plan shows what is made, the AI cost and (when ticked) the video cost, and builds it all', async () => {
+    const plan = { version: 4, outcomes: 33, material: true, live_as_made: false, make: { lessons: 15, simulators: 15, jobs: 30, questions: 240, tests: 15 },
+      ai: { zar: 305.03, items: 45, ready: true }, videos: { minutes: 12, zar: 444, ready: true, balance: { amount: 120, currency: 'usd' } },
+      month: { spent: 0, budget: 3500, left: 3500 }, fits: true };
+    const calls = mockApi({ '/platform/programmes': programmes, '/platform/programmes/technical-support/plan': { data: plan },
+      '/platform/programmes/technical-support/pilot': { data: { pilot_live: true } }, '/platform/programmes/technical-support/build': { data: { version: 4, outcomes: [], missing: { lesson: 0, simulator: 0, assessment: 0 }, progress: null, avatar: true } } }, hq());
+    renderAt('/hq/build?p=technical-support');
+    const card = await screen.findByLabelText('The plan and its cost');
+    expect(card).toHaveTextContent('The build makes 15 lessons, about 30 simulator jobs and about 240 questions');
+    expect(within(card).getByText('≈ R305.03')).toBeInTheDocument();
+    expect(within(card).getByText(/Not included/)).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Build all · ≈ R305.03' })).toBeInTheDocument();
+    fireEvent.click(within(card).getByLabelText('Add presenter videos'));
+    expect(within(card).getByText('≈ R444.00')).toBeInTheDocument();
+    expect(within(card).getByText(/Balance: 120.00 USD/)).toBeInTheDocument();
+    fireEvent.click(within(card).getByLabelText(/Live as each item is made/));
+    fireEvent.click(within(card).getByRole('button', { name: 'Build all · ≈ R749.03' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/build') && (i as RequestInit)?.method === 'POST')).toBe(true));
+    const pilot = calls.mock.calls.find(([u]) => String(u).endsWith('/pilot'))![1] as RequestInit;
+    expect(JSON.parse(String(pilot.body))).toEqual({ on: true });
+    const build = calls.mock.calls.find(([u, i]) => String(u).endsWith('/build') && (i as RequestInit)?.method === 'POST')![1] as RequestInit;
+    expect(JSON.parse(String(build.body))).toEqual({ kinds: ['lesson', 'simulator', 'assessment'], videos: true });
+  });
 });

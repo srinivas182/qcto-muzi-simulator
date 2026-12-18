@@ -48,6 +48,11 @@ return [
         'usd_zar' => (float) env('USD_ZAR', 18.5),
     ],
 
+    // U6-4: the presenter-video price per minute (USD), for the plan's cost estimate. Unset: the plan shows minutes only.
+    'heygen' => [
+        'usd_per_minute' => env('HEYGEN_USD_PER_MINUTE'),
+    ],
+
     // P2c: the code runner (runner/), on the internal sandbox network. Never reachable from the internet.
     'runner' => [
         'url' => env('RUNNER_URL', 'http://127.0.0.1:8080'),

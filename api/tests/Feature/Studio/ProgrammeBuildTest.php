@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Studio;
 
+use App\Ai\AiUsage;
 use App\Jobs\LaunchProgramme;
 use App\Jobs\RunProgrammeBuild;
 use App\Learning\ActivityCatalogue;
@@ -19,6 +20,7 @@ use App\Programmes\ClassTasks;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeBuild;
 use App\Programmes\ProgrammeLaunch;
+use App\Programmes\ProgrammePlan;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
@@ -396,5 +398,24 @@ final class ProgrammeBuildTest extends AccessTestCase
         $this->assertSame(15, $content['workbench']['tests'][0]['expect']); // worked out by running the solution, never the AI's own
         $this->assertEquals(['file' => 'PY Programming Workbook.docx', 'where' => 'Activity 5.1', 'task' => 'Add up the VAT on invoices'], $content['source']);
         $this->assertSame($code, $content['outcome']);
+    }
+
+    /** U6-4: one plan: what the build makes, the AI cost against the budget, and the video minutes and cost separately. */
+    public function test_u6_4_the_plan_shows_what_is_made_and_the_ai_and_video_costs_apart(): void
+    {
+        config(['services.heygen.usd_per_minute' => 2, 'services.anthropic.usd_zar' => 18]);
+        $missing = app(ProgrammeBuild::class)->board(app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true))['missing'];
+        $plan = $this->hq('GET', '/programmes/systems-support/plan')->assertOk()->json('data');
+        $this->assertSame($missing['lesson'], $plan['make']['lessons']);
+        $this->assertSame($missing['assessment'] * ProgrammeBuild::QUESTIONS + $missing['lesson'] * ProgrammePlan::BANK_PER_LESSON, $plan['make']['questions']);
+        $this->assertFalse($plan['material']); // no module pack: made from the QCTO outcomes
+        $this->assertEquals(AiUsage::estimate($missing)['zar'], $plan['ai']['zar']);
+        $minutes = (int) ceil($missing['lesson'] * ProgrammePlan::VIDEO_MINUTES_PER_LESSON);
+        $this->assertSame($minutes, $plan['videos']['minutes']);
+        $this->assertEquals(round($minutes * 2 * 18, 2), $plan['videos']['zar']);
+        $this->assertTrue($plan['fits']);
+
+        config(['services.heygen.usd_per_minute' => null]);
+        $this->assertNull($this->hq('GET', '/programmes/systems-support/plan')->json('data.videos.zar')); // no price set: minutes only
     }
 }

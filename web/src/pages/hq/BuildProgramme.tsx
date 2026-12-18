@@ -11,6 +11,7 @@ import { useSignedIn } from '../../app/access';
 import { can } from '../../lib/session';
 import { PackDiff } from './PackDiff';
 import { PackCheck } from './PackCheck';
+import { PlanCard } from './PlanCard';
 import { BuildProgress, type BuildState } from './BuildProgress';
 
 type Kind = 'lesson' | 'simulator' | 'assessment';
@@ -52,6 +53,7 @@ export default function BuildProgramme() {
       </label>
       {can(session, 'programmes.manage') && <CurriculumStep code={code} hasDraft={!!current?.draft} />}
       <PackCheck code={code} canEdit={can(session, 'content.author')} />
+      <PlanCard code={code} canBuild={can(session, 'content.author')} canGoLive={can(session, 'roles.manage_platform')} />
       <BuildSteps code={code} />
     </div>
   );

@@ -559,6 +559,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/programmes/{programme}/topics', [ReadinessController::class, 'topics'])->middleware('permission:content.author|content.review|content.publish')->name('programmes.topics'); // U4-2
             Route::put('/readiness/budget', [ReadinessController::class, 'budget'])->middleware('permission:settings.manage')->name('readiness.budget');
             Route::post('/programmes/{programme}/build', [ProgrammeBuildController::class, 'start'])->middleware(['permission:content.author', 'throttle:6,1'])->name('programmes.build.start');
+            Route::get('/programmes/{programme}/plan', [ProgrammeBuildController::class, 'plan'])->middleware('permission:content.author|content.review|content.publish')->name('programmes.plan');
             Route::get('/programmes/{programme}/pack-check', [ProgrammeBuildController::class, 'packCheck'])->middleware('permission:content.author|content.review|content.publish')->name('programmes.pack.check');
             Route::post('/programmes/{programme}/sources', [ProgrammeBuildController::class, 'addSource'])->middleware(['permission:content.author', 'throttle:30,1'])->name('programmes.sources.add');
             Route::post('/programmes/{programme}/build/{action}', [ProgrammeBuildController::class, 'control'])->whereIn('action', ['pause', 'resume', 'stop'])->middleware(['permission:content.author', 'throttle:20,1'])->name('programmes.build.control');
