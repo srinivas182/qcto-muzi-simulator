@@ -14,6 +14,7 @@ import { can, useSession } from '../../lib/session';
 import { WorkplaceDrawer } from '../../components/WorkplaceDrawer';
 
 const ClassMastery = lazy(() => import('../../components/cohorts/ClassMastery')); // P5-2
+const ClassExit = lazy(() => import('./ClassExit')); // U7-5b
 
 const TONE: Record<EnrolmentStatus, 'success' | 'warning' | 'neutral' | 'danger'> = { enrolled: 'warning', active: 'success', completed: 'success', withdrawn: 'neutral', no_show: 'neutral' };
 const firstError = (e: unknown, fallback: string) => (e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : fallback);
@@ -110,6 +111,7 @@ export default function CohortDetail() {
         {/* J1 */}
         <ClassPath cohortId={c.id} />
         <Suspense fallback={null}><ClassMastery cohortId={c.id} /></Suspense>
+        <Suspense fallback={null}><ClassExit cohortId={c.id} manage={enrolRight && !c.archived} /></Suspense>
         </div>
 
         <div className="space-y-5">

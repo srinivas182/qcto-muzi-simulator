@@ -8,6 +8,7 @@ use App\Learners\IdNumbers;
 use App\Models\Company;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\LogbookEntry;
 use App\Models\Project;
 use App\Models\Tenant;
 use App\Models\Workplace;
@@ -37,6 +38,8 @@ final class FieldDictionary
         'enrolment.start' => ['Start date', 'date'], 'enrolment.end' => ['End date', 'date'],
         'employer.registration_number' => ['Employer registration number', 'text'], 'employer.sdl_number' => ['Employer SDL number', 'text'],
         'employer.address' => ['Employer address', 'text'], 'employer.contact' => ['Employer contact person', 'text'], 'employer.name' => ['Employer', 'text'],
+        'workplace.hours' => ['Workplace hours confirmed', 'text'], 'workplace.days' => ['Workplace days confirmed', 'text'],
+        'workplace.from' => ['Workplace experience from', 'date'], 'workplace.to' => ['Workplace experience to', 'date'],
         'mentor.phone' => ['Mentor phone', 'text'], 'mentor.name' => ['Mentor', 'text'],
         'assessor.registration_number' => ['Assessor registration number', 'text'], 'assessor.name' => ['Assessor', 'text'],
         'moderator.registration_number' => ['Moderator registration number', 'text'], 'moderator.name' => ['Moderator', 'text'],
@@ -187,9 +190,24 @@ final class FieldDictionary
             'enrolment.ended_on' => $enrolment->ended_at?->format('Y-m-d'), 'enrolment.ended_reason' => $enrolment->reason, 'enrolment.sor_number' => $enrolment->sor_number,
             'employer.name' => $workplace !== null ? $workplace->employer : $company?->name, 'employer.registration_number' => $company?->registration_number,
             'employer.sdl_number' => $company?->sdl_number, 'employer.address' => $company?->address, 'employer.contact' => $company?->contact_name, 'mentor.name' => $workplace?->mentor_name, 'mentor.phone' => $workplace?->mentor_phone,
+            ...self::workplaceDays($enrolment), // U7-5b
             'project.name' => $project?->name, 'project.funding_seta' => $project?->funding_seta, 'project.contract_number' => $project?->contract_number,
             'project.allowance' => $project?->allowance_cents !== null ? 'R '.number_format($project->allowance_cents / 100, 2, '.', ' ') : null,
         ];
+    }
+
+    /**
+     * U7-5b: confirmed workplace days for the Statement of Work Experience.
+     *
+     * @return array<string, string|null>
+     */
+    private static function workplaceDays(Enrolment $enrolment): array
+    {
+        $days = LogbookEntry::query()->where('enrolment_id', $enrolment->id)->where('status', 'confirmed');
+
+        return ['workplace.hours' => (string) (int) (clone $days)->sum('hours'), 'workplace.days' => (string) (clone $days)->count(),
+            'workplace.from' => (clone $days)->min('day') !== null ? Carbon::parse((string) (clone $days)->min('day'))->format('Y-m-d') : null,
+            'workplace.to' => (clone $days)->max('day') !== null ? Carbon::parse((string) (clone $days)->max('day'))->format('Y-m-d') : null];
     }
 
     /** @return array<string, string|null> a made-up learner for previews */
@@ -204,6 +222,7 @@ final class FieldDictionary
             'enrolment.start' => '2027-02-01', 'enrolment.end' => '2028-01-31', 'enrolment.ended_on' => null, 'enrolment.ended_reason' => null, 'enrolment.sor_number' => null,
             'employer.name' => 'Sample Employer (Pty) Ltd', 'employer.registration_number' => '2020/000000/07', 'employer.sdl_number' => 'L000000000',
             'employer.address' => '2 Sample Road, Johannesburg', 'employer.contact' => 'Sample Manager', 'mentor.name' => 'Sample Mentor', 'mentor.phone' => '+27 83 000 0000',
+            'workplace.hours' => '480', 'workplace.days' => '60', 'workplace.from' => '2027-03-01', 'workplace.to' => '2027-08-31',
             'assessor.name' => 'Sample Assessor', 'assessor.registration_number' => 'ASS/000/2027', 'moderator.name' => 'Sample Moderator', 'moderator.registration_number' => 'MOD/000/2027',
             'project.name' => 'Sample SETA project', 'project.funding_seta' => 'MICT SETA', 'project.contract_number' => 'SAMPLE-0001', 'project.allowance' => 'R 4 500',
         ];
