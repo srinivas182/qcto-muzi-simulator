@@ -72,6 +72,8 @@ export interface PracticeQuestion {
   explain: string;
   hint: string | null;
   lesson: string;
+  /** U6-3: the page of the learner's material it tests. */
+  source?: { file: string; where: string } | null;
 }
 
 export interface PracticeResult {

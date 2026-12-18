@@ -128,7 +128,31 @@ final class SourceExcerpts
 
         return "\n\nThe training provider's own material for these outcomes follows. Base facts, terms, steps and examples on it, never contradict it, "
             ."and write in your own words (no long copied passages):\n"
-            .implode("\n", array_map(fn ($e) => "--- From {$e['filename']} ---\n{$e['text']}", $excerpts));
+            .implode("\n", array_map(fn ($e) => "--- From {$e['filename']}".(in_array($e['kind'], ['memo', 'assessment'], true) ? ' (the summative assessment and its answers)' : '')." ---\n{$e['text']}", $excerpts));
+    }
+
+    /** U6-3: what the AI must add to every question, so it names the page it tests. */
+    public const CITE = ' Every question names where it comes from: "source":{"file":"one of the file names above, exactly","where":"the section, activity, '
+        .'question number or page, as the material names it"}. Start with the questions of the summative assessment and its memo for these outcomes '
+        .'(the same question, with the memo\'s answer), then add questions on what the guide and workbook teach. Never ask about something the material does not cover.';
+
+    /**
+     * U6-3: a question's or block's "where it comes from", kept only when it names one of the documents given to the AI.
+     *
+     * @param  list<string>|null  $files  the documents the AI was given; null keeps any well-formed reference (editing)
+     * @return array{file: string, where: string}|null
+     */
+    public static function ref(mixed $ref, ?array $files = null): ?array
+    {
+        if (! is_array($ref)) {
+            return null;
+        }
+        $file = mb_substr(trim((string) (is_scalar($ref['file'] ?? null) ? $ref['file'] : '')), 0, 255);
+        if ($file === '' || ($files !== null && ! in_array($file, $files, true))) {
+            return null;
+        }
+
+        return ['file' => $file, 'where' => mb_substr(trim((string) (is_scalar($ref['where'] ?? null) ? $ref['where'] : '')), 0, 80)];
     }
 
     /**

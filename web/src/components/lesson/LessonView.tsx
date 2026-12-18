@@ -218,7 +218,12 @@ function Check({ b, onAnswer }: { b: Extract<LessonBlock, { type: 'check' }>; on
         ))}
       </div>
       {retrying && <p role="status" className="mt-3 text-[14px] text-ink"><span className="font-semibold">{t('lv.notQuite')}</span> {b.hint || t('lv.tryOnce')}</p>}
-      {done && <p role="status" className="mt-3 text-[14px] text-ink"><span className="font-semibold">{t(right ? (picks.length > 1 ? 'lv.fixedIt' : 'lv.right') : 'lv.notQuite')}</span> {b.explain}</p>}
+      {done && <p role="status" className="mt-3 text-[14px] text-ink"><span className="font-semibold">{t(right ? (picks.length > 1 ? 'lv.fixedIt' : 'lv.right') : 'lv.notQuite')}</span> {b.explain}{b.source && <span className="mt-1 block text-[12px] font-semibold text-brand">{t('sim.fromClass', { where: classWhere(b.source) })}</span>}</p>}
     </fieldset>
   );
+}
+
+/** U6-3: "Workbook 3 · Activity 2", where a question comes from in the learner's own material. */
+export function classWhere(source: { file: string; where: string }): string {
+  return [source.file.replace(/\.(docx?|pdf|txt|md)$/i, ''), source.where].filter(Boolean).join(' · ');
 }
