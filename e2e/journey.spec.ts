@@ -105,6 +105,8 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await openOnPath(learner, 'simulators', /Replacing a cracked screen/);
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   const list = learner.getByRole('button', { name: 'List of parts' }); // W10: in 3D the parts list is folded away
+  // 18 Dec 2026: Chrome 159 loads the 3D scene more slowly; wait until either the folded list or the parts are there.
+  await expect(list.or(learner.getByRole('button', { name: SCREEN_REPAIR[0]!, exact: true }))).toBeVisible({ timeout: 30_000 });
   if (await list.isVisible()) await list.click();
   for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
