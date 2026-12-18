@@ -16,7 +16,7 @@ final class RolesApiTest extends AccessTestCase
         $response = $this->getJson($this->url('/roles'), $this->bearer($token))->assertOk();
 
         $keys = collect($response->json('data'))->pluck('key')->sort()->values()->all();
-        $this->assertSame(['assessor', 'centre_manager', 'facilitator', 'learner', 'moderator', 'qcto_reviewer', 'tp_admin'], $keys);
+        $this->assertSame(['assessor', 'centre_manager', 'company_contact', 'facilitator', 'learner', 'moderator', 'qcto_reviewer', 'tp_admin'], $keys);
         $learner = collect($response->json('data'))->firstWhere('key', 'learner');
         $this->assertSame(['Use simulators and courses'], $learner['permission_labels']);
         $this->assertSame(1, collect($response->json('data'))->firstWhere('key', 'tp_admin')['people']);

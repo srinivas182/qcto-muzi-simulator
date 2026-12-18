@@ -11,6 +11,7 @@ use App\Models\Invitation;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Projects\Companies;
 use App\Tenancy\DomainService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -117,6 +118,7 @@ final class InvitationService
             $invitation->forceFill(['accepted_at' => now(), 'accepted_user_id' => $user->id])->save();
             $this->roles->assignKey($user, $invitation->role);
             LearnerDirectory::linkAccount($invitation, $user);
+            Companies::linkAccount($invitation, $user); // U7-2b: a company contact's project access
             $this->audit->record('invitations.accepted', $user, null, ['role' => $invitation->role], $user);
 
             return $user;

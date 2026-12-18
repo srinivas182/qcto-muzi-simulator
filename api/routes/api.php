@@ -63,6 +63,8 @@ use App\Http\Controllers\Api\V1\Programmes\ReferencePageController;
 use App\Http\Controllers\Api\V1\Programmes\ReviewQueueController;
 use App\Http\Controllers\Api\V1\Programmes\SimulatorGalleryController;
 use App\Http\Controllers\Api\V1\Programmes\SimulatorReviewController;
+use App\Http\Controllers\Api\V1\Projects\CompanyController;
+use App\Http\Controllers\Api\V1\Projects\CompanyPortalController;
 use App\Http\Controllers\Api\V1\Projects\ProjectController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
@@ -199,6 +201,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::patch('/projects/{project}', [ProjectController::class, 'update'])->whereUuid('project')->name('projects.update');
                 Route::put('/projects/{project}/tranches', [ProjectController::class, 'tranches'])->whereUuid('project')->name('projects.tranches');
                 Route::put('/cohorts/{cohort}/project', [ProjectController::class, 'assign'])->whereUuid('cohort')->name('cohorts.project');
+            });
+            // U7-2b: contracting companies, their learners and their contacts' time-limited access.
+            Route::middleware(['permission:projects.manage', 'throttle:30,1'])->group(function (): void {
+                Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+                Route::post('/companies', [CompanyController::class, 'store'])->name('companies.store');
+                Route::patch('/companies/{company}', [CompanyController::class, 'update'])->whereUuid('company')->name('companies.update');
+                Route::get('/projects/{project}/companies', [CompanyController::class, 'project'])->whereUuid('project')->name('projects.companies');
+                Route::post('/projects/{project}/companies', [CompanyController::class, 'attach'])->whereUuid('project')->name('projects.companies.attach');
+                Route::post('/projects/{project}/companies/{company}/access', [CompanyController::class, 'invite'])->whereUuid(['project', 'company'])->name('projects.companies.invite');
+                Route::put('/enrolments/{enrolment}/company', [CompanyController::class, 'assign'])->whereUuid('enrolment')->name('enrolments.company');
+                Route::patch('/company-access/{access}', [CompanyController::class, 'extend'])->whereUuid('access')->name('company-access.extend');
+                Route::delete('/company-access/{access}', [CompanyController::class, 'end'])->whereUuid('access')->name('company-access.end');
+            });
+            Route::middleware('permission:company.portal')->prefix('/company')->name('company.')->group(function (): void {
+                Route::get('/', [CompanyPortalController::class, 'index'])->name('index');
+                Route::get('/projects/{project}', [CompanyPortalController::class, 'show'])->whereUuid('project')->name('show');
+                Route::put('/projects/{project}/learners/{enrolment}/placement', [CompanyPortalController::class, 'place'])->whereUuid(['project', 'enrolment'])->middleware('throttle:60,1')->name('place');
             });
             // U7-1b: a learner's documents filled from the template in force.
             Route::middleware('permission:learners.manage')->prefix('/documents')->name('documents.')->group(function (): void {

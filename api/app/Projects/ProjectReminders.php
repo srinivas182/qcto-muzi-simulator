@@ -20,7 +20,7 @@ final class ProjectReminders
 {
     public const DAYS = [14, 3];
 
-    public function __construct(private readonly Projects $projects) {}
+    public function __construct(private readonly Projects $projects, private readonly Companies $companies) {}
 
     public function run(Tenant $tenant): int
     {
@@ -47,6 +47,18 @@ final class ProjectReminders
                 Notification::send($person, new ProjectDeadlineReminder("SETA dates coming up: {$project->name}", implode(' ', $due), $url));
                 $sent++;
             }
+        }
+
+        // U7-2b: company access ending within 14 days (once per access).
+        foreach ($this->companies->endingSoon() as $access) {
+            $people ??= User::query()->where('status', User::STATUS_ACTIVE)->get()->filter(fn (User $u) => $u->hasPermission('projects.manage'));
+            $url = 'https://'.DomainService::primaryHost($tenant).'/admin/projects/'.$access->project_id;
+            foreach ($people as $person) {
+                Notification::send($person, new ProjectDeadlineReminder("Company access ending: {$access->company->name}",
+                    "{$access->name} ({$access->company->name}) can see {$access->project->name} until {$access->ends_on->format('j F Y')}. Extend the access if they still need it.", $url));
+                $sent++;
+            }
+            $access->update(['warned_at' => now()]);
         }
 
         return $sent;

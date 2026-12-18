@@ -49,7 +49,7 @@ return [
         'scope' => 'tenant',
         'description' => "Runs the provider's account: licences, people, branding, billing and reports.",
         'permissions' => ['*tenant'],
-        'exclude' => ['learning.use', 'review_pack.view', 'attendance.confirm_workplace'],
+        'exclude' => ['learning.use', 'review_pack.view', 'attendance.confirm_workplace', 'company.portal'],
     ],
     'centre_manager' => [
         'name' => 'Centre Manager',
@@ -84,6 +84,12 @@ return [
     ],
 
     // ---------------- External
+    'company_contact' => [
+        'name' => 'Company contact',
+        'scope' => 'external',
+        'description' => "A contracting company's contact: its learners, placements and mentors on one SETA project, until the access end date (U7-2b).",
+        'permissions' => ['company.portal'],
+    ],
     'qcto_reviewer' => [
         'name' => 'QCTO / Quality Partner Reviewer',
         'scope' => 'external',
