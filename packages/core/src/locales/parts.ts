@@ -32,7 +32,7 @@ export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb'
  * steps that follow. Loaded with the staff part (provider staff, HQ and company contacts), kept apart so no file
  * passes its 15 KB budget.
  */
-export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ivs', 'ctr', 'mcv', 'stp'] as const;
+export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ivs', 'ctr', 'mcv', 'stp', 'prp'] as const;
 
 /** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
 export const SIMS_PREFIXES = ['tsd'] as const;

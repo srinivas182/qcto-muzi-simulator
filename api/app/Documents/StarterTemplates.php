@@ -12,6 +12,9 @@ namespace App\Documents;
  */
 final class StarterTemplates
 {
+    /** Starters whose layout changed after release: a new starter version is added where the starter is still in use. */
+    public const REVISIONS = ['monitoring_report' => 2]; // U7-5a: live figures and issues
+
     private const LEARNER = [['Learner first names', 'learner.first_names'], ['Learner surname', 'learner.surname'], ['ID number', 'learner.id_number'], ['Date of birth', 'learner.date_of_birth'], ['Phone', 'learner.phone'], ['Email', 'learner.email'], ['Home address', 'learner.address']];
 
     private const PROGRAMME = [['Programme', 'programme.title'], ['SAQA ID', 'programme.saqa_id'], ['NQF level', 'programme.nqf_level'], ['Credits', 'programme.credits'], ['Certified by', 'programme.quality_body']];
@@ -63,8 +66,10 @@ final class StarterTemplates
                 'sections' => ['Provider' => [...self::PROVIDER, ['Contact', 'provider.contact']], 'Programme' => [...self::PROGRAMME, ...self::PROJECT, ['Class', 'class.name'], ['Learners for verification', 'class.learner_count']]],
                 'signs' => ['provider'], 'note' => 'Based on the ETQA-EX02 report layout.'],
             'monitoring_report' => ['title' => 'Quarterly monitoring report', 'route' => null,
-                'sections' => ['Project' => [...self::PROJECT, ['Training provider', 'provider.name'], ['Programme', 'programme.title'], ['Learners registered', 'class.learner_count'], ['Reporting period', 'date.quarter']]],
-                'signs' => ['provider'], 'note' => 'Progress, attendance, placements and issues are added from the live records.'],
+                'sections' => ['Project' => [...self::PROJECT, ['Training provider', 'provider.name'], ['Programme', 'programme.title'], ['Reporting period', 'report.period']],
+                    'Progress' => [['Learners registered', 'class.learner_count'], ['Learners active', 'report.active'], ['Learners who left', 'report.left'], ['Placed at a workplace', 'report.placed'],
+                        ['Attendance rate', 'report.attendance'], ['Workplace hours confirmed', 'report.hours'], ['Competent results', 'report.competent'], ['Stipend months proven', 'report.stipends'], ['Issues and actions', 'report.issues']]],
+                'signs' => ['provider'], 'note' => 'Figures come from the live records for the quarter; a table per centre is added after the form.'],
             'eisa_registration' => ['title' => 'EISA registration', 'route' => 'qcto',
                 'sections' => ['Learner' => array_slice(self::LEARNER, 0, 4), 'Qualification' => [...array_slice(self::PROGRAMME, 0, 2), ['Assessment centre / Quality Partner', 'programme.quality_partner'], ['Statement of Results number', 'enrolment.sor_number']]],
                 'signs' => ['learner', 'provider']],

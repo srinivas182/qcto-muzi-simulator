@@ -13,6 +13,7 @@ const ProjectCompanies = lazy(() => import('./ProjectCompanies'));
 const InterviewBoard = lazy(() => import('./InterviewBoard'));
 const ProjectContracts = lazy(() => import('./ProjectContracts'));
 const StipendProofs = lazy(() => import('./StipendProofs'));
+const ProjectReports = lazy(() => import('./ProjectReports'));
 
 const EVIDENCE = ['agreements', 'registration', 'registers', 'stipend_proof', 'progress_report', 'results', 'exit_verification'];
 type Row = { id?: string; name: string; amount: string; due_on: string; evidence: string[]; evidence_done: string[]; status: Tranche['status'] };
@@ -70,6 +71,7 @@ export default function ProjectDetail() {
       </Card>
 
       <Tranches project={p} manage={manage} onSaved={done} onError={fail} />
+      {manage && <Suspense fallback={null}><ProjectReports project={p} /></Suspense>}
 
       {manage && <Suspense fallback={null}><ProjectCompanies projectId={p.id} endsOn={p.ends_on} /></Suspense>}
       {manage && <Suspense fallback={null}><InterviewBoard projectId={p.id} company={false} /></Suspense>}

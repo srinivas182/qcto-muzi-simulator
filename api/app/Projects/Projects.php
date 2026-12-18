@@ -299,7 +299,7 @@ final class Projects
 
         return ['id' => $t->id, 'position' => $t->position, 'name' => $t->name, 'percent' => $t->percent !== null ? (float) $t->percent : null,
             'amount' => $t->amount_cents !== null ? $t->amount_cents / 100 : null, 'due_on' => $t->due_on?->toDateString(), 'status' => $t->status,
-            'claimed_on' => $t->claimed_on?->toDateString(), 'paid_on' => $t->paid_on?->toDateString(), 'evidence' => $items,
+            'claimed_on' => $t->claimed_on?->toDateString(), 'paid_on' => $t->paid_on?->toDateString(), 'pack_downloaded_at' => $t->pack_downloaded_at?->toIso8601String(), 'evidence' => $items,
             'ready' => collect($items)->every(fn (array $i) => $i['done'])];
     }
 

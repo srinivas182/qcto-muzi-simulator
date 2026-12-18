@@ -1,7 +1,7 @@
 /** U7-2a: a SETA project (contract) as the API returns it. */
 export type Flag = { key: 'sla_late' | 'sla_soon' | 'intake_short' | 'mentor_ratio' | 'tranche_evidence' | 'mentor_overdue'; label?: string; date?: string; count?: number };
 export type Evidence = { key: string; counted: boolean; done: boolean; count?: number; of?: number };
-export type Tranche = { id: string; position: number; name: string; percent: number | null; amount: number | null; due_on: string | null; status: 'open' | 'claimed' | 'paid'; claimed_on: string | null; paid_on: string | null; evidence: Evidence[]; ready: boolean };
+export type Tranche = { id: string; position: number; name: string; percent: number | null; amount: number | null; due_on: string | null; status: 'open' | 'claimed' | 'paid'; claimed_on: string | null; paid_on: string | null; pack_downloaded_at?: string | null; evidence: Evidence[]; ready: boolean };
 export type Sla = { key: string; label: string; due_on: string; done_on: string | null };
 export type Project = {
   id: string; name: string; funding_seta: string; contract_number: string | null; type: 'learnership' | 'skills_programme' | 'internship'; status: 'active' | 'closed';
