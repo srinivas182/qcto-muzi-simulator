@@ -404,6 +404,7 @@ final class ProgrammeBuildTest extends AccessTestCase
     public function test_u6_4_the_plan_shows_what_is_made_and_the_ai_and_video_costs_apart(): void
     {
         config(['services.heygen.usd_per_minute' => 2, 'services.anthropic.usd_zar' => 18]);
+        Http::fake(['api.heygen.com/*' => Http::response(['data' => ['wallet' => ['remaining_balance' => 42.5, 'currency' => 'usd']]])]); // never the real service in tests
         $missing = app(ProgrammeBuild::class)->board(app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true))['missing'];
         $plan = $this->hq('GET', '/programmes/systems-support/plan')->assertOk()->json('data');
         $this->assertSame($missing['lesson'], $plan['make']['lessons']);
