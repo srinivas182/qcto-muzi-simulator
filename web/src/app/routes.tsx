@@ -32,6 +32,7 @@ export const routes: RouteObject[] = [
           { index: true, element: null },
           { path: 'admin', lazy: page(() => import('../pages/shared/Dashboard')) },
           { path: 'admin/roles', lazy: page(() => import('../pages/shared/Roles')) },
+          { path: 'admin/documents', lazy: page(() => import('../pages/admin/Documents')) }, // U7-1
           { path: 'admin/audit', lazy: page(() => import('../pages/shared/Audit')) },
           { path: 'admin/branding', lazy: page(() => import('../pages/admin/Branding')) },
           { path: 'admin/website', lazy: page(() => import('../pages/admin/Website')) },
@@ -78,6 +79,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/trial', lazy: page(() => import('../pages/hq/PresenterTrial')) }, // A3
           { path: 'hq/presenters', lazy: page(() => import('../pages/hq/TrainerPresenters')) }, // A4
           { path: 'hq/review', lazy: page(() => import('../pages/hq/ReviewQueue')) },
+          { path: 'hq/templates', lazy: page(() => import('../pages/hq/Templates')) }, // U7-1
           { path: 'hq/feedback', lazy: page(() => import('../pages/hq/FeedbackInbox')) }, // U2-3b
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },

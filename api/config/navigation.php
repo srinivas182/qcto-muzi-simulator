@@ -34,6 +34,7 @@ return [
         ['id' => 'admin.billing', 'section' => 'Account', 'label' => 'Billing', 'icon' => 'receipt', 'path' => '/admin/billing', 'permission' => 'billing.tenant'],
         ['id' => 'admin.branding', 'section' => 'Account', 'label' => 'Branding', 'icon' => 'palette', 'path' => '/admin/branding', 'permission' => 'branding.manage'],
         ['id' => 'admin.website', 'section' => 'Account', 'label' => 'Website', 'icon' => 'globe', 'path' => '/admin/website', 'permission' => 'branding.manage'],
+        ['id' => 'admin.documents', 'section' => 'Account', 'label' => 'Document templates', 'icon' => 'folder-check', 'path' => '/admin/documents', 'permission' => 'documents.manage'], // U7-1
         ['id' => 'admin.audit', 'section' => 'Account', 'label' => 'Audit log', 'icon' => 'scroll-text', 'path' => '/admin/audit', 'permission' => 'audit.view_tenant'],
         ['id' => 'learn', 'section' => 'Learn', 'label' => 'Home', 'icon' => 'house', 'path' => '/learn', 'permission' => 'learning.use'],
         ['id' => 'learn.courses', 'section' => 'Learn', 'label' => 'Courses', 'icon' => 'play-circle', 'path' => '/learn/courses', 'permission' => 'learning.use'],
@@ -48,6 +49,7 @@ return [
         ['id' => 'hq.reports', 'section' => 'Overview', 'label' => 'Reports', 'icon' => 'chart-pie', 'path' => '/hq/reports', 'permission' => 'providers.view'],
         ['id' => 'hq.programmes', 'section' => 'Content', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/hq/programmes', 'permission' => 'programmes.view'],
         ['id' => 'hq.build', 'section' => 'Content', 'label' => 'Build a programme', 'icon' => 'wand-sparkles', 'path' => '/hq/build', 'permission' => 'content.author'], // B1
+        ['id' => 'hq.templates', 'section' => 'Content', 'label' => 'Document templates', 'icon' => 'folder-check', 'path' => '/hq/templates', 'permission' => 'templates.manage'], // U7-1
         ['id' => 'hq.feedback', 'section' => 'Content', 'label' => 'Tester feedback', 'icon' => 'inbox', 'path' => '/hq/feedback', 'permission' => 'content.review'],
         // 16 Dec 2026 ("HQ too hard"): the everyday menu is Programmes, Readiness, Build, Tester feedback; the specialist
         // studios sit under Tools, folded until opened (each is also one click from a programme's topic editor).

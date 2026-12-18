@@ -21,6 +21,7 @@ return [
             'content.author' => ['scope' => 'platform', 'label' => 'Build scenarios and courses in the studios'],
             'content.review' => ['scope' => 'platform', 'label' => 'Review scenarios and lessons as a subject expert'],
             'content.publish' => ['scope' => 'platform', 'label' => 'Publish content to providers'],
+            'templates.manage' => ['scope' => 'platform', 'label' => 'Upload and publish the official SETA and QCTO forms (U7-1)'],
         ],
         'Providers & sales' => [
             'providers.view' => ['scope' => 'platform', 'label' => 'See training providers'],
@@ -45,6 +46,7 @@ return [
             'audit.view_tenant' => ['scope' => 'tenant', 'label' => "See this provider's audit log"],
             'catalogue.view' => ['scope' => 'tenant', 'label' => 'See programmes, workplace outcomes and the mentor guide'],
             'catalogue.manage' => ['scope' => 'tenant', 'label' => "Confirm a programme's set-up and add the provider's own outcomes"],
+            'documents.manage' => ['scope' => 'tenant', 'label' => "Manage the provider's document templates and suggest forms to HQ (U7-1)"],
         ],
         'People' => [
             'learners.view' => ['scope' => 'tenant', 'label' => 'See learners'],
