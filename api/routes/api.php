@@ -7,8 +7,10 @@ use App\Http\Controllers\Api\V1\Access\BrandingController;
 use App\Http\Controllers\Api\V1\Access\RoleController;
 use App\Http\Controllers\Api\V1\Access\SupportSessionController;
 use App\Http\Controllers\Api\V1\Access\UserRoleController;
+use App\Http\Controllers\Api\V1\Apply\ContractController;
 use App\Http\Controllers\Api\V1\Apply\InterviewController;
 use App\Http\Controllers\Api\V1\Apply\InterviewLinkController;
+use App\Http\Controllers\Api\V1\Apply\SignLinkController;
 use App\Http\Controllers\Api\V1\Assessment\AssessmentSettingsController;
 use App\Http\Controllers\Api\V1\Assessment\AssessorController;
 use App\Http\Controllers\Api\V1\Assessment\ModerationController;
@@ -69,6 +71,7 @@ use App\Http\Controllers\Api\V1\Projects\CompanyController;
 use App\Http\Controllers\Api\V1\Projects\CompanyPortalController;
 use App\Http\Controllers\Api\V1\Projects\ProjectController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
+use App\Http\Controllers\Api\V1\Providers\AddonController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Providers\TrainerPresenterController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
@@ -178,6 +181,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/checklists/{token}', [ShareController::class, 'show'])->name('checklists.show'); // read-only link a learner shared
             Route::get('/badges/{token}', [PathController::class, 'checkBadge'])->where('token', '[A-Za-z0-9]{32}')->name('badges.check'); // J2: a learner's shared unit badge
             // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
+            // U7-3c: a signer's link: code to their phone, read, type their name, share location, sign.
+            Route::get('/sign/{token}', [SignLinkController::class, 'open'])->name('sign.open');
+            Route::post('/sign/{token}/code', [SignLinkController::class, 'code'])->name('sign.code');
+            Route::post('/sign/{token}/verify', [SignLinkController::class, 'verify'])->name('sign.verify');
+            Route::get('/sign/{token}/view', [SignLinkController::class, 'view'])->name('sign.view');
+            Route::get('/sign/{token}/documents/{document}', [SignLinkController::class, 'document'])->whereUuid('document')->name('sign.document');
+            Route::post('/sign/{token}/sign', [SignLinkController::class, 'sign'])->name('sign.sign');
             // U7-3b: an applicant's invite-only interview link (a code goes to their own phone).
             Route::get('/interview/{token}', [InterviewLinkController::class, 'open'])->name('interview.open');
             Route::post('/interview/{token}/code', [InterviewLinkController::class, 'code'])->name('interview.code');
@@ -199,6 +209,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(false);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
+            Route::get('/learners/{learner}/bank', [ContractController::class, 'bank'])->whereUuid('learner')->middleware(['permission:stipends.manage', 'throttle:30,1'])->name('learners.bank'); // U7-3c
             // U7-2a: SETA projects (contracts), tranches and the board.
             Route::middleware('permission:projects.view')->group(function (): void {
                 Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
@@ -280,6 +291,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/preview-signups', [PreviewSignupController::class, 'index'])->name('preview-signups.index'); // C6b: free sign-ups from the Try page
                 Route::get('/applications.csv', [ApplicationController::class, 'csv'])->middleware('throttle:20,1')->name('applications.csv');
                 Route::patch('/applications/{application}', [ApplicationController::class, 'update'])->whereUuid('application')->name('applications.update');
+                Route::post('/enrolments/{enrolment}/contract', [ContractController::class, 'start'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('enrolments.contract'); // U7-3c
+                Route::post('/enrolments/{enrolment}/replace', [ContractController::class, 'replace'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('enrolments.replace');
+                Route::get('/projects/{project}/contracts', [ContractController::class, 'project'])->whereUuid('project')->name('projects.contracts');
+                Route::post('/signature-requests/{signature}/resend', [ContractController::class, 'resend'])->whereUuid('signature')->middleware('throttle:20,1')->name('signatures.resend');
+                Route::post('/signature-requests/{signature}/in-person/code', [ContractController::class, 'inPersonCode'])->whereUuid('signature')->middleware('throttle:10,1')->name('signatures.in-person.code');
+                Route::post('/signature-requests/{signature}/in-person', [ContractController::class, 'inPerson'])->whereUuid('signature')->middleware('throttle:20,1')->name('signatures.in-person');
                 Route::post('/applications/{application}/interview', [InterviewController::class, 'invite'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.interview'); // U7-3b
                 Route::get('/projects/{project}/interviews', [InterviewController::class, 'project'])->whereUuid('project')->name('projects.interviews');
                 Route::post('/interview-slots', [InterviewController::class, 'addSlot'])->middleware('throttle:60,1')->name('interview-slots.store');
@@ -459,6 +476,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::post('/learners/{learner}/reveal-id', [LearnerController::class, 'revealId'])->whereUuid('learner')
                 ->middleware(['permission:learners.reveal_id', 'throttle:30,1'])->name('learners.reveal-id');
             Route::get('/academy', [AcademyController::class, 'show'])->middleware('permission:academy.manage')->name('academy.show');
+            Route::get('/academy/addons', [AddonController::class, 'show'])->middleware('permission:academy.manage')->name('academy.addons'); // U7-3c
+            Route::put('/academy/addons', [AddonController::class, 'update'])->middleware(['permission:academy.manage', 'throttle:20,1'])->name('academy.addons.update');
             // A4: the academy's own trainers as lesson presenters (with their signed consent).
             Route::middleware('permission:academy.manage')->group(function (): void {
                 Route::get('/academy/presenters', [TrainerPresenterController::class, 'index'])->name('academy.presenters');

@@ -80,7 +80,7 @@ function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; cl
     onSuccess: refresh,
   });
   const accept = useMutation({
-    mutationFn: () => api<{ invite_url: string | null; learner_id: string }>(`/applications/${app.id}/accept`, { method: 'POST', body: { cohort_id: cohort } }),
+    mutationFn: () => api<{ invite_url: string | null; learner_id: string; contract_id?: string | null; contract_missing?: string[] }>(`/applications/${app.id}/accept`, { method: 'POST', body: { cohort_id: cohort } }),
     onSuccess: (r) => { setInvite(r.invite_url); toast(t('apl.accepted')); refresh(); },
   });
   const academy = session.tenant!.branding.display_name;
@@ -109,6 +109,8 @@ function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; cl
         {app.status === 'accepted' || accept.isSuccess ? (
           <div className="space-y-3 rounded-xl bg-[#E6F6F1] p-4 text-[#0B7A5C]">
             <p className="font-semibold">{t('apl.accepted')}</p>
+            {accept.data?.contract_id && <p>{t('ctr.started')}</p>}
+            {(accept.data?.contract_missing ?? []).length > 0 && <p className="text-[#8A5A00]">{t('ctr.missing', { list: (accept.data?.contract_missing ?? []).join(', ') })}</p>}
             {invite && <a href={whatsappLink(app.phone, invite)} target="_blank" rel="noopener" className="inline-flex items-center gap-2 font-semibold underline"><MessageCircle className="size-4" />{t('apl.shareInvite')}</a>}
             {(app.learner_id ?? accept.data?.learner_id) && <Link to={`/admin/learners?open=${app.learner_id ?? accept.data?.learner_id}`} className="block font-semibold underline">{t('apl.openLearner')}</Link>}
           </div>

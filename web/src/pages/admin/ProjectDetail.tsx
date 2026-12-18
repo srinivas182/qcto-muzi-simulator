@@ -11,6 +11,7 @@ import type { Project, Tranche } from './projectTypes';
 
 const ProjectCompanies = lazy(() => import('./ProjectCompanies'));
 const InterviewBoard = lazy(() => import('./InterviewBoard'));
+const ProjectContracts = lazy(() => import('./ProjectContracts'));
 
 const EVIDENCE = ['agreements', 'registration', 'registers', 'stipend_proof', 'progress_report', 'results', 'exit_verification'];
 type Row = { id?: string; name: string; amount: string; due_on: string; evidence: string[]; evidence_done: string[]; status: Tranche['status'] };
@@ -71,6 +72,7 @@ export default function ProjectDetail() {
 
       {manage && <Suspense fallback={null}><ProjectCompanies projectId={p.id} endsOn={p.ends_on} /></Suspense>}
       {manage && <Suspense fallback={null}><InterviewBoard projectId={p.id} company={false} /></Suspense>}
+      {manage && <Suspense fallback={null}><ProjectContracts projectId={p.id} /></Suspense>}
 
       <Card className="p-4" aria-label={t('pj.classes')}>
         <h2 className="text-[15px] font-bold text-ink">{t('pj.classes')}</h2>

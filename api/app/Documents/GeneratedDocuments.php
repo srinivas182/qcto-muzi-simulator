@@ -36,8 +36,9 @@ final class GeneratedDocuments
 
     /**
      * @param  array<string, string|null>  $typed  field id => value, for fields filled by hand
+     * @param  array<string, string|null>  $extra  dictionary key => value from the caller (U7-3c: signatures and their dates)
      */
-    public function make(string $kind, ?string $body, ?Enrolment $enrolment, array $typed, bool $final, User $actor): GeneratedDocument
+    public function make(string $kind, ?string $body, ?Enrolment $enrolment, array $typed, bool $final, User $actor, array $extra = []): GeneratedDocument
     {
         /** @var Tenant $tenant */
         $tenant = $this->context->tenant();
@@ -45,7 +46,7 @@ final class GeneratedDocuments
         $version = $this->library->versionFor($template, $enrolment?->cohort->starts_on) ?? throw ValidationException::withMessages(['kind' => 'This template has no version in force yet.']);
         $this->fields->detect($version);
         $fields = $version->fields()->get();
-        $values = FieldDictionary::values($tenant, $enrolment);
+        $values = $extra + FieldDictionary::values($tenant, $enrolment);
         foreach ($fields as $f) {
             if ($f->source === null && array_key_exists($f->id, $typed)) {
                 $values['field:'.$f->id] = $typed[$f->id] !== null ? trim((string) $typed[$f->id]) : null;
@@ -80,6 +81,25 @@ final class GeneratedDocuments
 
             return $doc;
         });
+    }
+
+    /**
+     * U7-3c: what a document would still miss for this learner, without making it.
+     *
+     * @return list<string>|null null when there is no published template for the kind
+     */
+    public function missingFor(string $kind, ?string $body, Enrolment $enrolment): ?array
+    {
+        /** @var Tenant $tenant */
+        $tenant = $this->context->tenant();
+        $template = $this->library->current($kind, $body);
+        $version = $template !== null ? $this->library->versionFor($template, $enrolment->cohort->starts_on) : null;
+        if ($version === null) {
+            return null;
+        }
+        $this->fields->detect($version);
+
+        return $this->missing($version->fields()->get(), FieldDictionary::values($tenant, $enrolment));
     }
 
     /** A filled preview with a made-up learner, marked SAMPLE (for HQ and providers checking a template). */

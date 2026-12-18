@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $ends_on
  * @property int|null $allowance_cents
  * @property int $mentor_ratio
+ * @property int $replacement_months U7-3c: a learner may be replaced only this long after the class starts
  * @property list<array{key: string, label: string, due_on: string, done_on: string|null}> $sla
  * @property string $status active · closed
  * @property list<array{question: string, options: list<string>, answer: int}>|null $screening U7-3b: optional screening test
@@ -40,12 +41,12 @@ final class Project extends Model
     use BelongsToTenant, HasUuids;
 
     protected $fillable = ['name', 'funding_seta', 'contract_number', 'type', 'programme_ids', 'intake_target', 'starts_on', 'ends_on',
-        'allowance_cents', 'mentor_ratio', 'sla', 'status', 'created_by', 'screening'];
+        'allowance_cents', 'mentor_ratio', 'sla', 'status', 'created_by', 'screening', 'replacement_months'];
 
     protected function casts(): array
     {
         return ['programme_ids' => 'array', 'sla' => 'array', 'screening' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'intake_target' => 'integer',
-            'allowance_cents' => 'integer', 'mentor_ratio' => 'integer'];
+            'allowance_cents' => 'integer', 'mentor_ratio' => 'integer', 'replacement_months' => 'integer'];
     }
 
     /** @return BelongsToMany<Centre, $this> */
