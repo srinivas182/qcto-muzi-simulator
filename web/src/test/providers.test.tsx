@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderDetails, ProviderForHq } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -83,5 +83,28 @@ describe('Academy details (provider)', () => {
     renderAt('/admin');
     expect(await screen.findByRole('heading', { name: 'Your academy’s account is on hold' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Mayura Consultancy Services/ })).toHaveAttribute('href', 'https://www.mayuraconsultancy.com');
+  });
+});
+
+/** U7-6: the provider's add-ons on the apply-to-exit package: use against caps, switches and this month so far. */
+describe('Apply to exit add-ons (provider)', () => {
+  it('shows use against the cap, saves a cap and switches WhatsApp reminders off', async () => {
+    const addons = {
+      home_affairs: { available: false, on: false }, sign_distance_km: 50, apply_exit: true,
+      usage: { sms: { used: 3, cap: null, on: true }, whatsapp: { used: 1, cap: null, on: true }, home_affairs: { used: 0, cap: null, on: false } },
+      prices: { centre: 150000, learner: 5000, home_affairs: null, sms: 35, whatsapp: null },
+      this_month: [{ description: 'Apply to exit: Soweto training centre, February 2027', quantity: 1, unit_cents: 150000, amount_cents: 150000 }],
+    };
+    const calls = mockApi({ '/academy': { data: details }, '/academy/addons': { data: addons } }, session({ permissions: ['academy.manage'], navigation: nav('admin', 'admin.academy') }));
+    renderAt('/admin/academy');
+    const sms = await screen.findByRole('listitem', { name: 'SMS' });
+    expect(sms).toHaveTextContent('3 of ∞ used');
+    expect(screen.getByText('Apply to exit: Soweto training centre, February 2027')).toBeInTheDocument();
+    expect(screen.getByText('Not set up by HQ yet.')).toBeInTheDocument();
+    fireEvent.change(within(sms).getByLabelText('Monthly cap'), { target: { value: '200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save caps' }));
+    await waitFor(() => expect(body(calls, '/academy/addons')).toEqual({ caps: { sms: 200 } }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Reminders by WhatsApp' }));
+    await waitFor(() => expect(calls.mock.calls.filter(([u, i]) => String(u).endsWith('/academy/addons') && (i as RequestInit | undefined)?.method === 'PUT').length).toBe(2));
   });
 });

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Notification;
  *  4. renewal reminders 30 and 7 days before a fixed-term pool ends;
  *  5. seats of learners who never started go back to their pool (14-day no-show rule);
  *  6. QCTO enrolment upload reminders (5 working days before and when late).
+ * U7-6: providers on the apply-to-exit package are invoiced for the month just ended (centres, learners, add-ons).
  */
 final class BillingRun
 {
@@ -33,6 +34,7 @@ final class BillingRun
         private readonly AuditLogger $audit,
         private readonly Enrolments $enrolments,
         private readonly QctoReminders $qcto,
+        private readonly ApplyExitBilling $applyExit,
     ) {}
 
     /** @return array{expired: int, invoiced: int, reminders: int, renewals: int, no_shows: int, qcto_reminders: int} */
@@ -76,6 +78,10 @@ final class BillingRun
             $line = ['description' => "{$pool->package->name}: {$seats} seats, {$month->format('F Y')}", 'quantity' => $seats, 'unit_cents' => $pool->unit_price_cents, 'amount_cents' => $seats * $pool->unit_price_cents];
             $this->invoicer->issue($tenant, 'monthly', [$line], null, $pool, [$month, $end]);
             $pool->update(['seats' => max($seats, SeatUsage::used($pool)), 'seats_next_month' => $seats]);
+            $invoiced++;
+        }
+
+        if ($this->applyExit->invoice($tenant, today())) { // U7-6: the apply-to-exit month just ended
             $invoiced++;
         }
 

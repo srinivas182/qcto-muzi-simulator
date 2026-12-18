@@ -28,4 +28,16 @@ final class ProviderSettings
         // Recorded under the provider, so it also appears in that provider's own audit log.
         $this->context->runAs($tenant, fn () => $this->audit->record('providers.programme_additions_changed', $tenant, ['before' => $before, 'after' => $enabled], [], $actor));
     }
+
+    /** U7-6: HQ switches the apply-to-exit package on or off for a provider. */
+    public function setApplyExit(Tenant $tenant, bool $enabled, User $actor): void
+    {
+        $before = ($tenant->settings['apply_exit'] ?? false) === true;
+        if ($before === $enabled) {
+            return;
+        }
+        $tenant->settings = ['apply_exit' => $enabled] + $tenant->settings;
+        $tenant->save();
+        $this->context->runAs($tenant, fn () => $this->audit->record('providers.apply_exit_changed', $tenant, ['before' => $before, 'after' => $enabled], [], $actor));
+    }
 }

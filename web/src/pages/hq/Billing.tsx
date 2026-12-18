@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Search } from 'lucide-react';
@@ -12,6 +12,8 @@ import { Button, Card, cx, Field, inputClass, PageHeader, Skeleton, useToast } f
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can } from '../../lib/session';
+
+const ApplyExitPrices = lazy(() => import('./ApplyExitPrices')); // U7-6
 
 type Tab = 'overview' | 'invoices' | 'settings';
 type Status = 'all' | 'issued' | 'overdue' | 'paid' | 'credited';
@@ -30,7 +32,7 @@ export default function Billing() {
       </div>
       {tab === 'overview' && <Overview onInvoices={() => setTab('invoices')} />}
       {tab === 'invoices' && <Invoices manage={can(session, 'billing.manage')} />}
-      {tab === 'settings' && <div className="space-y-10"><Settings /><Gateways /></div>}
+      {tab === 'settings' && <div className="space-y-10"><Settings /><Suspense fallback={null}><ApplyExitPrices /></Suspense><Gateways /></div>}
     </div>
   );
 }

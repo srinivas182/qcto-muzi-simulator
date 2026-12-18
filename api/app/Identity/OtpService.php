@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity;
 
+use App\Billing\UsageMeter;
 use App\Identity\Messaging\CodeDelivery;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
@@ -40,7 +41,12 @@ final class OtpService
 
         Cache::put('otp:'.$key, ['hash' => hash('sha256', $code), 'attempts' => 0], now()->addMinutes((int) config('identity.otp.ttl_minutes')));
 
-        return $this->delivery->send($phone, $code);
+        $channel = $this->delivery->send($phone, $code);
+        if (preg_match('/^(sign|interview|mentor):/', $purpose) === 1) {
+            app(UsageMeter::class)->record($channel, 'code'); // U7-6: apply-to-exit codes are metered, never blocked
+        }
+
+        return $channel;
     }
 
     public function verify(string $phone, string $purpose, string $code): bool

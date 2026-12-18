@@ -51,6 +51,11 @@ export default function ProviderDetail() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: PROVIDERS_KEY }); },
   });
 
+  const applyExit = useMutation({
+    mutationFn: (enabled: boolean) => api(`/platform/providers/${id}/apply-exit`, { method: 'PATCH', body: { enabled } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: PROVIDERS_KEY }); },
+  });
+
   if (query.isError) return <NotFound />;
   const p = query.data;
   if (!p) return <div className="space-y-4"><Skeleton className="h-10 w-80" /><Skeleton className="h-64" /></div>;
@@ -80,7 +85,7 @@ export default function ProviderDetail() {
         )}
       </div>
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid gap-3 sm:grid-cols-4">
         <Stat label={t('prov.stat.people')} value={p.people.length} />
         <Stat label={t('prov.stat.centres')} value={p.centres} />
         <Card className="flex items-center justify-between gap-3 p-4">
@@ -89,6 +94,13 @@ export default function ProviderDetail() {
             <div className="text-[12px] text-muted">{t(p.programme_additions ? 'prov.on' : 'prov.off')}</div>
           </div>
           <Switch checked={p.programme_additions} disabled={!manage || additions.isPending} label={t('prov.additionsFor', { name: p.name })} onChange={(v) => additions.mutate(v)} />
+        </Card>
+        <Card className="flex items-center justify-between gap-3 p-4">
+          <div>
+            <div className="text-[13px] font-semibold text-ink">{t('a2e.package')}</div>
+            <div className="text-[12px] text-muted">{t(p.apply_exit ? 'prov.on' : 'prov.off')}</div>
+          </div>
+          <Switch checked={p.apply_exit === true} disabled={!manage || applyExit.isPending} label={t('a2e.packageFor', { name: p.name })} onChange={(v) => applyExit.mutate(v)} />
         </Card>
       </div>
 
