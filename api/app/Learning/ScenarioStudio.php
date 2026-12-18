@@ -6,6 +6,7 @@ namespace App\Learning;
 
 use App\Ai\Claude;
 use App\Audit\AuditLogger;
+use App\CodeRun\PracticeJobs;
 use App\Models\Activity;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
@@ -156,6 +157,130 @@ final class ScenarioStudio
         return $a->refresh();
     }
 
+    /** U6-1b: the class task kinds that become engine jobs, with their scene. */
+    public const ENGINES = ['network' => ['net', 'net-cli', 'Network troubleshooting (command prompt)'], 'windows' => ['win', 'win-desk', 'Windows fix-it'],
+        'network-build' => ['netbuild', 'net-build', 'Network building']];
+
+    /** Cases per engine job: each a fault and a fresh random seed, so learners rarely meet the same office or PC twice. */
+    public const ENGINE_CASES = 8;
+
+    /**
+     * U6-1b (Srini, 18 Dec 2026): a network, Windows or network-building practical becomes a job in its engine. The AI
+     * reads the class task and picks the faults it practises and writes the user's ticket in the class's words; the
+     * server draws fresh random seeds for each fault, so every case is a different office or PC, and takes each fault's
+     * answers from the table the engines prove in CI (web/src/test/engine-answers.test.ts).
+     *
+     * @param  array<string, mixed>  $task  a class task (ClassTasks)
+     * @param  list<array{filename: string, kind: string, module: string|null, text: string}>  $excerpts
+     */
+    public function fromEngine(Programme $programme, array $task, string $outcome, User $actor, array $excerpts = []): Activity
+    {
+        [$engine, $scene, $family] = self::ENGINES[(string) ($task['kind'] ?? '')] ?? throw ValidationException::withMessages(['kind' => 'This task is not an engine job.']);
+        $version = $programme->published()->first();
+        if (! $version instanceof ProgrammeVersion) {
+            throw ValidationException::withMessages(['programme' => 'Publish the programme first.']);
+        }
+        /** @var array<string, array<string, array<string, mixed>>> $table */
+        $table = json_decode((string) file_get_contents(database_path('data/engine-answers.json')), true, 16, JSON_THROW_ON_ERROR);
+        $faults = $table[$engine];
+        $catalogue = implode("\n", array_map(fn (string $f, array $a) => "- {$f}: {$a['fault']}", array_keys($faults), $faults));
+        $data = $this->ask(
+            'You turn a South African QCTO class practical into a realistic IT support job for a simulator. Plain words. Never invent tasks the class did not practise.',
+            "Programme: {$programme->title}\nWhat the learners did in class: {$task['title']}. ".($task['what'] ?? '')
+            ."\nSteps as taught:\n".implode("\n", array_map(fn ($x) => "- {$x}", (array) ($task['steps'] ?? [])))
+            ."\nHow a real workplace makes it tougher: ".($task['tough'] ?? '')
+            .SourceExcerpts::prompt(array_slice($excerpts, 0, 2))
+            ."\n\nThe simulator can set up these faults (id: what is wrong):\n{$catalogue}"
+            .($engine === 'netbuild' ? "\nIt can also ask the learner to build the office network from scratch (\"build\")." : '')
+            ."\n\nPick the 2 to 4 faults".($engine === 'netbuild' ? ' (or "build")' : '').' this practical trains, and write the ticket a South African user or manager '
+            .'sends, in their own words, without naming the cause. Return {"title":"short job title","summary":"one sentence","difficulty":"easy|medium|tough",'
+            .'"minutes":12,"faults":["ids"],"ticket":"what the user says"'.($engine === 'netbuild' ? ',"level":1' : '').'}.',
+        );
+        $picked = array_values(array_unique(array_filter((array) ($data['faults'] ?? []), fn ($f) => is_string($f) && (isset($faults[$f]) || ($engine === 'netbuild' && $f === 'build')))));
+        if ($picked === []) {
+            throw ValidationException::withMessages(['ai' => 'The AI did not pick a fault this simulator can set up. Try again.']);
+        }
+        $level = max(1, min(4, (int) ($data['level'] ?? 1)));
+        $cases = [];
+        $seeds = [];
+        for ($i = 0; $i < self::ENGINE_CASES; $i++) {
+            $f = $picked[$i % count($picked)];
+            do {
+                $seed = random_int(100, 99_999);
+            } while (isset($seeds[$seed]));
+            $seeds[$seed] = true;
+            $cases[] = match ($engine) {
+                'netbuild' => $f === 'build' ? ['kind' => 'build', 'level' => $level, 'seed' => $seed, 'fault' => null]
+                    : ['kind' => 'fix', 'level' => $level, 'seed' => $seed, 'fault' => $f, 'answers' => $faults[$f]],
+                default => ['fault' => $f, 'seed' => $seed, 'answers' => $faults[$f]],
+            };
+        }
+        $minutes = max(5, min(45, (int) ($data['minutes'] ?? 12)));
+        $ticket = mb_substr(trim((string) ($data['ticket'] ?? '')), 0, 500);
+        $content = ['scene' => $scene, 'pass_mark' => 70, 'outcome' => $outcome, 'job' => ['minutes' => $minutes, 'customer' => ''],
+            $engine => ['ticket' => $ticket === '' ? null : ['text' => $ticket], 'cases' => $cases],
+            'source' => ['file' => (string) ($task['source']['file'] ?? ''), 'where' => (string) ($task['source']['where'] ?? ''), 'task' => (string) ($task['title'] ?? '')]];
+        [$scenario, $problems] = ScenarioContent::clean($content);
+        if ($problems !== []) {
+            throw ValidationException::withMessages(['ai' => 'The engine job did not pass its checks: '.$problems[0]]);
+        }
+        $n = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::SCENARIO)->count() + 1;
+        do {
+            $code = sprintf('%s-S%02d', $programme->prefix, $n++);
+        } while (Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->exists());
+        $a = app(ActivityCatalogue::class)->create($version, [
+            'kind' => Activity::SCENARIO, 'code' => $code, 'title' => mb_substr(trim((string) ($data['title'] ?? $task['title'])), 0, 200) ?: (string) $task['title'],
+            'summary' => mb_substr(trim((string) ($data['summary'] ?? '')), 0, 500) ?: null, 'minutes' => $minutes, 'family' => $family,
+            'difficulty' => in_array($data['difficulty'] ?? null, Activity::DIFFICULTIES, true) ? $data['difficulty'] : null,
+        ], [$outcome], $actor);
+        $a = $this->save($a, ['scenario' => $scenario], $actor);
+        $draft = self::draftOf($a);
+        $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => ['en' => ['ai' => true]]]]);
+        $this->audit->record('activities.ai_engine', $a, null, ['code' => $code, 'engine' => $engine, 'cases' => count($cases)], $actor);
+
+        return $a->refresh();
+    }
+
+    /**
+     * U6-1c: a coding practical becomes a workbench job in the language of the programme's published coding job,
+     * proven by the code runner (the solution passes every check, the starting code fails one). Fresh practice jobs
+     * (PracticeJobs) then give each learner new ones aimed at their mistakes, so no two attempts are the same.
+     *
+     * @param  array<string, mixed>  $task  a class task (ClassTasks)
+     * @param  list<array{filename: string, kind: string, module: string|null, text: string}>  $excerpts
+     */
+    public function fromCode(Programme $programme, array $task, string $outcome, User $actor, array $excerpts = []): ?Activity
+    {
+        $version = $programme->published()->first();
+        $source = $version instanceof ProgrammeVersion ? Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::SCENARIO)
+            ->where('status', Activity::PUBLISHED)->get()->first(fn (Activity $a) => PracticeJobs::eligible($a)) : null;
+        $practice = app(PracticeJobs::class);
+        if (! $source instanceof Activity || ! $practice->available()) {
+            return null; // no coding job to take the language from, or no code runner: made as a desk job instead
+        }
+        try {
+            $content = $practice->fromClassTask($source, $task, SourceExcerpts::prompt(array_slice($excerpts, 0, 2)));
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['ai' => $e->getMessage()]);
+        }
+        $title = (string) $content['title'];
+        unset($content['title'], $content['ai']);
+        $content['outcome'] = $outcome;
+        $content['source'] = ['file' => (string) ($task['source']['file'] ?? ''), 'where' => (string) ($task['source']['where'] ?? ''), 'task' => (string) ($task['title'] ?? '')];
+        $n = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::SCENARIO)->count() + 1;
+        do {
+            $code = sprintf('%s-S%02d', $programme->prefix, $n++);
+        } while (Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->exists());
+        $a = app(ActivityCatalogue::class)->create($version, ['kind' => Activity::SCENARIO, 'code' => $code, 'title' => $title !== '' ? $title : (string) $task['title'],
+            'summary' => mb_substr((string) ($task['what'] ?? ''), 0, 500) ?: null, 'minutes' => 15, 'family' => $source->family, 'difficulty' => $source->difficulty], [$outcome], $actor);
+        $a = $this->save($a, ['scenario' => $content], $actor);
+        $draft = self::draftOf($a);
+        $a->update(['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => ['en' => ['ai' => true]]]]);
+        $this->audit->record('activities.ai_code', $a, null, ['code' => $code, 'language' => $content['workbench']['language'] ?? null], $actor);
+
+        return $a->refresh();
+    }
+
     /**
      * W11: improve the draft with HQ's (or a reviewer's) feedback, instead of starting again. The AI gets the whole
      * current draft and the feedback, and returns the revised scenario in the same scene. It replaces the draft and
@@ -296,7 +421,7 @@ final class ScenarioStudio
     {
         $d = $a->draft ?? $a->content ?? [];
         // P2a-3: keep the customer's voice, a coding job's workbench and its outcome (they were dropped before).
-        $scenario = array_intersect_key((array) $d, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'outcome', 'source']));
+        $scenario = array_intersect_key((array) $d, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'outcome', 'source', 'net', 'win', 'netbuild', 'soc', 'biz', 'safety', 'shift']));
 
         return [
             'scenario' => $scenario + ['scene' => 'pc-bench', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []],

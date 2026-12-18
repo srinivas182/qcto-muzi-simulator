@@ -7,6 +7,7 @@ namespace Tests\Feature\Studio;
 use App\Jobs\LaunchProgramme;
 use App\Jobs\RunProgrammeBuild;
 use App\Learning\ActivityCatalogue;
+use App\Learning\ScenarioContent;
 use App\Learning\ScenarioStudio;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
@@ -320,5 +321,80 @@ final class ProgrammeBuildTest extends AccessTestCase
         Cache::put(ProgrammeBuild::key($p->id), ['status' => 'running', 'total' => 1, 'done' => 0, 'failed' => 0, 'items' => [['outcome' => $other, 'kind' => 'simulator', 'status' => 'working', 'code' => null, 'attempts' => 2, 'reason' => null]], 'actor' => $this->adminUser->id]);
         app(ProgrammeBuild::class)->make($p, $other, 'simulator', $this->adminUser);
         $this->assertStringContainsString('No practical, workbook or guide pages were found', Cache::get(ProgrammeBuild::key($p->id))['items'][0]['reason']);
+    }
+
+    /** U6-1b: a network practical becomes a command-prompt job with fresh random seeds and the engine's proven answers. */
+    public function test_u6_1b_a_network_practical_becomes_an_engine_job_with_fresh_seeds(): void
+    {
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'technical-support')->firstOrFail(), platform: true);
+        $board = app(ProgrammeBuild::class)->board($p);
+        $code = $board['outcomes'][0]['code'];
+        $statement = (string) $board['outcomes'][0]['statement'];
+        app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->create(['programme_id' => $p->id, 'module' => null, 'kind' => 'practical',
+            'filename' => 'TS Networking Practicals.pdf', 'path' => null, 'sha256' => str_repeat('c', 64), 'words' => 60,
+            'text' => "Practical 7: {$statement}. At the command prompt run ipconfig /all and ping the gateway, then the server by IP and by name, to find why a PC has no network, fix it with ipconfig /renew or netsh, and prove it works."]), platform: true);
+        $task = ['title' => 'Find why a PC has no network', 'what' => 'Use ipconfig and ping to find and fix the fault.', 'steps' => ['ipconfig /all', 'Ping the gateway', 'Ping by name', 'Fix and prove it'],
+            'source' => ['file' => 'TS Networking Practicals.pdf', 'where' => 'Practical 7'], 'kind' => 'network', 'tough' => 'The user is on Wi-Fi in a meeting room.'];
+        $this->ai(['tasks' => [$task]], ['title' => 'No network in accounts', 'summary' => 'Find and fix why a PC cannot reach the network.', 'difficulty' => 'medium', 'minutes' => 12,
+            'faults' => ['dns', 'apipa', 'made-up'], 'ticket' => 'My email stopped and the shared drive is gone.']);
+        app(ProgrammeBuild::class)->make($p, $code, 'simulator', $this->adminUser);
+
+        $a = app(TenantContext::class)->runAs(null, fn () => Activity::query()->whereHas('version', fn ($q) => $q->where('programme_id', $p->id))->where('title', 'No network in accounts')->firstOrFail(), platform: true);
+        $job = ScenarioStudio::draftOf($a)['scenario'];
+        $table = json_decode((string) file_get_contents(database_path('data/engine-answers.json')), true);
+        $this->assertSame('net-cli', $job['scene']);
+        $this->assertSame('My email stopped and the shared drive is gone.', $job['net']['ticket']['text']);
+        $this->assertCount(ScenarioStudio::ENGINE_CASES, $job['net']['cases']);
+        $this->assertSame(['dns', 'apipa'], array_values(array_unique(array_column($job['net']['cases'], 'fault')))); // the made-up fault is dropped
+        $this->assertCount(ScenarioStudio::ENGINE_CASES, array_unique(array_column($job['net']['cases'], 'seed'))); // a different office every case
+        foreach ($job['net']['cases'] as $c) {
+            $this->assertEquals($table['net'][$c['fault']], $c['answers']);
+        }
+        $this->assertSame('TS Networking Practicals.pdf', $job['source']['file']);
+        $this->assertSame('Network troubleshooting (command prompt)', $a->family);
+        [, $problems] = ScenarioContent::clean($job);
+        $this->assertSame([], $problems);
+    }
+
+    /** U6-1c: a coding practical becomes a workbench job in the programme's language, proven by the code runner. */
+    public function test_u6_1c_a_coding_practical_becomes_a_proven_workbench_job(): void
+    {
+        config(['services.runner.url' => 'http://runner.test:8080', 'services.runner.token' => 'secret-token']);
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'technical-support')->firstOrFail(), platform: true);
+        // The programme's published coding job, whose language the new one takes.
+        app(TenantContext::class)->runAs(null, function () use ($p): void {
+            $version = $p->published()->firstOrFail();
+            [$content] = ScenarioContent::clean(['scene' => 'code-workbench', 'pass_mark' => 70, 'outcome' => 'TS-2.2', 'workbench' => ['language' => 'python', 'mode' => 'build',
+                'task' => ['title' => 'Add them up.', 'detail' => '', 'lines' => ''], 'starter' => "def total(a, b):\n    return 0", 'solution' => "def total(a, b):\n    return a + b",
+                'tests' => [['name' => 'A', 'call' => 'total(2, 3)', 'expect' => 5], ['name' => 'B', 'call' => 'total(1, 1)', 'expect' => 2], ['name' => 'C', 'call' => 'total(0, 4)', 'expect' => 4]],
+                'hidden' => [['name' => 'Zero', 'call' => 'total(0, 0)', 'expect' => 0]], 'hints' => []]]);
+            $a = app(ActivityCatalogue::class)->create($version, ['kind' => 'scenario', 'code' => 'TS-C01', 'title' => 'Totals in Python', 'summary' => null, 'minutes' => 10, 'weight' => 1,
+                'content' => $content + ['i18n' => [], 'review' => []]], ['TS-2.2']);
+            app(ActivityCatalogue::class)->publish($a);
+        }, platform: true);
+        $board = app(ProgrammeBuild::class)->board($p);
+        $code = $board['outcomes'][1]['code'];
+        $statement = (string) $board['outcomes'][1]['statement'];
+        app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->create(['programme_id' => $p->id, 'module' => null, 'kind' => 'workbook',
+            'filename' => 'PY Programming Workbook.docx', 'path' => null, 'sha256' => str_repeat('d', 64), 'words' => 60,
+            'text' => "Activity 5.1: {$statement}. Write a function that adds up the VAT on a list of invoice amounts and returns the total, rounding to cents, and test it with an empty list."]), platform: true);
+        $task = ['title' => 'Add up the VAT on invoices', 'what' => 'Write a function that totals VAT.', 'steps' => ['Loop over the amounts', 'Add 15%', 'Round to cents'],
+            'source' => ['file' => 'PY Programming Workbook.docx', 'where' => 'Activity 5.1'], 'kind' => 'code', 'tough' => 'Some amounts are zero.'];
+        $job = ['title' => 'VAT for the spaza shop', 'mode' => 'build', 'task' => ['title' => 'Total the VAT.', 'detail' => 'Return the VAT on all amounts.', 'lines' => '3-6'],
+            'ticket' => ['from' => 'Thandi', 'role' => 'Owner, spaza shop, Soweto', 'text' => 'How much VAT did I charge?'], 'requirements' => ['Return a number'], 'example' => 'vat([100]) gives 15',
+            'starter' => "def vat(a):\n    return 0", 'solution' => "def vat(a):\n    return sum(x * 0.15 for x in a)",
+            'tests' => [['name' => 'One', 'call' => 'vat([100])'], ['name' => 'Two', 'call' => 'vat([100, 200])'], ['name' => 'Zero', 'call' => 'vat([0])']],
+            'hidden' => [['name' => 'Empty', 'call' => 'vat([])'], ['name' => 'Three', 'call' => 'vat([10, 20, 30])']], 'hints' => ['Start at zero.', 'Add 15% of each.', 'Return the total.']];
+        $ok = fn (bool $all) => ['results' => array_map(fn ($n) => ['name' => "c{$n}", 'ok' => $all || $n > 0, 'got' => (string) (15 * ($n + 1)), 'expected' => null], range(0, 4)), 'logs' => [], 'error' => null, 'timedOut' => false];
+        Http::fake(['runner.test:8080/*' => Http::sequence()->push($ok(true))->push($ok(true))->push($ok(false))]);
+        $this->ai(['tasks' => [$task]], $job);
+        app(ProgrammeBuild::class)->make($p, $code, 'simulator', $this->adminUser);
+
+        $a = app(TenantContext::class)->runAs(null, fn () => Activity::query()->whereHas('version', fn ($q) => $q->where('programme_id', $p->id))->where('title', 'VAT for the spaza shop')->firstOrFail(), platform: true);
+        $content = ScenarioStudio::draftOf($a)['scenario'];
+        $this->assertSame('python', $content['workbench']['language']);
+        $this->assertSame(15, $content['workbench']['tests'][0]['expect']); // worked out by running the solution, never the AI's own
+        $this->assertEquals(['file' => 'PY Programming Workbook.docx', 'where' => 'Activity 5.1', 'task' => 'Add up the VAT on invoices'], $content['source']);
+        $this->assertSame($code, $content['outcome']);
     }
 }

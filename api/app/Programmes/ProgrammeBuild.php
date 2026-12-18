@@ -420,6 +420,18 @@ final class ProgrammeBuild
         }
         $codes = [];
         foreach (array_slice($class['tasks'], 0, self::SIMS_PER_OUTCOME) as $task) {
+            // U6-1b: network, Windows and network-building practicals run in their engines, with fresh seeds.
+            if (isset(ScenarioStudio::ENGINES[$task['kind']])) {
+                $codes[] = $this->scenarios->fromEngine($programme, $task, $code, $actor, $class['excerpts'])->code;
+
+                continue;
+            }
+            // U6-1c: a coding practical becomes a workbench job, proven by the code runner.
+            if ($task['kind'] === 'code' && ($job = $this->scenarios->fromCode($programme, $task, $code, $actor, $class['excerpts'])) !== null) {
+                $codes[] = $job->code;
+
+                continue;
+            }
             $a = $this->scenarios->fromDescription($programme, "Practise, in a real South African workplace, what the learners did in class: {$task['title']}. {$task['what']} "
                 ."It practises the outcome: {$o->statement}{$plain}.", $actor, $code, ['task' => $task, 'excerpts' => $class['excerpts']]);
             $codes[] = $a->code;

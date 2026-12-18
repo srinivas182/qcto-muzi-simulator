@@ -255,6 +255,42 @@ Its checks call it like this: ".implode(' | ', $calls).'
     }
 
     /**
+     * U6-1c (Srini, 18 Dec 2026): a coding practical from the learners' own material becomes a workbench job, in the
+     * language of the programme's published job ($source), proven by the runner like any fresh practice job.
+     *
+     * @param  array<string, mixed>  $task  a class task (App\Programmes\ClassTasks)
+     * @param  string  $material  the class pages, as a prompt section
+     * @return array<string, mixed> the proven content
+     */
+    public function fromClassTask(Activity $source, array $task, string $material): array
+    {
+        $wb = (array) (($source->content ?? [])['workbench'] ?? []);
+        $language = (string) $wb['language'];
+        $name = ['javascript' => 'JavaScript', 'python' => 'Python 3', 'cpp' => 'C++17'][$language];
+        $cpp = $language === 'cpp' ? ' For C++: write only functions (no main); calls are C++ expressions that return int, double, bool, std::string or std::vector; include the headers you need.' : '';
+        $prompt = "Write ONE {$name} coding job that practises exactly what the learners did in class.\nClass task: {$task['title']}. ".($task['what'] ?? '')
+            ."\nSteps as taught:\n".implode("\n", array_map(fn ($x) => "- {$x}", (array) ($task['steps'] ?? [])))
+            ."\nHow a real workplace makes it tougher (use it in one hidden check): ".($task['tough'] ?? '').$material."\n"
+            ."Mode: \"build\" (starter is a stub the learner completes) or \"fix\" (starter is the full code with one or two realistic bugs). Prefer \"{$wb['mode']}\".{$cpp}\n"
+            .'Each check is a call expression of the function; its expected value will be worked out by running your solution, so do not give one. '
+            .'Calls must return a number, text, boolean or list (never nothing), and must not print. Give 3 visible and 2 hidden checks, each a different call, including an edge case.'."\n"
+            .'Answer as JSON: {"title": "short job title", "mode": "build|fix", "task": {"title": "one sentence", "detail": "short", "lines": "e.g. 3-8"}, '
+            .'"ticket": {"from": "first name", "role": "role, workplace, town", "text": "what they need, 1-2 sentences"}, '
+            .'"requirements": ["..."], "example": "call gives value", "starter": "code", "solution": "code", '
+            .'"tests": [{"name": "short", "call": "..."}], "hidden": [{"name": "short", "call": "..."}], "hints": ["three hints, gentle to specific, never the full answer"]}';
+        $last = 'The AI could not make a coding job that passed our checks. Try again.';
+        for ($try = 0; $try < 2; $try++) {
+            $draft = $this->ai->json($this->system(), $prompt, 6000);
+            try {
+                return $this->prove($source, $draft) + ['title' => mb_substr(trim((string) ($draft['title'] ?? $task['title'])), 0, 200)];
+            } catch (RuntimeException $e) {
+                $last = $e->getMessage();
+            }
+        }
+        throw new RuntimeException($last);
+    }
+
+    /**
      * Turns the AI's draft into a scenario and proves it with the runner. The AI's own expected values are ignored:
      * the runner works them out from the solution.
      *
