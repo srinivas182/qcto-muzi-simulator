@@ -4220,6 +4220,7 @@ const zu: Messages = {
   'sim.nowPractise': "Manje zijwayeze",
   'sim.guidedAgain': "Buka futhi",
   'sim.guidedRecap': "Izinyathelo, nokuthi kungani zibalulekile",
+  'sim.fromClass': "Kusuka ekilasini: {where}",
   'ss.family': "Umndeni wekhono",
   'ss.familyPh': "Isibonelo: amaphutha okushaja",
   'ss.familyHelp': "Izimo zomndeni ofanayo zijwayeza ikhono elifanayo emisebenzini ehlukene. Shiya kungenalutho ukuze uhlelo lube umndeni owodwa.",

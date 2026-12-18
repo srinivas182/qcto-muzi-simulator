@@ -183,7 +183,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
       <div className="fixed inset-0 z-[60] overflow-y-auto bg-bg" role="region" aria-label={sc.title}>
       <div className="sw-in mx-auto max-w-3xl px-4 py-4 sm:px-6">
         <div className="mb-3 flex items-center gap-3">
-          <h1 className="min-w-0 flex-1 truncate text-[18px] font-bold text-ink">{sc.title}</h1>
+          <div className="min-w-0 flex-1"><h1 className="truncate text-[18px] font-bold text-ink">{sc.title}</h1>{sc.content.source && <FromClass source={sc.content.source} compact />}</div>
           <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold', run.mode === 'job' ? 'bg-[#F3E8FF] text-[#7C3AED]' : 'bg-[#E6F7F1] text-[#0B7A5C]')}>{t(run.mode === 'job' ? 'cp.step.job' : 'cp.step.practice')}</span>
         </div>
         {leaving && (
@@ -225,6 +225,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
       <div>
         <h1 className="text-[24px] font-bold text-ink">{sc.title}</h1>
         {sc.summary && <p className="mt-1 text-[15px] text-muted">{sc.summary}</p>}
+        {sc.content.source && <FromClass source={sc.content.source} />}
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Card className="flex flex-col border-[#F59E0B]/50 p-5">
@@ -357,5 +358,16 @@ function Moments({ state }: { state: SimState }) {
         ))}
       </ul>
     </Card>
+  );
+}
+
+/** U6-1: where the job comes from in the learner's own material, so practice links back to class. */
+function FromClass({ source, compact = false }: { source: { file: string; where: string }; compact?: boolean }) {
+  const { t } = useI18n();
+  const where = [source.file.replace(/\.(docx?|pdf|txt|md)$/i, ''), source.where].filter(Boolean).join(' · ');
+  return (
+    <p className={cx('inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-soft font-semibold text-brand', compact ? 'mt-0.5 px-2 py-0.5 text-[11px]' : 'mt-2 px-2.5 py-1 text-[12px]')}>
+      <BookOpen aria-hidden className="size-3.5 shrink-0" /><span className="truncate">{t('sim.fromClass', { where })}</span>
+    </p>
   );
 }

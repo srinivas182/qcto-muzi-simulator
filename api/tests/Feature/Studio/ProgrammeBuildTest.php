@@ -7,14 +7,19 @@ namespace Tests\Feature\Studio;
 use App\Jobs\LaunchProgramme;
 use App\Jobs\RunProgrammeBuild;
 use App\Learning\ActivityCatalogue;
+use App\Learning\ScenarioStudio;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
+use App\Models\ClassTask;
 use App\Models\Programme;
+use App\Models\ProgrammeSource;
 use App\Models\User;
+use App\Programmes\ClassTasks;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeBuild;
 use App\Programmes\ProgrammeLaunch;
 use App\Tenancy\TenantContext;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
@@ -264,5 +269,56 @@ final class ProgrammeBuildTest extends AccessTestCase
         $lock->release();
         $this->assertSame([$p->id], $build->revive());
         Bus::assertDispatchedTimes(RunProgrammeBuild::class, 1);
+    }
+
+    /**
+     * U6-1 (Srini, 18 Dec 2026): a programme with its own material gets simulators from what learners do in class: the
+     * class tasks are read once from the practicals, each becomes a job with variants (class set-up first, toughest
+     * last) naming its page; an outcome the material doesn't cover gets no job, with the reason.
+     */
+    public function test_u6_1_simulators_are_built_from_the_class_tasks_in_the_programmes_own_material(): void
+    {
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true);
+        $board = app(ProgrammeBuild::class)->board($p);
+        $code = $board['outcomes'][0]['code'];
+        $statement = (string) $board['outcomes'][0]['statement'];
+        $practical = "Practical 4: {$statement}. In the server room, put on the antistatic strap, find the failed disk by its amber light, pull it and fit the new disk in the same bay, "
+            .'then watch the RAID rebuild and write the asset number on the change form before you close the rack door.';
+        app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->create(['programme_id' => $p->id, 'module' => null, 'kind' => 'practical',
+            'filename' => 'SS Practical Workbook.docx', 'path' => null, 'sha256' => str_repeat('b', 64), 'words' => 60, 'text' => $practical]), platform: true);
+
+        $task = ['title' => 'Replace a failed RAID disk', 'what' => 'Swap the failed disk and check the rebuild.', 'steps' => ['Put on the strap', 'Find the amber disk', 'Pull it and fit the new one', 'Check the rebuild'],
+            'source' => ['file' => 'SS Practical Workbook.docx', 'where' => 'Practical 4'], 'kind' => 'bench', 'tough' => 'Two disks show amber and only one has failed.'];
+        $invented = ['title' => 'Something not in the material', 'what' => 'x', 'steps' => ['a', 'b'], 'source' => ['file' => 'Made up.pdf', 'where' => 'p 1'], 'kind' => 'bench', 'tough' => ''];
+        $sim = ['title' => 'Swap the failed disk', 'summary' => 'Replace the failed RAID disk.', 'scene' => 'server-room', 'family' => 'Servers', 'difficulty' => 'medium', 'outcomes' => [$code],
+            'job' => ['minutes' => 8, 'customer' => 'The RAID shows degraded.'],
+            'variants' => [['id' => 'class', 'label' => 'As in class', 'start' => []], ['id' => 'nostrap', 'label' => 'Strap on the floor', 'start' => ['strap' => 'off']], ['id' => 'tough', 'label' => 'Rack door locked, change pending', 'start' => ['rack-door' => 'closed', 'change' => 'pending']]],
+            'steps' => [['id' => 'strap', 'type' => 'tap', 'target' => 'strap', 'prompt' => 'Strap on.', 'why' => 'Static.'], ['id' => 'pull', 'type' => 'tap', 'target' => 'disk-failed', 'prompt' => 'Pull the failed disk.', 'why' => 'It is the amber one.'],
+                ['id' => 'fit', 'type' => 'place', 'target' => 'disk-new', 'slot' => 'bay-3', 'prompt' => 'Fit the new disk.', 'why' => 'Same bay.']]];
+        $this->ai(['tasks' => [$task, $invented]], $sim, $sim + ['title' => 'Swap the failed disk again']);
+        app(ProgrammeBuild::class)->make($p, $code, 'simulator', $this->adminUser);
+
+        $kept = app(TenantContext::class)->runAs(null, fn () => ClassTask::query()->where('programme_id', $p->id)->where('outcome_code', $code)->firstOrFail(), platform: true);
+        $this->assertSame(['Replace a failed RAID disk'], array_column($kept->tasks, 'title')); // the invented task named no real page
+        $a = app(TenantContext::class)->runAs(null, fn () => Activity::query()->whereHas('version', fn ($q) => $q->where('programme_id', $p->id))->where('title', 'Swap the failed disk')->firstOrFail(), platform: true);
+        $draft = ScenarioStudio::draftOf($a)['scenario'];
+        $this->assertEquals(['file' => 'SS Practical Workbook.docx', 'where' => 'Practical 4', 'task' => 'Replace a failed RAID disk'], $draft['source']);
+        $this->assertSame(['class', 'nostrap', 'tough'], array_column($draft['variants'], 'id'));
+        Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), 'WHAT THE LEARNERS DID IN CLASS') && str_contains((string) json_encode($r->data()), 'Two disks show amber'));
+        $this->assertSame('SS Practical Workbook · Practical 4', ClassTasks::label($draft['source']));
+
+        // The tasks are read once: the next simulator for this outcome needs no second reading.
+        $sims = fn () => app(TenantContext::class)->runAs(null, fn () => Activity::query()->whereHas('version', fn ($q) => $q->where('programme_id', $p->id))->where('kind', Activity::SCENARIO)->count(), platform: true);
+        $before = $sims();
+        app(ProgrammeBuild::class)->make($p, $code, 'simulator', $this->adminUser);
+        $this->assertSame($before + 1, $sims());
+        $this->assertCount(1, array_filter(Http::recorded()->all(), fn ($pair) => str_contains((string) json_encode($pair[0]->data()), 'list what learners actually DO in class')));
+
+        // An outcome the material doesn't cover: no job, and the build says why.
+        $other = $board['outcomes'][count($board['outcomes']) - 1]['code'];
+        app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->where('programme_id', $p->id)->update(['text' => 'Nothing about any outcome here at all, only a cover page and a long list of names.']), platform: true);
+        Cache::put(ProgrammeBuild::key($p->id), ['status' => 'running', 'total' => 1, 'done' => 0, 'failed' => 0, 'items' => [['outcome' => $other, 'kind' => 'simulator', 'status' => 'working', 'code' => null, 'attempts' => 2, 'reason' => null]], 'actor' => $this->adminUser->id]);
+        app(ProgrammeBuild::class)->make($p, $other, 'simulator', $this->adminUser);
+        $this->assertStringContainsString('No practical, workbook or guide pages were found', Cache::get(ProgrammeBuild::key($p->id))['items'][0]['reason']);
     }
 }

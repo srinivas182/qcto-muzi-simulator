@@ -114,11 +114,29 @@ final class ScenarioContent
     public const TEXT_FIELDS = ['prompt', 'hints', 'why', 'options', 'wrong', 'line'];
 
     /**
-     * Normalise a scenario and list what is wrong with it.
+     * U6-1: where a job came from in the learners' own material ("Workbook 3 · Activity 2.3"), kept with the content so
+     * learners and experts see it. Optional; kept for every kind of job.
      *
      * @return array{0: array<string, mixed>, 1: list<string>}
      */
     public static function clean(mixed $content): array
+    {
+        [$out, $problems] = self::cleanBody($content);
+        $src = is_array($content) && is_array($content['source'] ?? null) ? $content['source'] : null;
+        $file = $src === null ? '' : mb_substr(trim((string) ($src['file'] ?? '')), 0, 255);
+        if ($file !== '' && $out['scene'] !== '') {
+            $out['source'] = ['file' => $file, 'where' => mb_substr(trim((string) ($src['where'] ?? '')), 0, 80), 'task' => mb_substr(trim((string) ($src['task'] ?? '')), 0, 120)];
+        }
+
+        return [$out, $problems];
+    }
+
+    /**
+     * Normalise a scenario and list what is wrong with it.
+     *
+     * @return array{0: array<string, mixed>, 1: list<string>}
+     */
+    private static function cleanBody(mixed $content): array
     {
         $c = is_array($content) ? $content : [];
         $problems = [];

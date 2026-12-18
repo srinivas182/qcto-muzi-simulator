@@ -100,6 +100,7 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
         <div>
           <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">{a.code} · {a.outcomes.join(', ')}</p>
           <h1 className="mt-1 text-[26px] font-bold tracking-tight text-ink">{a.title}</h1>
+          {a.draft.scenario.source && <p className="mt-1 text-[13px] font-semibold text-brand">{t('sim.fromClass', { where: [a.draft.scenario.source.file.replace(/\.(docx?|pdf|txt|md)$/i, ''), a.draft.scenario.source.where].filter(Boolean).join(' · ') })}</p>}
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge tone={a.status === 'published' ? 'success' : 'neutral'}>{t(a.status === 'published' ? 'cs.status.published' : 'cs.status.draft')}{a.status === 'published' ? ` · v${a.content_version}` : ''}</Badge>
             {a.has_draft && a.status === 'published' && <Badge tone="warning">{t('cs.status.changed')}</Badge>}

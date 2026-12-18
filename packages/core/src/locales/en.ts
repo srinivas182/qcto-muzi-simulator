@@ -4218,6 +4218,7 @@ const en = {
   'sim.nowPractise': "Now practise it",
   'sim.guidedAgain': "Watch again",
   'sim.guidedRecap': "The steps, and why they matter",
+  'sim.fromClass': "From class: {where}",
   'ss.family': "Skill family",
   'ss.familyPh': "For example: charging faults",
   'ss.familyHelp': "Scenarios in the same family practise the same skill on different jobs. Leave empty to use the programme as one family.",

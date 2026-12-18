@@ -55,6 +55,8 @@ export interface ScenarioContent {
   steps: ScenarioStep[];
   /** The customer's voice in a conversation (W2.3). */
   voice?: 'female' | 'male';
+  /** U6-1: where the job came from in the learners' own material ("Workbook 3 · Activity 2.3"). */
+  source?: { file: string; where: string; task: string };
   /** P2a: a coding workbench job (scene kit "code"). Its steps are built by the server. */
   workbench?: Workbench;
   /** P2b-3: a Git simulator job (scene kit "git"). Its one step is built by the server. */
@@ -293,12 +295,17 @@ export function stepsFor(content: ScenarioContent, variant: string | null): Scen
 }
 
 /** Pick the cause for a run at random (`rand` is injectable for tests). */
-export function pickVariant(content: ScenarioContent, rand: () => number = Math.random): string | null {
-  const v = content.variants ?? [];
+/**
+ * Each run plays one variant at random. U6-1: a job built from a class task orders its variants from the set-up taught
+ * in class to the toughest (with the workplace twist); practice leaves the toughest out, the real job can be any.
+ */
+export function pickVariant(content: ScenarioContent, rand: () => number = Math.random, mode?: SimMode): string | null {
+  const all = content.variants ?? [];
+  const v = content.source && mode === 'practice' && all.length >= 3 ? all.slice(0, -1) : all;
   return v.length ? v[Math.floor(rand() * v.length) % v.length]!.id : null;
 }
 
-export function startRun(content: ScenarioContent, mode: SimMode, variant: string | null = pickVariant(content)): SimState {
+export function startRun(content: ScenarioContent, mode: SimMode, variant: string | null = pickVariant(content, Math.random, mode)): SimState {
   const steps = stepsFor(content, variant);
   const start = content.variants?.find((v) => v.id === variant)?.start ?? {};
   return { mode, variant, steps, step: 0, events: [], hints: {}, mistakes: {}, scene: { ...(SCENES[content.scene] ?? {}), ...start }, holding: null, feedback: null, critical: false, done: steps.length === 0 };

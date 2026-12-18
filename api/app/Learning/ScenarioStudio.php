@@ -10,7 +10,9 @@ use App\Models\Activity;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\User;
+use App\Programmes\ClassTasks;
 use App\Programmes\PilotLive;
+use App\Programmes\SourceExcerpts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -76,7 +78,11 @@ final class ScenarioStudio
      * scene, the outcomes, a title, a skill family and a difficulty, and drafts the steps. It is created as a draft
      * (never published) and marked as an AI draft, so it goes through preview, SME review and publishing like any other.
      */
-    public function fromDescription(Programme $programme, string $description, User $actor, ?string $outcome = null): Activity
+    /**
+     * @param  array{task: array<string, mixed>, excerpts: list<array{filename: string, kind: string, module: string|null, text: string}>}|null  $class
+     *                                                                                                                                                   U6-1: the class task this job is built from (ClassTasks), with the pages it comes from
+     */
+    public function fromDescription(Programme $programme, string $description, User $actor, ?string $outcome = null, ?array $class = null): Activity
     {
         if (! $this->ai->configured()) {
             throw ValidationException::withMessages(['ai' => 'AI drafting is not set up: add the AI key in HQ → Settings.']);
@@ -105,16 +111,20 @@ final class ScenarioStudio
             ."\n\nSkill families already used: ".($families === [] ? '(none yet)' : implode('; ', $families)).'. Reuse one if it fits.'
             ."\nTitles already used (don't repeat): ".$existing->pluck('title')->implode('; ')
             .($example === null ? '' : "\n\nA good published job from this programme, to copy the style and the mix of actions (don't copy its content):\n{$example}")
+            .($class === null ? '' : self::classPrompt($class))
             ."\n\n".self::HANDS_ON
             ."\n\nReturn {\"title\":\"short job title\",\"summary\":\"one sentence\",\"minutes\":8,\"scene\":\"scene id\",\"family\":\"skill family\",\"difficulty\":\"easy|medium|tough\","
-            .'"outcomes":["codes"],"job":{"minutes":8,"customer":"one sentence about the customer"},"steps":[...]} with 5 to 10 steps in order. '
+            .'"outcomes":["codes"],"job":{"minutes":8,"customer":"one sentence about the customer"},'.($class === null ? '' : '"variants":[...],').'"steps":[...]} with 5 to 10 steps in order. '
             .'Step ids: 4 to 12 lowercase letters or digits. Use only the chosen scene’s object ids. '.self::SHAPES,
         );
         $scene = in_array($data['scene'] ?? null, $allowed, true) ? (string) $data['scene'] : null;
         if ($scene === null) {
             throw ValidationException::withMessages(['ai' => 'The AI chose a scene this programme can’t use. Try again, or say which workplace it happens in.']);
         }
-        [$scenario] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => 70, 'job' => $data['job'] ?? null, 'variants' => [], 'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))]);
+        $source = $class === null ? null : ['file' => (string) ($class['task']['source']['file'] ?? ''), 'where' => (string) ($class['task']['source']['where'] ?? ''), 'task' => (string) ($class['task']['title'] ?? '')];
+        [$scenario] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => 70, 'job' => $data['job'] ?? null,
+            'variants' => $class === null ? [] : array_values(array_filter((array) ($data['variants'] ?? []), 'is_array')),
+            'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array')), 'source' => $source]);
         $scenario = $this->handsOnOrRetry($scenario, $data);
         if ($scenario['steps'] === []) {
             throw ValidationException::withMessages(['ai' => 'The AI draft had no usable steps. Try again with a little more detail.']);
@@ -184,6 +194,30 @@ final class ScenarioStudio
         $this->audit->record('activities.ai_improved', $a, null, ['code' => $a->code, 'steps' => count($scenario['steps'])], $actor);
 
         return $a->refresh();
+    }
+
+    /**
+     * U6-1: what the learners did in class, so the job practises exactly that, then varies it. The variants run from
+     * the set-up taught in class (first) to the toughest with the workplace twist (last); guided mode uses the first,
+     * practice the easier ones and the real job any of them (packages/core scenario.ts pickVariant).
+     *
+     * @param  array{task: array<string, mixed>, excerpts: list<array{filename: string, kind: string, module: string|null, text: string}>}  $class
+     */
+    private static function classPrompt(array $class): string
+    {
+        $t = $class['task'];
+        $steps = implode("\n", array_map(fn ($x, $i) => ($i + 1).'. '.$x, (array) ($t['steps'] ?? []), array_keys((array) ($t['steps'] ?? []))));
+
+        return "\n\nWHAT THE LEARNERS DID IN CLASS (build the job on exactly this: the class's tools, terms and steps, in a real workplace):"
+            ."\nTask: {$t['title']}. ".($t['what'] ?? '')
+            ."\nSteps as taught:\n{$steps}"
+            ."\nFrom: ".ClassTasks::label((array) ($t['source'] ?? []))
+            ."\nHow a real workplace makes it tougher: ".(($t['tough'] ?? '') !== '' ? $t['tough'] : 'a second fault or a customer in a hurry')
+            .SourceExcerpts::prompt(array_slice($class['excerpts'], 0, 3))
+            ."\n\nVARIANTS: write 3 or 4 variants, so every attempt is different: different causes, parts, values or set-ups of the same task. "
+            .'Each is {"id":"2 to 12 lowercase letters or digits","label":"what is different, in a few words","start":{"object id":"its state at the start"}}. '
+            .'Order them: the first is the set-up practised in class; the last is the toughest, with the workplace twist. A step that only applies to some '
+            .'variants lists them in "only":["id"]; every variant must still have its own complete set of steps from start to finish.';
     }
 
     /** Simulators are practice in the 3D workplace, not quizzes. */
@@ -262,7 +296,7 @@ final class ScenarioStudio
     {
         $d = $a->draft ?? $a->content ?? [];
         // P2a-3: keep the customer's voice, a coding job's workbench and its outcome (they were dropped before).
-        $scenario = array_intersect_key((array) $d, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'outcome']));
+        $scenario = array_intersect_key((array) $d, array_flip(['scene', 'pass_mark', 'job', 'variants', 'steps', 'voice', 'workbench', 'git', 'outcome', 'source']));
 
         return [
             'scenario' => $scenario + ['scene' => 'pc-bench', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []],

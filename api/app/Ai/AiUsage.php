@@ -15,8 +15,11 @@ final class AiUsage
 {
     public const SETTING_BUDGET = 'ai.monthly_budget_zar';
 
-    /** Tokens one item of a build uses, roughly (prompt with source excerpts, and the draft). */
-    public const PER_ITEM = ['lesson' => [7000, 7000], 'simulator' => [6000, 9000], 'assessment' => [4000, 3500]];
+    /**
+     * Tokens one item of a build uses, roughly (prompt with source excerpts, and the draft). U6-1: a simulator item reads
+     * the outcome's class tasks once and makes up to three jobs with variants from them.
+     */
+    public const PER_ITEM = ['lesson' => [7000, 7000], 'simulator' => [24000, 26000], 'assessment' => [4000, 3500]];
 
     public function __construct(private readonly PlatformSettings $settings) {}
 

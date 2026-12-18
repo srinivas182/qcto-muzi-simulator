@@ -27,6 +27,12 @@ const syncer = (init?: RequestInit) => {
 };
 
 describe('Simulator', () => {
+  it('U6-1: names where the job comes from in the learner\'s own material', async () => {
+    mockApi({ '/learn/enrolments/e1/scenarios/s1': { data: { ...scenario, content: { ...scenario.content, source: { file: 'TS Practical Workbook.docx', where: 'Practical 4', task: 'Replace RAM' } } } } }, learner());
+    renderAt('/learn/enrolments/e1/simulators/s1');
+    expect(await screen.findByText('From class: TS Practical Workbook · Practical 4')).toBeInTheDocument();
+  });
+
   it('W9 guided: says exactly what to do, marks the part and the answer, explains why, and is not saved', async () => {
     const calls = mockApi({ '/learn/enrolments/e1/scenarios/s1': { data: scenario } }, learner());
     renderAt('/learn/enrolments/e1/simulators/s1');
