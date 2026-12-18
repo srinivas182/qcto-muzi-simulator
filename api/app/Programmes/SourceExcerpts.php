@@ -36,6 +36,11 @@ final class SourceExcerpts
         if (preg_match('/^[A-Z]+-(KM|PM|WM)(\d{2})-([A-Z]{2}\d{2,4})/', $code, $m) === 1) {
             return ['module' => "{$m[1]}-{$m[2]}", 'anchors' => [$m[3]]];
         }
+        // 18 Dec 2026: a pack with one folder per unit standard (StandardsFolderPack): TS-US119472-SO1, its documents
+        // filed under the module US119472.
+        if (preg_match('/^[A-Z]+-US(\d{4,6})(?:-SO\d+)?$/', $code, $m) === 1) {
+            return ['module' => "US{$m[1]}", 'anchors' => [$m[1]]];
+        }
 
         return ['module' => null, 'anchors' => []];
     }
