@@ -7,6 +7,7 @@ import { Button, Card, cx, Drawer, inputClass, Skeleton, useToast } from '../../
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
+import { BuildProgress } from './BuildProgress';
 
 type Status = 'ready' | 'partly' | 'missing';
 type PStatus = 'live' | 'building' | 'in_review' | 'paused' | 'needs_curriculum';
@@ -174,8 +175,8 @@ function Generate({ row, month, canBudget }: { row: Row; month: Month; canBudget
     queryFn: async () => (await api<{ data: Estimate }>(`/platform/programmes/${row.code}/build/estimate?${kinds.map((k) => `kinds[]=${k}`).join('&')}`)).data });
   const start = useMutation({
     mutationFn: () => api(`/platform/programmes/${row.code}/build`, { method: 'POST', body: { kinds, videos: false } }),
-    onSuccess: () => { toast(t('rd.started')); void qc.invalidateQueries({ queryKey: ['hq-readiness'] }); },
-    onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
+    onSuccess: () => { toast(t('rd.started')); void qc.invalidateQueries({ queryKey: ['hq-readiness'] }); void qc.invalidateQueries({ queryKey: ['build', row.code] }); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
   const e = est.data;
   const over = !!e && e.month.left !== null && e.estimate.zar > e.month.left;
@@ -206,6 +207,7 @@ function Generate({ row, month, canBudget }: { row: Row; month: Month; canBudget
         <Button icon={<Sparkles className="size-4" />} loading={start.isPending} disabled={!e || !e.ai || over || e.estimate.items === 0} onClick={() => start.mutate()}>{e ? t('hp.genAll', { zar: rand(e.estimate.zar) }) : t('rd.generate')}</Button>
         <Link to={`/hq/programmes/${row.code}?tab=topics`} className="inline-flex h-10 items-center rounded-xl border border-line px-4 text-[14px] font-semibold text-ink hover:border-brand">{t('hp.choose')}</Link>
       </div>
+      <BuildProgress code={row.code} canControl />
       <Budget month={month} canEdit={canBudget} />
     </section>
   );

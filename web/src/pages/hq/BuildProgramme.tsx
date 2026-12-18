@@ -10,11 +10,12 @@ import { useI18n } from '../../lib/i18n';
 import { useSignedIn } from '../../app/access';
 import { can } from '../../lib/session';
 import { PackDiff } from './PackDiff';
+import { BuildProgress, type BuildState } from './BuildProgress';
 
 type Kind = 'lesson' | 'simulator' | 'assessment';
 type Item = { id: string; code: string; title: string; status: string; ai: boolean; reviewed: boolean; changed: boolean } | null;
 type Row = { code: string; statement: string; plain_words: string | null; area: number; area_title: string } & Record<Kind, Item>;
-type Progress = { status: 'running' | 'done' | 'partial'; total: number; done: number; failed: number; items: { outcome: string; kind: Kind; status: 'queued' | 'done' | 'failed'; code: string | null }[]; at: string; by: string };
+type Progress = BuildState;
 type Board = { version: number | null; outcomes: Row[]; missing: Record<Kind, number>; progress: Progress | null; avatar: boolean };
 type Structure = {
   summary: string; purpose: string; file: string; to_confirm: string[];
@@ -262,7 +263,7 @@ function BuildSteps({ code }: { code: string }) {
   const b = board.data;
   if (!b) return <Skeleton className="h-64 rounded-2xl" />;
   const p = b.progress;
-  const running = p?.status === 'running';
+  const running = p?.status === 'running' || p?.status === 'paused';
   const toMake = kinds.reduce((n, k) => n + b.missing[k], 0);
   const ready = b.outcomes.flatMap((o) => KINDS.map((k) => o[k])).filter((i) => i && i.reviewed && (i.status !== 'published' || i.changed)).length;
   const live = b.outcomes.flatMap((o) => KINDS.map((k) => o[k])).filter((i) => i?.status === 'published' && !i.changed).length;
@@ -285,15 +286,7 @@ function BuildSteps({ code }: { code: string }) {
             );
           })}
         </div>
-        {p && (
-          <div className="mt-4">
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="font-semibold text-ink">{running ? t('bd.running') : p.status === 'done' ? t('bd.finished') : t('bd.partial', { n: p.failed })}</span>
-              <span className="text-muted">{t('bd.progress', { done: p.done + p.failed, total: p.total })}</span>
-            </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${Math.round(((p.done + p.failed) / Math.max(1, p.total)) * 100)}%` }} /></div>
-          </div>
-        )}
+        <BuildProgress code={code} canControl={can(session, 'content.author')} />
         {b.avatar && kinds.includes('lesson') && (
           <label className="mt-3 flex gap-2.5 text-[14px] text-ink">
             <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--color-brand)]" checked={videos} disabled={running} onChange={(e) => setVideos(e.target.checked)} />

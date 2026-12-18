@@ -130,6 +130,16 @@ final class ProgrammeBuildController extends Controller
             isset($data['outcomes']) ? array_values(array_unique($data['outcomes'])) : null)], 202);
     }
 
+    /** U6-0: pause, resume or stop the programme's build. */
+    public function control(Request $request, Programme $programme, string $action): JsonResponse
+    {
+        abort_unless(in_array($action, ['pause', 'resume', 'stop'], true), 404);
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return response()->json(['data' => $this->build->control($programme, $action, $actor)]);
+    }
+
     /** Publishes every item a subject expert has reviewed. */
     public function publish(Request $request, Programme $programme): JsonResponse
     {

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Studio;
 
-use App\Jobs\BuildProgrammeItem;
 use App\Jobs\LaunchProgramme;
+use App\Jobs\RunProgrammeBuild;
 use App\Learning\ActivityCatalogue;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
@@ -97,7 +97,7 @@ final class ProgrammeBuildTest extends AccessTestCase
         $state = $this->hq('POST', '/programmes/systems-support/build', ['kinds' => ['lesson', 'simulator', 'assessment']])->assertAccepted()->json('data');
         $this->assertSame($n * 3, $state['total']);
         $this->assertSame(['simulator', 'lesson', 'assessment'], array_column(array_slice($state['items'], 0, 3), 'kind')); // simulator first, so the lesson can link to it
-        Bus::assertChained(array_fill(0, $n * 3, BuildProgrammeItem::class));
+        Bus::assertDispatchedTimes(RunProgrammeBuild::class, 1); // U6-0: one runner works through the list
         $this->hq('POST', '/programmes/systems-support/build', ['kinds' => ['lesson']])->assertUnprocessable(); // one build at a time
 
         // Each item, as the queue runs it: an AI draft linked to its outcome, never marked as reviewed.
@@ -171,8 +171,8 @@ final class ProgrammeBuildTest extends AccessTestCase
         Bus::fake();
         $state = $this->hq('POST', '/programmes/technical-support/build', ['kinds' => ['lesson'], 'videos' => false])->assertAccepted()->json('data');
         $this->assertFalse($state['videos']);
-        Bus::assertChained(array_fill(0, 18, BuildProgrammeItem::class));
-        $this->assertFalse((new \ReflectionProperty(BuildProgrammeItem::class, 'videos'))->getValue(new BuildProgrammeItem($p->id, 'TS-1.1', 'lesson', $this->adminUser->id, false)));
+        Bus::assertDispatchedTimes(RunProgrammeBuild::class, 1);
+        $this->assertSame(18, $state['total']);
     }
 
     /** 16 Dec 2026: on the worker there is no context; the HQ actor (no tenant) must still be found, or nothing is built. */
@@ -180,19 +180,89 @@ final class ProgrammeBuildTest extends AccessTestCase
     {
         Http::fake(['*' => Http::response(['error' => ['message' => 'down']], 500)]);
         $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'technical-support')->firstOrFail(), platform: true);
-        $item = ['outcome' => 'TS-1.1', 'kind' => 'lesson', 'status' => 'queued', 'code' => null];
-        Cache::put(ProgrammeBuild::key($p->id), ['status' => 'running', 'total' => 1, 'done' => 0, 'failed' => 0, 'items' => [$item]], now()->addHour());
+        $item = ['outcome' => 'TS-1.1', 'kind' => 'lesson', 'status' => 'queued', 'code' => null, 'attempts' => 1];
+        Cache::put(ProgrammeBuild::key($p->id), ['status' => 'running', 'total' => 1, 'done' => 0, 'failed' => 0, 'items' => [$item], 'actor' => $this->adminUser->id], now()->addHour());
         app(TenantContext::class)->clear();
-        (new BuildProgrammeItem($p->id, 'TS-1.1', 'lesson', $this->adminUser->id, false))->handle(app(ProgrammeBuild::class));
-        // The item was attempted (the AI being down marks it failed); before the fix it stayed "queued" untouched.
+        Bus::fake([RunProgrammeBuild::class]);
+        (new RunProgrammeBuild($p->id))->handle(app(ProgrammeBuild::class));
+        // The item was attempted (the AI being down marks it failed after its second try); before the fix it stayed "queued" untouched.
         $state = Cache::get(ProgrammeBuild::key($p->id));
-        $this->assertNotSame('queued', $state['items'][0]['status']);
+        $this->assertSame('failed', $state['items'][0]['status']);
         $this->assertSame(1, $state['done'] + $state['failed']);
+        $this->assertNotEmpty($state['items'][0]['reason']);
 
         app(TenantContext::class)->clear();
         Cache::forget(ProgrammeLaunch::key($p->id));
         Bus::fake();
         (new LaunchProgramme($p->id, $this->adminUser->id))->handle(app(ProgrammeLaunch::class));
         $this->assertNotNull(Cache::get(ProgrammeLaunch::key($p->id)));
+    }
+
+    /** U6-0: Pause, Resume and Stop; a failed item is tried once more with its reason; the budget pauses a build. */
+    public function test_u6_0_a_build_can_be_paused_resumed_stopped_and_retries_with_reasons(): void
+    {
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true);
+        Bus::fake([RunProgrammeBuild::class]);
+        $state = $this->hq('POST', '/programmes/systems-support/build', ['kinds' => ['assessment'], 'videos' => false])->assertAccepted()->json('data');
+        $total = $state['total'];
+        $this->assertGreaterThan(2, $total);
+
+        // The AI is down: the first item is tried, fails, goes to the end of the list to be tried once more.
+        Http::fake(['*' => Http::response(['error' => ['message' => 'Overloaded']], 529)]);
+        $build = app(ProgrammeBuild::class);
+        $first = Cache::get(ProgrammeBuild::key($p->id))['items'][0];
+        $this->assertTrue($build->step($p->id));
+        $s = Cache::get(ProgrammeBuild::key($p->id));
+        $last = $s['items'][$total - 1];
+        $this->assertSame([$first['outcome'], 'queued', 1], [$last['outcome'], $last['status'], $last['attempts']]);
+        $this->assertSame('The AI service did not answer (HTTP 529). Try again.', $last['reason']);
+        $this->assertSame('The AI service was busy.', ProgrammeBuild::reason(new \RuntimeException('overloaded_error')));
+        $this->assertSame(0, $s['failed']);
+
+        // Pause: the runner stops; a new build cannot start; Resume queues the runner again.
+        $this->hq('POST', '/programmes/systems-support/build/pause')->assertOk()->assertJsonPath('data.status', 'paused');
+        $this->assertFalse($build->step($p->id));
+        $this->hq('POST', '/programmes/systems-support/build', ['kinds' => ['lesson']])->assertUnprocessable();
+        $this->hq('POST', '/programmes/systems-support/build/pause')->assertUnprocessable();
+        $this->hq('POST', '/programmes/systems-support/build/resume')->assertOk()->assertJsonPath('data.status', 'running');
+        Bus::assertDispatchedTimes(RunProgrammeBuild::class, 2);
+
+        // The monthly budget is used up: the build pauses itself with the reason, before the next item.
+        DB::table('ai_usage')->insert(['month' => now()->format('Y-m'), 'model' => 'claude-test', 'input_tokens' => 1_000_000, 'output_tokens' => 1_000_000, 'calls' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $this->hq('PUT', '/readiness/budget', ['zar' => 1])->assertOk();
+        $this->assertFalse($build->step($p->id));
+        $s = Cache::get(ProgrammeBuild::key($p->id));
+        $this->assertSame('paused', $s['status']);
+        $this->assertStringContainsString('budget is used up', $s['reason']);
+
+        // Stop: what is not made yet is skipped, the build is over, a new one may start.
+        $finance = $this->person(null, 'support_finance')[1];
+        $this->hq('POST', '/programmes/systems-support/build/stop', [], $finance)->assertForbidden();
+        $this->hq('POST', '/programmes/systems-support/build/stop')->assertOk()->assertJsonPath('data.status', 'stopped');
+        $s = Cache::get(ProgrammeBuild::key($p->id));
+        $this->assertSame($total, collect($s['items'])->where('status', 'skipped')->count());
+        $this->hq('POST', '/programmes/systems-support/build/resume')->assertUnprocessable();
+        $this->assertTrue(app(TenantContext::class)->runAs(null, fn () => DB::table('audit_logs')->where('action', 'programmes.build_stop')->exists(), platform: true));
+    }
+
+    /** U6-0: a deploy restarted the worker mid-build: the watchdog starts the runner again, but never twice. */
+    public function test_u6_0_the_watchdog_restarts_a_build_that_lost_its_runner(): void
+    {
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true);
+        $item = ['outcome' => 'SS-1.1', 'kind' => 'lesson', 'status' => 'working', 'code' => null, 'attempts' => 1, 'reason' => null];
+        $put = fn (int $minutes) => Cache::put(ProgrammeBuild::key($p->id), ['status' => 'running', 'total' => 1, 'done' => 0, 'failed' => 0, 'items' => [$item], 'actor' => $this->adminUser->id, 'touched' => now()->subMinutes($minutes)->toIso8601String()]);
+        $build = app(ProgrammeBuild::class);
+        Bus::fake([RunProgrammeBuild::class]);
+
+        $put(1);
+        $this->assertSame([], $build->revive()); // still moving
+
+        $put(5);
+        $lock = Cache::lock(ProgrammeBuild::key($p->id).':runner', 60);
+        $lock->get();
+        $this->assertSame([], $build->revive()); // an item is still being made
+        $lock->release();
+        $this->assertSame([$p->id], $build->revive());
+        Bus::assertDispatchedTimes(RunProgrammeBuild::class, 1);
     }
 }

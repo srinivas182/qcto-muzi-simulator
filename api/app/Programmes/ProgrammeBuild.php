@@ -9,8 +9,8 @@ use App\Ai\Claude;
 use App\Assessment\AssessmentPlans;
 use App\Audit\AuditLogger;
 use App\Avatar\AvatarVideos;
-use App\Jobs\BuildProgrammeItem;
 use App\Jobs\MakeAvatarVideo;
+use App\Jobs\RunProgrammeBuild;
 use App\Learning\ActivityCatalogue;
 use App\Learning\LessonStudio;
 use App\Learning\ScenarioStudio;
@@ -21,7 +21,6 @@ use App\Models\ProgrammeVersion;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,6 +38,12 @@ use Throwable;
 final class ProgrammeBuild
 {
     public const KINDS = ['lesson', 'simulator', 'assessment'];
+
+    /** The longest one item may take (the runner's job timeout). */
+    public const ITEM_SECONDS = 600;
+
+    /** A running build that has not moved for this long lost its runner. */
+    public const QUIET_MINUTES = 3;
 
     /** Questions in each outcome's assessment. */
     public const QUESTIONS = 6;
@@ -134,8 +139,10 @@ final class ProgrammeBuild
     public function start(Programme $programme, array $kinds, User $actor, bool $videos = true, ?array $outcomes = null): array
     {
         $running = Cache::get(self::key($programme->id));
-        if (is_array($running) && ($running['status'] ?? '') === 'running' && Carbon::parse($running['at'] ?? now())->diffInMinutes(now()) < 30) {
-            throw ValidationException::withMessages(['build' => 'A build is already running for this programme.']);
+        if (is_array($running) && in_array($running['status'] ?? '', ['running', 'paused'], true)) {
+            throw ValidationException::withMessages(['build' => ($running['status'] === 'paused')
+                ? 'A build of this programme is paused. Resume it, or stop it to start a new one.'
+                : 'A build is already running for this programme. Pause or stop it first.']);
         }
         // U4-1: the AI key first, and the cost within this month's budget (when HQ set one).
         $plan = $this->estimate($programme, $kinds, $outcomes);
@@ -154,26 +161,90 @@ final class ProgrammeBuild
             }
             foreach ($order as $k) {
                 if (in_array($k, $kinds, true) && $o[$k] === null) {
-                    $items[] = ['outcome' => $o['code'], 'kind' => $k, 'status' => 'queued', 'code' => null];
+                    $items[] = ['outcome' => $o['code'], 'kind' => $k, 'status' => 'queued', 'code' => null, 'attempts' => 0, 'reason' => null];
                 }
             }
         }
         if ($items === []) {
             throw ValidationException::withMessages(['build' => 'Everything you chose already exists for every outcome.']);
         }
-        $state = ['status' => 'running', 'total' => count($items), 'done' => 0, 'failed' => 0, 'items' => $items, 'at' => now()->toIso8601String(), 'by' => $actor->name, 'videos' => $videos];
-        Cache::put(self::key($programme->id), $state, now()->addDays(3));
+        $state = ['status' => 'running', 'total' => count($items), 'done' => 0, 'failed' => 0, 'items' => $items, 'at' => now()->toIso8601String(),
+            'touched' => now()->toIso8601String(), 'by' => $actor->name, 'actor' => $actor->id, 'videos' => $videos,
+            'estimate' => $plan['estimate']['zar'], 'spent_start' => $plan['month']['spent'], 'spent' => 0.0, 'reason' => null];
+        $this->save($programme->id, $state);
         $this->context->runAs(null, fn () => $this->audit->record('programmes.build_started', $programme, null, ['items' => count($items), 'kinds' => $kinds], $actor), platform: true);
-        Bus::chain(array_map(fn (array $i) => new BuildProgrammeItem($programme->id, $i['outcome'], $i['kind'], $actor->id, $videos), $items))->dispatch();
+        // U6-0: one runner works through the list one item at a time and queues itself again, so a build can be
+        // paused, resumed or stopped, and the watchdog restarts it after a deploy.
+        RunProgrammeBuild::dispatch($programme->id);
 
         return $state;
     }
 
-    /** One item of the plan; any failure is recorded and the build carries on with the next. */
+    /**
+     * U6-0: one step of the runner. Takes the next item (an item a deploy interrupted is taken again), checks the
+     * budget, makes it, and says whether to carry on. The lock means only one runner works on a programme at a time;
+     * if the worker dies mid-item, the lock expires and the watchdog starts the runner again.
+     */
+    public function step(string $programmeId): bool
+    {
+        $lock = Cache::lock(self::key($programmeId).':runner', self::ITEM_SECONDS + 60);
+        if (! $lock->get()) {
+            return false;
+        }
+        try {
+            $state = Cache::get(self::key($programmeId));
+            if (! is_array($state) || ($state['status'] ?? '') !== 'running') {
+                return false;
+            }
+            $index = null;
+            foreach ($state['items'] as $n => $i) {
+                if (in_array($i['status'], ['queued', 'working'], true)) {
+                    $index = $n;
+                    break;
+                }
+            }
+            if ($index === null) {
+                $state['status'] = $state['failed'] === 0 ? 'done' : 'partial';
+                $this->save($programmeId, $state);
+
+                return false;
+            }
+            $item = $state['items'][$index];
+            [$programme, $actor] = $this->context->runAs(null, fn () => [Programme::query()->find($programmeId), User::query()->find($state['actor'] ?? null)], platform: true);
+            if (! $programme instanceof Programme || ! $actor instanceof User) {
+                $state['status'] = 'stopped';
+                $state['reason'] = 'The programme or the person who started the build no longer exists.';
+                $this->save($programmeId, $state);
+
+                return false;
+            }
+            // The budget, before every item: a build stops cleanly when the month's AI budget is used up.
+            $month = $this->usage->month();
+            $need = AiUsage::estimate([$item['kind'] => 1])['zar'];
+            if ($month['left'] !== null && $month['left'] < $need) {
+                $state['status'] = 'paused';
+                $state['reason'] = sprintf('Paused: this month\'s AI budget is used up (R%.2f left, the next item needs about R%.2f). Raise the budget in Programmes, then Resume.', $month['left'], $need);
+                $this->save($programmeId, $state);
+
+                return false;
+            }
+            $state['items'][$index]['status'] = 'working';
+            $state['items'][$index]['attempts'] = (int) ($item['attempts'] ?? 0) + 1;
+            $this->save($programmeId, $state);
+            $this->make($programme, $item['outcome'], $item['kind'], $actor, (bool) ($state['videos'] ?? false));
+            $after = Cache::get(self::key($programmeId));
+
+            return is_array($after) && ($after['status'] ?? '') === 'running';
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** One item of the plan. A failure is retried once (at the end of the list), then recorded with its reason. */
     public function make(Programme $programme, string $outcome, string $kind, User $actor, bool $videos = true): void
     {
         $code = null;
-        $ok = true;
+        $reason = null;
         try {
             $code = $this->context->runAs(null, fn () => match ($kind) {
                 'simulator' => $this->simulator($programme, $outcome, $actor),
@@ -182,8 +253,9 @@ final class ProgrammeBuild
             }, platform: true);
         } catch (Throwable $e) {
             report($e);
-            $ok = false;
+            $reason = self::reason($e);
         }
+        $ok = $reason === null;
         // Pilot go-live (launch): what was just drafted goes live now; the experts review it afterwards.
         if ($ok && $programme->refresh()->pilot_live) {
             app(PilotLive::class)->publishAll($programme);
@@ -192,20 +264,124 @@ final class ProgrammeBuild
         if (! is_array($state)) {
             return;
         }
-        foreach ($state['items'] as &$i) {
-            if ($i['outcome'] === $outcome && $i['kind'] === $kind && $i['status'] === 'queued') {
-                $i['status'] = $ok ? 'done' : 'failed';
-                $i['code'] = $code;
-                break;
+        foreach ($state['items'] as $n => $i) {
+            if ($i['outcome'] !== $outcome || $i['kind'] !== $kind || ! in_array($i['status'], ['queued', 'working'], true)) {
+                continue;
             }
+            $i['code'] = $code;
+            $i['reason'] = $reason;
+            if (! $ok && (int) ($i['attempts'] ?? 1) < 2 && in_array($state['status'], ['running', 'paused'], true)) {
+                // Once more, after the others (the AI may just have been busy).
+                $i['status'] = 'queued';
+                unset($state['items'][$n]);
+                $state['items'][] = $i;
+                $state['items'] = array_values($state['items']);
+            } else {
+                $i['status'] = $ok ? 'done' : 'failed';
+                $state['items'][$n] = $i;
+                $state['done'] += $ok ? 1 : 0;
+                $state['failed'] += $ok ? 0 : 1;
+            }
+            break;
         }
-        unset($i);
-        $state['done'] += $ok ? 1 : 0;
-        $state['failed'] += $ok ? 0 : 1;
-        if ($state['total'] <= $state['done'] + $state['failed']) {
+        $state['spent'] = round(max(0, $this->usage->month()['spent'] - (float) ($state['spent_start'] ?? 0)), 2);
+        if ($state['status'] === 'running' && $state['total'] <= $state['done'] + $state['failed']) {
             $state['status'] = $state['failed'] === 0 ? 'done' : 'partial';
         }
-        Cache::put(self::key($programme->id), $state, now()->addDays(3));
+        $this->save($programme->id, $state);
+    }
+
+    /**
+     * U6-0: Pause (the item being made finishes, then the build waits), Resume, and Stop (what is not made yet is
+     * dropped; everything made stays).
+     *
+     * @return array<string, mixed>
+     */
+    public function control(Programme $programme, string $action, User $actor): array
+    {
+        $state = Cache::get(self::key($programme->id));
+        if (! is_array($state)) {
+            throw ValidationException::withMessages(['build' => 'There is no build for this programme.']);
+        }
+        $status = (string) ($state['status'] ?? '');
+        if ($action === 'pause' && $status === 'running') {
+            $state['status'] = 'paused';
+            $state['reason'] = "Paused by {$actor->name}.";
+        } elseif ($action === 'resume' && $status === 'paused') {
+            $state['status'] = 'running';
+            $state['reason'] = null;
+            $state['actor'] = $actor->id;
+        } elseif ($action === 'stop' && in_array($status, ['running', 'paused'], true)) {
+            $state['status'] = 'stopped';
+            $state['reason'] = "Stopped by {$actor->name}.";
+            foreach ($state['items'] as $n => $i) {
+                if ($i['status'] === 'queued') {
+                    $state['items'][$n]['status'] = 'skipped';
+                }
+            }
+        } else {
+            throw ValidationException::withMessages(['build' => "This build is {$status}: it cannot be {$action}d now."]);
+        }
+        $this->save($programme->id, $state);
+        $this->context->runAs(null, fn () => $this->audit->record("programmes.build_{$action}", $programme, null, ['done' => $state['done'], 'total' => $state['total']], $actor), platform: true);
+        $action === 'resume' && RunProgrammeBuild::dispatch($programme->id);
+
+        return $state;
+    }
+
+    /**
+     * U6-0 watchdog (every minute): a build that is running but has not moved for a while lost its runner (a deploy
+     * restarted the worker). Start the runner again; it carries on with what is missing.
+     *
+     * @return list<string> the programmes restarted
+     */
+    public function revive(): array
+    {
+        $restarted = [];
+        $ids = $this->context->runAs(null, fn () => Programme::query()->pluck('id')->all(), platform: true);
+        foreach ($ids as $id) {
+            $state = Cache::get(self::key((string) $id));
+            if (! is_array($state) || ($state['status'] ?? '') !== 'running') {
+                continue;
+            }
+            $touched = Carbon::parse($state['touched'] ?? $state['at'] ?? now());
+            if ($touched->diffInMinutes(now()) < self::QUIET_MINUTES) {
+                continue;
+            }
+            $lock = Cache::lock(self::key((string) $id).':runner', self::ITEM_SECONDS + 60);
+            if (! $lock->get()) {
+                continue; // an item is still being made
+            }
+            $lock->release();
+            RunProgrammeBuild::dispatch((string) $id);
+            $restarted[] = (string) $id;
+        }
+
+        return $restarted;
+    }
+
+    /** A short reason HQ can act on (never the AI's text, never learner data). */
+    public static function reason(Throwable $e): string
+    {
+        if ($e instanceof ValidationException) {
+            return Str::limit((string) collect($e->errors())->flatten()->first(), 200);
+        }
+        $m = strtolower($e->getMessage());
+
+        return match (true) {
+            str_contains($m, 'overloaded') || str_contains($m, '529') || str_contains($m, '429') || str_contains($m, 'rate') => 'The AI service was busy.',
+            str_contains($m, 'timed out') || str_contains($m, 'timeout') || str_contains($m, 'connect') => 'The AI service did not answer in time.',
+            str_contains($m, 'credit') || str_contains($m, 'billing') => 'The AI account is out of credit.',
+            str_contains($m, 'json') || str_contains($m, 'syntax') => 'The AI\'s draft could not be read.',
+            default => 'Something went wrong making this item.',
+        };
+    }
+
+    /** @param  array<string, mixed>  $state */
+    private function save(string $programmeId, array $state): void
+    {
+        $state['touched'] = now()->toIso8601String();
+        Cache::put(self::key($programmeId), $state, now()->addDays(7));
     }
 
     private function outcome(ProgrammeVersion $version, string $code): object
