@@ -1,0 +1,108 @@
+{
+ "net": {
+  "cable": {
+   "fault": "The network cable is unplugged",
+   "evidence": [
+    "ipconfig"
+   ]
+  },
+  "apipa": {
+   "fault": "The PC did not get an address from DHCP",
+   "evidence": [
+    "ipconfig"
+   ]
+  },
+  "gateway": {
+   "fault": "The default gateway is wrong",
+   "evidence": [
+    "ipconfig",
+    "ping",
+    "tracert"
+   ]
+  },
+  "dns": {
+   "fault": "The DNS server is wrong",
+   "evidence": [
+    "nslookup",
+    "ipconfig"
+   ]
+  },
+  "clash": {
+   "fault": "Another device has the same IP address",
+   "evidence": [
+    "ipconfig",
+    "arp"
+   ]
+  },
+  "wifi": {
+   "fault": "The PC is on the wrong Wi-Fi network",
+   "evidence": [
+    "netsh wlan",
+    "ipconfig"
+   ]
+  }
+ },
+ "win": {
+  "driver": {
+   "fault": "A device has no working driver",
+   "evidence": [
+    "Device Manager",
+    "Event Viewer"
+   ]
+  },
+  "spooler": {
+   "fault": "The Print Spooler service has stopped",
+   "evidence": [
+    "Services",
+    "Event Viewer"
+   ]
+  },
+  "disk": {
+   "fault": "The C: drive is almost full",
+   "evidence": [
+    "Storage",
+    "Event Viewer"
+   ]
+  },
+  "startup": {
+   "fault": "Too many programs start with Windows",
+   "evidence": [
+    "Task Manager"
+   ]
+  },
+  "malware": {
+   "fault": "A malicious program is running",
+   "evidence": [
+    "Task Manager",
+    "Windows Security"
+   ]
+  },
+  "service": {
+   "fault": "A Windows service the user needs is disabled",
+   "evidence": [
+    "Services",
+    "Event Viewer"
+   ]
+  }
+ },
+ "netbuild": {
+  "uplink": {
+   "fault": "A switch is not connected to the rest of the network"
+  },
+  "dhcp-off": {
+   "fault": "The router is not handing out addresses (DHCP is off)"
+  },
+  "printer-in-pool": {
+   "fault": "The printer's fixed address is inside the DHCP range"
+  },
+  "loop": {
+   "fault": "Two switches are cabled to each other twice (a loop)"
+  },
+  "guest-open": {
+   "fault": "Guests on the Wi-Fi can reach the office file server"
+  },
+  "wrong-gateway": {
+   "fault": "The server has the wrong default gateway"
+  }
+ }
+}

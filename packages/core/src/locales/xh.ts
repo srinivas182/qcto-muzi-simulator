@@ -4220,6 +4220,7 @@ const xh: Messages = {
   'sim.nowPractise': "Ngoku ziqhelise",
   'sim.guidedAgain': "Bukela kwakhona",
   'sim.guidedRecap': "Amanyathelo, nokuba kutheni ebalulekile",
+  'sim.fromClass': "Kusuka eklasini: {where}",
   'ss.family': "Usapho lwesakhono",
   'ss.familyPh': "Umzekelo: iimpazamo zokutshaja",
   'ss.familyHelp': "Iimeko zosapho olunye ziqhelisa isakhono esifanayo kwimisebenzi eyahlukeneyo. Shiya kungenanto ukuze inkqubo ibe lusapho olunye.",

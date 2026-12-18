@@ -77,4 +77,12 @@ describe('simulator runtime', () => {
     expect(scoreRun(branching, done.events, 'practice', 'ram').completed).toBe(false);
     expect(scoreRun(branching, done.events, 'practice', null).completed).toBe(false);
   });
+
+  it('U6-1: a job built from a class task leaves its toughest variant out of practice; the real job can be any', () => {
+    const ladder: ScenarioContent = { ...content, source: { file: 'Workbook 3.docx', where: 'Activity 2', task: 'Fit RAM' },
+      variants: [{ id: 'class', start: {} }, { id: 'mid', start: {} }, { id: 'tough', start: {} }] };
+    expect(pickVariant(ladder, () => 0.99, 'practice')).toBe('mid');
+    expect(pickVariant(ladder, () => 0.99, 'job')).toBe('tough');
+    expect(pickVariant({ ...ladder, source: undefined }, () => 0.99, 'practice')).toBe('tough'); // older jobs: any cause, as before
+  });
 });

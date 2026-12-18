@@ -4220,6 +4220,7 @@ const af: Messages = {
   'sim.nowPractise': "Oefen dit nou",
   'sim.guidedAgain': "Kyk weer",
   'sim.guidedRecap': "Die stappe, en hoekom hulle saak maak",
+  'sim.fromClass': "Uit die klas: {where}",
   'ss.family': "Vaardigheidsfamilie",
   'ss.familyPh': "Byvoorbeeld: laaifoute",
   'ss.familyHelp': "Scenario's in dieselfde familie oefen dieselfde vaardigheid op verskillende werke. Laat leeg om die program as een familie te gebruik.",

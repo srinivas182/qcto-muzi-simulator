@@ -58,6 +58,7 @@ final class ProgrammeBuild
         private readonly TenantContext $context,
         private readonly AiUsage $usage,
         private readonly Claude $ai,
+        private readonly ClassTasks $classTasks,
     ) {}
 
     /**
@@ -394,14 +395,49 @@ final class ProgrammeBuild
         return $o;
     }
 
+    /** U6-1: simulators per outcome, at most this many class tasks each. */
+    public const SIMS_PER_OUTCOME = 3;
+
+    /**
+     * U6-1 (Srini, 18 Dec 2026): the outcome's simulators come from what learners do in class. Each class task in the
+     * programme's practicals and workbooks becomes its own job, with variants from the set-up taught in class to the
+     * toughest, and names the page it came from. A programme with no material of its own (no module pack) gets one
+     * job made from the outcome; a programme with material but nothing for this outcome gets none, with the reason.
+     */
     private function simulator(Programme $programme, string $code, User $actor): string
     {
         $o = $this->outcome($programme->published()->firstOrFail(), $code);
-        $a = $this->scenarios->fromDescription($programme, "A realistic job that practises this outcome hands-on: {$o->statement}"
-            .($o->plain_words ? " (In plain words: {$o->plain_words})" : '')
-            .'. A real South African customer or workplace, a clear fault or task, safe working steps, and a check at the end.', $actor, $code);
+        $plain = $o->plain_words ? " (In plain words: {$o->plain_words})" : '';
+        if (! ClassTasks::hasMaterial($programme->id)) {
+            $a = $this->scenarios->fromDescription($programme, "A realistic job that practises this outcome hands-on: {$o->statement}{$plain}"
+                .'. A real South African customer or workplace, a clear fault or task, safe working steps, and a check at the end.', $actor, $code);
 
-        return $a->code;
+            return $a->code;
+        }
+        $class = $this->classTasks->for($programme, $code);
+        if ($class['tasks'] === []) {
+            throw ValidationException::withMessages(['class' => (string) $class['reason']]);
+        }
+        $codes = [];
+        foreach (array_slice($class['tasks'], 0, self::SIMS_PER_OUTCOME) as $task) {
+            // U6-1b: network, Windows and network-building practicals run in their engines, with fresh seeds.
+            if (isset(ScenarioStudio::ENGINES[$task['kind']])) {
+                $codes[] = $this->scenarios->fromEngine($programme, $task, $code, $actor, $class['excerpts'])->code;
+
+                continue;
+            }
+            // U6-1c: a coding practical becomes a workbench job, proven by the code runner.
+            if ($task['kind'] === 'code' && ($job = $this->scenarios->fromCode($programme, $task, $code, $actor, $class['excerpts'])) !== null) {
+                $codes[] = $job->code;
+
+                continue;
+            }
+            $a = $this->scenarios->fromDescription($programme, "Practise, in a real South African workplace, what the learners did in class: {$task['title']}. {$task['what']} "
+                ."It practises the outcome: {$o->statement}{$plain}.", $actor, $code, ['task' => $task, 'excerpts' => $class['excerpts']]);
+            $codes[] = $a->code;
+        }
+
+        return implode(', ', $codes);
     }
 
     private function lesson(Programme $programme, string $code, User $actor, bool $videos = true): string
