@@ -7,6 +7,7 @@ namespace App\Documents;
 use App\Learners\IdNumbers;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\Project;
 use App\Models\Tenant;
 use App\Models\Workplace;
 use App\Programmes\ProgrammeRoute;
@@ -162,6 +163,7 @@ final class FieldDictionary
         $qual = $cohort->version->qualifications()->orderBy('position')->first();
         $route = ProgrammeRoute::present($programme);
         $workplace = Workplace::query()->where('enrolment_id', $enrolment->id)->orderByDesc('starts_on')->first();
+        $project = $cohort->project_id !== null ? Project::query()->find($cohort->project_id) : null; // U7-2a
 
         return $v + [
             'learner.first_names' => $l->first_names, 'learner.surname' => $l->surname, 'learner.full_name' => $l->fullName(),
@@ -178,6 +180,8 @@ final class FieldDictionary
             'enrolment.start' => ($enrolment->started_at ?? $cohort->starts_on)->format('Y-m-d'), 'enrolment.end' => $cohort->ends_on?->format('Y-m-d'),
             'enrolment.ended_on' => $enrolment->ended_at?->format('Y-m-d'), 'enrolment.ended_reason' => $enrolment->reason, 'enrolment.sor_number' => $enrolment->sor_number,
             'employer.name' => $workplace?->employer, 'mentor.name' => $workplace?->mentor_name, 'mentor.phone' => $workplace?->mentor_phone,
+            'project.name' => $project?->name, 'project.funding_seta' => $project?->funding_seta, 'project.contract_number' => $project?->contract_number,
+            'project.allowance' => $project?->allowance_cents !== null ? 'R '.number_format($project->allowance_cents / 100, 2, '.', ' ') : null,
         ];
     }
 

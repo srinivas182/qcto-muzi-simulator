@@ -46,6 +46,8 @@ return [
             'audit.view_tenant' => ['scope' => 'tenant', 'label' => "See this provider's audit log"],
             'catalogue.view' => ['scope' => 'tenant', 'label' => 'See programmes, workplace outcomes and the mentor guide'],
             'catalogue.manage' => ['scope' => 'tenant', 'label' => "Confirm a programme's set-up and add the provider's own outcomes"],
+            'projects.view' => ['scope' => 'tenant', 'label' => 'See SETA projects (contracts), their dates and tranches (U7-2)'],
+            'projects.manage' => ['scope' => 'tenant', 'label' => 'Create and change SETA projects, tranches and the classes in them (U7-2)'],
             'documents.manage' => ['scope' => 'tenant', 'label' => "Manage the provider's document templates and suggest forms to HQ (U7-1)"],
         ],
         'People' => [
