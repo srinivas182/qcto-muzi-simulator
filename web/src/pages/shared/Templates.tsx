@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Download, FileText, Send, Upload } from 'lucide-react';
 import { Badge, Button, Card, Drawer, EmptyState, Field, PageHeader, Skeleton, inputClass, useToast } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
-type Version = { id: string; number: number; file_name: string; file_type: 'docx' | 'pdf'; note: string | null; starts_on: string | null; required_change: boolean; is_starter: boolean; published_at: string | null };
+const TemplateFields = lazy(() => import('./TemplateFields'));
+
+type Version = { id: string; number: number; file_name: string; file_type: 'docx' | 'pdf'; note: string | null; starts_on: string | null; required_change: boolean; is_starter: boolean; published_at: string | null; fields_confirmed: boolean };
 export type Template = {
   id: string; kind: string; title: string; body: string | null; route: 'qcto' | 'legacy' | null; status: 'draft' | 'published' | 'retired';
   official: boolean; mine: boolean; based_on_id: string | null; starter: boolean; live: Version | null; draft: Version | null; versions: Version[];
@@ -107,6 +109,7 @@ function Row({ x, base, kindName, act, scope }: { x: Template; base: string; kin
   const { t } = useI18n();
   const file = useRef<HTMLInputElement>(null);
   const [required, setRequired] = useState(false);
+  const [fieldsOf, setFieldsOf] = useState<Version | null>(null);
   const upload = (f: File | undefined) => {
     if (!f) return;
     const form = new FormData();
@@ -129,11 +132,14 @@ function Row({ x, base, kindName, act, scope }: { x: Template; base: string; kin
             {x.mine && scope === 'hq' && (
               <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />{t('dt.required')}</label>
             )}
-            {x.mine && <Button size="sm" onClick={() => act({ path: `/${x.id}/versions/${x.draft!.id}/publish`, body: { required_change: required } })}>{t('dt.publish')}</Button>}
+            {x.mine && <Button size="sm" variant={x.draft.fields_confirmed ? 'secondary' : 'primary'} onClick={() => setFieldsOf(x.draft)}>{t(x.draft.fields_confirmed ? 'dt.fieldsChecked' : 'dt.checkFields')}</Button>}
+            {x.mine && <Button size="sm" disabled={!x.draft.fields_confirmed} title={x.draft.fields_confirmed ? undefined : t('dt.checkFirst')} onClick={() => act({ path: `/${x.id}/versions/${x.draft!.id}/publish`, body: { required_change: required } })}>{t('dt.publish')}</Button>}
           </div>
         )}
+        {fieldsOf && <Suspense fallback={null}><TemplateFields base={base} templateId={x.id} versionId={fieldsOf.id} title={x.title} onClose={() => setFieldsOf(null)} /></Suspense>}
       </div>
       <div className="flex flex-wrap gap-1.5">
+        {x.live && <Button variant="ghost" size="sm" onClick={() => setFieldsOf(x.live)}>{t('dt.fields')}</Button>}
         {x.live && <Button variant="ghost" size="sm" icon={<Download className="size-4" />} onClick={() => void downloadFile(`${base}/${x.id}/versions/${x.live!.id}/file`, x.live!.file_name)}>{t('dt.download')}</Button>}
         {x.mine && x.status !== 'retired' && <>
           <input ref={file} type="file" accept=".docx,.pdf" className="sr-only" aria-label={t('dt.newVersionOf', { title: x.title })} onChange={(e) => upload(e.target.files?.[0])} />

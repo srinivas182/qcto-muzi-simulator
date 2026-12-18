@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Documents;
 
 use App\Documents\DocxWriter;
+use App\Documents\TemplateFields;
 use App\Documents\TemplateLibrary;
 use App\Models\DocumentTemplate;
 use App\Tenancy\TenantContext;
@@ -40,6 +41,13 @@ final class TemplateLibraryTest extends AccessTestCase
         return UploadedFile::fake()->createWithContent('MICT agreement 2027.docx', (string) file_get_contents($path));
     }
 
+    /** Accept every suggested field (U7-1b: a version is published only once its fields are confirmed). */
+    private function confirm(string $base, string $template, string $version, string $token, string $host = 'ubuntu.simuwork.test'): void
+    {
+        $fields = $this->fresh()->getJson($this->url("{$base}/{$template}/versions/{$version}/fields", $host), $this->h($token))->assertOk()->json('data.fields');
+        $this->fresh()->putJson($this->url("{$base}/{$template}/versions/{$version}/fields", $host), ['fields' => array_map(fn ($f) => ['id' => $f['id'], 'source' => $f['source'], 'required' => $f['required']], $fields)], $this->h($token))->assertOk();
+    }
+
     /** @return array<string, string> */
     private function h(string $token): array
     {
@@ -67,6 +75,9 @@ final class TemplateLibraryTest extends AccessTestCase
         $t = $this->fresh()->post($url, ['file' => $this->docx(), 'note' => 'Official MICT SETA form from Muzi'], $this->h($this->hq))->assertCreated()->json('data');
         $this->assertSame(2, $t['draft']['number']);
         $this->assertTrue($t['starter']); // not yet published
+        $this->fresh()->postJson($this->url("/platform/templates/{$agreement['id']}/versions/{$t['draft']['id']}/publish", self::HQ), [], $this->h($this->hq))
+            ->assertUnprocessable()->assertJsonPath('errors.version.0', 'Check the fields first: confirm what fills each one, then publish.');
+        $this->confirm('/platform/templates', $agreement['id'], $t['draft']['id'], $this->hq, self::HQ);
         $t = $this->fresh()->postJson($this->url("/platform/templates/{$agreement['id']}/versions/{$t['draft']['id']}/publish", self::HQ), [], $this->h($this->hq))->assertOk()->json('data');
         $this->assertFalse($t['starter']);
         $this->assertSame(2, $t['live']['number']);
@@ -126,6 +137,7 @@ final class TemplateLibraryTest extends AccessTestCase
         // A newer MICT agreement reached the provider first: it uses it now and suggests it to HQ.
         $newer = $this->fresh()->post($this->url('/templates'), ['kind' => 'learnership_agreement', 'title' => 'MICT learnership agreement 2027', 'body' => 'MICT SETA', 'file' => $this->docx()], $this->h($this->tp))
             ->assertCreated()->json('data');
+        $this->confirm('/templates', $newer['id'], $newer['draft']['id'], $this->tp);
         $this->fresh()->postJson($this->url("/templates/{$newer['id']}/versions/{$newer['draft']['id']}/publish"), [], $this->h($this->tp))->assertOk();
         $this->fresh()->postJson($this->url("/templates/{$newer['id']}/suggest"), ['note' => 'MICT sent this on 17 Dec'], $this->h($this->tp))->assertOk()->assertJsonPath('data.suggestion.status', 'pending');
         $this->assertAudited('template.suggested');
@@ -165,6 +177,7 @@ final class TemplateLibraryTest extends AccessTestCase
         $context->setPlatform();
         Carbon::setTestNow('2027-03-01');
         $v2 = $library->addVersion($template, $this->docx('Declaration v2'), $admin);
+        app(TemplateFields::class)->confirm($v2, []);
         $library->publish($v2, $admin, ['starts_on' => '2027-03-01']);
         $template->refresh();
 
@@ -173,9 +186,11 @@ final class TemplateLibraryTest extends AccessTestCase
         $this->assertSame(2, $library->versionFor($template, Carbon::parse('2027-03-02'))?->number);
 
         $v3 = $library->addVersion($template, $this->docx('Declaration v3'), $admin);
+        app(TemplateFields::class)->confirm($v3, []);
         $library->publish($v3, $admin, ['starts_on' => '2027-03-01', 'required_change' => true]);
         $this->assertSame(3, $library->versionFor($template->refresh(), Carbon::parse('2027-01-15'))?->number); // required: everyone moves
         $v4 = $library->addVersion($template, $this->docx('Declaration v4'), $admin);
+        app(TemplateFields::class)->confirm($v4, []);
         $library->publish($v4, $admin, ['starts_on' => '2027-04-01']);
         $this->assertSame(3, $library->versionFor($template->refresh())?->number); // v4 not in force yet
         Carbon::setTestNow();

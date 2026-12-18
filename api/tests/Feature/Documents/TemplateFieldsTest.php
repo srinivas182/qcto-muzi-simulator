@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Documents;
+
+use App\Documents\GeneratedDocuments;
+use App\Documents\TemplateLibrary;
+use App\Learners\IdNumbers;
+use App\Models\Centre;
+use App\Models\Cohort;
+use App\Models\Enrolment;
+use App\Models\GeneratedDocument;
+use App\Models\Learner;
+use App\Models\LicencePool;
+use App\Models\Package;
+use App\Models\Workplace;
+use App\Programmes\GuideImporter;
+use App\Tenancy\TenantContext;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Access\AccessTestCase;
+use ZipArchive;
+
+/**
+ * U7-1b (Srini, 18 Dec 2026): a SETA form is uploaded as it is; the system finds its fields and suggests what fills
+ * each one; HQ confirms; the provider makes a learner's document as a PDF in the form's own layout, stamped, and a
+ * final document is refused while a required field is empty.
+ */
+final class TemplateFieldsTest extends AccessTestCase
+{
+    private const ID = '8001015009087';
+
+    private string $hq;
+
+    private string $tp;
+
+    private string $enrolment;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        app(GuideImporter::class)->import(publish: true);
+        app(TenantContext::class)->clear();
+        [, $this->hq] = $this->person(null, 'super_admin');
+        [, $this->tp] = $this->person($this->ubuntu, 'tp_admin');
+        $this->ubuntu->update(['legal_name' => 'Ubuntu Skills Academy (Pty) Ltd', 'accreditation_number' => 'SDP-ACC-77']);
+        $programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
+        $package = Package::query()->create(['code' => 'ts', 'name' => 'TS', 'programme_id' => $programme, 'includes_simulators' => true, 'includes_courses' => true, 'billing' => 'term', 'term_months' => 12, 'min_seats' => 1]);
+        $this->enrolment = (string) app(TenantContext::class)->runAs($this->ubuntu, function () use ($programme, $package): string {
+            $pool = LicencePool::query()->forceCreate(['package_id' => $package->id, 'programme_id' => $programme, 'billing' => 'term', 'term_months' => 12, 'unit_price_cents' => 1, 'seats' => 5, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31', 'status' => 'active']);
+            $version = DB::table('programme_versions')->where('programme_id', $programme)->where('status', 'published')->value('id');
+            $cohort = Cohort::query()->create(['centre_id' => Centre::query()->create(['name' => 'Soweto campus'])->id, 'programme_id' => $programme, 'programme_version_id' => $version,
+                'name' => 'TS March', 'starts_on' => '2027-03-15', 'ends_on' => '2028-02-28', 'join_code' => 'TESTCODE']);
+            $learner = Learner::query()->create(['first_names' => 'Sipho', 'surname' => 'Ndlovu', 'id_type' => 'sa_id', 'date_of_birth' => '1980-01-01', 'gender' => 'male',
+                'phone' => '+27825550101', 'status' => 'active'] + IdNumbers::protect('sa_id', self::ID));
+            $e = Enrolment::query()->create(['learner_id' => $learner->id, 'cohort_id' => $cohort->id, 'programme_id' => $programme, 'programme_version_id' => $version, 'licence_pool_id' => $pool->id, 'seat_taken_at' => now(), 'started_at' => '2027-03-15', 'status' => 'active']);
+            Workplace::query()->create(['enrolment_id' => $e->id, 'employer' => 'Vodacom (Pty) Ltd', 'mentor_name' => 'Lerato Dube', 'mentor_phone' => '+27820000000', 'confirm_by' => 'link', 'starts_on' => '2027-03-15']);
+
+            return $e->id;
+        });
+        app(TenantContext::class)->clear();
+    }
+
+    /** @return array<string, string> */
+    private function h(string $token): array
+    {
+        return $this->bearer($token) + ['Accept' => 'application/json'];
+    }
+
+    /** A form laid out the way SETA forms are: bold headings, blanks, a table, a placeholder split across runs. */
+    private function setaForm(): UploadedFile
+    {
+        $r = fn (string $t, bool $b = false) => '<w:r>'.($b ? '<w:rPr><w:b/></w:rPr>' : '').'<w:t xml:space="preserve">'.htmlspecialchars($t, ENT_XML1).'</w:t></w:r>';
+        $p = fn (string ...$runs) => '<w:p>'.implode('', $runs).'</w:p>';
+        $cell = fn (string $t) => '<w:tc><w:p>'.($t !== '' ? $r($t) : '').'</w:p></w:tc>';
+        $body = $p($r('MICT SETA LEARNERSHIP AGREEMENT', true))
+            .$p($r('LEARNER DETAILS', true))
+            .$p($r('Surname: _______________'))
+            .$p($r('ID Number: '), $r('____________'))
+            .$p($r('Learner number: {{learner.'), $r('first_names}}'))
+            .$p($r('EMPLOYER DETAILS', true))
+            .$p($r('Name: ____________________'))
+            .'<w:tbl><w:tr>'.$cell('SDL Number').$cell('').'</w:tr><w:tr>'.$cell('Contact person').$cell('').'</w:tr></w:tbl>'
+            .$p($r('QUALIFICATION', true))
+            .$p($r('Qualification title:'))
+            .$p($r('SIGNATURES', true))
+            .$p($r('Signature of Learner: ____________ Date: __________'));
+        $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'.$body.'<w:sectPr/></w:body></w:document>';
+        $path = (string) tempnam(sys_get_temp_dir(), 'seta');
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+        $zip->addFromString('word/document.xml', $xml);
+        $zip->close();
+
+        return UploadedFile::fake()->createWithContent('MICT learnership agreement.docx', (string) file_get_contents($path));
+    }
+
+    private function pdfText(string $bytes): string
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'pdf');
+        file_put_contents($file, $bytes);
+
+        return (string) preg_replace('/\s+/', ' ', Process::run(['pdftotext', $file, '-'])->output());
+    }
+
+    public function test_the_fields_of_an_uploaded_seta_form_are_found_and_suggested_then_a_learners_document_is_filled(): void
+    {
+        $list = $this->fresh()->getJson($this->url('/platform/templates', self::HQ), $this->h($this->hq))->json('data.templates');
+        $agreement = collect($list)->firstWhere('kind', 'learnership_agreement');
+        $t = $this->fresh()->post($this->url("/platform/templates/{$agreement['id']}/versions", self::HQ), ['file' => $this->setaForm()], $this->h($this->hq))->assertCreated()->json('data');
+        $base = "/platform/templates/{$agreement['id']}/versions/{$t['draft']['id']}";
+        $fields = $this->fresh()->getJson($this->url("{$base}/fields", self::HQ), $this->h($this->hq))->assertOk()->json('data');
+        $this->assertFalse($fields['confirmed']);
+        $found = collect($fields['fields'])->mapWithKeys(fn ($f) => [$f['label'] => $f['source']])->all();
+        $this->assertSame([
+            'Surname' => 'learner.surname', 'ID Number' => 'learner.id_number', 'Learner first names' => 'learner.first_names',
+            'Name' => 'employer.name', 'SDL Number' => 'employer.sdl_number', 'Contact person' => 'employer.contact',
+            'Qualification title' => 'programme.title', 'Signature of Learner' => 'sign.learner', 'Date' => 'date.learner_signed',
+        ], $found);
+
+        // HQ: the SDL number is typed in when the document is made (projects arrive in U7-2); the contact is optional.
+        $id = fn (string $label) => collect($fields['fields'])->firstWhere('label', $label)['id'];
+        $this->fresh()->putJson($this->url("{$base}/fields", self::HQ), ['fields' => [
+            ['id' => $id('SDL Number'), 'source' => null, 'required' => true], ['id' => $id('Contact person'), 'source' => 'employer.contact', 'required' => false],
+        ]], $this->h($this->hq))->assertOk()->assertJsonPath('data.confirmed', true);
+        $this->fresh()->putJson($this->url("{$base}/fields", self::HQ), ['fields' => [['id' => $id('Surname'), 'source' => 'learner.nonsense']]], $this->h($this->hq))->assertUnprocessable();
+        $this->assertAudited('template.fields_confirmed');
+        $sample = $this->fresh()->get($this->url("{$base}/preview", self::HQ), $this->h($this->hq))->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+        $this->assertStringContainsString('Mokoena', $this->pdfText((string) $sample));
+        $this->fresh()->postJson($this->url("{$base}/publish", self::HQ), [], $this->h($this->hq))->assertOk();
+
+        // The provider makes Sipho's agreement. Final is refused while the SDL number is empty.
+        $doc = ['kind' => 'learnership_agreement', 'enrolment_id' => $this->enrolment];
+        $this->fresh()->postJson($this->url('/documents'), $doc + ['final' => true], $this->h($this->tp))
+            ->assertUnprocessable()->assertJsonPath('errors.missing', ['SDL Number']);
+        $draft = $this->fresh()->postJson($this->url('/documents'), $doc, $this->h($this->tp))->assertCreated()
+            ->assertJsonPath('data.status', 'draft')->assertJsonPath('data.missing', ['SDL Number'])->json('data');
+        $final = $this->fresh()->postJson($this->url('/documents'), $doc + ['final' => true, 'values' => [$id('SDL Number') => 'L123456789']], $this->h($this->tp))
+            ->assertCreated()->assertJsonPath('data.status', 'final')->assertJsonPath('data.missing', [])->assertJsonPath('data.version', 2)->json('data');
+        $this->assertAudited('document.generated');
+
+        $text = $this->pdfText((string) $this->fresh()->get($this->url("/documents/{$final['id']}/file"), $this->h($this->tp))->assertOk()->streamedContent());
+        foreach (['Ndlovu', self::ID, 'Sipho', 'Vodacom (Pty) Ltd', 'L123456789', $final['number'], 'version 2', 'Developed and Maintained by Mayura Consultancy Services'] as $want) {
+            $this->assertStringContainsString($want, $text);
+        }
+        $this->assertStringNotContainsString('{{', $text);
+        $this->assertStringNotContainsString('DRAFT', $text);
+        $stored = app(TenantContext::class)->runAs($this->ubuntu, fn () => GeneratedDocument::query()->findOrFail($final['id'])->values);
+        $this->assertSame('•••9087', $stored['learner.id_number']); // the ID number lives in the PDF only
+
+        // A second final replaces the first; both are kept.
+        $again = $this->fresh()->postJson($this->url('/documents'), $doc + ['final' => true, 'values' => [$id('SDL Number') => 'L123456789']], $this->h($this->tp))->assertCreated()->json('data');
+        $docs = collect($this->fresh()->getJson($this->url('/documents?enrolment_id='.$this->enrolment), $this->h($this->tp))->json('data'))->keyBy('id');
+        $this->assertSame(['replaced', 'final', 'draft'], [$docs[$final['id']]['status'], $docs[$again['id']]['status'], $docs[$draft['id']]['status']]);
+
+        // Another provider cannot open it.
+        [, $lebone] = $this->person($this->lebone, 'tp_admin');
+        $this->fresh()->get($this->url("/documents/{$final['id']}/file", 'lebone.simuwork.test'), $this->h($lebone))->assertNotFound();
+    }
+
+    public function test_a_providers_copy_keeps_hqs_required_fields_and_pdf_forms_are_filled_by_their_form_fields(): void
+    {
+        $list = $this->fresh()->getJson($this->url('/templates'), $this->h($this->tp))->json('data.templates');
+        $declaration = collect($list)->firstWhere('kind', 'declaration');
+        $copy = $this->fresh()->postJson($this->url("/templates/{$declaration['id']}/copy"), [], $this->h($this->tp))->assertCreated()->json('data');
+        $fields = $this->fresh()->getJson($this->url("/templates/{$copy['id']}/versions/{$copy['draft']['id']}/fields"), $this->h($this->tp))->json('data.fields');
+        $surname = collect($fields)->firstWhere('source', 'learner.surname');
+        $this->assertTrue($surname['locked']);
+        $this->fresh()->putJson($this->url("/templates/{$copy['id']}/versions/{$copy['draft']['id']}/fields"), ['fields' => [['id' => $surname['id'], 'required' => false]]], $this->h($this->tp))
+            ->assertUnprocessable();
+
+        // A fillable PDF form: its form fields are found by name and filled, then flattened.
+        $pdf = (string) file_get_contents(base_path('tests/fixtures/form.pdf'));
+        $own = $this->fresh()->post($this->url('/templates'), ['kind' => 'appeal', 'title' => 'Appeal form', 'file' => UploadedFile::fake()->createWithContent('appeal.pdf', $pdf)], $this->h($this->tp))->assertCreated()->json('data');
+        $f = $this->fresh()->getJson($this->url("/templates/{$own['id']}/versions/{$own['draft']['id']}/fields"), $this->h($this->tp))->json('data.fields');
+        $this->assertSame(['learner.surname', 'learner.id_number'], array_column($f, 'source'));
+        $this->fresh()->putJson($this->url("/templates/{$own['id']}/versions/{$own['draft']['id']}/fields"), ['fields' => []], $this->h($this->tp))->assertOk();
+        $this->fresh()->postJson($this->url("/templates/{$own['id']}/versions/{$own['draft']['id']}/publish"), [], $this->h($this->tp))->assertOk();
+        $doc = $this->fresh()->postJson($this->url('/documents'), ['kind' => 'appeal', 'enrolment_id' => $this->enrolment, 'final' => true], $this->h($this->tp))->assertCreated()->json('data');
+        $file = (string) tempnam(sys_get_temp_dir(), 'pdf');
+        file_put_contents($file, $this->fresh()->get($this->url("/documents/{$doc['id']}/file"), $this->h($this->tp))->streamedContent());
+        $text = (string) preg_replace('/\s+/', ' ', Process::run(['pdftotext', $file, '-'])->output());
+        $this->assertStringContainsString('Ndlovu', $text);
+        $this->assertStringContainsString(self::ID, $text);
+        $this->assertStringContainsString($doc['number'], $text);
+        app(TenantContext::class)->setTenant($this->ubuntu);
+        $this->assertSame($own['id'], app(TemplateLibrary::class)->current('appeal')?->id);
+        app(TenantContext::class)->clear();
+        $this->assertInstanceOf(GeneratedDocuments::class, app(GeneratedDocuments::class));
+    }
+}
