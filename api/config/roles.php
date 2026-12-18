@@ -22,7 +22,7 @@ return [
         'name' => 'Content Manager',
         'scope' => 'platform',
         'description' => 'Plans programmes and outcomes, manages production and publishes content.',
-        'permissions' => ['programmes.view', 'programmes.manage', 'content.author', 'content.review', 'content.publish'],
+        'permissions' => ['programmes.view', 'programmes.manage', 'content.author', 'content.review', 'content.publish', 'templates.manage'],
     ],
     'scenario_designer' => [
         'name' => 'Scenario & Course Designer',

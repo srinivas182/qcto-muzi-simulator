@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\Billing\PlatformBillingController;
 use App\Http\Controllers\Api\V1\Billing\ShopController;
 use App\Http\Controllers\Api\V1\Cohorts\CohortController;
 use App\Http\Controllers\Api\V1\CurrentTenantController;
+use App\Http\Controllers\Api\V1\Documents\TemplateController;
 use App\Http\Controllers\Api\V1\DomainAllowedController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Learn\CourseAssessmentController;
@@ -186,6 +187,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(false);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
+            // U7-1a: document templates (official SETA/QCTO forms and the provider's own).
+            Route::middleware('permission:documents.manage')->prefix('/templates')->name('templates.')->group(function (): void {
+                Route::get('/', [TemplateController::class, 'index'])->name('index');
+                Route::post('/', [TemplateController::class, 'store'])->middleware('throttle:20,1')->name('store');
+                Route::post('/{template}/versions', [TemplateController::class, 'version'])->middleware('throttle:20,1')->name('version');
+                Route::post('/{template}/versions/{version}/publish', [TemplateController::class, 'publish'])->name('publish');
+                Route::get('/{template}/versions/{version}/file', [TemplateController::class, 'download'])->middleware('throttle:60,1')->name('download');
+                Route::post('/{template}/retire', [TemplateController::class, 'retire'])->name('retire');
+                Route::post('/{template}/copy', [TemplateController::class, 'copy'])->name('copy');
+                Route::post('/{template}/suggest', [TemplateController::class, 'suggest'])->name('suggest');
+            });
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
             Route::post('/staff/today/nudge-quiet', [StaffController::class, 'nudgeQuiet'])->middleware(['permission:learners.manage', 'throttle:5,1'])->name('staff.today.nudge'); // U3-1
             Route::get('/reports/provider', [ReportsController::class, 'provider'])->middleware('permission:reports.view')->name('reports.provider');
@@ -435,6 +447,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(true);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_all')->name('audit.index');
+            // U7-1a: document templates (official SETA/QCTO forms and the provider's own).
+            Route::middleware('permission:templates.manage')->prefix('/templates')->name('templates.')->group(function (): void {
+                Route::get('/', [TemplateController::class, 'index'])->name('index');
+                Route::post('/', [TemplateController::class, 'store'])->middleware('throttle:20,1')->name('store');
+                Route::post('/{template}/versions', [TemplateController::class, 'version'])->middleware('throttle:20,1')->name('version');
+                Route::post('/{template}/versions/{version}/publish', [TemplateController::class, 'publish'])->name('publish');
+                Route::get('/{template}/versions/{version}/file', [TemplateController::class, 'download'])->middleware('throttle:60,1')->name('download');
+                Route::post('/{template}/retire', [TemplateController::class, 'retire'])->name('retire');
+                Route::post('/{template}/accept', [TemplateController::class, 'accept'])->name('accept');
+                Route::post('/{template}/decline', [TemplateController::class, 'decline'])->name('decline');
+            });
             // V1b: the HQ team, and inviting people to it by email (they choose their own password).
             Route::middleware('permission:roles.manage_platform')->group(function (): void {
                 Route::get('/team', [HqTeamController::class, 'index'])->name('team.index');
