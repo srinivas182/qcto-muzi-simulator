@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Programmes;
 
 use App\Jobs\LaunchProgramme;
+use App\Models\ClassTask;
 use App\Models\Programme;
 use App\Models\ProgrammeSource;
 use App\Programmes\CurriculumDiff;
@@ -121,18 +122,52 @@ final class ModulePackTest extends AccessTestCase
     }
 
     /** @return array<string, string> */
+    /** U6-2: the Pack check shows each module's documents; one document can be added on its own; a workplace module is the logbook. */
+    public function test_u6_2_the_pack_check_shows_each_modules_documents_and_one_document_can_be_added(): void
+    {
+        $this->fresh()->post($this->url('/platform/programmes/python-programmer/module-pack', self::HQ), ['file' => $this->pack(workplace: true), 'publish' => '1'], $this->json_($this->admin))->assertAccepted();
+        $pid = (string) app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'python-programmer')->value('id'), platform: true);
+        // A workplace module with nothing to read is the workplace experience, evidenced by the logbook: not "missing".
+        $codes = DB::table('outcomes')->whereIn('programme_version_id', DB::table('programme_versions')->where('programme_id', $pid)->select('id'))->pluck('code')->all();
+        $this->assertContains('PYP-WM01-WE01', $codes);
+
+        $check = $this->fresh()->getJson($this->url('/platform/programmes/python-programmer/pack-check', self::HQ), $this->bearer($this->admin))->assertOk()->json('data');
+        $km = collect($check['modules'])->firstWhere('module', 'KM-03');
+        $this->assertSame(['learner_guide' => 1, 'workbook' => 0, 'practical' => 0, 'assessment' => 0, 'memo' => 0], $km['documents']);
+        $this->assertSame('Principles of Programming with Python', $km['title']);
+        $this->assertSame(1, collect($check['modules'])->firstWhere('module', 'PM-03')['documents']['practical']);
+
+        // Class tasks read before the new workbook are read again from it.
+        app(TenantContext::class)->runAs(null, fn () => ClassTask::query()->create(['programme_id' => $pid, 'outcome_code' => 'PYP-KM03-KT01', 'tasks' => [], 'sources' => [], 'reason' => 'none']), platform: true);
+        $workbook = new UploadedFile(tap(tempnam(sys_get_temp_dir(), 'w'), fn ($f) => file_put_contents($f, self::docx(str_repeat('Activity 1.2: write an if statement that prints Pass for a mark of 50 or more. ', 5)))),
+            'KM-03 Workbook.docx', null, null, true);
+        [, $finance] = $this->fresh()->person(null, 'support_finance', ['email' => 'finance2@mayuraconsultancy.com']);
+        $this->fresh()->post($this->url('/platform/programmes/python-programmer/sources', self::HQ), ['file' => $workbook], $this->json_($finance))->assertForbidden();
+        $r = $this->fresh()->post($this->url('/platform/programmes/python-programmer/sources', self::HQ), ['file' => $workbook], $this->json_($this->admin))->assertCreated()->json('data');
+        $this->assertSame(['filename' => 'KM-03 Workbook.docx', 'kind' => 'workbook', 'module' => 'KM-03'], array_intersect_key($r['added'], array_flip(['filename', 'kind', 'module'])));
+        $this->assertSame(1, collect($r['modules'])->firstWhere('module', 'KM-03')['documents']['workbook']);
+        $this->assertSame(0, app(TenantContext::class)->runAs(null, fn () => ClassTask::query()->count(), platform: true));
+        $this->assertAudited('programmes.source_added');
+
+        $junk = new UploadedFile(tap(tempnam(sys_get_temp_dir(), 'j'), fn ($f) => file_put_contents($f, 'x')), 'notes.txt', null, null, true);
+        $this->fresh()->post($this->url('/platform/programmes/python-programmer/sources', self::HQ), ['file' => $junk], $this->json_($this->admin))->assertUnprocessable();
+    }
+
     private function json_(string $token): array
     {
         return $this->bearer($token) + ['Accept' => 'application/json'];
     }
 
-    private function pack(bool $windowsNames = false): UploadedFile
+    private function pack(bool $windowsNames = false, bool $workplace = false): UploadedFile
     {
         $curriculum = "Contents\n1. 900221-000-00-KM-03, Principles of Programming with Python, NQF Level 4, Credits 4\n2. 900221-000-00-PM-03, Program with Python, NQF Level 4, Credits 6\n"
             ."1. Skills Programme Purpose\n\nImplement solutions to solve real-life problems with Python.\n\n"
             ."3.2.1. KM-03-KT01 : Making decisions in Python 30%\nKT0101 if statements\nIAC0101 Decision statements are explained\n"
             ."3.2.2. KM-03-KT02 : Operators 70%\nKT0201 Arithmetic operators\n"
             ."1.2.1. PM-03-PS01 : Create decisions in Python\nPA0101 Create decisions using IF\nPA0102 Use ELIF for multiple expressions\nIAC0101 Expected results are achieved\n";
+        if ($workplace) {
+            $curriculum = str_replace("Credits 6\n", "Credits 6\n3. 900221-000-00-WM-01, Python Programming Work Experience, NQF Level 4, Credits 5\n", $curriculum);
+        }
         $guide = "KM-03 Learner Guide\nPrinciples of Programming with Python\n".str_repeat('An if statement runs code only when its condition is true. ', 20);
         $practical = "900221-000-00-PM-03, Program with Python\n".str_repeat('Write a program that prints a grade for a mark. ', 20);
         $path = tempnam(sys_get_temp_dir(), 'z').'.zip';

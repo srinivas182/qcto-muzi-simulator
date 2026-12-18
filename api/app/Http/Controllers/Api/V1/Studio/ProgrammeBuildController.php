@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Studio;
 
+use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Jobs\ImportModulePack;
 use App\Models\EvidenceRequirement;
@@ -11,6 +12,7 @@ use App\Models\Programme;
 use App\Models\User;
 use App\Programmes\CurriculumImport;
 use App\Programmes\ModulePack;
+use App\Programmes\PackCheck;
 use App\Programmes\PackImports;
 use App\Programmes\ProgrammeBuild;
 use App\Programmes\ProgrammePresenter;
@@ -128,6 +130,24 @@ final class ProgrammeBuildController extends Controller
 
         return response()->json(['data' => $this->build->start($programme, array_values(array_unique($data['kinds'])), $actor, (bool) ($data['videos'] ?? true),
             isset($data['outcomes']) ? array_values(array_unique($data['outcomes'])) : null)], 202);
+    }
+
+    /** U6-2: which documents each module has, and how many outcomes have class tasks. */
+    public function packCheck(Programme $programme, PackCheck $check): JsonResponse
+    {
+        return response()->json(['data' => $check->for($programme)])->header('Cache-Control', 'no-store');
+    }
+
+    /** U6-2: add or replace one document of the pack, without importing the whole pack again. */
+    public function addSource(Request $request, Programme $programme, PackCheck $check, AuditLogger $audit): JsonResponse
+    {
+        $data = $request->validate(['file' => ['required', 'file', 'max:'.PackCheck::MAX_KB], 'module' => ['nullable', 'string', 'max:10'], 'kind' => ['nullable', 'string', Rule::in(PackCheck::UPLOAD_KINDS)]]);
+        /** @var UploadedFile $file */
+        $file = $request->file('file');
+        $added = $check->add($programme, $file, $data['module'] ?? null, $data['kind'] ?? null);
+        $audit->record('programmes.source_added', $programme, null, $added);
+
+        return response()->json(['data' => ['added' => $added] + $check->for($programme)], 201);
     }
 
     /** U6-0: pause, resume or stop the programme's build. */

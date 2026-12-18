@@ -371,6 +371,22 @@ final class ModulePack
 
     private function text(string $tmp, string $ext): string
     {
+        return self::readText($tmp, $ext);
+    }
+
+    /** U6-2: below this many words a PDF is taken to be scanned pages, and read with OCR. */
+    public const OCR_BELOW_WORDS = 40;
+
+    /** U6-2: at most this many pages of a scanned PDF are read with OCR (about 3 seconds a page). */
+    public const OCR_PAGES = 40;
+
+    /**
+     * A document's text. U6-2 (Srini, 18 Dec 2026: "import should work the BEST"): an old Word file that antiword can't
+     * read is tried with catdoc, and a PDF of scanned pages (no text layer) is read with OCR (pdftoppm + tesseract),
+     * so fewer files end up in "Could not read".
+     */
+    public static function readText(string $tmp, string $ext): string
+    {
         if (in_array($ext, ['txt', 'md'], true)) {
             return self::utf8((string) file_get_contents($tmp)); // Notepad files may be Windows-1252
         }
@@ -378,13 +394,47 @@ final class ModulePack
             if ($ext === 'docx') {
                 return CurriculumImport::docxText($tmp);
             }
-            $result = $ext === 'pdf'
-                ? Process::timeout(60)->run(['pdftotext', '-layout', '-enc', 'UTF-8', $tmp, '-'])
-                : Process::timeout(60)->run(['antiword', '-w', '0', $tmp]); // antiword writes Latin-1: utf8() below converts it
+            if ($ext === 'doc') {
+                $r = Process::timeout(60)->run(['antiword', '-w', '0', $tmp]); // antiword writes Latin-1: utf8() converts it
+                $text = $r->successful() ? $r->output() : '';
+                if (str_word_count($text) < 5) {
+                    $c = Process::timeout(60)->run(['catdoc', '-w', '-d', 'utf-8', $tmp]);
+                    $text = $c->successful() ? $c->output() : $text;
+                }
 
-            return $result->successful() ? $result->output() : '';
+                return $text;
+            }
+            $r = Process::timeout(60)->run(['pdftotext', '-layout', '-enc', 'UTF-8', $tmp, '-']);
+            $text = $r->successful() ? $r->output() : '';
+
+            return str_word_count($text) < self::OCR_BELOW_WORDS ? (self::ocr($tmp) ?: $text) : $text;
         } catch (Throwable) {
             return '';
+        }
+    }
+
+    /** OCR of a scanned PDF, page by page; '' when tesseract is not installed or nothing could be read. */
+    private static function ocr(string $pdf): string
+    {
+        if (! Process::run(['sh', '-c', 'command -v tesseract'])->successful()) {
+            return '';
+        }
+        $dir = sys_get_temp_dir().'/ocr-'.bin2hex(random_bytes(6));
+        @mkdir($dir);
+        try {
+            Process::timeout(300)->run(['pdftoppm', '-r', '200', '-gray', '-png', '-l', (string) self::OCR_PAGES, $pdf, "{$dir}/p"]);
+            $pages = glob("{$dir}/p*.png") ?: [];
+            sort($pages);
+            $out = [];
+            foreach ($pages as $png) {
+                $r = Process::timeout(60)->run(['tesseract', $png, '-', '-l', 'eng']);
+                $r->successful() && $out[] = trim($r->output());
+            }
+
+            return implode("\n\n", array_filter($out));
+        } finally {
+            array_map('unlink', glob("{$dir}/*") ?: []);
+            @rmdir($dir);
         }
     }
 
@@ -431,6 +481,14 @@ final class ModulePack
             if ($m['kind'] === 'KM') {
                 $evidence[] = ['description' => "{$m['code']} summative assessment, marked against the memo", 'type' => 'record'];
             }
+            // U6-2: a workplace module with no activities in the pack is the workplace experience itself: one outcome,
+            // evidenced by the workplace logbook and the mentor's observation, so nothing shows as "missing".
+            if ($outcomes === [] && $m['kind'] === 'WM') {
+                $outcomes[] = ['code' => "{$programme->prefix}-{$mod}-WE01", 'statement' => "Workplace experience: {$m['title']}. Done at the workplace, recorded in the workplace logbook and signed off by the workplace mentor.",
+                    'plain_words' => Str::limit("Workplace experience: {$m['title']}", 250, '')];
+                $evidence[] = ['description' => "{$m['code']} workplace logbook, signed by the workplace mentor", 'type' => 'record'];
+                $evidence[] = ['description' => "{$m['code']} mentor's observation checklist", 'type' => 'observation'];
+            }
             if ($outcomes === []) {
                 $confirm[] = "{$m['code']} {$m['title']}: no topics or activities could be read.";
 
@@ -445,7 +503,7 @@ final class ModulePack
             }
         }
         foreach ($files['unreadable'] as $name) {
-            $confirm[] = 'Could not read '.basename($name).(str_ends_with(strtolower($name), '.doc') ? ' (old Word format: please send it as .docx).' : '.');
+            $confirm[] = 'Could not read '.basename($name).(str_ends_with(strtolower($name), '.doc') ? ' (old Word format: open it in Word, save it as .docx and add it in the Pack check).' : ' (add a readable copy in the Pack check).');
         }
         $sp = preg_match('/SP[-_ ]?(\d{6})/i', $zipName, $mm) === 1 ? "SP-{$mm[1]}" : null;
 

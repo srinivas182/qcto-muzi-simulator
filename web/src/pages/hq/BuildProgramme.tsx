@@ -10,6 +10,7 @@ import { useI18n } from '../../lib/i18n';
 import { useSignedIn } from '../../app/access';
 import { can } from '../../lib/session';
 import { PackDiff } from './PackDiff';
+import { PackCheck } from './PackCheck';
 import { BuildProgress, type BuildState } from './BuildProgress';
 
 type Kind = 'lesson' | 'simulator' | 'assessment';
@@ -50,6 +51,7 @@ export default function BuildProgramme() {
         {current?.counts && <span className="text-[13px] font-normal text-muted">{t('bd.current', { v: current.version ?? 0, areas: current.counts.duty_areas, outcomes: current.counts.outcomes })}</span>}
       </label>
       {can(session, 'programmes.manage') && <CurriculumStep code={code} hasDraft={!!current?.draft} />}
+      <PackCheck code={code} canEdit={can(session, 'content.author')} />
       <BuildSteps code={code} />
     </div>
   );
