@@ -105,8 +105,12 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await openOnPath(learner, 'simulators', /Replacing a cracked screen/);
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   const list = learner.getByRole('button', { name: 'List of parts' }); // W10: in 3D the parts list is folded away
+  // 18 Dec 2026: Chrome 159 names each part button with its state too ("Phone power button On"), so a part is found by
+  // its name shown on the button; and the 3D scene can take a moment, so wait for the list or the parts first.
+  const part = (name: string) => learner.getByRole('button').filter({ has: learner.getByText(name, { exact: true }) }).first();
+  await expect(list.or(part(SCREEN_REPAIR[0]!))).toBeVisible({ timeout: 30_000 });
   if (await list.isVisible()) await list.click();
-  for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click();
+  for (const name of SCREEN_REPAIR) await part(name).click();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
   // W3: an expert run earns three stars and XP, and the progress page shows the level and badges.
   await expect(learner.getByRole('img', { name: '3 of 3 stars' })).toBeVisible();
