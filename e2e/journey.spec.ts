@@ -99,34 +99,18 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await expect(learner.getByText('How it went')).toBeVisible();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
 
-  // The Cellphone Repair flagship (W1.4): the screen replacement as a real job, through the object buttons.
-  // 18 Dec 2026: the CI runner's Chrome 159 has no software WebGL for this heavy scene, so this run uses the 2D view
-  // (the same object buttons and rules); the gallery test below still opens every simulator, 3D included.
-  await learner.evaluate(() => localStorage.setItem('sw.sim.view3d', '2d'));
+  // The Cellphone Repair flagship (W1.4): the screen replacement in 3D, as a real job, through the object buttons.
   await learner.goto(`${provider}/learn`);
   await openProgramme(learner, 'Cellphone Repair');
   await openOnPath(learner, 'simulators', /Replacing a cracked screen/);
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   const list = learner.getByRole('button', { name: 'List of parts' }); // W10: in 3D the parts list is folded away
+  // 18 Dec 2026: Chrome 159 names each part button with its state too ("Phone power button On"), so a part is found by
+  // its name shown on the button; and the 3D scene can take a moment, so wait for the list or the parts first.
+  const part = (name: string) => learner.getByRole('button').filter({ has: learner.getByText(name, { exact: true }) }).first();
+  await expect(list.or(part(SCREEN_REPAIR[0]!))).toBeVisible({ timeout: 30_000 });
   if (await list.isVisible()) await list.click();
-  try {
-    for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click({ timeout: 20_000 });
-  } catch (e) {
-    // 18 Dec 2026: what the learner's screen showed when a part could not be found (CI keeps no screenshots we can read).
-    console.log('SCREEN:', (await learner.locator('body').innerText()).slice(0, 3000));
-    console.log('BUTTONS:', (await learner.getByRole('button').allInnerTexts()).join(' | ').slice(0, 2000));
-    console.log('PART:', await learner.evaluate(() => {
-      const el = [...document.querySelectorAll('button, [role=button]')].find((b) => b.textContent?.includes('Phone power button'));
-      if (!el) return 'no element';
-      const hidden = el.closest('[aria-hidden], [inert], [hidden]');
-      const cs = getComputedStyle(el);
-      return JSON.stringify({ tag: el.tagName, role: el.getAttribute('role'), label: el.getAttribute('aria-label'), disabled: (el as HTMLButtonElement).disabled,
-        hiddenBy: hidden ? hidden.outerHTML.slice(0, 300) : null, display: cs.display, visibility: cs.visibility, opacity: cs.opacity, pe: cs.pointerEvents,
-        modal: [...document.querySelectorAll('[aria-modal=true], dialog[open]')].map((d) => d.outerHTML.slice(0, 200)) });
-    }));
-    console.log('ARIA:', (await learner.locator('body').ariaSnapshot()).slice(0, 3000));
-    throw e;
-  }
+  for (const name of SCREEN_REPAIR) await part(name).click();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
   // W3: an expert run earns three stars and XP, and the progress page shows the level and badges.
   await expect(learner.getByRole('img', { name: '3 of 3 stars' })).toBeVisible();
