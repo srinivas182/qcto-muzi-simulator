@@ -26,7 +26,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class TemplateLibrary
 {
-    public function __construct(private readonly TenantContext $context, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly TenantContext $context, private readonly AuditLogger $audit, private readonly TemplateFields $fields) {}
 
     /**
      * HQ sees official templates; a provider sees published official templates and its own.
@@ -87,20 +87,29 @@ final class TemplateLibrary
         return $this->storeVersion($template, $raw, $type, $name, $actor, $meta);
     }
 
-    /** @param array{note?: string|null, starts_on?: string|null, required_change?: bool, is_starter?: bool} $meta */
+    /** @param array{note?: string|null, starts_on?: string|null, required_change?: bool, is_starter?: bool, detect?: bool} $meta */
     private function storeVersion(DocumentTemplate $template, string $raw, string $type, string $name, ?User $actor, array $meta): DocumentTemplateVersion
     {
         $number = (int) DocumentTemplateVersion::query()->where('template_id', $template->id)->max('number') + 1;
         $path = sprintf('templates/%s/%s/v%d.%s', $template->tenant_id ?? 'official', $template->id, $number, $type);
         Storage::disk('local')->put($path, $raw);
 
-        return DocumentTemplateVersion::query()->create([
+        $version = DocumentTemplateVersion::query()->create([
             'tenant_id' => $template->tenant_id, 'template_id' => $template->id, 'number' => $number,
             'file_path' => $path, 'file_name' => $name, 'file_type' => $type, 'sha256' => hash('sha256', $raw), 'size' => strlen($raw),
             'note' => $meta['note'] ?? null, 'starts_on' => $meta['starts_on'] ?? null,
             'required_change' => (bool) ($meta['required_change'] ?? false), 'is_starter' => (bool) ($meta['is_starter'] ?? false),
             'uploaded_by' => $actor?->id,
         ]);
+        if ($meta['detect'] ?? true) {
+            try {
+                $this->fields->detect($version); // U7-1b: suggest what fills each field straight away
+            } catch (\RuntimeException) {
+                throw ValidationException::withMessages(['file' => 'This Word file could not be read. Open it in Word, save it as .docx and upload it again.']);
+            }
+        }
+
+        return $version;
     }
 
     /** @param array{note?: string|null, starts_on?: string|null, required_change?: bool} $meta */
@@ -110,6 +119,10 @@ final class TemplateLibrary
         $this->assertOwns($template);
         if ($version->published_at !== null) {
             throw ValidationException::withMessages(['version' => 'This version is already published.']);
+        }
+        $this->fields->detect($version);
+        if ($version->fields_confirmed_at === null && $version->fields()->exists()) {
+            throw ValidationException::withMessages(['version' => 'Check the fields first: confirm what fills each one, then publish.']);
         }
         $version->fill([
             'note' => $meta['note'] ?? $version->note,
@@ -146,7 +159,8 @@ final class TemplateLibrary
                 'body' => $official->body, 'route' => $official->route, 'status' => 'draft', 'based_on_id' => $official->id,
             ]);
             $raw = (string) Storage::disk('local')->get($source->file_path);
-            $this->storeVersion($copy, $raw, $source->file_type, $source->file_name, $actor, ['note' => "Copied from official version {$source->number}"]);
+            $version = $this->storeVersion($copy, $raw, $source->file_type, $source->file_name, $actor, ['note' => "Copied from official version {$source->number}", 'detect' => false]);
+            $this->fields->copyFields($source, $version); // HQ's required fields stay required (locked)
             $this->audit->record('template.copied', $copy, null, ['from' => $official->id, 'version' => $source->number], $actor);
 
             return $copy->refresh();
@@ -258,8 +272,13 @@ final class TemplateLibrary
                 @unlink((string) $tmp);
                 $template = DocumentTemplate::query()->create(['tenant_id' => null, 'kind' => $kind, 'title' => $d['title'], 'route' => $d['route'], 'status' => 'published']);
                 $version = $this->storeVersion($template, $raw, 'docx', Str::slug($d['title']).'-starter.docx', null, ['note' => 'Starter', 'is_starter' => true]);
-                $version->update(['published_at' => now(), 'starts_on' => now()->toDateString()]);
+                $version->update(['published_at' => now(), 'starts_on' => now()->toDateString(), 'fields_confirmed_at' => now()]);
                 $made++;
+            }
+            // Starters made before fields existed (U7-1a): their {{placeholders}} are the fields, already right.
+            foreach (DocumentTemplateVersion::query()->whereNull('tenant_id')->where('is_starter', true)->whereNull('fields_detected_at')->get() as $old) {
+                $this->fields->detect($old);
+                $old->update(['fields_confirmed_at' => now()]);
             }
         }, platform: true);
 
@@ -281,7 +300,8 @@ final class TemplateLibrary
         $live = $this->versionFor($t);
         $v = fn (DocumentTemplateVersion $x) => ['id' => $x->id, 'number' => $x->number, 'file_name' => $x->file_name, 'file_type' => $x->file_type,
             'size' => $x->size, 'note' => $x->note, 'starts_on' => $x->starts_on?->toDateString(), 'required_change' => $x->required_change,
-            'is_starter' => $x->is_starter, 'published_at' => $x->published_at?->toIso8601String(), 'created_at' => $x->created_at?->toIso8601String()];
+            'is_starter' => $x->is_starter, 'published_at' => $x->published_at?->toIso8601String(), 'created_at' => $x->created_at?->toIso8601String(),
+            'fields_confirmed' => $x->fields_confirmed_at !== null];
 
         return [
             'id' => $t->id, 'kind' => $t->kind, 'title' => $t->title, 'body' => $t->body, 'route' => $t->route, 'status' => $t->status,

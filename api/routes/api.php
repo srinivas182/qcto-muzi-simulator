@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\Billing\PlatformBillingController;
 use App\Http\Controllers\Api\V1\Billing\ShopController;
 use App\Http\Controllers\Api\V1\Cohorts\CohortController;
 use App\Http\Controllers\Api\V1\CurrentTenantController;
+use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\Documents\TemplateController;
 use App\Http\Controllers\Api\V1\DomainAllowedController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -187,6 +188,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(false);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
+            // U7-1b: a learner's documents filled from the template in force.
+            Route::middleware('permission:learners.manage')->prefix('/documents')->name('documents.')->group(function (): void {
+                Route::get('/', [DocumentController::class, 'index'])->name('index');
+                Route::post('/', [DocumentController::class, 'store'])->middleware('throttle:30,1')->name('store');
+                Route::get('/{document}/file', [DocumentController::class, 'download'])->middleware('throttle:60,1')->name('download');
+            });
             // U7-1a: document templates (official SETA/QCTO forms and the provider's own).
             Route::middleware('permission:documents.manage')->prefix('/templates')->name('templates.')->group(function (): void {
                 Route::get('/', [TemplateController::class, 'index'])->name('index');
@@ -194,6 +201,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/{template}/versions', [TemplateController::class, 'version'])->middleware('throttle:20,1')->name('version');
                 Route::post('/{template}/versions/{version}/publish', [TemplateController::class, 'publish'])->name('publish');
                 Route::get('/{template}/versions/{version}/file', [TemplateController::class, 'download'])->middleware('throttle:60,1')->name('download');
+                Route::get('/{template}/versions/{version}/fields', [TemplateController::class, 'fields'])->name('fields');
+                Route::put('/{template}/versions/{version}/fields', [TemplateController::class, 'confirmFields'])->name('fields.confirm');
+                Route::get('/{template}/versions/{version}/preview', [TemplateController::class, 'preview'])->middleware('throttle:20,1')->name('preview');
                 Route::post('/{template}/retire', [TemplateController::class, 'retire'])->name('retire');
                 Route::post('/{template}/copy', [TemplateController::class, 'copy'])->name('copy');
                 Route::post('/{template}/suggest', [TemplateController::class, 'suggest'])->name('suggest');
@@ -454,6 +464,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/{template}/versions', [TemplateController::class, 'version'])->middleware('throttle:20,1')->name('version');
                 Route::post('/{template}/versions/{version}/publish', [TemplateController::class, 'publish'])->name('publish');
                 Route::get('/{template}/versions/{version}/file', [TemplateController::class, 'download'])->middleware('throttle:60,1')->name('download');
+                Route::get('/{template}/versions/{version}/fields', [TemplateController::class, 'fields'])->name('fields');
+                Route::put('/{template}/versions/{version}/fields', [TemplateController::class, 'confirmFields'])->name('fields.confirm');
+                Route::get('/{template}/versions/{version}/preview', [TemplateController::class, 'preview'])->middleware('throttle:20,1')->name('preview');
                 Route::post('/{template}/retire', [TemplateController::class, 'retire'])->name('retire');
                 Route::post('/{template}/accept', [TemplateController::class, 'accept'])->name('accept');
                 Route::post('/{template}/decline', [TemplateController::class, 'decline'])->name('decline');

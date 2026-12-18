@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Documents;
 
 use App\Audit\AuditLogger;
+use App\Documents\FieldDictionary;
+use App\Documents\GeneratedDocuments;
+use App\Documents\TemplateFields;
 use App\Documents\TemplateKinds;
 use App\Documents\TemplateLibrary;
 use App\Http\Controllers\Controller;
@@ -14,6 +17,7 @@ use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -110,6 +114,55 @@ final class TemplateController extends Controller
         $data = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
 
         return response()->json(['data' => $this->library->present($this->library->decline($template, $data['note'] ?? null, $this->actor($request))->refresh())]);
+    }
+
+    /** U7-1b: the fields of a version, what fills each one, and the list to choose from. */
+    public function fields(DocumentTemplate $template, DocumentTemplateVersion $version, TemplateFields $fields): JsonResponse
+    {
+        abort_unless($version->template_id === $template->id, 404);
+        $fields->detect($version);
+        $dictionary = [];
+        foreach (array_keys(FieldDictionary::KEYS) as $key) {
+            $dictionary[] = ['key' => $key, 'label' => FieldDictionary::label($key)];
+        }
+        foreach (FieldDictionary::SIGNERS as $who) {
+            $dictionary[] = ['key' => "sign.{$who}", 'label' => FieldDictionary::label("sign.{$who}")];
+            $dictionary[] = ['key' => "date.{$who}_signed", 'label' => FieldDictionary::label("date.{$who}_signed")];
+        }
+
+        return response()->json(['data' => [
+            'fields' => $version->fields()->get()->map(fn ($f) => TemplateFields::present($f))->values()->all(),
+            'confirmed' => $version->fields_confirmed_at !== null, 'published' => $version->published_at !== null,
+            'editable' => $version->published_at === null && $this->library->present($template)['mine'], 'dictionary' => $dictionary,
+        ]]);
+    }
+
+    /** U7-1b: confirm what fills each field (one click accepts every suggestion). */
+    public function confirmFields(Request $request, DocumentTemplate $template, DocumentTemplateVersion $version, TemplateFields $fields, AuditLogger $audit): JsonResponse
+    {
+        abort_unless($version->template_id === $template->id, 404);
+        $this->library->assertOwns($template);
+        $data = $request->validate([
+            'fields' => ['present', 'array', 'max:400'],
+            'fields.*.id' => ['required', 'uuid'],
+            'fields.*.source' => ['nullable', 'string', 'max:60'],
+            'fields.*.required' => ['nullable', 'boolean'],
+        ]);
+        /** @var list<array{id: string, source?: string|null, required?: bool}> $changes */
+        $changes = $data['fields'];
+        $fields->confirm($version, $changes);
+        $audit->record('template.fields_confirmed', $template, null, ['version' => $version->number], $this->actor($request));
+
+        return $this->fields($template, $version->refresh(), $fields);
+    }
+
+    /** U7-1b: the version filled with a made-up learner, marked SAMPLE. */
+    public function preview(DocumentTemplate $template, DocumentTemplateVersion $version, GeneratedDocuments $documents): Response
+    {
+        abort_unless($version->template_id === $template->id, 404);
+        $pdf = $documents->preview($version);
+
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="sample-'.$template->kind.'-v'.$version->number.'.pdf"', 'Cache-Control' => 'private, no-store']);
     }
 
     /** The template file itself (never a public URL); each download is recorded. */

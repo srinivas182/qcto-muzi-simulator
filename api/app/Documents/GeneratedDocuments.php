@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Documents;
+
+use App\Audit\AuditLogger;
+use App\Models\DocumentTemplate;
+use App\Models\DocumentTemplateField;
+use App\Models\DocumentTemplateVersion;
+use App\Models\Enrolment;
+use App\Models\GeneratedDocument;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * U7-1b: makes a learner's document from the template in force. A draft may have gaps (it says DRAFT on every
+ * page); a final document is refused while any required field is empty, and lists what is missing. Signature
+ * fields stay open until signed (U7-3). A final document is never changed: a new one replaces it.
+ */
+final class GeneratedDocuments
+{
+    public function __construct(
+        private readonly TemplateLibrary $library,
+        private readonly TemplateFields $fields,
+        private readonly DocumentFiller $filler,
+        private readonly TenantContext $context,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * @param  array<string, string|null>  $typed  field id => value, for fields filled by hand
+     */
+    public function make(string $kind, ?string $body, ?Enrolment $enrolment, array $typed, bool $final, User $actor): GeneratedDocument
+    {
+        /** @var Tenant $tenant */
+        $tenant = $this->context->tenant();
+        $template = $this->library->current($kind, $body) ?? throw ValidationException::withMessages(['kind' => 'There is no published template for this document yet.']);
+        $version = $this->library->versionFor($template, $enrolment?->cohort->starts_on) ?? throw ValidationException::withMessages(['kind' => 'This template has no version in force yet.']);
+        $this->fields->detect($version);
+        $fields = $version->fields()->get();
+        $values = FieldDictionary::values($tenant, $enrolment);
+        foreach ($fields as $f) {
+            if ($f->source === null && array_key_exists($f->id, $typed)) {
+                $values['field:'.$f->id] = $typed[$f->id] !== null ? trim((string) $typed[$f->id]) : null;
+            }
+        }
+        $missing = $this->missing($fields, $values);
+        if ($final && $missing !== []) {
+            throw ValidationException::withMessages(['missing' => $missing]);
+        }
+
+        return DB::transaction(function () use ($template, $version, $fields, $values, $missing, $final, $enrolment, $actor, $tenant): GeneratedDocument {
+            $number = $this->number();
+            $pdf = $this->filler->fill($version, $fields, $values, $this->stampText($template, $version, $number), $final ? null : 'DRAFT');
+            $path = "documents/{$tenant->id}/{$number}.pdf";
+            Storage::disk('local')->put($path, $pdf);
+            $stored = [];
+            foreach ($fields as $f) {
+                $key = $f->source ?? 'field:'.$f->id;
+                $v = $values[$key] ?? null;
+                $stored[$key] = in_array($key, FieldDictionary::SENSITIVE, true) && $v !== null ? '•••'.substr($v, -4) : $v;
+            }
+            $doc = GeneratedDocument::query()->create([
+                'version_id' => $version->id, 'enrolment_id' => $enrolment?->id, 'number' => $number, 'status' => $final ? 'final' : 'draft',
+                'file_path' => $path, 'values' => $stored, 'missing' => $missing, 'generated_by' => $actor->id,
+            ]);
+            if ($final && $enrolment !== null) {
+                GeneratedDocument::query()->where('enrolment_id', $enrolment->id)->where('status', 'final')->where('id', '!=', $doc->id)
+                    ->whereIn('version_id', DocumentTemplateVersion::query()->where('template_id', $template->id)->select('id'))
+                    ->update(['status' => 'replaced', 'replaced_by_id' => $doc->id]);
+            }
+            $this->audit->record('document.generated', $doc, null, ['kind' => $template->kind, 'version' => $version->number, 'final' => $final, 'number' => $number], $actor);
+
+            return $doc;
+        });
+    }
+
+    /** A filled preview with a made-up learner, marked SAMPLE (for HQ and providers checking a template). */
+    public function preview(DocumentTemplateVersion $version): string
+    {
+        $this->fields->detect($version);
+        $tenant = $this->context->tenant() ?? new Tenant(['name' => 'Sample Training Provider', 'accreditation_number' => 'SDP/0000/2027', 'address' => ['line1' => '1 Sample Avenue', 'city' => 'Johannesburg']]);
+        $fields = $version->fields()->get();
+        $values = FieldDictionary::sample($tenant);
+        foreach ($fields as $f) {
+            if ($f->source === null && $f->kind !== 'signature') {
+                $values['field:'.$f->id] = 'Sample';
+            }
+        }
+
+        return $this->filler->fill($version, $fields, $values, $this->stampText($version->template, $version, 'SAMPLE'), 'SAMPLE');
+    }
+
+    /**
+     * Required fields still empty. Signatures (and the dates beside them) are filled when signed, so not counted.
+     *
+     * @param  Collection<int, DocumentTemplateField>  $fields
+     * @param  array<string, string|null>  $values
+     * @return list<string>
+     */
+    public function missing(Collection $fields, array $values): array
+    {
+        return $fields->filter(function (DocumentTemplateField $f) use ($values): bool {
+            if (! $f->required || $f->kind === 'signature' || ($f->source !== null && str_ends_with($f->source, '_signed'))) {
+                return false;
+            }
+            $v = $values[$f->source ?? 'field:'.$f->id] ?? null;
+
+            return $v === null || trim($v) === '';
+        })->map(fn (DocumentTemplateField $f) => $f->label)->unique()->values()->all();
+    }
+
+    private function stampText(DocumentTemplate $template, DocumentTemplateVersion $version, string $number): string
+    {
+        return sprintf('%s · version %d%s · Document %s · Made %s', $template->title, $version->number, $version->is_starter ? ' (starter)' : '', $number, now()->format('Y-m-d H:i'));
+    }
+
+    private function number(): string
+    {
+        do {
+            $n = 'D'.now()->format('y').strtoupper(Str::random(7));
+        } while (GeneratedDocument::query()->where('number', $n)->exists());
+
+        return $n;
+    }
+}

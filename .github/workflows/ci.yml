@@ -50,7 +50,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     defaults:
       run:
         working-directory: api
@@ -96,6 +96,9 @@ jobs:
           # The app connects as a normal (non-superuser) role, as in production, so row-level security applies.
           psql -h 127.0.0.1 -U postgres -c "CREATE ROLE simuwork LOGIN PASSWORD 'simuwork' NOSUPERUSER CREATEDB"
           psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE simuwork_test OWNER simuwork"
+      - name: 'Document tools (U7-1b): fill Word forms and PDFs'
+        if: github.event.pull_request.draft != true
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libreoffice-writer-nogui pdftk-java poppler-utils fonts-liberation fonts-dejavu-core
       - name: Tests
         if: github.event.pull_request.draft != true
         env:

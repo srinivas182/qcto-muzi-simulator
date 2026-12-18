@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { mockApi, nav, renderAt, session } from './harness';
 
-const v = (n: number, starter = false, published = true) => ({ id: `v${n}`, number: n, file_name: `form-v${n}.docx`, file_type: 'docx', note: null, starts_on: '2026-12-18', required_change: false, is_starter: starter, published_at: published ? '2026-12-18T10:00:00Z' : null });
+const v = (n: number, starter = false, published = true, confirmed = true) => ({ id: `v${n}`, number: n, file_name: `form-v${n}.docx`, file_type: 'docx', note: null, starts_on: '2026-12-18', required_change: false, is_starter: starter, published_at: published ? '2026-12-18T10:00:00Z' : null, fields_confirmed: confirmed });
 const tpl = (o: Record<string, unknown>) => ({ id: 't1', kind: 'learnership_agreement', title: 'Learnership agreement', body: null, route: null, status: 'published', official: true, mine: true, based_on_id: null, starter: true, live: v(1, true), draft: null, versions: [v(1, true)], suggestion: null, ...o });
 
 /** U7-1a: HQ replaces starters with official forms and answers suggestions; a provider copies, uploads and suggests. */
@@ -44,5 +44,25 @@ describe('U7-1a document templates', () => {
     expect(within(screen.getByRole('listitem', { name: 'Assessment policy' })).queryByRole('button', { name: 'Suggest to HQ' })).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('listitem', { name: 'MICT agreement 2027' })).getByRole('button', { name: 'Suggest to HQ' }));
     await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/o1/suggest'))).toBe(true));
+  });
+
+  it('U7-1b: publishing waits until the fields are checked; accepting all suggestions confirms them', async () => {
+    const hq = session({ area: 'platform', tenant: null, permissions: ['templates.manage'], navigation: nav('hq.templates') });
+    const fields = { fields: [
+      { id: 'f1', position: 0, label: 'Surname', kind: 'text', source: 'learner.surname', source_label: 'Learner surname', suggested: 'learner.surname', required: true, locked: false },
+      { id: 'f2', position: 1, label: 'SDL Number', kind: 'text', source: null, source_label: null, suggested: 'employer.sdl_number', required: true, locked: false },
+    ], confirmed: false, published: false, editable: true, dictionary: [{ key: 'learner.surname', label: 'Learner surname' }, { key: 'employer.sdl_number', label: 'Employer SDL number' }] };
+    const calls = mockApi({ '/platform/templates': { data: { templates: [tpl({ draft: v(2, false, false, false), versions: [v(2, false, false, false), v(1, true)] })], suggestions: [], kinds: { official: ['learnership_agreement'], provider: [] } } },
+      '/platform/templates/t1/versions/v2/fields': (init?: RequestInit) => ({ data: init?.method === 'PUT' ? { ...fields, confirmed: true } : fields }) }, hq);
+    renderAt('/hq/templates');
+    const row = await screen.findByRole('listitem', { name: 'Learnership agreement' });
+    expect(within(row).getByRole('button', { name: 'Publish' })).toBeDisabled();
+    fireEvent.click(within(row).getByRole('button', { name: 'Check fields' }));
+    expect(await screen.findByText('2 fields found; 1 are typed in when the document is made.')).toBeInTheDocument();
+    expect(screen.getByText('Suggested: Employer SDL number')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept all suggestions' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')).toBe(true));
+    const put = calls.mock.calls.find(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')![1] as RequestInit;
+    expect(JSON.parse(String(put.body))).toEqual({ fields: [{ id: 'f1', source: 'learner.surname', required: true }, { id: 'f2', source: 'employer.sdl_number', required: true }] });
   });
 });
