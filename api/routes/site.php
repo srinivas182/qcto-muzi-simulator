@@ -11,6 +11,7 @@ Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): voi
     Route::get('/programmes/{slug}', [SiteController::class, 'programme'])->where('slug', '[a-z0-9-]+')->name('site.programme');
     Route::get('/apply', [SiteController::class, 'apply'])->name('site.apply');
     Route::get('/apply/{slug}', [SiteController::class, 'apply'])->where('slug', '[a-z0-9-]+')->name('site.apply.programme');
+    Route::post('/apply/id', [SiteController::class, 'scan'])->middleware('throttle:20,1')->name('site.scan'); // U7-3a
     Route::post('/apply', [SiteController::class, 'submit'])->middleware('throttle:20,1')->name('site.submit');
     Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('site.sitemap');
     Route::get('/robots.txt', [SiteController::class, 'robots'])->name('site.robots');

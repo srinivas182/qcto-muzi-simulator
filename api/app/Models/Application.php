@@ -14,6 +14,11 @@ use Illuminate\Support\Carbon;
  * An application made on a provider's public website (Sprint 10.1).
  *
  * @property string $id
+ * @property string|null $id_document_path U7-3a: the ID photo (encrypted)
+ * @property string|null $certified_copy_path
+ * @property Carbon|null $certified_on
+ * @property array<string, mixed>|null $checks
+ * @property string|null $submitted_ip
  * @property string $tenant_id
  * @property string $programme_id
  * @property string|null $centre_id
@@ -47,13 +52,14 @@ class Application extends Model
     public const STATUSES = ['new', 'contacted', 'accepted', 'waitlist', 'declined'];
 
     protected $fillable = ['programme_id', 'centre_id', 'first_names', 'surname', 'id_type', 'id_number_encrypted', 'id_number_hash', 'id_last4', 'phone', 'email', 'start',
-        'highest_grade', 'heard_from', 'locale', 'consent_version', 'status', 'note', 'learner_id', 'enrolment_id', 'decided_by', 'decided_at'];
+        'highest_grade', 'heard_from', 'locale', 'consent_version', 'status', 'note', 'learner_id', 'enrolment_id', 'decided_by', 'decided_at',
+        'id_document_path', 'certified_copy_path', 'certified_on', 'checks', 'submitted_ip'];
 
     protected $hidden = ['id_number_encrypted', 'id_number_hash'];
 
     protected function casts(): array
     {
-        return ['decided_at' => 'datetime'];
+        return ['decided_at' => 'datetime', 'certified_on' => 'date', 'checks' => 'array'];
     }
 
     /** @return BelongsTo<Programme, $this> */

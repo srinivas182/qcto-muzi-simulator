@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Sites;
 
+use App\Apply\ApplyId;
 use App\Learning\ActivityCatalogue;
 use App\Learning\ScenarioContent;
 use App\Models\Application;
@@ -91,6 +92,8 @@ final class ProviderSiteTest extends AccessTestCase
             'programme' => 'technical-support', 'first_names' => 'Thando', 'surname' => 'Mokoena', 'id_type' => 'sa_id', 'id_number' => self::SA_ID,
             'phone' => '082 123 4567', 'email' => 'thando@example.com', 'highest_grade' => 'grade_12', 'heard_from' => 'whatsapp', 'consent' => '1',
             't' => Crypt::encryptString((string) (time() - 60)),
+            // U7-3a: an SA ID arrives read from its photo, sealed in a token.
+            'id_scan' => ApplyId::tokenFor(['id_number' => self::SA_ID, 'surname' => 'MOKOENA', 'first_names' => 'THANDO', 'date_of_birth' => '1980-01-01', 'gender' => 'male', 'citizenship' => 'sa'], 'applications/ids/test.bin'),
         ]);
     }
 
@@ -132,7 +135,7 @@ final class ProviderSiteTest extends AccessTestCase
     {
         $this->publish();
         $this->get($this->site('/?lang=zu'))->assertOk()->assertSee('Faka isicelo manje')->assertSee('lang="zu"', false)->assertSee(self::FOOTER);
-        $this->fresh()->get($this->site('/apply'), ['Accept-Language' => 'af-ZA,af;q=0.9'])->assertSee('Stuur my aansoek');
+        $this->fresh()->get($this->site('/apply'), ['Accept-Language' => 'af-ZA,af;q=0.9'])->assertSee('Lees my ID');
         $this->get($this->site('/?lang=xh'))->assertSee('Faka isicelo ngoku');
     }
 
@@ -194,11 +197,60 @@ final class ProviderSiteTest extends AccessTestCase
         $this->assertSame(0, $this->in($this->lebone, fn () => Application::query()->count()));
     }
 
+    /** U7-3a: the ID photo is read on our server and fills the form; names must match; certified copies are dated. */
+    public function test_an_sa_id_photo_is_read_names_must_match_and_certified_copies_are_dated(): void
+    {
+        Storage::fake('local');
+        $this->publish();
+        $photo = fn (string $f) => UploadedFile::fake()->createWithContent($f, (string) file_get_contents(base_path("tests/fixtures/{$f}")));
+        $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => $photo('blurry.jpg')])
+            ->assertStatus(422)->assertSee('We could not read this ID');
+        $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => UploadedFile::fake()->createWithContent('id.txt', 'not a photo')])
+            ->assertStatus(422)->assertSee('Upload a photo (JPEG or PNG) or a PDF of your ID');
+
+        $page = $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => $photo('id-card.jpg')])
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('number ending 9087')->assertSee('value="Sipho John"', false)->assertSee('value="Ndlovu"', false)->getContent();
+        $this->assertStringNotContainsString('8001015009087', (string) $page);
+        preg_match('/name="id_scan" value="([^"]+)"/', (string) $page, $m);
+        $token = html_entity_decode($m[1]);
+        $form = ['programme' => 'technical-support', 'id_type' => 'sa_id', 'id_scan' => $token, 'first_names' => 'Sipho', 'surname' => 'Ndlovu', 'id_number' => '0000000000000',
+            'phone' => '082 555 0101', 'consent' => '1', 't' => Crypt::encryptString((string) (time() - 60))];
+
+        $this->fresh()->post($this->site('/apply'), ['surname' => 'Mkhize'] + $form)->assertStatus(422)->assertSee('This does not match the name on your ID');
+        $this->fresh()->post($this->site('/apply'), ['certified_copy' => $photo('id-card.jpg'), 'certified_on' => '2026-07-01'] + $form)->assertStatus(422)->assertSee('more than 6 months ago');
+        $this->fresh()->post($this->site('/apply'), ['certified_copy' => $photo('id-card.jpg'), 'certified_on' => '2026-10-15'] + $form)->assertOk()->assertSee('Thank you, Sipho!');
+
+        $app = $this->in($this->ubuntu, fn () => Application::query()->firstOrFail());
+        $this->assertSame('9087', $app->id_last4); // the number came from the photo, not the form
+        $this->assertEquals(['id_read' => true, 'names_match' => true, 'certified' => 'warn', 'existing_learner' => false], $app->checks);
+        $this->assertSame('2026-10-15', $app->certified_on?->toDateString());
+        $this->assertNotNull($app->submitted_ip);
+        $this->assertStringNotContainsString('REPUBLIC', (string) Storage::disk('local')->get((string) $app->id_document_path)); // stored encrypted
+
+        $list = $this->fresh()->getJson($this->url('/applications'), $this->bearer($this->admin))->assertOk()->json('data.0');
+        $this->assertSame([true, true, 'warn'], [$list['has_id_document'], $list['has_certified_copy'], $list['checks']['certified']]);
+        $this->fresh()->get($this->url("/applications/{$app->id}/documents/id"), $this->bearer($this->admin))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertAudited('applications.document_viewed');
+    }
+
+    public function test_a_passport_applicant_uploads_the_photo_page(): void
+    {
+        Storage::fake('local');
+        $this->publish();
+        $this->get($this->site('/apply?passport=1'))->assertOk()->assertSee('Passport number');
+        $form = ['programme' => 'technical-support', 'id_type' => 'passport', 'id_number' => 'A1234567', 'first_names' => 'Amara', 'surname' => 'Okafor',
+            'phone' => '082 555 0102', 'consent' => '1', 't' => Crypt::encryptString((string) (time() - 60))];
+        $this->fresh()->post($this->site('/apply'), $form)->assertStatus(422)->assertSee('photo page');
+        $this->fresh()->post($this->site('/apply'), $form + ['id_photo' => UploadedFile::fake()->createWithContent('p.jpg', (string) file_get_contents(base_path('tests/fixtures/id-card.jpg')))])->assertOk();
+        $this->assertSame(['id_read' => false, 'existing_learner' => false], $this->in($this->ubuntu, fn () => Application::query()->firstOrFail()->checks));
+    }
+
     public function test_the_form_explains_mistakes_without_echoing_the_id_number(): void
     {
         $this->publish();
-        $bad = $this->apply(['id_number' => '8001015009088', 'phone' => '12', 'consent' => null])->assertStatus(422);
-        $bad->assertSee('This SA ID number is not valid')->assertSee('Enter a South African mobile number')->assertSee('Tick the box')->assertSee('value="Thando"', false);
+        $this->apply(['id_scan' => null, 'id_number' => '8001015009088'])->assertStatus(422)->assertSee('Start with a photo of your SA ID')->assertDontSee('8001015009088');
+        $bad = $this->apply(['phone' => '12', 'consent' => null])->assertStatus(422);
+        $bad->assertSee('Enter a South African mobile number')->assertSee('Tick the box')->assertSee('value="Thando"', false);
         $bad->assertDontSee('8001015009088');
         $this->assertSame(0, $this->in($this->ubuntu, fn () => Application::query()->count()));
     }
@@ -311,7 +363,7 @@ final class ProviderSiteTest extends AccessTestCase
         $this->fresh()->getJson($taster)->assertOk()->assertJsonPath('data.scenario.code', 'TS-S98');
         $this->fresh()->getJson('http://ubuntu.simuwork.test/api/v1/site/taster?programme=no-such-programme')->assertNotFound();
         // "Apply" after trying marks where the visitor heard of the academy.
-        $this->get($this->site('/apply/technical-support?from=try'))->assertSee('<option value="taster" selected', false);
+        $this->get($this->site('/apply/technical-support?from=try'))->assertSee('name="heard_from" value="taster"', false);
         $this->apply(['heard_from' => 'taster'])->assertOk()->assertSee('Thank you, Thando!');
         $this->assertSame('taster', $this->in($this->ubuntu, fn () => Application::query()->value('heard_from')));
     }

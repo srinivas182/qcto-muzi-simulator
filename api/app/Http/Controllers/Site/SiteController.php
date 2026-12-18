@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Site;
 
+use App\Apply\ApplyId;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Sites\Applications;
@@ -18,8 +19,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 /**
  * The provider's public website (Sprint 10): home, programme pages, the application form, sitemap and robots.
@@ -73,14 +76,44 @@ final class SiteController extends Controller
         [$tenant, $site] = $this->site();
         $chosen = $slug === null ? (string) $request->query('programme', '') : (string) (self::bySlug($site, $slug)['code'] ?? '');
 
-        return $this->html($this->pages->render($tenant, $site, 'apply', $this->locale($request, $site), ['old' => ['programme' => $chosen, 'heard_from' => $request->query('from') === 'try' ? 'taster' : ''], 'errors' => []]));
+        $passport = $request->query('passport') === '1';
+
+        return $this->html($this->pages->render($tenant, $site, 'apply', $this->locale($request, $site), ['old' => ['programme' => $chosen, 'heard_from' => $request->query('from') === 'try' ? 'taster' : '',
+            'id_type' => $passport ? 'passport' : 'sa_id'], 'errors' => [], 'step' => $passport ? 'form' : 'id']));
+    }
+
+    /**
+     * U7-3a: step 1 for an SA ID: the photo is read on our server. Unreadable: refused at once with tips to retake.
+     * Readable: the form opens filled in, with the ID number sealed (it cannot be changed).
+     */
+    public function scan(Request $request, ApplyId $ids): Response
+    {
+        [$tenant, $site] = $this->site();
+        $locale = $this->locale($request, $site);
+        $old = ['programme' => (string) $request->input('programme', ''), 'heard_from' => (string) $request->input('heard_from', ''), 'id_type' => 'sa_id'];
+        $key = 'apply-id:'.$tenant->id.':'.$request->ip();
+        if (RateLimiter::tooManyAttempts($key, 10)) {
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => ['_' => 'busy'], 'step' => 'id']), 429);
+        }
+        RateLimiter::hit($key, 600);
+        $photo = $request->file('id_photo');
+        $result = $photo instanceof UploadedFile ? $ids->scan($photo) : 'id_type';
+        if (is_string($result)) {
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => ['id_photo' => $result], 'step' => 'id']), 422);
+        }
+        $read = $result['read'];
+        $old += ['first_names' => $read['first_names'] !== null ? Str::title(Str::lower($read['first_names'])) : '', 'surname' => $read['surname'] !== null ? Str::title(Str::lower($read['surname'])) : ''];
+
+        return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => [], 'step' => 'form',
+            'scan' => ['token' => $result['token'], 'last4' => substr($read['id_number'], -4), 'date_of_birth' => $read['date_of_birth']]]), 200, private: true);
     }
 
     public function submit(Request $request): Response
     {
         [$tenant, $site] = $this->site();
         $locale = $this->locale($request, $site);
-        $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent']);
+        $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent', 'id_scan', 'certified_on'])
+            + ['id_photo' => $request->file('id_photo'), 'certified_copy' => $request->file('certified_copy')]; // U7-3a
         if ($this->looksLikeABot($request)) {
             return $this->thanks($tenant, $site, $locale, (string) ($in['first_names'] ?? ''), ''); // say thanks, keep nothing
         }
@@ -91,12 +124,16 @@ final class SiteController extends Controller
         RateLimiter::hit($key, 600);
         [$clean, $errors] = $this->applications->check($in);
         if ($errors !== []) {
-            unset($in['id_number']); // never echo an ID number back into the page
+            unset($in['id_number'], $in['id_photo'], $in['certified_copy']); // never echo an ID number back into the page
             $in['consent'] = filter_var($in['consent'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $scan = is_string($in['id_scan'] ?? null) ? ApplyId::fromToken((string) $in['id_scan']) : null;
+            $step = ($in['id_type'] ?? 'sa_id') === 'passport' || $scan !== null ? 'form' : 'id';
+            $errors = $step === 'id' ? ['id_photo' => 'id_scan'] : $errors; // an SA ID starts with its photo
 
-            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => $errors]), 422);
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => $errors, 'step' => $step,
+                'scan' => $scan !== null ? ['token' => (string) $in['id_scan'], 'last4' => substr($scan['id_number'], -4), 'date_of_birth' => null] : null]), 422, private: true);
         }
-        $app = $this->applications->submit($tenant, $clean, $locale);
+        $app = $this->applications->submit($tenant, $clean, $locale, $in, $request->ip());
 
         return $this->thanks($tenant, $site, $locale, $app->first_names, $app->programme->title);
     }
@@ -179,11 +216,11 @@ final class SiteController extends Controller
         return SitePages::locale(is_string($asked) ? $asked : null, $request->header('Accept-Language'), (string) ($site['brand']['default_locale'] ?? 'en'));
     }
 
-    private function html(string $html, int $status = 200): Response
+    private function html(string $html, int $status = 200, bool $private = false): Response
     {
         return response($html, $status, [
             'Content-Type' => 'text/html; charset=UTF-8',
-            'Cache-Control' => $status === 200 ? 'public, max-age=300' : 'no-store',
+            'Cache-Control' => $status === 200 && ! $private ? 'public, max-age=300' : 'no-store',
             'Content-Security-Policy' => "default-src 'none'; img-src 'self' data: https:; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
             'Vary' => 'Accept-Language',
         ]);

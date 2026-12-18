@@ -268,6 +268,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/preview-signups', [PreviewSignupController::class, 'index'])->name('preview-signups.index'); // C6b: free sign-ups from the Try page
                 Route::get('/applications.csv', [ApplicationController::class, 'csv'])->middleware('throttle:20,1')->name('applications.csv');
                 Route::patch('/applications/{application}', [ApplicationController::class, 'update'])->whereUuid('application')->name('applications.update');
+                Route::get('/applications/{application}/documents/{which}', [ApplicationController::class, 'document'])->whereUuid('application')->whereIn('which', ['id', 'certified'])->middleware(['permission:learners.reveal_id', 'throttle:30,1'])->name('applications.document'); // U7-3a
                 Route::post('/applications/{application}/accept', [ApplicationController::class, 'accept'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.accept');
             });
             Route::middleware('permission:licences.manage')->group(function (): void {
