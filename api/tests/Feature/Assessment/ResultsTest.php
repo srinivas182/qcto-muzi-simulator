@@ -105,7 +105,7 @@ final class ResultsTest extends AccessTestCase
                 LogbookEntry::query()->create(['enrolment_id' => $this->enrolment->id, 'workplace_id' => $w->id, 'client_id' => (string) Str::uuid(), 'day' => $day, 'hours' => 8, 'outcomes' => [], 'status' => 'confirmed', 'confirmed_at' => now(), 'confirmed_via' => 'link', 'confirmed_name' => 'Thabo']);
             }
         });
-        $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$this->obs->id}/decisions"), ['result' => 'competent', 'observation' => [['met' => true]], 'declaration' => true], $this->bearer($assessorToken))->assertCreated();
+        $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$this->obs->id}/decisions"), ['result' => 'competent', 'observation' => [['met' => true]], 'feedback' => 'Worked safely throughout.', 'declaration' => true], $this->bearer($assessorToken))->assertCreated();
 
         // A new assessor's first decision is in the moderation sample, which blocks the statement until moderated.
         $this->readiness()->assertJsonPath('data.components.practical.done', false)->assertJsonPath('data.tasks.1.status', 'moderation')->assertJsonPath('data.sor_ready', false);

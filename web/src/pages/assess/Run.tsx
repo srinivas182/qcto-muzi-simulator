@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useParams, Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Fingerprint, Lightbulb, X } from 'lucide-react';
@@ -7,6 +8,9 @@ import { DecisionForm, DecisionHistory } from '../../components/assessment/Decis
 import { Badge, Card, PageHeader, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { can, useSession } from '../../lib/session';
+
+const AssessorDesk = lazy(() => import('../../components/assessment/AssessorDesk'));
 
 const secs = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 
@@ -14,6 +18,7 @@ const secs = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms 
 export default function RunReview() {
   const { id = '' } = useParams();
   const { t, locale } = useI18n();
+  const { data: session } = useSession();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['assess-run', id], queryFn: () => api<{ data: RunReplay }>(`/assess/attempts/${id}`) });
   const r = q.data?.data;
@@ -79,6 +84,7 @@ export default function RunReview() {
             <DecisionForm task={r.task} enrolmentId={r.enrolment_id} learner={r.learner} attemptId={r.id} onDone={() => void qc.invalidateQueries({ queryKey: ['assess-run', id] })} />
           ) : <Card className="p-5 text-[14px] text-muted">{t('rv.notATask')}</Card>}
           {r.task && <DecisionHistory history={r.task.history} />}
+          {r.task && <Suspense fallback={null}><AssessorDesk enrolmentId={r.enrolment_id} taskId={r.task.id} canSignOff={can(session, 'assessments.signoff')} /></Suspense>}
         </div>
       </div>
     </div>

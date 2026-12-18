@@ -99,7 +99,7 @@ final class AssessorWorkspaceTest extends AccessTestCase
     {
         $task ??= $this->sim;
 
-        return $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$task->id}/decisions"), $body + ['declaration' => true], $this->bearer($token ?? $this->assessor));
+        return $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$task->id}/decisions"), $body + ['declaration' => true] + (($body['result'] ?? null) === 'competent' && ! array_key_exists('feedback', $body) ? ['feedback' => 'Worked safely and fixed the fault.'] : []), $this->bearer($token ?? $this->assessor));
     }
 
     public function test_a_run_is_queued_replayed_step_by_step_and_judged_with_feedback_the_learner_sees(): void
@@ -144,9 +144,10 @@ final class AssessorWorkspaceTest extends AccessTestCase
     {
         $this->fresh()->getJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$this->obs->id}"), $this->bearer($this->assessor))
             ->assertOk()->assertJsonPath('data.items.1', 'Explains the fix to the user')->assertJsonPath('data.rounds_allowed', 3);
+        $this->decide(['result' => 'competent', 'observation' => [['met' => true], ['met' => true]], 'feedback' => 'ok'], $this->obs)->assertUnprocessable()->assertJsonValidationErrors('feedback'); // U7-4c: competent needs real feedback
         $this->decide(['result' => 'competent', 'observation' => [['met' => true]]], $this->obs)->assertUnprocessable()->assertJsonValidationErrors('observation');
         $this->decide(['result' => 'competent', 'observation' => [['met' => true], ['met' => false]]], $this->obs)->assertUnprocessable()->assertJsonValidationErrors('result');
-        $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$this->obs->id}/decisions"), ['result' => 'competent', 'observation' => [['met' => true], ['met' => true]], 'declaration' => false], $this->bearer($this->assessor))
+        $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$this->obs->id}/decisions"), ['result' => 'competent', 'observation' => [['met' => true], ['met' => true]], 'feedback' => 'Worked safely throughout.', 'declaration' => false], $this->bearer($this->assessor))
             ->assertUnprocessable()->assertJsonValidationErrors('declaration');
         foreach ([1, 2, 3] as $round) {
             $this->decide(['result' => 'not_yet', 'feedback' => 'Explain in plain words.', 'observation' => [['met' => true], ['met' => false]]], $this->obs)->assertCreated()->assertJsonPath('data.round', $round);
@@ -167,7 +168,7 @@ final class AssessorWorkspaceTest extends AccessTestCase
 
     public function test_an_observation_signed_off_offline_is_recorded_once_and_accommodations_are_set_without_a_reason(): void
     {
-        $body = ['result' => 'competent', 'observation' => [['met' => true], ['met' => true]], 'client_id' => (string) Str::uuid(), 'declared_at' => '2027-02-10T08:30:00Z'];
+        $body = ['result' => 'competent', 'observation' => [['met' => true], ['met' => true]], 'feedback' => 'Worked safely throughout.', 'client_id' => (string) Str::uuid(), 'declared_at' => '2027-02-10T08:30:00Z'];
         $first = $this->decide($body, $this->obs)->assertCreated();
         $this->decide($body, $this->obs)->assertCreated()->assertJsonPath('data.id', $first->json('data.id')); // retried after the signal came back
         $this->assertSame(1, app(TenantContext::class)->runAs($this->ubuntu, fn () => AssessmentDecision::query()->count()));

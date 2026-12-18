@@ -79,6 +79,8 @@ describe('Assessor workspace', () => {
     fireEvent.click(within(await screen.findByRole('radiogroup', { name: 'Works safely' })).getByRole('radio', { name: 'Met' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Competent' }));
     fireEvent.click(screen.getByLabelText(/I declare that this evidence/));
+    expect(screen.getByRole('button', { name: 'Sign off decision' })).toBeDisabled(); // U7-4c: competent needs feedback for the file
+    fireEvent.change(screen.getByLabelText('What did the learner do well? (needed for the file)'), { target: { value: 'Worked safely throughout.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign off decision' }));
     expect(await screen.findByText(/No signal. The decision is saved on this device/)).toBeInTheDocument();
     const queued = JSON.parse(localStorage.getItem('sw.decision.outbox')!) as { body: { client_id: string } }[];
@@ -104,5 +106,34 @@ describe('Assessor workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Read question 1 aloud' }));
     expect(speakSpy.mock.calls[0]![0]).toMatchObject({ text: '1. What do you do first?', lang: 'zu-ZA' }); // then each choice in turn (W2.4)
     vi.unstubAllGlobals();
+  });
+});
+
+/** U7-4c: send-backs and the redacted AI desk beside the decision. */
+describe('U7-4c assessor desk', () => {
+  it('sends back to the learner and the mentor, and shows the AI answer as help only', async () => {
+    const obs = { ...task, id: 't2', kind: 'observation' as const, title: 'Observed repair', items: ['Works safely'], link_options: { steps: [], lessons: [] }, learner: 'Sipho Ndlovu', enrolment_id: 'e1' };
+    const calls = mockApi({
+      '/assess/enrolments/e1/tasks/t2': { data: obs },
+      '/assess/enrolments/e1/send-back': (init?: RequestInit) => (init?.method === 'POST' ? { data: { to: 'mentor', days: 1 } } : { data: [{ id: 'd1', day: '2027-03-01', hours: 8, note: 'Replaced a PSU', status: 'confirmed', confirmed_name: 'Lerato' }] }),
+      '/assess/enrolments/e1/ask': { data: { answer: '[LEARNER] logged 16 hours over two days.', points: ['2027-03-01'], replaced: 6 } },
+    }, assessor());
+    renderAt('/assess/observe/e1/t2');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask the learner for more evidence' }));
+    fireEvent.change(screen.getByLabelText('What evidence must the learner add?'), { target: { value: 'Add a photo of the new PSU.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send back' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/send-back') && (i as RequestInit | undefined)?.method === 'POST' && JSON.parse(String((i as RequestInit).body)).to === 'learner')).toBe(true));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the mentor to check days' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /2027-03-01/ }));
+    fireEvent.change(screen.getByLabelText('What must the mentor check?'), { target: { value: 'Hours look high.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send back' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/send-back') && (i as RequestInit | undefined)?.method === 'POST' && JSON.parse(String((i as RequestInit).body)).entry_ids?.[0] === 'd1')).toBe(true));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the AI about this evidence' }));
+    fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'Do the hours add up?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByText('[LEARNER] logged 16 hours over two days.')).toBeInTheDocument();
+    expect(screen.getByText('Help only. The judgement is yours.')).toBeInTheDocument();
   });
 });
