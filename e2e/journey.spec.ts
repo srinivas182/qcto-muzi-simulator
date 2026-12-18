@@ -109,7 +109,14 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   const list = learner.getByRole('button', { name: 'List of parts' }); // W10: in 3D the parts list is folded away
   if (await list.isVisible()) await list.click();
-  for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click();
+  try {
+    for (const part of SCREEN_REPAIR) await learner.getByRole('button', { name: part, exact: true }).click({ timeout: 20_000 });
+  } catch (e) {
+    // 18 Dec 2026: what the learner's screen showed when a part could not be found (CI keeps no screenshots we can read).
+    console.log('SCREEN:', (await learner.locator('body').innerText()).slice(0, 3000));
+    console.log('BUTTONS:', (await learner.getByRole('button').allInnerTexts()).join(' | ').slice(0, 2000));
+    throw e;
+  }
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
   // W3: an expert run earns three stars and XP, and the progress page shows the level and badges.
   await expect(learner.getByRole('img', { name: '3 of 3 stars' })).toBeVisible();
