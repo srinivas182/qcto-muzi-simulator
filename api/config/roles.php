@@ -56,7 +56,7 @@ return [
         'scope' => 'tenant',
         'description' => "Manages one centre's learners, staff, classes and licences.",
         'permissions' => ['tenant.dashboard.view', 'reports.view', 'reports.export', 'learners.view', 'learners.manage',
-            'staff.manage', 'classes.view', 'classes.manage', 'live_classroom.run', 'attendance.mark', 'attendance.sign', 'licences.manage', 'catalogue.view'],
+            'staff.manage', 'classes.view', 'classes.manage', 'live_classroom.run', 'attendance.mark', 'attendance.sign', 'licences.manage', 'catalogue.view', 'projects.view'],
     ],
     'facilitator' => [
         'name' => 'Facilitator / Instructor',

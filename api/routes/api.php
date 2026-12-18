@@ -63,6 +63,7 @@ use App\Http\Controllers\Api\V1\Programmes\ReferencePageController;
 use App\Http\Controllers\Api\V1\Programmes\ReviewQueueController;
 use App\Http\Controllers\Api\V1\Programmes\SimulatorGalleryController;
 use App\Http\Controllers\Api\V1\Programmes\SimulatorReviewController;
+use App\Http\Controllers\Api\V1\Projects\ProjectController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Providers\TrainerPresenterController;
@@ -188,6 +189,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             $accessRoutes(false);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
+            // U7-2a: SETA projects (contracts), tranches and the board.
+            Route::middleware('permission:projects.view')->group(function (): void {
+                Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');
+                Route::get('/projects/{project}', [ProjectController::class, 'show'])->whereUuid('project')->name('projects.show');
+            });
+            Route::middleware(['permission:projects.manage', 'throttle:30,1'])->group(function (): void {
+                Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
+                Route::patch('/projects/{project}', [ProjectController::class, 'update'])->whereUuid('project')->name('projects.update');
+                Route::put('/projects/{project}/tranches', [ProjectController::class, 'tranches'])->whereUuid('project')->name('projects.tranches');
+                Route::put('/cohorts/{cohort}/project', [ProjectController::class, 'assign'])->whereUuid('cohort')->name('cohorts.project');
+            });
             // U7-1b: a learner's documents filled from the template in force.
             Route::middleware('permission:learners.manage')->prefix('/documents')->name('documents.')->group(function (): void {
                 Route::get('/', [DocumentController::class, 'index'])->name('index');
