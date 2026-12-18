@@ -14,6 +14,7 @@ use App\Learners\LearnerDirectory;
 use App\Models\Application;
 use App\Models\Centre;
 use App\Models\Cohort;
+use App\Models\Interview;
 use App\Models\Learner;
 use App\Models\Programme;
 use App\Models\Tenant;
@@ -302,6 +303,9 @@ final class Applications
             // U7-3a: what the provider can rely on.
             'checks' => $a->checks ?? [], 'has_id_document' => $a->id_document_path !== null, 'has_certified_copy' => $a->certified_copy_path !== null,
             'certified_on' => $a->certified_on?->toDateString(),
+            'interview' => ($i = Interview::query()->with(['slot', 'company'])->where('application_id', $a->id)->where('status', '!=', 'cancelled')->latest()->first()) === null ? null
+                : ['status' => $i->status, 'outcome' => $i->outcome, 'company' => $i->company?->name, 'starts_at' => $i->slot?->starts_at->toIso8601String(),
+                    'screening' => $i->screening !== null ? $i->screening['score'].'/'.$i->screening['of'] : null], // U7-3b
         ];
     }
 }

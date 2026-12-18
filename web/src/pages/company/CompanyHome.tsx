@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Briefcase } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Field, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+
+const InterviewBoard = lazy(() => import('../admin/InterviewBoard'));
 
 type Item = { project_id: string; project: string; company: string; ends_on: string; learners: number };
 type Learner = { enrolment_id: string; name: string; class: string; centre: string; status: string; placement: { site: string | null; mentor_name: string; mentor_phone: string; starts_on: string; mentor_over: boolean } | null };
@@ -30,6 +32,7 @@ export default function CompanyHome() {
                 <div className="flex flex-wrap gap-2">{items.map((i) => <Button key={i.project_id} size="sm" variant={i.project_id === current ? 'primary' : 'secondary'} onClick={() => setPicked(i.project_id)}>{i.project}</Button>)}</div>
               )}
               {current && <ProjectLearners id={current} />}
+              {current && <Suspense fallback={null}><InterviewBoard projectId={current} company /></Suspense>}
             </>
           )}
     </div>

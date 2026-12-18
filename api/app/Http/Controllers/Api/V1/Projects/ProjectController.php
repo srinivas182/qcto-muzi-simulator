@@ -58,6 +58,9 @@ final class ProjectController extends Controller
             'status' => ['sometimes', Rule::in(['active', 'closed'])],
             'sla' => ['sometimes', 'array', 'max:40'], 'sla.*.key' => ['nullable', 'string', 'max:40'], 'sla.*.label' => ['required', 'string', 'max:160'],
             'sla.*.due_on' => ['required', 'date_format:Y-m-d'], 'sla.*.done_on' => ['nullable', 'date_format:Y-m-d'],
+            // U7-3b: an optional short screening test for applicants (up to 10 multiple-choice questions).
+            'screening' => ['sometimes', 'nullable', 'array', 'max:10'], 'screening.*.question' => ['required', 'string', 'max:300'],
+            'screening.*.options' => ['required', 'array', 'min:2', 'max:6'], 'screening.*.options.*' => ['required', 'string', 'max:160'], 'screening.*.answer' => ['required', 'integer', 'min:0', 'max:5'],
         ]);
         $project = $this->projects->update($project, $data, $this->actor($request));
 
