@@ -115,6 +115,16 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
     // 18 Dec 2026: what the learner's screen showed when a part could not be found (CI keeps no screenshots we can read).
     console.log('SCREEN:', (await learner.locator('body').innerText()).slice(0, 3000));
     console.log('BUTTONS:', (await learner.getByRole('button').allInnerTexts()).join(' | ').slice(0, 2000));
+    console.log('PART:', await learner.evaluate(() => {
+      const el = [...document.querySelectorAll('button, [role=button]')].find((b) => b.textContent?.includes('Phone power button'));
+      if (!el) return 'no element';
+      const hidden = el.closest('[aria-hidden], [inert], [hidden]');
+      const cs = getComputedStyle(el);
+      return JSON.stringify({ tag: el.tagName, role: el.getAttribute('role'), label: el.getAttribute('aria-label'), disabled: (el as HTMLButtonElement).disabled,
+        hiddenBy: hidden ? hidden.outerHTML.slice(0, 300) : null, display: cs.display, visibility: cs.visibility, opacity: cs.opacity, pe: cs.pointerEvents,
+        modal: [...document.querySelectorAll('[aria-modal=true], dialog[open]')].map((d) => d.outerHTML.slice(0, 200)) });
+    }));
+    console.log('ARIA:', (await learner.locator('body').ariaSnapshot()).slice(0, 3000));
     throw e;
   }
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
