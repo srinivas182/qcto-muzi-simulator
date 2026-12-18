@@ -36,6 +36,7 @@ export default function Programmes() {
   const list = useQuery({ queryKey: ['hq-programmes'], queryFn: async () => (await api<{ data: ProgrammeSummary[] }>('/platform/programmes')).data });
   const ready = useQuery({ queryKey: ['hq-readiness'], enabled: author, queryFn: async () => (await api<{ data: { programmes: Row[]; month: Month } }>('/platform/readiness')).data });
   const [view, setView] = useState<'active' | 'paused'>('active');
+  const [routeFilter, setRouteFilter] = useState<'all' | 'qcto' | 'legacy' | 'none'>('all');
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const rows = useMemo(() => {
@@ -43,7 +44,8 @@ export default function Programmes() {
     return (list.data ?? []).map((p) => ({ p, r: byCode.get(p.code) ?? null }));
   }, [list.data, ready.data]);
   const paused = rows.filter(({ p }) => p.status === 'paused').length;
-  const shown = rows.filter(({ p }) => (p.status === 'paused') === (view === 'paused'));
+  const shown = rows.filter(({ p }) => (p.status === 'paused') === (view === 'paused')
+    && (routeFilter === 'all' || (routeFilter === 'none' ? !p.route : p.route === routeFilter)));
   const status = (p: ProgrammeSummary, r: Row | null): PStatus => r?.status ?? (p.status === 'paused' ? 'paused' : p.draft?.status === 'in_review' ? 'in_review' : p.version ? 'live' : 'needs_curriculum');
   const count = (s: PStatus) => rows.filter(({ p, r }) => status(p, r) === s).length;
   const current = shown.find(({ p }) => p.code === picked) ?? shown.find(({ r }) => r && r.version !== null && r.ready < r.topics.length) ?? shown[0] ?? null;
@@ -71,6 +73,12 @@ export default function Programmes() {
         </div>
       )}
 
+      <label className="ml-0 inline-flex items-center gap-2 text-[13px] font-semibold text-ink">{t('rt.filter')}
+        <select className="h-9 rounded-lg border border-line bg-surface px-2 text-[13px] font-normal" value={routeFilter} onChange={(e) => setRouteFilter(e.target.value as typeof routeFilter)}>
+          {(['all', 'qcto', 'legacy', 'none'] as const).map((v) => <option key={v} value={v}>{t(`rt.f.${v}`)}</option>)}
+        </select>
+      </label>
+
       {list.isPending ? <Skeleton className="h-72 rounded-2xl" /> : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full min-w-[900px] text-left text-[13px]">
@@ -87,7 +95,9 @@ export default function Programmes() {
                 return (
                   <tr key={p.code} aria-selected={current?.p.code === p.code} onClick={() => setPicked(p.code)} className={cx('cursor-pointer align-top text-ink hover:bg-surface-2/60', current?.p.code === p.code && 'bg-brand-soft/30')}>
                     <td className="px-2 py-3"><Link to={`/hq/programmes/${p.code}`} onClick={(e) => e.stopPropagation()} className="font-bold hover:text-brand">{p.title}</Link>
-                      <span className="block text-[12px] text-muted">{p.prefix}{n > 0 ? ` · ${t('hp.nTopics', { n })}` : ''}{p.version ? ` · v${p.version}` : ''}</span></td>
+                      <span className="block text-[12px] text-muted">{p.prefix}{n > 0 ? ` · ${t('hp.nTopics', { n })}` : ''}{p.version ? ` · v${p.version}` : ''}</span>
+                      <span className={cx('mt-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold', p.route ? 'bg-surface-2 text-ink' : 'bg-[#FFF1DB] text-[#B45309]')}>
+                        {p.route ? `${t(p.route === 'qcto' ? 'rt.qcto' : 'rt.legacy')}${p.quality_body ? ` · ${p.quality_body}` : ''}` : t('rt.notSetShort')}</span></td>
                     <td className="px-2 py-3"><span className={cx('whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-bold', STATUS_TONE[s])}>{t(`hp.st.${s}`)}</span></td>
                     <td className="w-28 px-2 py-3">{n > 0 ? <>
                       <span className="font-bold tabular-nums">{r!.ready} / {n}</span>

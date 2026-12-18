@@ -19,6 +19,7 @@ import { CoverageTab } from './CoverageTab';
 import { ProductionTab } from './ProductionTab';
 import { programmeKey, useStudioMutation } from './programmeApi';
 import { BuildProgress } from './BuildProgress';
+import { RouteCard } from './RouteCard';
 
 const EVIDENCE: EvidenceType[] = ['document', 'record', 'photo', 'observation', 'sign_off', 'feedback'];
 type Tab = 'topics' | 'outcomes' | 'content' | 'videos' | 'assessment' | 'production' | 'coverage' | 'overview' | 'history';
@@ -53,6 +54,7 @@ export default function ProgrammeDetail() {
       <div className="sw-in">
         <span className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-[12px] font-bold text-brand">{data.data.programme.prefix}</span>
         <h1 className="mt-2 text-[26px] font-bold tracking-tight text-ink">{data.data.programme.title}</h1>
+        <div className="mt-4">{data.data.programme.route && <RouteCard code={code} route={data.data.programme.route} canSet={can(session, 'programmes.manage')} />}</div>
         {can(session, 'roles.manage_platform') && <StatusSwitch code={code} status={data.data.programme.status} />}
         <Card className="p-6">
           <EmptyState icon={<Upload className="size-6" />} title={t('pstat.emptyTitle')} body={t('pstat.emptyLead')}
@@ -114,6 +116,7 @@ export default function ProgrammeDetail() {
       </div>
 
       <Banner current={current} viewingPublished={viewPublished || !isOpen} />
+      {data.data.programme.route && <RouteCard code={code} route={data.data.programme.route} canSet={can(session, 'programmes.manage')} />}
       {can(session, 'roles.manage_platform') && <StatusSwitch code={code} status={data.data.programme.status} />}
       {publishedNumber && data.data.programme.status !== 'paused' && can(session, 'roles.manage_platform') && <LaunchCard code={code} />}
       {publishedNumber && <PilotSwitch code={code} on={!!data.data?.programme.pilot_live} canSet={can(session, 'roles.manage_platform')} />}

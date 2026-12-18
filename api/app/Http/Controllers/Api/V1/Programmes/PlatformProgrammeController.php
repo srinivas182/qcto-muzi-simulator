@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Programmes\PilotLive;
 use App\Programmes\ProgrammeLaunch;
 use App\Programmes\ProgrammePresenter;
+use App\Programmes\ProgrammeRoute;
 use App\Programmes\ProgrammeStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ final class PlatformProgrammeController extends Controller
             ->orderBy('position')
             ->get()
             ->map(fn (Programme $p) => ProgrammePresenter::summary($p, $p->published) + [
-                'status' => $p->status,
+                'status' => $p->status, 'route' => $p->route, 'quality_body' => $p->quality_body,
                 'draft' => $p->openDraft ? ['version' => $p->openDraft->number, 'status' => $p->openDraft->status] : null,
             ]);
 
@@ -74,6 +75,21 @@ final class PlatformProgrammeController extends Controller
         return response()->json(['data' => ['pilot_live' => $on], 'published' => $result]);
     }
 
+    /** U7-0: HQ sets or confirms the programme's route to certification and who certifies it. */
+    public function route(Request $request, Programme $programme, ProgrammeRoute $routes): JsonResponse
+    {
+        $data = $request->validate([
+            'route' => ['required', Rule::in(ProgrammeRoute::ROUTES)],
+            'quality_body' => ['nullable', 'string', 'max:80'],
+            'quality_partner' => ['nullable', 'string', 'max:120'],
+            'last_enrolment' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return response()->json(['data' => ProgrammeRoute::present($routes->set($programme, $data, $actor))]);
+    }
+
     /** Pause or resume a programme for academies (ProgrammeStatus). */
     public function status(Request $request, Programme $programme, ProgrammeStatus $status): JsonResponse
     {
@@ -111,7 +127,8 @@ final class PlatformProgrammeController extends Controller
 
         return response()->json(['data' => [
             'programme' => ['code' => $programme->code, 'prefix' => $programme->prefix, 'title' => $programme->title, 'family' => $programme->family, 'status' => $programme->status,
-                'pilot_live' => $programme->pilot_live], // pilot go-live: content live before the experts' review
+                'pilot_live' => $programme->pilot_live, // pilot go-live: content live before the experts' review
+                'route' => ProgrammeRoute::present($programme)], // U7-0: QCTO or legacy, and who certifies it
             'versions' => $versions,
             'current' => $current ? ProgrammePresenter::studio($current) : null,
         ]]);

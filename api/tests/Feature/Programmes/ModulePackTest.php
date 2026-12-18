@@ -11,12 +11,14 @@ use App\Models\ProgrammeSource;
 use App\Programmes\CurriculumDiff;
 use App\Programmes\GuideImporter;
 use App\Programmes\PackImports;
+use App\Programmes\ProgrammeRoute;
 use App\Programmes\SourceExcerpts;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Tests\Feature\Access\AccessTestCase;
 use ZipArchive;
 
@@ -68,6 +70,8 @@ final class ModulePackTest extends AccessTestCase
 
         // U2-3: "Import, build and publish": the build (lessons, simulators, quizzes; no videos) starts in the background.
         $this->assertTrue($r['launched']);
+        $this->assertSame('qcto', $r['route']['suggested']['route']); // U7-0: KM, PM and WM modules: the QCTO route
+        $this->assertNull($r['route']['route']); // HQ confirms it on the programme
         Bus::assertDispatched(LaunchProgramme::class, fn (LaunchProgramme $job) => $job->videos === false);
         $this->fresh()->getJson($this->url('/platform/programmes/python-programmer/launch', self::HQ), $this->bearer($this->admin))
             ->assertJsonPath('data.status', 'running')->assertJsonPath('data.videos', false);
@@ -152,6 +156,40 @@ final class ModulePackTest extends AccessTestCase
 
         $junk = new UploadedFile(tap(tempnam(sys_get_temp_dir(), 'j'), fn ($f) => file_put_contents($f, 'x')), 'notes.txt', null, null, true);
         $this->fresh()->post($this->url('/platform/programmes/python-programmer/sources', self::HQ), ['file' => $junk], $this->json_($this->admin))->assertUnprocessable();
+    }
+
+    /** U7-0: HQ sets the route (QCTO or legacy) and who certifies it; a legacy programme takes no classes after its last enrolment date. */
+    public function test_u7_0_hq_sets_the_route_and_a_legacy_programme_closes_on_its_last_enrolment_date(): void
+    {
+        $url = fn (string $p) => $this->url('/platform/programmes/python-programmer'.$p, self::HQ);
+        [, $finance] = $this->fresh()->person(null, 'support_finance', ['email' => 'finance3@mayuraconsultancy.com']);
+        $this->fresh()->putJson($url('/route'), ['route' => 'qcto'], $this->bearer($finance))->assertForbidden();
+        $this->fresh()->putJson($url('/route'), ['route' => 'legacy'], $this->bearer($this->admin))->assertUnprocessable()->assertJsonValidationErrors('quality_body');
+        $this->fresh()->putJson($url('/route'), ['route' => 'legacy', 'quality_body' => 'Services SETA', 'last_enrolment' => '2028-06-30', 'quality_partner' => 'ignored'], $this->bearer($this->admin))
+            ->assertOk()->assertJsonPath('data.route', 'legacy')->assertJsonPath('data.quality_body', 'Services SETA')->assertJsonPath('data.last_enrolment', '2028-06-30')
+            ->assertJsonPath('data.quality_partner', null)->assertJsonPath('data.confirmed', true);
+        $this->assertAudited('programme.route_set');
+        $this->fresh()->getJson($url(''), $this->bearer($this->admin))->assertJsonPath('data.programme.route.route', 'legacy');
+        $row = collect($this->fresh()->getJson($this->url('/platform/programmes', self::HQ), $this->bearer($this->admin))->json('data'))->firstWhere('code', 'python-programmer');
+        $this->assertSame(['legacy', 'Services SETA'], [$row['route'], $row['quality_body']]);
+
+        $programme = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'python-programmer')->firstOrFail(), platform: true);
+        ProgrammeRoute::assertOpen($programme, '2028-06-30'); // on the date: still open
+        try {
+            ProgrammeRoute::assertOpen($programme, '2028-07-01');
+            $this->fail('A class after the last enrolment date must be refused.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('last enrolment date', (string) collect($e->errors())->flatten()->first());
+        }
+
+        // QCTO: certified by the QCTO, with the assessment centre for the EISA; the legacy date no longer applies.
+        $this->fresh()->putJson($url('/route'), ['route' => 'qcto', 'quality_partner' => 'MICT SETA (QCTO Quality Partner)', 'last_enrolment' => '2028-06-30'], $this->bearer($this->admin))
+            ->assertOk()->assertJsonPath('data.quality_body', 'QCTO')->assertJsonPath('data.last_enrolment', null)->assertJsonPath('data.quality_partner', 'MICT SETA (QCTO Quality Partner)');
+        ProgrammeRoute::assertOpen($programme->refresh(), '2030-01-01');
+
+        // Muzi: programmes whose title begins with "Occupational Certificate" (OC) follow the QCTO route.
+        $oc = app(TenantContext::class)->runAs(null, fn () => Programme::query()->create(['code' => 'oc-csa', 'prefix' => 'CSA', 'title' => 'OC-Cyber Security Analyst -118986', 'family' => 'x']), platform: true);
+        $this->assertSame('qcto', ProgrammeRoute::suggest($oc)['route'] ?? null);
     }
 
     private function json_(string $token): array
@@ -264,6 +302,7 @@ final class ModulePackTest extends AccessTestCase
             ->assertAccepted()->json('data.report'); // 16 Dec: imported by the worker (sync in tests)
         $this->assertSame(['unit_standard_folders', '78964', 2, 3, 4, 17], [$r['kind'], $r['saqa_id'], $r['totals']['modules'], $r['totals']['topics'], $r['totals']['activities'], $r['totals']['credits']]);
         $this->assertSame(['US14917', 'US14913', 'US12154'], array_column($r['modules'], 'code'));
+        $this->assertSame('legacy', $r['route']['suggested']['route']); // U7-0: a unit-standard FETC: the legacy SETA route
         $this->assertContains('US 12154: no sessions could be read from the learner guide; one outcome for the whole unit standard.', $r['to_confirm']);
         $this->assertTrue($r['launched']);
 

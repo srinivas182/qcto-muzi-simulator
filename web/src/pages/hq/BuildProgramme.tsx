@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, BookOpen, Box, CheckCircle2, ClipboardCheck, FileUp, Loader2, Sparkles, Upload } from 'lucide-react';
-import type { ProgrammeSummary } from '@simuwork/core';
+import type { ProgrammeRoute, ProgrammeSummary } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, PageHeader, Skeleton, useToast, cx } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
@@ -80,12 +80,14 @@ type PackReport = {
   modules: { code: string; title: string; credits: number | null; topics: number; skills: number; activities: number; documents: number }[];
   totals: { modules: number; topics: number; activities: number; documents: number; words: number; duplicates: number; credits: number | null };
   to_confirm: string[];
+  /** U7-0: the route the curriculum points to, for HQ to confirm on the programme. */
+  route?: ProgrammeRoute;
 };
 
 /** What a module pack brought in: every module with its topics, activities and documents, and anything to confirm. */
 type PackState = { status: 'queued' | 'reading' | 'done' | 'failed'; file?: string; publish?: boolean; report?: PackReport; message?: string; at: string };
 
-function PackResult({ report }: { report: PackReport }) {
+function PackResult({ report, code }: { report: PackReport; code: string }) {
   const { t, locale } = useI18n();
   const n = (x: number) => x.toLocaleString(locale);
   const us = report.kind === 'unit_standards' || report.kind === 'unit_standard_folders';
@@ -95,6 +97,10 @@ function PackResult({ report }: { report: PackReport }) {
         <CheckCircle2 className="size-4 text-[#0B7A5C]" />{t(report.status === 'published' ? 'bd.packDonePublished' : 'bd.packDoneReview', { n: report.version })}
       </p>
       {report.launched && <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-brand"><Loader2 className="size-4 animate-spin" />{t('bd.packBuilding')}</p>}
+      {report.route?.suggested && !report.route.confirmed && (
+        <p className="mt-1 text-[13px] text-ink">{t('rt.import', { route: t(report.route.suggested.route === 'qcto' ? 'rt.qcto' : 'rt.legacy'), reason: report.route.suggested.reason })}{' '}
+          <Link to={`/hq/programmes/${code}`} className="font-semibold text-brand hover:underline">{t('rt.importConfirm')}</Link></p>
+      )}
       <p className="mt-1 text-[13px] text-muted">{t(us ? 'bd.usTotals' : 'bd.packTotals', { modules: report.totals.modules, topics: report.totals.topics, activities: report.totals.activities, documents: report.totals.documents, words: n(report.totals.words), credits: report.totals.credits ?? '—', saqa: report.saqa_id ?? '—' })}</p>
       {report.to_confirm.length > 0 && (
         <div className="mt-3 rounded-xl border border-[#F59E0B]/50 bg-[#FFF8E6] p-3 text-[13px] text-[#5C3B00]">
@@ -193,7 +199,7 @@ function CurriculumStep({ code, hasDraft }: { code: string; hasDraft: boolean })
           <p className="mt-1 text-[13px]">{s.message}</p>
         </div>
       )}
-      {report && <PackResult report={report} />}
+      {report && <PackResult report={report} code={code} />}
       {!preview && !pack && !busy && (
         <div className="flex flex-wrap items-center gap-3">
           <Button icon={read.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />} disabled={read.isPending || hasDraft} onClick={() => file.current?.click()}>

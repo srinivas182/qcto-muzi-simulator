@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Programmes\ModulePack;
 use App\Programmes\PackImports;
 use App\Programmes\ProgrammeLaunch;
+use App\Programmes\ProgrammeRoute;
 use App\Tenancy\TenantContext;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -61,6 +62,8 @@ final class ImportModulePack implements ShouldQueue
                     $report['launched'] = false; // already building, or paused: the Launch card says which
                 }
             }
+            // U7-0: the route the curriculum points to (QCTO or legacy), for HQ to confirm on the programme.
+            $report['route'] = app(TenantContext::class)->runAs(null, fn () => ProgrammeRoute::present($programme->refresh()), platform: true);
             $imports->put($programme->id, ['status' => 'done', 'file' => $this->name, 'report' => $report]);
         } catch (ValidationException $e) {
             $imports->put($this->programmeId, ['status' => 'failed', 'file' => $this->name, 'message' => (string) collect($e->errors())->flatten()->first()]);
