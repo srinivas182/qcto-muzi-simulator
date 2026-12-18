@@ -55,6 +55,8 @@ export interface SiteApplication {
   has_id_document?: boolean;
   has_certified_copy?: boolean;
   certified_on?: string | null;
+  /** U7-3b: the latest interview. */
+  interview?: { status: 'invited' | 'booked' | 'done'; outcome: string | null; company: string | null; starts_at: string | null; screening: string | null } | null;
 }
 
 export interface ApplicationsPage {

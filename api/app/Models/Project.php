@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property int $mentor_ratio
  * @property list<array{key: string, label: string, due_on: string, done_on: string|null}> $sla
  * @property string $status active · closed
+ * @property list<array{question: string, options: list<string>, answer: int}>|null $screening U7-3b: optional screening test
  * @property string|null $created_by
  * @property-read Collection<int, Centre> $centres
  * @property-read Collection<int, ProjectTranche> $tranches
@@ -39,11 +40,11 @@ final class Project extends Model
     use BelongsToTenant, HasUuids;
 
     protected $fillable = ['name', 'funding_seta', 'contract_number', 'type', 'programme_ids', 'intake_target', 'starts_on', 'ends_on',
-        'allowance_cents', 'mentor_ratio', 'sla', 'status', 'created_by'];
+        'allowance_cents', 'mentor_ratio', 'sla', 'status', 'created_by', 'screening'];
 
     protected function casts(): array
     {
-        return ['programme_ids' => 'array', 'sla' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'intake_target' => 'integer',
+        return ['programme_ids' => 'array', 'sla' => 'array', 'screening' => 'array', 'starts_on' => 'date', 'ends_on' => 'date', 'intake_target' => 'integer',
             'allowance_cents' => 'integer', 'mentor_ratio' => 'integer'];
     }
 

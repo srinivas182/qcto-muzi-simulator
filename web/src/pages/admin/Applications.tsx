@@ -104,6 +104,7 @@ function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; cl
           {app.heard_from && <><dt className="text-muted">{t('apl.heard')}</dt><dd>{app.heard_from}</dd></>}
         </dl>
         <IdentityChecks app={app} />
+        <InterviewInvite app={app} />
 
         {app.status === 'accepted' || accept.isSuccess ? (
           <div className="space-y-3 rounded-xl bg-[#E6F6F1] p-4 text-[#0B7A5C]">
@@ -198,6 +199,44 @@ function IdentityChecks({ app }: { app: SiteApplication }) {
         {app.has_id_document && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('id')}>{t('apl.viewId')}</button>}
         {app.has_certified_copy && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('certified')}>{t('apl.viewCertified')}</button>}
       </div>
+    </div>
+  );
+}
+
+/** U7-3b: invite the applicant to an invite-only interview (with a project's company, or the provider itself). */
+function InterviewInvite({ app }: { app: SiteApplication }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [project, setProject] = useState('');
+  const [company, setCompany] = useState('');
+  const projects = useQuery({ queryKey: ['projects'], retry: false, queryFn: async () => (await api<{ data: { projects: { id: string; name: string; status: string }[] } }>('/projects')).data.projects });
+  const companies = useQuery({ queryKey: ['project-companies', project], enabled: project !== '', queryFn: async () => (await api<{ data: { companies: { id: string; name: string }[] } }>(`/projects/${project}/companies`)).data.companies });
+  const invite = useMutation({
+    mutationFn: () => api<{ data: { channel: string } }>(`/applications/${app.id}/interview`, { method: 'POST', body: { project_id: project || null, company_id: company || null } }),
+    onSuccess: () => { toast(t('ivs.invited')); void qc.invalidateQueries({ queryKey: ['applications'] }); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
+  const iv = app.interview;
+  return (
+    <div className="space-y-2 rounded-xl border border-line p-3 text-[13px]" aria-label={t('ivs.interview')}>
+      <p className="font-semibold text-ink">{t('ivs.interview')}</p>
+      {iv && <p>{t(`ivs.s.${iv.status}` as 'ivs.s.invited')}{iv.company ? ` · ${iv.company}` : ''}{iv.starts_at ? ` · ${new Date(iv.starts_at).toLocaleString()}` : ''}{iv.screening ? ` · ${t('ivs.screeningShort', { score: iv.screening })}` : ''}{iv.outcome ? ` · ${t(`ivs.o.${iv.outcome}` as 'ivs.o.appointed')}` : ''}</p>}
+      {(!iv || iv.status === 'invited') && (
+        <div className="flex flex-wrap items-end gap-2">
+          {(projects.data ?? []).length > 0 && (
+            <select aria-label={t('ivs.project')} className={inputClass + ' w-56'} value={project} onChange={(e) => { setProject(e.target.value); setCompany(''); }}>
+              <option value="">{t('ivs.noProject')}</option>{(projects.data ?? []).filter((p) => p.status === 'active').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+          {project && (companies.data ?? []).length > 0 && (
+            <select aria-label={t('ivs.company')} className={inputClass + ' w-48'} value={company} onChange={(e) => setCompany(e.target.value)}>
+              <option value="">{t('ivs.byUs')}</option>{(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          )}
+          <Button size="sm" variant="secondary" loading={invite.isPending} onClick={() => invite.mutate()}>{t(iv ? 'ivs.reinvite' : 'ivs.invite')}</Button>
+        </div>
+      )}
     </div>
   );
 }

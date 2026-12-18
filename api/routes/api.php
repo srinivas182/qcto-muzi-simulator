@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\V1\Access\BrandingController;
 use App\Http\Controllers\Api\V1\Access\RoleController;
 use App\Http\Controllers\Api\V1\Access\SupportSessionController;
 use App\Http\Controllers\Api\V1\Access\UserRoleController;
+use App\Http\Controllers\Api\V1\Apply\InterviewController;
+use App\Http\Controllers\Api\V1\Apply\InterviewLinkController;
 use App\Http\Controllers\Api\V1\Assessment\AssessmentSettingsController;
 use App\Http\Controllers\Api\V1\Assessment\AssessorController;
 use App\Http\Controllers\Api\V1\Assessment\ModerationController;
@@ -176,6 +178,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/checklists/{token}', [ShareController::class, 'show'])->name('checklists.show'); // read-only link a learner shared
             Route::get('/badges/{token}', [PathController::class, 'checkBadge'])->where('token', '[A-Za-z0-9]{32}')->name('badges.check'); // J2: a learner's shared unit badge
             // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
+            // U7-3b: an applicant's invite-only interview link (a code goes to their own phone).
+            Route::get('/interview/{token}', [InterviewLinkController::class, 'open'])->name('interview.open');
+            Route::post('/interview/{token}/code', [InterviewLinkController::class, 'code'])->name('interview.code');
+            Route::post('/interview/{token}/verify', [InterviewLinkController::class, 'verify'])->name('interview.verify');
+            Route::get('/interview/{token}/view', [InterviewLinkController::class, 'view'])->name('interview.view');
+            Route::post('/interview/{token}/book', [InterviewLinkController::class, 'book'])->name('interview.book');
             Route::get('/mentor/{token}', [MentorController::class, 'open'])->name('mentor.open');
             Route::post('/mentor/{token}/code', [MentorController::class, 'code'])->name('mentor.code');
             Route::post('/mentor/{token}/verify', [MentorController::class, 'verify'])->name('mentor.verify');
@@ -217,6 +225,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:company.portal')->prefix('/company')->name('company.')->group(function (): void {
                 Route::get('/', [CompanyPortalController::class, 'index'])->name('index');
                 Route::get('/projects/{project}', [CompanyPortalController::class, 'show'])->whereUuid('project')->name('show');
+                Route::get('/projects/{project}/interviews', [InterviewController::class, 'companyBoard'])->whereUuid('project')->name('interviews'); // U7-3b
+                Route::post('/projects/{project}/slots', [InterviewController::class, 'companyAddSlot'])->whereUuid('project')->middleware('throttle:60,1')->name('slots.store');
+                Route::delete('/projects/{project}/slots/{slot}', [InterviewController::class, 'companyRemoveSlot'])->whereUuid(['project', 'slot'])->name('slots.destroy');
+                Route::post('/projects/{project}/interviews/{interview}/outcome', [InterviewController::class, 'companyOutcome'])->whereUuid(['project', 'interview'])->name('interviews.outcome');
                 Route::put('/projects/{project}/learners/{enrolment}/placement', [CompanyPortalController::class, 'place'])->whereUuid(['project', 'enrolment'])->middleware('throttle:60,1')->name('place');
             });
             // U7-1b: a learner's documents filled from the template in force.
@@ -268,6 +280,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/preview-signups', [PreviewSignupController::class, 'index'])->name('preview-signups.index'); // C6b: free sign-ups from the Try page
                 Route::get('/applications.csv', [ApplicationController::class, 'csv'])->middleware('throttle:20,1')->name('applications.csv');
                 Route::patch('/applications/{application}', [ApplicationController::class, 'update'])->whereUuid('application')->name('applications.update');
+                Route::post('/applications/{application}/interview', [InterviewController::class, 'invite'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.interview'); // U7-3b
+                Route::get('/projects/{project}/interviews', [InterviewController::class, 'project'])->whereUuid('project')->name('projects.interviews');
+                Route::post('/interview-slots', [InterviewController::class, 'addSlot'])->middleware('throttle:60,1')->name('interview-slots.store');
+                Route::delete('/interview-slots/{slot}', [InterviewController::class, 'removeSlot'])->whereUuid('slot')->name('interview-slots.destroy');
+                Route::post('/interviews/{interview}/outcome', [InterviewController::class, 'outcome'])->whereUuid('interview')->name('interviews.outcome');
                 Route::get('/applications/{application}/documents/{which}', [ApplicationController::class, 'document'])->whereUuid('application')->whereIn('which', ['id', 'certified'])->middleware(['permission:learners.reveal_id', 'throttle:30,1'])->name('applications.document'); // U7-3a
                 Route::post('/applications/{application}/accept', [ApplicationController::class, 'accept'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.accept');
             });

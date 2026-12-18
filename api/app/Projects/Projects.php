@@ -110,7 +110,7 @@ final class Projects
     /** @param array<string, mixed> $data */
     public function update(Project $project, array $data, User $actor): Project
     {
-        $fields = array_intersect_key($data, array_flip(['name', 'funding_seta', 'contract_number', 'intake_target', 'starts_on', 'ends_on', 'mentor_ratio', 'status']));
+        $fields = array_intersect_key($data, array_flip(['name', 'funding_seta', 'contract_number', 'intake_target', 'starts_on', 'ends_on', 'mentor_ratio', 'status', 'screening']));
         if (array_key_exists('allowance', $data)) {
             $fields['allowance_cents'] = $data['allowance'] !== null ? (int) round(((float) $data['allowance']) * 100) : null;
         }
@@ -253,7 +253,7 @@ final class Projects
             'starts_on' => $project->starts_on->toDateString(), 'ends_on' => $project->ends_on->toDateString(),
             'intake_target' => $project->intake_target, 'enrolled' => $enrolled, 'allowance' => $project->allowance_cents !== null ? $project->allowance_cents / 100 : null,
             'mentor_ratio' => $project->mentor_ratio, 'centres' => $byCentre, 'classes' => $cohorts->map(fn (Cohort $c) => ['id' => $c->id, 'name' => $c->name, 'centre' => $c->centre->name])->values()->all(),
-            'sla' => $sla->all(), 'next_sla' => $nextSla, 'tranches' => $tranches->all(), 'next_tranche' => $nextTranche, 'flags' => $flags,
+            'sla' => $sla->all(), 'next_sla' => $nextSla, 'screening' => $project->screening ?? [], 'tranches' => $tranches->all(), 'next_tranche' => $nextTranche, 'flags' => $flags,
         ];
     }
 
