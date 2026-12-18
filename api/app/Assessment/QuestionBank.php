@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Assessment;
 
+use App\Programmes\SourceExcerpts;
 use Illuminate\Support\Str;
 
 /**
@@ -49,6 +50,7 @@ final class QuestionBank
                 'outcome' => in_array($q['outcome'] ?? null, $outcomes, true) ? (string) $q['outcome'] : null,
                 'marks' => max(1, min(10, (int) ($q['marks'] ?? 1))),
             ];
+            ($ref = SourceExcerpts::ref($q['source'] ?? null)) !== null && $row['source'] = $ref; // U6-3: the page it tests
             $row['prompt'] === '' && $problems[] = "Question {$n}: write the question.";
             $row['outcome'] === null && $problems[] = "Question {$n}: link it to one of the task's outcomes.";
             if ($q['type'] === 'short') {

@@ -160,11 +160,22 @@ final class AssessmentPlans
             .'{"type":"single","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code","marks":1}, a few multi-choice '
             .'{"type":"multi",...,"answer":[0,2]}, and one or two short answers {"type":"short","prompt":"...","model_answer":"...","outcome":"code","marks":3}.'
             // SS-2: the provider's guides and assessor guides, so questions test what the material teaches.
-            .SourceExcerpts::prompt(app(SourceExcerpts::class)->for($t->version->programme_id, $outcomes, SourceExcerpts::QUESTION_KINDS, 2200)),
+            // U6-3: the summative assessment and memo first, and every question names the page it tests.
+            .SourceExcerpts::prompt($excerpts = app(SourceExcerpts::class)->for($t->version->programme_id, $outcomes, SourceExcerpts::QUESTION_KINDS, 3000))
+            .($excerpts === [] ? '' : "\n".SourceExcerpts::CITE),
             self::questionTokens($count),
         );
+        $questions = array_values(array_filter((array) ($data['questions'] ?? []), 'is_array'));
+        $files = array_values(array_unique(array_column($excerpts, 'filename')));
+        if ($files !== []) {
+            // A question that names no page of the learners' material is not kept.
+            $questions = array_values(array_filter(array_map(fn (array $q) => ['source' => SourceExcerpts::ref($q['source'] ?? null, $files)] + $q, $questions), fn (array $q) => $q['source'] !== null));
+            if ($questions === []) {
+                throw ValidationException::withMessages(['ai' => 'None of the questions named a page of the programme\'s material for these outcomes. Try again, or add the guide or memo in the Pack check.']);
+            }
+        }
         $existing = self::draftOf($t)['questions'];
-        $t = $this->save($t, ['questions' => [...$existing, ...array_values(array_filter((array) ($data['questions'] ?? []), 'is_array'))]], $actor);
+        $t = $this->save($t, ['questions' => [...$existing, ...$questions]], $actor);
         $d = self::draftOf($t);
         $d['review']['en'] = ['ai' => true];
         $t->update(['draft' => $d]);

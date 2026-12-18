@@ -7,6 +7,8 @@ namespace Tests\Feature\Studio;
 use App\Assessment\AssessmentPlans;
 use App\Assessment\QuestionBank;
 use App\Learning\ActivityCatalogue;
+use App\Models\AssessmentTask;
+use App\Models\ProgrammeSource;
 use App\Models\ProgrammeVersion;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
@@ -120,6 +122,25 @@ final class AssessmentPlanTest extends AccessTestCase
         $first = (string) $draft->json('data.draft.questions.0.id');
         $this->hq('POST', "/assessment-tasks/{$id}/translate", ['locales' => ['zu']])->assertOk()
             ->assertJsonPath("data.draft.i18n.zu.{$first}.prompt", 'Wenzani kuqala?')->assertJsonPath('data.review.zu', 'ai');
+    }
+
+    /** U6-3: with the programme's material, questions start from its memo, and each names the page it tests; one that doesn't is not kept. */
+    public function test_u6_3_questions_name_the_page_of_the_material_they_test(): void
+    {
+        $id = $this->test();
+        $statement = (string) DB::table('outcomes')->where('code', 'TS-2.2')->value('statement');
+        $programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
+        app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->create(['programme_id' => $programme, 'module' => null, 'kind' => 'memo', 'filename' => 'TS Summative Memo.pdf',
+            'path' => null, 'sha256' => str_repeat('e', 64), 'words' => 60, 'text' => "Question 4: {$statement}. Answer: switch off at the wall socket and put on the antistatic strap before you open the case of the PC."]), platform: true);
+        $q = fn (string $prompt, ?array $source) => ['type' => 'single', 'prompt' => $prompt, 'options' => ['Switch off at the wall', 'Open it live'], 'answer' => 0, 'explain' => 'Safety.', 'outcome' => 'TS-2.2', 'marks' => 1] + ($source ? ['source' => $source] : []);
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['questions' => [
+            $q('What do you do first?', ['file' => 'TS Summative Memo.pdf', 'where' => 'Question 4']), $q('Invented page?', ['file' => 'Other.pdf', 'where' => '1']), $q('No page?', null)]])]]])]);
+        $this->hq('POST', "/assessment-tasks/{$id}/ai-draft", ['count' => 3])->assertOk()->assertJsonPath('data.questions', 1);
+        $draft = AssessmentPlans::draftOf(app(TenantContext::class)->runAs(null, fn () => AssessmentTask::query()->findOrFail($id), platform: true));
+        $this->assertSame(['What do you do first?'], array_column($draft['questions'], 'prompt'));
+        $this->assertEquals(['file' => 'TS Summative Memo.pdf', 'where' => 'Question 4'], $draft['questions'][0]['source']);
+        Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), 'Start with the questions of the summative assessment and its memo')
+            && str_contains((string) json_encode($r->data()), 'the summative assessment and its answers'));
     }
 
     public function test_model_answers_are_never_translated_and_short_questions_need_one(): void

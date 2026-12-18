@@ -227,6 +227,24 @@ final class LessonStudioTest extends AccessTestCase
         Http::assertSent(fn (HttpRequest $r) => str_contains((string) json_encode($r->data()), "provider's own material") && str_contains((string) json_encode($r->data()), 'switch off at the wall'));
     }
 
+    /** U6-3: a lesson's bank questions name the page of the material they test; a bank question that doesn't is left out. */
+    public function test_u6_3_bank_questions_name_their_page_and_unsourced_ones_are_left_out(): void
+    {
+        $id = $this->lesson();
+        $statement = (string) DB::table('outcomes')->where('code', 'TS-2.2')->value('statement');
+        $programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
+        app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->create(['programme_id' => $programme, 'module' => null, 'kind' => 'workbook',
+            'filename' => 'TS Workbook.docx', 'path' => null, 'sha256' => str_repeat('f', 64), 'words' => 60, 'text' => "Activity 3.1: {$statement}. Switch off at the wall and wear the antistatic strap before you open the case."]), platform: true);
+        $check = fn (string $p, bool $bank, ?array $src) => ['type' => 'check', 'prompt' => $p, 'options' => ['Wall', 'Live'], 'answer' => 0, 'explain' => 'Safe.', 'outcome' => 'TS-2.2', 'bank' => $bank] + ($src ? ['source' => $src] : []);
+        $blocks = [['type' => 'text', 'body' => 'Switch off first.'], $check('In the lesson?', false, null), $check('Bank with page?', true, ['file' => 'TS Workbook.docx', 'where' => 'Activity 3.1']), $check('Bank without page?', true, null)];
+        Http::fake(['api.anthropic.com/*' => Http::response(self::aiAnswer(['blocks' => $blocks]))]);
+        $this->hq('POST', "/activities/{$id}/ai-draft")->assertOk();
+        $saved = app(TenantContext::class)->runAs(null, fn () => LessonStudio::draftOf(Activity::query()->findOrFail($id))['blocks'], platform: true);
+        $checks = array_values(array_filter($saved, fn ($b) => $b['type'] === 'check'));
+        $this->assertSame(['In the lesson?', 'Bank with page?'], array_column($checks, 'prompt'));
+        $this->assertEquals(['file' => 'TS Workbook.docx', 'where' => 'Activity 3.1'], $checks[1]['source']);
+    }
+
     public function test_p3_2_teaching_coverage_counts_each_outcomes_lessons_questions_and_simulators(): void
     {
         $id = $this->lesson();

@@ -255,7 +255,7 @@ export type LessonBlock =
   | { id: string; type: 'image'; asset_id: string; alt: string }
   | { id: string; type: 'narration'; script: string; audio_asset_id: string | null }
   | { id: string; type: 'video'; asset_id: string; low_asset_id: string | null; text: string }
-  | { id: string; type: 'check'; prompt: string; options: string[]; answer: number; explain: string; outcome: string | null; /** Shown after a wrong first answer ("Fix it"). */ hint?: string; /** P3-1: a question-bank question, practised in tests (not shown in the lesson). */ bank?: boolean }
+  | { id: string; type: 'check'; prompt: string; options: string[]; answer: number; explain: string; outcome: string | null; /** Shown after a wrong first answer ("Fix it"). */ hint?: string; /** P3-1: a question-bank question, practised in tests (not shown in the lesson). */ bank?: boolean; /** U6-3: the page of the learner's material it tests. */ source?: { file: string; where: string } }
   | { id: string; type: 'try'; activity_code: string }
   /** W4: an animated explainer, up to 6 scenes drawn on the phone. */
   | { id: string; type: 'explainer'; icons: ExplainerIcon[]; captions: string[]; highlights: string[] }

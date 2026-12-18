@@ -279,7 +279,7 @@ final class CourseAssessments
      * not seen in earlier attempts first, in a seeded random order.
      *
      * @param  list<int>  $units
-     * @param  array<int, Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, outcome: string|null, explain: string, hint: string|null, lesson: string}>>  $pools
+     * @param  array<int, Collection<int, array{key: string, prompt: string, options: list<string>, answer: int, outcome: string|null, explain: string, hint: string|null, lesson: string, source: array<mixed>|null}>>  $pools
      * @param  Collection<string, int>  $seen
      * @return list<array{key: string, unit: int}>
      */
@@ -323,10 +323,12 @@ final class CourseAssessments
         $candidates = [];
         foreach ($units as $n) {
             foreach ($sims[$n] ?? [] as $s) {
-                $candidates[] = ['id' => $s->id, 'unit' => $n, 'title' => $s->title, 'rank' => ($done->has($s->id) ? 2 : 0) + ($before->has($s->id) ? 1 : 0), 'h' => hash('xxh64', $e->id.$s->id.$attempts->count())];
+                $candidates[] = ['id' => $s->id, 'unit' => $n, 'title' => $s->title, 'rank' => ($done->has($s->id) ? 2 : 0) + ($before->has($s->id) ? 1 : 0), 'h' => hash('xxh64', $e->id.$s->id.$attempts->count()),
+                    // U6-3: Part B prefers jobs built from the class practicals, so the final tests what was practised in class.
+                    'class' => is_array($s->content['source'] ?? null) ? 0 : 1];
             }
         }
-        usort($candidates, fn ($x, $y) => $x['rank'] <=> $y['rank'] ?: strcmp($x['h'], $y['h']));
+        usort($candidates, fn ($x, $y) => $x['rank'] <=> $y['rank'] ?: $x['class'] <=> $y['class'] ?: strcmp($x['h'], $y['h']));
         $picked = [];
         $usedUnits = [];
         foreach ([true, false] as $spread) { // first one job per unit, then fill up

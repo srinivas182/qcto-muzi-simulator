@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Learning;
 
+use App\Programmes\SourceExcerpts;
 use Illuminate\Support\Str;
 
 /**
@@ -147,6 +148,8 @@ final class LessonContent
                     $block['outcome'] = isset($b['outcome']) && $b['outcome'] !== '' ? (string) $b['outcome'] : null;
                     // P3-1: a bank question is not shown in the lesson; it feeds practice tests and recaps.
                     ($b['bank'] ?? false) === true && $block['bank'] = true;
+                    // U6-3: where the question comes from in the learners' own material.
+                    ($ref = SourceExcerpts::ref($b['source'] ?? null)) !== null && $block['source'] = $ref;
                     if ($block['prompt'] === '' || count(array_filter($block['options'], fn ($o) => $o !== '')) < 2 || ! array_key_exists($block['answer'], $block['options']) || $block['options'][$block['answer']] === '' || $block['explain'] === '') {
                         $problems[] = "Block {$n}: a check needs a question, at least two answers, the right one marked, and why it is right.";
                     }

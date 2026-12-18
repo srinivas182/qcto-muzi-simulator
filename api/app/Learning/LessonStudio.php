@@ -96,9 +96,26 @@ final class LessonStudio
             .'{"type":"avatar","script":"...","presenter":"thandi"} {"type":"explainer","icons":["..."],"captions":["..."],"highlights":["one key word per scene"]} {"type":"cards","fronts":["..."],"backs":["..."]} '
             .'{"type":"mistakes","wrongs":["what learners do wrong"],"rights":["the right way"],"whys":["why it matters"]}. Do not use image or video blocks.';
         // SS-2: the provider's own guides for these outcomes, so the lesson follows the material learners are trained on.
-        $prompt .= SourceExcerpts::prompt(app(SourceExcerpts::class)->for($programme->id, $outcomes, SourceExcerpts::LESSON_KINDS));
+        // U6-3: and its summative assessment and memo, so the question bank asks what the provider asks, each question
+        // naming the page it tests; a bank question that names no page of the material is left out.
+        $excerpts = app(SourceExcerpts::class)->for($programme->id, $outcomes, [...SourceExcerpts::LESSON_KINDS, 'assessment', 'memo'], 2600);
+        $prompt .= SourceExcerpts::prompt($excerpts).($excerpts === [] ? '' : "\nFor the check blocks:".SourceExcerpts::CITE);
         $data = $this->ask($system, $prompt, 9000);
-        [$blocks] = LessonContent::clean(array_values(array_filter((array) ($data['blocks'] ?? []), fn ($b) => is_array($b) && in_array($b['type'] ?? '', ['text', 'keypoints', 'narration', 'check', 'try', 'avatar', 'explainer', 'cards', 'mistakes'], true))));
+        $files = array_values(array_unique(array_column($excerpts, 'filename')));
+        $raw = [];
+        foreach ((array) ($data['blocks'] ?? []) as $b) {
+            if (! is_array($b) || ! in_array($b['type'] ?? '', ['text', 'keypoints', 'narration', 'check', 'try', 'avatar', 'explainer', 'cards', 'mistakes'], true)) {
+                continue;
+            }
+            if ($b['type'] === 'check' && $files !== []) {
+                $b['source'] = SourceExcerpts::ref($b['source'] ?? null, $files);
+                if ($b['source'] === null && ($b['bank'] ?? false) === true) {
+                    continue;
+                }
+            }
+            $raw[] = $b;
+        }
+        [$blocks] = LessonContent::clean($raw);
         if ($blocks === []) {
             throw ValidationException::withMessages(['ai' => 'The AI draft was empty. Try again.']);
         }

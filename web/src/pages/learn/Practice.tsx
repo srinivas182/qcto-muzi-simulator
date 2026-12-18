@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, Lightbulb, PartyPopper, RotateCcw, Share2, X } from 'lucide-react';
 import { NextStep, StepBar } from '../../components/course/StepNav';
+import { classWhere } from '../../components/lesson/LessonView';
 import { PASS_MOCK, PASS_PRACTICE, PASS_RECAP, type LearnPath, type PracticeQuestion, type PracticeResult } from '@simuwork/core';
 import { AskCoach } from '../../components/course/AskCoach';
 import { shareBadge } from '../../lib/share';
@@ -116,6 +117,7 @@ function Question({ q, n, total, chosen, hint, onHint, onChoose, onNext, last, b
           <p className="font-bold text-ink">{t(right ? 'pth.right' : 'pth.wrong')}</p>
           {!right && <p className="text-ink">{t('pth.answerWas', { answer: q.options[q.answer] ?? '' })}</p>}
           {q.explain && <p className="mt-1 text-ink">{q.explain}</p>}
+          {q.source && <p className="mt-1 text-[12px] font-semibold text-brand">{t('sim.fromClass', { where: classWhere(q.source) })}</p>}
         </div>
       )}
       {answered && <Button className="mt-4 w-full sm:w-auto" onClick={onNext} loading={busy}>{t(last ? 'pth.finish' : 'pth.next')}</Button>}
