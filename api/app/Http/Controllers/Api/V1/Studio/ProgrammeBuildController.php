@@ -15,6 +15,7 @@ use App\Programmes\ModulePack;
 use App\Programmes\PackCheck;
 use App\Programmes\PackImports;
 use App\Programmes\ProgrammeBuild;
+use App\Programmes\ProgrammePlan;
 use App\Programmes\ProgrammePresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -130,6 +131,12 @@ final class ProgrammeBuildController extends Controller
 
         return response()->json(['data' => $this->build->start($programme, array_values(array_unique($data['kinds'])), $actor, (bool) ($data['videos'] ?? true),
             isset($data['outcomes']) ? array_values(array_unique($data['outcomes'])) : null)], 202);
+    }
+
+    /** U6-4: what the build will make and what it costs: the AI, and presenter videos separately. */
+    public function plan(Programme $programme, ProgrammePlan $plan): JsonResponse
+    {
+        return response()->json(['data' => $plan->for($programme)])->header('Cache-Control', 'no-store');
     }
 
     /** U6-2: which documents each module has, and how many outcomes have class tasks. */
