@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Jobs\QueueHeartbeat;
+use App\Jobs\ReviveProgrammeBuilds;
 use App\Jobs\WarmHeyGenCatalogue;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -20,6 +21,7 @@ Schedule::command('learning:daily')->dailyAt('09:12')->timezone('Africa/Johannes
 
 // Operations (Sprint 7.3): a heartbeat through the queue, so the monitor can tell the worker is alive.
 Schedule::job(new QueueHeartbeat)->everyFiveMinutes();
+Schedule::job(new ReviveProgrammeBuilds)->everyMinute(); // U6-0: a deploy never leaves a programme build stuck
 Schedule::command('reports:daily')->dailyAt('01:30')->timezone('Africa/Johannesburg')->withoutOverlapping(); // report trends (Sprint 9.1)
 Schedule::command('reports:digest')->weeklyOn(1, '07:10')->timezone('Africa/Johannesburg')->withoutOverlapping(); // Monday digest (Sprint 9.4)
 Schedule::command('attendance:purge-selfies')->dailyAt('02:40')->withoutOverlapping(); // POPIA retention (Sprint 8.1)

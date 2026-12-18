@@ -18,6 +18,7 @@ import { TopicsTab } from './TopicsTab';
 import { CoverageTab } from './CoverageTab';
 import { ProductionTab } from './ProductionTab';
 import { programmeKey, useStudioMutation } from './programmeApi';
+import { BuildProgress } from './BuildProgress';
 
 const EVIDENCE: EvidenceType[] = ['document', 'record', 'photo', 'observation', 'sign_off', 'feedback'];
 type Tab = 'topics' | 'outcomes' | 'content' | 'videos' | 'assessment' | 'production' | 'coverage' | 'overview' | 'history';
@@ -534,6 +535,7 @@ function LaunchCard({ code }: { code: string }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
+  const session = useSignedIn();
   const key = ['launch', code] as const;
   const q = useQuery({
     queryKey: key, queryFn: async () => (await api<{ data: LaunchState }>(`/platform/programmes/${code}/launch`)).data,
@@ -580,6 +582,7 @@ function LaunchCard({ code }: { code: string }) {
           })}
         </ol>
       )}
+      <BuildProgress code={code} canControl={can(session, 'content.author')} />
     </Card>
   );
 }

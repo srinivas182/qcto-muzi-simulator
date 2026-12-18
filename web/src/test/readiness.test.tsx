@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, nav, renderAt, session } from './harness';
 
 const topic = (number: number, title: string, over: Record<string, unknown> = {}) => ({ number, title, lessons: 1, simulators: 8, questions: 8, videos: 1, guided: true, practice: 8, job: 6, bank: 30, validated: 8, comments: 0, status: 'ready', ...over });
@@ -46,5 +46,37 @@ describe('U5-3 HQ programmes', () => {
     fireEvent.change(screen.getByLabelText(/Short code/), { target: { value: 'csa' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add programme' }));
     await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/platform/programmes') && (i as RequestInit)?.method === 'POST' && JSON.parse(String((i as RequestInit).body)).prefix === 'CSA')).toBe(true));
+  });
+
+  it('U6-0: shows a build with its spend and last problem, and pauses, resumes and stops it', async () => {
+    const month = { spent: 40, budget: 3500, left: 3460, calls: 12 };
+    const ts = { code: 'technical-support', title: 'Technical Support', version: 4, status: 'building', ready: 0, partly: 1, missing: 0, percent: 0, topics: [topic(1, 'Diagnose no-start', { status: 'partly' })],
+      totals: { lessons: 1, videos: 0, simulators: 1, pools: 0, quizzes: 0, bank: 0, bank_target: 30, reviews: 0 } };
+    let status = 'running';
+    const items = [{ outcome: 'TS-1.1', kind: 'lesson', status: 'done', code: 'TS-L01', attempts: 1, reason: null }, { outcome: 'TS-1.2', kind: 'simulator', status: 'queued', code: null, attempts: 1, reason: 'The AI service was busy.' }, { outcome: 'TS-1.3', kind: 'lesson', status: 'queued', code: null, attempts: 0, reason: null }];
+    const progress = () => ({ status, total: 3, done: 1, failed: 0, items, at: '2026-12-18T10:00:00Z', by: 'Srini', spent: 2.1, estimate: 6.3, reason: status === 'paused' ? 'Paused by Srini.' : null });
+    const calls = mockApi({
+      '/platform/programmes': { data: [{ code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', summary: '', version: 4, published_at: '2026-12-16T10:00:00Z', counts: null, draft: null, status: 'active' }] },
+      '/platform/readiness': { data: { month, programmes: [ts] } },
+      '/platform/programmes/technical-support/build/estimate': { data: { counts: { lesson: 1, simulator: 1, assessment: 1 }, estimate: { items: 3, zar: 6.3 }, month, ai: true } },
+      '/platform/programmes/technical-support/build': { get data() { return { progress: progress() }; } },
+      '/platform/programmes/technical-support/build/pause': () => { status = 'paused'; return { data: progress() }; },
+      '/platform/programmes/technical-support/build/resume': () => { status = 'running'; return { data: progress() }; },
+      '/platform/programmes/technical-support/build/stop': () => { status = 'stopped'; return { data: progress() }; },
+    }, session({ area: 'platform', tenant: null, permissions: ['content.author', 'settings.manage', 'programmes.view', 'programmes.manage'], navigation: nav('hq.programmes') }));
+    renderAt('/hq/programmes');
+    const gen = await screen.findByRole('region', { name: 'Generate missing · Technical Support' });
+    expect(await within(gen).findByText('1 of 3 · R2.10 spent of about R6.30')).toBeInTheDocument();
+    expect(within(gen).getByText(/Last problem: The AI service was busy\./)).toHaveTextContent('1 will be tried once more at the end.');
+    fireEvent.click(within(gen).getByRole('button', { name: 'Pause' }));
+    expect(await within(gen).findByRole('button', { name: 'Resume' })).toBeInTheDocument();
+    expect(within(gen).getByText('Paused.')).toBeInTheDocument();
+    fireEvent.click(within(gen).getByRole('button', { name: 'Resume' }));
+    expect(await within(gen).findByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(within(gen).getByRole('button', { name: 'Stop' }));
+    expect(await within(gen).findByText('Stopped. Everything made so far is kept.')).toBeInTheDocument();
+    expect(within(gen).queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument();
+    expect(calls.mock.calls.filter(([u, i]) => /build\/(pause|resume|stop)$/.test(String(u)) && (i as RequestInit)?.method === 'POST')).toHaveLength(3);
   });
 });

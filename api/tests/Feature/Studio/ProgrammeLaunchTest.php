@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature\Studio;
 
 use App\Content\ContentWave;
-use App\Jobs\BuildProgrammeItem;
 use App\Jobs\LaunchProgramme;
 use App\Jobs\MakeAvatarVideo;
+use App\Jobs\RunProgrammeBuild;
 use App\Learning\ActivityCatalogue;
 use App\Models\Activity;
 use App\Models\OutcomeCrosswalk;
@@ -53,7 +53,7 @@ final class ProgrammeLaunchTest extends AccessTestCase
         // The AI maps every earlier outcome to the first curriculum outcome (enough to prove the links are applied).
         $sources = array_column($this->hq('GET', '/programmes/technical-support/crosswalk')->json('data.sources'), 'code');
         Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['links' => array_map(fn ($c) => ['from' => $c, 'to' => ['TS-M1.1'], 'why' => 'Same work.'], $sources), 'items' => ['Switches off and unplugs before opening a PC'], 'outcomes' => ['TS-M1.1']])]]])]);
-        Bus::fake([BuildProgrammeItem::class]);
+        Bus::fake([RunProgrammeBuild::class]);
 
         [, $sme] = $this->fresh()->person(null, 'sme_reviewer', ['email' => 'nomsa@muzhi.test']);
         $this->hq('POST', '/programmes/technical-support/launch', [], $sme)->assertForbidden();
@@ -72,7 +72,7 @@ final class ProgrammeLaunchTest extends AccessTestCase
         $this->assertGreaterThan(0, DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')->where('activities.programme_version_id', $new->id)->where('outcome_code', 'TS-M1.1')->count());
         $this->assertStringContainsString('links applied by AI', (string) $state['steps']['link']['note']);
         // 3. The gaps (the other curriculum outcomes) are queued for AI drafts.
-        Bus::assertDispatched(BuildProgrammeItem::class);
+        Bus::assertDispatched(RunProgrammeBuild::class);
         // 4. Previews offered per family where HQ hadn't chosen.
         $this->assertContains('open', array_values((array) $programme->preview));
         $this->assertAudited('programmes.crosswalk_ai_linked');
@@ -94,7 +94,7 @@ final class ProgrammeLaunchTest extends AccessTestCase
         $blocks = [['id' => 'avdone01', 'type' => 'avatar', 'script' => 'Hello.', 'presenter' => 'thandi', 'video_asset_id' => (string) Str::uuid()], ...(array) $done->content['blocks']];
         $done->forceFill(['content' => ['blocks' => $blocks] + (array) $done->content, 'draft' => null])->save();
         Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['script' => 'Hi, I am Thandi. Let us start.', 'links' => [], 'items' => ['Greets the user']])]]])]);
-        Bus::fake([BuildProgrammeItem::class, MakeAvatarVideo::class]);
+        Bus::fake([RunProgrammeBuild::class, MakeAvatarVideo::class]);
 
         $this->hq('POST', '/programmes/technical-support/launch', ['videos' => true])->assertAccepted();
         $state = $this->hq('GET', '/programmes/technical-support/launch')->assertOk()->json('data');
@@ -160,7 +160,7 @@ final class ProgrammeLaunchTest extends AccessTestCase
     {
         config(['content.auto_launch' => true]);
         Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['links' => []])]]])]);
-        Bus::fake([BuildProgrammeItem::class]);
+        Bus::fake([RunProgrammeBuild::class]);
         $this->importCurriculum();
         $state = $this->hq('GET', '/programmes/technical-support/launch')->assertOk()->json('data');
         $this->assertSame('done', $state['steps']['live']['status']);
@@ -171,7 +171,7 @@ final class ProgrammeLaunchTest extends AccessTestCase
     public function test_u2_4e_a_unit_standard_pack_links_its_simulators_from_the_mcs_map_even_without_an_ai_key(): void
     {
         config(['services.anthropic.key' => null]);
-        Bus::fake([BuildProgrammeItem::class]);
+        Bus::fake([RunProgrammeBuild::class]);
         $structure = ['summary' => 'Technical support.', 'purpose' => 'Support users.', 'qualifications' => [], 'to_confirm' => [], 'file' => 'ts.zip', 'duty_areas' => [
             ['title' => 'US 14919 Resolve computer user`s problems', 'credits' => 10, 'outcomes' => [['code' => 'TS-US14919', 'statement' => 'Resolve computer user problems', 'plain_words' => null]]],
             ['title' => 'US 14942 Network communication', 'credits' => 8, 'outcomes' => [
