@@ -53,6 +53,12 @@ final class Project extends Model
         return $this->belongsToMany(Centre::class, 'project_centres')->withPivot('tenant_id');
     }
 
+    /** @return BelongsToMany<Company, $this> */
+    public function companies(): BelongsToMany
+    {
+        return $this->belongsToMany(Company::class, 'project_companies')->withPivot('tenant_id');
+    }
+
     /** @return HasMany<ProjectTranche, $this> */
     public function tranches(): HasMany
     {

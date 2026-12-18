@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * A learner's workplace placement (Sprint 5.3): where they work and who mentors them.
  *
  * @property string $id
+ * @property string|null $company_id U7-2b: the contracting company record
  * @property string $tenant_id
  * @property string $enrolment_id
  * @property string $employer
@@ -30,7 +31,7 @@ class Workplace extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['enrolment_id', 'employer', 'site', 'mentor_name', 'mentor_phone', 'mentor_user_id', 'confirm_by', 'starts_on', 'ends_on', 'created_by'];
+    protected $fillable = ['enrolment_id', 'employer', 'site', 'mentor_name', 'mentor_phone', 'mentor_user_id', 'confirm_by', 'starts_on', 'ends_on', 'created_by', 'company_id'];
 
     protected function casts(): array
     {

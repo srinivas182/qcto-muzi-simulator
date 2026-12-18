@@ -15,7 +15,7 @@ final class RoleMatrixTest extends TestCase
 {
     public function test_there_are_twelve_system_roles(): void
     {
-        $this->assertCount(12, RoleRegistry::definitions());
+        $this->assertCount(13, RoleRegistry::definitions()); // U7-2b: + Company contact
     }
 
     public function test_every_role_permission_exists_and_matches_the_role_scope(): void

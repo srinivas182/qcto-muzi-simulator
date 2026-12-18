@@ -19,7 +19,7 @@ const ENGINE_KB = 150;
 const ENGINE = /^assets\/three-[\w-]+\.js$/;
 const EDITOR_KB = 110;
 const EDITOR = /^assets\/editor-[\w-]+\.js$/;
-const LANGUAGE = /^assets\/lang-(zu|af|xh)-(learner|play|staff|qa|hq|hqcode|sims)-[\w-]+\.js$/;
+const LANGUAGE = /^assets\/lang-(zu|af|xh)-(learner|play|staff|qa|flow|hq|hqcode|sims)-[\w-]+\.js$/;
 
 const kb = (f) => gzipSync(readFileSync(join(dist, f))).length / 1024;
 const html = readFileSync(join(dist, 'index.html'), 'utf8');

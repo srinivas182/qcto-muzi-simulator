@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, Check, Plus, Trash2 } from 'lucide-react';
@@ -8,6 +8,8 @@ import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 import { useFlagText } from './Projects';
 import type { Project, Tranche } from './projectTypes';
+
+const ProjectCompanies = lazy(() => import('./ProjectCompanies'));
 
 const EVIDENCE = ['agreements', 'registration', 'registers', 'stipend_proof', 'progress_report', 'results', 'exit_verification'];
 type Row = { id?: string; name: string; amount: string; due_on: string; evidence: string[]; evidence_done: string[]; status: Tranche['status'] };
@@ -65,6 +67,8 @@ export default function ProjectDetail() {
       </Card>
 
       <Tranches project={p} manage={manage} onSaved={done} onError={fail} />
+
+      {manage && <Suspense fallback={null}><ProjectCompanies projectId={p.id} endsOn={p.ends_on} /></Suspense>}
 
       <Card className="p-4" aria-label={t('pj.classes')}>
         <h2 className="text-[15px] font-bold text-ink">{t('pj.classes')}</h2>

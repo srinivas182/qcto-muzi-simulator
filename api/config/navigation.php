@@ -12,6 +12,7 @@ return [
     'tenant' => [
         ['id' => 'admin', 'section' => 'Overview', 'label' => 'Dashboard', 'icon' => 'layout-dashboard', 'path' => '/admin', 'permission' => 'tenant.dashboard.view'],
         ['id' => 'admin.reports', 'section' => 'Overview', 'label' => 'Reports', 'icon' => 'chart-pie', 'path' => '/admin/reports', 'permission' => 'reports.view'],
+        ['id' => 'company', 'section' => 'Overview', 'label' => 'Our learners', 'icon' => 'briefcase', 'path' => '/company', 'permission' => 'company.portal'], // U7-2b
         ['id' => 'admin.projects', 'section' => 'Overview', 'label' => 'SETA projects', 'icon' => 'briefcase', 'path' => '/admin/projects', 'permission' => 'projects.view'], // U7-2
         ['id' => 'admin.programmes', 'section' => 'Curriculum', 'label' => 'Programmes', 'icon' => 'graduation-cap', 'path' => '/admin/programmes', 'permission' => 'catalogue.view'],
         ['id' => 'admin.simulators', 'section' => 'Curriculum', 'label' => 'Simulator gallery', 'icon' => 'box', 'path' => '/admin/simulators', 'permission' => 'catalogue.view'],

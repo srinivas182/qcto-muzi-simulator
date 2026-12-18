@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Documents;
 
 use App\Learners\IdNumbers;
+use App\Models\Company;
 use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\Project;
@@ -164,6 +165,8 @@ final class FieldDictionary
         $route = ProgrammeRoute::present($programme);
         $workplace = Workplace::query()->where('enrolment_id', $enrolment->id)->orderByDesc('starts_on')->first();
         $project = $cohort->project_id !== null ? Project::query()->find($cohort->project_id) : null; // U7-2a
+        $companyId = $workplace->company_id ?? $enrolment->company_id; // U7-2b: the contracting company's details
+        $company = $companyId !== null ? Company::query()->find($companyId) : null;
 
         return $v + [
             'learner.first_names' => $l->first_names, 'learner.surname' => $l->surname, 'learner.full_name' => $l->fullName(),
@@ -179,7 +182,8 @@ final class FieldDictionary
             'class.learner_count' => (string) Enrolment::query()->where('cohort_id', $cohort->id)->whereNotIn('status', ['withdrawn', 'no_show'])->count(),
             'enrolment.start' => ($enrolment->started_at ?? $cohort->starts_on)->format('Y-m-d'), 'enrolment.end' => $cohort->ends_on?->format('Y-m-d'),
             'enrolment.ended_on' => $enrolment->ended_at?->format('Y-m-d'), 'enrolment.ended_reason' => $enrolment->reason, 'enrolment.sor_number' => $enrolment->sor_number,
-            'employer.name' => $workplace?->employer, 'mentor.name' => $workplace?->mentor_name, 'mentor.phone' => $workplace?->mentor_phone,
+            'employer.name' => $workplace !== null ? $workplace->employer : $company?->name, 'employer.registration_number' => $company?->registration_number,
+            'employer.sdl_number' => $company?->sdl_number, 'employer.address' => $company?->address, 'employer.contact' => $company?->contact_name, 'mentor.name' => $workplace?->mentor_name, 'mentor.phone' => $workplace?->mentor_phone,
             'project.name' => $project?->name, 'project.funding_seta' => $project?->funding_seta, 'project.contract_number' => $project?->contract_number,
             'project.allowance' => $project?->allowance_cents !== null ? 'R '.number_format($project->allowance_cents / 100, 2, '.', ' ') : null,
         ];

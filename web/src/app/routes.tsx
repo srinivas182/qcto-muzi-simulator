@@ -40,6 +40,7 @@ export const routes: RouteObject[] = [
           { path: 'admin/academy', lazy: page(() => import('../pages/admin/Academy')) },
           { path: 'admin/presenters', lazy: page(() => import('../pages/admin/Presenters')) }, // A4
           { path: 'admin/learners', lazy: page(() => import('../pages/admin/Learners')) },
+          { path: 'company', lazy: page(() => import('../pages/company/CompanyHome')) }, // U7-2b
           { path: 'admin/projects', lazy: page(() => import('../pages/admin/Projects')) }, // U7-2a
           { path: 'admin/projects/:id', lazy: page(() => import('../pages/admin/ProjectDetail')) },
           { path: 'admin/cohorts', lazy: page(() => import('../pages/admin/Cohorts')) },
