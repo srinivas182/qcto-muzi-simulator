@@ -67,6 +67,21 @@ final class ApplicationController extends Controller
         return response($file['data'], 200, ['Content-Type' => $file['mime'], 'Content-Disposition' => 'inline; filename="'.$which.'-'.$application->id_last4.'"', 'Cache-Control' => 'private, no-store']);
     }
 
+    /** U7-3a: the applicant's ID photo or certified copy (decrypted for this view only; every look is recorded). */
+    public function document(Request $request, Application $application, string $which): Response
+    {
+        $path = match ($which) {
+            'id' => $application->id_document_path, 'certified' => $application->certified_copy_path, default => null
+        };
+        abort_if($path === null, 404);
+        /** @var User $actor */
+        $actor = $request->user();
+        $this->audit->record('applications.document_viewed', $application, null, ['which' => $which], $actor);
+        $file = ApplyId::open($path);
+
+        return response($file['data'], 200, ['Content-Type' => $file['mime'], 'Content-Disposition' => 'inline; filename="'.$which.'-'.$application->id_last4.'"', 'Cache-Control' => 'private, no-store']);
+    }
+
     public function csv(Request $request): StreamedResponse
     {
         $rows = $this->applications->list(['status' => $request->query('status') ?: null])['data'];
