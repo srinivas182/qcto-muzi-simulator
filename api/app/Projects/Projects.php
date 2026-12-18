@@ -11,6 +11,7 @@ use App\Models\DocumentTemplate;
 use App\Models\DocumentTemplateVersion;
 use App\Models\Enrolment;
 use App\Models\GeneratedDocument;
+use App\Models\LogbookEntry;
 use App\Models\Programme;
 use App\Models\Project;
 use App\Models\ProjectTranche;
@@ -32,7 +33,7 @@ final class Projects
     /** Evidence a SETA asks for before paying a tranche. "Counted" ones are read from the records. */
     public const EVIDENCE = ['agreements', 'registration', 'registers', 'stipend_proof', 'progress_report', 'results', 'exit_verification'];
 
-    public const COUNTED = ['agreements', 'registration', 'results'];
+    public const COUNTED = ['agreements', 'registration', 'results', 'registers', 'stipend_proof']; // U7-4b: registers and stipend proof counted by month
 
     public const SOON_DAYS = 14;
 
@@ -241,6 +242,10 @@ final class Projects
                 $flags[] = ['key' => 'mentor_ratio', 'label' => $mentor, 'count' => $n];
             }
         }
+        $overdue = LogbookEntry::query()->whereIn('enrolment_id', $current->pluck('id'))->where('status', 'submitted')->where('created_at', '<', now()->subDays(7))->distinct()->count('enrolment_id');
+        if ($overdue > 0) {
+            $flags[] = ['key' => 'mentor_overdue', 'count' => $overdue]; // U7-4b: days waiting more than a week for the mentor
+        }
         if ($nextTranche !== null && $nextTranche['status'] === 'open' && $nextTranche['due_on'] !== null
             && Carbon::parse($nextTranche['due_on'])->lte($today->copy()->addDays(self::SOON_DAYS)) && ! $nextTranche['ready']) {
             $flags[] = ['key' => 'tranche_evidence', 'label' => $nextTranche['name'], 'date' => $nextTranche['due_on']];
@@ -269,7 +274,7 @@ final class Projects
         $agreementVersions = DocumentTemplateVersion::query()->whereIn('template_id', DocumentTemplate::query()->where('kind', 'learnership_agreement')->select('id'))->select('id');
         $agreements = GeneratedDocument::query()->whereIn('enrolment_id', $enrolments)->where('status', 'final')->whereIn('version_id', $agreementVersions)->distinct()->count('enrolment_id');
 
-        return [
+        return app(Stipends::class)->evidence($project) + [
             'agreements' => ['count' => $agreements, 'of' => $enrolled],
             'registration' => ['count' => Cohort::query()->whereIn('id', $cohortIds)->whereNotNull('qcto_submitted_at')->count(), 'of' => count($cohortIds)],
             'results' => ['count' => Enrolment::query()->whereIn('id', $enrolments)->whereNotNull('sor_number')->count(), 'of' => $enrolled],

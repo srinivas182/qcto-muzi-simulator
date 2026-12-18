@@ -124,7 +124,7 @@ final class ProjectsTest extends AccessTestCase
         $rows[2]['evidence'] = ['results', 'exit_verification'];
         $p = $this->fresh()->putJson($this->url("/projects/{$p['id']}/tranches"), ['tranches' => $rows], $this->h($this->tp))->assertOk()->json('data');
         $this->assertSame(['Registration', 'Mid-term', 'Completion'], array_column($p['tranches'], 'name'));
-        $this->assertSame([true, false], array_column($p['tranches'][1]['evidence'], 'done'));
+        $this->assertSame([true, true], array_column($p['tranches'][1]['evidence'], 'counted')); // U7-4b: registers and stipend proof are counted by month now
         $rows[0] += ['status' => 'paid'];
         $rows[0]['status'] = 'paid';
         $p = $this->fresh()->putJson($this->url("/projects/{$p['id']}/tranches"), ['tranches' => $rows], $this->h($this->tp))->assertOk()->json('data');
