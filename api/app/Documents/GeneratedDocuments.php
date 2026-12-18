@@ -37,8 +37,10 @@ final class GeneratedDocuments
     /**
      * @param  array<string, string|null>  $typed  field id => value, for fields filled by hand
      * @param  array<string, string|null>  $extra  dictionary key => value from the caller (U7-3c: signatures and their dates)
+     * @param  list<array{title: string, columns: list<string>, rows: list<list<string|int|null>>}>  $annex  U7-5a: tables after the form
+     * @param  array{project_id: string, subject: string}|null  $subject  U7-5a: a project's own document
      */
-    public function make(string $kind, ?string $body, ?Enrolment $enrolment, array $typed, bool $final, User $actor, array $extra = []): GeneratedDocument
+    public function make(string $kind, ?string $body, ?Enrolment $enrolment, array $typed, bool $final, User $actor, array $extra = [], array $annex = [], ?array $subject = null): GeneratedDocument
     {
         /** @var Tenant $tenant */
         $tenant = $this->context->tenant();
@@ -57,9 +59,9 @@ final class GeneratedDocuments
             throw ValidationException::withMessages(['missing' => $missing]);
         }
 
-        return DB::transaction(function () use ($template, $version, $fields, $values, $missing, $final, $enrolment, $actor, $tenant): GeneratedDocument {
+        return DB::transaction(function () use ($template, $version, $fields, $values, $missing, $final, $enrolment, $actor, $tenant, $annex, $subject): GeneratedDocument {
             $number = $this->number();
-            $pdf = $this->filler->fill($version, $fields, $values, $this->stampText($template, $version, $number), $final ? null : 'DRAFT');
+            $pdf = $this->filler->fill($version, $fields, $values, $this->stampText($template, $version, $number), $final ? null : 'DRAFT', $annex);
             $path = "documents/{$tenant->id}/{$number}.pdf";
             Storage::disk('local')->put($path, $pdf);
             $stored = [];
@@ -69,9 +71,13 @@ final class GeneratedDocuments
                 $stored[$key] = in_array($key, FieldDictionary::SENSITIVE, true) && $v !== null ? '•••'.substr($v, -4) : $v;
             }
             $doc = GeneratedDocument::query()->create([
-                'version_id' => $version->id, 'enrolment_id' => $enrolment?->id, 'number' => $number, 'status' => $final ? 'final' : 'draft',
+                'version_id' => $version->id, 'enrolment_id' => $enrolment?->id, 'project_id' => $subject['project_id'] ?? null, 'subject' => $subject['subject'] ?? null, 'number' => $number, 'status' => $final ? 'final' : 'draft',
                 'file_path' => $path, 'values' => $stored, 'missing' => $missing, 'generated_by' => $actor->id,
             ]);
+            if ($final && $subject !== null) { // U7-5a: a new final report for the same date replaces the last one
+                GeneratedDocument::query()->where('project_id', $subject['project_id'])->where('subject', $subject['subject'])->where('status', 'final')->where('id', '!=', $doc->id)
+                    ->update(['status' => 'replaced', 'replaced_by_id' => $doc->id]);
+            }
             if ($final && $enrolment !== null) {
                 GeneratedDocument::query()->where('enrolment_id', $enrolment->id)->where('status', 'final')->where('id', '!=', $doc->id)
                     ->whereIn('version_id', DocumentTemplateVersion::query()->where('template_id', $template->id)->select('id'))

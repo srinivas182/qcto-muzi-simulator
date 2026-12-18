@@ -71,6 +71,7 @@ use App\Http\Controllers\Api\V1\Programmes\SimulatorReviewController;
 use App\Http\Controllers\Api\V1\Projects\CompanyController;
 use App\Http\Controllers\Api\V1\Projects\CompanyPortalController;
 use App\Http\Controllers\Api\V1\Projects\ProjectController;
+use App\Http\Controllers\Api\V1\Projects\ProjectReportController;
 use App\Http\Controllers\Api\V1\Projects\StipendController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\AddonController;
@@ -227,6 +228,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::patch('/projects/{project}', [ProjectController::class, 'update'])->whereUuid('project')->name('projects.update');
                 Route::put('/projects/{project}/tranches', [ProjectController::class, 'tranches'])->whereUuid('project')->name('projects.tranches');
                 Route::put('/cohorts/{cohort}/project', [ProjectController::class, 'assign'])->whereUuid('cohort')->name('cohorts.project');
+                // U7-5a: monitoring reports from live data, and claim packs.
+                Route::get('/projects/{project}/reports', [ProjectReportController::class, 'index'])->whereUuid('project')->name('projects.reports');
+                Route::post('/projects/{project}/reports', [ProjectReportController::class, 'store'])->whereUuid('project')->name('projects.reports.store');
+                Route::get('/projects/{project}/reports/{document}/file', [ProjectReportController::class, 'file'])->whereUuid(['project', 'document'])->name('projects.reports.file');
+                Route::get('/projects/{project}/tranches/{tranche}/claim-pack', [ProjectReportController::class, 'claimPack'])->whereUuid(['project', 'tranche'])->name('projects.claim-pack');
             });
             // U7-2b: contracting companies, their learners and their contacts' time-limited access.
             Route::middleware(['permission:projects.manage', 'throttle:30,1'])->group(function (): void {

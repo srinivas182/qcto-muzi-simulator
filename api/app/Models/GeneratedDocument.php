@@ -17,6 +17,8 @@ use Illuminate\Support\Carbon;
  * @property string $tenant_id
  * @property string $version_id
  * @property string|null $enrolment_id
+ * @property string|null $project_id U7-5a: a project's own document (monitoring report, claim cover)
+ * @property string|null $subject U7-5a: report_1 · tranche:<id>
  * @property string $number
  * @property string $status draft · final · replaced
  * @property string|null $file_path
@@ -31,7 +33,7 @@ final class GeneratedDocument extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'version_id', 'enrolment_id', 'number', 'status', 'file_path', 'values', 'missing', 'replaced_by_id', 'generated_by'];
+    protected $fillable = ['tenant_id', 'version_id', 'enrolment_id', 'project_id', 'subject', 'number', 'status', 'file_path', 'values', 'missing', 'replaced_by_id', 'generated_by'];
 
     protected function casts(): array
     {

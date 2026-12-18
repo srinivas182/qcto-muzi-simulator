@@ -25,15 +25,16 @@ use Illuminate\Support\Carbon;
  * @property string $status open · claimed · paid
  * @property Carbon|null $claimed_on
  * @property Carbon|null $paid_on
+ * @property Carbon|null $pack_downloaded_at U7-5a: when the claim pack was last made
  */
 final class ProjectTranche extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['project_id', 'position', 'name', 'percent', 'amount_cents', 'due_on', 'evidence', 'evidence_done', 'status', 'claimed_on', 'paid_on'];
+    protected $fillable = ['project_id', 'position', 'name', 'percent', 'amount_cents', 'due_on', 'evidence', 'evidence_done', 'status', 'claimed_on', 'paid_on', 'pack_downloaded_at'];
 
     protected function casts(): array
     {
-        return ['evidence' => 'array', 'evidence_done' => 'array', 'due_on' => 'date', 'claimed_on' => 'date', 'paid_on' => 'date', 'position' => 'integer', 'amount_cents' => 'integer'];
+        return ['evidence' => 'array', 'evidence_done' => 'array', 'due_on' => 'date', 'claimed_on' => 'date', 'paid_on' => 'date', 'pack_downloaded_at' => 'datetime', 'position' => 'integer', 'amount_cents' => 'integer'];
     }
 }

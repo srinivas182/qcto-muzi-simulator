@@ -41,6 +41,9 @@ final class FieldDictionary
         'assessor.registration_number' => ['Assessor registration number', 'text'], 'assessor.name' => ['Assessor', 'text'],
         'moderator.registration_number' => ['Moderator registration number', 'text'], 'moderator.name' => ['Moderator', 'text'],
         'project.contract_number' => ['SETA contract number', 'text'], 'project.funding_seta' => ['Funding SETA', 'text'], 'project.allowance' => ['Monthly allowance', 'text'], 'project.name' => ['Project', 'text'],
+        'report.period' => ['Reporting period', 'text'], 'report.active' => ['Learners active', 'text'], 'report.left' => ['Learners who left', 'text'],
+        'report.placed' => ['Learners placed at a workplace', 'text'], 'report.attendance' => ['Attendance rate', 'text'], 'report.hours' => ['Workplace hours confirmed', 'text'],
+        'report.competent' => ['Competent results', 'text'], 'report.stipends' => ['Stipend months proven', 'text'],
         'date.quarter' => ['Reporting quarter', 'text'], 'date.month' => ['Month', 'text'], 'date.today' => ['Today\'s date', 'date'],
     ];
 

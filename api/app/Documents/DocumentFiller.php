@@ -27,9 +27,10 @@ final class DocumentFiller
     /**
      * @param  Collection<int, DocumentTemplateField>  $fields
      * @param  array<string, string|null>  $values  dictionary key => value, or "field:<id>" => typed value
+     * @param  list<array{title: string, columns: list<string>, rows: list<list<string|int|null>>}>  $annex  U7-5a: tables after the form (repeating rows)
      * @return string the PDF's bytes
      */
-    public function fill(DocumentTemplateVersion $version, Collection $fields, array $values, string $stamp, ?string $watermark = null): string
+    public function fill(DocumentTemplateVersion $version, Collection $fields, array $values, string $stamp, ?string $watermark = null, array $annex = []): string
     {
         $dir = storage_path('app/tmp/fill-'.Str::uuid()->toString());
         File::ensureDirectoryExists($dir);
@@ -39,6 +40,10 @@ final class DocumentFiller
             $filled = $version->file_type === 'pdf'
                 ? $this->fillPdf($source, $fields, $value, $dir)
                 : $this->convert($this->fillDocx($source, $fields, $value, $dir), $dir);
+
+            if ($annex !== []) {
+                $filled = $this->withAnnex($filled, $annex, $dir);
+            }
 
             return $this->stamp($filled, $stamp, $watermark, $dir);
         } finally {
@@ -123,6 +128,43 @@ final class DocumentFiller
             if (! copy($source, $out)) { // a PDF without form fields: used as it is
                 throw new RuntimeException('The PDF could not be filled.');
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * U7-5a: append tables as extra pages. Official forms hold a fixed number of rows; the annex holds the rest
+     * and still carries the document number and the locked footer (stamped afterwards like every page).
+     *
+     * @param  list<array{title: string, columns: list<string>, rows: list<list<string|int|null>>}>  $annex
+     */
+    private function withAnnex(string $pdf, array $annex, string $dir): string
+    {
+        $esc = fn (mixed $s) => htmlspecialchars((string) $s, ENT_QUOTES);
+        $html = '<html><head><style>@page{margin:36px 28px 40px}body{font-family:DejaVu Sans,sans-serif;font-size:9px;color:#111}'
+            .'h2{font-size:12px;margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:14px}'
+            .'th,td{border:0.5px solid #888;padding:3px 4px;text-align:left;vertical-align:top}th{background:#eee}</style></head><body>';
+        foreach ($annex as $i => $table) {
+            $html .= '<h2>Annex '.($i + 1).': '.$esc($table['title']).'</h2><table><thead><tr>'
+                .implode('', array_map(fn ($c) => '<th>'.$esc($c).'</th>', $table['columns'])).'</tr></thead><tbody>';
+            foreach ($table['rows'] as $row) {
+                $html .= '<tr>'.implode('', array_map(fn ($c) => '<td>'.$esc($c ?? '').'</td>', $row)).'</tr>';
+            }
+            $html .= $table['rows'] === [] ? '<tr><td colspan="'.count($table['columns']).'">None.</td></tr>' : '';
+            $html .= '</tbody></table>';
+        }
+        $options = new Options;
+        $options->set('isRemoteEnabled', false);
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html.'</body></html>');
+        $dompdf->setPaper('A4', max(array_map(fn (array $t) => count($t['columns']), $annex)) > 6 ? 'landscape' : 'portrait');
+        $dompdf->render();
+        file_put_contents($dir.'/annex.pdf', (string) $dompdf->output());
+        $out = $dir.'/with-annex.pdf';
+        $run = Process::timeout(60)->run(['pdftk', $pdf, $dir.'/annex.pdf', 'cat', 'output', $out]);
+        if (! $run->successful() || ! is_file($out)) {
+            throw new RuntimeException('The annex could not be added.');
         }
 
         return $out;
