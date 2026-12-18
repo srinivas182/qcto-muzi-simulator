@@ -63,12 +63,12 @@ final class TemplateLibraryTest extends AccessTestCase
     public function test_hq_sees_the_starter_set_and_replaces_a_starter_by_uploading_the_official_form(): void
     {
         $list = $this->fresh()->getJson($this->url('/platform/templates', self::HQ), $this->h($this->hq))->assertOk()->json('data');
-        $this->assertCount(14, $list['templates']);
+        $this->assertCount(15, $list['templates']);
         $agreement = $this->find($list['templates'], 'learnership_agreement');
         $this->assertTrue($agreement['starter']);
         $this->assertSame('docx', $agreement['live']['file_type']);
         $this->fresh()->getJson($this->url('/platform/templates', self::HQ), $this->h($this->hq))->assertOk(); // starters made once
-        $this->assertSame(14, app(TenantContext::class)->runAs(null, fn () => DocumentTemplate::query()->count(), platform: true));
+        $this->assertSame(15, app(TenantContext::class)->runAs(null, fn () => DocumentTemplate::query()->count(), platform: true));
 
         // The official MICT form arrives: a new version, published, and the starter label goes.
         $url = $this->url("/platform/templates/{$agreement['id']}/versions", self::HQ);
@@ -119,7 +119,7 @@ final class TemplateLibraryTest extends AccessTestCase
     public function test_a_provider_uploads_its_own_documents_copies_official_forms_and_suggests_a_newer_form_to_hq(): void
     {
         $list = $this->fresh()->getJson($this->url('/templates'), $this->h($this->tp))->assertOk()->json('data');
-        $this->assertCount(14, $list['templates']); // the published official forms
+        $this->assertCount(15, $list['templates']); // the published official forms
         $this->assertContains('policy', $list['kinds']['provider']);
         $official = $this->find($list['templates'], 'mentor_checklist');
 
@@ -149,7 +149,7 @@ final class TemplateLibraryTest extends AccessTestCase
         // Another provider sees none of it.
         [, $lebone] = $this->person($this->lebone, 'tp_admin');
         $other = $this->fresh()->getJson($this->url('/templates', 'lebone.simuwork.test'), $this->h($lebone))->json('data.templates');
-        $this->assertCount(14, $other);
+        $this->assertCount(15, $other);
         $this->fresh()->postJson($this->url("/templates/{$newer['id']}/suggest", 'lebone.simuwork.test'), [], $this->h($lebone))->assertNotFound();
 
         // HQ sees the suggestion and accepts it: a new draft version of the official agreement, for HQ to publish.

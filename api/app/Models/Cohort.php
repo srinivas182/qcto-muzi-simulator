@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property string|null $qcto_qualification_id
  * @property string|null $project_id U7-2a: the SETA contract this class belongs to
+ * @property-read Project|null $project
  * @property string $readiness_type
  * @property int $qcto_reminder_level
  * @property-read Centre $centre
@@ -61,6 +62,12 @@ class Cohort extends Model
     public function programme(): BelongsTo
     {
         return $this->belongsTo(Programme::class);
+    }
+
+    /** @return BelongsTo<Project, $this> U7-5b */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     /** @return BelongsTo<ProgrammeVersion, $this> */

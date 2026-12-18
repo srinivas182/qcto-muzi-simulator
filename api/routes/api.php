@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\V1\CurrentTenantController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\Documents\TemplateController;
 use App\Http\Controllers\Api\V1\DomainAllowedController;
+use App\Http\Controllers\Api\V1\Exit\ExitController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Learn\CourseAssessmentController;
 use App\Http\Controllers\Api\V1\Learn\FlashcardController;
@@ -256,6 +257,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::delete('/projects/{project}/slots/{slot}', [InterviewController::class, 'companyRemoveSlot'])->whereUuid(['project', 'slot'])->name('slots.destroy');
                 Route::post('/projects/{project}/interviews/{interview}/outcome', [InterviewController::class, 'companyOutcome'])->whereUuid(['project', 'interview'])->name('interviews.outcome');
                 Route::put('/projects/{project}/learners/{enrolment}/placement', [CompanyPortalController::class, 'place'])->whereUuid(['project', 'enrolment'])->middleware('throttle:60,1')->name('place');
+            });
+            // U7-5b: exit by route, the exit verification application and the SETA query tracker.
+            Route::middleware('permission:classes.view')->group(function (): void {
+                Route::get('/cohorts/{cohort}/exit', [ExitController::class, 'cohort'])->whereUuid('cohort')->name('cohorts.exit');
+                Route::get('/seta-queries', [ExitController::class, 'queries'])->name('seta-queries.index');
+            });
+            Route::middleware(['permission:learners.manage', 'throttle:60,1'])->group(function (): void {
+                Route::put('/enrolments/{enrolment}/exit-steps/{key}', [ExitController::class, 'step'])->whereUuid('enrolment')->whereIn('key', ['sowe', 'eisa_registration', 'eisa_result', 'certificate', 'exit_verification', 'seta_outcome', 'sor'])->name('enrolments.exit-step');
+                Route::post('/cohorts/{cohort}/exit/verification', [ExitController::class, 'verification'])->whereUuid('cohort')->name('cohorts.exit.verification');
+                Route::post('/seta-queries', [ExitController::class, 'openQuery'])->name('seta-queries.store');
+                Route::post('/seta-queries/{query}/close', [ExitController::class, 'closeQuery'])->whereUuid('query')->name('seta-queries.close');
+                Route::get('/seta-queries/{query}/evidence', [ExitController::class, 'evidence'])->whereUuid('query')->name('seta-queries.evidence');
             });
             // U7-1b: a learner's documents filled from the template in force.
             Route::middleware('permission:learners.manage')->prefix('/documents')->name('documents.')->group(function (): void {
