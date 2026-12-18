@@ -52,7 +52,7 @@ export default function DecideScreen() {
         <T variant="caption" tone="muted" style={{ flex: 1 }}>{t('sa.declare')}</T>
       </Pressable>
       {decide.error instanceof ApiError ? <T style={{ color: c.danger, marginTop: space.sm }}>{decide.error.message}</T> : null}
-      <Button title={t('sa.signOff')} disabled={!result || !declared || (result === 'not_yet' && feedback.trim().length < 3)} loading={decide.isPending} onPress={() => decide.mutate()} style={{ marginTop: space.lg }} />
+      <Button title={t('sa.signOff')} disabled={!result || !declared || feedback.trim().length < (result === 'competent' ? 10 : 3)} loading={decide.isPending} onPress={() => decide.mutate()} style={{ marginTop: space.lg }} />
     </Screen>
   );
 }

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Apply\InterviewLinkController;
 use App\Http\Controllers\Api\V1\Apply\SignLinkController;
 use App\Http\Controllers\Api\V1\Assessment\AssessmentSettingsController;
 use App\Http\Controllers\Api\V1\Assessment\AssessorController;
+use App\Http\Controllers\Api\V1\Assessment\AssessorDeskController;
 use App\Http\Controllers\Api\V1\Assessment\ModerationController;
 use App\Http\Controllers\Api\V1\Assessment\ResultsController;
 use App\Http\Controllers\Api\V1\Assessment\TestController;
@@ -380,6 +381,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/assess/enrolments/{enrolment}/tasks/{task}', [AssessorController::class, 'task'])->whereUuid(['enrolment', 'task'])->middleware('permission:assessments.review')->name('assess.task');
                 Route::get('/assess/enrolments/{enrolment}/accommodations', [AssessorController::class, 'accommodations'])->whereUuid('enrolment')->middleware('permission:assessments.review')->name('assess.accommodations');
                 Route::put('/assess/enrolments/{enrolment}/accommodations', [AssessorController::class, 'setAccommodations'])->whereUuid('enrolment')->middleware('permission:assessments.signoff')->name('assess.accommodations.update');
+                Route::get('/assess/enrolments/{enrolment}/send-back', [AssessorDeskController::class, 'days'])->whereUuid('enrolment')->middleware('permission:assessments.signoff')->name('assess.send-back.days'); // U7-4c
+                Route::post('/assess/enrolments/{enrolment}/send-back', [AssessorDeskController::class, 'sendBack'])->whereUuid('enrolment')->middleware(['permission:assessments.signoff', 'throttle:30,1'])->name('assess.send-back');
+                Route::post('/assess/enrolments/{enrolment}/ask', [AssessorDeskController::class, 'ask'])->whereUuid('enrolment')->middleware(['permission:assessments.review', 'throttle:20,1'])->name('assess.ask');
                 Route::post('/assess/enrolments/{enrolment}/tasks/{task}/decisions', [AssessorController::class, 'decide'])->whereUuid(['enrolment', 'task'])->middleware(['permission:assessments.signoff', 'throttle:60,1'])->name('assess.decide');
                 Route::get('/sittings/{sitting}/photos/{photo}', [TestController::class, 'showPhoto'])->whereUuid(['sitting', 'photo'])->middleware('permission:assessments.review')->name('sittings.photos.show');
                 Route::post('/sittings/{sitting}/mark', [TestController::class, 'mark'])->whereUuid('sitting')->middleware('permission:assessments.review')->name('sittings.mark');

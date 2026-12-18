@@ -74,7 +74,7 @@ export function DecisionForm({ task, enrolmentId, learner, attemptId, onDone }: 
   if (task.competent) return <Card className="p-5"><Badge tone="success">{t('rv.competent')}</Badge><p className="mt-2 text-[14px] text-muted">{t('rv.alreadyCompetent')}</p></Card>;
   if (task.rounds_used >= task.rounds_allowed) return <Card className="p-5"><p className="text-[14px] font-medium text-ink">{t('rv.noRoundsLeft')}</p></Card>;
 
-  const ready = d.result !== null && declared && (!observe || allTicked) && (d.result === 'competent' || d.feedback.trim() !== '') && !(observe && d.result === 'competent' && !allMet);
+  const ready = d.result !== null && declared && (!observe || allTicked) && d.feedback.trim().length >= (d.result === 'competent' ? 10 : 1) && !(observe && d.result === 'competent' && !allMet);
   return (
     <Card className="space-y-4 p-5">
       <div className="flex items-baseline justify-between gap-3">
@@ -114,7 +114,7 @@ export function DecisionForm({ task, enrolmentId, learner, attemptId, onDone }: 
       </div>
       {observe && d.result === 'competent' && allTicked && !allMet && <p role="alert" className="text-[13px] text-[#C92A2F]">{t('rv.allItems')}</p>}
       <label className="block">
-        <span className="text-[13px] font-semibold text-ink">{t(d.result === 'not_yet' ? 'rv.feedbackNeeded' : 'rv.feedback')}</span>
+        <span className="text-[13px] font-semibold text-ink">{t(d.result === 'not_yet' ? 'rv.feedbackNeeded' : d.result === 'competent' ? 'rv.feedbackWell' : 'rv.feedback')}</span>
         <textarea className={cx(inputClass, 'mt-1 min-h-24 py-2')} value={d.feedback} maxLength={2000} onChange={(e) => put({ ...d, feedback: e.target.value })} />
       </label>
       {(task.link_options.steps.length > 0 || task.link_options.lessons.length > 0) && (

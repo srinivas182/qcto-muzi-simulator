@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * Assessor decisions on practical tasks (Sprint 5.2): a real-job simulator run, or an observation checklist.
  *
  * Rules: one decision per opportunity; at most `attempts` opportunities (default 3); no decision after
- * competent; a not-yet-competent result needs feedback; the observation is competent only when every item is
+ * competent; every result needs feedback (U7-4c: competent too, for the file) and the assessor's declaration; the observation is competent only when every item is
  * met; the evidence is fingerprinted (sha256) so a later change to it shows up.
  */
 final class Decisions
@@ -79,6 +79,9 @@ final class Decisions
             $feedback = trim((string) ($input['feedback'] ?? ''));
             if ($result === 'not_yet' && $feedback === '') {
                 throw ValidationException::withMessages(['feedback' => 'Say what the learner must do to be competent next time.']);
+            }
+            if ($result === 'competent' && mb_strlen($feedback) < 10) { // U7-4c completeness gate: a competent file also carries feedback
+                throw ValidationException::withMessages(['feedback' => 'Say what the learner did well. A competent result needs written feedback for the file.']);
             }
             [$attempt, $observation, $hash] = $task->kind === 'simulator'
                 ? $this->runEvidence($e, $task, $input['attempt_id'] ?? null)

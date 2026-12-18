@@ -102,7 +102,7 @@ final class ModerationTest extends AccessTestCase
     {
         $task ??= $this->sim;
 
-        return $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$task->id}/decisions"), $body + ['declaration' => true], $this->bearer($token ?? $this->assessor));
+        return $this->fresh()->postJson($this->url("/assess/enrolments/{$this->enrolment->id}/tasks/{$task->id}/decisions"), $body + ['declaration' => true] + (($body['result'] ?? null) === 'competent' && ! array_key_exists('feedback', $body) ? ['feedback' => 'Worked safely and fixed the fault.'] : []), $this->bearer($token ?? $this->assessor));
     }
 
     private function moderator(): string

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useParams, Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
@@ -7,11 +8,15 @@ import { DecisionForm, DecisionHistory } from '../../components/assessment/Decis
 import { PageHeader, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { can, useSession } from '../../lib/session';
+
+const AssessorDesk = lazy(() => import('../../components/assessment/AssessorDesk'));
 
 /** A short observation: the checklist, met or not met per item, and the decision. Kept on this device until sent. */
 export default function ObserveTask() {
   const { eid = '', tid = '' } = useParams();
   const { t } = useI18n();
+  const { data: session } = useSession();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['assess-task', eid, tid], queryFn: () => api<{ data: PracticalTask & { learner: string; enrolment_id: string } }>(`/assess/enrolments/${eid}/tasks/${tid}`) });
   const task = q.data?.data;
@@ -22,6 +27,7 @@ export default function ObserveTask() {
       <PageHeader title={task.learner} lead={task.title} actions={<AccommodationsButton enrolmentId={eid} learner={task.learner} />} />
       <DecisionForm task={task} enrolmentId={eid} learner={task.learner} onDone={() => void qc.invalidateQueries({ queryKey: ['assess-task', eid, tid] })} />
       <DecisionHistory history={task.history} />
+      <Suspense fallback={null}><AssessorDesk enrolmentId={eid} taskId={tid} canSignOff={can(session, 'assessments.signoff')} /></Suspense>
     </div>
   );
 }
