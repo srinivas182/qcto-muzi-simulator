@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import type { ProviderDetails } from '@simuwork/core';
@@ -12,6 +12,8 @@ import { StorageCard } from '../../components/assessment/StorageCard';
 import { PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+
+const AddonsCard = lazy(() => import('../../components/billing/AddonsCard')); // U7-6
 
 /** The provider's own company, accreditation, contact and billing details. */
 export default function Academy() {
@@ -53,6 +55,7 @@ export default function Academy() {
       <AttendanceCard />
       <ModerationRateCard />
       <StorageCard />
+      <Suspense fallback={null}><AddonsCard /></Suspense>
     </div>
   );
 }

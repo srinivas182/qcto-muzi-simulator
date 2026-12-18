@@ -775,6 +775,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::patch('/providers/{provider}/programme-additions', [ProviderController::class, 'programmeAdditions'])
                 ->whereUuid('provider')->middleware('permission:providers.manage')->name('providers.programme-additions');
+            Route::patch('/providers/{provider}/apply-exit', [ProviderController::class, 'applyExit']) // U7-6
+                ->whereUuid('provider')->middleware('permission:providers.manage')->name('providers.apply-exit');
 
             Route::get('/support-sessions', [SupportSessionController::class, 'index'])->middleware('permission:support.login')->name('support-sessions.index');
             Route::post('/support-sessions', [SupportSessionController::class, 'store'])->middleware('permission:support.login')->name('support-sessions.store');

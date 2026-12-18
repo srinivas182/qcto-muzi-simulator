@@ -106,6 +106,15 @@ describe('HQ billing', () => {
     fireEvent.change(screen.getByLabelText('Registered company name'), { target: { value: 'Muzi Skills Tech (Pty) Ltd' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(bodyOf(calls, '/settings')).toMatchObject({ seller_name: 'Muzi Skills Tech (Pty) Ltd', vat_rate: 15 }));
+
+    // U7-6: apply-to-exit prices in rand, sent in cents; blank is not charged.
+    fireEvent.change(await screen.findByLabelText('Per training centre per month'), { target: { value: '1500' } });
+    fireEvent.change(screen.getByLabelText('Per SMS'), { target: { value: '0.35' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save prices' }));
+    await waitFor(() => {
+      const sent = calls.mock.calls.filter(([u, i]) => String(u).endsWith('/settings') && (i as RequestInit | undefined)?.method === 'PATCH').map(([, i]) => JSON.parse(String((i as RequestInit).body)));
+      expect(sent.at(-1)).toEqual({ a2e_centre_cents: 150000, a2e_learner_cents: null, addon_home_affairs_cents: null, addon_sms_cents: 35, addon_whatsapp_cents: null });
+    });
   });
 
   it('hides billing settings from finance staff', async () => {

@@ -84,6 +84,14 @@ final class ProviderController extends Controller
         return response()->json(['data' => $this->presenter->summary($provider->refresh())]);
     }
 
+    public function applyExit(Request $request, Tenant $provider): JsonResponse
+    {
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        $this->settings->setApplyExit($provider, (bool) $data['enabled'], $this->actor($request));
+
+        return response()->json(['data' => $this->presenter->summary($provider->refresh())]);
+    }
+
     /** @return array<string, list<mixed>> */
     private function detailRules(): array
     {

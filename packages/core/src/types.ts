@@ -245,6 +245,8 @@ export interface ProviderRow {
   slug: string;
   status: ProviderStatus;
   programme_additions: boolean;
+  /** U7-6: HQ switched the apply-to-exit package on */
+  apply_exit?: boolean;
   accreditation?: AccreditationState;
   created_at?: string | null;
 }

@@ -23,6 +23,7 @@ final class ProviderPresenter
             'slug' => $tenant->slug,
             'status' => $tenant->status,
             'programme_additions' => $tenant->allowsProgrammeAdditions(),
+            'apply_exit' => ($tenant->settings['apply_exit'] ?? false) === true, // U7-6
             'accreditation' => $tenant->accreditationState(),
             'created_at' => $tenant->created_at?->toIso8601String(),
         ];
