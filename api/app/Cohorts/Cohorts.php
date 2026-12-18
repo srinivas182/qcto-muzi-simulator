@@ -8,10 +8,12 @@ use App\Audit\AuditLogger;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\QualificationRef;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Programmes\ProgrammeRoute;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,6 +35,9 @@ final class Cohorts
         if ($version === null) {
             throw ValidationException::withMessages(['programme_id' => 'This programme has no published version yet.']);
         }
+        // U7-0: a legacy programme takes no new classes after its last enrolment date.
+        $programme = Programme::query()->find($version->programme_id);
+        $programme instanceof Programme && ProgrammeRoute::assertOpen($programme, (string) $input['starts_on']);
 
         return DB::transaction(function () use ($input, $version, $actor): Cohort {
             $cohort = Cohort::query()->create([

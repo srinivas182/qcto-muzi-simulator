@@ -118,6 +118,19 @@ export interface ProgrammeSummary {
   counts: { duty_areas: number; outcomes: number; evidence: number } | null;
   status?: string;
   draft?: { version: number; status: 'draft' | 'in_review' } | null;
+  /** U7-0: the route to certification and who certifies it (HQ list only). */
+  route?: ProgrammeRoute['route'];
+  quality_body?: string | null;
+}
+
+/** U7-0: QCTO (Occupational Certificates, EISA) or legacy (unit standards, SETA verification), set by HQ. */
+export interface ProgrammeRoute {
+  route: 'qcto' | 'legacy' | null;
+  quality_body: string | null;
+  quality_partner: string | null;
+  last_enrolment: string | null;
+  confirmed: boolean;
+  suggested: { route: 'qcto' | 'legacy'; body: string | null; reason: string } | null;
 }
 
 export type EvidenceType = 'document' | 'photo' | 'observation' | 'sign_off' | 'feedback' | 'record';
@@ -171,7 +184,7 @@ export interface ProgrammeVersionContent {
 
 export interface ProgrammeStudioData {
   /** pilot_live: the programme's content is live before the experts' review (they review afterwards). */
-  programme: { code: string; prefix: string; title: string; family: string; status: string; pilot_live?: boolean };
+  programme: { code: string; prefix: string; title: string; family: string; status: string; pilot_live?: boolean; route?: ProgrammeRoute };
   versions: { version: number; status: VersionStatus; change_notes: string | null; published_at: string | null; created_at: string | null }[];
   current: ProgrammeVersionContent | null;
 }
