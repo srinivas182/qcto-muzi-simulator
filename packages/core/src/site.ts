@@ -50,6 +50,11 @@ export interface SiteApplication {
   note: string | null;
   learner_id: string | null;
   created_at: string;
+  /** U7-3a: what the provider can rely on: ID read from its photo, names match, certified copy age, already a learner. */
+  checks?: { id_read?: boolean; names_match?: boolean; certified?: 'ok' | 'warn'; existing_learner?: boolean };
+  has_id_document?: boolean;
+  has_certified_copy?: boolean;
+  certified_on?: string | null;
 }
 
 export interface ApplicationsPage {

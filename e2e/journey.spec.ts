@@ -240,9 +240,12 @@ test('website: a visitor applies on the academy site and the admin accepts them 
   await visitor.getByRole('link', { name: 'See the programme' }).first().click();
   await expect(visitor.getByRole('heading', { name: 'What you will be able to do' })).toBeVisible();
   await visitor.getByRole('link', { name: 'Apply now' }).first().click();
-  await visitor.getByLabel('First names').fill('Lindiwe');
-  await visitor.getByLabel('Surname').fill('Khumalo');
-  await visitor.getByLabel('ID or passport number').fill('9801015103080');
+  // U7-3a: the ID photo is read on the server and fills the form; the number is sealed.
+  await visitor.getByLabel(/Photo of your SA ID/).setInputFiles('fixtures/id-lindiwe.jpg'); // run from e2e/
+  await visitor.getByRole('button', { name: 'Read my ID' }).click();
+  await expect(visitor.getByText(/number ending 3080/)).toBeVisible();
+  await expect(visitor.getByLabel('First names')).toHaveValue('Lindiwe');
+  await expect(visitor.getByLabel('Surname')).toHaveValue('Khumalo');
   await visitor.getByLabel('Mobile number').fill('082 444 7788');
   await visitor.getByLabel(/I agree that/).check();
   await visitor.waitForTimeout(4500); // people take a few seconds; the form ignores faster (robot) sends

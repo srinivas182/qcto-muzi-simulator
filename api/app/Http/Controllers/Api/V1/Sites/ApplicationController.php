@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Sites;
 
+use App\Apply\ApplyId;
 use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
@@ -14,6 +15,7 @@ use App\Sites\Applications;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -47,6 +49,21 @@ final class ApplicationController extends Controller
         $r = $this->applications->accept($this->tenant(), $application, $cohort, $this->actor($request));
 
         return response()->json(['data' => Applications::present($r['application']->load('programme', 'centre')), 'learner_id' => $r['learner_id'], 'invite_url' => $r['invite_url']]);
+    }
+
+    /** U7-3a: the applicant's ID photo or certified copy (decrypted for this view only; every look is recorded). */
+    public function document(Request $request, Application $application, string $which): Response
+    {
+        $path = match ($which) {
+            'id' => $application->id_document_path, 'certified' => $application->certified_copy_path, default => null
+        };
+        abort_if($path === null, 404);
+        /** @var User $actor */
+        $actor = $request->user();
+        $this->audit->record('applications.document_viewed', $application, null, ['which' => $which], $actor);
+        $file = ApplyId::open($path);
+
+        return response($file['data'], 200, ['Content-Type' => $file['mime'], 'Content-Disposition' => 'inline; filename="'.$which.'-'.$application->id_last4.'"', 'Cache-Control' => 'private, no-store']);
     }
 
     public function csv(Request $request): StreamedResponse

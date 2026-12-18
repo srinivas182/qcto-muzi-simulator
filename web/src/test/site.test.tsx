@@ -90,4 +90,16 @@ describe('Provider website (Sprint 10)', () => {
     await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).includes('/applications/a1/accept') && JSON.parse(String((i as RequestInit).body)).cohort_id === 'c1')).toBe(true));
     expect(await within(drawer).findByRole('link', { name: 'Send the invitation on WhatsApp' })).toHaveAttribute('href', whatsappLink('+27821234567', 'https://ubuntu.simuwork.test/invite/abc'));
   });
+
+  it('U7-3a: shows the identity checks and the certified copy age', async () => {
+    const withChecks = { ...page, data: [{ ...page.data[0], checks: { id_read: true, names_match: true, certified: 'warn', existing_learner: true }, has_id_document: true, has_certified_copy: true, certified_on: '2026-10-15' }] };
+    mockApi({ '/applications': withChecks }, session({ permissions: ['learners.manage'], navigation: nav('admin', 'admin.applications') }));
+    renderAt('/admin/applications');
+    fireEvent.click(await screen.findByRole('button', { name: /Thando Mokoena/ }));
+    const checks = within(screen.getByRole('dialog')).getByLabelText('Identity checks');
+    for (const text of ['ID read from its photo', 'Names match the ID', 'Certified copy is 3–6 months old (2026-10-15): ask for a newer one', 'Already a learner at this provider']) {
+      expect(checks).toHaveTextContent(text);
+    }
+    expect(within(checks).getByRole('button', { name: 'View ID' })).toBeInTheDocument();
+  });
 });

@@ -103,6 +103,7 @@ function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; cl
           {app.highest_grade && <><dt className="text-muted">{t('apl.grade')}</dt><dd>{app.highest_grade.replace('_', ' ')}</dd></>}
           {app.heard_from && <><dt className="text-muted">{t('apl.heard')}</dt><dd>{app.heard_from}</dd></>}
         </dl>
+        <IdentityChecks app={app} />
 
         {app.status === 'accepted' || accept.isSuccess ? (
           <div className="space-y-3 rounded-xl bg-[#E6F6F1] p-4 text-[#0B7A5C]">
@@ -175,5 +176,28 @@ function FreeSignups() {
         })}
       </Card>
     </section>
+  );
+}
+
+/** U7-3a: what the applicant proved: ID read from its photo, names matching it, the certified copy's age. */
+function IdentityChecks({ app }: { app: SiteApplication }) {
+  const { t } = useI18n();
+  const c = app.checks ?? {};
+  const view = (which: 'id' | 'certified') => void downloadFile(`/applications/${app.id}/documents/${which}`, `${which}-${app.id_last4}`);
+  return (
+    <div className="space-y-2 rounded-xl border border-line p-3 text-[13px]" aria-label={t('apl.checks')}>
+      <p className="font-semibold text-ink">{t('apl.checks')}</p>
+      <ul className="flex flex-wrap gap-1.5">
+        <li><Badge tone={c.id_read ? 'success' : 'warning'}>{t(c.id_read ? 'apl.idRead' : 'apl.idManual')}</Badge></li>
+        {c.names_match !== undefined && <li><Badge tone={c.names_match ? 'success' : 'warning'}>{t(c.names_match ? 'apl.namesMatch' : 'apl.namesUnchecked')}</Badge></li>}
+        {c.certified && <li><Badge tone={c.certified === 'ok' ? 'success' : 'warning'}>{t(c.certified === 'ok' ? 'apl.certOk' : 'apl.certWarn', { date: app.certified_on ?? '' })}</Badge></li>}
+        {!app.has_certified_copy && <li><Badge>{t('apl.certNone')}</Badge></li>}
+        {c.existing_learner && <li><Badge tone="warning">{t('apl.existing')}</Badge></li>}
+      </ul>
+      <div className="flex flex-wrap gap-3">
+        {app.has_id_document && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('id')}>{t('apl.viewId')}</button>}
+        {app.has_certified_copy && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('certified')}>{t('apl.viewCertified')}</button>}
+      </div>
+    </div>
   );
 }

@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Sites;
 
+use App\Apply\ApplyId;
+use App\Apply\IdReader;
 use App\Audit\AuditLogger;
 use App\Cohorts\Enrolments;
 use App\Identity\PhoneNumber;
 use App\Learners\IdNumbers;
 use App\Learners\LearnerDirectory;
-use App\Learners\SaIdNumber;
 use App\Models\Application;
 use App\Models\Centre;
 use App\Models\Cohort;
@@ -21,8 +22,10 @@ use App\Notifications\ApplicationReceived;
 use App\Notifications\NewApplication;
 use App\Tenancy\DomainService;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -43,6 +46,7 @@ final class Applications
         private readonly LearnerDirectory $learners,
         private readonly Enrolments $enrolments,
         private readonly ProviderSite $site,
+        private readonly ApplyId $ids,
     ) {}
 
     /**
@@ -77,12 +81,53 @@ final class Applications
             }
         }
         $type = $text('id_type', 10) === 'passport' ? 'passport' : 'sa_id';
-        $number = IdNumbers::normalise($text('id_number', 30));
-        if ($type === 'sa_id' ? SaIdNumber::parse($number) === null : preg_match('/^[A-Z0-9]{6,20}$/', $number) !== 1) {
-            $errors['id_number'] = $type === 'sa_id' ? 'sa_id' : 'passport';
+        $checks = [];
+        if ($type === 'sa_id') {
+            // U7-3a: an SA ID comes only from the photo read on upload (sealed token); the names typed must match it.
+            $scan = is_string($in['id_scan'] ?? null) ? ApplyId::fromToken((string) $in['id_scan']) : null;
+            if ($scan === null) {
+                $errors['id_number'] = 'id_scan';
+            } else {
+                $clean += ['id_type' => 'sa_id', 'id_document_path' => $scan['path']] + IdNumbers::protect('sa_id', $scan['id_number']);
+                $checks['id_read'] = true;
+                if ($scan['surname'] !== null && $clean['surname'] !== '' && ! IdReader::sameName($clean['surname'], $scan['surname'])) {
+                    $errors['surname'] = 'id_mismatch';
+                }
+                if ($scan['first_names'] !== null && $clean['first_names'] !== '') {
+                    $onId = preg_split('/\s+/', $scan['first_names']) ?: [];
+                    foreach (preg_split('/\s+/', $clean['first_names']) ?: [] as $word) {
+                        if (! collect($onId)->contains(fn (string $n) => IdReader::sameName($word, $n))) {
+                            $errors['first_names'] = 'id_mismatch';
+                        }
+                    }
+                }
+                $checks['names_match'] = ! isset($errors['surname']) && ! isset($errors['first_names']) && $scan['surname'] !== null;
+            }
         } else {
-            $clean += ['id_type' => $type] + IdNumbers::protect($type, $number);
+            $number = IdNumbers::normalise($text('id_number', 30));
+            if (preg_match('/^[A-Z0-9]{6,20}$/', $number) !== 1) {
+                $errors['id_number'] = 'passport';
+            } else {
+                $clean += ['id_type' => 'passport'] + IdNumbers::protect('passport', $number);
+            }
+            $photo = $in['id_photo'] ?? null;
+            if (! $photo instanceof UploadedFile || ApplyId::mime($photo) === null) {
+                $errors['id_photo'] = 'passport_photo';
+            }
+            $checks['id_read'] = false;
         }
+        // U7-3a: a certified copy, if given, must be stamped within 6 months (3 to 6 months is flagged for the provider).
+        $copy = $in['certified_copy'] ?? null;
+        if ($copy instanceof UploadedFile) {
+            $age = ApplyId::mime($copy) === null ? 'certified_type' : ApplyId::certifiedAge($text('certified_on', 10));
+            if (in_array($age, ['ok', 'warn'], true)) {
+                $checks['certified'] = $age;
+                $clean['certified_on'] = $text('certified_on', 10);
+            } else {
+                $errors['certified_on'] = $age;
+            }
+        }
+        $clean['checks'] = $checks;
         $phone = PhoneNumber::normalise($text('phone', 20));
         if ($phone === null) {
             $errors['phone'] = 'phone';
@@ -106,9 +151,20 @@ final class Applications
         return [$clean, $errors];
     }
 
-    /** @param array<string, mixed> $clean */
-    public function submit(Tenant $tenant, array $clean, string $locale): Application
+    /**
+     * @param  array<string, mixed>  $clean
+     * @param  array<string, mixed>  $in  the raw input (U7-3a: its files are stored only once the application is valid)
+     */
+    public function submit(Tenant $tenant, array $clean, string $locale, array $in = [], ?string $ip = null): Application
     {
+        if (($clean['id_type'] ?? null) === 'passport' && ($in['id_photo'] ?? null) instanceof UploadedFile) {
+            $clean['id_document_path'] = $this->ids->store($in['id_photo'], 'ids');
+        }
+        if (isset($clean['certified_on']) && ($in['certified_copy'] ?? null) instanceof UploadedFile) {
+            $clean['certified_copy_path'] = $this->ids->store($in['certified_copy'], 'certified');
+        }
+        $clean['checks'] = ($clean['checks'] ?? []) + ['existing_learner' => Learner::query()->where('id_number_hash', $clean['id_number_hash'])->exists()];
+        $clean['submitted_ip'] = $ip;
         // The same person applying twice for the same programme updates their open application instead of adding one.
         $open = Application::query()->where('id_number_hash', $clean['id_number_hash'])->where('programme_id', $clean['programme_id'])
             ->whereIn('status', ['new', 'contacted', 'waitlist'])->first();
@@ -219,7 +275,19 @@ final class Applications
     /** POPIA: applications that did not become learners are not kept forever. */
     public function purge(): int
     {
-        return Application::query()->where('status', '!=', 'accepted')->where('updated_at', '<', now()->subMonths(self::KEEP_MONTHS))->delete();
+        $old = Application::query()->where('status', '!=', 'accepted')->where('updated_at', '<', now()->subMonths(self::KEEP_MONTHS))->get();
+        foreach ($old as $a) {
+            Storage::disk('local')->delete(array_filter([$a->id_document_path, $a->certified_copy_path]));
+        }
+        // U7-3a: ID photos read but never used in an application are deleted after 2 days.
+        $kept = Application::query()->whereNotNull('id_document_path')->pluck('id_document_path')->all();
+        foreach (Storage::disk('local')->files('applications/ids') as $file) {
+            if (! in_array($file, $kept, true) && Storage::disk('local')->lastModified($file) < now()->subDays(2)->getTimestamp()) {
+                Storage::disk('local')->delete($file);
+            }
+        }
+
+        return Application::query()->whereIn('id', $old->pluck('id'))->delete();
     }
 
     /** @return array<string, mixed> */
@@ -231,6 +299,9 @@ final class Applications
             'programme' => ['code' => $a->programme->code, 'title' => $a->programme->title], 'centre' => $a->centre?->name,
             'start' => $a->start, 'highest_grade' => $a->highest_grade, 'heard_from' => $a->heard_from, 'locale' => $a->locale,
             'note' => $a->note, 'learner_id' => $a->learner_id, 'created_at' => $a->created_at->toIso8601String(),
+            // U7-3a: what the provider can rely on.
+            'checks' => $a->checks ?? [], 'has_id_document' => $a->id_document_path !== null, 'has_certified_copy' => $a->certified_copy_path !== null,
+            'certified_on' => $a->certified_on?->toDateString(),
         ];
     }
 }
