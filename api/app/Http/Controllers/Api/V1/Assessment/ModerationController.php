@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Assessment;
 
+use App\Assessment\ModerationCoverage;
 use App\Assessment\Moderations;
 use App\Http\Controllers\Controller;
 use App\Models\AssessmentDecision;
+use App\Models\Cohort;
 use App\Models\Learner;
 use App\Models\Moderation;
 use App\Models\TestSitting;
@@ -75,9 +77,36 @@ final class ModerationController extends Controller
 
     public function rate(Request $request, TenantContext $context): JsonResponse
     {
-        $rate = (int) $request->validate(['rate' => ['required', 'integer', 'min:5', 'max:100']])['rate'];
+        $rate = (int) $request->validate(['rate' => ['required', 'integer', 'min:'.Moderations::DEFAULT_RATE, 'max:100']])['rate'];
 
         return response()->json(['data' => ['rate' => $this->moderations->configure($context->tenant() ?? throw new NotFoundHttpException, $rate, $this->user($request))]]);
+    }
+
+    /** U7-4a: how well the sample covers the class (or one module): every stratum, and what is short. */
+    public function coverage(Request $request, Cohort $cohort, ModerationCoverage $coverage, TenantContext $context): JsonResponse
+    {
+        $module = $request->query('module');
+
+        return response()->json(['data' => $coverage->coverage($cohort->load('centre'), is_string($module) && $module !== '' ? $module : null, Moderations::rate($context->tenant()))]);
+    }
+
+    /** U7-4a: add judgements from the strata that are short (interim when a module is given). */
+    public function topUp(Request $request, Cohort $cohort, ModerationCoverage $coverage, TenantContext $context): JsonResponse
+    {
+        $module = $request->validate(['module' => ['nullable', 'string', 'max:20']])['module'] ?? null;
+        $rate = Moderations::rate($context->tenant());
+        $added = $coverage->topUp($cohort->load('centre'), $module, $rate, $this->user($request));
+
+        return response()->json(['data' => ['added' => $added] + $coverage->coverage($cohort, $module, $rate)]);
+    }
+
+    /** U7-4a: the moderation report on the SETA template. */
+    public function reportDocument(Request $request, Cohort $cohort, ModerationCoverage $coverage): JsonResponse
+    {
+        $module = $request->validate(['module' => ['nullable', 'string', 'max:20']])['module'] ?? null;
+        $doc = $coverage->report($cohort->load('centre'), $module, $this->user($request));
+
+        return response()->json(['data' => ['id' => $doc->id, 'number' => $doc->number, 'missing' => $doc->missing]], 201);
     }
 
     /** Learner: appeal a not-yet-competent result. */

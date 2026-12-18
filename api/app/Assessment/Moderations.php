@@ -27,7 +27,7 @@ final class Moderations
 {
     public const NEW_ASSESSOR = 5;
 
-    public const DEFAULT_RATE = 10;
+    public const DEFAULT_RATE = 25; // U7-4a: SETAs expect at least a quarter of judgements moderated
 
     public const APPEAL_DAYS = 14;
 
@@ -35,12 +35,12 @@ final class Moderations
 
     public static function rate(?Tenant $tenant): int
     {
-        return max(5, min(100, (int) ($tenant?->settings['moderation']['rate'] ?? self::DEFAULT_RATE)));
+        return max(self::DEFAULT_RATE, min(100, (int) ($tenant?->settings['moderation']['rate'] ?? self::DEFAULT_RATE)));
     }
 
     public function configure(Tenant $tenant, int $rate, User $actor): int
     {
-        $rate = max(5, min(100, $rate));
+        $rate = max(self::DEFAULT_RATE, min(100, $rate)); // U7-4a: never below 25%
         $tenant->settings = ['moderation' => ['rate' => $rate]] + $tenant->settings;
         $tenant->save();
         $this->audit->record('moderation.rate_changed', $tenant, null, ['rate' => $rate], $actor);
