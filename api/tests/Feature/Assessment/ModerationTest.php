@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Assessment;
 
+use App\Documents\TemplateLibrary;
 use App\Learners\IdNumbers;
 use App\Learning\ScenarioContent;
 use App\Models\Activity;
@@ -22,6 +23,7 @@ use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
@@ -192,5 +194,47 @@ final class ModerationTest extends AccessTestCase
         $this->fresh()->putJson($this->url('/academy/moderation'), ['rate' => 25], $this->bearer($admin))->assertOk()->assertJsonPath('data.rate', 25);
         $this->fresh()->getJson($this->url('/academy/assessment'), $this->bearer($admin))->assertJsonPath('data.moderation_rate', 25);
         $this->assertAudited('moderation.rate_changed');
+    }
+
+    /** U7-4a: the sample is checked across every stratum and topped up; interim per module; the report on the SETA template. */
+    public function test_the_sample_covers_every_stratum_after_a_top_up_and_the_report_is_made_on_the_template(): void
+    {
+        Storage::fake('local');
+        [$a1] = $this->person($this->ubuntu, 'assessor', ['email' => 'a1@ubuntu.test']);
+        [$a2] = $this->person($this->ubuntu, 'assessor', ['email' => 'a2@ubuntu.test']);
+        $cohort = app(TenantContext::class)->runAs($this->ubuntu, function () use ($a1, $a2): Cohort {
+            $cohort = Cohort::query()->findOrFail($this->enrolment->cohort_id);
+            LicencePool::query()->whereKey($this->enrolment->licence_pool_id)->update(['seats' => 20]);
+            foreach ([['female', 'BA'], ['male', 'BA'], ['female', 'WH'], ['male', 'CA'], ['female', 'BA'], ['male', 'BI'], ['female', 'BA'], ['male', 'BA']] as $n => [$gender, $equity]) {
+                $l = Learner::query()->create(['first_names' => "L{$n}", 'surname' => 'Test', 'gender' => $gender, 'equity_encrypted' => $equity, 'id_type' => 'passport', 'status' => 'active'] + IdNumbers::protect('passport', 'Q'.(1000000 + $n)));
+                $e = Enrolment::query()->create(['learner_id' => $l->id, 'cohort_id' => $cohort->id, 'programme_id' => $this->version->programme_id, 'programme_version_id' => $this->version->id, 'licence_pool_id' => $this->enrolment->licence_pool_id, 'seat_taken_at' => now(), 'status' => 'active']);
+                AssessmentDecision::query()->create(['enrolment_id' => $e->id, 'assessment_task_id' => $this->obs->id, 'round' => 1, 'result' => $n === 3 ? 'not_yet' : 'competent', 'links' => [],
+                    'observation' => [], 'assessor_id' => $n % 2 === 0 ? $a1->id : $a2->id, 'declared_at' => now()]);
+            }
+
+            return $cohort;
+        });
+        $mod = $this->moderator();
+        $before = $this->fresh()->getJson($this->url("/cohorts/{$cohort->id}/moderation/coverage"), $this->bearer($mod))->assertOk()->json('data');
+        $this->assertSame([8, 0, 25], [$before['judgements'], $before['moderated'], $before['rate_target']]);
+        $this->assertGreaterThan(0, $before['short']);
+        $this->assertSame(['female', 'male'], array_column($before['dimensions']['gender'], 'value'));
+
+        $after = $this->fresh()->postJson($this->url("/cohorts/{$cohort->id}/moderation/top-up"), [], $this->bearer($mod))->assertOk()->json('data');
+        $this->assertSame(0, $after['short']);
+        $this->assertGreaterThanOrEqual(25, $after['rate']);
+        foreach (['assessor', 'gender', 'equity', 'result'] as $dim) {
+            foreach ($after['dimensions'][$dim] as $row) {
+                $this->assertGreaterThan(0, $row['moderated'], "{$dim} {$row['value']} has a moderated judgement");
+            }
+        }
+        $this->assertAudited('moderation.topped_up');
+        $this->assertSame(['practical'], $after['modules']);
+        $interim = $this->fresh()->postJson($this->url("/cohorts/{$cohort->id}/moderation/top-up"), ['module' => 'practical'], $this->bearer($mod))->assertOk()->json('data');
+        $this->assertSame(0, $interim['added']); // already covered
+
+        app(TemplateLibrary::class)->ensureStarters();
+        $this->fresh()->postJson($this->url("/cohorts/{$cohort->id}/moderation/report-document"), [], $this->bearer($mod))->assertCreated()->assertJsonStructure(['data' => ['id', 'number', 'missing']]);
+        $this->fresh()->getJson($this->url("/cohorts/{$cohort->id}/moderation/coverage"), $this->bearer($this->assessor))->assertForbidden();
     }
 }

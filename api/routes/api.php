@@ -361,6 +361,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::middleware('permission:moderation.perform')->group(function (): void {
                     Route::get('/moderation', [ModerationController::class, 'index'])->name('moderation.index');
                     Route::get('/moderation/report', [ModerationController::class, 'report'])->middleware('throttle:30,1')->name('moderation.report');
+                    Route::get('/cohorts/{cohort}/moderation/coverage', [ModerationController::class, 'coverage'])->whereUuid('cohort')->name('moderation.coverage'); // U7-4a
+                    Route::post('/cohorts/{cohort}/moderation/top-up', [ModerationController::class, 'topUp'])->whereUuid('cohort')->middleware('throttle:20,1')->name('moderation.top-up');
+                    Route::post('/cohorts/{cohort}/moderation/report-document', [ModerationController::class, 'reportDocument'])->whereUuid('cohort')->middleware('throttle:20,1')->name('moderation.report-document');
                     Route::get('/moderation/{moderation}', [ModerationController::class, 'show'])->whereUuid('moderation')->name('moderation.show');
                     Route::post('/moderation/{moderation}', [ModerationController::class, 'decide'])->whereUuid('moderation')->name('moderation.decide');
                 });

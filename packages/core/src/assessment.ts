@@ -102,7 +102,7 @@ export interface SittingReview {
 }
 
 // Sprint 5.4: internal moderation and appeals
-export type ModerationReason = 'not_yet' | 'new_assessor' | 'random' | 'appeal';
+export type ModerationReason = 'not_yet' | 'new_assessor' | 'random' | 'appeal' | 'stratified' | 'interim'; // U7-4a: top-ups
 export interface ModerationItem {
   id: string; reason: ModerationReason; status: 'open' | 'agreed' | 'sent_back'; subject_type: 'decision' | 'sitting'; subject_id: string;
   learner: string; enrolment_id: string; assessor: string | null; moderator: string | null;

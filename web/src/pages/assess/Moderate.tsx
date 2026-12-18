@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Gavel } from 'lucide-react';
@@ -7,7 +7,8 @@ import { Badge, Card, cx, EmptyState, inputClass, PageHeader, Skeleton } from '.
 import { API_BASE, api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
-type Tab = 'open' | 'done' | 'report';
+type Tab = 'open' | 'done' | 'report' | 'coverage';
+const Coverage = lazy(() => import('./Coverage')); // U7-4a
 const iso = (d: Date) => d.toLocaleDateString('en-CA');
 
 /** Internal moderation (Sprint 5.4): the sample to moderate, what was moderated, and the report. */
@@ -18,11 +19,11 @@ export default function Moderate() {
     <div className="sw-in max-w-5xl">
       <PageHeader title={t('mo.title')} lead={t('mo.lead')} />
       <div role="tablist" className="mb-4 inline-flex rounded-xl bg-surface-2 p-1">
-        {(['open', 'done', 'report'] as Tab[]).map((k) => (
+        {(['open', 'done', 'coverage', 'report'] as Tab[]).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx('h-9 rounded-lg px-4 text-[13px] font-semibold transition', tab === k ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{t(`mo.tab.${k}`)}</button>
         ))}
       </div>
-      {tab === 'report' ? <Report /> : <Items status={tab} />}
+      {tab === 'report' ? <Report /> : tab === 'coverage' ? <Suspense fallback={null}><Coverage /></Suspense> : <Items status={tab} />}
     </div>
   );
 }
