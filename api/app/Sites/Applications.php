@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Sites;
 
 use App\Apply\ApplyId;
+use App\Apply\Contracts;
 use App\Apply\IdReader;
 use App\Audit\AuditLogger;
 use App\Cohorts\Enrolments;
@@ -243,7 +244,7 @@ final class Applications
      * Accept into a class: the learner record (or the existing one with this ID number), the enrolment, and the
      * invitation to set up their account. Returns the invitation link so staff can also send it by WhatsApp.
      *
-     * @return array{application: Application, learner_id: string, invite_url: string|null}
+     * @return array{application: Application, learner_id: string, invite_url: string|null, contract_id: string|null, contract_missing: list<string>}
      */
     public function accept(Tenant $tenant, Application $app, Cohort $cohort, User $actor): array
     {
@@ -266,11 +267,26 @@ final class Applications
         if ($enrolment === null && ($result['skipped'][0]['reason'] ?? '') !== 'Already enrolled on this programme.') {
             throw ValidationException::withMessages(['cohort_id' => $result['skipped'][0]['reason'] ?? 'They could not be added to this class.']);
         }
-        $invite = $learner->user_id === null ? $this->learners->invite($tenant, $learner, $actor)['url'] : null;
+        // U7-3c: in a SETA project the learner is invited only once the contract is signed by everyone.
+        $contract = null;
+        $missing = [];
+        if ($cohort->project_id !== null && $enrolment !== null) {
+            $appointed = Interview::query()->where('application_id', $app->id)->where('outcome', 'appointed')->whereNotNull('company_id')->latest()->value('company_id');
+            if ($appointed !== null && $enrolment->company_id === null) {
+                $enrolment->update(['company_id' => $appointed]); // appointed at interview by this company (U7-3b)
+            }
+            $enrolment->update(['contract_status' => 'pending']);
+            try {
+                $contract = app(Contracts::class)->start($tenant, $enrolment, $actor)->id;
+            } catch (ValidationException $e) {
+                $missing = (array) ($e->errors()['missing'] ?? []);
+            }
+        }
+        $invite = $cohort->project_id === null && $learner->user_id === null ? $this->learners->invite($tenant, $learner, $actor)['url'] : null;
         $app->fill(['status' => 'accepted', 'learner_id' => $learner->id, 'enrolment_id' => $enrolment?->id, 'decided_by' => $actor->id, 'decided_at' => now()])->save();
         $this->audit->record('applications.accepted', $app, null, ['cohort' => $cohort->name], $actor);
 
-        return ['application' => $app, 'learner_id' => $learner->id, 'invite_url' => $invite];
+        return ['application' => $app, 'learner_id' => $learner->id, 'invite_url' => $invite, 'contract_id' => $contract, 'contract_missing' => $missing];
     }
 
     /** POPIA: applications that did not become learners are not kept forever. */

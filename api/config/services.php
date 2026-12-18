@@ -49,6 +49,12 @@ return [
     ],
 
     // U6-4: the presenter-video price per minute (USD), for the plan's cost estimate. Unset: the plan shows minutes only.
+    // U7-3c: the live Home Affairs ID check (an add-on). Off until HQ chooses a verification service and adds its key.
+    'home_affairs' => [
+        'provider' => env('HOME_AFFAIRS_PROVIDER'),
+        'key' => env('HOME_AFFAIRS_KEY'),
+    ],
+
     'heygen' => [
         'usd_per_minute' => env('HEYGEN_USD_PER_MINUTE'),
     ],

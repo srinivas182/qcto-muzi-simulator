@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * enrolment (or after the cohort starts, if later), or is withdrawn before 10% progress. Otherwise it stays used.
  *
  * @property string $id
+ * @property string|null $contract_status U7-3c: NULL (no contract needed) · pending · signed
  * @property string|null $company_id U7-2b: the contracting company the learner is with
  * @property string $tenant_id
  * @property string $learner_id
@@ -67,7 +68,7 @@ class Enrolment extends Model
 
     public const FREE_WITHDRAWAL_BELOW = 10;
 
-    protected $fillable = ['learner_id', 'cohort_id', 'programme_id', 'programme_version_id', 'licence_pool_id', 'holds_seat', 'status', 'progress', 'seat_taken_at', 'started_at', 'ended_at', 'reason', 'created_by', 'sor_issued_on', 'last_activity_at', 'reminded_at', 'reminders_sent', 'pack_downloads', 'pack_bytes', 'accommodations', 'sor_number', 'sor_issued_by', 'company_id'];
+    protected $fillable = ['learner_id', 'cohort_id', 'programme_id', 'programme_version_id', 'licence_pool_id', 'holds_seat', 'status', 'progress', 'seat_taken_at', 'started_at', 'ended_at', 'reason', 'created_by', 'sor_issued_on', 'last_activity_at', 'reminded_at', 'reminders_sent', 'pack_downloads', 'pack_bytes', 'accommodations', 'sor_number', 'sor_issued_by', 'company_id', 'contract_status'];
 
     protected function casts(): array
     {

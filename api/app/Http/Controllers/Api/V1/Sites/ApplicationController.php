@@ -48,7 +48,8 @@ final class ApplicationController extends Controller
         $cohort = Cohort::query()->findOrFail($data['cohort_id']);
         $r = $this->applications->accept($this->tenant(), $application, $cohort, $this->actor($request));
 
-        return response()->json(['data' => Applications::present($r['application']->load('programme', 'centre')), 'learner_id' => $r['learner_id'], 'invite_url' => $r['invite_url']]);
+        return response()->json(['data' => Applications::present($r['application']->load('programme', 'centre')), 'learner_id' => $r['learner_id'], 'invite_url' => $r['invite_url'],
+            'contract_id' => $r['contract_id'], 'contract_missing' => $r['contract_missing']]);
     }
 
     /** U7-3a: the applicant's ID photo or certified copy (decrypted for this view only; every look is recorded). */
