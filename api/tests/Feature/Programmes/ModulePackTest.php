@@ -50,7 +50,7 @@ final class ModulePackTest extends AccessTestCase
         $this->assertSame([1, 'published'], [$r['version'], $r['status']]);
         $this->assertSame(['modules' => 2, 'topics' => 2, 'activities' => 2, 'documents' => 3, 'duplicates' => 1, 'credits' => 10],
             array_intersect_key($r['totals'], array_flip(['modules', 'topics', 'activities', 'documents', 'duplicates', 'credits'])));
-        $this->assertContains('Could not read broken.docx.', $r['to_confirm']);
+        $this->assertContains('Could not read broken.docx (add a readable copy in the Pack check).', $r['to_confirm']);
         $this->assertAudited('programmes.module_pack_imported');
 
         $codes = DB::table('outcomes')->orderBy('code')->whereIn('programme_version_id', DB::table('programme_versions')->where('programme_id',
