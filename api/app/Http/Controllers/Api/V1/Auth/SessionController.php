@@ -10,6 +10,7 @@ use App\Branding\BrandingService;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureProviderOpen;
 use App\Identity\Authenticator;
+use App\Identity\OtpService;
 use App\Models\SupportSession;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -51,6 +52,7 @@ final class SessionController extends Controller
             'user' => $this->auth->present($user),
             'permissions' => $permissions,
             'navigation' => Navigation::for($area, $permissions),
+            'otp_test_mode' => OtpService::testCode() !== null, // staff and HQ see a "test codes are on" banner
             'tenant' => $tenant === null ? null : [
                 'id' => $tenant->id, 'name' => $tenant->name, 'slug' => $tenant->slug, 'status' => $tenant->status,
                 // Staff of a suspended provider see "account on hold" instead of the app.

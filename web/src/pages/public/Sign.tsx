@@ -5,6 +5,7 @@ import { CircleCheck, FileText, MapPin, ShieldCheck } from 'lucide-react';
 import { Button, Card, cx, Field, inputClass, Skeleton } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { TestCodeHint } from '../../components/auth/TestCodeHint';
 
 type Info = { provider: string; name: string; role: 'learner' | 'employer' | 'provider'; status: string; phone_hint: string; learner: string };
 type View = { status: string; documents: { id: string; number: string; title: string }[]; bank_needed: boolean };
@@ -49,6 +50,7 @@ function Code({ token, hint, onOpen }: { token: string; hint: string; onOpen: (s
           <label className="block text-[13px] font-semibold text-ink">{t('iv.code')}
             <input className={cx(inputClass, 'mt-1 text-center text-[20px] tracking-[0.4em]')} inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value.trim())} />
           </label>
+          <TestCodeHint onUse={setCode} />
           {verify.isError && <p role="alert" className="text-[13px] text-[#C92A2F]">{verify.error instanceof ApiError ? Object.values(verify.error.errors)[0]?.[0] ?? verify.error.message : t('common.error')}</p>}
           <Button className="w-full" size="lg" disabled={code.length < 4} loading={verify.isPending} onClick={() => verify.mutate()}>{t('iv.open')}</Button>
         </>

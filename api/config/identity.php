@@ -13,6 +13,9 @@ return [
         'send_window_minutes' => 10,
         // Tried in order; the next channel is used if one fails.
         'channels' => array_filter(explode(',', (string) env('OTP_CHANNELS', 'whatsapp,sms'))),
+        // Test mode (test servers only): every one-time code is this number, nothing is sent by SMS or WhatsApp,
+        // and each screen that asks for a code shows it. Leave empty on a live server.
+        'test_code' => env('OTP_TEST_CODE'),
     ],
 
     'tokens' => [

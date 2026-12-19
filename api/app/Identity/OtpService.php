@@ -22,7 +22,18 @@ final class OtpService
         private readonly TenantContext $context,
     ) {}
 
-    /** @return string channel used */
+    /**
+     * Test mode: the fixed code from OTP_TEST_CODE, when it is set and has the right number of digits.
+     * Every code is then that number and none is sent; screens that ask for a code show it.
+     */
+    public static function testCode(): ?string
+    {
+        $code = trim((string) config('identity.otp.test_code'));
+
+        return preg_match('/^\d{'.(int) config('identity.otp.length').'}$/', $code) === 1 ? $code : null;
+    }
+
+    /** @return string channel used ("test" in test mode) */
     public function send(string $phone, string $purpose): string
     {
         $key = $this->key($phone, $purpose);
@@ -37,9 +48,13 @@ final class OtpService
         RateLimiter::hit($limiterKey, (int) config('identity.otp.send_window_minutes') * 60);
 
         $length = (int) config('identity.otp.length');
-        $code = str_pad((string) random_int(0, (10 ** $length) - 1), $length, '0', STR_PAD_LEFT);
+        $test = self::testCode();
+        $code = $test ?? str_pad((string) random_int(0, (10 ** $length) - 1), $length, '0', STR_PAD_LEFT);
 
         Cache::put('otp:'.$key, ['hash' => hash('sha256', $code), 'attempts' => 0], now()->addMinutes((int) config('identity.otp.ttl_minutes')));
+        if ($test !== null) {
+            return 'test'; // nothing sent, nothing metered
+        }
 
         $channel = $this->delivery->send($phone, $code);
         if (preg_match('/^(sign|interview|mentor):/', $purpose) === 1) {

@@ -14,6 +14,8 @@ export interface PublicTenant {
   status: string;
   branding: Branding;
   locales: Record<string, string>;
+  /** Test servers only: every one-time code is this number (OTP_TEST_CODE); shown wherever a code is asked for. */
+  otp_test_code?: string | null;
 }
 
 export interface User {
@@ -48,6 +50,8 @@ export interface Session {
   user: User;
   permissions: string[];
   navigation: NavItem[];
+  /** Test servers only: one-time codes are fixed and not sent (banner for staff and HQ). */
+  otp_test_mode?: boolean;
   tenant: { id: string; name: string; slug: string; status?: ProviderStatus; on_hold?: boolean; branding: Branding } | null;
   support: SupportInfo | null;
   locales: Record<string, string>;

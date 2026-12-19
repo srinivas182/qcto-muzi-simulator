@@ -4,6 +4,7 @@ import { AlertTriangle, Copy, MapPin } from 'lucide-react';
 import { Badge, Button, Card, Field, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { TestCodeHint } from '../../components/auth/TestCodeHint';
 
 type Signer = { id: string; role: 'learner' | 'employer' | 'provider'; name: string; status: 'pending' | 'signed'; signed_at: string | null; flag: 'far' | 'abroad' | 'in_person' | null; distance_km: number | null; location: string | null; link: string | null };
 type Row = { enrolment_id: string; name: string; class: string; contract_status: 'pending' | 'signed' | null; contract: { id: string; status: string; signers: Signer[] } | null };
@@ -75,6 +76,7 @@ function InPerson({ signer, onDone, onError }: { signer: Signer; onDone: () => v
       <p className="text-muted">{t('ctr.inPersonHint')}</p>
       <Button size="sm" variant="secondary" onClick={() => send.mutate()}>{t('ctr.sendTheirCode')}</Button>
       <Field label={t('ctr.theirCode')} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.trim())} />
+      <TestCodeHint onUse={setCode} />
       <Field label={t('ctr.theirName')} value={name} onChange={(e) => setName(e.target.value)} />
       {spot ? <p className="text-[#0B7A5C]"><MapPin className="inline size-3.5" /> {t('sg.located', { m: spot.accuracy })}</p>
         : <Button size="sm" variant="secondary" onClick={() => navigator.geolocation?.getCurrentPosition((p) => setSpot({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }))}>{t('ctr.yourLocation')}</Button>}
