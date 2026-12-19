@@ -14,7 +14,7 @@ return [
     'admin.learners' => 'Learners lists everyone registered. Open a learner to see their classes, progress and QCTO details. Add a learner with "Add learner"; ID numbers are stored encrypted and shown only with the reveal permission.',
     'admin.applications' => 'Applications are sign-ups from your website. Open one to accept it (it becomes a learner you can enrol) or decline it.',
     'admin.cohorts' => 'Cohorts are your classes. Create one with "New cohort" (centre, programme, dates, facilitators). Open a cohort to add learners, share the join code or QR poster, move or withdraw learners, see where learners are on the learning path, and open Class mode or the progress grid.',
-    'admin.staff' => 'Staff lists your team. Invite someone by email and give them roles; they set their own password.',
+    'admin.team' => 'Staff lists your team. Invite someone by email with a role, in every centre or only the centres you choose; they set their own password.',
     'admin.roles' => 'Roles decide what each person can see and do. Edit a role\'s permissions, or preview what a role sees before you save.',
     'admin.centres' => 'Centres are your training venues. Classes are run at a centre, and attendance is taken per centre.',
     // Provider: curriculum

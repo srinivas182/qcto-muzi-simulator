@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\V1\Billing\ShopController;
 use App\Http\Controllers\Api\V1\Billing\SignupController;
 use App\Http\Controllers\Api\V1\Cohorts\CohortController;
 use App\Http\Controllers\Api\V1\CurrentTenantController;
+use App\Http\Controllers\Api\V1\Centres\CentreController;
 use App\Http\Controllers\Api\V1\Documents\AcceptanceLetterController;
 use App\Http\Controllers\Api\V1\Documents\DocumentCheckController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
@@ -563,6 +564,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/academy', [AcademyController::class, 'show'])->middleware('permission:academy.manage')->name('academy.show');
             Route::get('/academy/addons', [AddonController::class, 'show'])->middleware('permission:academy.manage')->name('academy.addons'); // U7-3c
             Route::put('/academy/addons', [AddonController::class, 'update'])->middleware(['permission:academy.manage', 'throttle:20,1'])->name('academy.addons.update');
+            // The Centres page: every training centre's details (adding a centre is a purchase in Plan & seats).
+            Route::middleware('permission:centres.manage')->group(function (): void {
+                Route::get('/centres/directory', [CentreController::class, 'index'])->name('centres.directory');
+                Route::patch('/centres/{centre}', [CentreController::class, 'update'])->whereUuid('centre')->middleware('throttle:30,1')->name('centres.update');
+            });
             // SF-3a: the academy letterhead and its issued documents.
             Route::middleware('permission:academy.manage')->group(function (): void {
                 Route::get('/letterhead', [LetterheadController::class, 'show'])->name('letterhead.show');
