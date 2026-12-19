@@ -62,6 +62,7 @@ final class DocumentFiller
             match ($a['type'] ?? '') {
                 'placeholder' => $tokens[(string) $a['token']] = $value($f),
                 'blank', 'after', 'cell' => $edits[(int) $a['p']][] = ['type' => $a['type'], 'n' => (int) ($a['n'] ?? 0), 'value' => $value($f)],
+                'box' => $edits[(int) $a['p']][] = ['type' => 'box', 'n' => (int) ($a['n'] ?? 0), 'value' => Tick::on($value($f), $a['match'] ?? null) ? 'on' : ''], // SF-3d
                 default => null,
             };
         }
@@ -84,6 +85,13 @@ final class DocumentFiller
                     $text = rtrim($text).' '.$e['value'];
                 } elseif ($e['type'] === 'cell') {
                     $text = $e['value'];
+                } elseif ($e['type'] === 'box' && $e['value'] === 'on') { // SF-3d: tick the n-th box of the paragraph
+                    $n = -1;
+                    $text = (string) preg_replace_callback('/['.implode('', Tick::BOXES).']/u', function ($m) use (&$n, $e) {
+                        $n++;
+
+                        return $n === $e['n'] ? Tick::TICKED : $m[0];
+                    }, $text);
                 }
                 $changed = true;
             }
@@ -115,10 +123,25 @@ final class DocumentFiller
     private function fillPdf(string $source, Collection $fields, callable $value, string $dir): string
     {
         $xml = '<?xml version="1.0" encoding="UTF-8"?><xfdf xmlns="http://ns.adobe.com/xfdf/" xml:space="preserve"><fields>';
+        $buttons = [];
         foreach ($fields as $f) {
-            if (($f->anchor['type'] ?? '') === 'pdf') {
-                $xml .= '<field name="'.htmlspecialchars((string) $f->anchor['name'], ENT_XML1 | ENT_QUOTES).'"><value>'.htmlspecialchars($value($f), ENT_XML1).'</value></field>';
+            if (($f->anchor['type'] ?? '') !== 'pdf') {
+                continue;
             }
+            $name = (string) $f->anchor['name'];
+            if ($f->kind === 'tick') { // SF-3d: a check box or option button: its "on" state when ticked, else Off
+                if (Tick::on($value($f), $f->anchor['match'] ?? null)) {
+                    $buttons[$name] = (string) ($f->anchor['on'] ?? 'Yes');
+                } else {
+                    $buttons[$name] ??= 'Off';
+                }
+
+                continue;
+            }
+            $xml .= '<field name="'.htmlspecialchars($name, ENT_XML1 | ENT_QUOTES).'"><value>'.htmlspecialchars($value($f), ENT_XML1).'</value></field>';
+        }
+        foreach ($buttons as $name => $state) {
+            $xml .= '<field name="'.htmlspecialchars($name, ENT_XML1 | ENT_QUOTES).'"><value>'.htmlspecialchars($state, ENT_XML1).'</value></field>';
         }
         $xml .= '</fields></xfdf>';
         file_put_contents($dir.'/data.xfdf', $xml);
@@ -141,7 +164,8 @@ final class DocumentFiller
      */
     private function placeValues(string $pdf, Collection $fields, callable $value, string $dir): string
     {
-        $placed = $fields->filter(fn (DocumentTemplateField $f) => ($f->anchor['type'] ?? '') === 'pos' && $f->kind !== 'signature' && trim($value($f)) !== '');
+        $placed = $fields->filter(fn (DocumentTemplateField $f) => ($f->anchor['type'] ?? '') === 'pos' && $f->kind !== 'signature'
+            && ($f->kind === 'tick' ? Tick::on($value($f), $f->anchor['match'] ?? null) : trim($value($f)) !== ''));
         if ($placed->isEmpty()) {
             return $pdf;
         }
@@ -159,7 +183,9 @@ final class DocumentFiller
             foreach ($placed->filter(fn (DocumentTemplateField $f) => (int) $f->anchor['page'] === $page) as $f) {
                 $a = $f->anchor;
                 $font = max(7.0, min(10.0, (float) $a['h'] * 0.85));
-                $html .= '<div class="v" style="left:'.(float) $a['x'].'pt;top:'.(float) $a['y'].'pt;width:'.(float) $a['w'].'pt;font-size:'.$font.'pt">'.$esc($value($f)).'</div>';
+                $html .= $f->kind === 'tick' // SF-3d: a tick in the box
+                    ? '<div class="v" style="left:'.(float) $a['x'].'pt;top:'.((float) $a['y'] - 1).'pt;font-size:'.max(9.0, min(14.0, (float) $a['h'])).'pt;font-weight:bold">✓</div>'
+                    : '<div class="v" style="left:'.(float) $a['x'].'pt;top:'.(float) $a['y'].'pt;width:'.(float) $a['w'].'pt;font-size:'.$font.'pt">'.$esc($value($f)).'</div>';
             }
             $html .= '</div>';
         }

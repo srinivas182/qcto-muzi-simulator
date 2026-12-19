@@ -16,6 +16,8 @@ final class TemplateKinds
         'appeal', 'attendance_register', 'mentor_checklist', 'termination_report', 'achievement_matrix',
         'moderation_report', 'exit_verification', 'monitoring_report', 'eisa_registration',
         'statement_of_results', 'work_experience_statement',
+        // SF-3d: forms Muzi received from the Services SETA and MICT SETA, and the WIL logbook from the TS pack
+        'enrolment_form', 'facilitation_report', 'moderation_request', 'workplace_logbook',
     ];
 
     public const PROVIDER = ['policy', 'poe_index', 'induction_pack', 'letter', 'other'];
