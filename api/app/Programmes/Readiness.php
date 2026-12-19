@@ -58,8 +58,10 @@ final class Readiness
                     $mine = $ids->map(fn ($id) => $byId->get($id))->filter();
                     $lessons = $mine->where('kind', Activity::LESSON);
                     $blocks = $lessons->flatMap(fn (Activity $l) => (array) ($l->content['blocks'] ?? []));
-                    $questions = $blocks->filter(fn ($b) => ($b['type'] ?? '') === 'check' && ! ($b['bank'] ?? false))->count();
+                    // 19 Dec 2026: the topic quiz and practice draw from every check question in the lessons, the lesson's
+                    // question bank included, so the Quiz column counts them all (as the topic drawer already did).
                     $bank = $blocks->filter(fn ($b) => ($b['type'] ?? '') === 'check')->count();
+                    $questions = $bank;
                     $videos = $lessons->filter(fn (Activity $l) => collect((array) ($l->content['blocks'] ?? []))->contains(fn ($b) => in_array($b['type'] ?? '', ['video', 'avatar', 'classroom'], true) && (($b['asset_id'] ?? $b['video_asset_id'] ?? null) !== null)))->count();
                     $sims = $mine->where('kind', Activity::SCENARIO);
                     $levels = $sims->map(fn (Activity $x) => $x->level())->countBy()->all();
