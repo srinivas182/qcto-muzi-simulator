@@ -94,3 +94,27 @@ Approved by Srini, 19 Dec 2026, from Muzi's answers:
   - `POST /enrolments/{id}/acceptance-letter` reissues the letter and e-mails it.
 - Web: a **Letter** link on each learner in the class, and the auto-send switch on the Letterhead card.
 - Tests: CohortTest `placed learners get their acceptance letter on the letterhead`, and the letterhead web test (switch).
+
+## SF-3c report (delivered)
+- `induction_records` (RLS): one per enrolment. It keeps:
+  - the items exactly as the learner saw and ticked them;
+  - the learner's typed name, the time, the IP address and the device;
+  - the countersigning staff member and time;
+  - the issued document.
+- `App\Documents\Induction`:
+  - eleven standard items (introductions, programme and timetable, assessment, rights and code of conduct, appeals, attendance and stipend, health and safety, the learner app and PoE, workplace and logbook, POPIA, learner agreement);
+  - each academy can set its own items (3–30, Letterhead card);
+  - `learnerSign` requires every item ticked and the full name typed as on the profile;
+  - `countersign` issues the checklist on the letterhead of the class's centre, numbered, QR-checkable and kept.
+- Learner: a prompt on Home for each class still to sign; the `/learn/enrolments/:eid/induction` page (tick, type name, sign); the signed PDF to download once countersigned.
+- Staff: the class list shows "Induction not signed", **Countersign induction**, or "Induction signed" (the PDF).
+- API:
+  - `GET /learn/inductions`;
+  - `GET|POST /learn/enrolments/{id}/induction`;
+  - `POST /enrolments/{id}/induction/countersign` (learners.manage);
+  - `GET /enrolments/{id}/induction.pdf` (staff, or the learner);
+  - `PUT /letterhead/induction-items`.
+- Fix: CS-2's centre scope on `Centre` had been dropped by an automatic merge of SF-3a. It is restored here and on #257 and #258, and the PR script now stops on merge conflicts instead of resolving them.
+- Mobile: the induction is web-only for now. The learner app gets it with the document wallet (SF-4e).
+- Watch: the learner language part is now 14.3 KB of 15 KB (xh). New learner strings should go to their own part.
+- Tests: `InductionTest` (sign rules, countersign, issued PDF byte-exact, learner download, own items), `induction.test.tsx`.

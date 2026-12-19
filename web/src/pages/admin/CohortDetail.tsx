@@ -51,6 +51,12 @@ export default function CohortDetail() {
     onError: (e) => toast(firstError(e, t('common.error')), 'error'),
   });
 
+  const countersign = useMutation({ // SF-3c
+    mutationFn: (e: string) => api(`/enrolments/${e}/induction/countersign`, { method: 'POST' }),
+    onSuccess: () => { refresh(); toast(t('coh.indDone')); },
+    onError: (e) => toast(firstError(e, t('common.error')), 'error'),
+  });
+
   const c = cohort.data?.data;
   if (!c) return <div className="space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-64 rounded-2xl" /></div>;
   const joinUrl = `${window.location.origin}/learn/join/${c.join_code}`;
@@ -90,6 +96,9 @@ export default function CohortDetail() {
                   </div>
                   {e.at_risk && <Badge tone="warning"><Clock className="size-3" />{t('pg.quiet')}</Badge>}
                   <Badge tone={TONE[e.status]}>{t(`coh.status.${e.status}` as MessageKey)}</Badge>
+                  {e.induction === 'pending' && <Badge tone="neutral">{t('coh.ind.pending')}</Badge>}
+                  {e.induction === 'learner_signed' && enrolRight && <Button size="sm" variant="secondary" loading={countersign.isPending && countersign.variables === e.id} onClick={() => countersign.mutate(e.id)}>{t('coh.ind.countersign')}</Button>}
+                  {e.induction === 'complete' && <a href={`${API_BASE}/enrolments/${e.id}/induction.pdf`} className="text-[13px] font-semibold text-brand hover:underline">{t('coh.ind.complete')}</a>}
                   {enrolRight && (
                     <div className="flex gap-1">
                       {/* SF-3b: the learner's letter of registration and acceptance, as issued */}

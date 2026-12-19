@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Documents;
 
 use App\Audit\AuditLogger;
 use App\Documents\DocumentRegister;
+use App\Documents\Induction;
 use App\Documents\Letterhead;
 use App\Documents\PdfDocument;
 use App\Http\Controllers\Controller;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /** SF-3a: the academy's letterhead (signatory, SETA line, logo, signature, centre contacts) and its issued documents. */
 final class LetterheadController extends Controller
@@ -65,6 +67,20 @@ final class LetterheadController extends Controller
         return response()->json(['data' => $this->present()]);
     }
 
+    /** SF-3c: the academy's own induction checklist items (null: back to the defaults). */
+    public function inductionItems(Request $request): JsonResponse
+    {
+        $data = $request->validate(['items' => ['present', 'nullable', 'array', 'min:3', 'max:30'], 'items.*' => ['nullable', 'string', 'max:300']]);
+        $items = $data['items'] === null ? null : array_values(array_filter($data['items'], 'is_string')); // blank lines arrive as null
+        if ($items !== null && count(array_filter($items, fn (string $i) => trim($i) !== '')) < 3) {
+            throw ValidationException::withMessages(['items' => 'Keep at least three items.']);
+        }
+        Induction::setItems($this->tenant(), $items);
+        $this->audit->record('induction.items_changed', $this->tenant(), null, ['count' => $items === null ? 'default' : count($items)], $this->actor($request));
+
+        return response()->json(['data' => $this->present()]);
+    }
+
     public function centre(Request $request, Centre $centre): JsonResponse
     {
         $centre->fill($request->validate([
@@ -100,6 +116,7 @@ final class LetterheadController extends Controller
 
         return [
             'settings' => Letterhead::settings($t),
+            'induction_items' => Induction::items($t), 'induction_default' => Induction::items($t) === Induction::DEFAULT_ITEMS,
             'academy' => ['name' => $t->legal_name ?: $t->name, 'registration' => $t->registration_number, 'accreditation' => $t->accreditation_number, 'sdp' => $t->qcto_sdp_code,
                 'has_address' => collect($t->address)->filter()->isNotEmpty(), 'phone' => $t->contact_phone, 'email' => $t->contact_email],
             'centres' => Centre::query()->orderBy('created_at')->get()->map(fn (Centre $c) => ['id' => $c->id, 'name' => $c->name, 'address' => $c->address, 'phone' => $c->phone, 'email' => $c->email])->values()->all(),

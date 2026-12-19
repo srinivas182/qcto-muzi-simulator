@@ -68,7 +68,7 @@ final class CohortController extends Controller
     public function show(Cohort $cohort): JsonResponse
     {
         $cohort->load(['centre', 'programme', 'version', 'facilitators']);
-        $enrolments = Enrolment::query()->with('learner')->where('cohort_id', $cohort->id)->get()
+        $enrolments = Enrolment::query()->with(['learner', 'induction'])->where('cohort_id', $cohort->id)->get()
             ->sortBy(fn (Enrolment $e) => [in_array($e->status, Enrolment::CURRENT, true) ? 0 : 1, $e->learner->surname, $e->learner->first_names])->values();
         $counts = $enrolments->countBy('status')->all();
 
