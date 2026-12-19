@@ -42,4 +42,26 @@ describe('U7-5b ready for exit', () => {
       expect(JSON.parse(String((post![1] as RequestInit).body))).toMatchObject({ cohort_id: 'c1', summary: 'ID copy is not certified.' });
     });
   });
+  it('SF-4d: shows what is still missing for the verification visit and lets staff tick a check with a note', async () => {
+    const verification = { percent: 50, ready: 2, total: 4, learners: 2, sections: [
+      { key: 'provider', items: [{ key: 'accreditation', kind: 'auto', done: true, detail: { number: 'SDP-77', expires: '2028-01-01' } }, { key: 'policies', kind: 'tick', done: false, note: null, by: null }] },
+      { key: 'learners', items: [{ key: 'induction', kind: 'auto', done: false, detail: { have: 1, of: 2 }, missing: ['Lindiwe Ndlovu'] }, { key: 'attendance', kind: 'auto', done: true, detail: { sessions: 12 } }] },
+    ] };
+    const calls = mockApi({ '/cohorts/c1': { data: detail }, '/cohorts/c1/exit': { data: exit }, '/seta-queries': { data: [] },
+      '/cohorts/c1/verification': { data: verification }, '/cohorts/c1/verification/policies': { data: verification } },
+    session({ permissions: ['classes.view', 'learners.view', 'learners.manage'], navigation: nav('admin', 'admin.cohorts') }));
+    renderAt('/admin/cohorts/c1');
+    const card = within(await screen.findByRole('region', { name: 'Moderation and verification readiness' }));
+    expect(await card.findByText('2 of 4 ready')).toBeInTheDocument();
+    expect(card.getByText('1 of 2 learners')).toBeInTheDocument();
+    expect(card.getByText('Still to do: Lindiwe Ndlovu')).toBeInTheDocument();
+    expect(card.getByText('12 sessions recorded')).toBeInTheDocument();
+    const label = 'QMS policies in place: assessment, moderation, appeals and grievances, confidentiality, record keeping';
+    fireEvent.change(card.getByLabelText(`Note for ${label}`), { target: { value: 'QMS v3, file 2' } });
+    fireEvent.click(card.getByLabelText(`Done: ${label}`));
+    await waitFor(() => {
+      const put = calls.mock.calls.find(([u, i]) => String(u).endsWith('/cohorts/c1/verification/policies') && (i as RequestInit | undefined)?.method === 'PUT');
+      expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ done: true, note: 'QMS v3, file 2' });
+    });
+  });
 });
