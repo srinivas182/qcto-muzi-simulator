@@ -38,7 +38,10 @@ final class JourneyFixesTest extends AccessTestCase
     public function test_the_centres_page_lists_and_edits_each_centre(): void
     {
         $h = $this->bearer($this->admin);
-        $row = collect($this->fresh()->getJson($this->url('/centres/directory'), $h)->assertOk()->json('data.centres'))->firstWhere('id', $this->soweto);
+        $this->person($this->ubuntu, 'learner'); // learners are not counted as staff
+        $list = $this->fresh()->getJson($this->url('/centres/directory'), $h)->assertOk()->json('data');
+        $this->assertSame(1, $list['all_centre_staff']); // the admin
+        $row = collect($list['centres'])->firstWhere('id', $this->soweto);
         $this->assertSame(['name' => 'Soweto', 'staff' => 0, 'classes' => 0, 'learners' => 0, 'seats' => 0], array_intersect_key($row, array_flip(['name', 'staff', 'classes', 'learners', 'seats'])));
 
         $this->fresh()->patchJson($this->url("/centres/{$this->soweto}"), ['name' => 'Soweto campus', 'email' => 'not-an-email'], $h)->assertUnprocessable()->assertJsonValidationErrors('email');
