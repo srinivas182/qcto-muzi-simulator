@@ -44,18 +44,31 @@ final class TemplateFields
     /**
      * HQ or the provider confirms what fills each field. In a provider's copy, fields HQ made required stay required.
      *
-     * @param  list<array{id: string, source?: string|null, required?: bool}>  $changes
+     * @param  list<array{id: string, source?: string|null, required?: bool, remove?: bool, anchor?: array<string, mixed>}>  $changes
+     * @param  list<array{label?: string, source?: string|null, required?: bool, anchor: array<string, mixed>}>  $added  SF-2: fields placed on a flat PDF
      */
-    public function confirm(DocumentTemplateVersion $version, array $changes): void
+    public function confirm(DocumentTemplateVersion $version, array $changes, array $added = []): void
     {
         if ($version->published_at !== null) {
             throw ValidationException::withMessages(['fields' => 'A published version cannot change. Upload a new version.']);
         }
         $this->detect($version);
         $fields = $version->fields()->get()->keyBy('id');
-        DB::transaction(function () use ($changes, $fields, $version): void {
+        DB::transaction(function () use ($changes, $added, $fields, $version): void {
             foreach ($changes as $c) {
                 $field = $fields->get($c['id']) ?? throw ValidationException::withMessages(['fields' => 'Unknown field.']);
+                $placed = ($field->anchor['type'] ?? '') === 'pos';
+                if (($c['remove'] ?? false) === true) { // SF-2: only a field placed on a flat PDF can be taken off
+                    if (! $placed || $field->locked) {
+                        throw ValidationException::withMessages(['fields' => "\"{$field->label}\" cannot be removed."]);
+                    }
+                    $field->delete();
+
+                    continue;
+                }
+                if (isset($c['anchor']) && $placed) {
+                    $field->anchor = self::place($c['anchor'], (int) $field->anchor['page']);
+                }
                 $source = array_key_exists('source', $c) ? $c['source'] : $field->source;
                 if ($source !== null && ! FieldDictionary::exists($source)) {
                     throw ValidationException::withMessages(['fields' => "Unknown source {$source}."]);
@@ -66,6 +79,19 @@ final class TemplateFields
                 }
                 $kind = $source === null ? $field->kind : (str_starts_with($source, 'sign.') ? 'signature' : (str_starts_with($source, 'date.') && str_ends_with($source, '_signed') ? 'date' : (FieldDictionary::KEYS[$source][1] ?? 'text')));
                 $field->update(['source' => $source, 'required' => $required, 'kind' => $kind]);
+            }
+            $position = (int) $version->fields()->max('position');
+            foreach ($added as $a) { // SF-2: a field HQ placed on a flat PDF by hand
+                $source = $a['source'] ?? null;
+                if ($source !== null && ! FieldDictionary::exists($source)) {
+                    throw ValidationException::withMessages(['fields' => "Unknown source {$source}."]);
+                }
+                $kind = $source === null ? 'text' : (str_starts_with($source, 'sign.') ? 'signature' : (FieldDictionary::KEYS[$source][1] ?? 'date'));
+                DocumentTemplateField::query()->create([
+                    'tenant_id' => $version->tenant_id, 'version_id' => $version->id, 'position' => ++$position, 'label' => mb_substr(trim((string) ($a['label'] ?? '')) ?: ($source !== null ? FieldDictionary::label($source) : 'Field'), 0, 160),
+                    'kind' => $kind, 'source' => $source, 'suggested' => null, 'required' => (bool) ($a['required'] ?? $source !== null), 'locked' => false,
+                    'anchor' => self::place($a['anchor'], (int) ($a['anchor']['page'] ?? 1)),
+                ]);
             }
             $version->update(['fields_confirmed_at' => now()]);
         });
@@ -88,7 +114,39 @@ final class TemplateFields
     public static function present(DocumentTemplateField $f): array
     {
         return ['id' => $f->id, 'position' => $f->position, 'label' => $f->label, 'kind' => $f->kind, 'source' => $f->source,
-            'source_label' => $f->source !== null ? FieldDictionary::label($f->source) : null, 'suggested' => $f->suggested, 'required' => $f->required, 'locked' => $f->locked];
+            'source_label' => $f->source !== null ? FieldDictionary::label($f->source) : null, 'suggested' => $f->suggested, 'required' => $f->required, 'locked' => $f->locked,
+            // SF-2: where a field sits on a flat PDF's page (points from the top-left)
+            'place' => ($f->anchor['type'] ?? '') === 'pos' ? array_intersect_key($f->anchor, array_flip(['page', 'x', 'y', 'w', 'h'])) : null];
+    }
+
+    /**
+     * SF-2: a checked place on a page.
+     *
+     * @param  array<string, mixed>  $a
+     * @return array{type: string, page: int, x: float, y: float, w: float, h: float}
+     */
+    private static function place(array $a, int $page): array
+    {
+        $n = fn (string $k, float $min, float $max, float $default) => max($min, min($max, is_numeric($a[$k] ?? null) ? (float) $a[$k] : $default));
+
+        return ['type' => 'pos', 'page' => max(1, min(50, isset($a['page']) && is_numeric($a['page']) ? (int) $a['page'] : $page)),
+            'x' => round($n('x', 0, 2000, 40), 1), 'y' => round($n('y', 0, 2000, 40), 1), 'w' => round($n('w', 20, 1200, 160), 1), 'h' => round($n('h', 6, 60, 12), 1)];
+    }
+
+    /**
+     * SF-2: the pages of a PDF version (size in points), for placing fields on them.
+     *
+     * @return list<array{w: float, h: float}>
+     */
+    public static function pages(DocumentTemplateVersion $version): array
+    {
+        if ($version->file_type !== 'pdf') {
+            return [];
+        }
+        $run = Process::timeout(30)->run(['pdfinfo', '-f', '1', '-l', '50', Storage::disk('local')->path($version->file_path)]);
+        preg_match_all('/^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)/m', $run->output(), $m, PREG_SET_ORDER);
+
+        return array_map(fn (array $x) => ['w' => (float) $x[1], 'h' => (float) $x[2]], $m);
     }
 
     /** @return list<array{label: string, kind: string, source: string|null, anchor: array<string, mixed>}> */
@@ -183,6 +241,7 @@ final class TemplateFields
             $out[] = ['label' => $label, 'kind' => $s['kind'], 'source' => $s['source'], 'anchor' => ['type' => 'pdf', 'name' => trim($name[1])]];
         }
 
-        return $out;
+        // SF-2: a flat PDF (no form fields): fields are suggested beside the form's own labels, placed on the page.
+        return $out !== [] ? $out : FlatPdfFields::detect($path);
     }
 }

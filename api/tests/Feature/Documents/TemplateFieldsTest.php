@@ -194,4 +194,71 @@ final class TemplateFieldsTest extends AccessTestCase
         app(TenantContext::class)->clear();
         $this->assertInstanceOf(GeneratedDocuments::class, app(GeneratedDocuments::class));
     }
+
+    /** SF-2: a flat PDF form (no form fields), printed the way SETA forms are. */
+    private function flatForm(): UploadedFile
+    {
+        $at = fn (int $x, int $y, string $t) => "<div style=\"position:absolute;left:{$x}pt;top:{$y}pt;font-size:10pt\">{$t}</div>";
+        $dompdf = new \Dompdf\Dompdf;
+        $dompdf->loadHtml('<html><body style="margin:0;font-family:DejaVu Sans">'.$at(40, 40, '<b>TERMINATIONS AND ABSCONSION FORM</b>')
+            .$at(40, 100, 'SURNAME:').$at(40, 130, 'ID NUMBER').$at(40, 160, 'CELL NUMBER').$at(40, 190, 'MIDDLE NAME').'</body></html>');
+        $dompdf->setPaper('A4');
+        $dompdf->render();
+        $file = sys_get_temp_dir().'/flat-'.uniqid().'.pdf';
+        file_put_contents($file, (string) $dompdf->output());
+
+        return new UploadedFile($file, 'SSETA termination form.pdf', 'application/pdf', null, true);
+    }
+
+    public function test_a_flat_pdf_form_gets_fields_beside_its_labels_hq_moves_adds_and_removes_them_and_the_values_are_written_on_the_page(): void
+    {
+        $list = $this->fresh()->getJson($this->url('/platform/templates', self::HQ), $this->h($this->hq))->json('data.templates');
+        $termination = collect($list)->firstWhere('kind', 'termination_report');
+        $t = $this->fresh()->post($this->url("/platform/templates/{$termination['id']}/versions", self::HQ), ['file' => $this->flatForm()], $this->h($this->hq))->assertCreated()->json('data');
+        $base = "/platform/templates/{$termination['id']}/versions/{$t['draft']['id']}";
+        $data = $this->fresh()->getJson($this->url("{$base}/fields", self::HQ), $this->h($this->hq))->assertOk()->json('data');
+        $this->assertCount(1, $data['pages']);
+        $this->assertEqualsWithDelta(595.3, $data['pages'][0]['w'], 1);
+        $by = collect($data['fields'])->keyBy('source');
+        $this->assertSame(['learner.surname', 'learner.id_number', 'learner.phone'], $by->keys()->all()); // "MIDDLE NAME" is not on the record
+        $this->assertSame(1, $by['learner.id_number']['place']['page']);
+        $this->assertGreaterThan(90, $by['learner.id_number']['place']['x']); // just right of the label
+        $this->assertEqualsWithDelta(30, $by['learner.id_number']['place']['y'] - $by['learner.surname']['place']['y'], 4); // on its label's line
+        $this->fresh()->get($this->url("{$base}/pages/1", self::HQ), $this->h($this->hq))->assertOk()->assertHeader('Content-Type', 'image/png');
+
+        // HQ moves the ID number, takes the phone off and places the programme title by hand.
+        $this->fresh()->putJson($this->url("{$base}/fields", self::HQ), [
+            'fields' => [['id' => $by['learner.id_number']['id'], 'anchor' => ['x' => 200, 'y' => 128, 'w' => 180, 'h' => 12]], ['id' => $by['learner.phone']['id'], 'remove' => true]],
+            'add' => [['label' => 'Learnership', 'source' => 'programme.title', 'anchor' => ['page' => 1, 'x' => 40, 'y' => 260, 'w' => 300, 'h' => 12]]],
+        ], $this->h($this->hq))->assertOk()->assertJsonPath('data.confirmed', true);
+        $after = collect($this->fresh()->getJson($this->url("{$base}/fields", self::HQ), $this->h($this->hq))->json('data.fields'))->keyBy('source');
+        $this->assertSame(['learner.surname', 'learner.id_number', 'programme.title'], $after->keys()->all());
+        $this->assertSame(200.0, (float) $after['learner.id_number']['place']['x']);
+        $this->fresh()->putJson($this->url("{$base}/fields", self::HQ), ['fields' => [], 'add' => [['source' => 'learner.nonsense', 'anchor' => ['page' => 1, 'x' => 1, 'y' => 1]]]], $this->h($this->hq))->assertUnprocessable();
+        $this->fresh()->postJson($this->url("{$base}/publish", self::HQ), [], $this->h($this->hq))->assertOk();
+
+        // The provider's draft: the values are written on the form's own page.
+        $doc = $this->fresh()->postJson($this->url('/documents'), ['kind' => 'termination_report', 'enrolment_id' => $this->enrolment], $this->h($this->tp))->assertCreated()->json('data');
+        $text = $this->pdfText((string) $this->fresh()->get($this->url("/documents/{$doc['id']}/file"), $this->h($this->tp))->assertOk()->streamedContent());
+        foreach (['TERMINATIONS AND ABSCONSION FORM', 'Ndlovu', self::ID, 'Technical Support', 'Developed and Maintained by Mayura Consultancy Services'] as $want) {
+            $this->assertStringContainsString($want, $text);
+        }
+        $this->assertStringNotContainsString('825550101', $text); // the phone field was taken off
+    }
+
+    public function test_an_excel_form_is_kept_as_a_pdf_to_place_fields_on(): void
+    {
+        $dir = sys_get_temp_dir().'/xls-'.uniqid();
+        mkdir($dir);
+        file_put_contents("{$dir}/report.csv", "FACILITATION REPORT\nCompany name,\nSDL number,\nAccreditation number,\n");
+        Process::timeout(90)->env(['HOME' => $dir])->run(['soffice', '-env:UserInstallation=file://'.$dir.'/profile', '--headless', '--convert-to', 'xlsx', '--outdir', $dir, "{$dir}/report.csv"]);
+        $this->assertFileExists("{$dir}/report.xlsx");
+        $list = $this->fresh()->getJson($this->url('/platform/templates', self::HQ), $this->h($this->hq))->json('data.templates');
+        $report = collect($list)->firstWhere('kind', 'monitoring_report');
+        $t = $this->fresh()->post($this->url("/platform/templates/{$report['id']}/versions", self::HQ), ['file' => new UploadedFile("{$dir}/report.xlsx", 'Facilitation Report.xlsx', null, null, true)], $this->h($this->hq))
+            ->assertCreated()->json('data');
+        $this->assertSame(['pdf', 'Facilitation Report.pdf'], [$t['draft']['file_type'], $t['draft']['file_name']]);
+        $fields = $this->fresh()->getJson($this->url("/platform/templates/{$report['id']}/versions/{$t['draft']['id']}/fields", self::HQ), $this->h($this->hq))->json('data.fields');
+        $this->assertContains('employer.sdl_number', array_column($fields, 'source'));
+    }
 }

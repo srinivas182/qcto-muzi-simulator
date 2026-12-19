@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Lock, Sparkles } from 'lucide-react';
 import { Badge, Button, Drawer, Skeleton, inputClass, useToast } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import type { Place } from './TemplatePages';
 
-type Field = { id: string; position: number; label: string; kind: 'text' | 'date' | 'signature'; source: string | null; source_label: string | null; suggested: string | null; required: boolean; locked: boolean };
-type Data = { fields: Field[]; confirmed: boolean; published: boolean; editable: boolean; dictionary: { key: string; label: string }[] };
+const TemplatePages = lazy(() => import('./TemplatePages').then((m) => ({ default: m.TemplatePages })));
+
+type Field = { id: string; position: number; label: string; kind: 'text' | 'date' | 'signature'; source: string | null; source_label: string | null; suggested: string | null; required: boolean; locked: boolean; place?: Place | null; moved?: boolean; isNew?: boolean };
+type Data = { fields: Field[]; confirmed: boolean; published: boolean; editable: boolean; dictionary: { key: string; label: string }[]; pages?: { w: number; h: number }[] };
 
 /**
  * U7-1b: the fields found in a template version and what fills each one. HQ or the provider accepts the
@@ -19,23 +22,38 @@ export default function TemplateFields({ base, templateId, versionId, title, onC
   const url = `${base}/${templateId}/versions/${versionId}/fields`;
   const q = useQuery({ queryKey: ['template-fields', versionId], queryFn: async () => (await api<{ data: Data }>(url)).data });
   const [rows, setRows] = useState<Field[]>([]);
-  useEffect(() => { if (q.data) setRows(q.data.fields); }, [q.data]);
+  const [removed, setRemoved] = useState<string[]>([]);
+  useEffect(() => { if (q.data) { setRows(q.data.fields); setRemoved([]); } }, [q.data]);
   const save = useMutation({
-    mutationFn: (fields: Field[]) => api<{ data: Data }>(url, { method: 'PUT', body: { fields: fields.map((f) => ({ id: f.id, source: f.source, required: f.required })) } }),
+    mutationFn: (fields: Field[]) => api<{ data: Data }>(url, { method: 'PUT', body: {
+      fields: [...fields.filter((f) => !f.isNew).map((f) => ({ id: f.id, source: f.source, required: f.required, ...(f.moved && f.place ? { anchor: f.place } : {}) })), ...removed.map((id) => ({ id, remove: true }))],
+      // SF-2: fields HQ placed by hand on a flat PDF
+      add: fields.filter((f) => f.isNew).map((f) => ({ label: f.label, source: f.source, required: f.required, anchor: f.place })),
+    } }),
     onSuccess: () => { toast(t('dt.fieldsSaved')); void qc.invalidateQueries({ queryKey: ['template-fields', versionId] }); void qc.invalidateQueries({ queryKey: ['templates'] }); onClose(); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
   const set = (id: string, patch: Partial<Field>) => setRows((r) => r.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  const pageUrl = useCallback((n: number) => `${base}/${templateId}/versions/${versionId}/pages/${n}`, [base, templateId, versionId]);
   const d = q.data;
   const typed = rows.filter((f) => f.source === null && f.kind !== 'signature').length;
 
   return (
-    <Drawer open onClose={onClose} title={t('dt.fieldsTitle', { title })} subtitle={t('dt.fieldsHint')}>
+    <Drawer open onClose={onClose} title={t('dt.fieldsTitle', { title })} subtitle={t('dt.fieldsHint')} width="max-w-3xl">
       {!d ? <Skeleton className="h-64 rounded-xl" /> : (
         <div className="space-y-4">
           <p className="text-[13px] text-muted">{d.fields.length === 0 ? t('dt.noFields') : t('dt.fieldsFound', { n: d.fields.length, typed })}</p>
           {d.editable && d.fields.length > 0 && (
             <Button variant="secondary" icon={<Sparkles className="size-4" />} onClick={() => save.mutate(rows.map((f) => (f.locked ? f : { ...f, source: f.suggested })))} disabled={save.isPending}>{t('dt.acceptAll')}</Button>
+          )}
+          {(d.pages?.length ?? 0) > 0 && (
+            <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
+              <TemplatePages pageUrl={pageUrl} pages={d.pages!} editable={d.editable} dictionary={d.dictionary}
+                fields={rows.filter((f) => f.place).map((f) => ({ id: f.id, label: f.label, source: f.source, place: f.place ?? null, isNew: f.isNew }))}
+                onMove={(id, place) => set(id, { place, moved: true })}
+                onRemove={(id) => { setRows((r) => r.filter((f) => f.id !== id)); if (!id.startsWith('new-')) setRemoved((x) => [...x, id]); }}
+                onAdd={(source, place) => setRows((r) => [...r, { id: `new-${Date.now()}`, position: r.length, label: d.dictionary.find((o) => o.key === source)?.label ?? source, kind: 'text', source, source_label: null, suggested: null, required: true, locked: false, place, isNew: true }])} />
+            </Suspense>
           )}
           <ul className="divide-y divide-line rounded-xl border border-line">
             {rows.map((f) => (
