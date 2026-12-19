@@ -51,6 +51,28 @@ final class Claude
      */
     public function json(string $system, string $prompt, int $maxTokens = 4000, array $documents = []): array
     {
+        try {
+            return $this->ask($system, $prompt, $maxTokens, $documents);
+        } catch (AnswerCutOff $e) {
+            // 19 Dec 2026: a long answer (a simulator job, a test's questions) hit the length cap. Ask once more with
+            // twice the room instead of failing the item, so a programme builds in one run.
+            if ($maxTokens >= self::MAX_TOKENS) {
+                throw $e;
+            }
+
+            return $this->ask($system, $prompt, min(self::MAX_TOKENS, $maxTokens * 2), $documents);
+        }
+    }
+
+    /** The most a single answer may use when a cut-off answer is retried. */
+    public const MAX_TOKENS = 16000;
+
+    /**
+     * @param  list<array{media_type: string, data: string}>  $documents
+     * @return array<string, mixed>
+     */
+    private function ask(string $system, string $prompt, int $maxTokens, array $documents): array
+    {
         if (! $this->configured()) {
             throw new RuntimeException('AI drafting is not set up: add ANTHROPIC_API_KEY.');
         }
@@ -71,7 +93,7 @@ final class Claude
         }
         AiUsage::record($this->model(), (int) $res->json('usage.input_tokens', 0), (int) $res->json('usage.output_tokens', 0)); // U4-1: tokens only
         if ($res->json('stop_reason') === 'max_tokens') {
-            throw new RuntimeException('The AI draft was too long and was cut off. Try a smaller batch (for example fewer questions).');
+            throw new AnswerCutOff('The AI draft was too long and was cut off, even with extra room. Try a smaller batch (for example fewer questions).');
         }
         $text = collect((array) $res->json('content'))->where('type', 'text')->pluck('text')->implode('');
         $start = strpos($text, '{');
