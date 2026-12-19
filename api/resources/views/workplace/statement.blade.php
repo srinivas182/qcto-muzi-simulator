@@ -5,7 +5,6 @@
 <meta charset="utf-8">
 <title>Statement of Work Experience — {{ $learner->fullName() }}</title>
 <style>
-  @page { margin: 24mm 18mm 22mm 18mm; }
   body { font-family: 'DejaVu Sans', sans-serif; font-size: 10pt; color: #1b1d29; }
   h1 { font-size: 17pt; margin: 0 0 2pt; }
   h2 { font-size: 11pt; margin: 14pt 0 4pt; text-transform: uppercase; letter-spacing: .5pt; color: #626679; }
@@ -17,13 +16,12 @@
   .grid td { border-bottom: 1pt solid #eceef4; padding: 5pt 4pt; vertical-align: top; }
   .num { text-align: right; white-space: nowrap; }
   .box { background: #f4f5fa; padding: 8pt 10pt; margin-top: 14pt; }
-  footer { position: fixed; bottom: -12mm; left: 0; right: 0; text-align: center; font-size: 8pt; color: #626679; }
 </style>
 </head>
 <body>
-<footer>Developed and Maintained by Mayura Consultancy Services · www.mayuraconsultancy.com</footer>
+@include('documents.letterhead', ['lh' => $lh, 'doc' => $doc, 'qr' => $qr])
 <h1>Statement of Work Experience</h1>
-<div class="muted">{{ $tenant->legal_name ?: $tenant->name }}@if ($tenant->accreditation_number) · QCTO accreditation {{ $tenant->accreditation_number }}@endif</div>
+<div class="muted">Document {{ $doc->number }}</div>
 
 <h2>Learner</h2>
 <table class="facts">
@@ -59,7 +57,8 @@
 <div class="box">
   Each day above was confirmed electronically by the workplace mentor, either signed in to a mentor account or through a link
   opened with a one-time code sent to the mentor's registered phone. The full record is kept in the provider's audit log.
-  Issued {{ $d($issued) }}. Reference {{ $reference }}.
+  Issued {{ $d($issued) }} as document {{ $doc->number }}.
 </div>
+@include('documents.signature', ['lh' => $lh])
 </body>
 </html>

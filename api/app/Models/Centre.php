@@ -21,6 +21,9 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string|null $code
  * @property int $geofence_radius_m
+ * @property string|null $address
+ * @property string|null $phone SF-3a: shown on documents for this centre
+ * @property string|null $email SF-3a
  * @property Carbon|null $plan_until CP-2: the centre plan is paid up to this date
  */
 class Centre extends Model
@@ -34,7 +37,7 @@ class Centre extends Model
         static::addGlobalScope('centre', LimitedToCentres::byColumn('id', picker: false));
     }
 
-    protected $fillable = ['name', 'code', 'address', 'latitude', 'longitude', 'geofence_radius_m', 'plan_until'];
+    protected $fillable = ['name', 'code', 'address', 'latitude', 'longitude', 'geofence_radius_m', 'plan_until', 'phone', 'email'];
 
     protected function casts(): array
     {

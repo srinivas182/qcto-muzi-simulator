@@ -28,6 +28,7 @@ export const routes: RouteObject[] = [
       { path: 'try', lazy: page(() => import('../pages/public/Try')) }, // public (W6.2): try a simulator from the academy's website
       { path: 'presenter-trial/:token', lazy: page(() => import('../pages/public/PresenterTrialReview')) }, // public (A3): the prospect's blind presenter trial
       { path: 'badge/:token', lazy: page(() => import('../pages/public/Badge')) }, // public (J2): a learner's shared unit badge
+      { path: 'verify/:code', lazy: page(() => import('../pages/public/VerifyDocument')) }, // public (SF-3a): the QR check on issued documents
       { path: 'start', lazy: page(() => import('../pages/public/StartAcademy')) }, // public (CP-3): set up an academy (HQ approves)
       { path: 'start/:token', lazy: page(() => import('../pages/public/StartAcademy')) }, // public (CP-3): HQ's set-up link
       { path: 'try/:slug', lazy: page(() => import('../pages/public/Try')) }, // public (W8): each programme's guided taster
