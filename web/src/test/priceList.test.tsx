@@ -6,7 +6,7 @@ import { mockApi, nav, renderAt, session } from './harness';
 afterEach(() => vi.unstubAllGlobals());
 
 const data: PriceListData = {
-  centre_year_cents: 1200000, centre_month_cents: null, public_signup: false, vat_rate: 15, includes: ['Attendance with selfie and location check-in'],
+  centre_year_cents: 1200000, centre_month_cents: null, public_signup: false, vat_rate: 15, trial_days: 30, trial_programmes: 2, signup_approval: false, includes: ['Attendance with selfie and location check-in'],
   bundles: [{ kind: 'sms', label: 'SMS messages', size: 1000, cents: 35000 }, { kind: 'whatsapp', label: 'WhatsApp messages', size: 0, cents: 0 }, { kind: 'home_affairs', label: 'Home Affairs ID checks', size: 0, cents: 0 }],
   programmes: [
     { code: 'technical-support', title: 'Technical Support', prefix: 'TS', min_seats: 10, prices: [{ from_seats: 10, unit_price_cents: 250000 }, { from_seats: 50, unit_price_cents: 210000 }] },
@@ -25,7 +25,7 @@ describe('CP-2 HQ price list', () => {
     expect(await screen.findByText('No seat price yet: providers cannot buy this programme.')).toBeInTheDocument();
     expect(screen.getByLabelText('Per centre per year (R)')).toHaveValue('12000.00');
     fireEvent.change(screen.getByLabelText('Per centre per month, optional (R)'), { target: { value: '1100' } });
-    fireEvent.click(screen.getByLabelText('Let providers sign up from the website (HQ approves each one)'));
+    fireEvent.click(screen.getByLabelText('Let academies sign up from the website'));
     fireEvent.click(screen.getByRole('button', { name: 'Save price list' }));
     await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/platform/price-list') && (i as RequestInit | undefined)?.method === 'PUT')).toBe(true));
     const put = calls.mock.calls.find(([u, i]) => String(u).endsWith('/platform/price-list') && (i as RequestInit | undefined)?.method === 'PUT');

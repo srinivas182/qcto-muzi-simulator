@@ -68,8 +68,8 @@ describe('CP-3 set up an academy', () => {
     renderAt('/hq/signups');
 
     fireEvent.click(await screen.findByRole('button', { name: /Kasi Skills Academy/ }));
-    expect(screen.getByText('Soweto (Johannesburg)')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText(/On account/));
+    expect(await screen.findByText('Soweto (Johannesburg)')).toBeInTheDocument();
+    fireEvent.click(await screen.findByLabelText(/On account/));
     fireEvent.click(screen.getByRole('button', { name: 'Approve and create' }));
     await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/s1/approve'))).toBe(true));
     expect(body(calls, '/s1/approve')).toEqual({ on_account: true });

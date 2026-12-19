@@ -9,7 +9,7 @@ import { useI18n } from '../../lib/i18n';
 
 type Status = 'invited' | 'pending' | 'approved' | 'rejected';
 export type SignupRow = {
-  id: string; source: 'hq_link' | 'public'; status: Status; email: string; name: string | null; on_account: boolean; reason: string | null;
+  id: string; source: 'hq_link' | 'public'; status: Status; email: string; name: string | null; on_account: boolean; trial?: boolean; reason: string | null;
   academy: { name?: string; slug?: string; registration_number?: string; accreditation_number?: string; phone?: string };
   centres: { ref: string; name: string; town?: string | null }[];
   quote: { lines: { description: string; amount_cents: number }[]; total_cents: number; renews_on: string } | null;
@@ -18,14 +18,16 @@ export type SignupRow = {
 
 const KEY = ['hq-signups'] as const;
 const TONE = { invited: 'neutral', pending: 'warning', approved: 'success', rejected: 'danger' } as const;
-const FILTERS: Status[] = ['pending', 'invited', 'approved', 'rejected'];
+const FILTERS: Status[] = ['approved', 'pending', 'invited', 'rejected'];
 
 /** CP-3: HQ sends set-up links and approves or turns down public sign-ups. */
 export default function Signups() {
   const { t } = useI18n();
-  const [filter, setFilter] = useState<Status>('pending');
+  const [picked, setFilter] = useState<Status | null>(null);
   const [open, setOpen] = useState<SignupRow | 'invite' | null>(null);
   const q = useQuery({ queryKey: KEY, queryFn: async () => (await api<{ data: SignupRow[]; public_signup: boolean }>('/platform/signups')) });
+  // Waiting ones first when there are any; otherwise the academies created (public sign-ups are created at once).
+  const filter: Status = picked ?? ((q.data?.data ?? []).some((r) => r.status === 'pending') ? 'pending' : 'approved');
   const rows = (q.data?.data ?? []).filter((r) => r.status === filter);
   const count = (s: Status) => (q.data?.data ?? []).filter((r) => r.status === s).length;
 
@@ -45,7 +47,7 @@ export default function Signups() {
             <button key={r.id} type="button" onClick={() => setOpen(r)} className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left hover:bg-surface-2">
               <span>
                 <span className="block text-[15px] font-semibold text-ink">{r.academy.name ?? r.email}</span>
-                <span className="block text-[13px] text-muted">{[r.name, r.email, t(r.source === 'public' ? 'su.public' : 'su.link')].filter(Boolean).join(' · ')}</span>
+                <span className="block text-[13px] text-muted">{[r.name, r.email, t(r.source === 'public' ? 'su.public' : 'su.link'), r.trial ? t('su.trial') : null].filter(Boolean).join(' · ')}</span>
               </span>
               <span className="flex items-center gap-3">
                 {r.quote && <span className="text-[14px] font-semibold tabular-nums text-ink">{formatZar(r.quote.total_cents)}</span>}

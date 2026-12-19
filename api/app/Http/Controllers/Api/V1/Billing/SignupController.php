@@ -87,7 +87,7 @@ final class SignupController extends Controller
         $data = $request->validate($this->cartRules() + [
             'academy' => ['required', 'array'], 'academy.name' => ['required', 'string', 'min:2', 'max:120'], 'academy.slug' => ['nullable', 'string', 'max:40'],
             'academy.registration_number' => ['nullable', 'string', 'max:40'], 'academy.accreditation_number' => ['nullable', 'string', 'max:40'],
-            'name' => ['required', 'string', 'min:2', 'max:120'], 'email' => [$link === null ? 'required' : 'nullable', 'email:rfc', 'max:190'], 'phone' => ['nullable', 'string', 'max:30'],
+            'name' => ['required', 'string', 'min:2', 'max:120'], 'email' => [$link === null ? 'required' : 'nullable', 'email:rfc', 'max:190'], 'phone' => ['nullable', 'string', 'max:30'], 'payment' => ['sometimes', 'in:trial,pay'],
             'consents' => ['required', 'array'], 'consents.terms' => ['accepted'], 'consents.popia_processing' => ['accepted'],
         ]);
         $data['centres'] ??= [];
@@ -101,6 +101,8 @@ final class SignupController extends Controller
             'status' => $signup->status,
             'academy_url' => $signup->tenant !== null ? 'https://'.DomainService::primaryHost($signup->tenant) : null,
             'email' => $signup->email,
+            'trial' => $signup->trial,
+            'trial_ends_on' => $signup->trial ? $signup->tenant?->renews_on?->toDateString() : null,
         ]], 201);
     }
 
@@ -108,7 +110,7 @@ final class SignupController extends Controller
     private function offerData(?Signup $link): array
     {
         $prices = $this->prices->present();
-        unset($prices['public_signup']);
+        unset($prices['public_signup'], $prices['signup_approval']);
 
         return $prices + ['open' => $link !== null || Signups::publicOpen(), 'renews_on' => PlanPricing::renewsOn(null)->toDateString(), 'platform_domain' => config('tenancy.platform_domain'),
             'link' => $link !== null ? ['email' => $link->email, 'name' => $link->name, 'academy' => $link->academy['name'] ?? null] : null];

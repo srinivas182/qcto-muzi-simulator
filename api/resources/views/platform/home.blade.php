@@ -27,6 +27,7 @@
     <a class="hide-s" href="#how">How it works</a>
     <a class="hide-s" href="#privacy">Privacy</a>
     <a href="{{ $hq }}">Sign in</a>
+    @if ($start)<a class="btn btn-o btn-sm hide-s" href="{{ $start }}">{{ $trial_days > 0 ? 'Start free trial' : 'Get started' }}</a>@endif
     <a class="btn btn-a btn-sm" href="{{ $demo }}">Book a demo</a>
   </nav>
 </div></header>
@@ -36,7 +37,8 @@
     <h1>Workplace practice for QCTO occupational programmes</h1>
     <p class="lead">Learners do the real job in 3D simulators on their phones, in their own language, before they reach the workplace. Your academy gets the attendance, assessment evidence and reports that QCTO and your SETA ask for.</p>
     <div class="cta">
-      @if ($try)<a class="btn btn-a" href="{{ $try }}">Try a simulator now</a>@endif
+      @if ($start)<a class="btn btn-a" href="{{ $start }}">{{ $trial_days > 0 ? "Start a free {$trial_days}-day trial" : 'Set up your academy' }}</a>@endif
+      @if ($try)<a class="btn {{ $start ? 'btn-o' : 'btn-a' }}" href="{{ $try }}">Try a simulator now</a>@endif
       <a class="btn btn-o" href="{{ $demo }}">Book a demo</a>
     </div>
   </div>

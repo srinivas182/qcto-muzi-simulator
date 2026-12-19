@@ -62,11 +62,12 @@ final class PlanPricing
      * @param  list<array<string, mixed>>  $cart
      * @return array{lines: list<array{type: string, description: string, centre: string|null, programme: string|null, quantity: int, unit_cents: int, months: int, amount_cents: int, kind?: string, size?: int, year_cents?: int, package?: string}>, subtotal_cents: int, vat_rate: float, vat_cents: int, total_cents: int, months: int, renews_on: string, includes: list<string>}
      */
-    public function quote(?Tenant $tenant, array $cart): array
+    public function quote(?Tenant $tenant, array $cart, ?Carbon $renewFrom = null): array
     {
         $settings = BillingSetting::current();
-        $renews = self::renewsOn($tenant);
-        $months = self::months($tenant?->renews_on);
+        // CP-5: a renewal is 12 months from the given date, and its seats are the whole count (nothing is "held").
+        $renews = $renewFrom !== null ? $renewFrom->copy()->addYear() : self::renewsOn($tenant);
+        $months = $renewFrom !== null ? 12 : self::months($tenant?->renews_on);
         $names = [];
         foreach ($cart as $item) {
             if (($item['type'] ?? null) === 'centre') {
@@ -109,7 +110,7 @@ final class PlanPricing
             $programme = Programme::query()->where('code', $code)->where('status', 'active')->first()
                 ?? throw ValidationException::withMessages(['cart' => "The programme {$code} is not on sale."]);
             $package = self::seatPackage($programme) ?? throw ValidationException::withMessages(['cart' => "{$programme->title} has no seat price yet."]);
-            $held = $tenant !== null ? (int) LicencePool::query()->where('programme_id', $programme->id)->whereIn('status', [LicencePool::ACTIVE, LicencePool::PENDING])->sum('seats') : 0;
+            $held = $tenant !== null && $renewFrom === null ? (int) LicencePool::query()->where('programme_id', $programme->id)->whereIn('status', [LicencePool::ACTIVE, LicencePool::PENDING])->sum('seats') : 0;
             $total = $held + array_sum(array_map(fn ($i) => (int) $i['seats'], $items));
             if ($total < $package->min_seats) {
                 throw ValidationException::withMessages(['cart' => "{$programme->title} starts at {$package->min_seats} seats across your centres."]);

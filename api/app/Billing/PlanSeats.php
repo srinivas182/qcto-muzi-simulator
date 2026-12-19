@@ -41,6 +41,7 @@ final class PlanSeats
 
         return [
             'renews_on' => $tenant->renews_on?->toDateString(),
+            'trial' => PlanCheckout::onTrial($tenant), // CP-5: a free trial, turned into a paid plan by renewing
             'months_left' => PlanPricing::months($tenant->renews_on),
             'centre_year_cents' => $settings->centre_year_cents,
             'bundle_credits' => $tenant->bundle_credits,
