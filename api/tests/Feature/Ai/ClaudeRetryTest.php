@@ -6,6 +6,7 @@ namespace Tests\Feature\Ai;
 
 use App\Ai\AnswerCutOff;
 use App\Ai\Claude;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -13,6 +14,8 @@ use Tests\TestCase;
 /** 19 Dec 2026: an answer cut off at the length cap is asked for once more with twice the room. */
 final class ClaudeRetryTest extends TestCase
 {
+    use RefreshDatabase; // the AI usage it records must not reach other tests
+
     protected function setUp(): void
     {
         parent::setUp();
