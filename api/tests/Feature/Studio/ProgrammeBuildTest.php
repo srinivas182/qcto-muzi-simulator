@@ -519,7 +519,7 @@ final class ProgrammeBuildTest extends AccessTestCase
 
         $board = app(ProgrammeBuild::class)->board($p);
         $this->assertSame(1, $board['missing']['quiz']);
-        $this->assertSame(['checks' => 2], collect($board['outcomes'])->firstWhere('code', $code)['quiz']);
+        $this->assertSame(['checks' => 2, 'waiting' => 0], collect($board['outcomes'])->firstWhere('code', $code)['quiz']);
         $estimate = app(ProgrammeBuild::class)->estimate($p, ['assessment']);
         $this->assertSame(1, $estimate['counts']['quiz']);
         $this->assertSame(1, $estimate['make']['quizzes']);
@@ -535,5 +535,19 @@ final class ProgrammeBuildTest extends AccessTestCase
         $this->assertSame($code, $checks[9]['outcome']);
         $this->assertTrue($draft['review']['en']['ai']);
         $this->assertAudited('activities.quiz_topped_up');
+
+        // Not live for testing: the questions wait in the lesson's draft. The plan says so and a rebuild costs nothing.
+        $this->assertSame(['checks' => 2, 'waiting' => 8], collect(app(ProgrammeBuild::class)->board($p)['outcomes'])->firstWhere('code', $code)['quiz']);
+        $e = app(ProgrammeBuild::class)->estimate($p, ['assessment']);
+        $this->assertSame(1, $e['counts']['quiz']); // still in the plan (it has to go live) …
+        $this->assertSame(AiUsage::estimate(['quiz' => 0] + $e['counts'])['zar'], $e['estimate']['zar']); // … at no AI cost
+
+        // Live for testing: the next build puts the written questions live, with no new AI call.
+        app(TenantContext::class)->runAs(null, fn () => $p->forceFill(['pilot_live' => true])->save(), platform: true);
+        Http::fake(fn () => throw new \RuntimeException('no AI call expected'));
+        app(ProgrammeBuild::class)->make($p, $code, 'quiz', $this->adminUser);
+        $live = app(TenantContext::class)->runAs(null, fn () => Activity::query()->findOrFail($lesson->id), platform: true);
+        $this->assertCount(10, array_filter($live->content['blocks'], fn ($b) => $b['type'] === 'check'));
+        $this->assertSame(0, app(ProgrammeBuild::class)->board($p)['missing']['quiz']);
     }
 }
