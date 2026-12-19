@@ -55,6 +55,7 @@ use App\Http\Controllers\Api\V1\Learn\LearnListenController;
 use App\Http\Controllers\Api\V1\Learn\MessageController;
 use App\Http\Controllers\Api\V1\Learn\PathController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
+use App\Http\Controllers\Api\V1\Learn\WalletController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AvatarSettingsController;
@@ -224,6 +225,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/mentor/{token}/days', [MentorController::class, 'linkDays'])->name('mentor.days');
             Route::post('/mentor/{token}/days', [MentorController::class, 'linkDecide'])->name('mentor.decide');
             Route::post('/mentor/{token}/statement', [MentorController::class, 'linkSign'])->name('mentor.statement'); // SF-4b
+            Route::get('/learn/documents/file/{token}', [WalletController::class, 'file'])->middleware('throttle:30,1')->name('learn.documents.file'); // SF-4e-2: the app's one-time link
             Route::post('/invitations/{token}/code', [InvitationController::class, 'sendCode'])->name('invitations.code');
             Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
         });
@@ -504,6 +506,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::put('/learn/enrolments/{enrolment}/mastery/{code}/confidence', [PathController::class, 'masteryConfidence'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:60,1')->name('learn.mastery.confidence'); // P5-2
                 // U2-2: the mid-course and final assessments.
                 Route::get('/learn/messages', [MessageController::class, 'index'])->name('learn.messages'); // U5-1b
+                Route::get('/learn/documents', [WalletController::class, 'index'])->name('learn.documents'); // SF-4e-2
+                Route::post('/learn/documents/link', [WalletController::class, 'link'])->middleware('throttle:30,1')->name('learn.documents.link');
                 Route::post('/learn/messages/read', [MessageController::class, 'read'])->name('learn.messages.read');
                 Route::get('/learn/enrolments/{enrolment}/course-assessments', [CourseAssessmentController::class, 'index'])->whereUuid('enrolment')->name('learn.course-assessments');
                 Route::post('/learn/enrolments/{enrolment}/course-assessments/{stage}', [CourseAssessmentController::class, 'start'])->whereUuid('enrolment')->whereIn('stage', ['mid', 'final'])->middleware('throttle:10,1')->name('learn.course-assessments.start');
