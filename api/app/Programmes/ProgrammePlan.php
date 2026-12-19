@@ -32,6 +32,29 @@ final class ProgrammePlan
         private readonly AvatarVideos $avatar,
     ) {}
 
+    /**
+     * What a build makes, in the words every screen uses (19 Dec 2026: Build a programme and the Programmes page show the
+     * same plan).
+     *
+     * @param  array<string, int>  $missing  lesson · simulator · assessment · repair
+     * @return array{lessons: int, simulators: int, jobs: int, questions: int, tests: int, repairs: int}
+     */
+    public static function make(array $missing, bool $material): array
+    {
+        $lesson = (int) ($missing['lesson'] ?? 0);
+        $sim = (int) ($missing['simulator'] ?? 0);
+        $test = (int) ($missing['assessment'] ?? 0);
+
+        return [
+            'lessons' => $lesson,
+            // A simulator item makes one job per class task (up to three) when the programme has its own material.
+            'simulators' => $sim, 'jobs' => $material ? $sim * 2 : $sim,
+            'questions' => $test * ProgrammeBuild::QUESTIONS + $lesson * self::BANK_PER_LESSON,
+            'tests' => $test,
+            'repairs' => (int) ($missing['repair'] ?? 0), // held tests topped up and put live
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function for(Programme $programme): array
     {
@@ -55,14 +78,7 @@ final class ProgrammePlan
 
         return [
             'version' => $board['version'], 'outcomes' => $outcomes, 'material' => $material, 'live_as_made' => (bool) $programme->pilot_live,
-            'make' => [
-                'lessons' => $missing['lesson'],
-                // A simulator item makes one job per class task (up to three) when the programme has its own material.
-                'simulators' => $missing['simulator'], 'jobs' => $material ? $missing['simulator'] * 2 : $missing['simulator'],
-                'questions' => $missing['assessment'] * ProgrammeBuild::QUESTIONS + $missing['lesson'] * self::BANK_PER_LESSON,
-                'tests' => $missing['assessment'],
-                'repairs' => $missing['repair'], // 19 Dec 2026: held tests topped up and put live
-            ],
+            'make' => self::make($missing, $material),
             'ai' => ['zar' => $ai['zar'], 'items' => $ai['items'], 'ready' => $this->ai->configured()],
             'videos' => ['minutes' => $minutes, 'zar' => $videoZar, 'ready' => $this->avatar->configured(), 'balance' => $balance],
             'month' => $month,

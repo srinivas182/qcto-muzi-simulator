@@ -15,7 +15,7 @@ interface Topic { number: number; title: string; lessons: number; simulators: nu
 interface Totals { lessons: number; videos: number; simulators: number; pools: number; quizzes: number; bank: number; bank_target: number; reviews: number }
 interface Row { code: string; title: string; version: number | null; status: PStatus; topics: Topic[]; ready: number; partly: number; missing: number; percent: number; totals: Totals | null }
 interface Month { spent: number; budget: number | null; left: number | null; calls: number }
-interface Estimate { counts: Record<string, number>; estimate: { items: number; zar: number }; month: Month; ai: boolean }
+interface Estimate { counts: Record<string, number>; make: { lessons: number; jobs: number; questions: number; repairs: number }; estimate: { items: number; zar: number }; month: Month; ai: boolean }
 type Kind = 'lesson' | 'simulator' | 'assessment';
 
 const POOL = 6;
@@ -206,7 +206,12 @@ function Generate({ row, month, canBudget }: { row: Row; month: Month; canBudget
       {videos > 0 && <p className="mt-2 text-[13px] text-muted">{t('hp.videos', { n: videos })} <Link to={`/hq/programmes/${row.code}?tab=topics`} className="font-semibold text-brand hover:underline">{t('hp.videosLink')}</Link></p>}
       {e && (
         <div className="mt-3 rounded-xl bg-surface-2 p-3 text-[14px] text-ink">
-          <p className="font-semibold">{t('rd.cost', { n: e.estimate.items, zar: rand(e.estimate.zar) })}</p>
+          {e.estimate.items === 0 ? <p className="font-semibold">{t('bq.planNothing')}</p> : <>
+            {/* 19 Dec 2026: the same plan, in the same words, as Build a programme. */}
+            <p>{t('bq.planMakes', { lessons: e.make.lessons, jobs: e.make.jobs, questions: e.make.questions })}</p>
+            {e.make.repairs > 0 && <p className="mt-0.5">{t('bq.planRepairs', { n: e.make.repairs })}</p>}
+            <p className="mt-1 font-semibold">{t('bq.planAi')}: ≈ {rand(e.estimate.zar)}</p>
+          </>}
           <p className="mt-1 text-[13px] text-muted">{e.month.budget === null ? t('rd.noBudgetSet', { spent: rand(e.month.spent) }) : t('rd.budgetLine', { spent: rand(e.month.spent), budget: rand(e.month.budget), left: rand(e.month.left ?? 0) })}</p>
           {!e.ai && <p className="mt-2 font-semibold text-[#B42318]">{t('rd.noAi')}</p>}
           {over && <p className="mt-2 font-semibold text-[#B42318]">{t('rd.over')}</p>}
@@ -214,7 +219,7 @@ function Generate({ row, month, canBudget }: { row: Row; month: Month; canBudget
         </div>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button icon={<Sparkles className="size-4" />} loading={start.isPending} disabled={!e || !e.ai || over || e.estimate.items === 0} onClick={() => start.mutate()}>{e ? t('hp.genAll', { zar: rand(e.estimate.zar) }) : t('rd.generate')}</Button>
+        <Button icon={<Sparkles className="size-4" />} loading={start.isPending} disabled={!e || !e.ai || over || e.estimate.items === 0} onClick={() => start.mutate()}>{e ? t('bq.planBuild', { zar: rand(e.estimate.zar) }) : t('rd.generate')}</Button>
         <Link to={`/hq/programmes/${row.code}?tab=topics`} className="inline-flex h-10 items-center rounded-xl border border-line px-4 text-[14px] font-semibold text-ink hover:border-brand">{t('hp.choose')}</Link>
       </div>
       <BuildProgress code={row.code} canControl />

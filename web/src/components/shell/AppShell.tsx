@@ -66,7 +66,7 @@ function readFolded(): string[] {
  * see them all as they are.
  */
 export const TOP_IDS = ['admin', 'admin.cohorts', 'teach', 'admin.learners', 'admin.reports', 'admin.licences', 'assess', 'moderate', 'mentor', 'review',
-  'hq.programmes', 'hq.providers', 'hq.packages', 'hq.review', 'hq.settings'];
+  'hq.programmes', 'hq.providers', 'hq.prices', 'hq.review', 'hq.settings'];
 export const TOP_MAX = 5;
 
 export function topItems(items: NavItem[]): { top: NavItem[]; more: NavItem[] } {

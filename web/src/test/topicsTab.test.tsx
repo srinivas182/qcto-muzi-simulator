@@ -19,7 +19,7 @@ describe('U4-2 topic cards', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.includes('/topics')) return Response.json({ data: topics });
-      if (url.includes('/build/estimate')) return Response.json({ data: { counts: { lesson: 0, simulator: 1, assessment: 1 }, estimate: { items: 2, zar: 4.2 }, month: { left: null }, ai: true } });
+      if (url.includes('/build/estimate')) return Response.json({ data: { counts: { lesson: 0, simulator: 1, assessment: 1 }, make: { lessons: 0, jobs: 2, questions: 12, repairs: 0 }, estimate: { items: 2, zar: 4.2 }, month: { left: null }, ai: true } });
       if (url.endsWith('/build')) { posted.push(JSON.parse(String(init?.body))); return Response.json({ data: { status: 'running' } }, { status: 202 }); }
       return Response.json({}, { status: 404 });
     });
@@ -29,7 +29,7 @@ describe('U4-2 topic cards', () => {
     const drawer = await screen.findByRole('dialog');
     expect(within(drawer).getByText('3 questions: the topic quiz needs at least 5.')).toBeInTheDocument();
     expect(within(drawer).getByRole('link', { name: /Why a PC won’t boot/ })).toHaveAttribute('href', '/hq/programmes/technical-support/lessons/l1');
-    expect(await within(drawer).findByText('2 items, about R4.20.')).toBeInTheDocument();
+    expect(await within(drawer).findByText(/The build makes 0 lessons, about 2 simulator jobs and about 12 questions.*AI: ≈ R4\.20/)).toBeInTheDocument();
     fireEvent.click(within(drawer).getByRole('button', { name: "Generate what's missing" }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toEqual({ kinds: ['lesson', 'simulator', 'assessment'], outcomes: ['TS-US14938-SO1'], videos: false });

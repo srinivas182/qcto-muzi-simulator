@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, X } from 'lucide-react';
 import { formatZar } from '@simuwork/core';
@@ -118,7 +119,7 @@ function SeatPrices({ data }: { data: PriceListData }) {
   return (
     <Card className="p-5" aria-label={t('pl.seats')}>
       <h2 className="text-[16px] font-bold text-ink">{t('pl.seats')}</h2>
-      <p className="text-[13px] text-muted">{t('pl.seatsHint')}</p>
+      <p className="text-[13px] text-muted">{t('pl.seatsHint')} <Link to="/hq/packages" className="underline">{t('pl.history')}</Link></p>
       <ul className="mt-3 divide-y divide-line">{data.programmes.map((p) => <SeatRow key={p.code} row={p} />)}</ul>
     </Card>
   );

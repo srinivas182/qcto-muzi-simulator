@@ -15,7 +15,7 @@ describe('U5-3 HQ programmes', () => {
       '/platform/programmes': { data: [{ code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', summary: 'Support', version: 3, published_at: '2026-11-27T10:00:00Z', counts: null, draft: null, status: 'active' },
         { code: 'cyber-security-analyst', prefix: 'CSA', title: 'Cyber Security Analyst', family: 'x', summary: '', version: null, published_at: null, counts: null, draft: null, status: 'active' }] },
       '/platform/readiness': { data: { month, programmes: [ts, { code: 'cyber-security-analyst', title: 'Cyber Security Analyst', version: null, status: 'needs_curriculum', topics: [], ready: 0, partly: 0, missing: 0, percent: 0, totals: null }] } },
-      '/platform/programmes/technical-support/build/estimate': { data: { counts: { lesson: 1, simulator: 2, assessment: 2 }, estimate: { items: 5, zar: 12.4 }, month, ai: true } },
+      '/platform/programmes/technical-support/build/estimate': { data: { counts: { lesson: 1, simulator: 2, assessment: 2, repair: 3 }, make: { lessons: 1, jobs: 4, questions: 28, repairs: 3 }, estimate: { items: 8, zar: 12.4 }, month, ai: true } },
       '/platform/programmes/technical-support/build': { data: { status: 'running' } },
     }, session({ area: 'platform', tenant: null, permissions: ['content.author', 'settings.manage', 'programmes.view', 'programmes.manage'], navigation: nav('hq.programmes') }));
     renderAt('/hq/programmes');
@@ -29,9 +29,11 @@ describe('U5-3 HQ programmes', () => {
     expect(within(grid).getByRole('img', { name: 'Video: missing' })).toBeInTheDocument();
     expect(within(grid).getByRole('img', { name: 'Reviewed: 2 comments' }).closest('a')).toHaveAttribute('href', '/hq/programmes/technical-support?tab=topics&topic=4');
     const gen = screen.getByRole('region', { name: 'Generate missing · Technical Support' });
-    expect(await within(gen).findByText('5 items, about R12.40.')).toBeInTheDocument();
+    // 19 Dec 2026: the same plan, in the same words, as Build a programme.
+    expect(await within(gen).findByText('The build makes 1 lessons, about 4 simulator jobs and about 28 questions; the mid and final assessments are drawn from them.')).toBeInTheDocument();
+    expect(within(gen).getByText(/It also repairs 3 tests that can't go live yet/)).toBeInTheDocument();
     expect(within(gen).getByText('Spent this month: R120.50 of R500.00; R379.50 left.')).toBeInTheDocument();
-    fireEvent.click(within(gen).getByRole('button', { name: 'Generate all · ≈ R12.40' }));
+    fireEvent.click(within(gen).getByRole('button', { name: 'Build all · ≈ R12.40' }));
     expect(await screen.findByText(/Started: each item goes live/)).toBeInTheDocument();
     const body = JSON.parse(String((calls.mock.calls.find(([u, i]) => String(u).endsWith('/build') && (i as RequestInit)?.method === 'POST')![1] as RequestInit).body));
     expect(body).toEqual({ kinds: ['lesson', 'simulator', 'assessment'], videos: false });
@@ -58,7 +60,7 @@ describe('U5-3 HQ programmes', () => {
     const calls = mockApi({
       '/platform/programmes': { data: [{ code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', summary: '', version: 4, published_at: '2026-12-16T10:00:00Z', counts: null, draft: null, status: 'active' }] },
       '/platform/readiness': { data: { month, programmes: [ts] } },
-      '/platform/programmes/technical-support/build/estimate': { data: { counts: { lesson: 1, simulator: 1, assessment: 1 }, estimate: { items: 3, zar: 6.3 }, month, ai: true } },
+      '/platform/programmes/technical-support/build/estimate': { data: { counts: { lesson: 1, simulator: 1, assessment: 1 }, make: { lessons: 1, jobs: 2, questions: 18, repairs: 0 }, estimate: { items: 3, zar: 6.3 }, month, ai: true } },
       '/platform/programmes/technical-support/build': { get data() { return { progress: progress() }; } },
       '/platform/programmes/technical-support/build/pause': () => { status = 'paused'; return { data: progress() }; },
       '/platform/programmes/technical-support/build/resume': () => { status = 'running'; return { data: progress() }; },

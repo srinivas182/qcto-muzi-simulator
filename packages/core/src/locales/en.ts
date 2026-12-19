@@ -4883,6 +4883,7 @@ const en = {
   'pl.noPrice': "No seat price yet: providers cannot buy this programme.",
   'pl.perSeat': "{price} per seat",
   'pl.includes': "What every centre plan includes",
+  'pl.history': "Earlier prices",
   'nav.hq.signups': "Sign-ups",
   'onb.title': "Set up your academy",
   'onb.lead': "Add your centres, choose programmes and seats for each centre, and see the full price before you pay.",

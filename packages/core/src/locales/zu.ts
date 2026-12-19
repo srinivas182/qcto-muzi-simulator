@@ -4885,6 +4885,7 @@ const zu: Messages = {
   'pl.noPrice': "Alikabikho inani lesihlalo: abahlinzeki abakwazi ukuthenga lolu hlelo.",
   'pl.perSeat': "{price} ngesihlalo",
   'pl.includes': "Okufakwe kuyo yonke imihlelo yesikhungo",
+  'pl.history': "Amanani angaphambili",
   'nav.hq.signups': "Ukubhalisa",
   'onb.title': "Setha i-akhademi yakho",
   'onb.lead': "Engeza izikhungo zakho, khetha izinhlelo nezihlalo zesikhungo ngasinye, ubone inani eliphelele ngaphambi kokukhokha.",

@@ -330,7 +330,7 @@ function BuildSteps({ code }: { code: string }) {
                   )}
                   <tr className="border-b border-line/60 align-top">
                     <td className="py-2 pr-3"><span className="font-mono text-[12px] text-muted">{o.code}</span><span className="block max-w-xs text-ink">{o.plain_words || o.statement}</span></td>
-                    {KINDS.map((k) => <td key={k} className="py-2 pr-3"><Chip code={code} kind={k} item={o[k]} queued={!!p && running && p.items.some((x) => x.outcome === o.code && (x.kind === k || (k === 'assessment' && x.kind === 'repair')) && x.status === 'queued')} /></td>)}
+                    {KINDS.map((k) => <td key={k} className="py-2 pr-3"><Chip code={code} kind={k} item={o[k]} queued={!!p && running && p.items.some((x) => x.status === 'queued' && ((x.outcome === o.code && x.kind === k) || (k === 'assessment' && x.kind === 'repair' && (x.code === o.assessment?.code || x.outcome === o.code))))} /></td>)}
                   </tr>
                 </Fragment>
               ))}

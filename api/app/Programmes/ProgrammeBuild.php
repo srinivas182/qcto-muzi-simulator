@@ -71,7 +71,7 @@ final class ProgrammeBuild
      *
      * @param  list<string>  $kinds
      * @param  list<string>|null  $outcomes  U4-2: only these outcomes (one topic)
-     * @return array{counts: array<string, int>, estimate: array{items: int, zar: float}, month: array{spent: float, budget: float|null, left: float|null, calls: int}, ai: bool}
+     * @return array{counts: array<string, int>, make: array{lessons: int, simulators: int, jobs: int, questions: int, tests: int, repairs: int}, estimate: array{items: int, zar: float}, month: array{spent: float, budget: float|null, left: float|null, calls: int}, ai: bool}
      */
     public function estimate(Programme $programme, array $kinds, ?array $outcomes = null): array
     {
@@ -88,7 +88,7 @@ final class ProgrammeBuild
             $counts['repair'] = count($this->heldTests($programme, $outcomes));
         }
 
-        return ['counts' => $counts, 'estimate' => AiUsage::estimate($counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
+        return ['counts' => $counts, 'make' => ProgrammePlan::make($counts, ClassTasks::hasMaterial($programme->id)), 'estimate' => AiUsage::estimate($counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
     }
 
     public static function key(string $programmeId): string
@@ -183,8 +183,9 @@ final class ProgrammeBuild
             }
         }
         if (in_array('assessment', $kinds, true)) {
-            foreach ($this->heldTests($programme, $outcomes) as $outcomeCode => $testCode) {
-                $items[] = ['outcome' => $outcomeCode, 'kind' => 'repair', 'status' => 'queued', 'code' => $testCode, 'attempts' => 0, 'reason' => null];
+            foreach ($this->heldTests($programme, $outcomes) as $testCode => $outcomeCode) {
+                // The item names the test, so each held test is repaired once, even when one outcome has several.
+                $items[] = ['outcome' => $testCode, 'kind' => 'repair', 'status' => 'queued', 'code' => $testCode, 'attempts' => 0, 'reason' => null];
             }
         }
         if ($items === []) {
@@ -498,8 +499,9 @@ final class ProgrammeBuild
     private function repair(Programme $programme, string $outcome, User $actor): string
     {
         $version = $programme->published()->firstOrFail();
-        $test = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->whereNotIn('status', ['published', 'retired'])->get()
-            ->first(fn (AssessmentTask $t) => in_array($outcome, $t->outcomeCodes(), true));
+        // The item names the test (builds queued before 19 Dec 2026 name an outcome instead).
+        $open = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->whereNotIn('status', ['published', 'retired'])->get();
+        $test = $open->firstWhere('code', $outcome) ?? $open->first(fn (AssessmentTask $t) => in_array($outcome, $t->outcomeCodes(), true));
         if (! $test instanceof AssessmentTask) {
             return $outcome; // already repaired or published
         }
@@ -546,18 +548,31 @@ final class ProgrammeBuild
      * @param  list<string>|null  $outcomes
      * @return array<string, string> outcome code => test code
      */
+    /**
+     * Every test that cannot go live (19 Dec 2026: all of them, the same list the plan counts, not only each outcome's
+     * first test), keyed by test code, with the outcome it is shown under.
+     *
+     * @param  list<string>|null  $outcomes
+     * @return array<string, string>
+     */
     private function heldTests(Programme $programme, ?array $outcomes = null): array
     {
-        $out = [];
-        foreach ($this->board($programme)['outcomes'] as $o) {
-            $a = $o['assessment'];
-            if ($a === null || ($a['problems'] ?? []) === [] || in_array($a['code'], $out, true) || ($outcomes !== null && ! in_array($o['code'], $outcomes, true))) {
-                continue;
+        return $this->context->runAs(null, function () use ($programme, $outcomes): array {
+            $version = $programme->published()->first();
+            if (! $version instanceof ProgrammeVersion) {
+                return [];
             }
-            $out[$o['code']] = $a['code'];
-        }
+            $out = [];
+            foreach (AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->whereNotIn('status', ['published', 'retired'])->orderBy('code')->get() as $t) {
+                $codes = $t->outcomeCodes();
+                if (AssessmentPlans::problems($t) === [] || ($outcomes !== null && array_intersect($codes, $outcomes) === [])) {
+                    continue;
+                }
+                $out[$t->code] = $codes[0] ?? $t->code;
+            }
 
-        return $out;
+            return $out;
+        }, platform: true);
     }
 
     private function nextCode(ProgrammeVersion $version, Programme $programme): string

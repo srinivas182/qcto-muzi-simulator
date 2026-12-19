@@ -459,22 +459,32 @@ final class ProgrammeBuildTest extends AccessTestCase
 
             return $plans->save($t, ['questions' => [$q('Is the amber disk the failed one?'), $q('Do you log the change?'), ['type' => 'single', 'prompt' => '', 'options' => [], 'outcome' => $code]]], $this->adminUser);
         }, platform: true);
+        // 19 Dec 2026: a second held test on the same outcome is counted and repaired too (the plan and the build agree).
+        $second = app(TenantContext::class)->runAs(null, function () use ($version, $code, $q): AssessmentTask {
+            $plans = app(AssessmentPlans::class);
+            $t = $plans->create($version, ['title' => 'Check disks again', 'component' => 'knowledge', 'kind' => 'test'], [$code], $this->adminUser);
+
+            return $plans->save($t, ['questions' => [$q('Is a hot spare a disk?')]], $this->adminUser);
+        }, platform: true);
 
         $row = collect($this->hq('GET', '/programmes/systems-support/build')->json('data.outcomes'))->firstWhere('code', $code);
         $this->assertSame($test->code, $row['assessment']['code']);
         $this->assertNotEmpty($row['assessment']['problems']); // the card says why it is held
         $plan = app(ProgrammePlan::class)->for($p);
-        $this->assertSame(1, $plan['make']['repairs']);
+        $this->assertSame(2, $plan['make']['repairs']);
+        $this->assertSame(2, app(ProgrammeBuild::class)->estimate($p, ['assessment'])['make']['repairs']);
 
         Bus::fake();
         $state = $this->hq('POST', '/programmes/systems-support/build', ['kinds' => ['assessment']])->assertAccepted()->json('data');
         $repairs = array_values(array_filter($state['items'], fn ($i) => $i['kind'] === 'repair'));
-        $this->assertSame([[$code, $test->code]], array_map(fn ($i) => [$i['outcome'], $i['code']], $repairs));
+        $this->assertSame([[$test->code, $test->code], [$second->code, $second->code]], array_map(fn ($i) => [$i['outcome'], $i['code']], $repairs));
 
         // The repair: the broken question goes, the AI tops the bank up, and the test goes live.
-        $this->ai(['questions' => array_map(fn ($n) => $q("Extra question {$n}?"), range(1, 12))]);
+        $this->ai(['questions' => array_map(fn ($n) => $q("Extra question {$n}?"), range(1, 12))], ['questions' => array_map(fn ($n) => $q("More question {$n}?"), range(1, 14))]);
         Cache::put(ProgrammeBuild::key($p->id), $state);
-        app(ProgrammeBuild::class)->make($p, $code, 'repair', $this->adminUser);
+        app(ProgrammeBuild::class)->make($p, $test->code, 'repair', $this->adminUser);
+        app(ProgrammeBuild::class)->make($p, $second->code, 'repair', $this->adminUser);
+        $this->assertSame('published', AssessmentTask::query()->withoutGlobalScopes()->findOrFail($second->id)->status);
         $fresh = AssessmentTask::query()->withoutGlobalScopes()->findOrFail($test->id);
         $this->assertSame('published', $fresh->status);
         $this->assertSame(14, count($fresh->content['questions']));
