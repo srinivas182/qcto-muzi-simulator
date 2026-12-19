@@ -7,6 +7,7 @@ namespace App\Programmes;
 use App\Ai\AiUsage;
 use App\Ai\Claude;
 use App\Assessment\AssessmentPlans;
+use App\Assessment\QuestionBank;
 use App\Audit\AuditLogger;
 use App\Avatar\AvatarVideos;
 use App\Jobs\MakeAvatarVideo;
@@ -46,7 +47,11 @@ final class ProgrammeBuild
     public const QUIET_MINUTES = 3;
 
     /** Questions in each outcome's assessment. */
-    public const QUESTIONS = 6;
+    /** 19 Dec 2026: enough questions for the draw, even when the AI drops some that name no page of the material. */
+    public const QUESTIONS = 12;
+
+    /** Questions each test draws (the test default), lowered to the bank's size when the bank is smaller. */
+    public const DRAW = 10;
 
     public function __construct(
         private readonly ActivityCatalogue $catalogue,
@@ -79,6 +84,9 @@ final class ProgrammeBuild
                 $o[$k] === null && $counts[$k]++;
             }
         }
+        if (in_array('assessment', $kinds, true)) {
+            $counts['repair'] = count($this->heldTests($programme, $outcomes));
+        }
 
         return ['counts' => $counts, 'estimate' => AiUsage::estimate($counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
     }
@@ -98,14 +106,22 @@ final class ProgrammeBuild
         return $this->context->runAs(null, function () use ($programme): array {
             $version = $programme->published()->first();
             if (! $version instanceof ProgrammeVersion) {
-                return ['version' => null, 'outcomes' => [], 'missing' => ['lesson' => 0, 'simulator' => 0, 'assessment' => 0], 'progress' => null, 'avatar' => $this->avatar->configured()];
+                return ['version' => null, 'outcomes' => [], 'missing' => ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0], 'progress' => null, 'avatar' => $this->avatar->configured()];
             }
             $outcomes = DB::table('outcomes')->join('duty_areas', 'duty_areas.id', '=', 'outcomes.duty_area_id')->where('outcomes.programme_version_id', $version->id)
                 ->orderBy('duty_areas.number')->orderBy('outcomes.position')->get(['outcomes.code', 'outcomes.statement', 'outcomes.plain_words', 'duty_areas.number as area', 'duty_areas.title as area_title']);
             $links = DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')->where('activities.programme_version_id', $version->id)
                 ->orderBy('activities.code')->get(['activity_outcomes.outcome_code', 'activities.id', 'activities.code', 'activities.title', 'activities.kind', 'activities.status', 'activities.draft', 'activities.content']);
             $tests = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->orderBy('code')->get();
-            $missing = ['lesson' => 0, 'simulator' => 0, 'assessment' => 0];
+            $missing = ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0];
+            // 19 Dec 2026: a test that cannot go live says why, and the build repairs it ("repair").
+            $held = [];
+            foreach ($tests as $t) {
+                if (! in_array($t->status, ['published', 'retired'], true) && ($p = AssessmentPlans::problems($t)) !== []) {
+                    $held[$t->id] = $p;
+                }
+            }
+            $missing['repair'] = count($held);
             $rows = [];
             foreach ($outcomes as $o) {
                 $lesson = $links->first(fn ($l) => $l->outcome_code === $o->code && $l->kind === Activity::LESSON);
@@ -118,7 +134,7 @@ final class ProgrammeBuild
                     'code' => $o->code, 'statement' => $o->statement, 'plain_words' => $o->plain_words, 'area' => (int) $o->area, 'area_title' => $o->area_title,
                     'lesson' => $lesson ? self::item($lesson->id, $lesson->code, $lesson->title, $lesson->status, $lesson->draft, $lesson->content) : null,
                     'simulator' => $sim ? self::item($sim->id, $sim->code, $sim->title, $sim->status, $sim->draft, $sim->content) : null,
-                    'assessment' => $test ? self::item($test->id, $test->code, $test->title, $test->status, $test->draft, null) : null,
+                    'assessment' => $test ? self::item($test->id, $test->code, $test->title, $test->status, $test->draft, null) + ['problems' => $held[$test->id] ?? []] : null,
                 ];
             }
 
@@ -164,6 +180,11 @@ final class ProgrammeBuild
                 if (in_array($k, $kinds, true) && $o[$k] === null) {
                     $items[] = ['outcome' => $o['code'], 'kind' => $k, 'status' => 'queued', 'code' => null, 'attempts' => 0, 'reason' => null];
                 }
+            }
+        }
+        if (in_array('assessment', $kinds, true)) {
+            foreach ($this->heldTests($programme, $outcomes) as $outcomeCode => $testCode) {
+                $items[] = ['outcome' => $outcomeCode, 'kind' => 'repair', 'status' => 'queued', 'code' => $testCode, 'attempts' => 0, 'reason' => null];
             }
         }
         if ($items === []) {
@@ -250,6 +271,7 @@ final class ProgrammeBuild
             $code = $this->context->runAs(null, fn () => match ($kind) {
                 'simulator' => $this->simulator($programme, $outcome, $actor),
                 'lesson' => $this->lesson($programme, $outcome, $actor, $videos),
+                'repair' => $this->repair($programme, $outcome, $actor),
                 default => $this->assessment($programme, $outcome, $actor),
             }, platform: true);
         } catch (Throwable $e) {
@@ -466,7 +488,77 @@ final class ProgrammeBuild
         $o = $this->outcome($version, $code);
         $task = $this->plans->create($version, ['title' => Str::limit("Check {$code}: ".($o->plain_words ?: $o->statement), 190, ''), 'component' => 'knowledge', 'kind' => 'test'], [$code], $actor);
 
-        return $this->plans->aiDraft($task, self::QUESTIONS, $actor)->code;
+        return $this->fitDraw($this->plans->aiDraft($task, self::QUESTIONS, $actor), $actor)->code;
+    }
+
+    /**
+     * 19 Dec 2026: a held test (its bank too small for the draw, or questions that can't be used) is made ready:
+     * unusable questions are dropped (or linked to the test's only outcome), the bank is topped up with AI from the
+     * programme's own material, and the draw is matched to the bank. It goes live with the rest (pilot go-live).
+     */
+    private function repair(Programme $programme, string $outcome, User $actor): string
+    {
+        $version = $programme->published()->firstOrFail();
+        $test = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->whereNotIn('status', ['published', 'retired'])->get()
+            ->first(fn (AssessmentTask $t) => in_array($outcome, $t->outcomeCodes(), true));
+        if (! $test instanceof AssessmentTask) {
+            return $outcome; // already repaired or published
+        }
+        $outcomes = $test->outcomeCodes();
+        $keep = [];
+        foreach (AssessmentPlans::draftOf($test)['questions'] as $q) {
+            if (($q['outcome'] ?? null) === null && count($outcomes) === 1) {
+                $q['outcome'] = $outcomes[0];
+            }
+            if (QuestionBank::clean([$q], $outcomes)[1] === []) {
+                $keep[] = $q;
+            }
+        }
+        $test = $this->plans->save($test, ['questions' => $keep], $actor);
+        $have = count(AssessmentPlans::draftOf($test)['questions']);
+        if ($have < self::DRAW) {
+            $test = $this->plans->aiDraft($test, self::DRAW - $have + 4, $actor);
+        }
+        $test = $this->fitDraw($test, $actor);
+        if (($problems = AssessmentPlans::problems($test)) !== []) {
+            throw ValidationException::withMessages(['repair' => $problems]);
+        }
+
+        return $test->code;
+    }
+
+    /** The draw is the test default (10), or the bank's size when the bank is smaller. */
+    private function fitDraw(AssessmentTask $test, User $actor): AssessmentTask
+    {
+        $d = AssessmentPlans::draftOf($test);
+        $count = count($d['questions']);
+        if ($count === 0) {
+            throw ValidationException::withMessages(['repair' => 'The AI made no usable questions for this test. Add the guide or memo in the Pack check, then build again.']);
+        }
+        $settings = $d['settings'];
+        $pick = (int) ($settings['pick'] ?? self::DRAW);
+
+        return $pick > $count || ! isset($settings['pick']) ? $this->plans->save($test, ['settings' => ['pick' => min(self::DRAW, $count)] + $settings], $actor) : $test;
+    }
+
+    /**
+     * Tests that cannot go live (held), keyed by one of their outcomes (the build's items are per outcome).
+     *
+     * @param  list<string>|null  $outcomes
+     * @return array<string, string> outcome code => test code
+     */
+    private function heldTests(Programme $programme, ?array $outcomes = null): array
+    {
+        $out = [];
+        foreach ($this->board($programme)['outcomes'] as $o) {
+            $a = $o['assessment'];
+            if ($a === null || ($a['problems'] ?? []) === [] || in_array($a['code'], $out, true) || ($outcomes !== null && ! in_array($o['code'], $outcomes, true))) {
+                continue;
+            }
+            $out[$o['code']] = $a['code'];
+        }
+
+        return $out;
     }
 
     private function nextCode(ProgrammeVersion $version, Programme $programme): string
