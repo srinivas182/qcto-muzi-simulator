@@ -221,6 +221,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::post('/mentor/{token}/verify', [MentorController::class, 'verify'])->name('mentor.verify');
             Route::get('/mentor/{token}/days', [MentorController::class, 'linkDays'])->name('mentor.days');
             Route::post('/mentor/{token}/days', [MentorController::class, 'linkDecide'])->name('mentor.decide');
+            Route::post('/mentor/{token}/statement', [MentorController::class, 'linkSign'])->name('mentor.statement'); // SF-4b
             Route::post('/invitations/{token}/code', [InvitationController::class, 'sendCode'])->name('invitations.code');
             Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
         });
@@ -390,6 +391,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::get('/mentor-days', [MentorController::class, 'accountDays'])->middleware('permission:attendance.confirm_workplace')->name('mentor-days.index');
             Route::post('/mentor-days', [MentorController::class, 'accountDecide'])->middleware(['permission:attendance.confirm_workplace', 'throttle:60,1'])->name('mentor-days.decide');
+            Route::post('/mentor-days/statement', [MentorController::class, 'accountSign'])->middleware(['permission:attendance.confirm_workplace', 'throttle:20,1'])->name('mentor-days.statement'); // SF-4b
             Route::get('/enrolments/{enrolment}/work-experience', [LogbookController::class, 'statement'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.work-experience'); // staff, or the learner
             // SF-3b: the letter of registration and acceptance (staff, or the learner); staff can reissue it.
             Route::get('/enrolments/{enrolment}/acceptance-letter', [AcceptanceLetterController::class, 'show'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.acceptance');

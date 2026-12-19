@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { MentorDayList, type MentorDay } from '../../components/MentorDayList';
+import { StatementSign, type StatementToSign } from '../../components/StatementSign';
 import { Button, Card, cx, inputClass, Skeleton } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -63,11 +64,17 @@ function Code({ token, hint, onOpen }: { token: string; hint: string; onOpen: (s
 function LinkDays({ token, session, onExpired }: { token: string; session: string; onExpired: () => void }) {
   const headers = { 'X-Mentor-Session': session };
   return (
+    <>
     <MentorDayList queryKey={['mentor-days', token]}
       load={async () => {
         try { return (await api<{ data: { days: MentorDay[] } }>(`/mentor/${token}/days`, { headers })).data.days; }
         catch (e) { if (e instanceof ApiError && e.status === 401) onExpired(); throw e; }
       }}
       send={async (decisions) => (await api<{ data: { confirmed: number; queried: number } }>(`/mentor/${token}/days`, { method: 'POST', headers, body: { decisions } })).data} />
+    {/* SF-4b: sign the learner's Statement of Work Experience */}
+    <StatementSign queryKey={['mentor-statements', token]}
+      load={async () => (await api<{ data: { statements: StatementToSign[] } }>(`/mentor/${token}/days`, { headers })).data.statements}
+      sign={async (_id, name) => (await api<{ data: { statements: StatementToSign[] } }>(`/mentor/${token}/statement`, { method: 'POST', headers, body: { name } })).data.statements} />
+    </>
   );
 }

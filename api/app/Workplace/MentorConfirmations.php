@@ -139,6 +139,39 @@ final class MentorConfirmations
     }
 
     /**
+     * SF-4b: placements whose Statement of Work Experience the mentor can sign (at least one confirmed day).
+     *
+     * @param  list<string>  $workplaceIds
+     * @return list<array<string, mixed>>
+     */
+    public static function statements(array $workplaceIds): array
+    {
+        return Workplace::query()->with('enrolment.learner')->whereIn('id', $workplaceIds)->get()->map(function (Workplace $w): ?array {
+            $confirmed = LogbookEntry::query()->where('workplace_id', $w->id)->where('status', 'confirmed');
+            $days = (clone $confirmed)->count();
+
+            return $days === 0 ? null : ['workplace_id' => $w->id, 'learner' => $w->enrolment->learner->fullName(), 'employer' => $w->employer,
+                'confirmed_days' => $days, 'confirmed_hours' => (float) (clone $confirmed)->sum('hours'),
+                'signed_at' => $w->mentor_signed_at?->toIso8601String(), 'signed_days' => $w->mentor_signed_days];
+        })->filter()->values()->all();
+    }
+
+    /** SF-4b: the mentor signs the statement by typing their name; it covers the days confirmed so far. */
+    public function signStatement(Workplace $w, string $name, string $via, ?User $actor): void
+    {
+        $name = trim(preg_replace('/\s+/', ' ', $name) ?? '');
+        if (mb_strlen($name) < 3) {
+            throw ValidationException::withMessages(['name' => 'Type your full name to sign.']);
+        }
+        $days = LogbookEntry::query()->where('workplace_id', $w->id)->where('status', 'confirmed')->count();
+        if ($days === 0) {
+            throw ValidationException::withMessages(['name' => 'Confirm at least one day before you sign the statement.']);
+        }
+        $w->fill(['mentor_signed_name' => mb_substr($name, 0, 160), 'mentor_signed_at' => now(), 'mentor_signed_via' => $via, 'mentor_signed_days' => $days])->save();
+        $this->audit->record('workplace.statement_signed_by_mentor', $w, null, ['days' => $days, 'via' => $via, 'mentor' => $name], $actor);
+    }
+
+    /**
      * What the mentor sees: days waiting, and the last confirmed ones.
      *
      * @param  list<string>  $workplaceIds

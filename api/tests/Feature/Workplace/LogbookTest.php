@@ -20,6 +20,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -166,6 +167,13 @@ final class LogbookTest extends AccessTestCase
         $this->assertAudited('workplace.day_confirmed');
         $this->fresh()->postJson($this->url("/mentor/{$token}/days"), ['decisions' => [['id' => $a, 'action' => 'query', 'note' => 'x']]], $h)->assertOk()->assertJsonPath('data.queried', 0); // decided days stay decided
 
+        // SF-4b: the mentor signs the Statement of Work Experience (it covers the days confirmed so far).
+        $this->fresh()->getJson($this->url("/mentor/{$token}/days"), $h)->assertOk()->assertJsonPath('data.statements.0.confirmed_days', 1)->assertJsonPath('data.statements.0.signed_at', null);
+        $this->fresh()->postJson($this->url("/mentor/{$token}/statement"), ['name' => 'x'], $h)->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->fresh()->postJson($this->url("/mentor/{$token}/statement"), ['name' => 'Lerato Dube'])->assertUnauthorized();
+        $this->fresh()->postJson($this->url("/mentor/{$token}/statement"), ['name' => ' Lerato   Dube '], $h)->assertOk()->assertJsonPath('data.statements.0.signed_days', 1);
+        $this->assertAudited('workplace.statement_signed_by_mentor');
+
         // The learner fixes the queried day; a new link replaces the old one.
         $this->checkIn(['day' => '2027-03-10', 'hours' => 4])->assertCreated()->assertJsonPath('data.status', 'submitted');
         $old = $token;
@@ -175,6 +183,12 @@ final class LogbookTest extends AccessTestCase
 
         $pdf = $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/work-experience"), $this->bearer($this->learner))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
+        $file = (string) tempnam(sys_get_temp_dir(), 'swe');
+        file_put_contents($file, (string) $pdf->getContent());
+        $text = (string) preg_replace('/\s+/', ' ', Process::run(['pdftotext', $file, '-'])->output());
+        foreach (['HOURS', 'Workplace mentor: Lerato Dube', 'covering 1 confirmed days', 'DOC-'] as $want) {
+            $this->assertStringContainsString($want, $text);
+        }
         $this->assertAudited('workplace.statement_issued');
         [$other] = $this->enrolled();
         $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/work-experience"), $this->bearer($other) + ['Accept' => 'application/json'])->assertNotFound();
