@@ -3481,6 +3481,7 @@ const af: Messages = {
   'bq.planNothing': "Alles is vir elke uitkoms gemaak. Voeg materiaal in die Pack check by om meer te bou.",
   'bq.planMakes': "Die bou maak {lessons} lesse, ongeveer {jobs} simulatortake en ongeveer {questions} vrae; die middel- en finale assesserings word daaruit getrek.",
   'bq.planRepairs': "Dit herstel ook {n} toetse wat nog nie regstreeks kan gaan nie: vul hul vrae aan uit die program se materiaal en stel hulle regstreeks.",
+  'bq.planQuizzes': "Dit voeg ook vrae by {n} onderwerpvasvrae wat minder as 5 het, uit die program se materiaal.",
   'bq.planFromClass': "Gemaak uit die program se eie gidse, praktiese werk, werkboeke en memo's; elke item noem sy bladsy.",
   'bq.planFromOutcomes': "Hierdie program het geen modulepak nie, so items word uit sy QCTO-uitkomste gemaak.",
   'bq.planAi': "KI",

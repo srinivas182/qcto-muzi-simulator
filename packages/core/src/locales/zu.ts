@@ -3481,6 +3481,7 @@ const zu: Messages = {
   'bq.planNothing': "Konke kwenziwe kuyo yonke imiphumela. Engeza okokufunda ku-Pack check ukuze wakhe okwengeziwe.",
   'bq.planMakes': "Ukwakha kwenza izifundo ezingu-{lessons}, imisebenzi yezilingisi ecishe ibe ngu-{jobs} nemibuzo ecishe ibe ngu-{questions}; ukuhlolwa kwaphakathi nokokugcina kuthathwa kuzo.",
   'bq.planRepairs': "Kubuye kulungise izivivinyo eziyi-{n} ezingakakwazi ukuba bukhoma: kwengeza imibuzo kusukela ezintweni zohlelo bese kuzibeka bukhoma.",
+  'bq.planQuizzes': "Iphinde yengeze imibuzo kuma-quiz esihloko angu-{n} anemibuzo engaphansi kwe-5, isuka ezintweni zohlelo.",
   'bq.planFromClass': "Kwenziwe ngemihlahlandlela, okwenziwayo, izincwadi zokusebenza nezimemo zohlelo; into ngayinye isho ikhasi layo.",
   'bq.planFromOutcomes': "Lolu hlelo alunalo iphakethe lemojuli, ngakho izinto zenziwa ngemiphumela yalo ye-QCTO.",
   'bq.planAi': "I-AI",

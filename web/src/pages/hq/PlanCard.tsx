@@ -7,7 +7,7 @@ import { useI18n } from '../../lib/i18n';
 
 type Plan = {
   version: number | null; outcomes: number; material: boolean; live_as_made: boolean;
-  make: { lessons: number; simulators: number; jobs: number; questions: number; tests: number; repairs?: number };
+  make: { lessons: number; simulators: number; jobs: number; questions: number; tests: number; repairs?: number; quizzes?: number };
   ai: { zar: number; items: number; ready: boolean };
   videos: { minutes: number; zar: number | null; ready: boolean; balance: { amount: number; currency: string } | null };
   month: { spent: number; budget: number | null; left: number | null }; fits: boolean;
@@ -49,6 +49,7 @@ export function PlanCard({ code, canBuild, canGoLive }: { code: string; canBuild
         <>
           <p className="mt-1 text-[14px] text-ink">{t('bq.planMakes', { lessons: m.lessons, jobs: m.jobs, questions: m.questions })}</p>
           {(m.repairs ?? 0) > 0 && <p className="mt-0.5 text-[14px] text-ink">{t('bq.planRepairs', { n: m.repairs ?? 0 })}</p>}
+          {(m.quizzes ?? 0) > 0 && <p className="mt-0.5 text-[14px] text-ink">{t('bq.planQuizzes', { n: m.quizzes ?? 0 })}</p>}
           <p className="mt-0.5 text-[13px] text-muted">{t(p.material ? 'bq.planFromClass' : 'bq.planFromOutcomes')}</p>
           <dl className="mt-3 grid gap-2 sm:grid-cols-2">
             <div className="rounded-xl bg-surface-2 p-3">
