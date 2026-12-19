@@ -23,7 +23,7 @@
       @php($how = ['link' => 'Signing link', 'in_person' => 'In person', 'app' => 'Learner app', 'account' => 'Staff account', 'issued' => 'Issued'][$item['via'] ?? ''] ?? '')
       @php($days = isset($item['signed_days']) ? ' (covers '.$item['signed_days'].' of '.$item['days'].' days)' : '')
       <tr><td>{{ $labels[$item['key']] }}</td><td class="{{ $cls }}">{{ $states[$item['state']] }}</td>
-        <td>{{ $item['name'] ?? ($item['who'] ?? '') }}{{ $days }}</td><td>{{ isset($item['at']) ? \Illuminate\Support\Carbon::parse($item['at'])->format('j M Y') : '' }}</td><td>{{ $how }}</td></tr>
+        <td>{{ $item['name'] ?? ($item['who'] ?? '') }}{{ $days }}</td><td>{{ isset($item['at']) ? \Illuminate\Support\Carbon::parse($item['at'])->tz(config('app.display_timezone', 'Africa/Johannesburg'))->format('j M Y') : '' }}</td><td>{{ $how }}</td></tr>
     @endforeach
   </table>
 @endforeach
