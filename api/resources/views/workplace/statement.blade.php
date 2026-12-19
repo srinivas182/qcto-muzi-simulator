@@ -39,9 +39,9 @@
 
 <h2>Workplace outcomes practised</h2>
 <table class="grid">
-  <tr><th>Outcome</th><th class="num">Days</th></tr>
+  <tr><th>Outcome</th><th class="num">Days</th><th class="num">Hours</th></tr>
   @foreach ($outcomes as $o)
-    <tr><td>{{ $o['code'] }} · {{ $o['statement'] }}</td><td class="num">{{ $summary['outcomes'][$o['code']] ?? 0 }}</td></tr>
+    <tr><td>{{ $o['code'] }} · {{ $o['statement'] }}</td><td class="num">{{ $summary['outcomes'][$o['code']] ?? 0 }}</td><td class="num">{{ rtrim(rtrim(number_format($summary['outcome_hours'][$o['code']] ?? 0, 1, '.', ''), '0'), '.') }}</td></tr>
   @endforeach
 </table>
 
@@ -59,6 +59,18 @@
   opened with a one-time code sent to the mentor's registered phone. The full record is kept in the provider's audit log.
   Issued {{ $d($issued) }} as document {{ $doc->number }}.
 </div>
-@include('documents.signature', ['lh' => $lh])
+<table style="width:100%;margin-top:6pt;page-break-inside:avoid"><tr>
+  <td style="width:50%;vertical-align:top;padding-right:8mm">
+    @if ($workplace->mentor_signed_at)
+      <div style="height:16mm;font-style:italic;font-size:12pt;padding-top:6mm">{{ $workplace->mentor_signed_name }}</div>
+      <div style="border-top:.6pt solid #1b1d29;padding-top:2pt;font-size:8.5pt">Workplace mentor: {{ $workplace->mentor_signed_name }}, {{ $workplace->employer }}<br>
+        <span class="muted">Signed electronically {{ $workplace->mentor_signed_at->format('j F Y') }} ({{ $workplace->mentor_signed_via === 'account' ? 'mentor account' : 'link + phone code' }}), covering {{ $workplace->mentor_signed_days }} confirmed days{{ $summary['confirmed_days'] > (int) $workplace->mentor_signed_days ? '; '.($summary['confirmed_days'] - (int) $workplace->mentor_signed_days).' more days were confirmed after that' : '' }}</span></div>
+    @else
+      <div style="height:16mm"></div>
+      <div style="border-top:.6pt solid #1b1d29;padding-top:2pt;font-size:8.5pt">Workplace mentor: {{ $workplace->mentor_name }}, {{ $workplace->employer }}<br><span class="muted">Not yet signed by the mentor</span></div>
+    @endif
+  </td>
+  <td style="width:50%;vertical-align:top">@include('documents.signature', ['lh' => $lh])</td>
+</tr></table>
 </body>
 </html>

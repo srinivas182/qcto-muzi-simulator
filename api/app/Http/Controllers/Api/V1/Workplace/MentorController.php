@@ -66,7 +66,31 @@ final class MentorController extends Controller
     {
         $link = $this->session($request, $token);
 
-        return $this->noStore(['mentor_name' => $link->workplace->mentor_name, 'days' => MentorConfirmations::days([$link->workplace_id])]);
+        return $this->noStore(['mentor_name' => $link->workplace->mentor_name, 'days' => MentorConfirmations::days([$link->workplace_id]),
+            'statements' => MentorConfirmations::statements([$link->workplace_id])]); // SF-4b
+    }
+
+    /** SF-4b: the mentor signs the Statement of Work Experience through their link. */
+    public function linkSign(Request $request, string $token): JsonResponse
+    {
+        $link = $this->session($request, $token);
+        $name = (string) $request->validate(['name' => ['required', 'string', 'max:160']])['name'];
+        $this->mentors->signStatement($link->workplace, $name, 'link', null);
+
+        return $this->noStore(['statements' => MentorConfirmations::statements([$link->workplace_id])]);
+    }
+
+    /** SF-4b: a mentor with an account signs a learner's statement. */
+    public function accountSign(Request $request): JsonResponse
+    {
+        $data = $request->validate(['workplace_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:160']]);
+        $mine = $this->mine($request);
+        abort_unless(in_array($data['workplace_id'], $mine, true), 404);
+        /** @var User $user */
+        $user = $request->user();
+        $this->mentors->signStatement(Workplace::query()->findOrFail($data['workplace_id']), (string) $data['name'], 'account', $user);
+
+        return response()->json(['data' => ['statements' => MentorConfirmations::statements($mine)]]);
     }
 
     public function linkDecide(Request $request, string $token): JsonResponse
@@ -80,7 +104,9 @@ final class MentorController extends Controller
 
     public function accountDays(Request $request): JsonResponse
     {
-        return response()->json(['data' => ['days' => MentorConfirmations::days($this->mine($request))]]);
+        $mine = $this->mine($request);
+
+        return response()->json(['data' => ['days' => MentorConfirmations::days($mine), 'statements' => MentorConfirmations::statements($mine)]]);
     }
 
     public function accountDecide(Request $request): JsonResponse
