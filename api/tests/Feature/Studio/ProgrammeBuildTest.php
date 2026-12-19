@@ -299,7 +299,7 @@ final class ProgrammeBuildTest extends AccessTestCase
             'variants' => [['id' => 'class', 'label' => 'As in class', 'start' => []], ['id' => 'nostrap', 'label' => 'Strap on the floor', 'start' => ['strap' => 'off']], ['id' => 'tough', 'label' => 'Rack door locked, change pending', 'start' => ['rack-door' => 'closed', 'change' => 'pending']]],
             'steps' => [['id' => 'strap', 'type' => 'tap', 'target' => 'strap', 'prompt' => 'Strap on.', 'why' => 'Static.'], ['id' => 'pull', 'type' => 'tap', 'target' => 'disk-failed', 'prompt' => 'Pull the failed disk.', 'why' => 'It is the amber one.'],
                 ['id' => 'fit', 'type' => 'place', 'target' => 'disk-new', 'slot' => 'bay-3', 'prompt' => 'Fit the new disk.', 'why' => 'Same bay.']]];
-        $this->ai(['tasks' => [$task, $invented]], $sim, $sim + ['title' => 'Swap the failed disk again']);
+        $this->ai(['tasks' => [$task, $invented]], $sim, $sim + ['title' => 'Swap the failed disk again'], $sim + ['title' => 'A workplace job for the uncovered outcome']);
         app(ProgrammeBuild::class)->make($p, $code, 'simulator', $this->adminUser);
 
         $kept = app(TenantContext::class)->runAs(null, fn () => ClassTask::query()->where('programme_id', $p->id)->where('outcome_code', $code)->firstOrFail(), platform: true);
@@ -318,12 +318,36 @@ final class ProgrammeBuildTest extends AccessTestCase
         $this->assertSame($before + 1, $sims());
         $this->assertCount(1, array_filter(Http::recorded()->all(), fn ($pair) => str_contains((string) json_encode($pair[0]->data()), 'list what learners actually DO in class')));
 
-        // An outcome the material doesn't cover: no job, and the build says why.
+        // An outcome the material doesn't cover: a realistic workplace job for the outcome instead of a failure (19 Dec 2026).
         $other = $board['outcomes'][count($board['outcomes']) - 1]['code'];
         app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->where('programme_id', $p->id)->update(['text' => 'Nothing about any outcome here at all, only a cover page and a long list of names.']), platform: true);
         Cache::put(ProgrammeBuild::key($p->id), ['status' => 'running', 'total' => 1, 'done' => 0, 'failed' => 0, 'items' => [['outcome' => $other, 'kind' => 'simulator', 'status' => 'working', 'code' => null, 'attempts' => 2, 'reason' => null]], 'actor' => $this->adminUser->id]);
         app(ProgrammeBuild::class)->make($p, $other, 'simulator', $this->adminUser);
-        $this->assertStringContainsString('No practical, workbook or guide pages were found', Cache::get(ProgrammeBuild::key($p->id))['items'][0]['reason']);
+        $this->assertSame($before + 2, $sims());
+    }
+
+    /** 19 Dec 2026: an outcome whose material has no practical (communication, maths) still gets a workplace job. */
+    public function test_an_outcome_without_a_practical_gets_a_workplace_job_instead_of_failing(): void
+    {
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true);
+        $board = app(ProgrammeBuild::class)->board($p);
+        $code = $board['outcomes'][0]['code'];
+        $statement = (string) $board['outcomes'][0]['statement'];
+        app(TenantContext::class)->runAs(null, fn () => ProgrammeSource::query()->create(['programme_id' => $p->id, 'module' => null,
+            'filename' => 'SS Learner Guide.docx', 'path' => null, 'sha256' => str_repeat('c', 64), 'words' => 40, 'kind' => 'practical',
+            'text' => "Unit 1: {$statement}. Read the text about audiences and discuss why tone matters when you speak to a customer."]), platform: true);
+        $sim = ['title' => 'Explain a fault to an upset customer', 'summary' => 'Adapt your words to the customer.', 'scene' => 'server-room', 'family' => 'Servers', 'difficulty' => 'medium', 'outcomes' => [$code],
+            'job' => ['minutes' => 8, 'customer' => 'The customer does not understand the jargon.'],
+            'variants' => [['id' => 'class', 'label' => 'As usual', 'start' => []], ['id' => 'tough', 'label' => 'Rack door locked', 'start' => ['rack-door' => 'closed']]],
+            'steps' => [['id' => 'strap', 'type' => 'tap', 'target' => 'strap', 'prompt' => 'Strap on.', 'why' => 'Static.'], ['id' => 'pull', 'type' => 'tap', 'target' => 'disk-failed', 'prompt' => 'Pull the failed disk.', 'why' => 'It is the amber one.'],
+                ['id' => 'fit', 'type' => 'place', 'target' => 'disk-new', 'slot' => 'bay-3', 'prompt' => 'Fit the new disk.', 'why' => 'Same bay.']]];
+        $this->ai(['tasks' => []], $sim);
+
+        app(ProgrammeBuild::class)->make($p, $code, 'simulator', $this->adminUser);
+
+        $made = app(TenantContext::class)->runAs(null, fn () => Activity::query()->whereHas('version', fn ($q) => $q->where('programme_id', $p->id))
+            ->where('kind', Activity::SCENARIO)->where('title', 'Explain a fault to an upset customer')->exists(), platform: true);
+        $this->assertTrue($made);
     }
 
     /** U6-1b: a network practical becomes a command-prompt job with fresh random seeds and the engine's proven answers. */
