@@ -32,8 +32,11 @@ final class InvitationService
         private readonly AuditLogger $audit,
     ) {}
 
-    /** @return array{invitation: Invitation, token: string, url: string} */
-    public function create(Tenant $tenant, string $name, string $role, ?string $phone, ?string $email, ?User $invitedBy = null): array
+    /**
+     * @param  list<string>|null  $centreIds  CS-1: the centres a staff member works in (null: every centre)
+     * @return array{invitation: Invitation, token: string, url: string}
+     */
+    public function create(Tenant $tenant, string $name, string $role, ?string $phone, ?string $email, ?User $invitedBy = null, ?array $centreIds = null): array
     {
         $phone = $phone !== null ? PhoneNumber::normalise($phone) : null;
         $email = $email !== null ? Str::lower(trim($email)) : null;
@@ -56,6 +59,7 @@ final class InvitationService
             'role' => $role,
             'token_hash' => hash('sha256', $token),
             'invited_by' => $invitedBy?->id,
+            'centre_ids' => $centreIds !== null && $centreIds !== [] ? array_values(array_unique($centreIds)) : null,
             'expires_at' => now()->addDays((int) config('identity.invitations.ttl_days')),
         ]);
 
@@ -116,7 +120,7 @@ final class InvitationService
             }
 
             $invitation->forceFill(['accepted_at' => now(), 'accepted_user_id' => $user->id])->save();
-            $this->roles->assignKey($user, $invitation->role);
+            $this->roles->assignKey($user, $invitation->role, $invitation->centre_ids);
             LearnerDirectory::linkAccount($invitation, $user);
             Companies::linkAccount($invitation, $user); // U7-2b: a company contact's project access
             $this->audit->record('invitations.accepted', $user, null, ['role' => $invitation->role], $user);

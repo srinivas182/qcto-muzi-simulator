@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\Access\AcademyStaffController;
 use App\Http\Controllers\Api\V1\Access\AuditController;
 use App\Http\Controllers\Api\V1\Access\BrandingController;
 use App\Http\Controllers\Api\V1\Access\RoleController;
@@ -304,6 +305,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/{template}/suggest', [TemplateController::class, 'suggest'])->name('suggest');
             });
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
+            // CS-1: the academy's staff (invite with a role in every centre or chosen centres; change later).
+            Route::middleware('permission:staff.manage')->group(function (): void {
+                Route::get('/team', [AcademyStaffController::class, 'index'])->name('academy-team.index');
+                Route::post('/team', [AcademyStaffController::class, 'store'])->middleware('throttle:20,1')->name('academy-team.store');
+                Route::put('/team/{user}', [AcademyStaffController::class, 'update'])->whereUuid('user')->name('academy-team.update');
+            });
             Route::post('/staff/today/nudge-quiet', [StaffController::class, 'nudgeQuiet'])->middleware(['permission:learners.manage', 'throttle:5,1'])->name('staff.today.nudge'); // U3-1
             Route::get('/reports/provider', [ReportsController::class, 'provider'])->middleware('permission:reports.view')->name('reports.provider');
             Route::get('/reports/provider.csv', [ReportsController::class, 'providerCsv'])->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.provider.csv');

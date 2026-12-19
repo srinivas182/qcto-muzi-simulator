@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Building2, Pencil, UserPlus } from 'lucide-react';
+import { Badge, Button, Card, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
+import { api, ApiError } from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
+
+type Centre = { id: string; name: string };
+type Person = { id: string; name: string; email: string | null; phone: string | null; joined: boolean; roles: { key: string; name: string }[]; centres: Centre[] | null };
+type Invited = { id: string; name: string; email: string | null; role: string; centres: Centre[] | null; expires_at: string };
+export type TeamData = { staff: Person[]; invited: Invited[]; roles: { key: string; name: string }[]; centres: Centre[] };
+
+const KEY = ['academy-team'] as const;
+
+/**
+ * CS-1: the academy's staff. Invite a facilitator, assessor, centre manager or other staff member by email with one
+ * role, in every centre or only chosen centres; change it later. Staff of chosen centres see only those centres.
+ */
+export default function Team() {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: KEY, queryFn: async () => (await api<{ data: TeamData }>('/team')).data });
+  const [edit, setEdit] = useState<Person | 'new' | null>(null);
+  const d = q.data;
+  const roleName = (key: string) => d?.roles.find((r) => r.key === key)?.name ?? key;
+  const where = (c: Centre[] | null) => (c === null ? t('team.allCentres') : c.map((x) => x.name).join(', '));
+
+  return (
+    <div className="sw-in">
+      <PageHeader title={t('team.title')} lead={t('team.lead')} actions={<Button icon={<UserPlus className="size-4" />} disabled={!d} onClick={() => setEdit('new')}>{t('team.invite')}</Button>} />
+      {!d ? <Skeleton className="h-48 rounded-2xl" /> : (
+        <div className="space-y-6">
+          {d.invited.length > 0 && (
+            <Card className="p-5" role="region" aria-label={t('team.invited')}>
+              <h2 className="text-[15px] font-bold text-ink">{t('team.invited')}</h2>
+              <ul className="mt-2 divide-y divide-line">
+                {d.invited.map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[14px]">
+                    <span><span className="font-semibold text-ink">{i.name}</span> <span className="text-muted">{i.email}</span></span>
+                    <span className="flex items-center gap-2 text-[13px] text-muted">{roleName(i.role)} · {where(i.centres)} <Badge tone="warning">{t('team.notJoined')}</Badge></span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {d.staff.length === 0 ? <EmptyState icon={<UserPlus className="size-6" />} title={t('team.empty')} /> : (
+            <Card className="divide-y divide-line" role="region" aria-label={t('team.title')}>
+              {d.staff.map((p) => (
+                <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                  <span>
+                    <span className="block text-[15px] font-semibold text-ink">{p.name}</span>
+                    <span className="block text-[13px] text-muted">{[p.email, p.phone].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2 text-[13px]">
+                    {p.roles.map((r) => <Badge key={r.key}>{r.name}</Badge>)}
+                    <span className="inline-flex items-center gap-1 text-muted"><Building2 className="size-3.5" aria-hidden />{where(p.centres)}</span>
+                    {!p.joined && <Badge tone="warning">{t('team.notJoined')}</Badge>}
+                    <Button variant="ghost" size="sm" aria-label={t('team.change', { name: p.name })} icon={<Pencil className="size-3.5" />} onClick={() => setEdit(p)} />
+                  </span>
+                </div>
+              ))}
+            </Card>
+          )}
+        </div>
+      )}
+      {edit && d && <PersonDrawer person={edit === 'new' ? null : edit} data={d} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
+
+function PersonDrawer({ person, data, onClose }: { person: Person | null; data: TeamData; onClose: () => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState(person?.roles[0]?.key ?? data.roles.find((r) => r.key === 'facilitator')?.key ?? data.roles[0]?.key ?? '');
+  const [all, setAll] = useState(person ? person.centres === null : data.centres.length <= 1);
+  const [picked, setPicked] = useState<string[]>(person?.centres?.map((c) => c.id) ?? []);
+  const save = useMutation({
+    mutationFn: async () => (await api<{ data: TeamData }>(person ? `/team/${person.id}` : '/team', { method: person ? 'PUT' : 'POST', body: {
+      ...(person ? {} : { name, email }), role, centres: all ? null : picked,
+    } })).data,
+    onSuccess: (d) => { qc.setQueryData(KEY, d); toast(t(person ? 'team.saved' : 'team.sent', { email })); onClose(); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
+  const ok = role !== '' && (all || picked.length > 0) && (person !== null || (name.trim().length >= 2 && /\S+@\S+\.\S+/.test(email)));
+  return (
+    <Drawer open onClose={onClose} title={person ? person.name : t('team.invite')} subtitle={person ? undefined : t('team.inviteHint')}
+      footer={<Button loading={save.isPending} disabled={!ok} onClick={() => save.mutate()}>{t(person ? 'team.save' : 'team.send')}</Button>}>
+      <div className="space-y-4">
+        {!person && <>
+          <Field label={t('team.name')} value={name} onChange={(e) => setName(e.target.value)} />
+          <Field label={t('team.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </>}
+        <div>
+          <label htmlFor="team-role" className="mb-1.5 block text-[13px] font-semibold text-ink">{t('team.role')}</label>
+          <select id="team-role" className={inputClass} value={role} onChange={(e) => setRole(e.target.value)}>{data.roles.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</select>
+        </div>
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-[13px] font-semibold text-ink">{t('team.where')}</legend>
+          <label className="flex items-center gap-2 text-[14px] text-ink"><input type="radio" name="where" className="size-4" checked={all} onChange={() => setAll(true)} />{t('team.allCentres')}</label>
+          <label className="flex items-center gap-2 text-[14px] text-ink"><input type="radio" name="where" className="size-4" checked={!all} onChange={() => setAll(false)} />{t('team.someCentres')}</label>
+          {!all && (
+            <div className="ml-6 space-y-1.5">
+              {data.centres.map((c) => (
+                <label key={c.id} className="flex items-center gap-2 text-[14px] text-ink">
+                  <input type="checkbox" className="size-4" checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} />{c.name}
+                </label>
+              ))}
+              <p className="text-[12px] text-muted">{t('team.someHint')}</p>
+            </div>
+          )}
+        </fieldset>
+      </div>
+    </Drawer>
+  );
+}
