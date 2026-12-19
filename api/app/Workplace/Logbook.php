@@ -154,15 +154,17 @@ final class Logbook
         $entries = LogbookEntry::query()->where('enrolment_id', $e->id)->get(['status', 'hours', 'outcomes']);
         $confirmed = $entries->where('status', 'confirmed');
         $counts = [];
+        $hours = []; // SF-4b: a day's hours shared over the outcomes practised that day
         foreach ($confirmed as $x) {
             foreach ($x->outcomes as $code) {
                 $counts[$code] = ($counts[$code] ?? 0) + 1;
+                $hours[$code] = ($hours[$code] ?? 0) + (float) $x->hours / max(1, count($x->outcomes));
             }
         }
         $min = self::task($e)?->settings['min_days'] ?? null;
 
         return ['days' => $entries->count(), 'confirmed_days' => $confirmed->count(), 'hours' => (float) $entries->sum('hours'), 'confirmed_hours' => (float) $confirmed->sum('hours'),
-            'min_days' => $min === null ? null : (int) $min, 'outcomes' => $counts];
+            'min_days' => $min === null ? null : (int) $min, 'outcomes' => $counts, 'outcome_hours' => array_map(fn (float $h) => round($h, 1), $hours)];
     }
 
     /** @return array<string, mixed> */

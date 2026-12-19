@@ -81,6 +81,26 @@ describe('Workplace mentor', () => {
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ decisions: [{ id: 'x1', action: 'confirm', note: null }, { id: 'x2', action: 'query', note: 'You left at 12.' }] });
   });
 
+  it('SF-4b: the mentor signs the Statement of Work Experience from the link', async () => {
+    window.sessionStorage.setItem('sw.mentor.T0K3N', 'S3SS');
+    const statement = { workplace_id: 'w1', learner: 'Sipho Ndlovu', employer: 'Khanya IT Repairs', confirmed_days: 12, confirmed_hours: 90, signed_at: null, signed_days: null };
+    const calls = mockApi({
+      '/mentor/T0K3N': { data: { learner: 'Sipho Ndlovu', employer: 'Khanya IT Repairs', mentor_name: 'Thabo', phone_hint: '••• 101' } },
+      '/mentor/T0K3N/days': { data: { days: [], statements: [statement] } },
+      '/mentor/T0K3N/statement': { data: { statements: [{ ...statement, signed_at: '2027-03-20T10:00:00Z', signed_days: 12 }] } },
+    });
+    renderAt('/m/T0K3N');
+    const box = await screen.findByRole('region', { name: 'Statement of Work Experience' });
+    expect(within(box).getByText(/12 days and 90 hours/)).toBeInTheDocument();
+    fireEvent.change(within(box).getByLabelText('Type your full name to sign'), { target: { value: 'Thabo Mokoena' } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Sign the statement' }));
+    expect(await within(box).findByText(/You signed on/)).toBeInTheDocument();
+    const post = calls.mock.calls.find(([u, i]) => String(u).endsWith('/mentor/T0K3N/statement') && (i as RequestInit).method === 'POST')!;
+    expect((post[1] as RequestInit).headers).toMatchObject({ 'X-Mentor-Session': 'S3SS' });
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'Thabo Mokoena' });
+    window.sessionStorage.clear();
+  });
+
   it('an old link says to ask for a new one', async () => {
     mockApi({});
     renderAt('/m/OLD');
