@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property list<array<string, mixed>> $cart
  * @property array<string, mixed>|null $quote
  * @property bool $on_account
+ * @property bool $trial CP-5: started as a free trial
  * @property string|null $reason
  * @property string|null $created_tenant_id
  * @property string|null $created_by
@@ -50,13 +51,15 @@ class Signup extends Model
 
     public const REJECTED = 'rejected';
 
-    protected $fillable = ['source', 'token_hash', 'status', 'email', 'name', 'academy', 'centres', 'cart', 'quote', 'on_account', 'reason', 'created_tenant_id', 'created_by', 'decided_by', 'submitted_at', 'decided_at', 'expires_at'];
+    protected $fillable = ['source', 'token_hash', 'status', 'email', 'name', 'academy', 'centres', 'cart', 'quote', 'on_account', 'trial', 'reason', 'created_tenant_id', 'created_by', 'decided_by', 'submitted_at', 'decided_at', 'expires_at'];
 
     protected $hidden = ['token_hash'];
 
+    protected $attributes = ['on_account' => false, 'trial' => false, 'academy' => '{}', 'centres' => '[]', 'cart' => '[]'];
+
     protected function casts(): array
     {
-        return ['academy' => 'array', 'centres' => 'array', 'cart' => 'array', 'quote' => 'array', 'on_account' => 'boolean',
+        return ['academy' => 'array', 'centres' => 'array', 'cart' => 'array', 'quote' => 'array', 'on_account' => 'boolean', 'trial' => 'boolean',
             'submitted_at' => 'datetime', 'decided_at' => 'datetime', 'expires_at' => 'datetime'];
     }
 

@@ -10,7 +10,7 @@ import { useI18n } from '../../lib/i18n';
 
 type Band = { from_seats: number; unit_price_cents: number };
 type Offer = {
-  open: boolean; centre_year_cents: number | null; vat_rate: number; includes: string[]; renews_on: string; platform_domain: string;
+  open: boolean; centre_year_cents: number | null; vat_rate: number; includes: string[]; renews_on: string; platform_domain: string; trial_days: number; trial_programmes: number;
   bundles: { kind: string; size: number; cents: number }[];
   programmes: { code: string; title: string; min_seats: number | null; prices: Band[] }[];
   link: { email: string; name: string | null; academy: string | null } | null;
@@ -18,7 +18,7 @@ type Offer = {
 type Line = { type: string; description: string; amount_cents: number; centre: string | null };
 type Quote = { lines: Line[]; subtotal_cents: number; vat_cents: number; total_cents: number; vat_rate: number; months: number; renews_on: string };
 type Centre = { ref: string; name: string; town: string };
-type Done = { status: 'approved' | 'pending'; academy_url: string | null; email: string };
+type Done = { status: 'approved' | 'pending'; academy_url: string | null; email: string; trial: boolean; trial_ends_on: string | null };
 
 const STEPS = ['academy', 'centres', 'seats', 'review'] as const;
 type Step = (typeof STEPS)[number];
@@ -46,6 +46,7 @@ export default function StartAcademy() {
   const [seats, setSeats] = useState<Record<string, Record<string, string>>>({});
   const [bundles, setBundles] = useState<Record<string, boolean>>({});
   const [consents, setConsents] = useState({ terms: false, popia_processing: false });
+  const [payment, setPayment] = useState<'trial' | 'pay' | null>(null); // CP-5: free trial by default when HQ offers one
   const [done, setDone] = useState<Done | null>(null);
 
   useEffect(() => {
@@ -56,10 +57,11 @@ export default function StartAcademy() {
     }
   }, [offer.data?.link]);
 
+  const pay: 'trial' | 'pay' = payment ?? ((offer.data?.trial_days ?? 0) > 0 ? 'trial' : 'pay');
   const cart = useMemo(() => [
     ...centres.flatMap((c) => Object.entries(seats[c.ref] ?? {}).filter(([, n]) => Number(n) > 0).map(([programme, n]) => ({ type: 'seats', centre: c.ref, programme, seats: Number(n) }))),
-    ...Object.entries(bundles).filter(([, on]) => on).map(([kind]) => ({ type: 'bundle', kind })),
-  ], [centres, seats, bundles]);
+    ...(pay === 'trial' ? [] : Object.entries(bundles).filter(([, on]) => on).map(([kind]) => ({ type: 'bundle', kind }))),
+  ], [centres, seats, bundles, pay]);
   const body = { centres: centres.map((c) => ({ ref: c.ref, name: c.name.trim(), town: c.town.trim() || null })), cart };
   const quote = useQuery({
     queryKey: ['signup-quote', JSON.stringify(body)], enabled: step === 'review', retry: false,
@@ -67,7 +69,7 @@ export default function StartAcademy() {
   });
   const submit = useMutation({
     mutationFn: async () => (await api<{ data: Done }>(token ? `/signup/link/${token}` : '/signup', { method: 'POST', body: {
-      ...body, academy: { ...academy, slug: academy.slug || slugify(academy.name) }, name: person.name, email: token ? null : person.email, phone: person.phone || null, consents,
+      ...body, academy: { ...academy, slug: academy.slug || slugify(academy.name) }, name: person.name, email: token ? null : person.email, phone: person.phone || null, consents, payment: pay,
     } })).data,
     onSuccess: (d) => setDone(d),
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
@@ -81,6 +83,8 @@ export default function StartAcademy() {
   const okAcademy = academy.name.trim().length >= 2 && person.name.trim().length >= 2 && (token ? true : /\S+@\S+\.\S+/.test(person.email));
   const okCentres = centres.length > 0 && centres.every((c) => c.name.trim().length >= 2);
   const okSeats = cart.some((i) => i.type === 'seats');
+  const trialProgrammes = new Set(cart.filter((i) => i.type === 'seats').map((i) => (i as { programme: string }).programme)).size;
+  const tooMany = pay === 'trial' && trialProgrammes > o.trial_programmes;
   const can: Record<Step, boolean> = { academy: true, centres: okAcademy, seats: okAcademy && okCentres, review: okAcademy && okCentres && okSeats };
   const at = STEPS.indexOf(step);
   const next = STEPS[at + 1];
@@ -157,7 +161,7 @@ export default function StartAcademy() {
             <div>
               <h3 className="text-[15px] font-bold text-ink">{t('onb.youGet')}</h3>
               <ul className="mt-2 space-y-1.5 text-[13px] text-muted">{o.includes.map((i) => <li key={i} className="flex gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-[#0B7A5C] dark:text-[#5FD3B1]" aria-hidden />{i}</li>)}</ul>
-              {o.bundles.some((b) => b.cents > 0) && <>
+              {pay === 'pay' && o.bundles.some((b) => b.cents > 0) && <>
                 <h3 className="mt-5 text-[15px] font-bold text-ink">{t('onb.bundles')}</h3>
                 {o.bundles.filter((b) => b.cents > 0).map((b) => (
                   <label key={b.kind} className="mt-2 flex items-center gap-2 text-[13px] text-ink">
@@ -168,7 +172,22 @@ export default function StartAcademy() {
               </>}
             </div>
             <div>
-              {quote.isError ? <p className="text-[14px] text-[#B42328] dark:text-[#FF9A9E]" role="alert">{quote.error instanceof ApiError ? Object.values(quote.error.errors)[0]?.[0] ?? quote.error.message : t('common.error')}</p>
+              {o.trial_days > 0 && (
+                <fieldset className="mb-4 space-y-2">
+                  <legend className="mb-1 text-[15px] font-bold text-ink">{t('onb.howStart')}</legend>
+                  <label className={cx('flex items-start gap-2 rounded-xl border p-3 text-[13px]', pay === 'trial' ? 'border-ink' : 'border-line')}>
+                    <input type="radio" name="pay" className="mt-0.5 size-4" checked={pay === 'trial'} onChange={() => setPayment('trial')} />
+                    <span><span className="block font-semibold text-ink">{t('onb.trial', { n: o.trial_days })}</span><span className="text-muted">{t('onb.trialHint', { n: o.trial_programmes })}</span></span>
+                  </label>
+                  <label className={cx('flex items-start gap-2 rounded-xl border p-3 text-[13px]', pay === 'pay' ? 'border-ink' : 'border-line')}>
+                    <input type="radio" name="pay" className="mt-0.5 size-4" checked={pay === 'pay'} onChange={() => setPayment('pay')} />
+                    <span><span className="block font-semibold text-ink">{t('onb.payNow')}</span><span className="text-muted">{t('onb.payNowHint')}</span></span>
+                  </label>
+                  {tooMany && <p role="alert" className="text-[13px] text-[#B42328] dark:text-[#FF9A9E]">{t('onb.tooMany', { n: o.trial_programmes })}</p>}
+                </fieldset>
+              )}
+              {pay === 'trial' && <p className="mb-2 text-[13px] font-semibold text-ink">{t('onb.trialPrice')}</p>}
+              {quote.isError ? (pay === 'trial' ? null : <p className="text-[14px] text-[#B42328] dark:text-[#FF9A9E]" role="alert">{quote.error instanceof ApiError ? Object.values(quote.error.errors)[0]?.[0] ?? quote.error.message : t('common.error')}</p>)
                 : !quote.data ? <Skeleton className="h-48 rounded-xl" /> : <QuoteTable q={quote.data} />}
               <label className="mt-4 flex items-start gap-2 text-[13px] text-ink"><input type="checkbox" className="mt-0.5 size-4" checked={consents.terms} onChange={(e) => setConsents({ ...consents, terms: e.target.checked })} />{t('onb.terms')}</label>
               <label className="mt-2 flex items-start gap-2 text-[13px] text-ink"><input type="checkbox" className="mt-0.5 size-4" checked={consents.popia_processing} onChange={(e) => setConsents({ ...consents, popia_processing: e.target.checked })} />{t('onb.popia')}</label>
@@ -179,7 +198,7 @@ export default function StartAcademy() {
         <div className="mt-6 flex justify-between gap-2">
           {at > 0 ? <Button variant="ghost" onClick={() => setStep(STEPS[at - 1]!)}>{t('onb.back')}</Button> : <span />}
           {next ? <Button disabled={!can[next]} onClick={() => setStep(next)}>{t('onb.next')}</Button>
-            : <Button loading={submit.isPending} disabled={!quote.data || !consents.terms || !consents.popia_processing} onClick={() => submit.mutate()}>{t(token ? 'onb.create' : 'onb.send')}</Button>}
+            : <Button loading={submit.isPending} disabled={(pay === 'pay' && !quote.data) || tooMany || !consents.terms || !consents.popia_processing} onClick={() => submit.mutate()}>{t(pay === 'trial' ? 'onb.startTrial' : 'onb.create')}</Button>}
         </div>
       </Card>
     </Shell>
@@ -211,7 +230,7 @@ function Finished({ done }: { done: Done }) {
     <Card className="p-8 text-center">
       <Icon className={cx('mx-auto size-10', ready ? 'text-[#0B7A5C] dark:text-[#5FD3B1]' : 'text-muted')} aria-hidden />
       <h1 className="mt-3 text-[22px] font-bold text-ink">{t(ready ? 'onb.readyTitle' : 'onb.pendingTitle')}</h1>
-      <p className="mx-auto mt-2 max-w-prose text-[15px] text-muted">{t(ready ? 'onb.readyBody' : 'onb.pendingBody', { email: done.email })}</p>
+      <p className="mx-auto mt-2 max-w-prose text-[15px] text-muted">{t(!ready ? 'onb.pendingBody' : done.trial ? 'onb.trialBody' : 'onb.readyBody', { email: done.email, date: done.trial_ends_on ? new Date(done.trial_ends_on).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' }) : '' })}</p>
       {ready && done.academy_url && <p className="mt-3 text-[14px] font-semibold text-ink">{done.academy_url.replace('https://', '')}</p>}
     </Card>
   );

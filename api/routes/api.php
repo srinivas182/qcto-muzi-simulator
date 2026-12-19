@@ -354,6 +354,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 // CP-4: Plan & seats
                 Route::get('/plan', [PlanController::class, 'show'])->name('plan.show');
                 Route::post('/plan/orders', [PlanController::class, 'order'])->middleware('throttle:20,1')->name('plan.orders');
+                Route::match(['get', 'post'], '/plan/renewal/quote', [PlanController::class, 'renewal'])->name('plan.renewal.quote'); // CP-5
+                Route::post('/plan/renewal', [PlanController::class, 'renew'])->middleware('throttle:10,1')->name('plan.renewal');
                 Route::post('/plan/move', [PlanController::class, 'move'])->middleware('throttle:30,1')->name('plan.move');
                 Route::patch('/plan/centres/{centre}', [PlanController::class, 'centre'])->whereUuid('centre')->name('plan.centres.update');
                 Route::patch('/licences/{pool}', [LicenceController::class, 'update'])->whereUuid('pool')->name('licences.update');

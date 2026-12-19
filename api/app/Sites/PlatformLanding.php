@@ -6,6 +6,7 @@ namespace App\Sites;
 
 use App\Branding\BrandingService;
 use App\Learning\SimulatorGallery;
+use App\Models\BillingSetting;
 use App\Models\Programme;
 use App\Models\Tenant;
 use App\Programmes\WebsitePreview;
@@ -52,6 +53,9 @@ final class PlatformLanding
             'email' => config('tenancy.contact_email') ?: null,
             'whatsapp' => preg_replace('/^0/', '27', preg_replace('/\D/', '', (string) config('tenancy.whatsapp')) ?? '') ?: null,
             'hq' => 'https://admin.'.config('tenancy.platform_domain').'/sign-in',
+            // CP-5: "Start free trial" / "Get started" when HQ allows academies to sign up themselves.
+            'start' => BillingSetting::current()->public_signup ? 'https://admin.'.config('tenancy.platform_domain').'/start' : null,
+            'trial_days' => BillingSetting::current()->trial_days,
         ];
     }
 

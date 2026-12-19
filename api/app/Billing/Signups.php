@@ -77,7 +77,7 @@ final class Signups
     /**
      * Price the form and save it. An HQ link creates the academy at once; a public sign-up waits for HQ.
      *
-     * @param  array{academy: array<string, mixed>, name: string, email: string, phone?: string|null, centres: list<array{ref: string, name: string, town?: string|null}>, cart: list<array<string, mixed>>}  $data
+     * @param  array{academy: array<string, mixed>, name: string, email: string, phone?: string|null, payment?: string, centres: list<array{ref: string, name: string, town?: string|null}>, cart: list<array<string, mixed>>}  $data
      */
     public function submit(?Signup $link, array $data): Signup
     {
@@ -90,24 +90,40 @@ final class Signups
             throw ValidationException::withMessages(['email' => 'A sign-up with this email is already waiting for HQ.']);
         }
         $cart = $this->cart($data['centres'], $data['cart']);
-        $quote = $this->pricing->quote(null, $cart);
-
-        $signup = $link ?? new Signup(['source' => Signup::PUBLIC]);
-        $signup->fill([
-            'status' => Signup::PENDING, 'email' => $email, 'name' => $data['name'],
-            'academy' => ['name' => trim((string) $data['academy']['name']), 'slug' => $slug] + array_filter(array_intersect_key($data['academy'], array_flip(['registration_number', 'accreditation_number'])) + ['phone' => $data['phone'] ?? null]),
-            'centres' => $data['centres'], 'cart' => $cart, 'quote' => $quote, 'submitted_at' => now(),
-        ])->save();
-        $this->platformAudit('signups.submitted', $signup, ['source' => $signup->source, 'total_cents' => $quote['total_cents']]);
-
-        if ($signup->source === Signup::HQ_LINK) {
-            /** @var User $creator */
-            $creator = $this->context->runAs(null, fn () => User::query()->findOrFail($signup->created_by), platform: true);
-
-            return $this->approve($signup, $creator, null);
+        $trial = ($data['payment'] ?? 'pay') === 'trial';
+        if ($trial) { // CP-5: a trial has nothing to pay; its price is shown only when HQ has set one
+            $cart = array_values(array_filter($cart, fn ($i) => $i['type'] !== 'bundle'));
+            PlanCheckout::assertTrial($cart);
+            try {
+                $quote = $this->pricing->quote(null, $cart);
+            } catch (ValidationException) {
+                $quote = null;
+            }
+        } else {
+            $quote = $this->pricing->quote(null, $cart);
         }
 
-        return $signup;
+        return DB::transaction(function () use ($link, $email, $data, $slug, $cart, $quote, $trial): Signup {
+            $signup = $link ?? new Signup(['source' => Signup::PUBLIC]);
+            $signup->fill([
+                'status' => Signup::PENDING, 'email' => $email, 'name' => $data['name'],
+                'academy' => ['name' => trim((string) $data['academy']['name']), 'slug' => $slug] + array_filter(array_intersect_key($data['academy'], array_flip(['registration_number', 'accreditation_number'])) + ['phone' => $data['phone'] ?? null]),
+                'centres' => $data['centres'], 'cart' => $cart, 'quote' => $quote, 'trial' => $trial, 'submitted_at' => now(),
+            ])->save();
+            $this->platformAudit('signups.submitted', $signup, ['source' => $signup->source, 'trial' => $trial, 'total_cents' => $quote['total_cents'] ?? 0]);
+
+            // CP-5: an HQ link, and a public sign-up unless HQ asks to approve each one, create the academy at once.
+            if ($signup->source === Signup::HQ_LINK || ! BillingSetting::current()->signup_approval) {
+                /** @var User $actor */
+                $actor = $this->context->runAs(null, fn () => $signup->created_by !== null
+                    ? User::query()->findOrFail($signup->created_by)
+                    : User::query()->whereNull('tenant_id')->whereHas('roles', fn ($q) => $q->where('key', 'super_admin'))->orderBy('created_at')->firstOrFail(), platform: true);
+
+                return $this->approve($signup, $actor, null);
+            }
+
+            return $signup;
+        });
     }
 
     /** Create the academy, invite its admin and issue the invoice for its cart. */
@@ -126,7 +142,11 @@ final class Signups
                 'contact_phone' => $academy['phone'] ?? null, 'payment_terms' => $onAccount ? ['mode' => 'on_account', 'days' => 30] : ['mode' => 'pay_first', 'days' => 0],
             ], (string) ($signup->name ?? $academy['name']), $signup->email, $actor, mainCampus: false);
             $tenant = $created['tenant'];
-            $this->checkout->order($tenant, $signup->cart, $actor);
+            if ($signup->trial) {
+                $this->checkout->trial($tenant, $signup->cart, $actor);
+            } else {
+                $this->checkout->order($tenant, $signup->cart, $actor);
+            }
             $signup->update(['status' => Signup::APPROVED, 'created_tenant_id' => $tenant->id, 'on_account' => $onAccount, 'decided_by' => $actor->id, 'decided_at' => now(), 'token_hash' => null]);
             $this->platformAudit('signups.approved', $signup, ['tenant' => $tenant->slug, 'on_account' => $onAccount], $actor);
 
@@ -151,7 +171,7 @@ final class Signups
     {
         return [
             'id' => $s->id, 'source' => $s->source, 'status' => $s->status, 'email' => $s->email, 'name' => $s->name, 'academy' => $s->academy,
-            'centres' => $s->centres, 'quote' => $s->quote, 'on_account' => $s->on_account, 'reason' => $s->reason,
+            'centres' => $s->centres, 'quote' => $s->quote, 'on_account' => $s->on_account, 'trial' => $s->trial, 'reason' => $s->reason,
             'tenant' => $s->tenant !== null ? ['slug' => $s->tenant->slug, 'name' => $s->tenant->name] : null,
             'submitted_at' => $s->submitted_at?->toIso8601String(), 'created_at' => $s->created_at?->toIso8601String(), 'expires_at' => $s->expires_at?->toIso8601String(),
         ];

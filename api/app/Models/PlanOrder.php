@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  * @property list<array<string, mixed>> $lines
  * @property Carbon $renews_on
  * @property string $status
+ * @property string $kind purchase · trial · renewal
+ * @property Carbon|null $starts_on renewal: the new period starts here
  * @property array{centres?: array<string, string>, pools?: list<string>}|null $opened
  * @property string|null $ordered_by
  */
@@ -31,12 +33,18 @@ class PlanOrder extends Model
 
     public const CANCELLED = 'cancelled';
 
-    protected $fillable = ['cart', 'lines', 'renews_on', 'status', 'opened', 'ordered_by'];
+    protected $fillable = ['cart', 'lines', 'renews_on', 'status', 'opened', 'ordered_by', 'kind', 'starts_on'];
 
-    protected $attributes = ['status' => self::PENDING];
+    public const PURCHASE = 'purchase';
+
+    public const TRIAL = 'trial';
+
+    public const RENEWAL = 'renewal';
+
+    protected $attributes = ['status' => self::PENDING, 'kind' => self::PURCHASE];
 
     protected function casts(): array
     {
-        return ['cart' => 'array', 'lines' => 'array', 'opened' => 'array', 'renews_on' => 'date'];
+        return ['cart' => 'array', 'lines' => 'array', 'opened' => 'array', 'renews_on' => 'date', 'starts_on' => 'date'];
     }
 }

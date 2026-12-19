@@ -134,7 +134,7 @@ final class SignupTest extends AccessTestCase
     {
         $this->fresh()->postJson($this->url('/signup', self::HQ), $this->form())->assertNotFound(); // closed by default
         $this->fresh()->getJson($this->url('/signup/offer', self::HQ))->assertOk()->assertJsonPath('data.open', false);
-        BillingSetting::current()->update(['public_signup' => true]);
+        BillingSetting::current()->update(['public_signup' => true, 'signup_approval' => true]);
 
         $this->fresh()->postJson($this->url('/signup/quote', self::HQ), ['centres' => $this->form()['centres'], 'cart' => $this->form()['cart']])
             ->assertOk()->assertJsonPath('data.months', 12)->assertJsonPath('data.renews_on', '2028-02-01');
@@ -159,7 +159,7 @@ final class SignupTest extends AccessTestCase
 
     public function test_hq_turns_a_sign_up_down_with_a_reason_and_the_form_is_checked(): void
     {
-        BillingSetting::current()->update(['public_signup' => true]);
+        BillingSetting::current()->update(['public_signup' => true, 'signup_approval' => true]);
         $bad = $this->form();
         $bad['cart'] = [['type' => 'bundle', 'kind' => 'sms']];
         $this->fresh()->postJson($this->url('/signup', self::HQ), $bad)->assertUnprocessable()->assertJsonPath('errors.cart.0', 'Choose at least one programme and its seats.');

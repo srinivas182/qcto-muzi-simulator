@@ -12,7 +12,7 @@ type Bundle = { kind: string; label: string; size: number; cents: number };
 type ProgrammeRow = { code: string; title: string; prefix: string | null; min_seats: number | null; prices: Band[] };
 export type PriceListData = {
   centre_year_cents: number | null; centre_month_cents: number | null; bundles: Bundle[]; public_signup: boolean;
-  vat_rate: number; includes: string[]; programmes: ProgrammeRow[];
+  vat_rate: number; includes: string[]; programmes: ProgrammeRow[]; trial_days: number; trial_programmes: number; signup_approval: boolean;
 };
 
 const KEY = ['hq-price-list'] as const;
@@ -54,14 +54,18 @@ function PlanCard({ data }: { data: PriceListData }) {
   const [month, setMonth] = useState(toRand(data.centre_month_cents));
   const [bundles, setBundles] = useState(data.bundles.map((b) => ({ kind: b.kind, size: b.size ? String(b.size) : '', price: toRand(b.cents) })));
   const [signup, setSignup] = useState(data.public_signup);
+  const [approval, setApproval] = useState(data.signup_approval);
+  const [trialDays, setTrialDays] = useState(String(data.trial_days));
+  const [trialProgrammes, setTrialProgrammes] = useState(String(data.trial_programmes));
   const save = useMutation({
     mutationFn: () => api<{ data: PriceListData }>('/platform/price-list', { method: 'PUT', body: {
-      centre_year_cents: toCents(year), centre_month_cents: toCents(month), public_signup: signup,
+      centre_year_cents: toCents(year), centre_month_cents: toCents(month), public_signup: signup, signup_approval: approval,
+      trial_days: Number(trialDays) || 0, trial_programmes: Math.max(1, Number(trialProgrammes) || 1),
       bundles: bundles.map((b) => ({ kind: b.kind, size: Number(b.size) || 0, cents: toCents(b.price) ?? 0 })),
     } }),
     ...saved('pl.saved'),
   });
-  const invalid = bad(year) || bad(month) || bundles.some((b) => bad(b.price) || (b.size.trim() !== '' && !/^\d+$/.test(b.size)));
+  const invalid = !/^\d{1,2}$/.test(trialDays) || !/^\d{1,2}$/.test(trialProgrammes) || bad(year) || bad(month) || bundles.some((b) => bad(b.price) || (b.size.trim() !== '' && !/^\d+$/.test(b.size)));
 
   return (
     <Card className="p-5" aria-label={t('pl.centre')}>
@@ -90,8 +94,20 @@ function PlanCard({ data }: { data: PriceListData }) {
 
       <label className="mt-5 flex items-start gap-2 text-[13px] text-ink">
         <input type="checkbox" className="mt-0.5 size-4" checked={signup} onChange={(e) => setSignup(e.target.checked)} />
-        {t('pl.signup')}
+        {t('pl.signup2')}
       </label>
+      {signup && (
+        <label className="mt-2 ml-6 flex items-start gap-2 text-[13px] text-ink">
+          <input type="checkbox" className="mt-0.5 size-4" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
+          {t('pl.approval')}
+        </label>
+      )}
+      <h3 className="mt-6 text-[14px] font-bold text-ink">{t('pl.trial')}</h3>
+      <p className="text-[13px] text-muted">{t('pl.trialHint')}</p>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        <Field label={t('pl.trialDays')} inputMode="numeric" value={trialDays} onChange={(e) => setTrialDays(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+        <Field label={t('pl.trialProgrammes')} inputMode="numeric" value={trialProgrammes} onChange={(e) => setTrialProgrammes(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+      </div>
       <div className="mt-4 flex justify-end"><Button loading={save.isPending} disabled={invalid} onClick={() => save.mutate()}>{t('pl.save')}</Button></div>
     </Card>
   );

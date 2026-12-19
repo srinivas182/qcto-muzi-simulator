@@ -37,6 +37,33 @@ final class PlanController extends Controller
         return response()->json(['data' => PlanSeats::orderResult($r['order'], $r['invoice'])], 201);
     }
 
+    /** CP-5: the renewal (or the paid plan after a free trial), priced. Seats may be changed per centre and programme. */
+    public function renewal(Request $request, PlanCheckout $checkout): JsonResponse
+    {
+        $tenant = $this->tenant();
+        $start = PlanCheckout::renewalCart($tenant)['cart'];
+
+        return response()->json(['data' => [
+            'items' => array_values(array_map(fn (array $i) => ['centre' => $i['centre'], 'programme' => $i['programme'], 'seats' => $i['seats']], array_filter($start, fn ($i) => $i['type'] === 'seats'))),
+            'quote' => $checkout->renewalQuote($tenant, $this->seats($request)),
+        ]]);
+    }
+
+    public function renew(Request $request, PlanCheckout $checkout): JsonResponse
+    {
+        $r = $checkout->renew($this->tenant(), $this->seats($request), $this->actor($request));
+
+        return response()->json(['data' => PlanSeats::orderResult($r['order'], $r['invoice'])], 201);
+    }
+
+    /** @return array<string, int> */
+    private function seats(Request $request): array
+    {
+        $data = $request->validate(['seats' => ['sometimes', 'array', 'max:500'], 'seats.*' => ['integer', 'min:0', 'max:100000']]);
+
+        return array_map('intval', $data['seats'] ?? []);
+    }
+
     public function move(Request $request): JsonResponse
     {
         $data = $request->validate(['programme' => ['required', 'string', 'max:64'], 'from' => ['required', 'uuid'], 'to' => ['required', 'uuid'], 'seats' => ['required', 'integer', 'min:1', 'max:100000']]);

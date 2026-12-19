@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRightLeft, Building2, CalendarClock, Pencil, Plus } from 'lucide-react';
+import { ArrowRightLeft, Building2, CalendarClock, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { formatZar } from '@simuwork/core';
 import { Button, Card, Drawer, Field, inputClass, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
@@ -10,7 +10,7 @@ import { useI18n } from '../../lib/i18n';
 type ProgrammeSeats = { code: string; title: string; seats: number; used: number; free: number; ends_on: string | null };
 type CentrePlan = { id: string; name: string; address: string | null; plan_until: string | null; programmes: ProgrammeSeats[] };
 export type Plan = {
-  renews_on: string | null; months_left: number; centre_year_cents: number | null; bundle_credits: Record<string, number>;
+  renews_on: string | null; months_left: number; trial: boolean; centre_year_cents: number | null; bundle_credits: Record<string, number>;
   pending: { id: string; number: string; total_cents: number; balance_cents: number; due_date: string; lines: string[] }[];
   centres: CentrePlan[];
 };
@@ -33,6 +33,7 @@ export function PlanSeats({ blocked }: { blocked: boolean }) {
   const [buy, setBuy] = useState<Buy | null>(null);
   const [move, setMove] = useState<{ centre: CentrePlan; programme: ProgrammeSeats } | null>(null);
   const [rename, setRename] = useState<CentrePlan | null>(null);
+  const [renew, setRenew] = useState(false);
   if (!q.data) return <Skeleton className="h-64 rounded-2xl" />;
   const p = q.data;
   const credits = Object.entries(p.bundle_credits).filter(([, n]) => n > 0);
@@ -43,14 +44,15 @@ export function PlanSeats({ blocked }: { blocked: boolean }) {
         <span className="flex items-center gap-3">
           <CalendarClock className="size-5 text-muted" aria-hidden />
           <span>
-            <span className="block text-[15px] font-semibold text-ink">{p.renews_on ? t('plan.renews', { date: day(p.renews_on) }) : t('plan.noRenewal')}</span>
-            <span className="block text-[13px] text-muted">{t('plan.renewsHint', { n: p.months_left })}</span>
+            <span className="block text-[15px] font-semibold text-ink">{!p.renews_on ? t('plan.noRenewal') : t(p.trial ? 'plan.trialUntil' : 'plan.renews', { date: day(p.renews_on) })}</span>
+            <span className="block text-[13px] text-muted">{t(p.trial ? 'plan.trialHint' : 'plan.renewsHint', { n: p.months_left })}</span>
           </span>
         </span>
         <span className="flex flex-wrap gap-2">
           {credits.length > 0 && <span className="self-center text-[13px] text-muted">{credits.map(([k, n]) => t('plan.credit', { n: n.toLocaleString('en-ZA'), kind: t(`plan.bundle.${k}` as 'plan.bundle.sms') })).join(' · ')}</span>}
-          <Button variant="ghost" disabled={blocked} onClick={() => setBuy({ kind: 'bundle' })}>{t('plan.addBundle')}</Button>
-          <Button icon={<Plus className="size-4" />} disabled={blocked || p.centre_year_cents == null} onClick={() => setBuy({ kind: 'centre' })}>{t('plan.addCentre')}</Button>
+          {!p.trial && <Button variant="ghost" disabled={blocked} onClick={() => setBuy({ kind: 'bundle' })}>{t('plan.addBundle')}</Button>}
+          {!p.trial && <Button variant="ghost" icon={<Plus className="size-4" />} disabled={blocked || p.centre_year_cents == null} onClick={() => setBuy({ kind: 'centre' })}>{t('plan.addCentre')}</Button>}
+          <Button icon={<RefreshCw className="size-4" />} disabled={blocked || p.centres.length === 0 || p.pending.length > 0} onClick={() => setRenew(true)}>{t(p.trial ? 'plan.startPaid' : 'plan.renew')}</Button>
         </span>
       </Card>
 
@@ -83,19 +85,20 @@ export function PlanSeats({ blocked }: { blocked: boolean }) {
                   </span>
                   <span className="flex gap-2">
                     <Button variant="ghost" size="sm" icon={<ArrowRightLeft className="size-4" />} disabled={g.free === 0 || p.centres.length < 2} onClick={() => setMove({ centre: c, programme: g })}>{t('plan.move')}</Button>
-                    <Button variant="ghost" size="sm" icon={<Plus className="size-4" />} disabled={blocked} onClick={() => setBuy({ kind: 'seats', centre: c, programme: g.code })}>{t('plan.addSeats')}</Button>
+                    {!p.trial && <Button variant="ghost" size="sm" icon={<Plus className="size-4" />} disabled={blocked} onClick={() => setBuy({ kind: 'seats', centre: c, programme: g.code })}>{t('plan.addSeats')}</Button>}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-          <Button className="mt-3" variant="ghost" size="sm" icon={<Plus className="size-4" />} disabled={blocked} onClick={() => setBuy({ kind: 'seats', centre: c })}>{t('plan.addProgramme')}</Button>
+          {!p.trial && <Button className="mt-3" variant="ghost" size="sm" icon={<Plus className="size-4" />} disabled={blocked} onClick={() => setBuy({ kind: 'seats', centre: c })}>{t('plan.addProgramme')}</Button>}
         </Card>
       ))}
 
       {buy && <BuyDrawer buy={buy} plan={p} onClose={() => setBuy(null)} />}
       {move && <MoveDrawer {...move} centres={p.centres} onClose={() => setMove(null)} />}
       {rename && <RenameDrawer centre={rename} onClose={() => setRename(null)} />}
+      {renew && <RenewDrawer plan={p} onClose={() => setRenew(false)} />}
     </div>
   );
 }
@@ -220,6 +223,58 @@ function RenameDrawer({ centre, onClose }: { centre: CentrePlan; onClose: () => 
         <Field label={t('plan.centreName')} value={name} onChange={(e) => setName(e.target.value)} />
         <Field label={t('plan.address')} value={address} onChange={(e) => setAddress(e.target.value)} />
       </div>
+    </Drawer>
+  );
+}
+
+type Renewal = { items: { centre: string; programme: string; seats: number }[]; quote: Quote & { starts_on: string } };
+
+/** CP-5: renew everything for 12 months (or start the paid plan after the free trial): seats can be changed per row. */
+function RenewDrawer({ plan, onClose }: { plan: Plan; onClose: () => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const err = useErr();
+  const [seats, setSeats] = useState<Record<string, string>>({});
+  const body = { seats: Object.fromEntries(Object.entries(seats).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])) };
+  const q = useQuery({
+    queryKey: ['plan-renewal', JSON.stringify(body)], retry: false, placeholderData: (prev) => prev,
+    queryFn: async () => (await api<{ data: Renewal }>('/plan/renewal/quote', { method: 'POST', body })).data,
+  });
+  const renew = useMutation({
+    mutationFn: async () => (await api<{ data: { opened: boolean; invoice: { number: string } } }>('/plan/renewal', { method: 'POST', body })).data,
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: KEY }); toast(t(r.opened ? 'plan.opened' : 'plan.renewInvoiced', { number: r.invoice.number })); onClose(); },
+    onError: err,
+  });
+  const name = (id: string) => plan.centres.find((c) => c.id === id)?.name ?? '';
+  const title = (centre: string, code: string) => plan.centres.find((c) => c.id === centre)?.programmes.find((g) => g.code === code)?.title ?? code;
+  return (
+    <Drawer open onClose={onClose} title={t(plan.trial ? 'plan.startPaid' : 'plan.renew')} width="max-w-xl"
+      subtitle={q.data ? t('plan.renewPeriod', { from: day(q.data.quote.starts_on), to: day(q.data.quote.renews_on) }) : undefined}
+      footer={<Button loading={renew.isPending} disabled={!q.data || q.isError} onClick={() => renew.mutate()}>{t('plan.order')}</Button>}>
+      {!q.data ? (q.isError ? <p role="alert" className="text-[14px] text-[#B42328] dark:text-[#FF9A9E]">{q.error instanceof ApiError ? Object.values(q.error.errors)[0]?.[0] ?? q.error.message : t('common.error')}</p> : <Skeleton className="h-48 rounded-xl" />) : (
+        <div className="space-y-4">
+          <p className="text-[13px] text-muted">{t('plan.renewHint')}</p>
+          <ul className="divide-y divide-line">
+            {q.data.items.map((i) => {
+              const key = `${i.centre}|${i.programme}`;
+              return (
+                <li key={key} className="flex items-center justify-between gap-3 py-2">
+                  <span className="text-[14px] text-ink">{title(i.centre, i.programme)}<span className="block text-[12px] text-muted">{name(i.centre)}</span></span>
+                  <Field label={t('plan.seats')} inputMode="numeric" className="w-28" value={seats[key] ?? String(i.seats)} onChange={(e) => setSeats({ ...seats, [key]: e.target.value.replace(/\D/g, '').slice(0, 5) })} />
+                </li>
+              );
+            })}
+          </ul>
+          {q.isError && <p role="alert" className="text-[14px] text-[#B42328] dark:text-[#FF9A9E]">{q.error instanceof ApiError ? Object.values(q.error.errors)[0]?.[0] ?? q.error.message : t('common.error')}</p>}
+          <table className="w-full text-[13px]" aria-label={t('plan.price')}><tbody>
+            {q.data.quote.lines.map((l, i) => <tr key={i} className="border-b border-line"><td className="py-1.5 pr-3">{l.description}</td><td className="py-1.5 text-right tabular-nums">{formatZar(l.amount_cents)}</td></tr>)}
+            <tr><td className="pt-2 text-muted">{t('plan.vat')}</td><td className="pt-2 text-right tabular-nums">{formatZar(q.data.quote.vat_cents)}</td></tr>
+            <tr><td className="pt-1 text-[15px] font-bold">{t('plan.total')}</td><td className="pt-1 text-right text-[15px] font-bold tabular-nums">{formatZar(q.data.quote.total_cents)}</td></tr>
+          </tbody></table>
+          <p className="text-[13px] text-muted">{t('plan.payHow')}</p>
+        </div>
+      )}
     </Drawer>
   );
 }

@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const account = { blocked: false, open_invoices: 0, owed_cents: 0, overdue_cents: 0, payment_terms: { mode: 'pay_first', days: 0 } };
 const plan: Plan = {
-  renews_on: '2027-09-01', months_left: 6, centre_year_cents: 1200000, bundle_credits: { sms: 640 },
+  renews_on: '2027-09-01', months_left: 6, trial: false, centre_year_cents: 1200000, bundle_credits: { sms: 640 },
   pending: [],
   centres: [
     { id: 'c1', name: 'Soweto', address: null, plan_until: '2027-09-01', programmes: [{ code: 'technical-support', title: 'Technical Support', seats: 30, used: 22, free: 8, ends_on: '2027-08-31' }] },
