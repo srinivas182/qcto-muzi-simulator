@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\V1\Documents\DocumentCheckController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\Documents\InductionController;
 use App\Http\Controllers\Api\V1\Documents\LetterheadController;
+use App\Http\Controllers\Api\V1\Documents\SignatureTrailController;
 use App\Http\Controllers\Api\V1\Documents\TemplateController;
 use App\Http\Controllers\Api\V1\DomainAllowedController;
 use App\Http\Controllers\Api\V1\Exit\ExitController;
@@ -286,11 +287,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 // SF-4d: moderation and verification readiness
                 Route::get('/cohorts/{cohort}/verification', [VerificationController::class, 'show'])->whereUuid('cohort')->name('cohorts.verification');
                 Route::get('/cohorts/{cohort}/verification.pdf', [VerificationController::class, 'pdf'])->whereUuid('cohort')->middleware('throttle:20,1')->name('cohorts.verification.pdf');
+                // SF-4e-1: signature trail
+                Route::get('/cohorts/{cohort}/signatures', [SignatureTrailController::class, 'show'])->whereUuid('cohort')->name('cohorts.signatures');
+                Route::get('/cohorts/{cohort}/signatures.pdf', [SignatureTrailController::class, 'pdf'])->whereUuid('cohort')->middleware('throttle:20,1')->name('cohorts.signatures.pdf');
             });
             Route::middleware(['permission:learners.manage', 'throttle:60,1'])->group(function (): void {
                 Route::put('/enrolments/{enrolment}/exit-steps/{key}', [ExitController::class, 'step'])->whereUuid('enrolment')->whereIn('key', ['sowe', 'eisa_registration', 'eisa_result', 'certificate', 'exit_verification', 'seta_outcome', 'sor'])->name('enrolments.exit-step');
                 Route::post('/cohorts/{cohort}/exit/verification', [ExitController::class, 'verification'])->whereUuid('cohort')->name('cohorts.exit.verification');
                 Route::put('/cohorts/{cohort}/verification/{key}', [VerificationController::class, 'tick'])->whereUuid('cohort')->where('key', '[a-z_]+')->name('cohorts.verification.tick'); // SF-4d
+                Route::post('/cohorts/{cohort}/signatures/remind', [SignatureTrailController::class, 'remind'])->whereUuid('cohort')->middleware('throttle:30,1')->name('cohorts.signatures.remind'); // SF-4e-1
                 Route::post('/seta-queries', [ExitController::class, 'openQuery'])->name('seta-queries.store');
                 Route::post('/seta-queries/{query}/close', [ExitController::class, 'closeQuery'])->whereUuid('query')->name('seta-queries.close');
                 Route::get('/seta-queries/{query}/evidence', [ExitController::class, 'evidence'])->whereUuid('query')->name('seta-queries.evidence');

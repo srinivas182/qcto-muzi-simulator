@@ -4,6 +4,7 @@ import { Badge, Button, Card, cx, inputClass, useToast } from '../../components/
 import { api, ApiError, downloadFile } from '../../lib/api';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { VerificationCard } from '../../components/quality/VerificationCard';
+import { SignatureTrailCard } from '../../components/quality/SignatureTrailCard';
 import { useI18n } from '../../lib/i18n';
 
 type Step = { key: string; done: boolean; done_on: string | null; reference: string | null };
@@ -131,6 +132,7 @@ export default function ClassExit({ cohortId, manage }: { cohortId: string; mana
       )}
     </Card>
     <VerificationCard cohortId={cohortId} manage={manage} />
+    <SignatureTrailCard cohortId={cohortId} manage={manage} />
     </>
   );
 }
