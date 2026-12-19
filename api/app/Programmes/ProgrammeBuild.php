@@ -50,6 +50,12 @@ final class ProgrammeBuild
     /** 19 Dec 2026: enough questions for the draw, even when the AI drops some that name no page of the material. */
     public const QUESTIONS = 12;
 
+    /** Nothing missing (board): the kinds, plus the sizes of the bank and pool top-ups. */
+    public const NONE = ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0, 'quiz' => 0, 'quiz_questions' => 0, 'quiz_calls' => 0, 'pool' => 0, 'pool_jobs' => 0];
+
+    /** 19 Dec 2026: questions one AI call adds to a topic's bank (its quiz and the assessments draw from it). */
+    public const BANK_BATCH = 12;
+
     /** Questions each test draws (the test default), lowered to the bank's size when the bank is smaller. */
     public const DRAW = 10;
 
@@ -71,12 +77,12 @@ final class ProgrammeBuild
      *
      * @param  list<string>  $kinds
      * @param  list<string>|null  $outcomes  U4-2: only these outcomes (one topic)
-     * @return array{counts: array<string, int>, make: array{lessons: int, simulators: int, jobs: int, questions: int, tests: int, repairs: int, quizzes: int}, estimate: array{items: int, zar: float}, month: array{spent: float, budget: float|null, left: float|null, calls: int}, ai: bool}
+     * @return array{counts: array<string, int>, make: array{lessons: int, simulators: int, jobs: int, questions: int, tests: int, repairs: int, quizzes: int, quiz_questions: int, pools: int, pool_jobs: int}, estimate: array{items: int, zar: float}, month: array{spent: float, budget: float|null, left: float|null, calls: int}, ai: bool}
      */
     public function estimate(Programme $programme, array $kinds, ?array $outcomes = null): array
     {
         $counts = array_fill_keys($kinds, 0);
-        $quiz = 0;
+        $extra = ['quiz' => 0, 'quiz_questions' => 0, 'quiz_calls' => 0, 'pool' => 0, 'pool_jobs' => 0];
         foreach ($this->board($programme)['outcomes'] as $o) {
             if ($outcomes !== null && ! in_array($o['code'], $outcomes, true)) {
                 continue;
@@ -84,14 +90,28 @@ final class ProgrammeBuild
             foreach ($kinds as $k) {
                 $o[$k] === null && $counts[$k]++;
             }
-            $quiz += isset($o['quiz']) ? 1 : 0;
+            if (isset($o['quiz'])) { // questions already written and only waiting to go live cost nothing
+                $extra['quiz']++;
+                $extra['quiz_questions'] += Readiness::BANK_PER_TOPIC - (int) $o['quiz']['checks'];
+                $extra['quiz_calls'] += (int) ceil((int) $o['quiz']['need'] / self::BANK_BATCH);
+            }
+            if (isset($o['pool'])) {
+                $extra['pool']++;
+                $extra['pool_jobs'] += (int) $o['pool']['need'];
+            }
         }
-        if (in_array('assessment', $kinds, true)) { // "Quizzes and question banks": also held tests and short topic quizzes
-            $counts['repair'] = count($this->heldTests($programme, $outcomes));
-            $counts['quiz'] = $quiz;
+        $ai = $counts;
+        if (in_array('assessment', $kinds, true)) { // "Quizzes and question banks": also held tests and short topic banks
+            $counts['repair'] = $ai['repair'] = count($this->heldTests($programme, $outcomes));
+            $counts = [...$counts, 'quiz' => $extra['quiz'], 'quiz_questions' => $extra['quiz_questions']];
+            $ai['quiz'] = $extra['quiz_calls'];
+        }
+        if (in_array('simulator', $kinds, true)) { // "Simulators": also pools short of six scenarios
+            $counts = [...$counts, 'pool' => $extra['pool'], 'pool_jobs' => $extra['pool_jobs']];
+            $ai['pool'] = $extra['pool_jobs'];
         }
 
-        return ['counts' => $counts, 'make' => ProgrammePlan::make($counts, ClassTasks::hasMaterial($programme->id)), 'estimate' => AiUsage::estimate($counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
+        return ['counts' => $counts, 'make' => ProgrammePlan::make($counts, ClassTasks::hasMaterial($programme->id)), 'estimate' => AiUsage::estimate($ai), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
     }
 
     public static function key(string $programmeId): string
@@ -109,14 +129,14 @@ final class ProgrammeBuild
         return $this->context->runAs(null, function () use ($programme): array {
             $version = $programme->published()->first();
             if (! $version instanceof ProgrammeVersion) {
-                return ['version' => null, 'outcomes' => [], 'missing' => ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0, 'quiz' => 0], 'progress' => null, 'avatar' => $this->avatar->configured()];
+                return ['version' => null, 'outcomes' => [], 'missing' => self::NONE, 'progress' => null, 'avatar' => $this->avatar->configured()];
             }
             $outcomes = DB::table('outcomes')->join('duty_areas', 'duty_areas.id', '=', 'outcomes.duty_area_id')->where('outcomes.programme_version_id', $version->id)
                 ->orderBy('duty_areas.number')->orderBy('outcomes.position')->get(['outcomes.code', 'outcomes.statement', 'outcomes.plain_words', 'duty_areas.number as area', 'duty_areas.title as area_title']);
             $links = DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')->where('activities.programme_version_id', $version->id)
                 ->orderBy('activities.code')->get(['activity_outcomes.outcome_code', 'activities.id', 'activities.code', 'activities.title', 'activities.kind', 'activities.status', 'activities.draft', 'activities.content']);
             $tests = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->orderBy('code')->get();
-            $missing = ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0, 'quiz' => 0];
+            $missing = self::NONE;
             // 19 Dec 2026: a test that cannot go live says why, and the build repairs it ("repair").
             $held = [];
             foreach ($tests as $t) {
@@ -141,22 +161,42 @@ final class ProgrammeBuild
                 ];
             }
 
-            // 19 Dec 2026: a topic whose live lessons hold fewer than 5 questions has no topic quiz; the build adds
-            // questions to the topic's first lesson ("quiz"), the same rule as the readiness grid.
+            // 19 Dec 2026: each topic's live lessons should hold 30 questions (its quiz needs 5, the readiness grid's bank
+            // target is 30); the build adds the rest to the topic's first lesson ("quiz"), 12 per AI call, reusing questions
+            // already written and waiting to go live.
+            // A topic with 1–5 scenarios gets more practice and real jobs ("pool") until it has 6; a topic with none gets
+            // its first from the simulator item.
+            $scenarios = $links->where('kind', Activity::SCENARIO)->where('status', '<>', 'retired');
             foreach (collect($rows)->groupBy('area') as $area) {
+                $codes = collect($area)->pluck('code')->all();
+                $have = $scenarios->whereIn('outcome_code', $codes)->unique('id')->count();
+                $withSim = collect($area)->first(fn ($r) => $r['simulator'] !== null);
+                if ($have > 0 && $have < Readiness::POOL && $withSim !== null) {
+                    foreach ($rows as $i => $r) {
+                        if ($r['code'] === $withSim['code']) {
+                            $rows[$i]['pool'] = ['have' => $have, 'need' => Readiness::POOL - $have];
+                        }
+                    }
+                    $missing['pool']++;
+                    $missing['pool_jobs'] += Readiness::POOL - $have;
+                }
                 $lessons = collect($area)->pluck('lesson')->filter(fn ($l) => is_array($l) && $l['status'] === Activity::PUBLISHED)->unique('id');
                 if ($lessons->isEmpty()) {
                     continue;
                 }
                 $checks = (int) $lessons->sum(fn ($l) => (int) ($l['checks'] ?? 0));
-                if ($checks < Readiness::QUIZ_MIN) {
+                $waiting = (int) $lessons->sum(fn ($l) => (int) ($l['waiting'] ?? 0)); // written, not live yet
+                if ($checks < Readiness::BANK_PER_TOPIC) {
+                    $need = max(0, Readiness::BANK_PER_TOPIC - $checks - $waiting); // still to write
                     $first = collect($area)->first(fn ($r) => is_array($r['lesson']) && $r['lesson']['status'] === Activity::PUBLISHED);
                     foreach ($rows as $i => $r) {
                         if ($r['code'] === $first['code']) {
-                            $rows[$i]['quiz'] = ['checks' => $checks];
+                            $rows[$i]['quiz'] = ['checks' => $checks, 'waiting' => $waiting, 'need' => $need];
                         }
                     }
                     $missing['quiz']++;
+                    $missing['quiz_questions'] += Readiness::BANK_PER_TOPIC - $checks;
+                    $missing['quiz_calls'] += (int) ceil($need / self::BANK_BATCH);
                 }
             }
 
@@ -201,6 +241,13 @@ final class ProgrammeBuild
             foreach ($order as $k) {
                 if (in_array($k, $kinds, true) && $o[$k] === null) {
                     $items[] = ['outcome' => $o['code'], 'kind' => $k, 'status' => 'queued', 'code' => null, 'attempts' => 0, 'reason' => null];
+                }
+            }
+        }
+        if (in_array('simulator', $kinds, true)) {
+            foreach ($board['outcomes'] as $o) { // a topic with fewer than six scenarios gets more
+                if (isset($o['pool']) && ($outcomes === null || in_array($o['code'], $outcomes, true))) {
+                    $items[] = ['outcome' => $o['code'], 'kind' => 'pool', 'status' => 'queued', 'code' => null, 'attempts' => 0, 'reason' => null];
                 }
             }
         }
@@ -301,6 +348,7 @@ final class ProgrammeBuild
                 'lesson' => $this->lesson($programme, $outcome, $actor, $videos),
                 'repair' => $this->repair($programme, $outcome, $actor),
                 'quiz' => $this->quiz($programme, $outcome, $actor),
+                'pool' => $this->pool($programme, $outcome, $actor),
                 default => $this->assessment($programme, $outcome, $actor),
             }, platform: true);
         } catch (Throwable $e) {
@@ -523,40 +571,105 @@ final class ProgrammeBuild
         /** @var Activity $lesson */
         $lesson = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::LESSON)->where('status', Activity::PUBLISHED)
             ->whereIn('id', DB::table('activity_outcomes')->whereIn('outcome_code', $codes)->select('activity_id'))->orderBy('code')->firstOrFail();
+        // The topic's other live lessons count too (the board adds them up).
+        $others = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::LESSON)->where('status', Activity::PUBLISHED)->whereKeyNot($lesson->id)
+            ->whereIn('id', DB::table('activity_outcomes')->whereIn('outcome_code', $codes)->select('activity_id'))->get()->sum(fn (Activity $a) => self::checks((array) $a->content));
+        $draft = LessonStudio::draftOf($lesson);
+        $need = Readiness::BANK_PER_TOPIC - $others - self::checks($draft);
+        if ($need <= 0) { // written by an earlier build, waiting: put them live, no AI call
+            return $this->quizLive($programme, $lesson, $actor)->code;
+        }
         $outcomes = DB::table('outcomes')->where('programme_version_id', $version->id)->whereIn('code', $codes)->orderBy('position')->get(['code', 'statement', 'plain_words']);
         $excerpts = app(SourceExcerpts::class)->for($programme->id, $outcomes, [...SourceExcerpts::LESSON_KINDS, 'assessment', 'memo'], 2600);
-        $data = $this->ai->json(
-            'You write multiple-choice check questions for South African learners on QCTO occupational programmes. Plain words, short sentences, real South African workplace examples. Never invent facts about laws or standards.',
-            "Programme: {$programme->title}\nLesson: {$lesson->title}\nOutcomes:\n".$outcomes->map(fn ($x) => "- {$x->code}: {$x->statement}")->implode("\n")
-            ."\n\nReturn {\"questions\": [...]}: 8 questions spread across the outcomes and across easy, medium and hard, each about a different point. "
-            .'Shape: {"prompt":"...","options":["...","...","...","..."],"answer":0,"explain":"why","outcome":"code","source":"file and page"}.'
-            .SourceExcerpts::prompt($excerpts).($excerpts === [] ? '' : "\nFor each question:".SourceExcerpts::CITE),
-            5000,
-        );
         $files = array_values(array_unique(array_column($excerpts, 'filename')));
+        $asked = array_values(array_filter(array_map(fn ($b) => ($b['type'] ?? '') === 'check' ? (string) ($b['prompt'] ?? '') : null, $draft['blocks'])));
         $add = [];
-        foreach ((array) ($data['questions'] ?? []) as $q) {
-            if (! is_array($q) || trim((string) ($q['prompt'] ?? '')) === '' || count((array) ($q['options'] ?? [])) < 2) {
-                continue;
+        for ($call = 0; $call < 3 && $need > 0; $call++) { // up to three calls of 12 per item; Build all again tops up the rest
+            $n = min(self::BANK_BATCH, $need);
+            $data = $this->ai->json(
+                'You write multiple-choice check questions for South African learners on QCTO occupational programmes. Plain words, short sentences, real South African workplace examples. Never invent facts about laws or standards.',
+                "Programme: {$programme->title}\nLesson: {$lesson->title}\nOutcomes:\n".$outcomes->map(fn ($x) => "- {$x->code}: {$x->statement}")->implode("\n")
+                ."\n\nReturn {\"questions\": [...]}: {$n} questions spread across the outcomes and across easy, medium and hard, each about a different point. "
+                .($asked !== [] ? "Do not repeat or reword these questions already asked:\n- ".implode("\n- ", array_map(fn (string $q) => Str::limit($q, 120, ''), array_slice($asked, -40)))."\n" : '')
+                .'Shape: {"prompt":"...","options":["...","...","...","..."],"answer":0,"explain":"why","outcome":"code","source":"file and page"}.'
+                .SourceExcerpts::prompt($excerpts).($excerpts === [] ? '' : "\nFor each question:".SourceExcerpts::CITE),
+                (int) min(16000, 1200 + 420 * $n),
+            );
+            $got = 0;
+            foreach ((array) ($data['questions'] ?? []) as $q) {
+                if (! is_array($q) || trim((string) ($q['prompt'] ?? '')) === '' || count((array) ($q['options'] ?? [])) < 2 || $got >= $n) {
+                    continue;
+                }
+                $source = $files !== [] ? SourceExcerpts::ref($q['source'] ?? null, $files) : null;
+                if ($files !== [] && $source === null) {
+                    continue; // a question that names no page of the material is left out
+                }
+                $add[] = ['type' => 'check', 'prompt' => (string) $q['prompt'], 'options' => array_values(array_map('strval', (array) $q['options'])), 'answer' => (int) ($q['answer'] ?? 0),
+                    'explain' => (string) ($q['explain'] ?? ''), 'outcome' => in_array($q['outcome'] ?? null, $codes, true) ? $q['outcome'] : null, 'bank' => true, 'source' => $source];
+                $asked[] = (string) $q['prompt'];
+                $got++;
             }
-            $source = $files !== [] ? SourceExcerpts::ref($q['source'] ?? null, $files) : null;
-            if ($files !== [] && $source === null) {
-                continue; // a question that names no page of the material is left out
+            $need -= $got;
+            if ($got === 0) {
+                break;
             }
-            $add[] = ['type' => 'check', 'prompt' => (string) $q['prompt'], 'options' => array_values(array_map('strval', (array) $q['options'])), 'answer' => (int) ($q['answer'] ?? 0),
-                'explain' => (string) ($q['explain'] ?? ''), 'outcome' => in_array($q['outcome'] ?? null, $codes, true) ? $q['outcome'] : null, 'bank' => true, 'source' => $source];
         }
         if (count($add) < 3) {
             throw ValidationException::withMessages(['quiz' => 'Too few of the questions named a page of the programme\'s material for this topic. Try again, or add the guide or memo in the Pack check.']);
         }
-        $draft = LessonStudio::draftOf($lesson);
         $saved = $this->lessons->save($lesson, ['blocks' => [...$draft['blocks'], ...$add]], $actor);
         $d = LessonStudio::draftOf($saved);
         $d['review']['en'] = ['ai' => true];
         $saved->update(['draft' => $d]);
         $this->audit->record('activities.quiz_topped_up', $saved, null, ['questions' => count($add), 'outcome' => $o->code], $actor);
 
-        return $saved->code;
+        return $this->quizLive($programme, $saved, $actor)->code;
+    }
+
+    /**
+     * 19 Dec 2026: more scenarios for a topic with fewer than six, each a different job from the ones it has (another
+     * customer, fault and setting), alternating practice-level and real-job-level, so the pools give variety.
+     */
+    private function pool(Programme $programme, string $code, User $actor): string
+    {
+        $version = $programme->published()->firstOrFail();
+        $areaId = DB::table('outcomes')->where('programme_version_id', $version->id)->where('code', $code)->value('duty_area_id');
+        $outcomes = DB::table('outcomes')->where('duty_area_id', $areaId)->orderBy('position')->get(['code', 'statement', 'plain_words']);
+        $existing = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::SCENARIO)->where('status', '<>', 'retired')
+            ->whereIn('id', DB::table('activity_outcomes')->whereIn('outcome_code', $outcomes->pluck('code'))->select('activity_id'))->get(['id', 'title', 'difficulty', 'content']);
+        $titles = $existing->pluck('title')->all();
+        $levels = $existing->map(fn (Activity $a) => $a->level())->countBy()->all();
+        $made = [];
+        for ($i = $existing->count(); $i < Readiness::POOL; $i++) {
+            $o = $outcomes[($i) % max(1, $outcomes->count())];
+            // practice counts easy and medium; real jobs count medium and tough: fill whichever side is thinner
+            $practice = ($levels['easy'] ?? 0) + ($levels['medium'] ?? 0);
+            $job = ($levels['medium'] ?? 0) + ($levels['tough'] ?? 0) + ($levels['expert'] ?? 0);
+            $level = $practice <= $job ? 'easy' : 'tough';
+            $plain = $o->plain_words ? " (In plain words: {$o->plain_words})" : '';
+            $a = $this->scenarios->fromDescription($programme, 'A '.($level === 'easy' ? 'short practice job with a single clear task and hints' : 'demanding real job with a tricky fault, time pressure and an unhappy customer')
+                ." that practises this outcome hands-on: {$o->statement}{$plain}. A real South African customer or workplace, safe working steps, and a check at the end. "
+                .($titles !== [] ? 'It must be a different job from these (another customer, fault and setting): '.implode('; ', $titles).'.' : ''), $actor, $o->code);
+            $a->forceFill(['difficulty' => $level])->save();
+            $titles[] = $a->title;
+            $levels[$level] = ($levels[$level] ?? 0) + 1;
+            $made[] = $a->code;
+        }
+
+        return implode(', ', $made);
+    }
+
+    /**
+     * The topped-up quiz goes live at once in a programme that is live for testing (pilot); otherwise it waits in the
+     * lesson's draft for an expert's review and HQ's publish, like any other change to a live lesson.
+     */
+    private function quizLive(Programme $programme, Activity $lesson, User $actor): Activity
+    {
+        if (! $programme->refresh()->pilot_live) {
+            return $lesson;
+        }
+
+        return $this->lessons->publish($lesson->refresh(), $actor);
     }
 
     private function assessment(Programme $programme, string $code, User $actor): string
@@ -718,7 +831,14 @@ final class ProgrammeBuild
         return [
             'id' => $id, 'code' => $code, 'title' => $title, 'status' => $status, 'changed' => ! empty($d) && empty($d['live']), // a pilot's "live" review copy is not a change
             'ai' => ($review['ai'] ?? false) === true, 'reviewed' => isset($review['by']),
-            'checks' => count(array_filter((array) ($c['blocks'] ?? []), fn ($b) => is_array($b) && ($b['type'] ?? '') === 'check')), // live questions
+            'checks' => self::checks($c), // live questions
+            'waiting' => $d !== [] ? max(0, self::checks($d) - self::checks($c)) : 0, // questions written into the draft, not live yet
         ];
+    }
+
+    /** @param array<string, mixed> $content */
+    private static function checks(array $content): int
+    {
+        return count(array_filter((array) ($content['blocks'] ?? []), fn ($b) => is_array($b) && ($b['type'] ?? '') === 'check'));
     }
 }

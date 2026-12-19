@@ -15,7 +15,7 @@ interface Topic {
   simulators: (Item & { level: string; family: string })[];
   feedback: { open: number; wrong: number };
 }
-interface Estimate { counts: Record<string, number>; make: { lessons: number; jobs: number; questions: number; repairs: number; quizzes?: number }; estimate: { items: number; zar: number }; month: { left: number | null }; ai: boolean }
+interface Estimate { counts: Record<string, number>; make: { lessons: number; jobs: number; questions: number; repairs: number; quizzes?: number; quiz_questions?: number; pools?: number; pool_jobs?: number; }; estimate: { items: number; zar: number }; month: { left: number | null }; ai: boolean }
 
 const TONE: Record<Status, 'success' | 'warning' | 'danger'> = { ready: 'success', partly: 'warning', missing: 'danger' };
 
@@ -78,7 +78,7 @@ function TopicDrawer({ code, topic, canAuthor, onClose }: { code: string; topic:
     <Drawer open onClose={onClose} title={`${topic.number}. ${topic.title}`} subtitle={t(`rd.st.${topic.status}`)}
       footer={canAuthor && e && e.estimate.items > 0 ? (
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <span className="text-[13px] text-muted">{t('bq.planMakes', { lessons: e.make.lessons, jobs: e.make.jobs, questions: e.make.questions })}{e.make.repairs > 0 ? ` ${t('bq.planRepairs', { n: e.make.repairs })}` : ''}{(e.make.quizzes ?? 0) > 0 ? ` ${t('bq.planQuizzes', { n: e.make.quizzes ?? 0 })}` : ''} {t('bq.planAi')}: ≈ R{e.estimate.zar.toFixed(2)}</span>
+          <span className="text-[13px] text-muted">{t('bq.planMakes', { lessons: e.make.lessons, jobs: e.make.jobs, questions: e.make.questions })}{e.make.repairs > 0 ? ` ${t('bq.planRepairs', { n: e.make.repairs })}` : ''}{(e.make.quizzes ?? 0) > 0 ? ` ${t('bq.planQuizzes', { n: e.make.quizzes ?? 0, q: e.make.quiz_questions ?? 0 })}` : ''}{(e.make.pools ?? 0) > 0 ? ` ${t('bq.planPools', { n: e.make.pools ?? 0, jobs: e.make.pool_jobs ?? 0 })}` : ''} {t('bq.planAi')}: ≈ R{e.estimate.zar.toFixed(2)}</span>
           <Button icon={<Sparkles className="size-4" />} loading={generate.isPending} disabled={!e.ai || (e.month.left !== null && e.estimate.zar > e.month.left)} onClick={() => generate.mutate()}>{t('tpx.generate')}</Button>
         </div>
       ) : undefined}>
