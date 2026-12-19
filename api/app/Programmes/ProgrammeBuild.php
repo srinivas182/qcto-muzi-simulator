@@ -77,6 +77,7 @@ final class ProgrammeBuild
     {
         $counts = array_fill_keys($kinds, 0);
         $quiz = 0;
+        $quizAi = 0; // topics whose questions are already written and only wait to go live cost nothing
         foreach ($this->board($programme)['outcomes'] as $o) {
             if ($outcomes !== null && ! in_array($o['code'], $outcomes, true)) {
                 continue;
@@ -85,13 +86,14 @@ final class ProgrammeBuild
                 $o[$k] === null && $counts[$k]++;
             }
             $quiz += isset($o['quiz']) ? 1 : 0;
+            $quizAi += isset($o['quiz']) && ($o['quiz']['checks'] + ($o['quiz']['waiting'] ?? 0)) < Readiness::QUIZ_MIN ? 1 : 0;
         }
         if (in_array('assessment', $kinds, true)) { // "Quizzes and question banks": also held tests and short topic quizzes
             $counts['repair'] = count($this->heldTests($programme, $outcomes));
             $counts['quiz'] = $quiz;
         }
 
-        return ['counts' => $counts, 'make' => ProgrammePlan::make($counts, ClassTasks::hasMaterial($programme->id)), 'estimate' => AiUsage::estimate($counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
+        return ['counts' => $counts, 'make' => ProgrammePlan::make($counts, ClassTasks::hasMaterial($programme->id)), 'estimate' => AiUsage::estimate(['quiz' => in_array('assessment', $kinds, true) ? $quizAi : 0] + $counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
     }
 
     public static function key(string $programmeId): string
@@ -149,11 +151,12 @@ final class ProgrammeBuild
                     continue;
                 }
                 $checks = (int) $lessons->sum(fn ($l) => (int) ($l['checks'] ?? 0));
+                $waiting = (int) $lessons->sum(fn ($l) => (int) ($l['waiting'] ?? 0)); // written, not live yet
                 if ($checks < Readiness::QUIZ_MIN) {
                     $first = collect($area)->first(fn ($r) => is_array($r['lesson']) && $r['lesson']['status'] === Activity::PUBLISHED);
                     foreach ($rows as $i => $r) {
                         if ($r['code'] === $first['code']) {
-                            $rows[$i]['quiz'] = ['checks' => $checks];
+                            $rows[$i]['quiz'] = ['checks' => $checks, 'waiting' => $waiting];
                         }
                     }
                     $missing['quiz']++;
@@ -523,6 +526,12 @@ final class ProgrammeBuild
         /** @var Activity $lesson */
         $lesson = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::LESSON)->where('status', Activity::PUBLISHED)
             ->whereIn('id', DB::table('activity_outcomes')->whereIn('outcome_code', $codes)->select('activity_id'))->orderBy('code')->firstOrFail();
+        // Questions written by an earlier build but not live yet: put them live, no new AI questions (and no cost).
+        $live = self::checks((array) $lesson->content);
+        $written = self::checks(LessonStudio::draftOf($lesson));
+        if ($lesson->draft !== null && $written > $live && $written >= Readiness::QUIZ_MIN) {
+            return $this->quizLive($programme, $lesson, $actor)->code;
+        }
         $outcomes = DB::table('outcomes')->where('programme_version_id', $version->id)->whereIn('code', $codes)->orderBy('position')->get(['code', 'statement', 'plain_words']);
         $excerpts = app(SourceExcerpts::class)->for($programme->id, $outcomes, [...SourceExcerpts::LESSON_KINDS, 'assessment', 'memo'], 2600);
         $data = $this->ai->json(
@@ -556,7 +565,20 @@ final class ProgrammeBuild
         $saved->update(['draft' => $d]);
         $this->audit->record('activities.quiz_topped_up', $saved, null, ['questions' => count($add), 'outcome' => $o->code], $actor);
 
-        return $saved->code;
+        return $this->quizLive($programme, $saved, $actor)->code;
+    }
+
+    /**
+     * The topped-up quiz goes live at once in a programme that is live for testing (pilot); otherwise it waits in the
+     * lesson's draft for an expert's review and HQ's publish, like any other change to a live lesson.
+     */
+    private function quizLive(Programme $programme, Activity $lesson, User $actor): Activity
+    {
+        if (! $programme->refresh()->pilot_live) {
+            return $lesson;
+        }
+
+        return $this->lessons->publish($lesson->refresh(), $actor);
     }
 
     private function assessment(Programme $programme, string $code, User $actor): string
@@ -718,7 +740,14 @@ final class ProgrammeBuild
         return [
             'id' => $id, 'code' => $code, 'title' => $title, 'status' => $status, 'changed' => ! empty($d) && empty($d['live']), // a pilot's "live" review copy is not a change
             'ai' => ($review['ai'] ?? false) === true, 'reviewed' => isset($review['by']),
-            'checks' => count(array_filter((array) ($c['blocks'] ?? []), fn ($b) => is_array($b) && ($b['type'] ?? '') === 'check')), // live questions
+            'checks' => self::checks($c), // live questions
+            'waiting' => $d !== [] ? max(0, self::checks($d) - self::checks($c)) : 0, // questions written into the draft, not live yet
         ];
+    }
+
+    /** @param array<string, mixed> $content */
+    private static function checks(array $content): int
+    {
+        return count(array_filter((array) ($content['blocks'] ?? []), fn ($b) => is_array($b) && ($b['type'] ?? '') === 'check'));
     }
 }
