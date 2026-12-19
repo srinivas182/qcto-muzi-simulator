@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AudioLines, Clapperboard, Image as ImageIcon, KeyRound, Mail, PlugZap, Search } from 'lucide-react';
+import { AudioLines, Clapperboard, CreditCard, Image as ImageIcon, KeyRound, Landmark, Mail, PlugZap, Search } from 'lucide-react';
+import { Link } from 'react-router';
+import { Gateways } from '../../components/billing/Gateways';
 import { Badge, Button, Card, PageHeader, Skeleton, useToast, RevealInput, cx } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -79,13 +81,15 @@ function AiCard() {
   );
 }
 
-type SectionId = 'ai' | 'email' | 'voices' | 'avatar' | 'pictures';
-const SECTIONS: { id: SectionId; group: 'set.g.content' | 'set.g.messages'; title: MessageKey; icon: typeof KeyRound; words: string }[] = [
+type SectionId = 'ai' | 'email' | 'voices' | 'avatar' | 'pictures' | 'payments';
+const SECTIONS: { id: SectionId; group: 'set.g.content' | 'set.g.messages' | 'set.g.payments'; title: MessageKey; icon: typeof KeyRound; words: string }[] = [
   { id: 'ai', group: 'set.g.content', title: 'set.ai.title', icon: KeyRound, words: 'ai claude anthropic key model coach studio' },
   { id: 'voices', group: 'set.g.content', title: 'set.v.title', icon: AudioLines, words: 'voice azure readspeaker speech audio isizulu isixhosa' },
   { id: 'avatar', group: 'set.g.content', title: 'set.av.title', icon: Clapperboard, words: 'presenter video heygen synthesia avatar thandi sipho' },
   { id: 'pictures', group: 'set.g.content', title: 'cv.pic.title', icon: ImageIcon, words: 'pictures photos images pixabay pexels openai classroom video slides' },
   { id: 'email', group: 'set.g.messages', title: 'set.mail.title', icon: Mail, words: 'email smtp brevo mail sender' },
+  // 19 Dec 2026: South African payment gateways and the EFT bank account, with the other connections.
+  { id: 'payments', group: 'set.g.payments', title: 'gw.title', icon: CreditCard, words: 'payment gateway paystack payfast peach ozow yoco eft card bank instant' },
 ];
 
 /**
@@ -104,7 +108,7 @@ export default function Settings() {
   const f = filter.trim().toLowerCase();
   const shown = SECTIONS.filter((x) => !f || t(x.title).toLowerCase().includes(f) || x.words.includes(f));
   const open = (id: SectionId) => { setActive(id); navigate({ hash: id }, { replace: true }); };
-  const groups = (['set.g.content', 'set.g.messages'] as const).map((g) => ({ g, items: shown.filter((x) => x.group === g) })).filter((x) => x.items.length > 0);
+  const groups = (['set.g.content', 'set.g.messages', 'set.g.payments'] as const).map((g) => ({ g, items: shown.filter((x) => x.group === g) })).filter((x) => x.items.length > 0);
   return (
     <div className="sw-in">
       <PageHeader title={t('set.title')} lead={t('set.lead')} />
@@ -136,6 +140,17 @@ export default function Settings() {
         <div className="min-w-0 [&>*:first-child]:mt-0">
           {active === 'ai' && <AiCard />}
           {active === 'email' && <EmailCard />}
+          {active === 'payments' && (
+            <div className="space-y-6">
+              <Gateways />
+              <Card className="flex max-w-4xl flex-wrap items-center justify-between gap-3 p-5">
+                <span className="flex items-start gap-3"><Landmark className="mt-0.5 size-5 text-muted" aria-hidden />
+                  <span><span className="block text-[15px] font-semibold text-ink">{t('bill.eft')}</span><span className="block text-[13px] text-muted">{t('set.pay.eftHint')}</span></span>
+                </span>
+                <Link to="/hq/billing#settings" className="text-[14px] font-semibold text-brand underline">{t('set.pay.eftOpen')}</Link>
+              </Card>
+            </div>
+          )}
           {active === 'voices' && <VoicesCard />}
           {active === 'avatar' && <AvatarCard />}
           {active === 'pictures' && <PicturesCard />}
