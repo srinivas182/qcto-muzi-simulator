@@ -983,6 +983,7 @@ const en = {
   'lic.tab.licences': "My licences",
   'lic.tab.shop': "Shop",
   'lic.buy': "Buy seats",
+  'lic.forCentre': "For training centre",
   'lic.buyFor': "Buy for {amount}",
   'lic.none': "No licences yet. Buy seats for a programme to start enrolling learners.",
   'lic.browse': "Browse packages",

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Billing;
 use App\Billing\BillingPresenter;
 use App\Billing\LicenceOrders;
 use App\Http\Controllers\Controller;
+use App\Models\Centre;
 use App\Models\Invoice;
 use App\Models\LicencePool;
 use App\Models\Package;
@@ -49,13 +50,15 @@ final class LicenceController extends Controller
             'package' => ['required_without:pool', 'string'],
             'pool' => ['required_without:package', 'uuid'],
             'seats' => ['required', 'integer', 'min:1', 'max:100000'],
+            'centre_id' => ['nullable', 'uuid'], // CP-1: the centre these seats are for (default: the first centre)
         ]);
         $actor = $this->actor($request);
         if (isset($data['pool'])) {
             $result = $this->orders->topUp($this->tenant(), LicencePool::query()->with('package')->findOrFail($data['pool']), (int) $data['seats'], $actor);
         } else {
             $package = Package::query()->where('code', $data['package'])->firstOrFail();
-            $result = $this->orders->buy($this->tenant(), $package, (int) $data['seats'], $actor);
+            $centre = isset($data['centre_id']) ? Centre::query()->findOrFail($data['centre_id']) : Centre::query()->orderBy('created_at')->first();
+            $result = $this->orders->buy($this->tenant(), $package, (int) $data['seats'], $actor, $centre);
         }
 
         return response()->json([

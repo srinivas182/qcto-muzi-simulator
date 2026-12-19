@@ -70,13 +70,13 @@ final class Enrolments
                 return ['enrolled' => [], 'skipped' => $skipped];
             }
 
-            $pools = $this->openPools($cohort->programme_id, lock: true);
+            $pools = $this->openPools($cohort->programme_id, lock: true, centreId: $cohort->centre_id);
             $free = $pools->sum(fn (LicencePool $p) => $p->seats - $this->taken($p));
             if ($free < count($ready)) {
                 $short = count($ready) - $free;
                 throw ValidationException::withMessages(['learners' => $pools->isEmpty()
-                    ? 'You have no active licence for this programme. Buy seats in Licences & packages first.'
-                    : "Only {$free} seats are free for this programme; you picked ".count($ready).". Buy {$short} more seats or pick fewer learners."]);
+                    ? "{$cohort->centre->name} has no seats for this programme. Buy seats for this centre in Licences & packages first."
+                    : "Only {$free} seats are free for this programme at {$cohort->centre->name}; you picked ".count($ready).". Buy {$short} more seats for this centre or pick fewer learners."]);
             }
 
             $enrolled = [];
@@ -154,14 +154,16 @@ final class Enrolments
     }
 
     /**
-     * Active pools for a programme that have not ended, the one ending first used first.
+     * Active pools for a programme that have not ended, the one ending first used first. CP-1: with a centre, only
+     * that centre's seats, then seats not tied to a centre.
      *
      * @return Collection<int, LicencePool>
      */
-    public function openPools(string $programmeId, bool $lock = false): Collection
+    public function openPools(string $programmeId, bool $lock = false, ?string $centreId = null): Collection
     {
         return LicencePool::query()->where('programme_id', $programmeId)->where('status', LicencePool::ACTIVE)
             ->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', '>=', today()))
+            ->when($centreId !== null, fn ($q) => $q->where(fn ($w) => $w->where('centre_id', $centreId)->orWhereNull('centre_id'))->orderByRaw('centre_id is null'))
             ->orderByRaw('ends_on asc nulls last')->orderBy('created_at')
             ->when($lock, fn ($q) => $q->lockForUpdate())->get();
     }

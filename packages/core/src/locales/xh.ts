@@ -985,6 +985,7 @@ const xh: Messages = {
   'lic.tab.licences': "Iilayisensi zam",
   'lic.tab.shop': "Ivenkile",
   'lic.buy': "Thenga izihlalo",
+  'lic.forCentre': "Kwiziko loqeqesho",
   'lic.buyFor': "Thenga nge-{amount}",
   'lic.none': "Akukho zilayisensi okwangoku. Thenga izihlalo zenkqubo ukuze uqalise ukubhalisa abafundi.",
   'lic.browse': "Jonga iipakethi",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Billing;
 
 use App\Models\BillingSetting;
+use App\Models\Centre;
 use App\Models\Invoice;
 use App\Models\LicencePool;
 use App\Models\Package;
@@ -75,6 +76,17 @@ final class BillingTest extends AccessTestCase
     private function in(Tenant $tenant, callable $fn): mixed
     {
         return app(TenantContext::class)->runAs($tenant, $fn);
+    }
+
+    public function test_cp1_seats_are_bought_for_a_centre_and_say_so(): void
+    {
+        [$main, $durban] = $this->in($this->ubuntu, fn () => [Centre::query()->create(['name' => 'Soweto'])->id, Centre::query()->create(['name' => 'Durban'])->id]);
+        $this->order(['package' => 'ts-12', 'seats' => 10])->assertCreated(); // no centre named: the first centre
+        $id = (string) $this->order(['package' => 'ts-12', 'seats' => 10, 'centre_id' => $durban])->assertCreated()->json('invoice.id');
+        $this->assertStringContainsString('(Durban)', $this->in($this->ubuntu, fn () => Invoice::query()->findOrFail($id)->lines[0]['description']));
+        $pools = $this->fresh()->getJson($this->url('/licences'), $this->bearer($this->admin))->assertOk()->json('data');
+        $this->assertSame(['Soweto', 'Durban'], array_map(fn ($p) => $p['centre']['name'], $pools));
+        $this->assertNotSame($main, $durban);
     }
 
     public function test_pay_first_order_goes_live_when_the_eft_is_recorded(): void

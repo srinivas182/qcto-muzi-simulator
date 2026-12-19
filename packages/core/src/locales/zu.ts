@@ -985,6 +985,7 @@ const zu: Messages = {
   'lic.tab.licences': "Amalayisensi ami",
   'lic.tab.shop': "Isitolo",
   'lic.buy': "Thenga izihlalo",
+  'lic.forCentre': "Okwesikhungo sokuqeqesha",
   'lic.buyFor': "Thenga nge-{amount}",
   'lic.none': "Awekho amalayisensi okwamanje. Thenga izihlalo zohlelo ukuze uqale ukubhalisa abafundi.",
   'lic.browse': "Buka amaphakheji",

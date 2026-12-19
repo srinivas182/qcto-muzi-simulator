@@ -334,6 +334,8 @@ export interface LicencePoolItem {
   id: string;
   package: { code: string; name: string; min_seats: number; includes_simulators: boolean; includes_courses: boolean };
   programme: { code: string; title: string; prefix: string };
+  /** CP-1: the training centre whose classes use these seats (null: any centre) */
+  centre?: { id: string; name: string } | null;
   billing: 'term' | 'monthly';
   term_months: number | null;
   unit_price_cents: number;

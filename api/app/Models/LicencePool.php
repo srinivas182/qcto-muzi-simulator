@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $tenant_id
  * @property string $package_id
  * @property string $programme_id
+ * @property string|null $centre_id CP-1: the training centre whose classes use these seats (null: any centre)
  * @property string $billing
  * @property int|null $term_months
  * @property int $unit_price_cents
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property list<int> $renewal_reminders
  * @property Carbon $created_at
  * @property-read Package $package
+ * @property-read Centre|null $centre
  * @property-read Programme $programme
  */
 class LicencePool extends Model
@@ -44,7 +46,7 @@ class LicencePool extends Model
 
     public const CANCELLED = 'cancelled';
 
-    protected $fillable = ['package_id', 'programme_id', 'billing', 'term_months', 'unit_price_cents', 'seats', 'seats_next_month', 'starts_on', 'ends_on', 'cancel_at_period_end', 'status', 'renewal_reminders'];
+    protected $fillable = ['package_id', 'programme_id', 'centre_id', 'billing', 'term_months', 'unit_price_cents', 'seats', 'seats_next_month', 'starts_on', 'ends_on', 'cancel_at_period_end', 'status', 'renewal_reminders'];
 
     protected $attributes = ['renewal_reminders' => '[]'];
 
@@ -54,6 +56,12 @@ class LicencePool extends Model
             'term_months' => 'integer', 'unit_price_cents' => 'integer', 'seats' => 'integer', 'seats_next_month' => 'integer',
             'starts_on' => 'date', 'ends_on' => 'date', 'cancel_at_period_end' => 'boolean', 'renewal_reminders' => 'array',
         ];
+    }
+
+    /** @return BelongsTo<Centre, $this> CP-1 */
+    public function centre(): BelongsTo
+    {
+        return $this->belongsTo(Centre::class);
     }
 
     /** @return BelongsTo<Package, $this> */
