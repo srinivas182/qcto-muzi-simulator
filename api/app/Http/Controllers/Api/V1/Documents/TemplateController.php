@@ -18,7 +18,11 @@ use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -134,6 +138,7 @@ final class TemplateController extends Controller
             'fields' => $version->fields()->get()->map(fn ($f) => TemplateFields::present($f))->values()->all(),
             'confirmed' => $version->fields_confirmed_at !== null, 'published' => $version->published_at !== null,
             'editable' => $version->published_at === null && $this->library->present($template)['mine'], 'dictionary' => $dictionary,
+            'pages' => TemplateFields::pages($version), // SF-2: a flat PDF's pages, to place fields on
         ]]);
     }
 
@@ -147,13 +152,41 @@ final class TemplateController extends Controller
             'fields.*.id' => ['required', 'uuid'],
             'fields.*.source' => ['nullable', 'string', 'max:60'],
             'fields.*.required' => ['nullable', 'boolean'],
+            'fields.*.remove' => ['nullable', 'boolean'],
+            'fields.*.anchor' => ['nullable', 'array'], 'fields.*.anchor.x' => ['numeric'], 'fields.*.anchor.y' => ['numeric'], 'fields.*.anchor.w' => ['numeric'], 'fields.*.anchor.h' => ['numeric'],
+            'add' => ['sometimes', 'array', 'max:200'], 'add.*.label' => ['nullable', 'string', 'max:160'], 'add.*.source' => ['nullable', 'string', 'max:60'], 'add.*.required' => ['nullable', 'boolean'],
+            'add.*.anchor' => ['required', 'array'], 'add.*.anchor.page' => ['required', 'integer', 'min:1', 'max:50'], 'add.*.anchor.x' => ['required', 'numeric'], 'add.*.anchor.y' => ['required', 'numeric'],
+            'add.*.anchor.w' => ['nullable', 'numeric'], 'add.*.anchor.h' => ['nullable', 'numeric'],
         ]);
-        /** @var list<array{id: string, source?: string|null, required?: bool}> $changes */
+        abort_if(($data['add'] ?? []) !== [] && $version->file_type !== 'pdf', 422, 'Fields are placed by hand only on PDF forms.');
+        /** @var list<array{id: string, source?: string|null, required?: bool, remove?: bool, anchor?: array<string, mixed>}> $changes */
         $changes = $data['fields'];
-        $fields->confirm($version, $changes);
+        /** @var list<array{label?: string, source?: string|null, required?: bool, anchor: array<string, mixed>}> $added */
+        $added = $data['add'] ?? [];
+        $fields->confirm($version, $changes, $added);
         $audit->record('template.fields_confirmed', $template, null, ['version' => $version->number], $this->actor($request));
 
         return $this->fields($template, $version->refresh(), $fields);
+    }
+
+    /** SF-2: one page of a PDF version as a picture (72 dpi: a pixel is a point), to place fields on. */
+    public function page(DocumentTemplate $template, DocumentTemplateVersion $version, int $page): Response
+    {
+        abort_unless($version->template_id === $template->id && $version->file_type === 'pdf', 404);
+        $png = Cache::remember("template-page:{$version->id}:{$page}", now()->addDay(), function () use ($version, $page): ?string {
+            $dir = storage_path('app/tmp/page-'.Str::uuid()->toString());
+            File::ensureDirectoryExists($dir);
+            try {
+                $run = Process::timeout(30)->run(['pdftoppm', '-png', '-r', '72', '-f', (string) $page, '-l', (string) $page, '-singlefile', Storage::disk('local')->path($version->file_path), $dir.'/p']);
+
+                return $run->successful() && is_file($dir.'/p.png') ? base64_encode((string) file_get_contents($dir.'/p.png')) : null;
+            } finally {
+                File::deleteDirectory($dir);
+            }
+        });
+        abort_if($png === null, 404);
+
+        return response((string) base64_decode($png), 200, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, max-age=86400']);
     }
 
     /** U7-1b: the version filled with a made-up learner, marked SAMPLE. */

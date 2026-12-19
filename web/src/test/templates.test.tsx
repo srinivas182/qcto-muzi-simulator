@@ -63,6 +63,40 @@ describe('U7-1a document templates', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept all suggestions' }));
     await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')).toBe(true));
     const put = calls.mock.calls.find(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')![1] as RequestInit;
-    expect(JSON.parse(String(put.body))).toEqual({ fields: [{ id: 'f1', source: 'learner.surname', required: true }, { id: 'f2', source: 'employer.sdl_number', required: true }] });
+    expect(JSON.parse(String(put.body))).toEqual({ fields: [{ id: 'f1', source: 'learner.surname', required: true }, { id: 'f2', source: 'employer.sdl_number', required: true }], add: [] });
+  });
+
+  it('SF-2: on a flat PDF, HQ moves a suggested field, places a new one and takes one off', async () => {
+    const hq = session({ area: 'platform', tenant: null, permissions: ['templates.manage'], navigation: nav('hq.templates') });
+    const pdf = { ...v(2, false, false, false), file_name: 'SSETA termination form.pdf', file_type: 'pdf' };
+    const fields = { fields: [
+      { id: 'f1', position: 0, label: 'ID NUMBER', kind: 'text', source: 'learner.id_number', source_label: 'Learner ID number', suggested: 'learner.id_number', required: true, locked: false, place: { page: 1, x: 100, y: 130, w: 180, h: 12 } },
+      { id: 'f2', position: 1, label: 'CELL NUMBER', kind: 'text', source: 'learner.phone', source_label: 'Learner phone', suggested: 'learner.phone', required: true, locked: false, place: { page: 1, x: 110, y: 160, w: 180, h: 12 } },
+    ], confirmed: false, published: false, editable: true, pages: [{ w: 595, h: 842 }],
+    dictionary: [{ key: 'learner.id_number', label: 'Learner ID number' }, { key: 'learner.phone', label: 'Learner phone' }, { key: 'programme.title', label: 'Programme title' }] };
+    const calls = mockApi({ '/platform/templates': { data: { templates: [tpl({ kind: 'termination_report', title: 'Termination report', draft: pdf, versions: [pdf, v(1, true)] })], suggestions: [], kinds: { official: ['termination_report'], provider: [] } } },
+      '/platform/templates/t1/versions/v2/fields': (init?: RequestInit) => ({ data: init?.method === 'PUT' ? { ...fields, confirmed: true } : fields }) }, hq);
+    renderAt('/hq/templates');
+    fireEvent.click(within(await screen.findByRole('listitem', { name: 'Termination report' })).getByRole('button', { name: 'Check fields' }));
+
+    expect(await screen.findByText('Page 1 of 1')).toBeInTheDocument();
+    const page = screen.getByRole('presentation');
+    fireEvent.click(screen.getByRole('button', { name: 'Field: ID NUMBER' }));
+    expect(screen.getByText('Click where "ID NUMBER" goes to move it.')).toBeInTheDocument();
+    fireEvent.click(page, { clientX: 200, clientY: 136 });
+    fireEvent.click(screen.getByRole('button', { name: 'Field: CELL NUMBER' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Take this field off' }));
+    fireEvent.change(screen.getByLabelText('New field filled from'), { target: { value: 'programme.title' } });
+    fireEvent.click(page, { clientX: 40, clientY: 266 });
+    expect(screen.getByRole('button', { name: 'Field: Programme title' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save fields' }));
+
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')).toBe(true));
+    const body = JSON.parse(String((calls.mock.calls.find(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')![1] as RequestInit).body));
+    expect(body.fields).toEqual([
+      { id: 'f1', source: 'learner.id_number', required: true, anchor: { page: 1, x: 200, y: 130, w: 180, h: 12 } },
+      { id: 'f2', remove: true },
+    ]);
+    expect(body.add).toEqual([{ label: 'Programme title', source: 'programme.title', required: true, anchor: { page: 1, x: 40, y: 260, w: 180, h: 12 } }]);
   });
 });

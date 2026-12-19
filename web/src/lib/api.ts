@@ -77,6 +77,16 @@ export async function apiBlob(path: string, body: unknown): Promise<Blob> {
   return res.blob();
 }
 
+/** SF-2: GET a picture or file from the API with the signed-in cookie (a template's page, to place fields on). */
+export async function apiBlobGet(path: string): Promise<Blob> {
+  const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest', 'X-Client': 'web' };
+  const devTenant = import.meta.env.VITE_DEV_TENANT as string | undefined;
+  if (devTenant) headers['X-Tenant'] = devTenant;
+  const res = await fetch(API_BASE + path, { headers, credentials: 'same-origin' });
+  if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status})`);
+  return res.blob();
+}
+
 /** Download a file (e.g. an invoice PDF) from the API with the signed-in cookie, and save it in the browser. */
 export async function downloadFile(path: string, filename: string): Promise<void> {
   const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest', 'X-Client': 'web' };
