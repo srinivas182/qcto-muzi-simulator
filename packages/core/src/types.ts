@@ -52,6 +52,8 @@ export interface Session {
   navigation: NavItem[];
   /** Test servers only: one-time codes are fixed and not sent (banner for staff and HQ). */
   otp_test_mode?: boolean;
+  /** CS-2: the centres this staff member works in (for the centre picker; empty for learners). */
+  centres?: { id: string; name: string }[];
   tenant: { id: string; name: string; slug: string; status?: ProviderStatus; on_hold?: boolean; branding: Branding } | null;
   support: SupportInfo | null;
   locales: Record<string, string>;

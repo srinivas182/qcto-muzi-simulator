@@ -234,6 +234,8 @@ const zu: Messages = {
   'consent.continue': 'Vuma uqhubeke',
 
   'shell.menu': 'Vula imenyu',
+  'shell.centre': "Isikhungo",
+  'shell.centreAll': "Zonke izikhungo",
   'shell.collapse': 'Goqa imenyu',
   'shell.expand': 'Vula imenyu yonke',
   'shell.account': 'I-akhawunti',

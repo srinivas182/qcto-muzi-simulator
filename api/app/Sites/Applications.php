@@ -165,10 +165,10 @@ final class Applications
         if (isset($clean['certified_on']) && ($in['certified_copy'] ?? null) instanceof UploadedFile) {
             $clean['certified_copy_path'] = $this->ids->store($in['certified_copy'], 'certified');
         }
-        $clean['checks'] = ($clean['checks'] ?? []) + ['existing_learner' => Learner::query()->where('id_number_hash', $clean['id_number_hash'])->exists()];
+        $clean['checks'] = ($clean['checks'] ?? []) + ['existing_learner' => Learner::query()->withoutGlobalScope('centre')->where('id_number_hash', $clean['id_number_hash'])->exists()];
         $clean['submitted_ip'] = $ip;
         // The same person applying twice for the same programme updates their open application instead of adding one.
-        $open = Application::query()->where('id_number_hash', $clean['id_number_hash'])->where('programme_id', $clean['programme_id'])
+        $open = Application::query()->withoutGlobalScope('centre')->where('id_number_hash', $clean['id_number_hash'])->where('programme_id', $clean['programme_id'])
             ->whereIn('status', ['new', 'contacted', 'waitlist'])->first();
         $app = DB::transaction(function () use ($open, $clean, $locale): Application {
             $data = $clean + ['locale' => $locale, 'consent_version' => self::CONSENT_VERSION];
@@ -254,7 +254,7 @@ final class Applications
         if ($cohort->programme_id !== $app->programme_id) {
             throw ValidationException::withMessages(['cohort_id' => 'Choose a class for the programme they applied for.']);
         }
-        $learner = Learner::query()->where('id_number_hash', $app->id_number_hash)->first();
+        $learner = Learner::query()->withoutGlobalScope('centre')->where('id_number_hash', $app->id_number_hash)->first();
         if ($learner === null) {
             $learner = $this->learners->create($tenant, [
                 'first_names' => $app->first_names, 'surname' => $app->surname, 'id_type' => $app->id_type,
