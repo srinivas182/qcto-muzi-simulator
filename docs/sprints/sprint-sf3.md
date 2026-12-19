@@ -147,3 +147,26 @@ Approved by Srini, 19 Dec 2026, from Muzi's answers:
 - Tests:
   - `TemplateFieldsTest`: Word boxes detected and ticked in the made PDF (4 ticks: Male, African, No, SA citizen); PDF form check boxes and option buttons; a whole-word tick unit test.
   - `templates.test.tsx`: editing the option.
+
+## SF-3d-2 report (delivered): registers
+- **Flat PDFs** (such as Muzi's MICT attendance register): numbered empty rows down the left with column headings just above the first row.
+  - A page that only continues the numbering keeps the columns of the page before.
+  - Each row keeps its own printed height.
+  - Column edges come from the printed cell borders (read from a 72 dpi picture of the row), or halfway between headings when a page has no lines.
+  - Headings are not offered as single fields.
+- **Word tables:** a heading row followed by two or more empty rows (a row number allowed in the first cell). Their empty cells are not offered as fields of their own.
+- Column sources (`row.*`):
+  - number, full name, initials and surname, surname, first names;
+  - ID number, date of birth, gender, population group, disability, citizenship;
+  - phone, e-mail, contact, employer.
+
+  They are suggested from each heading. Signature, date and time columns stay blank to be signed by hand. Each column's source can be changed in the field editor.
+- Filling:
+  - The learners of the enrolment's class (current, by surname) are shared over the form's registers in order.
+  - Text shrinks to fit a narrow column.
+  - Learners beyond the printed rows go to an annex page, "Register (continued)", with the same columns.
+- Previews use three made-up learners.
+- Tests:
+  - `TemplateFieldsTest`: a flat register over two pages (3 + 2 rows, one learner on the annex) and a Word register table with changed columns;
+  - `templates.test.tsx`: register columns in the editor.
+- Checked on Muzi's actual attendance register layout (two grids: 8 and 17 rows), filled with made-up learners only. The form itself is not kept or committed.

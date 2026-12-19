@@ -96,6 +96,58 @@ final class DocxBody
         return null;
     }
 
+    /**
+     * SF-3d: register tables. A heading row (every cell filled, two or more cells) followed by two or more empty rows
+     * (only a row number allowed in the first cell). Each row lists, per column, the index of its cell's first paragraph.
+     *
+     * @return list<array{t: int, headings: list<string>, rows: list<list<int|null>>, numbered: bool}>
+     */
+    public function grids(): array
+    {
+        $index = [];
+        foreach ($this->paragraphs as $j => $p) {
+            $index[spl_object_id($p)] = $j;
+        }
+        $out = [];
+        foreach ($this->xpath->query('//w:body//w:tbl') ?: [] as $t => $tbl) {
+            if (! $tbl instanceof DOMElement) {
+                continue;
+            }
+            $rows = [];
+            foreach ($this->nodes('./w:tr', $tbl) as $tr) {
+                $cells = [];
+                foreach ($this->nodes('./w:tc', $tr instanceof DOMElement ? $tr : $tbl) as $tc) {
+                    $first = $this->nodes('./w:p', $tc instanceof DOMElement ? $tc : $tbl)[0] ?? null;
+                    $cells[] = ['text' => trim($tc->textContent), 'p' => $first !== null ? ($index[spl_object_id($first)] ?? null) : null];
+                }
+                $rows[] = $cells;
+            }
+            foreach ($rows as $h => $head) {
+                $n = count($head);
+                if ($n < 2 || array_filter($head, fn (array $c) => $c['text'] === '') !== []) {
+                    continue;
+                }
+                $empty = [];
+                $numbered = false;
+                for ($r = $h + 1; $r < count($rows) && count($rows[$r]) === $n; $r++) {
+                    $texts = array_column($rows[$r], 'text');
+                    $num = preg_match('/^\d{1,3}\.?$/', $texts[0]) === 1;
+                    if (array_filter(array_slice($texts, $num ? 1 : 0), fn (string $x) => $x !== '') !== []) {
+                        break;
+                    }
+                    $numbered = $numbered || $num;
+                    $empty[] = array_column($rows[$r], 'p');
+                }
+                if (count($empty) >= 2) {
+                    $out[] = ['t' => (int) $t, 'headings' => array_column($head, 'text'), 'rows' => $empty, 'numbered' => $numbered];
+                    break;
+                }
+            }
+        }
+
+        return $out;
+    }
+
     /** Whether the paragraph looks like a heading (bold or a heading style, short, no colon). */
     public function isHeading(int $i): bool
     {
