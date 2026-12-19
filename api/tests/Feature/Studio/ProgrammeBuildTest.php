@@ -88,7 +88,7 @@ final class ProgrammeBuildTest extends AccessTestCase
         $p = Programme::query()->where('code', 'systems-support')->firstOrFail();
         $board = app(ProgrammeBuild::class)->board($p);
         $this->assertSame(['SS-M1.1', 'SS-M2.1', 'SS-M2.2'], array_column($board['outcomes'], 'code')); // C6c: numbered by module
-        $this->assertSame(['lesson' => 3, 'simulator' => 3, 'assessment' => 3, 'repair' => 0, 'quiz' => 0], $board['missing']);
+        $this->assertSame(['lesson' => 3, 'simulator' => 3, 'assessment' => 3, 'repair' => 0, 'quiz' => 0, 'quiz_questions' => 0, 'quiz_calls' => 0, 'pool' => 0, 'pool_jobs' => 0], $board['missing']);
 
         // Someone without the right can't import.
         [, $designer] = $this->person(null, 'scenario_designer');
@@ -172,7 +172,7 @@ final class ProgrammeBuildTest extends AccessTestCase
         $carried = Activity::query()->where('programme_version_id', $new->id)->where('code', 'TS-L99')->firstOrFail();
         $this->assertSame([$code], $carried->source_outcomes);
         $this->assertSame([], $carried->outcomeCodes());
-        $this->assertSame(['lesson' => 18, 'simulator' => 18, 'assessment' => 18, 'repair' => 0, 'quiz' => 0], app(ProgrammeBuild::class)->board($p)['missing']);
+        $this->assertSame(['lesson' => 18, 'simulator' => 18, 'assessment' => 18, 'repair' => 0, 'quiz' => 0, 'quiz_questions' => 0, 'quiz_calls' => 0, 'pool' => 0, 'pool_jobs' => 0], app(ProgrammeBuild::class)->board($p)['missing']);
         $this->assertSame(5, (int) DB::table('duty_areas')->where('programme_version_id', $new->id)->where('number', 1)->value('credits')); // J1: credits per unit
 
         // Generate without presenter videos: the lessons wait for a reviewed script before any video is made.
@@ -504,7 +504,7 @@ final class ProgrammeBuildTest extends AccessTestCase
     }
 
     /** 19 Dec 2026: a topic whose live lessons hold fewer than 5 questions gets 8 more in one build item. */
-    public function test_a_short_topic_quiz_is_topped_up_from_the_build(): void
+    public function test_a_topic_bank_is_topped_up_to_30_and_written_questions_go_live_without_a_second_ai_cost(): void
     {
         $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true);
         $code = app(ProgrammeBuild::class)->board($p)['outcomes'][0]['code'];
@@ -519,35 +519,65 @@ final class ProgrammeBuildTest extends AccessTestCase
 
         $board = app(ProgrammeBuild::class)->board($p);
         $this->assertSame(1, $board['missing']['quiz']);
-        $this->assertSame(['checks' => 2, 'waiting' => 0], collect($board['outcomes'])->firstWhere('code', $code)['quiz']);
+        $this->assertSame(['checks' => 2, 'waiting' => 0, 'need' => 28], collect($board['outcomes'])->firstWhere('code', $code)['quiz']);
         $estimate = app(ProgrammeBuild::class)->estimate($p, ['assessment']);
-        $this->assertSame(1, $estimate['counts']['quiz']);
-        $this->assertSame(1, $estimate['make']['quizzes']);
+        $this->assertSame([1, 28], [$estimate['make']['quizzes'], $estimate['make']['quiz_questions']]);
+        $this->assertSame(AiUsage::estimate(['assessment' => $estimate['counts']['assessment'], 'repair' => $estimate['counts']['repair'], 'quiz' => 3])['zar'], $estimate['estimate']['zar']); // 3 calls of 12
 
         $q = fn (int $n) => ['prompt' => "Why do disks fail {$n}?", 'options' => ['Heat', 'Paint', 'Light', 'Noise'], 'answer' => 0, 'explain' => 'Heat wears them.', 'outcome' => $code];
-        $this->ai(['questions' => array_map($q, range(1, 8))]);
+        $this->ai(['questions' => array_map($q, range(1, 12))], ['questions' => array_map($q, range(13, 24))], ['questions' => array_map($q, range(25, 28))]);
         app(ProgrammeBuild::class)->make($p, $code, 'quiz', $this->adminUser);
+        Http::assertSentCount(3);
 
         $draft = app(TenantContext::class)->runAs(null, fn () => Activity::query()->findOrFail($lesson->id)->draft, platform: true);
         $checks = array_values(array_filter($draft['blocks'], fn ($b) => $b['type'] === 'check'));
-        $this->assertCount(10, $checks);
-        $this->assertTrue($checks[9]['bank']);
-        $this->assertSame($code, $checks[9]['outcome']);
+        $this->assertCount(30, $checks);
+        $this->assertTrue($checks[29]['bank']);
+        $this->assertSame($code, $checks[29]['outcome']);
         $this->assertTrue($draft['review']['en']['ai']);
         $this->assertAudited('activities.quiz_topped_up');
 
-        // Not live for testing: the questions wait in the lesson's draft. The plan says so and a rebuild costs nothing.
-        $this->assertSame(['checks' => 2, 'waiting' => 8], collect(app(ProgrammeBuild::class)->board($p)['outcomes'])->firstWhere('code', $code)['quiz']);
+        // Not live for testing: the questions wait in the lesson's draft; the plan shows them at no AI cost.
+        $this->assertSame(['checks' => 2, 'waiting' => 28, 'need' => 0], collect(app(ProgrammeBuild::class)->board($p)['outcomes'])->firstWhere('code', $code)['quiz']);
         $e = app(ProgrammeBuild::class)->estimate($p, ['assessment']);
-        $this->assertSame(1, $e['counts']['quiz']); // still in the plan (it has to go live) …
-        $this->assertSame(AiUsage::estimate(['quiz' => 0] + $e['counts'])['zar'], $e['estimate']['zar']); // … at no AI cost
+        $this->assertSame(AiUsage::estimate(['assessment' => $e['counts']['assessment'], 'repair' => $e['counts']['repair']])['zar'], $e['estimate']['zar']);
 
         // Live for testing: the next build puts the written questions live, with no new AI call.
         app(TenantContext::class)->runAs(null, fn () => $p->forceFill(['pilot_live' => true])->save(), platform: true);
         Http::fake(fn () => throw new \RuntimeException('no AI call expected'));
         app(ProgrammeBuild::class)->make($p, $code, 'quiz', $this->adminUser);
         $live = app(TenantContext::class)->runAs(null, fn () => Activity::query()->findOrFail($lesson->id), platform: true);
-        $this->assertCount(10, array_filter($live->content['blocks'], fn ($b) => $b['type'] === 'check'));
+        $this->assertCount(30, array_filter($live->content['blocks'], fn ($b) => $b['type'] === 'check'));
         $this->assertSame(0, app(ProgrammeBuild::class)->board($p)['missing']['quiz']);
+    }
+
+    public function test_a_topic_with_fewer_than_six_scenarios_gets_different_practice_and_real_jobs(): void
+    {
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true);
+        $code = app(ProgrammeBuild::class)->board($p)['outcomes'][0]['code'];
+        app(TenantContext::class)->runAs(null, function () use ($p, $code): void {
+            $version = $p->published()->firstOrFail();
+            foreach (range(1, 4) as $n) {
+                $a = app(ActivityCatalogue::class)->create($version, ['kind' => Activity::SCENARIO, 'code' => "SS-S0{$n}", 'title' => "Existing job {$n}", 'summary' => 'x', 'weight' => 1], [$code], $this->adminUser);
+                $a->forceFill(['status' => Activity::PUBLISHED, 'difficulty' => 'medium'])->save();
+            }
+        }, platform: true);
+        $board = app(ProgrammeBuild::class)->board($p);
+        $this->assertSame(['have' => 4, 'need' => 2], collect($board['outcomes'])->firstWhere('code', $code)['pool']);
+        $this->assertSame([1, 2], [$board['missing']['pool'], $board['missing']['pool_jobs']]);
+        $plan = app(ProgrammeBuild::class)->estimate($p, ['simulator']);
+        $this->assertSame([1, 2], [$plan['make']['pools'], $plan['make']['pool_jobs']]);
+
+        $sim = fn (string $title) => ['title' => $title, 'summary' => 'Fix it.', 'scene' => 'server-room', 'family' => 'Servers', 'difficulty' => 'medium', 'outcomes' => [$code],
+            'job' => ['minutes' => 8, 'customer' => 'Hurry.'], 'variants' => [['id' => 'class', 'label' => 'As usual', 'start' => []]],
+            'steps' => [['id' => 'strap', 'type' => 'tap', 'target' => 'strap', 'prompt' => 'Strap on.', 'why' => 'Static.'], ['id' => 'pull', 'type' => 'tap', 'target' => 'disk-failed', 'prompt' => 'Pull the failed disk.', 'why' => 'It is the amber one.']]];
+        $this->ai($sim('Swap a disk at a clinic'), $sim('Rebuild a RAID at a law firm under pressure'));
+        app(ProgrammeBuild::class)->make($p, $code, 'pool', $this->adminUser);
+
+        $made = app(TenantContext::class)->runAs(null, fn () => Activity::query()->whereIn('title', ['Swap a disk at a clinic', 'Rebuild a RAID at a law firm under pressure'])->orderBy('title')->get(), platform: true);
+        $this->assertCount(2, $made);
+        $this->assertEqualsCanonicalizing(['easy', 'tough'], $made->pluck('difficulty')->all()); // one practice, one real job
+        Http::assertSent(fn ($r) => str_contains((string) $r->body(), 'Existing job 1')); // asked for a different job
+        $this->assertArrayNotHasKey('pool', collect(app(ProgrammeBuild::class)->board($p)['outcomes'])->firstWhere('code', $code));
     }
 }

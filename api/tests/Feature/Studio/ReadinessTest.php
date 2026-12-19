@@ -53,7 +53,7 @@ final class ReadinessTest extends AccessTestCase
         $this->assertEquals(['spent' => 180, 'budget' => null, 'left' => null, 'calls' => 2], $this->hq('GET', '/readiness')->json('data.month'));
 
         $estimate = $this->hq('GET', '/programmes/technical-support/build/estimate?kinds[]=lesson&kinds[]=simulator')->assertOk()->json('data');
-        $this->assertSame(['lesson', 'simulator'], array_keys($estimate['counts']));
+        $this->assertSame(['lesson', 'simulator', 'pool', 'pool_jobs'], array_keys($estimate['counts']));
         $this->assertFalse($estimate['ai']);
         // No AI key: Generate missing says so first.
         $this->hq('POST', '/programmes/technical-support/build', ['kinds' => ['lesson']])->assertUnprocessable()->assertJsonPath('errors.build.0', 'Add the AI key in HQ → Integrations first.');
