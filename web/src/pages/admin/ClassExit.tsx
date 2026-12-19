@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Card, cx, inputClass, useToast } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import type { MessageKey } from '@simuwork/core/locales/en';
+import { VerificationCard } from '../../components/quality/VerificationCard';
 import { useI18n } from '../../lib/i18n';
 
 type Step = { key: string; done: boolean; done_on: string | null; reference: string | null };
@@ -52,6 +53,7 @@ export default function ClassExit({ cohortId, manage }: { cohortId: string; mana
   const today = new Date().toISOString().slice(0, 10);
   const next = (r: Row) => r.steps.find((s) => !s.done);
   return (
+    <>
     <Card className="p-5" aria-label={t('ext.title')}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-[15px] font-bold text-ink">{t('ext.title')}</h2>
@@ -128,5 +130,7 @@ export default function ClassExit({ cohortId, manage }: { cohortId: string; mana
         </div>
       )}
     </Card>
+    <VerificationCard cohortId={cohortId} manage={manage} />
+    </>
   );
 }

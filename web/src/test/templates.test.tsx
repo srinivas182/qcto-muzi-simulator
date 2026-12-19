@@ -66,6 +66,44 @@ describe('U7-1a document templates', () => {
     expect(JSON.parse(String(put.body))).toEqual({ fields: [{ id: 'f1', source: 'learner.surname', required: true }, { id: 'f2', source: 'employer.sdl_number', required: true }], add: [] });
   });
 
+  it('SF-3d: a tick box shows the option it stands for, which HQ can change', async () => {
+    const hq = session({ area: 'platform', tenant: null, permissions: ['templates.manage'], navigation: nav('hq.templates') });
+    const fields = { fields: [
+      { id: 'f1', position: 0, label: 'Gender: Female', kind: 'tick', source: 'learner.gender', source_label: 'Learner gender', suggested: 'learner.gender', required: false, locked: false, match: 'Female' },
+      { id: 'f2', position: 1, label: 'Citizenship: Other', kind: 'tick', source: 'learner.citizenship', source_label: 'Learner citizenship', suggested: 'learner.citizenship', required: false, locked: false, match: 'Other' },
+    ], confirmed: false, published: false, editable: true, dictionary: [{ key: 'learner.gender', label: 'Learner gender' }, { key: 'learner.citizenship', label: 'Learner citizenship' }] };
+    const calls = mockApi({ '/platform/templates': { data: { templates: [tpl({ kind: 'enrolment_form', title: 'Learner enrolment form', draft: v(2, false, false, false), versions: [v(2, false, false, false), v(1, true)] })], suggestions: [], kinds: { official: ['enrolment_form'], provider: [] } } },
+      '/platform/templates/t1/versions/v2/fields': (init?: RequestInit) => ({ data: init?.method === 'PUT' ? { ...fields, confirmed: true } : fields }) }, hq);
+    renderAt('/hq/templates');
+    fireEvent.click(within(await screen.findByRole('listitem', { name: 'Learner enrolment form' })).getByRole('button', { name: 'Check fields' }));
+    const other = await screen.findByLabelText('Ticked when the value is: Citizenship: Other');
+    expect(screen.getAllByText('Tick box')).toHaveLength(2);
+    fireEvent.change(other, { target: { value: 'Permanent resident' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save fields' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')).toBe(true));
+    const body = JSON.parse(String((calls.mock.calls.find(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')![1] as RequestInit).body));
+    expect(body.fields).toEqual([{ id: 'f1', source: 'learner.gender', required: false, match: 'Female' }, { id: 'f2', source: 'learner.citizenship', required: false, match: 'Permanent resident' }]);
+  });
+
+  it('SF-3d: a register shows its columns and what fills each one', async () => {
+    const hq = session({ area: 'platform', tenant: null, permissions: ['templates.manage'], navigation: nav('hq.templates') });
+    const fields = { fields: [
+      { id: 'g1', position: 0, label: 'Register (page 1): INITIALS AND SURNAME, GENDER, SIGNATURE', kind: 'grid', source: null, source_label: null, suggested: null, required: false, locked: false, rows: 8,
+        cols: [{ label: 'INITIALS AND SURNAME', source: 'row.initials_surname' }, { label: 'GENDER', source: 'row.gender' }, { label: 'SIGNATURE', source: null }] },
+    ], confirmed: false, published: false, editable: true, dictionary: [], row_dictionary: [{ key: 'row.initials_surname', label: 'Initials and surname' }, { key: 'row.gender', label: 'Gender' }, { key: 'row.phone', label: 'Phone' }] };
+    const calls = mockApi({ '/platform/templates': { data: { templates: [tpl({ kind: 'attendance_register', title: 'Attendance register', draft: v(2, false, false, false), versions: [v(2, false, false, false), v(1, true)] })], suggestions: [], kinds: { official: ['attendance_register'], provider: [] } } },
+      '/platform/templates/t1/versions/v2/fields': (init?: RequestInit) => ({ data: init?.method === 'PUT' ? { ...fields, confirmed: true } : fields }) }, hq);
+    renderAt('/hq/templates');
+    fireEvent.click(within(await screen.findByRole('listitem', { name: 'Attendance register' })).getByRole('button', { name: 'Check fields' }));
+    expect(await screen.findByText(/8 rows printed/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Column SIGNATURE')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Column GENDER'), { target: { value: 'row.phone' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save fields' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')).toBe(true));
+    const body = JSON.parse(String((calls.mock.calls.find(([u, i]) => String(u).endsWith('/fields') && (i as RequestInit | undefined)?.method === 'PUT')![1] as RequestInit).body));
+    expect(body.fields).toEqual([{ id: 'g1', source: null, required: false, cols: ['row.initials_surname', 'row.phone', null] }]);
+  });
+
   it('SF-2: on a flat PDF, HQ moves a suggested field, places a new one and takes one off', async () => {
     const hq = session({ area: 'platform', tenant: null, permissions: ['templates.manage'], navigation: nav('hq.templates') });
     const pdf = { ...v(2, false, false, false), file_name: 'SSETA termination form.pdf', file_type: 'pdf' };

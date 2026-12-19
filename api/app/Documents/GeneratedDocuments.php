@@ -62,7 +62,8 @@ final class GeneratedDocuments
 
         return DB::transaction(function () use ($template, $version, $fields, $values, $missing, $final, $enrolment, $actor, $tenant, $annex, $subject): GeneratedDocument {
             $number = $this->number();
-            $pdf = $this->filler->fill($version, $fields, $values, $this->stampText($template, $version, $number), $final ? null : 'DRAFT', $annex);
+            $rows = $fields->contains('kind', 'grid') ? FieldDictionary::rows($enrolment) : []; // SF-3d: the class, for registers
+            $pdf = $this->filler->fill($version, $fields, $values, $this->stampText($template, $version, $number), $final ? null : 'DRAFT', $annex, $rows);
             $path = "documents/{$tenant->id}/{$number}.pdf";
             Storage::disk('local')->put($path, $pdf);
             $stored = [];
@@ -117,12 +118,12 @@ final class GeneratedDocuments
         $fields = $version->fields()->get();
         $values = FieldDictionary::sample($tenant);
         foreach ($fields as $f) {
-            if ($f->source === null && $f->kind !== 'signature') {
+            if ($f->source === null && ! in_array($f->kind, ['signature', 'grid'], true)) {
                 $values['field:'.$f->id] = 'Sample';
             }
         }
 
-        return $this->filler->fill($version, $fields, $values, $this->stampText($version->template, $version, 'SAMPLE'), 'SAMPLE');
+        return $this->filler->fill($version, $fields, $values, $this->stampText($version->template, $version, 'SAMPLE'), 'SAMPLE', [], FieldDictionary::sampleRows());
     }
 
     /**

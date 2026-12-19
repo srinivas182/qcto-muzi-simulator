@@ -13,6 +13,7 @@ use App\Models\Project;
 use App\Models\Tenant;
 use App\Models\Workplace;
 use App\Programmes\ProgrammeRoute;
+use App\Qcto\QctoCodes;
 use Illuminate\Support\Carbon;
 
 /**
@@ -26,7 +27,11 @@ final class FieldDictionary
     public const KEYS = [
         'learner.id_number' => ['Learner ID number', 'text'], 'learner.date_of_birth' => ['Learner date of birth', 'date'],
         'learner.surname' => ['Learner surname', 'text'], 'learner.first_names' => ['Learner first names', 'text'], 'learner.full_name' => ['Learner full name', 'text'],
-        'learner.gender' => ['Learner gender', 'text'], 'learner.phone' => ['Learner phone', 'text'], 'learner.email' => ['Learner email', 'text'], 'learner.address' => ['Learner address', 'text'],
+        'learner.gender' => ['Learner gender', 'text'],
+        // SF-3d: QCTO profile details SETA forms ask for, mostly as tick boxes
+        'learner.equity' => ['Learner population group', 'text'], 'learner.disabled' => ['Learner has a disability (Yes / No)', 'text'], 'learner.disability' => ['Learner disability', 'text'],
+        'learner.citizenship' => ['Learner citizenship', 'text'], 'learner.employed' => ['Learner employment status', 'text'], 'learner.home_language' => ['Learner home language', 'text'],
+        'learner.phone' => ['Learner phone', 'text'], 'learner.email' => ['Learner email', 'text'], 'learner.address' => ['Learner address', 'text'],
         'programme.saqa_id' => ['SAQA ID', 'text'], 'programme.nqf_level' => ['NQF level', 'text'], 'programme.credits' => ['Credits', 'text'],
         'programme.quality_partner' => ['EISA assessment centre / Quality Partner', 'text'], 'programme.quality_body' => ['Certifying body', 'text'],
         'programme.route' => ['Route (QCTO or legacy)', 'text'], 'programme.title' => ['Programme or qualification title', 'text'],
@@ -48,6 +53,13 @@ final class FieldDictionary
         'report.placed' => ['Learners placed at a workplace', 'text'], 'report.attendance' => ['Attendance rate', 'text'], 'report.hours' => ['Workplace hours confirmed', 'text'],
         'report.competent' => ['Competent results', 'text'], 'report.stipends' => ['Stipend months proven', 'text'],
         'date.quarter' => ['Reporting quarter', 'text'], 'date.month' => ['Month', 'text'], 'date.today' => ['Today\'s date', 'date'],
+    ];
+
+    /** SF-3d: what fills a column of a register: one learner of the class per row. */
+    public const ROW_KEYS = [
+        'row.number' => 'Row number', 'row.full_name' => 'Full name', 'row.initials_surname' => 'Initials and surname', 'row.surname' => 'Surname', 'row.first_names' => 'First names',
+        'row.id_number' => 'ID number', 'row.date_of_birth' => 'Date of birth', 'row.gender' => 'Gender', 'row.equity' => 'Population group', 'row.disabled' => 'Disability (Yes / No)',
+        'row.citizenship' => 'Citizenship', 'row.phone' => 'Phone', 'row.email' => 'Email', 'row.contact' => 'Contact details', 'row.employer' => 'Employer',
     ];
 
     /** Who can sign. A signature field is sign.<who>; the date next to it is date.<who>_signed. */
@@ -90,6 +102,8 @@ final class FieldDictionary
             return ['source' => null, 'kind' => 'text']; // SF-2: not kept on the learner record
         }
         $direct = [
+            '/\b(population group|race|equity)\b/' => 'learner.equity', '/\bdisab/' => 'learner.disabled', '/\b(citizen|citizenship|nationality)\b/' => 'learner.citizenship', // SF-3d
+            '/\b(employment status|employed|unemployed)\b/' => 'learner.employed', '/\bhome language\b/' => 'learner.home_language',
             '/\b(qualification|programme|program)\s+title\b/' => 'programme.title', // SF-2: "SAQA qualification title" is the title, not the ID
             '/\bsaqa\b/' => 'programme.saqa_id', '/\bnqf\b/' => 'programme.nqf_level', '/\bsdl\b/' => 'employer.sdl_number', '/\baccreditation\b/' => 'provider.accreditation_number',
             '/\b(statement of results|sor)\b.*\b(no|number)\b/' => 'enrolment.sor_number', '/\b(quality partner|assessment centre|eisa)\b/' => 'programme.quality_partner',
@@ -128,6 +142,69 @@ final class FieldDictionary
         }
 
         return ['source' => null, 'kind' => 'text'];
+    }
+
+    /** SF-3d: what fills a register column, from its heading; null for columns signed or written by hand. */
+    public static function suggestRow(string $heading): ?string
+    {
+        $h = self::norm($heading);
+        $map = [
+            '/\b(signature|sign|signed|time|date)\b/' => null, '/\binitials?\b.*\bsurname\b/' => 'row.initials_surname',
+            '/\b(full names?|name and surname|learner name|names? of learner|names?)\b/' => 'row.full_name', '/\bsurname\b/' => 'row.surname', '/\bfirst names?\b/' => 'row.first_names',
+            '/\b(id|identity|passport)\b/' => 'row.id_number', '/\b(birth|dob)\b/' => 'row.date_of_birth', '/\b(gender|sex)\b/' => 'row.gender', '/\b(race|population|equity)\b/' => 'row.equity',
+            '/\bdisab/' => 'row.disabled', '/\b(citizen|nationality)\b/' => 'row.citizenship', '/\be-?\s?mail\b/' => 'row.email', '/\b(cell|phone|mobile|tel)\b/' => 'row.phone',
+            '/\bcontact\b/' => 'row.contact', '/\b(company|employer|host|workplace)\b/' => 'row.employer', '/^(no|nr|number|#)$/' => 'row.number',
+        ];
+        foreach ($map as $pattern => $key) {
+            if (preg_match($pattern, $h)) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * SF-3d: the learners of the enrolment's class, one row each, for registers (current learners, by surname).
+     *
+     * @return list<array<string, string|null>>
+     */
+    public static function rows(?Enrolment $enrolment): array
+    {
+        if ($enrolment === null) {
+            return [];
+        }
+        $class = Enrolment::query()->with('learner')->where('cohort_id', $enrolment->cohort_id)->whereNotIn('status', ['withdrawn', 'no_show'])->get()
+            ->sortBy(fn (Enrolment $e) => [$e->learner->surname, $e->learner->first_names])->values();
+        $out = [];
+        foreach ($class as $i => $e) {
+            $l = $e->learner;
+            $workplace = Workplace::query()->where('enrolment_id', $e->id)->orderByDesc('starts_on')->first();
+            $company = ($workplace->company_id ?? $e->company_id) !== null ? Company::query()->find($workplace->company_id ?? $e->company_id) : null;
+            $initials = implode('', array_map(fn (string $n) => mb_strtoupper(mb_substr($n, 0, 1)), preg_split('/\s+/', trim($l->first_names)) ?: []));
+            $p = self::profile($l);
+            $out[] = [
+                'row.number' => (string) ($i + 1), 'row.full_name' => $l->fullName(), 'row.initials_surname' => trim($initials.' '.$l->surname), 'row.surname' => $l->surname,
+                'row.first_names' => $l->first_names, 'row.id_number' => IdNumbers::reveal($l->id_number_encrypted), 'row.date_of_birth' => $l->date_of_birth?->format('Y-m-d'),
+                'row.gender' => $l->gender !== null ? ucfirst($l->gender) : null, 'row.equity' => $p['learner.equity'], 'row.disabled' => $p['learner.disabled'], 'row.citizenship' => $p['learner.citizenship'],
+                'row.phone' => $l->phone, 'row.email' => $l->email, 'row.contact' => $l->phone ?? $l->email, 'row.employer' => $workplace !== null ? $workplace->employer : $company?->name,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** @return list<array<string, string|null>> made-up learners for previews */
+    public static function sampleRows(): array
+    {
+        $rows = [];
+        foreach ([['Thandiwe Grace', 'Mokoena', 'Female', 'Black African'], ['Sipho', 'Ndlovu', 'Male', 'Black African'], ['Anika', 'van Wyk', 'Female', 'Coloured']] as $i => [$first, $last, $g, $eq]) {
+            $rows[] = ['row.number' => (string) ($i + 1), 'row.full_name' => "{$first} {$last}", 'row.initials_surname' => mb_substr($first, 0, 1).' '.$last, 'row.surname' => $last, 'row.first_names' => $first,
+                'row.id_number' => '000101000000'.$i, 'row.date_of_birth' => '2000-01-01', 'row.gender' => $g, 'row.equity' => $eq, 'row.disabled' => 'No', 'row.citizenship' => 'South African citizen',
+                'row.phone' => '+27 82 000 000'.$i, 'row.email' => "sample{$i}@example.com", 'row.contact' => '+27 82 000 000'.$i, 'row.employer' => 'Sample Employer (Pty) Ltd'];
+        }
+
+        return $rows;
     }
 
     /** The key for a date written next to a signature. */
@@ -181,7 +258,7 @@ final class FieldDictionary
         return $v + [
             'learner.first_names' => $l->first_names, 'learner.surname' => $l->surname, 'learner.full_name' => $l->fullName(),
             'learner.id_number' => IdNumbers::reveal($l->id_number_encrypted), 'learner.date_of_birth' => $l->date_of_birth?->format('Y-m-d'),
-            'learner.gender' => $l->gender, 'learner.phone' => $l->phone, 'learner.email' => $l->email, 'learner.address' => $address($l->home_address),
+            'learner.gender' => $l->gender, ...self::profile($l), 'learner.phone' => $l->phone, 'learner.email' => $l->email, 'learner.address' => $address($l->home_address),
             'programme.title' => $qual->title ?? $programme->title, 'programme.saqa_id' => $qual?->saqa_id, 'programme.nqf_level' => $qual?->nqf_level !== null ? (string) $qual->nqf_level : null,
             'programme.credits' => $qual?->credits !== null ? (string) $qual->credits : null, 'programme.route' => match ($route['route']) {
                 'qcto' => 'QCTO', 'legacy' => 'Legacy', default => null
@@ -197,6 +274,30 @@ final class FieldDictionary
             ...self::workplaceDays($enrolment), // U7-5b
             'project.name' => $project?->name, 'project.funding_seta' => $project?->funding_seta, 'project.contract_number' => $project?->contract_number,
             'project.allowance' => $project?->allowance_cents !== null ? 'R '.number_format($project->allowance_cents / 100, 2, '.', ' ') : null,
+        ];
+    }
+
+    /**
+     * SF-3d: the learner's QCTO profile in words a SETA form uses (codes from App\Qcto\QctoCodes).
+     *
+     * @return array<string, string|null>
+     */
+    public static function profile(Learner $l): array
+    {
+        $languages = ['en' => 'English', 'af' => 'Afrikaans', 'zu' => 'isiZulu', 'xh' => 'isiXhosa', 'st' => 'Sesotho', 'tn' => 'Setswana', 'nso' => 'Sepedi',
+            'ts' => 'Xitsonga', 'ss' => 'siSwati', 've' => 'Tshivenda', 'nr' => 'isiNdebele', 'sasl' => 'South African Sign Language', 'other' => 'Other'];
+        $disability = is_array($l->disability_encrypted) ? ($l->disability_encrypted['status'] ?? null) : null;
+        $citizen = match ($l->citizen_status) {
+            'SA' => 'South African citizen', 'PR' => 'Permanent resident', 'D' => 'Dual citizenship', 'O' => 'Other', default => null,
+        };
+
+        return [
+            'learner.equity' => $l->equity_encrypted !== null ? (QctoCodes::EQUITY[$l->equity_encrypted] ?? null) : null,
+            'learner.disabled' => $disability === null ? null : ($disability === 'N' ? 'No' : 'Yes'),
+            'learner.disability' => $disability === null ? null : (QctoCodes::DISABILITY[$disability] ?? null),
+            'learner.citizenship' => $citizen,
+            'learner.employed' => $l->socioeconomic_code === null || $l->socioeconomic_code === 'U' ? null : ($l->socioeconomic_code === '01' ? 'Employed' : 'Unemployed'),
+            'learner.home_language' => $l->home_language !== null ? ($languages[$l->home_language] ?? $l->home_language) : null,
         ];
     }
 
@@ -219,7 +320,8 @@ final class FieldDictionary
     {
         return self::values($tenant) + [
             'learner.first_names' => 'Thandiwe Grace', 'learner.surname' => 'Mokoena', 'learner.full_name' => 'Thandiwe Grace Mokoena', 'learner.id_number' => '0001010000000',
-            'learner.date_of_birth' => '2000-01-01', 'learner.gender' => 'Female', 'learner.phone' => '+27 82 000 0000', 'learner.email' => 'sample@example.com', 'learner.address' => '1 Sample Street, Soweto',
+            'learner.date_of_birth' => '2000-01-01', 'learner.gender' => 'Female', 'learner.phone' => '+27 82 000 0000',
+            'learner.equity' => 'Black African', 'learner.disabled' => 'No', 'learner.disability' => 'None', 'learner.citizenship' => 'South African citizen', 'learner.employed' => 'Unemployed', 'learner.home_language' => 'isiZulu', 'learner.email' => 'sample@example.com', 'learner.address' => '1 Sample Street, Soweto',
             'programme.title' => 'Sample programme', 'programme.saqa_id' => '00000', 'programme.nqf_level' => '5', 'programme.credits' => '120', 'programme.route' => 'QCTO',
             'programme.quality_body' => 'QCTO', 'programme.quality_partner' => 'Sample assessment centre', 'centre.name' => 'Main campus', 'centre.code' => 'MAIN',
             'class.name' => 'Sample class 2027', 'class.start' => '2027-02-01', 'class.end' => '2028-01-31', 'class.learner_count' => '25',

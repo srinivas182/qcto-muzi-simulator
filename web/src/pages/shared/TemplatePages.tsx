@@ -14,13 +14,14 @@ export type PlacedField = { id: string; label: string; source: string | null; pl
  */
 export function TemplatePages({ pageUrl, pages, fields, dictionary, editable, onMove, onAdd, onRemove }: {
   pageUrl: (n: number) => string; pages: { w: number; h: number }[]; fields: PlacedField[]; dictionary: { key: string; label: string }[]; editable: boolean;
-  onMove: (id: string, place: Place) => void; onAdd: (source: string, place: Place) => void; onRemove: (id: string) => void;
+  onMove: (id: string, place: Place) => void; onAdd: (source: string, place: Place, tick: boolean) => void; onRemove: (id: string) => void;
 }) {
   const { t } = useI18n();
   const [page, setPage] = useState(1);
   const [img, setImg] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null); // the source a new field will have
+  const [tick, setTick] = useState(false); // SF-3d: the new field is a tick box
   const box = useRef<HTMLDivElement>(null);
   const size = pages[page - 1] ?? { w: 595, h: 842 };
 
@@ -40,7 +41,7 @@ export function TemplatePages({ pageUrl, pages, fields, dictionary, editable, on
     const x = Math.round(((e.clientX - r.left) / s) * 10) / 10;
     const y = Math.round(((e.clientY - r.top) / s - 6) * 10) / 10;
     if (adding) {
-      onAdd(adding, { page, x, y, w: 180, h: 12 });
+      onAdd(adding, tick ? { page, x, y, w: 20, h: 12 } : { page, x, y, w: 180, h: 12 }, tick);
       setAdding(null);
     } else if (picked) {
       const f = fields.find((x2) => x2.id === picked);
@@ -64,6 +65,7 @@ export function TemplatePages({ pageUrl, pages, fields, dictionary, editable, on
               <option value="">{t('dt.placeNew')}</option>
               {dictionary.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
             </select>
+            <label className="inline-flex items-center gap-1.5 text-[13px] text-ink"><input type="checkbox" checked={tick} onChange={(e) => setTick(e.target.checked)} />{t('dt.placeTick')}</label>
             {chosen && <Button variant="ghost" size="sm" icon={<Trash2 className="size-4" />} onClick={() => { onRemove(chosen.id); setPicked(null); }}>{t('dt.removeField')}</Button>}
           </span>
         )}

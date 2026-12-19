@@ -8,7 +8,7 @@ import { ClassPath } from '../../components/cohorts/ClassPath';
 import { QrCode } from '../../components/cohorts/QrCode';
 import { QctoCohortCard } from '../../components/qcto/QctoCohortCard';
 import { Badge, Button, Card, cx, Drawer, inputClass, Skeleton, Switch, useToast } from '../../components/ui';
-import { api, ApiError, API_BASE } from '../../lib/api';
+import { api, ApiError, API_BASE, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 import { WorkplaceDrawer } from '../../components/WorkplaceDrawer';
@@ -127,6 +127,19 @@ export default function CohortDetail() {
 
         <div className="space-y-5">
           <QctoCohortCard cohort={c} manage={manage && !c.archived} download={can(session, 'learners.reveal_id')} onPatch={(body) => patch.mutate(body)} />
+          {can(session, 'reports.export') && ( // SF-4c: the class's SETA enrolment report
+            <Card className="p-5" role="region" aria-label={t('coh.er.title')}>
+              <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink"><FileText className="size-4 text-brand" aria-hidden />{t('coh.er.title')}</h2>
+              <p className="mt-1 text-[13px] text-muted">{t('coh.er.lead')}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(['pdf', 'xlsx'] as const).map((f) => (
+                  <Button key={f} size="sm" variant="secondary" onClick={() => void downloadFile(`/cohorts/${c.id}/enrolment-report${f === 'xlsx' ? '?format=xlsx' : ''}`, `enrolment-report.${f}`).catch(() => toast(t('common.error'), 'error'))}>
+                    {t(f === 'pdf' ? 'coh.er.pdf' : 'coh.er.xlsx')}
+                  </Button>
+                ))}
+              </div>
+            </Card>
+          )}
           <Card className="p-5 text-center print:shadow-none">
             <h2 className="text-[15px] font-bold text-ink">{t('coh.joinTitle')}</h2>
             <p className="mt-1 text-[13px] text-muted">{t('coh.joinLead')}</p>
