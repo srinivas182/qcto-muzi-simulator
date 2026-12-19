@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\V1\CurrentTenantController;
 use App\Http\Controllers\Api\V1\Documents\AcceptanceLetterController;
 use App\Http\Controllers\Api\V1\Documents\DocumentCheckController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
+use App\Http\Controllers\Api\V1\Documents\InductionController;
 use App\Http\Controllers\Api\V1\Documents\LetterheadController;
 use App\Http\Controllers\Api\V1\Documents\TemplateController;
 use App\Http\Controllers\Api\V1\DomainAllowedController;
@@ -393,6 +394,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // SF-3b: the letter of registration and acceptance (staff, or the learner); staff can reissue it.
             Route::get('/enrolments/{enrolment}/acceptance-letter', [AcceptanceLetterController::class, 'show'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.acceptance');
             Route::post('/enrolments/{enrolment}/acceptance-letter', [AcceptanceLetterController::class, 'reissue'])->whereUuid('enrolment')->middleware(['permission:learners.manage', 'throttle:20,1'])->name('enrolments.acceptance.reissue');
+            Route::post('/enrolments/{enrolment}/induction/countersign', [InductionController::class, 'countersign'])->whereUuid('enrolment')->middleware(['permission:learners.manage', 'throttle:30,1'])->name('enrolments.induction.countersign'); // SF-3c
+            Route::get('/enrolments/{enrolment}/induction.pdf', [InductionController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.induction.pdf'); // staff, or the learner
             Route::middleware('permission:eisa.manage')->group(function (): void {
                 Route::get('/cohorts/{cohort}/readiness', [ResultsController::class, 'cohort'])->whereUuid('cohort')->name('cohorts.readiness');
                 Route::get('/enrolments/{enrolment}/readiness', [ResultsController::class, 'show'])->whereUuid('enrolment')->name('enrolments.readiness');
@@ -506,6 +509,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/assessments', [TestController::class, 'index'])->whereUuid('enrolment')->name('learn.assessments');
                 Route::get('/learn/enrolments/{enrolment}/readiness', [ResultsController::class, 'mine'])->whereUuid('enrolment')->name('learn.readiness');
                 Route::post('/learn/appeals', [ModerationController::class, 'appeal'])->middleware('throttle:10,1')->name('learn.appeals');
+                // SF-3c: the learner's induction checklist.
+                Route::get('/learn/inductions', [InductionController::class, 'pending'])->name('learn.inductions');
+                Route::get('/learn/enrolments/{enrolment}/induction', [InductionController::class, 'show'])->whereUuid('enrolment')->name('learn.induction');
+                Route::post('/learn/enrolments/{enrolment}/induction', [InductionController::class, 'sign'])->whereUuid('enrolment')->middleware('throttle:10,1')->name('learn.induction.sign');
                 Route::get('/learn/enrolments/{enrolment}/logbook', [LogbookController::class, 'mine'])->whereUuid('enrolment')->name('learn.logbook');
                 Route::post('/learn/enrolments/{enrolment}/logbook', [LogbookController::class, 'checkIn'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('learn.logbook.check-in');
                 Route::post('/learn/logbook/{entry}/photo', [LogbookController::class, 'photo'])->whereUuid('entry')->middleware('throttle:30,1')->name('learn.logbook.photo');
@@ -554,6 +561,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/letterhead/preview', [LetterheadController::class, 'preview'])->middleware('throttle:20,1')->name('letterhead.preview');
                 Route::post('/letterhead/images/{which}', [LetterheadController::class, 'upload'])->whereIn('which', ['logo', 'signature'])->middleware('throttle:10,1')->name('letterhead.upload');
                 Route::delete('/letterhead/images/{which}', [LetterheadController::class, 'removeImage'])->whereIn('which', ['logo', 'signature'])->name('letterhead.remove');
+                Route::put('/letterhead/induction-items', [LetterheadController::class, 'inductionItems'])->middleware('throttle:20,1')->name('letterhead.induction'); // SF-3c
                 Route::put('/letterhead/centres/{centre}', [LetterheadController::class, 'centre'])->whereUuid('centre')->name('letterhead.centre');
                 Route::post('/documents/issued/{document}/withdraw', [LetterheadController::class, 'withdraw'])->whereUuid('document')->middleware('throttle:20,1')->name('documents.withdraw');
             });

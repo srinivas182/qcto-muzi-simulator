@@ -9,6 +9,7 @@ use App\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -100,6 +101,12 @@ class Enrolment extends Model
     public function learner(): BelongsTo
     {
         return $this->belongsTo(Learner::class);
+    }
+
+    /** @return HasOne<InductionRecord, $this> SF-3c */
+    public function induction(): HasOne
+    {
+        return $this->hasOne(InductionRecord::class);
     }
 
     /** @return BelongsTo<Cohort, $this> */

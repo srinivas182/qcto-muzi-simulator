@@ -13,6 +13,8 @@ export type LetterheadData = {
   academy: { name: string; registration: string | null; accreditation: string | null; sdp: string | null; has_address: boolean; phone: string | null; email: string | null };
   centres: CentreRow[];
   issued: Issued[];
+  induction_items: string[];
+  induction_default: boolean;
 };
 
 const KEY = ['letterhead'] as const;
@@ -59,6 +61,7 @@ export default function LetterheadCard() {
             <ImageSlot which="logo" on={d.settings.logo} onDone={done} onError={fail} />
             <ImageSlot which="signature" on={d.settings.signature} onDone={done} onError={fail} />
           </div>
+          <InductionItems key={d.induction_items.join('|')} items={d.induction_items} standard={d.induction_default} onSaved={done} onError={fail} />
           {d.centres.length > 0 && (
             <section aria-label={t('lhd.centres')}>
               <h3 className="text-[15px] font-bold text-ink">{t('lhd.centres')}</h3>
@@ -116,6 +119,28 @@ function AutoLetters({ on, onSaved, onError }: { on: boolean; onSaved: (d: Lette
       <div><p className="text-[14px] font-semibold text-ink">{t('lhd.auto')}</p><p className="mt-0.5 text-[13px] text-muted">{t('lhd.autoHint')}</p></div>
       <Switch checked={on} label={t('lhd.auto')} disabled={save.isPending} onChange={(next) => save.mutate(next)} />
     </div>
+  );
+}
+
+/** SF-3c: the academy's induction checklist items (one per line), or the standard items. */
+function InductionItems({ items, standard, onSaved, onError }: { items: string[]; standard: boolean; onSaved: (d: LetterheadData) => void; onError: (e: unknown) => void }) {
+  const { t } = useI18n();
+  const [text, setText] = useState(items.join('\n'));
+  const save = useMutation({ mutationFn: async (next: string[] | null) => (await api<{ data: LetterheadData }>('/letterhead/induction-items', { method: 'PUT', body: { items: next } })).data, onSuccess: onSaved, onError });
+  return (
+    <section aria-label={t('lhd.indTitle')} className="rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[15px] font-bold text-ink">{t('lhd.indTitle')}</h3>
+        {standard && <Badge>{t('lhd.indDefault')}</Badge>}
+      </div>
+      <p className="text-[13px] text-muted">{t('lhd.indHint')}</p>
+      <label className="sr-only" htmlFor="induction-items">{t('lhd.indTitle')}</label>
+      <textarea id="induction-items" rows={8} className="mt-2 w-full rounded-xl border border-line bg-surface p-3 text-[14px] text-ink" value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" loading={save.isPending} onClick={() => save.mutate(text.split('\n').map((l) => l.trim()).filter(Boolean))}>{t('lhd.indSave')}</Button>
+        {!standard && <Button size="sm" variant="ghost" onClick={() => save.mutate(null)}>{t('lhd.indReset')}</Button>}
+      </div>
+    </section>
   );
 }
 

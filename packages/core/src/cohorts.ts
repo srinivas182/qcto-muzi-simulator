@@ -38,6 +38,8 @@ export interface EnrolmentItem {
   last_activity_at?: string | null;
   /** Started, then quiet for 7 days or more. */
   at_risk?: boolean;
+  /** SF-3c: the induction checklist — not signed, signed by the learner, or countersigned. */
+  induction?: 'pending' | 'learner_signed' | 'complete';
 }
 
 export type OutcomeStatus = 'shown' | 'practised' | 'not_yet';

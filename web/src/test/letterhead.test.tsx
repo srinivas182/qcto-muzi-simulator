@@ -10,6 +10,7 @@ const data: LetterheadData = {
   settings: { signatory_name: null, signatory_title: null, seta: null, footer_note: null, logo: false, signature: false, acceptance_auto: true },
   academy: { name: 'Ubuntu Skills Academy (Pty) Ltd', registration: '2019/123456/07', accreditation: null, sdp: null, has_address: false, phone: null, email: null },
   centres: [{ id: 'c1', name: 'Soweto', address: null, phone: null, email: null }],
+  induction_items: ['Welcome', 'Code of conduct', 'Appeals'], induction_default: false,
   issued: [{ id: 'd1', number: 'DOC-2027-000001', title: 'Statement of Work Experience', issued_at: '2027-02-01T09:00:00Z', withdrawn_at: null, withdrawn_reason: null, check_url: 'https://ubuntu.example/verify/abc' }],
 };
 const details: ProviderDetails = {

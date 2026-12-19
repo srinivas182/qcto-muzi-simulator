@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Centres\LimitedToCentres;
 use App\Tenancy\Concerns\BelongsToTenant;
 use Database\Factories\CentreFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -29,6 +30,12 @@ class Centre extends Model
 {
     /** @use HasFactory<CentreFactory> */
     use BelongsToTenant, HasFactory, HasUuids, SoftDeletes;
+
+    /** CS-2: only the centres the signed-in person works in (see App\Centres\CentreLimit). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('centre', LimitedToCentres::byColumn('id', picker: false));
+    }
 
     protected $fillable = ['name', 'code', 'address', 'latitude', 'longitude', 'geofence_radius_m', 'plan_until', 'phone', 'email'];
 

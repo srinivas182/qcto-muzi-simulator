@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Cohorts;
 
+use App\Documents\Induction;
 use App\Learning\CohortProgress;
 use App\Models\Cohort;
 use App\Models\Enrolment;
+use App\Models\InductionRecord;
 use App\Models\User;
 use App\Qcto\QctoRegister;
 use App\Qcto\WorkingDays;
@@ -59,6 +61,7 @@ final class CohortPresenter
             'started_at' => $e->started_at?->toIso8601String(),
             'ended_at' => $e->ended_at?->toIso8601String(),
             'reason' => $e->reason,
+            'induction' => Induction::status($e->relationLoaded('induction') ? $e->getRelation('induction') : InductionRecord::query()->where('enrolment_id', $e->id)->first()), // SF-3c
             'seat_returns_on' => $e->status === Enrolment::ENROLLED && $e->started_at === null ? $e->noShowDate($cohort)->toDateString() : null,
         ];
     }
