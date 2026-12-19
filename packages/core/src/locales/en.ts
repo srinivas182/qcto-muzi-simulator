@@ -3492,6 +3492,7 @@ const en = {
   'bq.planNothing': "Everything is made for every outcome. Add material in the Pack check to build more.",
   'bq.planMakes': "The build makes {lessons} lessons, about {jobs} simulator jobs and about {questions} questions; the mid and final assessments are drawn from them.",
   'bq.planRepairs': "It also repairs {n} tests that can't go live yet: tops up their questions from the programme's material and puts them live.",
+  'bq.planQuizzes': "It also adds questions to {n} topic quizzes that have fewer than 5, from the programme's material.",
   'bq.planFromClass': "Made from the programme's own guides, practicals, workbooks and memos; each item names its page.",
   'bq.planFromOutcomes': "This programme has no module pack, so items are made from its QCTO outcomes.",
   'bq.planAi': "AI",

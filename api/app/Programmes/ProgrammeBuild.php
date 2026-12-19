@@ -71,11 +71,12 @@ final class ProgrammeBuild
      *
      * @param  list<string>  $kinds
      * @param  list<string>|null  $outcomes  U4-2: only these outcomes (one topic)
-     * @return array{counts: array<string, int>, make: array{lessons: int, simulators: int, jobs: int, questions: int, tests: int, repairs: int}, estimate: array{items: int, zar: float}, month: array{spent: float, budget: float|null, left: float|null, calls: int}, ai: bool}
+     * @return array{counts: array<string, int>, make: array{lessons: int, simulators: int, jobs: int, questions: int, tests: int, repairs: int, quizzes: int}, estimate: array{items: int, zar: float}, month: array{spent: float, budget: float|null, left: float|null, calls: int}, ai: bool}
      */
     public function estimate(Programme $programme, array $kinds, ?array $outcomes = null): array
     {
         $counts = array_fill_keys($kinds, 0);
+        $quiz = 0;
         foreach ($this->board($programme)['outcomes'] as $o) {
             if ($outcomes !== null && ! in_array($o['code'], $outcomes, true)) {
                 continue;
@@ -83,9 +84,11 @@ final class ProgrammeBuild
             foreach ($kinds as $k) {
                 $o[$k] === null && $counts[$k]++;
             }
+            $quiz += isset($o['quiz']) ? 1 : 0;
         }
-        if (in_array('assessment', $kinds, true)) {
+        if (in_array('assessment', $kinds, true)) { // "Quizzes and question banks": also held tests and short topic quizzes
             $counts['repair'] = count($this->heldTests($programme, $outcomes));
+            $counts['quiz'] = $quiz;
         }
 
         return ['counts' => $counts, 'make' => ProgrammePlan::make($counts, ClassTasks::hasMaterial($programme->id)), 'estimate' => AiUsage::estimate($counts), 'month' => $this->usage->month(), 'ai' => $this->ai->configured()];
@@ -106,14 +109,14 @@ final class ProgrammeBuild
         return $this->context->runAs(null, function () use ($programme): array {
             $version = $programme->published()->first();
             if (! $version instanceof ProgrammeVersion) {
-                return ['version' => null, 'outcomes' => [], 'missing' => ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0], 'progress' => null, 'avatar' => $this->avatar->configured()];
+                return ['version' => null, 'outcomes' => [], 'missing' => ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0, 'quiz' => 0], 'progress' => null, 'avatar' => $this->avatar->configured()];
             }
             $outcomes = DB::table('outcomes')->join('duty_areas', 'duty_areas.id', '=', 'outcomes.duty_area_id')->where('outcomes.programme_version_id', $version->id)
                 ->orderBy('duty_areas.number')->orderBy('outcomes.position')->get(['outcomes.code', 'outcomes.statement', 'outcomes.plain_words', 'duty_areas.number as area', 'duty_areas.title as area_title']);
             $links = DB::table('activity_outcomes')->join('activities', 'activities.id', '=', 'activity_outcomes.activity_id')->where('activities.programme_version_id', $version->id)
                 ->orderBy('activities.code')->get(['activity_outcomes.outcome_code', 'activities.id', 'activities.code', 'activities.title', 'activities.kind', 'activities.status', 'activities.draft', 'activities.content']);
             $tests = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'test')->orderBy('code')->get();
-            $missing = ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0];
+            $missing = ['lesson' => 0, 'simulator' => 0, 'assessment' => 0, 'repair' => 0, 'quiz' => 0];
             // 19 Dec 2026: a test that cannot go live says why, and the build repairs it ("repair").
             $held = [];
             foreach ($tests as $t) {
@@ -136,6 +139,25 @@ final class ProgrammeBuild
                     'simulator' => $sim ? self::item($sim->id, $sim->code, $sim->title, $sim->status, $sim->draft, $sim->content) : null,
                     'assessment' => $test ? self::item($test->id, $test->code, $test->title, $test->status, $test->draft, null) + ['problems' => $held[$test->id] ?? []] : null,
                 ];
+            }
+
+            // 19 Dec 2026: a topic whose live lessons hold fewer than 5 questions has no topic quiz; the build adds
+            // questions to the topic's first lesson ("quiz"), the same rule as the readiness grid.
+            foreach (collect($rows)->groupBy('area') as $area) {
+                $lessons = collect($area)->pluck('lesson')->filter(fn ($l) => is_array($l) && $l['status'] === Activity::PUBLISHED)->unique('id');
+                if ($lessons->isEmpty()) {
+                    continue;
+                }
+                $checks = (int) $lessons->sum(fn ($l) => (int) ($l['checks'] ?? 0));
+                if ($checks < Readiness::QUIZ_MIN) {
+                    $first = collect($area)->first(fn ($r) => is_array($r['lesson']) && $r['lesson']['status'] === Activity::PUBLISHED);
+                    foreach ($rows as $i => $r) {
+                        if ($r['code'] === $first['code']) {
+                            $rows[$i]['quiz'] = ['checks' => $checks];
+                        }
+                    }
+                    $missing['quiz']++;
+                }
             }
 
             /** @var array<string, mixed>|null $progress */
@@ -183,6 +205,11 @@ final class ProgrammeBuild
             }
         }
         if (in_array('assessment', $kinds, true)) {
+            foreach ($board['outcomes'] as $o) { // a topic quiz with too few questions gets some added
+                if (isset($o['quiz']) && ($outcomes === null || in_array($o['code'], $outcomes, true))) {
+                    $items[] = ['outcome' => $o['code'], 'kind' => 'quiz', 'status' => 'queued', 'code' => null, 'attempts' => 0, 'reason' => null];
+                }
+            }
             foreach ($this->heldTests($programme, $outcomes) as $testCode => $outcomeCode) {
                 // The item names the test, so each held test is repaired once, even when one outcome has several.
                 $items[] = ['outcome' => $testCode, 'kind' => 'repair', 'status' => 'queued', 'code' => $testCode, 'attempts' => 0, 'reason' => null];
@@ -273,6 +300,7 @@ final class ProgrammeBuild
                 'simulator' => $this->simulator($programme, $outcome, $actor),
                 'lesson' => $this->lesson($programme, $outcome, $actor, $videos),
                 'repair' => $this->repair($programme, $outcome, $actor),
+                'quiz' => $this->quiz($programme, $outcome, $actor),
                 default => $this->assessment($programme, $outcome, $actor),
             }, platform: true);
         } catch (Throwable $e) {
@@ -482,6 +510,55 @@ final class ProgrammeBuild
         return $a->code;
     }
 
+    /**
+     * 19 Dec 2026: a topic quiz with fewer than 5 questions: 8 more from the programme's own material, each naming its
+     * page, added to the topic's first live lesson as question-bank questions (learners' quizzes draw from them).
+     */
+    private function quiz(Programme $programme, string $code, User $actor): string
+    {
+        $version = $programme->published()->firstOrFail();
+        $o = $this->outcome($version, $code);
+        $areaId = DB::table('outcomes')->where('programme_version_id', $version->id)->where('code', $code)->value('duty_area_id');
+        $codes = DB::table('outcomes')->where('duty_area_id', $areaId)->orderBy('position')->pluck('code')->all();
+        /** @var Activity $lesson */
+        $lesson = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::LESSON)->where('status', Activity::PUBLISHED)
+            ->whereIn('id', DB::table('activity_outcomes')->whereIn('outcome_code', $codes)->select('activity_id'))->orderBy('code')->firstOrFail();
+        $outcomes = DB::table('outcomes')->where('programme_version_id', $version->id)->whereIn('code', $codes)->orderBy('position')->get(['code', 'statement', 'plain_words']);
+        $excerpts = app(SourceExcerpts::class)->for($programme->id, $outcomes, [...SourceExcerpts::LESSON_KINDS, 'assessment', 'memo'], 2600);
+        $data = $this->ai->json(
+            'You write multiple-choice check questions for South African learners on QCTO occupational programmes. Plain words, short sentences, real South African workplace examples. Never invent facts about laws or standards.',
+            "Programme: {$programme->title}\nLesson: {$lesson->title}\nOutcomes:\n".$outcomes->map(fn ($x) => "- {$x->code}: {$x->statement}")->implode("\n")
+            ."\n\nReturn {\"questions\": [...]}: 8 questions spread across the outcomes and across easy, medium and hard, each about a different point. "
+            .'Shape: {"prompt":"...","options":["...","...","...","..."],"answer":0,"explain":"why","outcome":"code","source":"file and page"}.'
+            .SourceExcerpts::prompt($excerpts).($excerpts === [] ? '' : "\nFor each question:".SourceExcerpts::CITE),
+            5000,
+        );
+        $files = array_values(array_unique(array_column($excerpts, 'filename')));
+        $add = [];
+        foreach ((array) ($data['questions'] ?? []) as $q) {
+            if (! is_array($q) || trim((string) ($q['prompt'] ?? '')) === '' || count((array) ($q['options'] ?? [])) < 2) {
+                continue;
+            }
+            $source = $files !== [] ? SourceExcerpts::ref($q['source'] ?? null, $files) : null;
+            if ($files !== [] && $source === null) {
+                continue; // a question that names no page of the material is left out
+            }
+            $add[] = ['type' => 'check', 'prompt' => (string) $q['prompt'], 'options' => array_values(array_map('strval', (array) $q['options'])), 'answer' => (int) ($q['answer'] ?? 0),
+                'explain' => (string) ($q['explain'] ?? ''), 'outcome' => in_array($q['outcome'] ?? null, $codes, true) ? $q['outcome'] : null, 'bank' => true, 'source' => $source];
+        }
+        if (count($add) < 3) {
+            throw ValidationException::withMessages(['quiz' => 'Too few of the questions named a page of the programme\'s material for this topic. Try again, or add the guide or memo in the Pack check.']);
+        }
+        $draft = LessonStudio::draftOf($lesson);
+        $saved = $this->lessons->save($lesson, ['blocks' => [...$draft['blocks'], ...$add]], $actor);
+        $d = LessonStudio::draftOf($saved);
+        $d['review']['en'] = ['ai' => true];
+        $saved->update(['draft' => $d]);
+        $this->audit->record('activities.quiz_topped_up', $saved, null, ['questions' => count($add), 'outcome' => $o->code], $actor);
+
+        return $saved->code;
+    }
+
     private function assessment(Programme $programme, string $code, User $actor): string
     {
         $version = $programme->published()->firstOrFail();
@@ -641,6 +718,7 @@ final class ProgrammeBuild
         return [
             'id' => $id, 'code' => $code, 'title' => $title, 'status' => $status, 'changed' => ! empty($d) && empty($d['live']), // a pilot's "live" review copy is not a change
             'ai' => ($review['ai'] ?? false) === true, 'reviewed' => isset($review['by']),
+            'checks' => count(array_filter((array) ($c['blocks'] ?? []), fn ($b) => is_array($b) && ($b['type'] ?? '') === 'check')), // live questions
         ];
     }
 }

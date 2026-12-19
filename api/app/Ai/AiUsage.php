@@ -19,7 +19,7 @@ final class AiUsage
      * Tokens one item of a build uses, roughly (prompt with source excerpts, and the draft). U6-1: a simulator item reads
      * the outcome's class tasks once and makes up to three jobs with variants from them.
      */
-    public const PER_ITEM = ['lesson' => [7000, 7000], 'simulator' => [24000, 26000], 'assessment' => [4000, 6500], 'repair' => [4000, 6000]]; // 19 Dec 2026: 12 questions per test; 'repair' tops up a held test
+    public const PER_ITEM = ['lesson' => [7000, 7000], 'simulator' => [24000, 26000], 'assessment' => [4000, 6500], 'repair' => [4000, 6000], 'quiz' => [4000, 3500]]; // 19 Dec 2026: 12 questions per test; 'repair' tops up a held test; 'quiz' adds 8 questions to a short topic quiz
 
     public function __construct(private readonly PlatformSettings $settings) {}
 

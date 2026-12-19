@@ -3494,6 +3494,7 @@ const xh: Messages = {
   'bq.planNothing': "Yonke into yenziwe kuzo zonke iziphumo. Yongeza izixhobo ku-Pack check ukuze wakhe ngakumbi.",
   'bq.planMakes': "Ulwakhiwo lwenza izifundo ezi-{lessons}, imisebenzi yeesimuleyitha emalunga ne-{jobs} nemibuzo emalunga ne-{questions}; uvavanyo lwaphakathi nolokugqibela luthathwa kuyo.",
   'bq.planRepairs': "Kukwalungisa iimvavanyo ezi-{n} ezingekakwazi ukuba bukhoma: kongeza imibuzo kwizixhobo zenkqubo kuze kuzibeke bukhoma.",
+  'bq.planQuizzes': "Ikwongeza imibuzo kwii-quiz zesihloko ezingama-{n} ezinemibuzo engaphantsi kwe-5, ukusuka kwizixhobo zenkqubo.",
   'bq.planFromClass': "Yenziwe ngezikhokelo, okwenziwayo, iincwadi zokusebenza neememo zenkqubo; into nganye ixela iphepha layo.",
   'bq.planFromOutcomes': "Le nkqubo ayinayo ipakethi yemodyuli, ngoko izinto zenziwa ngeziphumo zayo ze-QCTO.",
   'bq.planAi': "I-AI",
