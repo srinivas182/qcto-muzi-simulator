@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $role
  * @property string $token_hash
  * @property Carbon $expires_at
+ * @property list<string>|null $centre_ids CS-1: the centres a staff member works in (null: every centre)
  * @property Carbon|null $accepted_at
  * @property Carbon|null $revoked_at
  * @property string|null $learner_id
@@ -26,13 +27,14 @@ class Invitation extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['name', 'email', 'phone', 'role', 'token_hash', 'invited_by', 'expires_at', 'learner_id'];
+    protected $fillable = ['name', 'email', 'phone', 'role', 'token_hash', 'invited_by', 'expires_at', 'learner_id', 'centre_ids'];
 
     protected function casts(): array
     {
         return [
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
+            'centre_ids' => 'array',
             'revoked_at' => 'datetime',
         ];
     }

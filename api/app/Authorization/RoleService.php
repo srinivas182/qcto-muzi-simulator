@@ -25,7 +25,7 @@ final class RoleService
      * Permissions that describe what a person does rather than an admin power. Anyone allowed to
      * manage people may hand them out without holding them (e.g. an admin enrols learners).
      */
-    private const FUNCTIONAL_PERMISSIONS = ['learning.use', 'review_pack.view', 'attendance.confirm_workplace'];
+    public const FUNCTIONAL_PERMISSIONS = ['learning.use', 'review_pack.view', 'attendance.confirm_workplace'];
 
     public function __construct(
         private readonly TenantContext $context,
@@ -124,14 +124,21 @@ final class RoleService
     }
 
     /** Assign a role by key (used when an invitation is accepted). */
-    public function assignKey(User $user, string $key): void
+    /** @param list<string>|null $centreIds CS-1: the role in these centres only (null: every centre) */
+    public function assignKey(User $user, string $key, ?array $centreIds = null): void
     {
         $role = Role::query()->where('key', $key)->first();
         if ($role === null) {
             return;
         }
 
-        $user->roles()->syncWithoutDetaching([$role->id => ['tenant_id' => $user->tenant_id]]);
+        if ($centreIds === null || $centreIds === []) {
+            $user->roles()->syncWithoutDetaching([$role->id => ['tenant_id' => $user->tenant_id]]);
+        } else {
+            foreach ($centreIds as $centre) {
+                $user->roles()->attach($role->id, ['tenant_id' => $user->tenant_id, 'centre_id' => $centre]);
+            }
+        }
         $user->forgetPermissionCache();
     }
 

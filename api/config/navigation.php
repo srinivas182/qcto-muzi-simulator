@@ -21,6 +21,7 @@ return [
         ['id' => 'admin.applications', 'section' => 'People', 'label' => 'Applications', 'icon' => 'user-plus', 'path' => '/admin/applications', 'permission' => 'learners.manage'],
         ['id' => 'admin.cohorts', 'section' => 'People', 'label' => 'Cohorts', 'icon' => 'graduation-cap', 'path' => '/admin/cohorts', 'permission' => 'classes.view'],
         ['id' => 'admin.staff', 'section' => 'People', 'label' => 'Staff', 'icon' => 'user-cog', 'path' => '/admin/staff', 'permission' => 'staff.manage'],
+        ['id' => 'admin.team', 'section' => 'People', 'label' => 'Staff', 'icon' => 'user-plus', 'path' => '/admin/team', 'permission' => 'staff.manage'], // CS-1
         ['id' => 'admin.roles', 'section' => 'People', 'label' => 'Roles', 'icon' => 'shield-check', 'path' => '/admin/roles', 'permission' => 'roles.manage_tenant'],
         ['id' => 'admin.centres', 'section' => 'People', 'label' => 'Centres', 'icon' => 'building', 'path' => '/admin/centres', 'permission' => 'centres.manage'],
         ['id' => 'teach', 'section' => 'Teaching', 'label' => 'My classes', 'icon' => 'users-round', 'path' => '/teach', 'permission' => 'classes.view'],

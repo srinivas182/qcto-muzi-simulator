@@ -36,6 +36,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: null },
           { path: 'admin', lazy: page(() => import('../pages/shared/Dashboard')) },
+          { path: 'admin/team', lazy: page(() => import('../pages/admin/Team')) }, // CS-1
           { path: 'admin/roles', lazy: page(() => import('../pages/shared/Roles')) },
           { path: 'admin/documents', lazy: page(() => import('../pages/admin/Documents')) }, // U7-1
           { path: 'admin/audit', lazy: page(() => import('../pages/shared/Audit')) },
