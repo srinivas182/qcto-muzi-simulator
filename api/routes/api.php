@@ -87,7 +87,9 @@ use App\Http\Controllers\Api\V1\Providers\AddonController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Providers\TrainerPresenterController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
+use App\Http\Controllers\Api\V1\Quality\VerificationController;
 use App\Http\Controllers\Api\V1\Reports\AttemptReportController;
+use App\Http\Controllers\Api\V1\Reports\EnrolmentReportController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Sites\ApplicationController;
@@ -281,10 +283,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:classes.view')->group(function (): void {
                 Route::get('/cohorts/{cohort}/exit', [ExitController::class, 'cohort'])->whereUuid('cohort')->name('cohorts.exit');
                 Route::get('/seta-queries', [ExitController::class, 'queries'])->name('seta-queries.index');
+                // SF-4d: moderation and verification readiness
+                Route::get('/cohorts/{cohort}/verification', [VerificationController::class, 'show'])->whereUuid('cohort')->name('cohorts.verification');
+                Route::get('/cohorts/{cohort}/verification.pdf', [VerificationController::class, 'pdf'])->whereUuid('cohort')->middleware('throttle:20,1')->name('cohorts.verification.pdf');
             });
             Route::middleware(['permission:learners.manage', 'throttle:60,1'])->group(function (): void {
                 Route::put('/enrolments/{enrolment}/exit-steps/{key}', [ExitController::class, 'step'])->whereUuid('enrolment')->whereIn('key', ['sowe', 'eisa_registration', 'eisa_result', 'certificate', 'exit_verification', 'seta_outcome', 'sor'])->name('enrolments.exit-step');
                 Route::post('/cohorts/{cohort}/exit/verification', [ExitController::class, 'verification'])->whereUuid('cohort')->name('cohorts.exit.verification');
+                Route::put('/cohorts/{cohort}/verification/{key}', [VerificationController::class, 'tick'])->whereUuid('cohort')->where('key', '[a-z_]+')->name('cohorts.verification.tick'); // SF-4d
                 Route::post('/seta-queries', [ExitController::class, 'openQuery'])->name('seta-queries.store');
                 Route::post('/seta-queries/{query}/close', [ExitController::class, 'closeQuery'])->whereUuid('query')->name('seta-queries.close');
                 Route::get('/seta-queries/{query}/evidence', [ExitController::class, 'evidence'])->whereUuid('query')->name('seta-queries.evidence');
@@ -331,6 +337,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::get('/enrolments/{enrolment}/attempts.csv', [AttemptReportController::class, 'learnerCsv'])->whereUuid('enrolment')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.learner.attempts.csv'); // U3-2
             Route::get('/cohorts/{cohort}/marks.csv', [AttemptReportController::class, 'cohortCsv'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.marks.csv'); // U3-2
+            Route::get('/cohorts/{cohort}/enrolment-report', EnrolmentReportController::class)->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.enrolment'); // SF-4c: PDF or ?format=xlsx
             Route::get('/enrolments/{enrolment}/report.pdf', [PerformanceController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('reports.learner.pdf');
             Route::patch('/branding', [BrandingController::class, 'update'])->middleware('permission:branding.manage')->name('branding.update');
             Route::middleware('permission:branding.manage')->group(function (): void { // Sprint 10.2: the website builder

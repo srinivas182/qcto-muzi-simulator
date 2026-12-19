@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CohortDetail, CohortItem, LearnerItem, QctoCheck, QctoDetails } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -50,6 +50,24 @@ describe('Cohorts', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Ayanda Zulu/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Enrol 1' }));
     await waitFor(() => expect(bodyOf(calls, '/cohorts/c1/enrolments')).toEqual({ learner_ids: ['l2'] }));
+  });
+
+  it('SF-4c: staff who export reports download the SETA enrolment report as PDF or Excel', async () => {
+    const calls = mockApi({ '/cohorts/c1': { data: detail }, '/cohorts/c1/qcto-check': { data: check }, '/cohorts/c1/enrolment-report': { ok: true } },
+      admin(['classes.view', 'learners.view', 'reports.export']));
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    renderAt('/admin/cohorts/c1');
+    const card = await screen.findByRole('region', { name: 'SETA enrolment report' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Download Excel' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/cohorts/c1/enrolment-report?format=xlsx'))).toBe(true));
+  });
+
+  it('SF-4c: the report card is hidden from staff who cannot export reports', async () => {
+    mockApi({ '/cohorts/c1': { data: detail }, '/cohorts/c1/qcto-check': { data: check } }, admin(['classes.view', 'learners.view']));
+    renderAt('/admin/cohorts/c1');
+    await screen.findByText(detail.name);
+    expect(screen.queryByRole('region', { name: 'SETA enrolment report' })).not.toBeInTheDocument();
   });
 
   it('J1: shows where the class is on the learning path, per unit (the API sends { units })', async () => {
