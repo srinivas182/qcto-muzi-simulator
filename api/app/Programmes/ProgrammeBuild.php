@@ -430,15 +430,14 @@ final class ProgrammeBuild
     {
         $o = $this->outcome($programme->published()->firstOrFail(), $code);
         $plain = $o->plain_words ? " (In plain words: {$o->plain_words})" : '';
-        if (! ClassTasks::hasMaterial($programme->id)) {
+        $class = ClassTasks::hasMaterial($programme->id) ? $this->classTasks->for($programme, $code) : null;
+        // 19 Dec 2026: no material, or material with no practical for this outcome (communication, maths and other
+        // fundamentals): make a realistic workplace job for the outcome instead of stopping.
+        if ($class === null || $class['tasks'] === []) {
             $a = $this->scenarios->fromDescription($programme, "A realistic job that practises this outcome hands-on: {$o->statement}{$plain}"
                 .'. A real South African customer or workplace, a clear fault or task, safe working steps, and a check at the end.', $actor, $code);
 
             return $a->code;
-        }
-        $class = $this->classTasks->for($programme, $code);
-        if ($class['tasks'] === []) {
-            throw ValidationException::withMessages(['class' => (string) $class['reason']]);
         }
         $codes = [];
         foreach (array_slice($class['tasks'], 0, self::SIMS_PER_OUTCOME) as $task) {
