@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Identity\OtpService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +59,9 @@ final class OpsCheck extends Command
         }
         $check('PLATFORM_DOMAIN is set', (string) config('tenancy.platform_domain') !== 'simuwork.test' || app()->environment('local', 'testing', 'staging'), 'PLATFORM_DOMAIN=your domain');
 
+        if (OtpService::testCode() !== null) {
+            $this->line('  <comment>note</comment> One-time codes are in TEST MODE (OTP_TEST_CODE): every code is the same and none is sent. Remove it before real learners use this server.');
+        }
         $this->line($failed ? '<error>Not safe to run in production.</error>' : '<info>All checks passed.</info>');
 
         return $failed ? self::FAILURE : self::SUCCESS;

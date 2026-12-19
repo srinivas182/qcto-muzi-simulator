@@ -6,6 +6,7 @@ import { MentorDayList, type MentorDay } from '../../components/MentorDayList';
 import { Button, Card, cx, inputClass, Skeleton } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { TestCodeHint } from '../../components/auth/TestCodeHint';
 
 
 /**
@@ -49,6 +50,7 @@ function Code({ token, hint, onOpen }: { token: string; hint: string; onOpen: (s
           <label className="block text-[13px] font-semibold text-ink">{t('as.mt.code')}
             <input inputMode="numeric" autoComplete="one-time-code" className={cx(inputClass, 'mt-1 text-center text-[20px] tracking-[0.3em]')} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
           </label>
+          <TestCodeHint onUse={setCode} />
           {verify.isError && <p role="alert" className="text-[13px] text-[#C92A2F]">{verify.error instanceof ApiError ? Object.values(verify.error.errors)[0]?.[0] ?? verify.error.message : t('common.error')}</p>}
           <Button className="w-full" size="lg" disabled={code.length < 4} loading={verify.isPending} onClick={() => verify.mutate()}>{t('as.mt.open')}</Button>
           <button type="button" className="w-full text-[13px] font-semibold text-brand" onClick={() => send.mutate()}>{t('as.mt.resend')}</button>

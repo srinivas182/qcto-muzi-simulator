@@ -22,6 +22,7 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState('');
+  const [testCode, setTestCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -59,6 +60,8 @@ export default function SignIn() {
         setSentTo(r.sent_to);
         setCode('');
         setStep('code');
+        // Test servers only (OTP_TEST_CODE): codes are fixed and not sent, so show it here.
+        void api<{ data: { otp_test_code?: string | null } }>('/tenant').then((x) => setTestCode(x.data.otp_test_code ?? null), () => setTestCode(null));
       });
     if (step === 'code') return run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone, code, ...mobileClient() } })));
     if (step === 'email') return run(async () => finish(await api('/auth/login', { method: 'POST', body: { email, password, ...mobileClient() } })));
@@ -128,6 +131,11 @@ export default function SignIn() {
           autoFocus
           onSubmitEditing={() => void submit()}
         />
+      )}
+      {step === 'code' && testCode && (
+        <Pressable accessibilityRole="button" onPress={() => setCode(testCode)} style={{ backgroundColor: '#FFF4DC', borderRadius: radius.md, padding: space.sm }}>
+          <T variant="caption" style={{ color: '#6B4A00' }}>{t('auth.testCode', { code: testCode })} · {t('auth.testCodeUse')}</T>
+        </Pressable>
       )}
       {step === 'email' && (
         <>

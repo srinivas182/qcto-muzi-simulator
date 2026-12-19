@@ -337,6 +337,7 @@ export function AppShell({ session }: { session: Session }) {
             </Popover>
           </div>
         </header>
+        {session.otp_test_mode && !learnerOnly && <div role="status" className="bg-[#FFF4DC] px-4 py-1.5 text-center text-[12px] font-semibold text-[#6B4A00]">{t('auth.testModeOn')}</div>}
 
         <main id="main" tabIndex={-1} className={cx('mx-auto w-full flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9', learnerOnly ? 'max-w-[1240px]' : 'max-w-[1440px]')}>
           {/* U1-2: staff screens wait for the staff text (a few KB, loaded once) so no raw keys flash. */}

@@ -8,6 +8,7 @@ import { useI18n } from '../../lib/i18n';
 import { homePath, useRefreshSession, useSession, usePublicTenant, type SignInResult } from '../../lib/session';
 import type { Session } from '@simuwork/core';
 import { AuthLayout } from './AuthLayout';
+import { TestCodeHint } from '../../components/auth/TestCodeHint';
 
 type Step = 'phone' | 'code' | 'email' | 'two-factor';
 
@@ -140,6 +141,7 @@ export default function SignIn() {
                 error={error?.field('code')}
                 required
               />
+              {step === 'code' && <TestCodeHint onUse={setCode} />}
             </>
           )}
 

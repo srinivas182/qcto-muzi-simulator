@@ -33,7 +33,7 @@ export function mockApi(responses: Record<string, unknown | ((init?: RequestInit
     if (path === '/session' || path === '/platform/session') {
       return signedIn ? json({ data: signedIn }) : json({ message: 'Unauthenticated.' }, 401);
     }
-    if (path === '/tenant') return json({ data: { id: 't1', name: 'Ubuntu Skills Academy', slug: 'ubuntu', status: 'active', branding, locales: {} } });
+    if (path === '/tenant') return json({ data: { id: 't1', name: 'Ubuntu Skills Academy', slug: 'ubuntu', status: 'active', branding, locales: {}, ...(responses['/tenant'] as object | undefined) } });
     const r = responses[path];
     if (r === undefined) return json({ message: 'Not found' }, 404);
     return json(typeof r === 'function' ? (r as (i?: RequestInit) => unknown)(init) : r);

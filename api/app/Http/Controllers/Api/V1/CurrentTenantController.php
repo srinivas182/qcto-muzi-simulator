@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Branding\BrandingService;
 use App\Http\Controllers\Controller;
+use App\Identity\OtpService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 
@@ -28,6 +29,7 @@ final class CurrentTenantController extends Controller
                 'status' => $tenant->status,
                 'branding' => $branding->present($tenant),
                 'locales' => config('app.locales'),
+                'otp_test_code' => OtpService::testCode(), // test mode: shown wherever a code is asked for
             ],
         ])->header('Cache-Control', 'public, max-age=60');
     }
