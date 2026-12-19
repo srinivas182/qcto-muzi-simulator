@@ -3,6 +3,7 @@
  * Web sign-in uses an HttpOnly cookie set by the API, so no token is ever readable from JavaScript.
  * Every request carries X-Requested-With (the API's CSRF check for cookie-authenticated writes).
  */
+import { centreHeader } from './centre';
 export const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '') + '/api/v1';
 
 export class ApiError extends Error {
@@ -38,6 +39,7 @@ export async function api<T>(path: string, { method = 'GET', body, signal, heade
   };
   const devTenant = import.meta.env.VITE_DEV_TENANT as string | undefined;
   if (devTenant) headers['X-Tenant'] = devTenant;
+  centreHeader(headers); // CS-2
   Object.assign(headers, extra);
   const form = typeof FormData !== 'undefined' && body instanceof FormData; // file uploads: the browser sets the boundary
   if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
@@ -82,6 +84,7 @@ export async function downloadFile(path: string, filename: string): Promise<void
   const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest', 'X-Client': 'web' };
   const devTenant = import.meta.env.VITE_DEV_TENANT as string | undefined;
   if (devTenant) headers['X-Tenant'] = devTenant;
+  centreHeader(headers);
   const res = await fetch(API_BASE + path, { headers, credentials: 'same-origin' });
   if (!res.ok) throw new ApiError(res.status, `Download failed (${res.status})`);
   const url = URL.createObjectURL(await res.blob());

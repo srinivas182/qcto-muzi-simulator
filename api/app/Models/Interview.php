@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Centres\CentreLimit;
 use App\Tenancy\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,6 +40,16 @@ use Illuminate\Support\Carbon;
 final class Interview extends Model
 {
     use BelongsToTenant, HasUuids;
+
+    /** CS-2: only the centres the signed-in person works in (see App\Centres\CentreLimit). */
+    protected static function booted(): void
+    {
+        self::addGlobalScope('centre', static function (Builder $query): void {
+            if (app(CentreLimit::class)->ids() !== null) {
+                $query->where(fn (Builder $q) => $q->whereNull($q->qualifyColumn('application_id'))->orWhereIn($q->qualifyColumn('application_id'), Application::query()->select('id')));
+            }
+        });
+    }
 
     protected $fillable = ['application_id', 'project_id', 'company_id', 'slot_id', 'token_hash', 'status', 'outcome', 'outcome_note', 'screening',
         'expires_at', 'verified_at', 'booked_at', 'reminded_at', 'invited_by', 'outcome_by'];

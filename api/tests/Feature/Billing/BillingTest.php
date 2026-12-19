@@ -85,7 +85,7 @@ final class BillingTest extends AccessTestCase
         $id = (string) $this->order(['package' => 'ts-12', 'seats' => 10, 'centre_id' => $durban])->assertCreated()->json('invoice.id');
         $this->assertStringContainsString('(Durban)', $this->in($this->ubuntu, fn () => Invoice::query()->findOrFail($id)->lines[0]['description']));
         $pools = $this->fresh()->getJson($this->url('/licences'), $this->bearer($this->admin))->assertOk()->json('data');
-        $this->assertSame(['Soweto', 'Durban'], array_map(fn ($p) => $p['centre']['name'], $pools));
+        $this->assertEqualsCanonicalizing(['Soweto', 'Durban'], array_map(fn ($p) => $p['centre']['name'], $pools)); // same-second pools: order not fixed
         $this->assertNotSame($main, $durban);
     }
 
