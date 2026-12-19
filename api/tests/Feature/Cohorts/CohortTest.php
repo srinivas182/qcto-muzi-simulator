@@ -121,7 +121,7 @@ final class CohortTest extends AccessTestCase
         $this->in($this->ubuntu, fn () => LicencePool::query()->whereKey($pool->id)->update(['centre_id' => $durban])); // Durban's seats
         $main = (string) $this->cohort()->json('data.id'); // a class at Main campus
         [$a] = $this->learners(1);
-        $this->enrol($main, [$a])->assertUnprocessable()->assertJsonPath('errors.learners.0', 'Main campus has no seats for this programme. Buy seats for this centre in Licences & packages first.');
+        $this->enrol($main, [$a])->assertUnprocessable()->assertJsonPath('errors.learners.0', 'Main campus has no seats for this programme. Add seats for this centre in Plan & seats first.');
 
         $options = $this->fresh()->getJson($this->url('/cohorts/options'), $this->bearer($this->admin))->assertOk()->json('data.programmes.0');
         $this->assertSame([0, 2], [$options['free_by_centre'][$this->centre], $options['free_by_centre'][$durban]]);
@@ -157,7 +157,7 @@ final class CohortTest extends AccessTestCase
         $this->pool(5, $this->lebone);
         $cohort = (string) $this->cohort()->json('data.id');
         $this->enrol($cohort, $this->learners(1))->assertUnprocessable()
-            ->assertJsonPath('errors.learners.0', 'Main campus has no seats for this programme. Buy seats for this centre in Licences & packages first.');
+            ->assertJsonPath('errors.learners.0', 'Main campus has no seats for this programme. Add seats for this centre in Plan & seats first.');
     }
 
     public function test_an_overdue_account_blocks_new_enrolments_but_not_learning(): void

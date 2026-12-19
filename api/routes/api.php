@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\Billing\InvoiceController;
 use App\Http\Controllers\Api\V1\Billing\LicenceController;
 use App\Http\Controllers\Api\V1\Billing\OnlinePaymentController;
 use App\Http\Controllers\Api\V1\Billing\PackageController;
+use App\Http\Controllers\Api\V1\Billing\PlanController;
 use App\Http\Controllers\Api\V1\Billing\PlatformBillingController;
 use App\Http\Controllers\Api\V1\Billing\PriceListController;
 use App\Http\Controllers\Api\V1\Billing\ShopController;
@@ -350,6 +351,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/licences', [LicenceController::class, 'index'])->name('licences.index');
                 Route::post('/orders', [LicenceController::class, 'order'])->name('orders.store');
                 Route::post('/plan/quote', [PriceListController::class, 'quote'])->name('plan.quote'); // CP-2
+                // CP-4: Plan & seats
+                Route::get('/plan', [PlanController::class, 'show'])->name('plan.show');
+                Route::post('/plan/orders', [PlanController::class, 'order'])->middleware('throttle:20,1')->name('plan.orders');
+                Route::post('/plan/move', [PlanController::class, 'move'])->middleware('throttle:30,1')->name('plan.move');
+                Route::patch('/plan/centres/{centre}', [PlanController::class, 'centre'])->whereUuid('centre')->name('plan.centres.update');
                 Route::patch('/licences/{pool}', [LicenceController::class, 'update'])->whereUuid('pool')->name('licences.update');
                 Route::post('/licences/{pool}/cancel', [LicenceController::class, 'cancel'])->whereUuid('pool')->name('licences.cancel');
             });

@@ -113,7 +113,7 @@ final class BillingRun
                     if ($email !== null) {
                         Notification::route('mail', $email)->notify(new BillingReminder(
                             "{$pool->package->name} ends in {$left} days",
-                            "Your {$pool->seats} seats on {$pool->package->name} end on {$pool->ends_on?->format('j F Y')}. Renew from Licences & packages so learners keep their access.",
+                            "Your {$pool->seats} seats on {$pool->package->name} end on {$pool->ends_on?->format('j F Y')}. Renew from Plan & seats so learners keep their access.",
                         ));
                     }
                     $renewals++;

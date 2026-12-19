@@ -1,3 +1,4 @@
+import { PlanSeats } from './PlanSeats';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,18 +12,18 @@ import { useI18n } from '../../lib/i18n';
 
 type Shop = { data: PackageItem[]; vat_rate: number };
 type Licences = { data: LicencePoolItem[]; past: LicencePoolItem[]; account: LicenceAccount };
-type Tab = 'licences' | 'shop';
+type Tab = 'plan' | 'licences' | 'shop';
 
-/** Provider: its licences (seats per programme) and the shop to buy more. */
+/** Provider: Plan & seats (CP-4, centres, programmes and seats), its licences, and the older per-package shop. */
 export default function Licences() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<Tab>('licences');
+  const [tab, setTab] = useState<Tab>('plan'); // CP-4: Plan & seats first
   const licences = useQuery({ queryKey: ['licences'], queryFn: () => api<Licences>('/licences') });
   const account = licences.data?.account;
 
   return (
     <div className="sw-in">
-      <PageHeader title={t('shop.title')} lead={t('shop.lead')} actions={<Button icon={<ShoppingCart className="size-4" />} onClick={() => setTab('shop')}>{t('lic.buy')}</Button>} />
+      <PageHeader title={t('plan.title')} lead={t('plan.lead')} actions={<Button icon={<ShoppingCart className="size-4" />} onClick={() => setTab('shop')}>{t('lic.buy')}</Button>} />
       {account?.blocked && (
         <p role="alert" className="mb-5 flex items-start gap-2 rounded-xl bg-[#FDECEC] px-4 py-3 text-[14px] font-medium text-[#B42328] dark:bg-[#B42328]/20 dark:text-[#FF9A9E]">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />{t('lic.blocked')} <Link to="/admin/billing" className="underline">{t('lic.seeInvoices')}</Link>
@@ -34,11 +35,11 @@ export default function Licences() {
         </p>
       )}
       <div role="tablist" className="mb-5 inline-flex rounded-xl bg-surface-2 p-1">
-        {(['licences', 'shop'] as Tab[]).map((k) => (
+        {(['plan', 'licences', 'shop'] as Tab[]).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx('h-9 rounded-lg px-4 text-[13px] font-semibold transition', tab === k ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{t(`lic.tab.${k}` as MessageKey)}</button>
         ))}
       </div>
-      {tab === 'licences' ? <Pools data={licences.data} onShop={() => setTab('shop')} /> : <ShopTab blocked={account?.blocked ?? false} onBought={() => setTab('licences')} />}
+      {tab === 'plan' ? <PlanSeats blocked={account?.blocked ?? false} /> : tab === 'licences' ? <Pools data={licences.data} onShop={() => setTab('shop')} /> : <ShopTab blocked={account?.blocked ?? false} onBought={() => setTab('licences')} />}
     </div>
   );
 }

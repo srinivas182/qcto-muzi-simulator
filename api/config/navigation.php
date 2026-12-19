@@ -32,7 +32,7 @@ return [
         ['id' => 'mentor', 'section' => 'Quality assurance', 'label' => 'Workplace days', 'icon' => 'briefcase', 'path' => '/mentor', 'permission' => 'attendance.confirm_workplace'],
         ['id' => 'admin.academy', 'section' => 'Account', 'label' => 'Academy details', 'icon' => 'building-2', 'path' => '/admin/academy', 'permission' => 'academy.manage'],
         ['id' => 'admin.presenters', 'section' => 'Account', 'label' => 'Trainer presenters', 'icon' => 'presentation', 'path' => '/admin/presenters', 'permission' => 'academy.manage'], // A4
-        ['id' => 'admin.licences', 'section' => 'Account', 'label' => 'Licences & packages', 'icon' => 'key-round', 'path' => '/admin/licences', 'permission' => 'licences.manage'],
+        ['id' => 'admin.licences', 'section' => 'Account', 'label' => 'Plan & seats', 'icon' => 'key-round', 'path' => '/admin/licences', 'permission' => 'licences.manage'],
         ['id' => 'admin.billing', 'section' => 'Account', 'label' => 'Billing', 'icon' => 'receipt', 'path' => '/admin/billing', 'permission' => 'billing.tenant'],
         ['id' => 'admin.branding', 'section' => 'Account', 'label' => 'Branding', 'icon' => 'palette', 'path' => '/admin/branding', 'permission' => 'branding.manage'],
         ['id' => 'admin.website', 'section' => 'Account', 'label' => 'Website', 'icon' => 'globe', 'path' => '/admin/website', 'permission' => 'branding.manage'],
