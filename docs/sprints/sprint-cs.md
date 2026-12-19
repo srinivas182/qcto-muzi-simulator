@@ -30,7 +30,7 @@ facilitators, assessors and centre managers, and centre limits applied only to p
 - `invitations.centre_ids` (jsonb, nullable = every centre); accepting an invitation attaches the role per centre.
 - `App\Identity\AcademyStaff` (list, invite, change); `AcademyStaffController`; `GET|POST /api/v1/team`,
   `PUT /api/v1/team/{user}` under `permission:staff.manage` (tenant group). Learner role can't be given here;
-  centres must belong to the academy; an e-mail already in use is refused. Audited (`staff.invited`, `staff.changed`).
+  centres must belong to the academy; an e-mail already in use is refused. Audited (`staff.invited`; changes through the existing `roles.assigned`).
 - Web: `/admin/team` (People → Staff): staff with roles and centres, invited list, invite/change drawer.
   Strings in en/af/zu/xh (FLOW part, stripped from mobile).
 - Tests: `AcademyStaffTest` (invite for one centre → join → both centres → all centres; checks), `team.test.tsx`.

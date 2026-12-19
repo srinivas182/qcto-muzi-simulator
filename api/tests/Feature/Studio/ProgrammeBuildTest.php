@@ -88,7 +88,7 @@ final class ProgrammeBuildTest extends AccessTestCase
         $p = Programme::query()->where('code', 'systems-support')->firstOrFail();
         $board = app(ProgrammeBuild::class)->board($p);
         $this->assertSame(['SS-M1.1', 'SS-M2.1', 'SS-M2.2'], array_column($board['outcomes'], 'code')); // C6c: numbered by module
-        $this->assertSame(['lesson' => 3, 'simulator' => 3, 'assessment' => 3, 'repair' => 0], $board['missing']);
+        $this->assertSame(['lesson' => 3, 'simulator' => 3, 'assessment' => 3, 'repair' => 0, 'quiz' => 0], $board['missing']);
 
         // Someone without the right can't import.
         [, $designer] = $this->person(null, 'scenario_designer');
@@ -172,7 +172,7 @@ final class ProgrammeBuildTest extends AccessTestCase
         $carried = Activity::query()->where('programme_version_id', $new->id)->where('code', 'TS-L99')->firstOrFail();
         $this->assertSame([$code], $carried->source_outcomes);
         $this->assertSame([], $carried->outcomeCodes());
-        $this->assertSame(['lesson' => 18, 'simulator' => 18, 'assessment' => 18, 'repair' => 0], app(ProgrammeBuild::class)->board($p)['missing']);
+        $this->assertSame(['lesson' => 18, 'simulator' => 18, 'assessment' => 18, 'repair' => 0, 'quiz' => 0], app(ProgrammeBuild::class)->board($p)['missing']);
         $this->assertSame(5, (int) DB::table('duty_areas')->where('programme_version_id', $new->id)->where('number', 1)->value('credits')); // J1: credits per unit
 
         // Generate without presenter videos: the lessons wait for a reviewed script before any video is made.
@@ -501,5 +501,39 @@ final class ProgrammeBuildTest extends AccessTestCase
         $t = AssessmentTask::query()->withoutGlobalScopes()->where('code', $row['assessment']['code'])->firstOrFail();
         $this->assertSame(7, AssessmentPlans::draftOf($t)['settings']['pick']); // 7 made, so it draws 7 (not 10)
         $this->assertSame([], $row['assessment']['problems']);
+    }
+
+    /** 19 Dec 2026: a topic whose live lessons hold fewer than 5 questions gets 8 more in one build item. */
+    public function test_a_short_topic_quiz_is_topped_up_from_the_build(): void
+    {
+        $p = app(TenantContext::class)->runAs(null, fn () => Programme::query()->where('code', 'systems-support')->firstOrFail(), platform: true);
+        $code = app(ProgrammeBuild::class)->board($p)['outcomes'][0]['code'];
+        $lesson = app(TenantContext::class)->runAs(null, function () use ($p, $code): Activity {
+            $version = $p->published()->firstOrFail();
+            $a = app(ActivityCatalogue::class)->create($version, ['kind' => Activity::LESSON, 'code' => 'SS-L01', 'title' => 'Disks', 'summary' => 'Disks', 'weight' => 1], [$code], $this->adminUser);
+            $check = fn (string $id) => ['id' => $id, 'type' => 'check', 'prompt' => "Question {$id}?", 'options' => ['Yes', 'No'], 'answer' => 0, 'explain' => 'Because.'];
+            $a->forceFill(['status' => Activity::PUBLISHED, 'content' => ['blocks' => [['id' => 't1', 'type' => 'text', 'body' => 'Disks fail.'], $check('c1'), $check('c2')]], 'draft' => null])->save();
+
+            return $a;
+        }, platform: true);
+
+        $board = app(ProgrammeBuild::class)->board($p);
+        $this->assertSame(1, $board['missing']['quiz']);
+        $this->assertSame(['checks' => 2], collect($board['outcomes'])->firstWhere('code', $code)['quiz']);
+        $estimate = app(ProgrammeBuild::class)->estimate($p, ['assessment']);
+        $this->assertSame(1, $estimate['counts']['quiz']);
+        $this->assertSame(1, $estimate['make']['quizzes']);
+
+        $q = fn (int $n) => ['prompt' => "Why do disks fail {$n}?", 'options' => ['Heat', 'Paint', 'Light', 'Noise'], 'answer' => 0, 'explain' => 'Heat wears them.', 'outcome' => $code];
+        $this->ai(['questions' => array_map($q, range(1, 8))]);
+        app(ProgrammeBuild::class)->make($p, $code, 'quiz', $this->adminUser);
+
+        $draft = app(TenantContext::class)->runAs(null, fn () => Activity::query()->findOrFail($lesson->id)->draft, platform: true);
+        $checks = array_values(array_filter($draft['blocks'], fn ($b) => $b['type'] === 'check'));
+        $this->assertCount(10, $checks);
+        $this->assertTrue($checks[9]['bank']);
+        $this->assertSame($code, $checks[9]['outcome']);
+        $this->assertTrue($draft['review']['en']['ai']);
+        $this->assertAudited('activities.quiz_topped_up');
     }
 }

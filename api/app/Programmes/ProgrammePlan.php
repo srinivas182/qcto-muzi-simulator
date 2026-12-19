@@ -37,7 +37,7 @@ final class ProgrammePlan
      * same plan).
      *
      * @param  array<string, int>  $missing  lesson · simulator · assessment · repair
-     * @return array{lessons: int, simulators: int, jobs: int, questions: int, tests: int, repairs: int}
+     * @return array{lessons: int, simulators: int, jobs: int, questions: int, tests: int, repairs: int, quizzes: int}
      */
     public static function make(array $missing, bool $material): array
     {
@@ -52,6 +52,7 @@ final class ProgrammePlan
             'questions' => $test * ProgrammeBuild::QUESTIONS + $lesson * self::BANK_PER_LESSON,
             'tests' => $test,
             'repairs' => (int) ($missing['repair'] ?? 0), // held tests topped up and put live
+            'quizzes' => (int) ($missing['quiz'] ?? 0), // topic quizzes with too few questions, topped up
         ];
     }
 
@@ -62,7 +63,7 @@ final class ProgrammePlan
         $missing = $board['missing'];
         $material = ClassTasks::hasMaterial($programme->id);
         $outcomes = count($board['outcomes']);
-        $ai = AiUsage::estimate(['lesson' => $missing['lesson'], 'simulator' => $missing['simulator'], 'assessment' => $missing['assessment'], 'repair' => $missing['repair']]);
+        $ai = AiUsage::estimate(['lesson' => $missing['lesson'], 'simulator' => $missing['simulator'], 'assessment' => $missing['assessment'], 'repair' => $missing['repair'], 'quiz' => $missing['quiz'] ?? 0]);
         $minutes = (int) ceil($missing['lesson'] * self::VIDEO_MINUTES_PER_LESSON);
         $perMinute = config('services.heygen.usd_per_minute');
         $videoZar = is_numeric($perMinute) && (float) $perMinute > 0 ? round($minutes * (float) $perMinute * (float) config('services.anthropic.usd_zar'), 2) : null;
