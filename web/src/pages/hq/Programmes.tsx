@@ -15,7 +15,7 @@ interface Topic { number: number; title: string; lessons: number; simulators: nu
 interface Totals { lessons: number; videos: number; simulators: number; pools: number; quizzes: number; bank: number; bank_target: number; reviews: number }
 interface Row { code: string; title: string; version: number | null; status: PStatus; topics: Topic[]; ready: number; partly: number; missing: number; percent: number; totals: Totals | null }
 interface Month { spent: number; budget: number | null; left: number | null; calls: number }
-interface Estimate { counts: Record<string, number>; make: { lessons: number; jobs: number; questions: number; repairs: number; quizzes?: number }; estimate: { items: number; zar: number }; month: Month; ai: boolean }
+interface Estimate { counts: Record<string, number>; make: { lessons: number; jobs: number; questions: number; repairs: number; quizzes?: number; quiz_questions?: number; pools?: number; pool_jobs?: number; }; estimate: { items: number; zar: number }; month: Month; ai: boolean }
 type Kind = 'lesson' | 'simulator' | 'assessment';
 
 const POOL = 6;
@@ -210,7 +210,8 @@ function Generate({ row, month, canBudget }: { row: Row; month: Month; canBudget
             {/* 19 Dec 2026: the same plan, in the same words, as Build a programme. */}
             <p>{t('bq.planMakes', { lessons: e.make.lessons, jobs: e.make.jobs, questions: e.make.questions })}</p>
             {e.make.repairs > 0 && <p className="mt-0.5">{t('bq.planRepairs', { n: e.make.repairs })}</p>}
-            {(e.make.quizzes ?? 0) > 0 && <p className="mt-0.5">{t('bq.planQuizzes', { n: e.make.quizzes ?? 0 })}</p>}
+            {(e.make.quizzes ?? 0) > 0 && <p className="mt-0.5">{t('bq.planQuizzes', { n: e.make.quizzes ?? 0, q: e.make.quiz_questions ?? 0 })}</p>}
+            {(e.make.pools ?? 0) > 0 && <p className="mt-0.5">{t('bq.planPools', { n: e.make.pools ?? 0, jobs: e.make.pool_jobs ?? 0 })}</p>}
             <p className="mt-1 font-semibold">{t('bq.planAi')}: ≈ {rand(e.estimate.zar)}</p>
           </>}
           <p className="mt-1 text-[13px] text-muted">{e.month.budget === null ? t('rd.noBudgetSet', { spent: rand(e.month.spent) }) : t('rd.budgetLine', { spent: rand(e.month.spent), budget: rand(e.month.budget), left: rand(e.month.left ?? 0) })}</p>
