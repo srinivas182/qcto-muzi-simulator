@@ -55,6 +55,13 @@ final class FieldDictionary
         'date.quarter' => ['Reporting quarter', 'text'], 'date.month' => ['Month', 'text'], 'date.today' => ['Today\'s date', 'date'],
     ];
 
+    /** SF-3d: what fills a column of a register: one learner of the class per row. */
+    public const ROW_KEYS = [
+        'row.number' => 'Row number', 'row.full_name' => 'Full name', 'row.initials_surname' => 'Initials and surname', 'row.surname' => 'Surname', 'row.first_names' => 'First names',
+        'row.id_number' => 'ID number', 'row.date_of_birth' => 'Date of birth', 'row.gender' => 'Gender', 'row.equity' => 'Population group', 'row.disabled' => 'Disability (Yes / No)',
+        'row.citizenship' => 'Citizenship', 'row.phone' => 'Phone', 'row.email' => 'Email', 'row.contact' => 'Contact details', 'row.employer' => 'Employer',
+    ];
+
     /** Who can sign. A signature field is sign.<who>; the date next to it is date.<who>_signed. */
     public const SIGNERS = ['learner', 'employer', 'provider', 'mentor', 'assessor', 'moderator', 'parent', 'witness'];
 
@@ -135,6 +142,69 @@ final class FieldDictionary
         }
 
         return ['source' => null, 'kind' => 'text'];
+    }
+
+    /** SF-3d: what fills a register column, from its heading; null for columns signed or written by hand. */
+    public static function suggestRow(string $heading): ?string
+    {
+        $h = self::norm($heading);
+        $map = [
+            '/\b(signature|sign|signed|time|date)\b/' => null, '/\binitials?\b.*\bsurname\b/' => 'row.initials_surname',
+            '/\b(full names?|name and surname|learner name|names? of learner|names?)\b/' => 'row.full_name', '/\bsurname\b/' => 'row.surname', '/\bfirst names?\b/' => 'row.first_names',
+            '/\b(id|identity|passport)\b/' => 'row.id_number', '/\b(birth|dob)\b/' => 'row.date_of_birth', '/\b(gender|sex)\b/' => 'row.gender', '/\b(race|population|equity)\b/' => 'row.equity',
+            '/\bdisab/' => 'row.disabled', '/\b(citizen|nationality)\b/' => 'row.citizenship', '/\be-?\s?mail\b/' => 'row.email', '/\b(cell|phone|mobile|tel)\b/' => 'row.phone',
+            '/\bcontact\b/' => 'row.contact', '/\b(company|employer|host|workplace)\b/' => 'row.employer', '/^(no|nr|number|#)$/' => 'row.number',
+        ];
+        foreach ($map as $pattern => $key) {
+            if (preg_match($pattern, $h)) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * SF-3d: the learners of the enrolment's class, one row each, for registers (current learners, by surname).
+     *
+     * @return list<array<string, string|null>>
+     */
+    public static function rows(?Enrolment $enrolment): array
+    {
+        if ($enrolment === null) {
+            return [];
+        }
+        $class = Enrolment::query()->with('learner')->where('cohort_id', $enrolment->cohort_id)->whereNotIn('status', ['withdrawn', 'no_show'])->get()
+            ->sortBy(fn (Enrolment $e) => [$e->learner->surname, $e->learner->first_names])->values();
+        $out = [];
+        foreach ($class as $i => $e) {
+            $l = $e->learner;
+            $workplace = Workplace::query()->where('enrolment_id', $e->id)->orderByDesc('starts_on')->first();
+            $company = ($workplace->company_id ?? $e->company_id) !== null ? Company::query()->find($workplace->company_id ?? $e->company_id) : null;
+            $initials = implode('', array_map(fn (string $n) => mb_strtoupper(mb_substr($n, 0, 1)), preg_split('/\s+/', trim($l->first_names)) ?: []));
+            $p = self::profile($l);
+            $out[] = [
+                'row.number' => (string) ($i + 1), 'row.full_name' => $l->fullName(), 'row.initials_surname' => trim($initials.' '.$l->surname), 'row.surname' => $l->surname,
+                'row.first_names' => $l->first_names, 'row.id_number' => IdNumbers::reveal($l->id_number_encrypted), 'row.date_of_birth' => $l->date_of_birth?->format('Y-m-d'),
+                'row.gender' => $l->gender !== null ? ucfirst($l->gender) : null, 'row.equity' => $p['learner.equity'], 'row.disabled' => $p['learner.disabled'], 'row.citizenship' => $p['learner.citizenship'],
+                'row.phone' => $l->phone, 'row.email' => $l->email, 'row.contact' => $l->phone ?? $l->email, 'row.employer' => $workplace !== null ? $workplace->employer : $company?->name,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** @return list<array<string, string|null>> made-up learners for previews */
+    public static function sampleRows(): array
+    {
+        $rows = [];
+        foreach ([['Thandiwe Grace', 'Mokoena', 'Female', 'Black African'], ['Sipho', 'Ndlovu', 'Male', 'Black African'], ['Anika', 'van Wyk', 'Female', 'Coloured']] as $i => [$first, $last, $g, $eq]) {
+            $rows[] = ['row.number' => (string) ($i + 1), 'row.full_name' => "{$first} {$last}", 'row.initials_surname' => mb_substr($first, 0, 1).' '.$last, 'row.surname' => $last, 'row.first_names' => $first,
+                'row.id_number' => '000101000000'.$i, 'row.date_of_birth' => '2000-01-01', 'row.gender' => $g, 'row.equity' => $eq, 'row.disabled' => 'No', 'row.citizenship' => 'South African citizen',
+                'row.phone' => '+27 82 000 000'.$i, 'row.email' => "sample{$i}@example.com", 'row.contact' => '+27 82 000 000'.$i, 'row.employer' => 'Sample Employer (Pty) Ltd'];
+        }
+
+        return $rows;
     }
 
     /** The key for a date written next to a signature. */

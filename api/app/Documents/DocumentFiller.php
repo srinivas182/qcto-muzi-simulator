@@ -24,22 +24,66 @@ final class DocumentFiller
 {
     public const FOOTER = 'Developed and Maintained by Mayura Consultancy Services · www.mayuraconsultancy.com';
 
+    /** @var array<string, list<list<string>>> SF-3d: per register field, the cell values of each printed row */
+    private array $gridRows = [];
+
+    /**
+     * SF-3d: share the learners out over the form's registers in order; the rest go to an annex with the same columns.
+     *
+     * @param  Collection<int, DocumentTemplateField>  $fields
+     * @param  list<array<string, string|null>>  $rows
+     * @return array{0: array<string, list<list<string>>>, 1: array{title: string, columns: list<string>, rows: list<list<string|int|null>>}|null}
+     */
+    private static function assignRows(Collection $fields, array $rows): array
+    {
+        $grids = $fields->filter(fn (DocumentTemplateField $f) => $f->kind === 'grid')->sortBy('position')->values();
+        if ($grids->isEmpty()) {
+            return [[], null];
+        }
+        $cell = fn (array $cols, array $row) => array_map(fn (array $c) => (string) ($c['source'] !== null ? ($row[$c['source']] ?? '') : ''), $cols);
+        $out = [];
+        $i = 0;
+        foreach ($grids as $g) {
+            $capacity = isset($g->anchor['rows']) ? count($g->anchor['rows']) : PHP_INT_MAX; // a Word table's own rows are counted when filled
+            $take = $g->anchor['type'] === 'table' ? array_slice($rows, $i) : array_slice($rows, $i, $capacity);
+            $out[$g->id] = array_map(fn (array $r) => $cell($g->anchor['cols'], $r), $take);
+            $i += count($take);
+        }
+        $cols = $grids->first()->anchor['cols'];
+        $rest = array_slice($rows, $i);
+
+        return [$out, $rest === [] ? null : ['title' => 'Register (continued)', 'columns' => array_column($cols, 'label'), 'rows' => array_map(fn (array $r) => $cell($cols, $r), $rest)]];
+    }
+
     /**
      * @param  Collection<int, DocumentTemplateField>  $fields
      * @param  array<string, string|null>  $values  dictionary key => value, or "field:<id>" => typed value
      * @param  list<array{title: string, columns: list<string>, rows: list<list<string|int|null>>}>  $annex  U7-5a: tables after the form (repeating rows)
+     * @param  list<array<string, string|null>>  $rows  SF-3d: one learner per register row (FieldDictionary::rows)
      * @return string the PDF's bytes
      */
-    public function fill(DocumentTemplateVersion $version, Collection $fields, array $values, string $stamp, ?string $watermark = null, array $annex = []): string
+    public function fill(DocumentTemplateVersion $version, Collection $fields, array $values, string $stamp, ?string $watermark = null, array $annex = [], array $rows = []): string
     {
+        [$this->gridRows, $over] = self::assignRows($fields, $rows);
+        if ($over !== null) {
+            $annex[] = $over; // learners beyond the form's printed rows
+        }
         $dir = storage_path('app/tmp/fill-'.Str::uuid()->toString());
         File::ensureDirectoryExists($dir);
         try {
             $source = Storage::disk('local')->path($version->file_path);
             $value = fn (DocumentTemplateField $f): string => (string) ($f->source !== null ? ($values[$f->source] ?? '') : ($values['field:'.$f->id] ?? ''));
-            $filled = $version->file_type === 'pdf'
-                ? $this->fillPdf($source, $fields, $value, $dir)
-                : $this->convert($this->fillDocx($source, $fields, $value, $dir), $dir);
+            $leftover = [];
+            if ($version->file_type === 'pdf') {
+                $filled = $this->fillPdf($source, $fields, $value, $dir);
+            } else {
+                [$docx, $leftover] = $this->fillDocx($source, $fields, $value, $dir);
+                $filled = $this->convert($docx, $dir);
+            }
+            if ($leftover !== []) {
+                $grid = $fields->first(fn (DocumentTemplateField $f) => $f->kind === 'grid');
+                $annex[] = ['title' => 'Register (continued)', 'columns' => $grid !== null ? array_column($grid->anchor['cols'], 'label') : [], 'rows' => $leftover];
+            }
 
             if ($annex !== []) {
                 $filled = $this->withAnnex($filled, $annex, $dir);
@@ -51,8 +95,11 @@ final class DocumentFiller
         }
     }
 
-    /** @param  Collection<int, DocumentTemplateField>  $fields */
-    private function fillDocx(string $source, Collection $fields, callable $value, string $dir): string
+    /**
+     * @param  Collection<int, DocumentTemplateField>  $fields
+     * @return array{0: string, 1: list<list<string>>} the filled file, and learners beyond a register table's rows
+     */
+    private function fillDocx(string $source, Collection $fields, callable $value, string $dir): array
     {
         $doc = new DocxBody($source);
         $tokens = [];
@@ -65,6 +112,31 @@ final class DocumentFiller
                 'box' => $edits[(int) $a['p']][] = ['type' => 'box', 'n' => (int) ($a['n'] ?? 0), 'value' => Tick::on($value($f), $a['match'] ?? null) ? 'on' : ''], // SF-3d
                 default => null,
             };
+        }
+        $tables = [];
+        foreach ($fields as $f) {
+            if (($f->anchor['type'] ?? '') === 'table') {
+                $tables[(int) $f->anchor['t']] = $this->gridRows[$f->id] ?? [];
+            }
+        }
+        $leftover = [];
+        foreach ($doc->grids() as $g) { // SF-3d: one learner per empty row of a register table
+            $want = $tables[$g['t']] ?? null;
+            if ($want === null) {
+                continue;
+            }
+            foreach ($want as $r => $values) {
+                if (! isset($g['rows'][$r])) {
+                    $leftover = [...$leftover, ...array_slice($want, $r)];
+                    break;
+                }
+                foreach ($values as $c => $v) {
+                    $p = $g['rows'][$r][$c] ?? null;
+                    if ($p !== null && $v !== '') {
+                        $edits[$p][] = ['type' => 'cell', 'n' => 0, 'value' => $v];
+                    }
+                }
+            }
         }
         foreach ($doc->paragraphs() as $i => $_) {
             $text = $doc->text($i);
@@ -102,7 +174,7 @@ final class DocumentFiller
         $out = $dir.'/filled.docx';
         $doc->saveTo($out);
 
-        return $out;
+        return [$out, $leftover];
     }
 
     private function convert(string $docx, string $dir): string
@@ -166,7 +238,8 @@ final class DocumentFiller
     {
         $placed = $fields->filter(fn (DocumentTemplateField $f) => ($f->anchor['type'] ?? '') === 'pos' && $f->kind !== 'signature'
             && ($f->kind === 'tick' ? Tick::on($value($f), $f->anchor['match'] ?? null) : trim($value($f)) !== ''));
-        if ($placed->isEmpty()) {
+        $grids = $fields->filter(fn (DocumentTemplateField $f) => ($f->anchor['type'] ?? '') === 'grid' && ($this->gridRows[$f->id] ?? []) !== []);
+        if ($placed->isEmpty() && $grids->isEmpty()) {
             return $pdf;
         }
         $info = Process::timeout(30)->run(['pdfinfo', $pdf]);
@@ -186,6 +259,18 @@ final class DocumentFiller
                 $html .= $f->kind === 'tick' // SF-3d: a tick in the box
                     ? '<div class="v" style="left:'.(float) $a['x'].'pt;top:'.((float) $a['y'] - 1).'pt;font-size:'.max(9.0, min(14.0, (float) $a['h'])).'pt;font-weight:bold">✓</div>'
                     : '<div class="v" style="left:'.(float) $a['x'].'pt;top:'.(float) $a['y'].'pt;width:'.(float) $a['w'].'pt;font-size:'.$font.'pt">'.$esc($value($f)).'</div>';
+            }
+            foreach ($grids->filter(fn (DocumentTemplateField $f) => (int) $f->anchor['page'] === $page) as $g) { // SF-3d: a register, row by row
+                foreach ($this->gridRows[$g->id] as $r => $cells) {
+                    $row = $g->anchor['rows'][$r];
+                    $font = max(6.5, min(9.0, (float) $row['h'] * 0.7));
+                    foreach ($g->anchor['cols'] as $c => $col) {
+                        if (($cells[$c] ?? '') !== '') {
+                            $fit = min($font, max(5.0, ((float) $col['w'] - 2) / max(1, mb_strlen($cells[$c]) * 0.55))); // shrink to fit a narrow column
+                            $html .= '<div class="v" style="left:'.((float) $col['x'] + 1).'pt;top:'.((float) $row['y'] + 1).'pt;width:'.max(10.0, (float) $col['w'] - 2).'pt;font-size:'.round($fit, 1).'pt">'.$esc($cells[$c]).'</div>';
+                        }
+                    }
+                }
             }
             $html .= '</div>';
         }

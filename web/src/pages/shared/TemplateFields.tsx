@@ -8,8 +8,8 @@ import type { Place } from './TemplatePages';
 
 const TemplatePages = lazy(() => import('./TemplatePages').then((m) => ({ default: m.TemplatePages })));
 
-type Field = { id: string; position: number; label: string; kind: 'text' | 'date' | 'signature' | 'tick'; source: string | null; source_label: string | null; suggested: string | null; required: boolean; locked: boolean; place?: Place | null; moved?: boolean; isNew?: boolean; match?: string | null };
-type Data = { fields: Field[]; confirmed: boolean; published: boolean; editable: boolean; dictionary: { key: string; label: string }[]; pages?: { w: number; h: number }[] };
+type Field = { id: string; position: number; label: string; kind: 'text' | 'date' | 'signature' | 'tick' | 'grid'; source: string | null; source_label: string | null; suggested: string | null; required: boolean; locked: boolean; place?: Place | null; moved?: boolean; isNew?: boolean; match?: string | null; cols?: { label: string; source: string | null }[] | null; rows?: number | null };
+type Data = { fields: Field[]; confirmed: boolean; published: boolean; editable: boolean; dictionary: { key: string; label: string }[]; row_dictionary?: { key: string; label: string }[]; pages?: { w: number; h: number }[] };
 
 /**
  * U7-1b: the fields found in a template version and what fills each one. HQ or the provider accepts the
@@ -26,7 +26,7 @@ export default function TemplateFields({ base, templateId, versionId, title, onC
   useEffect(() => { if (q.data) { setRows(q.data.fields); setRemoved([]); } }, [q.data]);
   const save = useMutation({
     mutationFn: (fields: Field[]) => api<{ data: Data }>(url, { method: 'PUT', body: {
-      fields: [...fields.filter((f) => !f.isNew).map((f) => ({ id: f.id, source: f.source, required: f.required, ...(f.moved && f.place ? { anchor: f.place } : {}), ...(f.kind === 'tick' ? { match: f.match ?? null } : {}) })), ...removed.map((id) => ({ id, remove: true }))],
+      fields: [...fields.filter((f) => !f.isNew).map((f) => ({ id: f.id, source: f.source, required: f.required, ...(f.moved && f.place ? { anchor: f.place } : {}), ...(f.kind === 'tick' ? { match: f.match ?? null } : {}), ...(f.kind === 'grid' && f.cols ? { cols: f.cols.map((c) => c.source) } : {}) })), ...removed.map((id) => ({ id, remove: true }))],
       // SF-2: fields HQ placed by hand on a flat PDF
       add: fields.filter((f) => f.isNew).map((f) => ({ label: f.label, source: f.source, required: f.required, anchor: f.place, ...(f.kind === 'tick' ? { kind: 'tick', match: f.match ?? null } : {}) })),
     } }),
@@ -36,7 +36,7 @@ export default function TemplateFields({ base, templateId, versionId, title, onC
   const set = (id: string, patch: Partial<Field>) => setRows((r) => r.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   const pageUrl = useCallback((n: number) => `${base}/${templateId}/versions/${versionId}/pages/${n}`, [base, templateId, versionId]);
   const d = q.data;
-  const typed = rows.filter((f) => f.source === null && f.kind !== 'signature').length;
+  const typed = rows.filter((f) => f.source === null && f.kind !== 'signature' && f.kind !== 'grid' && f.kind !== 'tick').length;
 
   return (
     <Drawer open onClose={onClose} title={t('dt.fieldsTitle', { title })} subtitle={t('dt.fieldsHint')} width="max-w-3xl">
@@ -59,9 +59,25 @@ export default function TemplateFields({ base, templateId, versionId, title, onC
             {rows.map((f) => (
               <li key={f.id} className="space-y-1.5 px-3 py-2.5 text-[13px]" aria-label={f.label}>
                 <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">{f.label}
-                  {f.kind !== 'text' && <Badge>{t(f.kind === 'date' ? 'dt.kindDate' : f.kind === 'tick' ? 'dt.kindTick' : 'dt.kindSign')}</Badge>}
+                  {f.kind !== 'text' && <Badge>{t(f.kind === 'date' ? 'dt.kindDate' : f.kind === 'tick' ? 'dt.kindTick' : f.kind === 'grid' ? 'dt.kindGrid' : 'dt.kindSign')}</Badge>}
                   {f.locked && <span className="inline-flex items-center gap-1 text-[12px] font-normal text-muted"><Lock className="size-3" />{t('dt.lockedByHq')}</span>}
                 </p>
+                {f.kind === 'grid' && f.cols ? ( // SF-3d: a register: one learner of the class per row
+                  <div className="space-y-1.5">
+                    <p className="text-[12px] text-muted">{t('dt.gridHint', { n: f.rows ?? '—' })}</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {f.cols.map((c, k) => (
+                        <label key={k} className="flex flex-col gap-1 text-[12px] text-muted">{c.label}
+                          <select className={`${inputClass} h-9 text-[13px]`} disabled={!d.editable} value={c.source ?? ''} aria-label={t('dt.gridCol', { label: c.label })}
+                            onChange={(e) => set(f.id, { cols: f.cols!.map((x, j) => (j === k ? { ...x, source: e.target.value || null } : x)) })}>
+                            <option value="">{t('dt.gridByHand')}</option>
+                            {(d.row_dictionary ?? []).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
                 <div className="flex flex-wrap items-center gap-3">
                   <select aria-label={t('dt.filledFrom', { label: f.label })} className={`${inputClass} max-w-[18rem]`} disabled={!d.editable} value={f.source ?? ''} onChange={(e) => set(f.id, { source: e.target.value || null })}>
                     <option value="">{t('dt.typedIn')}</option>
@@ -69,6 +85,7 @@ export default function TemplateFields({ base, templateId, versionId, title, onC
                   </select>
                   <label className="inline-flex items-center gap-1.5"><input type="checkbox" disabled={!d.editable || f.locked} checked={f.required} onChange={(e) => set(f.id, { required: e.target.checked })} />{t('dt.requiredField')}</label>
                 </div>
+                )}
                 {f.kind === 'tick' && ( // SF-3d: the option this box stands for
                   <label className="flex flex-wrap items-center gap-2 text-[12px] text-muted">{t('dt.standsFor')}
                     <input className={`${inputClass} h-8 max-w-[14rem] text-[13px]`} disabled={!d.editable} value={f.match ?? ''} aria-label={`${t('dt.standsFor')}: ${f.label}`} title={t('dt.standsForHint')}

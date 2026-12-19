@@ -138,6 +138,7 @@ final class TemplateController extends Controller
             'fields' => $version->fields()->get()->map(fn ($f) => TemplateFields::present($f))->values()->all(),
             'confirmed' => $version->fields_confirmed_at !== null, 'published' => $version->published_at !== null,
             'editable' => $version->published_at === null && $this->library->present($template)['mine'], 'dictionary' => $dictionary,
+            'row_dictionary' => array_map(fn (string $k, string $l) => ['key' => $k, 'label' => $l], array_keys(FieldDictionary::ROW_KEYS), FieldDictionary::ROW_KEYS), // SF-3d: register columns
             'pages' => TemplateFields::pages($version), // SF-2: a flat PDF's pages, to place fields on
         ]]);
     }
@@ -153,6 +154,7 @@ final class TemplateController extends Controller
             'fields.*.source' => ['nullable', 'string', 'max:60'],
             'fields.*.required' => ['nullable', 'boolean'],
             'fields.*.remove' => ['nullable', 'boolean'], 'fields.*.match' => ['nullable', 'string', 'max:80'], // SF-3d: the option a tick box stands for
+            'fields.*.cols' => ['nullable', 'array', 'max:20'], 'fields.*.cols.*' => ['nullable', 'string', 'max:40'], // SF-3d: a register's column sources
             'fields.*.anchor' => ['nullable', 'array'], 'fields.*.anchor.x' => ['numeric'], 'fields.*.anchor.y' => ['numeric'], 'fields.*.anchor.w' => ['numeric'], 'fields.*.anchor.h' => ['numeric'],
             'add' => ['sometimes', 'array', 'max:200'], 'add.*.label' => ['nullable', 'string', 'max:160'], 'add.*.source' => ['nullable', 'string', 'max:60'], 'add.*.required' => ['nullable', 'boolean'],
             'add.*.anchor' => ['required', 'array'], 'add.*.anchor.page' => ['required', 'integer', 'min:1', 'max:50'], 'add.*.anchor.x' => ['required', 'numeric'], 'add.*.anchor.y' => ['required', 'numeric'],
@@ -160,7 +162,7 @@ final class TemplateController extends Controller
             'add.*.kind' => ['nullable', 'in:text,tick'], 'add.*.match' => ['nullable', 'string', 'max:80'], // SF-3d: a tick box placed on a flat PDF
         ]);
         abort_if(($data['add'] ?? []) !== [] && $version->file_type !== 'pdf', 422, 'Fields are placed by hand only on PDF forms.');
-        /** @var list<array{id: string, source?: string|null, required?: bool, remove?: bool, anchor?: array<string, mixed>, match?: string|null}> $changes */
+        /** @var list<array{id: string, source?: string|null, required?: bool, remove?: bool, anchor?: array<string, mixed>, match?: string|null, cols?: list<string|null>}> $changes */
         $changes = $data['fields'];
         /** @var list<array{label?: string, source?: string|null, required?: bool, anchor: array<string, mixed>, kind?: string, match?: string|null}> $added */
         $added = $data['add'] ?? [];

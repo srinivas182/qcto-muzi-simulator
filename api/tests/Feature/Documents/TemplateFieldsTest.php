@@ -259,6 +259,60 @@ final class TemplateFieldsTest extends AccessTestCase
         $this->assertFalse(Tick::on(null, 'Female'));
     }
 
+    public function test_registers_are_found_on_flat_pdfs_and_in_word_tables_and_filled_one_learner_per_row(): void
+    {
+        // Sipho's class grows to six learners; the flat register prints five rows, so one goes to the annex.
+        app(TenantContext::class)->runAs($this->ubuntu, function (): void {
+            $e = Enrolment::query()->findOrFail($this->enrolment);
+            LicencePool::query()->whereKey($e->licence_pool_id)->update(['seats' => 20]);
+            foreach (['Ayanda Zulu', 'Busi Mthembu', 'Chris Botha', 'Dineo Molefe', 'Zanele Xaba'] as $i => $name) {
+                [$first, $last] = explode(' ', $name);
+                $l = Learner::query()->create(['first_names' => $first, 'surname' => $last, 'id_type' => 'passport', 'gender' => $i % 2 === 0 ? 'female' : 'male', 'phone' => '+2782555020'.$i, 'status' => 'active'] + IdNumbers::protect('passport', 'P000000'.$i));
+                Enrolment::query()->create(['learner_id' => $l->id, 'cohort_id' => $e->cohort_id, 'programme_id' => $e->programme_id, 'programme_version_id' => $e->programme_version_id, 'licence_pool_id' => $e->licence_pool_id, 'seat_taken_at' => now(), 'status' => 'active']);
+            }
+        });
+
+        $up = fn (string $kind, UploadedFile $file) => $this->fresh()->post($this->url('/templates'), ['kind' => $kind, 'title' => $file->getClientOriginalName(), 'file' => $file], $this->h($this->tp))->assertCreated()->json('data');
+        $make = function (array $t, string $kind): string {
+            $base = "/templates/{$t['id']}/versions/{$t['draft']['id']}";
+            $this->fresh()->putJson($this->url("{$base}/fields"), ['fields' => []], $this->h($this->tp))->assertOk();
+            $this->fresh()->postJson($this->url("{$base}/publish"), [], $this->h($this->tp))->assertOk();
+            $doc = $this->fresh()->postJson($this->url('/documents'), ['kind' => $kind, 'enrolment_id' => $this->enrolment, 'final' => true], $this->h($this->tp))->assertCreated()->json('data');
+
+            return $this->pdfText((string) $this->fresh()->get($this->url("/documents/{$doc['id']}/file"), $this->h($this->tp))->streamedContent());
+        };
+
+        // A flat attendance register: headings over numbered rows; page 2 continues the numbering.
+        $flat = $up('attendance_register', UploadedFile::fake()->createWithContent('register.pdf', (string) file_get_contents(base_path('tests/fixtures/register.pdf'))));
+        $fields = collect($this->fresh()->getJson($this->url("/templates/{$flat['id']}/versions/{$flat['draft']['id']}/fields"), $this->h($this->tp))->json('data.fields'));
+        $grids = $fields->where('kind', 'grid')->values();
+        $this->assertCount(2, $grids);
+        $this->assertSame(['row.initials_surname', 'row.gender', 'row.equity', 'row.employer', 'row.contact', null], array_column($grids[0]['cols'], 'source'));
+        $this->assertSame([3, 2], [$grids[0]['rows'], $grids[1]['rows']]);
+        $this->assertSame([], $fields->where('label', 'GENDER')->all()); // headings are not single fields
+        $text = $make($flat, 'attendance_register');
+        foreach (['A Zulu', 'B Mthembu', 'C Botha', 'D Molefe', 'S Ndlovu', 'Register (continued)', 'Z Xaba', '+27825550101'] as $want) {
+            $this->assertStringContainsString($want, $text);
+        }
+
+        // A Word register table: heading row, then numbered empty rows; HQ can change what fills a column.
+        $cell = fn (string $t) => '<w:tc><w:p>'.($t !== '' ? '<w:r><w:t xml:space="preserve">'.$t.'</w:t></w:r>' : '').'</w:p></w:tc>';
+        $row = fn (string ...$c) => '<w:tr>'.implode('', array_map($cell, $c)).'</w:tr>';
+        $word = $up('mentor_checklist', $this->docx('Facilitation report.docx', '<w:p><w:r><w:t>LEARNERS PRESENT</w:t></w:r></w:p><w:tbl>'
+            .$row('No', 'Name and surname', 'ID number', 'Signature').$row('1.', '', '', '').$row('2.', '', '', '').$row('3.', '', '', '').'</w:tbl>'));
+        $base = "/templates/{$word['id']}/versions/{$word['draft']['id']}";
+        $wf = collect($this->fresh()->getJson($this->url("{$base}/fields"), $this->h($this->tp))->json('data.fields'));
+        $g = $wf->firstWhere('kind', 'grid');
+        $this->assertSame(['row.number', 'row.full_name', 'row.id_number', null], array_column($g['cols'], 'source'));
+        $this->assertCount(1, $wf); // the empty cells are not fields of their own
+        $this->fresh()->putJson($this->url("{$base}/fields"), ['fields' => [['id' => $g['id'], 'cols' => [null, 'row.surname', 'row.phone', null]]]], $this->h($this->tp))->assertOk();
+        $this->fresh()->putJson($this->url("{$base}/fields"), ['fields' => [['id' => $g['id'], 'cols' => [null, 'row.nonsense']]]], $this->h($this->tp))->assertUnprocessable();
+        $text = $make($word, 'mentor_checklist');
+        foreach (['Botha', 'Molefe', 'Mthembu', '+27825550200', 'Register (continued)', 'Zulu'] as $want) {
+            $this->assertStringContainsString($want, $text);
+        }
+    }
+
     /** SF-2: a flat PDF form (no form fields), printed the way SETA forms are. */
     private function flatForm(): UploadedFile
     {

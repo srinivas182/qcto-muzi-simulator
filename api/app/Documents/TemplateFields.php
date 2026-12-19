@@ -34,7 +34,7 @@ final class TemplateFields
                 DocumentTemplateField::query()->create([
                     'tenant_id' => $version->tenant_id, 'version_id' => $version->id, 'position' => $i, 'label' => mb_substr($f['label'], 0, 160),
                     'kind' => $f['kind'], 'source' => $f['source'], 'suggested' => $f['source'],
-                    'required' => $f['kind'] !== 'tick' && ($f['source'] !== null || $f['kind'] === 'signature'), 'locked' => false, 'anchor' => $f['anchor'],
+                    'required' => ! in_array($f['kind'], ['tick', 'grid'], true) && ($f['source'] !== null || $f['kind'] === 'signature'), 'locked' => false, 'anchor' => $f['anchor'],
                 ]);
             }
             $version->update(['fields_detected_at' => now(), 'fields_confirmed_at' => null]);
@@ -44,7 +44,7 @@ final class TemplateFields
     /**
      * HQ or the provider confirms what fills each field. In a provider's copy, fields HQ made required stay required.
      *
-     * @param  list<array{id: string, source?: string|null, required?: bool, remove?: bool, anchor?: array<string, mixed>, match?: string|null}>  $changes
+     * @param  list<array{id: string, source?: string|null, required?: bool, remove?: bool, anchor?: array<string, mixed>, match?: string|null, cols?: list<string|null>}>  $changes
      * @param  list<array{label?: string, source?: string|null, required?: bool, anchor: array<string, mixed>, kind?: string, match?: string|null}>  $added  SF-2: fields placed on a flat PDF (SF-3d: or tick boxes)
      */
     public function confirm(DocumentTemplateVersion $version, array $changes, array $added = []): void
@@ -69,6 +69,19 @@ final class TemplateFields
                 if (isset($c['anchor']) && $placed) {
                     $field->anchor = self::place($c['anchor'], (int) $field->anchor['page']) + array_intersect_key($field->anchor, ['match' => true]);
                 }
+                if ($field->kind === 'grid' && isset($c['cols'])) { // SF-3d: what fills each register column
+                    $cols = $field->anchor['cols'];
+                    foreach ($cols as $k => $col) {
+                        if (array_key_exists($k, $c['cols'])) {
+                            $src = $c['cols'][$k];
+                            if ($src !== null && ! isset(FieldDictionary::ROW_KEYS[$src])) {
+                                throw ValidationException::withMessages(['fields' => "Unknown column source {$src}."]);
+                            }
+                            $cols[$k]['source'] = $src;
+                        }
+                    }
+                    $field->anchor = ['cols' => $cols] + $field->anchor;
+                }
                 if ($field->kind === 'tick' && array_key_exists('match', $c)) { // SF-3d: the option this box stands for
                     $field->anchor = ['match' => self::match($c['match'])] + $field->anchor;
                 }
@@ -80,7 +93,7 @@ final class TemplateFields
                 if ($field->locked && ! $required) {
                     throw ValidationException::withMessages(['fields' => "\"{$field->label}\" is required by HQ and stays required."]);
                 }
-                $kind = $field->kind === 'tick' ? 'tick' : ($source === null ? $field->kind : (str_starts_with($source, 'sign.') ? 'signature' : (str_starts_with($source, 'date.') && str_ends_with($source, '_signed') ? 'date' : (FieldDictionary::KEYS[$source][1] ?? 'text'))));
+                $kind = in_array($field->kind, ['tick', 'grid'], true) ? $field->kind : ($source === null ? $field->kind : (str_starts_with($source, 'sign.') ? 'signature' : (str_starts_with($source, 'date.') && str_ends_with($source, '_signed') ? 'date' : (FieldDictionary::KEYS[$source][1] ?? 'text'))));
                 $field->update(['source' => $source, 'required' => $required, 'kind' => $kind]);
             }
             $position = (int) $version->fields()->max('position');
@@ -122,7 +135,9 @@ final class TemplateFields
             'source_label' => $f->source !== null ? FieldDictionary::label($f->source) : null, 'suggested' => $f->suggested, 'required' => $f->required, 'locked' => $f->locked,
             // SF-2: where a field sits on a flat PDF's page (points from the top-left)
             'place' => ($f->anchor['type'] ?? '') === 'pos' ? array_intersect_key($f->anchor, array_flip(['page', 'x', 'y', 'w', 'h'])) : null,
-            'match' => $f->kind === 'tick' ? ($f->anchor['match'] ?? null) : null]; // SF-3d: the option a tick box stands for
+            'match' => $f->kind === 'tick' ? ($f->anchor['match'] ?? null) : null, // SF-3d: the option a tick box stands for
+            'cols' => $f->kind === 'grid' ? array_map(fn (array $c) => ['label' => $c['label'], 'source' => $c['source']], $f->anchor['cols']) : null, // SF-3d: a register's columns
+            'rows' => $f->kind === 'grid' && isset($f->anchor['rows']) ? count($f->anchor['rows']) : null];
     }
 
     /**
@@ -181,7 +196,22 @@ final class TemplateFields
             $out[] = ['label' => $label !== '' ? $label : 'Blank', 'kind' => $s['kind'], 'source' => $s['source'], 'anchor' => $anchor];
         };
         $previous = '';
+        $skip = [];
+        foreach ($doc->grids() as $g) { // SF-3d: register tables, filled one learner per row
+            $out[] = ['label' => 'Register: '.implode(', ', $g['headings']), 'kind' => 'grid', 'source' => null, 'anchor' => ['type' => 'table', 't' => $g['t'],
+                'cols' => array_map(fn (string $h) => ['label' => mb_substr($h, 0, 60), 'source' => FieldDictionary::suggestRow($h)], $g['headings'])]];
+            foreach ($g['rows'] as $row) {
+                foreach ($row as $p) {
+                    if ($p !== null) {
+                        $skip[$p] = true;
+                    }
+                }
+            }
+        }
         foreach ($doc->paragraphs() as $i => $_) {
+            if (isset($skip[$i])) {
+                continue;
+            }
             $text = $doc->text($i);
             if ($doc->isHeading($i)) {
                 $section = trim($text);
