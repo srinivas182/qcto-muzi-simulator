@@ -25,7 +25,7 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-scr
 FROM dunglas/frankenphp:1-php8.3-bookworm
 RUN install-php-extensions pdo_pgsql pgsql redis intl zip gd bcmath opcache pcntl \
  && apt-get update && apt-get install -y --no-install-recommends postgresql-client curl libcap2-bin poppler-utils antiword catdoc tesseract-ocr tesseract-ocr-eng ffmpeg \
-    libreoffice-writer-nogui pdftk-java fonts-liberation fonts-dejavu-core \
+    libreoffice-writer-nogui libreoffice-calc-nogui pdftk-java fonts-liberation fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/* \
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY deploy/php.ini "$PHP_INI_DIR/conf.d/zz-simuwork.ini"

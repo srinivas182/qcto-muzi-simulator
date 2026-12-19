@@ -130,6 +130,52 @@ final class DocumentFiller
             }
         }
 
+        return $this->placeValues($out, $fields, $value, $dir);
+    }
+
+    /**
+     * SF-2: values of fields placed on a flat PDF's page are written at their place (points from the page's top-left),
+     * on a see-through layer laid over each page.
+     *
+     * @param  Collection<int, DocumentTemplateField>  $fields
+     */
+    private function placeValues(string $pdf, Collection $fields, callable $value, string $dir): string
+    {
+        $placed = $fields->filter(fn (DocumentTemplateField $f) => ($f->anchor['type'] ?? '') === 'pos' && $f->kind !== 'signature' && trim($value($f)) !== '');
+        if ($placed->isEmpty()) {
+            return $pdf;
+        }
+        $info = Process::timeout(30)->run(['pdfinfo', $pdf]);
+        preg_match('/^Pages:\s+(\d+)/m', $info->output(), $pages);
+        preg_match('/^Page size:\s+([\d.]+) x ([\d.]+)/m', $info->output(), $size);
+        $count = max(1, (int) ($pages[1] ?? 1));
+        [$w, $h] = [(float) ($size[1] ?? 595.28), (float) ($size[2] ?? 841.89)];
+        $esc = fn (string $t) => htmlspecialchars($t, ENT_QUOTES);
+        $html = '<html><head><style>@page{margin:0}body{margin:0;font-family:DejaVu Sans,sans-serif;color:#0b2a6b}'
+            .'.p{position:relative;width:'.$w.'pt;height:'.$h.'pt;page-break-after:always;overflow:hidden}.p:last-child{page-break-after:auto}'
+            .'.v{position:absolute;white-space:nowrap;overflow:hidden;line-height:1}</style></head><body>';
+        for ($page = 1; $page <= $count; $page++) {
+            $html .= '<div class="p">';
+            foreach ($placed->filter(fn (DocumentTemplateField $f) => (int) $f->anchor['page'] === $page) as $f) {
+                $a = $f->anchor;
+                $font = max(7.0, min(10.0, (float) $a['h'] * 0.85));
+                $html .= '<div class="v" style="left:'.(float) $a['x'].'pt;top:'.(float) $a['y'].'pt;width:'.(float) $a['w'].'pt;font-size:'.$font.'pt">'.$esc($value($f)).'</div>';
+            }
+            $html .= '</div>';
+        }
+        $options = new Options;
+        $options->set('isRemoteEnabled', false);
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html.'</body></html>');
+        $dompdf->setPaper([0, 0, $w, $h]);
+        $dompdf->render();
+        file_put_contents($dir.'/values.pdf', (string) $dompdf->output());
+        $out = $dir.'/placed.pdf';
+        $run = Process::timeout(60)->run(['pdftk', $pdf, 'multistamp', $dir.'/values.pdf', 'output', $out]);
+        if (! $run->successful() || ! is_file($out)) {
+            throw new RuntimeException('The values could not be written on the form.');
+        }
+
         return $out;
     }
 

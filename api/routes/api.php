@@ -298,6 +298,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/{template}/versions/{version}/file', [TemplateController::class, 'download'])->middleware('throttle:60,1')->name('download');
                 Route::get('/{template}/versions/{version}/fields', [TemplateController::class, 'fields'])->name('fields');
                 Route::put('/{template}/versions/{version}/fields', [TemplateController::class, 'confirmFields'])->name('fields.confirm');
+                Route::get('/{template}/versions/{version}/pages/{page}', [TemplateController::class, 'page'])->whereNumber('page')->middleware('throttle:120,1')->name('page'); // SF-2
                 Route::get('/{template}/versions/{version}/preview', [TemplateController::class, 'preview'])->middleware('throttle:20,1')->name('preview');
                 Route::post('/{template}/retire', [TemplateController::class, 'retire'])->name('retire');
                 Route::post('/{template}/copy', [TemplateController::class, 'copy'])->name('copy');
@@ -595,6 +596,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/{template}/versions/{version}/file', [TemplateController::class, 'download'])->middleware('throttle:60,1')->name('download');
                 Route::get('/{template}/versions/{version}/fields', [TemplateController::class, 'fields'])->name('fields');
                 Route::put('/{template}/versions/{version}/fields', [TemplateController::class, 'confirmFields'])->name('fields.confirm');
+                Route::get('/{template}/versions/{version}/pages/{page}', [TemplateController::class, 'page'])->whereNumber('page')->middleware('throttle:120,1')->name('page'); // SF-2
                 Route::get('/{template}/versions/{version}/preview', [TemplateController::class, 'preview'])->middleware('throttle:20,1')->name('preview');
                 Route::post('/{template}/retire', [TemplateController::class, 'retire'])->name('retire');
                 Route::post('/{template}/accept', [TemplateController::class, 'accept'])->name('accept');

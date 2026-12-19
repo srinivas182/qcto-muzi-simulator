@@ -83,6 +83,11 @@ final class TemplateLibrary
         $type = TemplateFiles::check($file);
         $raw = (string) file_get_contents((string) $file->getRealPath());
         $name = Str::limit(preg_replace('/[^\w .()-]+/u', '_', $file->getClientOriginalName()) ?: "template.{$type}", 190, '');
+        if ($type === 'xlsx' || $type === 'xls') { // SF-2: an Excel form is kept as a PDF; its fields are placed on the page
+            $raw = SpreadsheetPdf::convert($raw, $type);
+            $type = 'pdf';
+            $name = Str::limit(pathinfo($name, PATHINFO_FILENAME), 185, '').'.pdf';
+        }
 
         return $this->storeVersion($template, $raw, $type, $name, $actor, $meta);
     }

@@ -66,7 +66,7 @@ final class FieldDictionary
     private const WORDS = [
         'id_number' => '/\b(id|identity)\b.*\b(no|number|nr)\b|\bid\s*no\b|\bidentity\b|\bid number\b|\bpassport\b/', 'date_of_birth' => '/\b(birth|dob)\b/',
         'surname' => '/\b(surname|last name|family name)\b/', 'first_names' => '/\b(first names?|forenames?|given names?|initials and names)\b/', 'full_name' => '/\b(full names?|name and surname|names?)\b/',
-        'gender' => '/\b(gender|sex)\b/', 'phone' => '/\b(phone|cell|mobile|tel|telephone|contact number)\b/', 'email' => '/\be-?mail\b/', 'address' => '/\baddress\b/',
+        'gender' => '/\b(gender|sex)\b/', 'phone' => '/\b(phone|cell|mobile|tel|telephone|contact number)\b/', 'email' => '/\be-?\s?mail\b/', 'address' => '/\baddress\b/',
         'saqa_id' => '/\bsaqa\b|\bqualification id\b/', 'nqf_level' => '/\bnqf\b|\blevel\b/', 'credits' => '/\bcredits?\b/',
         'registration_number' => '/\b(registration|reg)\b.*\b(no|number)\b|\bregistration\b|\bcompany no\b/', 'sdl_number' => '/\bsdl\b|\blevy\b/',
         'accreditation_number' => '/\baccreditation\b/', 'contract_number' => '/\bcontract\b.*\b(no|number)\b/', 'funding_seta' => '/\bseta\b/', 'allowance' => '/\b(allowance|stipend)\b/',
@@ -86,7 +86,11 @@ final class FieldDictionary
         if (preg_match('/\b(signature|signed|sign)\b/', $l)) {
             return ['source' => 'sign.'.($party !== null && in_array($party, self::SIGNERS, true) ? $party : 'learner'), 'kind' => 'signature'];
         }
+        if (preg_match('/\b(middle names?|previous (last )?names?|maiden)\b/', $l)) {
+            return ['source' => null, 'kind' => 'text']; // SF-2: not kept on the learner record
+        }
         $direct = [
+            '/\b(qualification|programme|program)\s+title\b/' => 'programme.title', // SF-2: "SAQA qualification title" is the title, not the ID
             '/\bsaqa\b/' => 'programme.saqa_id', '/\bnqf\b/' => 'programme.nqf_level', '/\bsdl\b/' => 'employer.sdl_number', '/\baccreditation\b/' => 'provider.accreditation_number',
             '/\b(statement of results|sor)\b.*\b(no|number)\b/' => 'enrolment.sor_number', '/\b(quality partner|assessment centre|eisa)\b/' => 'programme.quality_partner',
             '/\b(qualification|programme|program|learnership|skills programme)\b.*\b(title|name)\b|^(qualification|programme|program|learnership)$/' => 'programme.title',

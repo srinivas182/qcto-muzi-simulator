@@ -17,12 +17,16 @@ filled in automatically. Muzi is sending the rest.
 | extra | External moderation report (SSETA evaluator's) | PDF with real data | Reference: what the evaluator checks, for the moderation readiness checklist (SF-4) |
 | extra | Site-visit declaration (SSETA) | flat PDF with names | Reference only |
 
+**Already in the Technical Support pack (Muzi, 19 Dec 2026):**
+- The assessments carry their own cover pages: pre-assessment / assessment plan, declaration of authenticity
+  (22 assessments) and the appeal section. SF-3 takes these from the pack as templates instead of new forms.
+- The WIL logbook is the "Level 4 Workplace Logbook" (Word) in the pack.
+- Services SETA's online external moderation request form (with the SDP checklist) was received separately.
+
 **Still to come from Muzi:**
+- the exit verification pack (SoR/transcript spreadsheet, bulk upload spreadsheet, verification report). It isn't
+  in the zips received so far; only a MICT SETA verification report (PDF) is;
 - the induction checklist;
-- the declaration of authenticity, assessment plan and appeals form;
-- the logbook and mentor checklist;
-- the ETQA results spreadsheet;
-- the exit verification application;
 - the Statement of Work Experience;
 - the EISA requirements and form;
 - the SETA enrolment report;
@@ -89,3 +93,39 @@ Until each arrives, the platform's starter template for that kind stays in use.
   general form comes first.
 - Test: `TemplateLibraryTest::test_the_form_of_the_programmes_seta_is_chosen`. Documents, Exit, Projects,
   Assessment, Learners and Workplace suites: 53 passed. PHPStan clean.
+
+## SF-2 report (19 Dec 2026)
+
+**Flat PDFs**
+- A PDF with no form fields is read line by line with positions (`pdftotext -bbox-layout`).
+- A line that reads like a label gets a field just to its right, with the suggested value.
+- Muzi's 6-page Services SETA enrolment form gets about 50 suggestions.
+- The dictionary was tightened:
+  - "E-MAIL ADDRESS" → email;
+  - "SAQA qualification title" → title, not the SAQA ID;
+  - middle and previous names are left blank, as they're not on the learner record.
+
+**Excel**
+- .xlsx, and .xls checked by its content and name, is turned into a PDF on upload (LibreOffice Calc, macros
+  never run).
+- The Docker image adds `libreoffice-calc-nogui`.
+
+**Placing fields**
+- The fields drawer shows each page (72 dpi, so one pixel is one point).
+- HQ picks a field and clicks to move it, places a new one from the field list, or takes a suggested one off.
+- The API accepts `anchor` moves, `remove`, and `add`.
+
+**Filling**
+- Placed values are written on a see-through layer over each page (dompdf + `pdftk multistamp`).
+- The document number and the locked Mayura footer are stamped as before.
+
+**Tests**
+- New API tests: a flat form (suggest, move, add, remove, learner's document) and an Excel upload. Documents
+  suite: 8 passed.
+- New web test: placing on a page. Templates: 4 passed.
+
+**Next (SF-3)**
+- Srini uploads the blank Services SETA forms and checks the fields: enrolment, termination, facilitation report,
+  and the external moderation request.
+- The assessment cover pages and the logbook come from the TS pack.
+- Tick boxes and register row grids.
