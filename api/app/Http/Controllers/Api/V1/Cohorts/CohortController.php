@@ -54,10 +54,13 @@ final class CohortController extends Controller
         $programmeIds = LicencePool::query()->where('status', LicencePool::ACTIVE)->distinct()->pluck('programme_id');
         $staff = User::query()->where('status', User::STATUS_ACTIVE)->orderBy('name')->get()->filter(fn (User $u) => $u->hasPermission('classes.view'));
 
+        $centres = Centre::query()->orderBy('name')->get(['id', 'name']);
+
         return response()->json(['data' => [
-            'centres' => Centre::query()->orderBy('name')->get(['id', 'name']),
+            'centres' => $centres,
             'programmes' => Programme::query()->whereIn('id', $programmeIds)->orderBy('position')->get(['id', 'code', 'title'])
-                ->map(fn (Programme $p) => ['id' => $p->id, 'code' => $p->code, 'title' => $p->title, 'free_seats' => $this->freeSeats($p->id)]),
+                ->map(fn (Programme $p) => ['id' => $p->id, 'code' => $p->code, 'title' => $p->title, 'free_seats' => $this->freeSeats($p->id),
+                    'free_by_centre' => $centres->mapWithKeys(fn (Centre $c) => [$c->id => $this->freeSeats($p->id, $c->id)])]), // CP-1
             'staff' => $staff->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values(),
         ]]);
     }
@@ -71,7 +74,7 @@ final class CohortController extends Controller
 
         return response()->json(['data' => CohortPresenter::summary($cohort, $counts) + [
             'join_code' => $cohort->join_code,
-            'free_seats' => $this->freeSeats($cohort->programme_id),
+            'free_seats' => $this->freeSeats($cohort->programme_id, $cohort->centre_id),
             'enrolments' => $enrolments->map(fn (Enrolment $e) => CohortPresenter::enrolment($e, $cohort))->all(),
         ]]);
     }
@@ -225,9 +228,9 @@ final class CohortController extends Controller
         return response()->json(['data' => ['enrolment_id' => $enrolment->id, 'cohort' => $enrolment->cohort->name]]);
     }
 
-    private function freeSeats(string $programmeId): int
+    private function freeSeats(string $programmeId, ?string $centreId = null): int
     {
-        return (int) $this->enrolments->openPools($programmeId)->sum(fn (LicencePool $p) => max(0, $p->seats - Enrolment::query()->where('licence_pool_id', $p->id)->where('holds_seat', true)->count()));
+        return (int) $this->enrolments->openPools($programmeId, centreId: $centreId)->sum(fn (LicencePool $p) => max(0, $p->seats - Enrolment::query()->where('licence_pool_id', $p->id)->where('holds_seat', true)->count()));
     }
 
     /** @return array<string, list<mixed>> */

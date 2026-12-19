@@ -55,7 +55,7 @@ final class BillingPresenter
     /** @return array<string, mixed> */
     public static function pool(LicencePool $p): array
     {
-        $p->loadMissing(['package', 'programme']);
+        $p->loadMissing(['package', 'programme', 'centre']);
         $used = SeatUsage::used($p);
         // Seat health: who is learning, who has a seat but has not started (and when the first seat comes back).
         $waiting = Enrolment::query()->with('cohort')->where('licence_pool_id', $p->id)->where('holds_seat', true)
@@ -66,6 +66,7 @@ final class BillingPresenter
             'id' => $p->id,
             'package' => ['code' => $p->package->code, 'name' => $p->package->name, 'min_seats' => $p->package->min_seats, 'includes_simulators' => $p->package->includes_simulators, 'includes_courses' => $p->package->includes_courses],
             'programme' => ['code' => $p->programme->code, 'title' => $p->programme->title, 'prefix' => $p->programme->prefix],
+            'centre' => $p->centre !== null ? ['id' => $p->centre->id, 'name' => $p->centre->name] : null, // CP-1
             'billing' => $p->billing,
             'term_months' => $p->term_months,
             'unit_price_cents' => $p->unit_price_cents,

@@ -84,7 +84,7 @@ function PoolCard({ pool, blocked, onTopUp }: { pool: LicencePoolItem; blocked: 
         <div className="min-w-0">
           <span className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-[12px] font-bold text-brand">{pool.programme.prefix}</span>
           <h3 className="mt-2 text-[16px] font-bold text-ink">{pool.package.name}</h3>
-          <p className="text-[13px] text-muted">{pool.programme.title}</p>
+          <p className="text-[13px] text-muted">{pool.programme.title}{pool.centre ? ` · ${pool.centre.name}` : ''}</p>
         </div>
         <Badge tone={tone}>{pool.cancel_at_period_end ? t('lic.ending') : t(`lic.status.${pool.status}` as MessageKey)}</Badge>
       </div>
@@ -180,12 +180,15 @@ function Calculator({ pkg, vatRate, blocked, onClose, onBought }: { pkg: Package
   const toast = useToast();
   const qc = useQueryClient();
   const [seats, setSeats] = useState('');
+  const [centre, setCentre] = useState('');
+  // CP-1: seats belong to a training centre (the first one unless the provider picks another).
+  const centres = useQuery({ queryKey: ['cohort-options'], queryFn: async () => (await api<{ data: { centres: { id: string; name: string }[] } }>('/cohorts/options')).data.centres, enabled: pkg !== null });
   const n = Number(seats || pkg?.min_seats || 0);
   const quote = pkg ? quotePackage(pkg, n, vatRate) : null;
   const next = pkg?.prices.find((b) => b.from_seats > n);
   const close = () => { setSeats(''); onClose(); };
   const buy = useMutation({
-    mutationFn: () => api<{ invoice: InvoiceRow }>('/orders', { method: 'POST', body: { package: pkg!.code, seats: n } }),
+    mutationFn: () => api<{ invoice: InvoiceRow }>('/orders', { method: 'POST', body: { package: pkg!.code, seats: n, centre_id: centre || centres.data?.[0]?.id || null } }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['licences'] });
       void qc.invalidateQueries({ queryKey: ['invoices'] });
@@ -207,6 +210,13 @@ function Calculator({ pkg, vatRate, blocked, onClose, onBought }: { pkg: Package
             <div className="w-40"><input id="shop-seats" type="number" min={pkg.min_seats} value={seats || String(pkg.min_seats)} onChange={(e) => setSeats(e.target.value)} className={inputClass} /></div>
             <p className="mt-1.5 text-[13px] text-muted">{t('pkg.minSeats', { n: pkg.min_seats })}{pkg.billing === 'term' ? ` · ${t('pkg.termOf', { n: pkg.term_months ?? 0 })}` : ` · ${t('pkg.monthly')}`}</p>
           </div>
+          {(centres.data?.length ?? 0) > 1 && (
+            <label className="block text-[13px] font-semibold text-ink">{t('lic.forCentre')}
+              <select className={cx(inputClass, 'mt-1.5')} value={centre || centres.data![0]!.id} onChange={(e) => setCentre(e.target.value)}>
+                {centres.data!.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          )}
           <Card className="p-4">
             {quote ? <QuoteLines quote={quote} billing={pkg.billing} /> : <p className="text-[14px] text-muted">{t('shop.tooFew', { n: pkg.min_seats })}</p>}
             {quote && next && <p className="mt-3 rounded-lg bg-brand-soft px-3 py-2 text-[13px] font-medium text-brand">{t('shop.nextBand', { n: next.from_seats - n, seats: next.from_seats })}</p>}

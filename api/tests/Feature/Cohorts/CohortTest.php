@@ -107,11 +107,28 @@ final class CohortTest extends AccessTestCase
         [$a, $b, $c, $d] = $this->learners(4);
 
         $this->enrol($cohort, [$a, $b, $c, $d])->assertUnprocessable()
-            ->assertJsonPath('errors.learners.0', 'Only 3 seats are free for this programme; you picked 4. Buy 1 more seats or pick fewer learners.');
+            ->assertJsonPath('errors.learners.0', 'Only 3 seats are free for this programme at Main campus; you picked 4. Buy 1 more seats for this centre or pick fewer learners.');
         $this->enrol($cohort, [$a, $b])->assertOk()->assertJsonPath('data.enrolled', 2);
         $this->enrol($cohort, [$a, $c])->assertOk()->assertJsonPath('data.enrolled', 1)->assertJsonPath('data.skipped.0.reason', 'Already enrolled on this programme.');
         $this->fresh()->getJson($this->url("/cohorts/{$cohort}"), $this->bearer($this->admin))->assertOk()->assertJsonPath('data.learners', 3)->assertJsonPath('data.free_seats', 0);
         $this->assertSame(3, $this->in($this->ubuntu, fn () => SeatUsage::used(LicencePool::query()->firstOrFail())));
+    }
+
+    public function test_cp1_seats_belong_to_a_centre_and_a_class_uses_only_its_centres_seats(): void
+    {
+        $durban = (string) $this->in($this->ubuntu, fn () => Centre::query()->create(['name' => 'Durban'])->id);
+        $pool = $this->pool(2);
+        $this->in($this->ubuntu, fn () => LicencePool::query()->whereKey($pool->id)->update(['centre_id' => $durban])); // Durban's seats
+        $main = (string) $this->cohort()->json('data.id'); // a class at Main campus
+        [$a] = $this->learners(1);
+        $this->enrol($main, [$a])->assertUnprocessable()->assertJsonPath('errors.learners.0', 'Main campus has no seats for this programme. Buy seats for this centre in Licences & packages first.');
+
+        $options = $this->fresh()->getJson($this->url('/cohorts/options'), $this->bearer($this->admin))->assertOk()->json('data.programmes.0');
+        $this->assertSame([0, 2], [$options['free_by_centre'][$this->centre], $options['free_by_centre'][$durban]]);
+
+        // Seats not tied to any centre (a provider without centres when it bought) serve every centre.
+        $this->in($this->ubuntu, fn () => LicencePool::query()->whereKey($pool->id)->update(['centre_id' => null]));
+        $this->enrol($main, [$a])->assertOk()->assertJsonPath('data.enrolled', 1);
     }
 
     public function test_the_database_never_lets_a_pool_go_over_its_seats_even_when_two_admins_race(): void
@@ -140,7 +157,7 @@ final class CohortTest extends AccessTestCase
         $this->pool(5, $this->lebone);
         $cohort = (string) $this->cohort()->json('data.id');
         $this->enrol($cohort, $this->learners(1))->assertUnprocessable()
-            ->assertJsonPath('errors.learners.0', 'You have no active licence for this programme. Buy seats in Licences & packages first.');
+            ->assertJsonPath('errors.learners.0', 'Main campus has no seats for this programme. Buy seats for this centre in Licences & packages first.');
     }
 
     public function test_an_overdue_account_blocks_new_enrolments_but_not_learning(): void

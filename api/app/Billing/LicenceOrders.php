@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Billing;
 
 use App\Audit\AuditLogger;
+use App\Models\Centre;
 use App\Models\Invoice;
 use App\Models\LicencePool;
 use App\Models\Order;
@@ -38,7 +39,7 @@ final class LicenceOrders
     ) {}
 
     /** @return array{order: Order, invoice: Invoice} */
-    public function buy(Tenant $tenant, Package $package, int $seats, User $actor): array
+    public function buy(Tenant $tenant, Package $package, int $seats, User $actor, ?Centre $centre = null): array
     {
         $this->assertCanBuy($tenant);
         if ($package->status !== Package::PUBLISHED || $package->programme()->value('status') !== 'active') {
@@ -46,15 +47,15 @@ final class LicenceOrders
         }
         $quote = $this->prices->quote($package, $seats, 0.0);
 
-        return DB::transaction(function () use ($tenant, $package, $seats, $quote, $actor): array {
+        return DB::transaction(function () use ($tenant, $package, $seats, $quote, $actor, $centre): array {
             $pool = LicencePool::query()->create([
-                'package_id' => $package->id, 'programme_id' => $package->programme_id, 'billing' => $package->billing,
+                'package_id' => $package->id, 'programme_id' => $package->programme_id, 'centre_id' => $centre?->id, 'billing' => $package->billing,
                 'term_months' => $package->term_months, 'unit_price_cents' => $quote['unit_price_cents'],
                 'seats' => 0, 'seats_next_month' => $package->billing === Package::MONTHLY ? $seats : null, 'status' => LicencePool::PENDING,
             ]);
 
             if ($package->billing === Package::TERM) {
-                $line = $this->line("{$package->name}: {$seats} seats for {$package->term_months} months", $seats, $quote['unit_price_cents']);
+                $line = $this->line("{$package->name}".($centre !== null ? " ({$centre->name})" : '').": {$seats} seats for {$package->term_months} months", $seats, $quote['unit_price_cents']);
                 $period = null;
             } else {
                 [$unit, $from, $to, $days, $of] = self::restOfMonth($quote['unit_price_cents']);

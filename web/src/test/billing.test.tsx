@@ -43,8 +43,24 @@ describe('Provider licences and invoices', () => {
     fireEvent.change(screen.getByLabelText('How many learners?'), { target: { value: '60' } });
     fireEvent.click(screen.getByRole('button', { name: /^Buy for R\s144\s900,00$/ }));
 
-    await waitFor(() => expect(bodyOf(calls, '/orders')).toEqual({ package: 'ts-12', seats: 60 }));
+    await waitFor(() => expect(bodyOf(calls, '/orders')).toEqual({ package: 'ts-12', seats: 60, centre_id: null }));
     expect(await screen.findByText(/^Invoice INV-000001 for R\s144\s900,00 created$/)).toBeInTheDocument();
+  });
+
+  it('CP-1: with more than one centre, seats are bought for the centre picked', async () => {
+    const calls = mockApi({
+      '/shop': { data: [pkg], vat_rate: 15 },
+      '/licences': { data: [pool({ centre: { id: 'c1', name: 'Soweto' } })], past: [], account },
+      '/cohorts/options': { data: { centres: [{ id: 'c1', name: 'Soweto' }, { id: 'c2', name: 'Durban' }], programmes: [], staff: [] } },
+      '/orders': { invoice: { ...invoice }, pool: pool({ status: 'pending', seats: 0, seats_next_month: null }) },
+    }, session({ permissions: ['licences.manage'], navigation: nav('admin', 'admin.licences') }));
+    renderAt('/admin/licences');
+    expect(await screen.findByText(/Soweto/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Shop' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Get a price' }));
+    fireEvent.change(await screen.findByLabelText('For training centre'), { target: { value: 'c2' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Buy for/ }));
+    await waitFor(() => expect(bodyOf(calls, '/orders')).toEqual({ package: 'ts-12', seats: 10, centre_id: 'c2' }));
   });
 
   it('shows seat use and end date, and stops buying when the account is blocked', async () => {

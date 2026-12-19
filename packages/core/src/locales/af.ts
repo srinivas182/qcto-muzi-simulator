@@ -985,6 +985,7 @@ const af: Messages = {
   'lic.tab.licences': "My lisensies",
   'lic.tab.shop': "Winkel",
   'lic.buy': "Koop sitplekke",
+  'lic.forCentre': "Vir opleidingsentrum",
   'lic.buyFor': "Koop vir {amount}",
   'lic.none': "Nog geen lisensies nie. Koop sitplekke vir 'n program om leerders te begin inskryf.",
   'lic.browse': "Blaai deur pakkette",
