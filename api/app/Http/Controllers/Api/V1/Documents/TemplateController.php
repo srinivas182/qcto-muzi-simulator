@@ -152,16 +152,17 @@ final class TemplateController extends Controller
             'fields.*.id' => ['required', 'uuid'],
             'fields.*.source' => ['nullable', 'string', 'max:60'],
             'fields.*.required' => ['nullable', 'boolean'],
-            'fields.*.remove' => ['nullable', 'boolean'],
+            'fields.*.remove' => ['nullable', 'boolean'], 'fields.*.match' => ['nullable', 'string', 'max:80'], // SF-3d: the option a tick box stands for
             'fields.*.anchor' => ['nullable', 'array'], 'fields.*.anchor.x' => ['numeric'], 'fields.*.anchor.y' => ['numeric'], 'fields.*.anchor.w' => ['numeric'], 'fields.*.anchor.h' => ['numeric'],
             'add' => ['sometimes', 'array', 'max:200'], 'add.*.label' => ['nullable', 'string', 'max:160'], 'add.*.source' => ['nullable', 'string', 'max:60'], 'add.*.required' => ['nullable', 'boolean'],
             'add.*.anchor' => ['required', 'array'], 'add.*.anchor.page' => ['required', 'integer', 'min:1', 'max:50'], 'add.*.anchor.x' => ['required', 'numeric'], 'add.*.anchor.y' => ['required', 'numeric'],
             'add.*.anchor.w' => ['nullable', 'numeric'], 'add.*.anchor.h' => ['nullable', 'numeric'],
+            'add.*.kind' => ['nullable', 'in:text,tick'], 'add.*.match' => ['nullable', 'string', 'max:80'], // SF-3d: a tick box placed on a flat PDF
         ]);
         abort_if(($data['add'] ?? []) !== [] && $version->file_type !== 'pdf', 422, 'Fields are placed by hand only on PDF forms.');
-        /** @var list<array{id: string, source?: string|null, required?: bool, remove?: bool, anchor?: array<string, mixed>}> $changes */
+        /** @var list<array{id: string, source?: string|null, required?: bool, remove?: bool, anchor?: array<string, mixed>, match?: string|null}> $changes */
         $changes = $data['fields'];
-        /** @var list<array{label?: string, source?: string|null, required?: bool, anchor: array<string, mixed>}> $added */
+        /** @var list<array{label?: string, source?: string|null, required?: bool, anchor: array<string, mixed>, kind?: string, match?: string|null}> $added */
         $added = $data['add'] ?? [];
         $fields->confirm($version, $changes, $added);
         $audit->record('template.fields_confirmed', $template, null, ['version' => $version->number], $this->actor($request));

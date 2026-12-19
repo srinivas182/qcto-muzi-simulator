@@ -8,7 +8,7 @@ import type { Place } from './TemplatePages';
 
 const TemplatePages = lazy(() => import('./TemplatePages').then((m) => ({ default: m.TemplatePages })));
 
-type Field = { id: string; position: number; label: string; kind: 'text' | 'date' | 'signature'; source: string | null; source_label: string | null; suggested: string | null; required: boolean; locked: boolean; place?: Place | null; moved?: boolean; isNew?: boolean };
+type Field = { id: string; position: number; label: string; kind: 'text' | 'date' | 'signature' | 'tick'; source: string | null; source_label: string | null; suggested: string | null; required: boolean; locked: boolean; place?: Place | null; moved?: boolean; isNew?: boolean; match?: string | null };
 type Data = { fields: Field[]; confirmed: boolean; published: boolean; editable: boolean; dictionary: { key: string; label: string }[]; pages?: { w: number; h: number }[] };
 
 /**
@@ -26,9 +26,9 @@ export default function TemplateFields({ base, templateId, versionId, title, onC
   useEffect(() => { if (q.data) { setRows(q.data.fields); setRemoved([]); } }, [q.data]);
   const save = useMutation({
     mutationFn: (fields: Field[]) => api<{ data: Data }>(url, { method: 'PUT', body: {
-      fields: [...fields.filter((f) => !f.isNew).map((f) => ({ id: f.id, source: f.source, required: f.required, ...(f.moved && f.place ? { anchor: f.place } : {}) })), ...removed.map((id) => ({ id, remove: true }))],
+      fields: [...fields.filter((f) => !f.isNew).map((f) => ({ id: f.id, source: f.source, required: f.required, ...(f.moved && f.place ? { anchor: f.place } : {}), ...(f.kind === 'tick' ? { match: f.match ?? null } : {}) })), ...removed.map((id) => ({ id, remove: true }))],
       // SF-2: fields HQ placed by hand on a flat PDF
-      add: fields.filter((f) => f.isNew).map((f) => ({ label: f.label, source: f.source, required: f.required, anchor: f.place })),
+      add: fields.filter((f) => f.isNew).map((f) => ({ label: f.label, source: f.source, required: f.required, anchor: f.place, ...(f.kind === 'tick' ? { kind: 'tick', match: f.match ?? null } : {}) })),
     } }),
     onSuccess: () => { toast(t('dt.fieldsSaved')); void qc.invalidateQueries({ queryKey: ['template-fields', versionId] }); void qc.invalidateQueries({ queryKey: ['templates'] }); onClose(); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
@@ -52,14 +52,14 @@ export default function TemplateFields({ base, templateId, versionId, title, onC
                 fields={rows.filter((f) => f.place).map((f) => ({ id: f.id, label: f.label, source: f.source, place: f.place ?? null, isNew: f.isNew }))}
                 onMove={(id, place) => set(id, { place, moved: true })}
                 onRemove={(id) => { setRows((r) => r.filter((f) => f.id !== id)); if (!id.startsWith('new-')) setRemoved((x) => [...x, id]); }}
-                onAdd={(source, place) => setRows((r) => [...r, { id: `new-${Date.now()}`, position: r.length, label: d.dictionary.find((o) => o.key === source)?.label ?? source, kind: 'text', source, source_label: null, suggested: null, required: true, locked: false, place, isNew: true }])} />
+                onAdd={(source, place, tick) => setRows((r) => [...r, { id: `new-${Date.now()}`, position: r.length, label: (tick ? `${t('dt.kindTick')}: ` : '') + (d.dictionary.find((o) => o.key === source)?.label ?? source), kind: tick ? 'tick' : 'text', source, source_label: null, suggested: null, required: !tick, locked: false, place, isNew: true, match: tick ? '' : null }])} />
             </Suspense>
           )}
           <ul className="divide-y divide-line rounded-xl border border-line">
             {rows.map((f) => (
               <li key={f.id} className="space-y-1.5 px-3 py-2.5 text-[13px]" aria-label={f.label}>
                 <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">{f.label}
-                  {f.kind !== 'text' && <Badge>{t(f.kind === 'date' ? 'dt.kindDate' : 'dt.kindSign')}</Badge>}
+                  {f.kind !== 'text' && <Badge>{t(f.kind === 'date' ? 'dt.kindDate' : f.kind === 'tick' ? 'dt.kindTick' : 'dt.kindSign')}</Badge>}
                   {f.locked && <span className="inline-flex items-center gap-1 text-[12px] font-normal text-muted"><Lock className="size-3" />{t('dt.lockedByHq')}</span>}
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
@@ -69,6 +69,12 @@ export default function TemplateFields({ base, templateId, versionId, title, onC
                   </select>
                   <label className="inline-flex items-center gap-1.5"><input type="checkbox" disabled={!d.editable || f.locked} checked={f.required} onChange={(e) => set(f.id, { required: e.target.checked })} />{t('dt.requiredField')}</label>
                 </div>
+                {f.kind === 'tick' && ( // SF-3d: the option this box stands for
+                  <label className="flex flex-wrap items-center gap-2 text-[12px] text-muted">{t('dt.standsFor')}
+                    <input className={`${inputClass} h-8 max-w-[14rem] text-[13px]`} disabled={!d.editable} value={f.match ?? ''} aria-label={`${t('dt.standsFor')}: ${f.label}`} title={t('dt.standsForHint')}
+                      onChange={(e) => set(f.id, { match: e.target.value })} />
+                  </label>
+                )}
                 {f.suggested && f.suggested !== f.source && <p className="text-[12px] text-muted">{t('dt.suggestedWas', { label: d.dictionary.find((o) => o.key === f.suggested)?.label ?? f.suggested })}</p>}
               </li>
             ))}

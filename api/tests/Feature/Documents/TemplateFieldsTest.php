@@ -6,6 +6,7 @@ namespace Tests\Feature\Documents;
 
 use App\Documents\GeneratedDocuments;
 use App\Documents\TemplateLibrary;
+use App\Documents\Tick;
 use App\Learners\IdNumbers;
 use App\Models\Centre;
 use App\Models\Cohort;
@@ -90,6 +91,13 @@ final class TemplateFieldsTest extends AccessTestCase
             .$p($r('Qualification title:'))
             .$p($r('SIGNATURES', true))
             .$p($r('Signature of Learner: ____________ Date: __________'));
+
+        return $this->docx('MICT learnership agreement.docx', $body);
+    }
+
+    /** A minimal Word file with this body. */
+    private function docx(string $name, string $body): UploadedFile
+    {
         $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'.$body.'<w:sectPr/></w:body></w:document>';
         $path = (string) tempnam(sys_get_temp_dir(), 'seta');
         $zip = new ZipArchive;
@@ -99,7 +107,7 @@ final class TemplateFieldsTest extends AccessTestCase
         $zip->addFromString('word/document.xml', $xml);
         $zip->close();
 
-        return UploadedFile::fake()->createWithContent('MICT learnership agreement.docx', (string) file_get_contents($path));
+        return UploadedFile::fake()->createWithContent($name, (string) file_get_contents($path));
     }
 
     private function pdfText(string $bytes): string
@@ -194,6 +202,61 @@ final class TemplateFieldsTest extends AccessTestCase
         $this->assertSame($own['id'], app(TemplateLibrary::class)->current('appeal')?->id);
         app(TenantContext::class)->clear();
         $this->assertInstanceOf(GeneratedDocuments::class, app(GeneratedDocuments::class));
+    }
+
+    public function test_tick_boxes_are_found_in_word_and_pdf_forms_and_ticked_from_the_learners_profile(): void
+    {
+        app(TenantContext::class)->runAs($this->ubuntu, function (): void {
+            $l = Learner::query()->where('surname', 'Ndlovu')->firstOrFail();
+            $l->equity_encrypted = 'BA';
+            $l->disability_encrypted = ['status' => 'N'];
+            $l->citizen_status = 'SA';
+            $l->save();
+        });
+        $p = fn (string $t) => '<w:p><w:r><w:t xml:space="preserve">'.htmlspecialchars($t, ENT_XML1).'</w:t></w:r></w:p>';
+        $word = $this->docx('Services SETA enrolment form.docx', $p('LEARNER ENROLMENT').$p('Surname: ____________').$p('Gender: ☐ Male ☐ Female')
+            .$p('Population group: African ☐ Coloured ☐ Indian ☐ White ☐').$p('Disability: ☐ Yes ☐ No').$p('Citizenship: ☐ SA citizen ☐ Other'));
+        $own = $this->fresh()->post($this->url('/templates'), ['kind' => 'mentor_checklist', 'title' => 'Enrolment form', 'file' => $word], $this->h($this->tp))->assertCreated()->json('data');
+        $base = "/templates/{$own['id']}/versions/{$own['draft']['id']}";
+        $fields = $this->fresh()->getJson($this->url("{$base}/fields"), $this->h($this->tp))->assertOk()->json('data.fields');
+        $ticks = collect($fields)->where('kind', 'tick')->map(fn ($f) => [$f['label'], $f['source'], $f['match'], $f['required']])->values()->all();
+        $this->assertSame([
+            ['Gender: Male', 'learner.gender', 'Male', false], ['Gender: Female', 'learner.gender', 'Female', false],
+            ['Population group: African', 'learner.equity', 'African', false], ['Population group: Coloured', 'learner.equity', 'Coloured', false],
+            ['Population group: Indian', 'learner.equity', 'Indian', false], ['Population group: White', 'learner.equity', 'White', false],
+            ['Disability: Yes', 'learner.disabled', 'Yes', false], ['Disability: No', 'learner.disabled', 'No', false],
+            ['Citizenship: SA citizen', 'learner.citizenship', 'SA citizen', false], ['Citizenship: Other', 'learner.citizenship', 'Other', false],
+        ], $ticks);
+        // HQ or the provider can change what a box stands for.
+        $other = collect($fields)->firstWhere('label', 'Citizenship: Other');
+        $this->fresh()->putJson($this->url("{$base}/fields"), ['fields' => [['id' => $other['id'], 'match' => 'Permanent resident']]], $this->h($this->tp))->assertOk();
+        $this->assertSame('Permanent resident', collect($this->fresh()->getJson($this->url("{$base}/fields"), $this->h($this->tp))->json('data.fields'))->firstWhere('id', $other['id'])['match']);
+        $this->fresh()->postJson($this->url("{$base}/publish"), [], $this->h($this->tp))->assertOk();
+
+        $doc = $this->fresh()->postJson($this->url('/documents'), ['kind' => 'mentor_checklist', 'enrolment_id' => $this->enrolment, 'final' => true], $this->h($this->tp))->assertCreated()->json('data');
+        $text = $this->pdfText((string) $this->fresh()->get($this->url("/documents/{$doc['id']}/file"), $this->h($this->tp))->streamedContent());
+        $this->assertSame(4, mb_substr_count($text, Tick::TICKED)); // Male, African, No, SA citizen
+        $this->assertStringContainsString(Tick::TICKED.' Male', $text);
+        $this->assertStringContainsString('☐ Female', $text);
+        $this->assertStringContainsString('African '.Tick::TICKED, $text);
+
+        // A PDF form: check boxes and option buttons become tick boxes.
+        $pdf = $this->fresh()->post($this->url('/templates'), ['kind' => 'appeal', 'title' => 'Enrolment (PDF)', 'file' => UploadedFile::fake()->createWithContent('enrolment.pdf', (string) file_get_contents(base_path('tests/fixtures/ticks.pdf')))], $this->h($this->tp))->assertCreated()->json('data');
+        $f = collect($this->fresh()->getJson($this->url("/templates/{$pdf['id']}/versions/{$pdf['draft']['id']}/fields"), $this->h($this->tp))->json('data.fields'));
+        $this->assertSame([['gender: Male', 'learner.gender', 'Male'], ['gender: Female', 'learner.gender', 'Female'], ['disability', 'learner.disabled', null]],
+            $f->where('kind', 'tick')->map(fn ($x) => [$x['label'], $x['source'], $x['match']])->values()->all());
+    }
+
+    public function test_a_tick_compares_whole_words(): void
+    {
+        $this->assertTrue(Tick::on('Female', 'Female'));
+        $this->assertFalse(Tick::on('Female', 'Male'));
+        $this->assertTrue(Tick::on('Black African', 'African'));
+        $this->assertTrue(Tick::on('South African citizen', 'SA citizen'));
+        $this->assertFalse(Tick::on('No', 'Yes'));
+        $this->assertTrue(Tick::on('Yes', null));
+        $this->assertFalse(Tick::on('No', null));
+        $this->assertFalse(Tick::on(null, 'Female'));
     }
 
     /** SF-2: a flat PDF form (no form fields), printed the way SETA forms are. */
