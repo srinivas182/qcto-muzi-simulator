@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $number
  * @property string $kind
  * @property string|null $order_id
+ * @property string|null $plan_order_id CP-3: paying it opens the plan order
  * @property string|null $licence_pool_id
  * @property Carbon|null $period_start
  * @property Carbon|null $period_end
@@ -50,7 +51,7 @@ class Invoice extends Model
 
     public const CREDITED = 'credited';
 
-    protected $fillable = ['number', 'kind', 'order_id', 'licence_pool_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'seller', 'buyer', 'lines', 'subtotal_cents', 'vat_rate', 'vat_cents', 'total_cents', 'paid_cents', 'status', 'paid_at', 'reminder_level'];
+    protected $fillable = ['number', 'kind', 'order_id', 'plan_order_id', 'licence_pool_id', 'period_start', 'period_end', 'issue_date', 'due_date', 'seller', 'buyer', 'lines', 'subtotal_cents', 'vat_rate', 'vat_cents', 'total_cents', 'paid_cents', 'status', 'paid_at', 'reminder_level'];
 
     protected function casts(): array
     {
