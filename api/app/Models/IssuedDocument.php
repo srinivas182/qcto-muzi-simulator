@@ -27,12 +27,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon $issued_at
  * @property Carbon|null $withdrawn_at
  * @property string|null $withdrawn_reason
+ * @property string|null $path SF-3b: the issued file (private storage), when it is kept
  */
 class IssuedDocument extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['number', 'kind', 'title', 'subject_type', 'subject_id', 'centre_id', 'code', 'sha256', 'issued_by', 'issued_at', 'withdrawn_at', 'withdrawn_reason'];
+    protected $fillable = ['number', 'kind', 'title', 'subject_type', 'subject_id', 'centre_id', 'code', 'sha256', 'issued_by', 'issued_at', 'withdrawn_at', 'withdrawn_reason', 'path'];
 
     protected function casts(): array
     {

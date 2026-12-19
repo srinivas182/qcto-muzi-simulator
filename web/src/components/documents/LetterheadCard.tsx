@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, FileSignature, ImageUp, Trash2 } from 'lucide-react';
-import { Badge, Button, Card, Drawer, Field, Skeleton, useToast } from '../ui';
+import { Badge, Button, Card, Drawer, Field, Skeleton, Switch, useToast } from '../ui';
 import { api, apiBlobGet, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
-type Settings = { signatory_name: string | null; signatory_title: string | null; seta: string | null; footer_note: string | null; logo: boolean; signature: boolean };
+type Settings = { signatory_name: string | null; signatory_title: string | null; seta: string | null; footer_note: string | null; logo: boolean; signature: boolean; acceptance_auto: boolean };
 type CentreRow = { id: string; name: string; address: string | null; phone: string | null; email: string | null };
 type Issued = { id: string; number: string; title: string; issued_at: string; withdrawn_at: string | null; withdrawn_reason: string | null; check_url: string };
 export type LetterheadData = {
@@ -54,6 +54,7 @@ export default function LetterheadCard() {
         <div className="mt-5 space-y-6">
           {missing.length > 0 && <p role="status" className="rounded-xl bg-[#FDF4E1] px-4 py-3 text-[14px] text-[#8A5A00] dark:bg-[#8A5A00]/25 dark:text-[#F5C46B]">{t('lhd.missing', { list: missing.join(', ') })}</p>}
           <SignatoryForm key={JSON.stringify(d.settings)} settings={d.settings} onSaved={done} onError={fail} />
+          <AutoLetters on={d.settings.acceptance_auto} onSaved={done} onError={fail} />
           <div className="grid gap-4 sm:grid-cols-2">
             <ImageSlot which="logo" on={d.settings.logo} onDone={done} onError={fail} />
             <ImageSlot which="signature" on={d.settings.signature} onDone={done} onError={fail} />
@@ -103,6 +104,18 @@ function SignatoryForm({ settings, onSaved, onError }: { settings: Settings; onS
       <Field label={t('lhd.footer')} hint={t('lhd.footerHint')} value={f.footer_note} onChange={set('footer_note')} />
       <div className="sm:col-span-2"><Button type="submit" loading={save.isPending}>{t('lhd.save')}</Button></div>
     </form>
+  );
+}
+
+/** SF-3b: send the letter of registration and acceptance when a learner is placed in a class (on by default). */
+function AutoLetters({ on, onSaved, onError }: { on: boolean; onSaved: (d: LetterheadData) => void; onError: (e: unknown) => void }) {
+  const { t } = useI18n();
+  const save = useMutation({ mutationFn: async (next: boolean) => (await api<{ data: LetterheadData }>('/letterhead', { method: 'PUT', body: { acceptance_auto: next } })).data, onSuccess: onSaved, onError });
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-4">
+      <div><p className="text-[14px] font-semibold text-ink">{t('lhd.auto')}</p><p className="mt-0.5 text-[13px] text-muted">{t('lhd.autoHint')}</p></div>
+      <Switch checked={on} label={t('lhd.auto')} disabled={save.isPending} onChange={(next) => save.mutate(next)} />
+    </div>
   );
 }
 

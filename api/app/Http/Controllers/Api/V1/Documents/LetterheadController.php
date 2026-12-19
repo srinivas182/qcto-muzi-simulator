@@ -35,8 +35,9 @@ final class LetterheadController extends Controller
         $data = $request->validate([
             'signatory_name' => ['sometimes', 'nullable', 'string', 'max:120'], 'signatory_title' => ['sometimes', 'nullable', 'string', 'max:120'],
             'seta' => ['sometimes', 'nullable', 'string', 'max:120'], 'footer_note' => ['sometimes', 'nullable', 'string', 'max:240'],
+            'acceptance_auto' => ['sometimes', 'boolean'],
         ]);
-        /** @var array{signatory_name?: string|null, signatory_title?: string|null, seta?: string|null, footer_note?: string|null} $data */
+        /** @var array{signatory_name?: string|null, signatory_title?: string|null, seta?: string|null, footer_note?: string|null, acceptance_auto?: bool} $data */
         Letterhead::save($this->tenant(), $data);
         $this->audit->record('letterhead.updated', $this->tenant(), null, ['fields' => array_keys($data)], $this->actor($request));
 

@@ -16,7 +16,7 @@
   .lh-foot table { width: 100%; border-collapse: collapse; }
   .lh-foot td { vertical-align: top; padding-top: 3pt; }
   .lh-qr img { width: 15mm; height: 15mm; }
-  .lh-sign { margin-top: 18pt; }
+  .lh-sign { margin-top: 8pt; }
   .lh-sign img { max-height: 16mm; max-width: 55mm; }
   .lh-sign .line { border-top: .6pt solid #1b1d29; width: 85mm; padding-top: 2pt; font-size: 8.5pt; }
 </style>

@@ -26,7 +26,7 @@ final class Letterhead
 
     private const MAX_BYTES = 1_048_576;
 
-    /** @return array{signatory_name: string|null, signatory_title: string|null, seta: string|null, footer_note: string|null, logo: bool, signature: bool} */
+    /** @return array{signatory_name: string|null, signatory_title: string|null, seta: string|null, footer_note: string|null, logo: bool, signature: bool, acceptance_auto: bool} */
     public static function settings(Tenant $tenant): array
     {
         $s = self::raw($tenant);
@@ -35,13 +35,17 @@ final class Letterhead
             'signatory_name' => $s['signatory_name'] ?? null, 'signatory_title' => $s['signatory_title'] ?? null,
             'seta' => $s['seta'] ?? null, 'footer_note' => $s['footer_note'] ?? null,
             'logo' => isset($s['logo_path']), 'signature' => isset($s['signature_path']),
+            'acceptance_auto' => ($s['acceptance_auto'] ?? true) !== false, // SF-3b: on unless switched off
         ];
     }
 
-    /** @param array{signatory_name?: string|null, signatory_title?: string|null, seta?: string|null, footer_note?: string|null} $changes */
+    /** @param array{signatory_name?: string|null, signatory_title?: string|null, seta?: string|null, footer_note?: string|null, acceptance_auto?: bool} $changes */
     public static function save(Tenant $tenant, array $changes): void
     {
         $s = self::raw($tenant);
+        if (array_key_exists('acceptance_auto', $changes)) {
+            $s['acceptance_auto'] = (bool) $changes['acceptance_auto'];
+        }
         foreach (['signatory_name', 'signatory_title', 'seta', 'footer_note'] as $k) {
             if (array_key_exists($k, $changes)) {
                 $v = is_string($changes[$k]) ? trim($changes[$k]) : null;

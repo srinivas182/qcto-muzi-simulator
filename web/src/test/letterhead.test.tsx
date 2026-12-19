@@ -7,7 +7,7 @@ import { mockApi, nav, renderAt, session } from './harness';
 afterEach(() => vi.unstubAllGlobals());
 
 const data: LetterheadData = {
-  settings: { signatory_name: null, signatory_title: null, seta: null, footer_note: null, logo: false, signature: false },
+  settings: { signatory_name: null, signatory_title: null, seta: null, footer_note: null, logo: false, signature: false, acceptance_auto: true },
   academy: { name: 'Ubuntu Skills Academy (Pty) Ltd', registration: '2019/123456/07', accreditation: null, sdp: null, has_address: false, phone: null, email: null },
   centres: [{ id: 'c1', name: 'Soweto', address: null, phone: null, email: null }],
   issued: [{ id: 'd1', number: 'DOC-2027-000001', title: 'Statement of Work Experience', issued_at: '2027-02-01T09:00:00Z', withdrawn_at: null, withdrawn_reason: null, check_url: 'https://ubuntu.example/verify/abc' }],
@@ -33,6 +33,10 @@ describe('SF-3a letterhead', () => {
     fireEvent.change(within(card).getByLabelText('SETA line'), { target: { value: 'Services SETA accredited' } });
     fireEvent.click(within(card).getByRole('button', { name: 'Save letterhead' }));
     await waitFor(() => expect(body(calls, 'PUT', '/letterhead')).toMatchObject({ signatory_name: 'Muzi Ndlovu', seta: 'Services SETA accredited' }));
+
+    fireEvent.click(within(card).getByRole('switch', { name: 'Send acceptance letters automatically' }));
+    await waitFor(() => expect(body(calls, 'PUT', '/letterhead')).toBeDefined());
+    expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/letterhead') && String((i as RequestInit | undefined)?.body).includes('"acceptance_auto":false'))).toBe(true);
 
     const soweto = within(card).getByRole('form', { name: 'Soweto' });
     fireEvent.change(within(soweto).getByLabelText('Address'), { target: { value: '12 Vilakazi St' } });

@@ -1,14 +1,14 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRightLeft, Briefcase, Clock, LayoutGrid, Printer, Radio, RefreshCw, Search, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, Briefcase, Clock, FileText, LayoutGrid, Printer, Radio, RefreshCw, Search, UserPlus } from 'lucide-react';
 import type { CohortDetail as Detail, CohortItem, EnrolmentItem, EnrolmentStatus, LearnerItem } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { ClassPath } from '../../components/cohorts/ClassPath';
 import { QrCode } from '../../components/cohorts/QrCode';
 import { QctoCohortCard } from '../../components/qcto/QctoCohortCard';
 import { Badge, Button, Card, cx, Drawer, inputClass, Skeleton, Switch, useToast } from '../../components/ui';
-import { api, ApiError } from '../../lib/api';
+import { api, ApiError, API_BASE } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 import { WorkplaceDrawer } from '../../components/WorkplaceDrawer';
@@ -92,6 +92,8 @@ export default function CohortDetail() {
                   <Badge tone={TONE[e.status]}>{t(`coh.status.${e.status}` as MessageKey)}</Badge>
                   {enrolRight && (
                     <div className="flex gap-1">
+                      {/* SF-3b: the learner's letter of registration and acceptance, as issued */}
+                      <a href={`${API_BASE}/enrolments/${e.id}/acceptance-letter`} aria-label={t('coh.letterFor', { name: e.learner.name })} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-ink hover:bg-surface-2"><FileText className="size-4" aria-hidden />{t('coh.letter')}</a>
                       <Button size="sm" variant="ghost" icon={<Briefcase className="size-4" />} onClick={() => setPlacing(e)}>{t('wp.button')}</Button>
                       <Button size="sm" variant="ghost" icon={<ArrowRightLeft className="size-4" />} onClick={() => setMoving(e)}>{t('coh.transfer')}</Button>
                       <Button size="sm" variant="ghost" onClick={() => { const reason = window.prompt(t('coh.withdrawWhy', { name: e.learner.name })); if (reason?.trim()) withdraw.mutate({ e: e.id, reason: reason.trim() }); }}>{t('coh.withdraw')}</Button>
