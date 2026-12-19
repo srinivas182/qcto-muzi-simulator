@@ -40,6 +40,11 @@ final class ReadinessTest extends AccessTestCase
         $this->assertSame(count($ts['topics']) * 30, $ts['totals']['bank_target']);
         $this->assertGreaterThan(0, $ts['totals']['simulators']);
         $this->assertSame(['videos', 'guided', 'practice', 'job', 'bank', 'validated', 'comments'], array_values(array_intersect(array_keys($ts['topics'][0]), ['videos', 'guided', 'practice', 'job', 'bank', 'validated', 'comments'])));
+        // 19 Dec 2026: the Quiz column counts every check question, the lesson's question bank included (the topic quiz uses them all).
+        foreach ($ts['topics'] as $topic) {
+            $this->assertSame($topic['bank'], $topic['questions']);
+            $this->assertSame($topic['bank'] >= 5, $topic['has']['quiz'] ?? $topic['bank'] >= 5);
+        }
 
         // The AI's tokens this month, in rand (an estimate from the configured prices).
         config(['services.anthropic.price_in_usd_per_mtok' => 3.0, 'services.anthropic.price_out_usd_per_mtok' => 15.0, 'services.anthropic.usd_zar' => 20.0]);
