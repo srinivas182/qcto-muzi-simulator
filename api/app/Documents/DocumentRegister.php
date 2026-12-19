@@ -14,6 +14,7 @@ use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -48,9 +49,14 @@ final class DocumentRegister
         }
     }
 
-    public function seal(IssuedDocument $doc, string $bytes, ?User $actor = null): IssuedDocument
+    /** Fingerprint (and, with $keep, store privately) the issued file. */
+    public function seal(IssuedDocument $doc, string $bytes, ?User $actor = null, bool $keep = false): IssuedDocument
     {
         $doc->sha256 = hash('sha256', $bytes);
+        if ($keep) {
+            $doc->path = "documents/{$doc->tenant_id}/{$doc->id}.pdf";
+            Storage::disk('local')->put($doc->path, $bytes);
+        }
         $doc->save();
         $this->audit->record('documents.issued', $doc, null, ['number' => $doc->number, 'kind' => $doc->kind], $actor);
 

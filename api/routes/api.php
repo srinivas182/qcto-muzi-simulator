@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\V1\Billing\ShopController;
 use App\Http\Controllers\Api\V1\Billing\SignupController;
 use App\Http\Controllers\Api\V1\Cohorts\CohortController;
 use App\Http\Controllers\Api\V1\CurrentTenantController;
+use App\Http\Controllers\Api\V1\Documents\AcceptanceLetterController;
 use App\Http\Controllers\Api\V1\Documents\DocumentCheckController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\Documents\LetterheadController;
@@ -389,6 +390,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/mentor-days', [MentorController::class, 'accountDays'])->middleware('permission:attendance.confirm_workplace')->name('mentor-days.index');
             Route::post('/mentor-days', [MentorController::class, 'accountDecide'])->middleware(['permission:attendance.confirm_workplace', 'throttle:60,1'])->name('mentor-days.decide');
             Route::get('/enrolments/{enrolment}/work-experience', [LogbookController::class, 'statement'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.work-experience'); // staff, or the learner
+            // SF-3b: the letter of registration and acceptance (staff, or the learner); staff can reissue it.
+            Route::get('/enrolments/{enrolment}/acceptance-letter', [AcceptanceLetterController::class, 'show'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.acceptance');
+            Route::post('/enrolments/{enrolment}/acceptance-letter', [AcceptanceLetterController::class, 'reissue'])->whereUuid('enrolment')->middleware(['permission:learners.manage', 'throttle:20,1'])->name('enrolments.acceptance.reissue');
             Route::middleware('permission:eisa.manage')->group(function (): void {
                 Route::get('/cohorts/{cohort}/readiness', [ResultsController::class, 'cohort'])->whereUuid('cohort')->name('cohorts.readiness');
                 Route::get('/enrolments/{enrolment}/readiness', [ResultsController::class, 'show'])->whereUuid('enrolment')->name('enrolments.readiness');

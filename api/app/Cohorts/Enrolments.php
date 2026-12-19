@@ -6,6 +6,7 @@ namespace App\Cohorts;
 
 use App\Audit\AuditLogger;
 use App\Billing\LicenceOrders;
+use App\Jobs\SendAcceptanceLetters;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\Learner;
@@ -46,7 +47,7 @@ final class Enrolments
 
         $this->counts = [];
 
-        return DB::transaction(function () use ($cohort, $learnerIds, $actor): array {
+        $result = DB::transaction(function () use ($cohort, $learnerIds, $actor): array {
             $learners = Learner::query()->whereIn('id', array_unique($learnerIds))->get()->keyBy('id');
             $current = Enrolment::query()->whereIn('learner_id', $learners->keys())->where('programme_id', $cohort->programme_id)
                 ->whereIn('status', Enrolment::CURRENT)->pluck('learner_id')->flip();
@@ -100,6 +101,12 @@ final class Enrolments
 
             return ['enrolled' => $enrolled, 'skipped' => $skipped];
         });
+        if ($result['enrolled'] !== []) {
+            // SF-3b: each learner's letter of registration and acceptance, once the placement is saved.
+            SendAcceptanceLetters::dispatch($tenant->id, array_map(fn (Enrolment $e) => $e->id, $result['enrolled']), $actor->id)->afterCommit();
+        }
+
+        return $result;
     }
 
     /** Withdraw a learner. Before 10% progress the seat goes back to the pool; after that it stays used. */

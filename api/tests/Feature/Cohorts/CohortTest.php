@@ -6,20 +6,24 @@ namespace Tests\Feature\Cohorts;
 
 use App\Billing\BillingRun;
 use App\Billing\SeatUsage;
+use App\Documents\AcceptanceLetter;
 use App\Learners\IdNumbers;
 use App\Models\Centre;
 use App\Models\Enrolment;
 use App\Models\Invoice;
+use App\Models\IssuedDocument;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
 use App\Models\Tenant;
+use App\Notifications\AcceptanceLetterIssued;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
@@ -98,6 +102,38 @@ final class CohortTest extends AccessTestCase
         $this->assertMatchesRegularExpression('/^[A-HJKMNP-Z2-9]{8}$/', (string) $res->json('data.join_code'));
         $this->assertAudited('cohorts.created', ['tenant_id' => $this->ubuntu->id]);
         $this->cohort(['ends_on' => '2027-01-01'])->assertUnprocessable()->assertJsonValidationErrors('ends_on');
+    }
+
+    public function test_placed_learners_get_their_acceptance_letter_on_the_letterhead(): void
+    {
+        Storage::fake('local');
+        $this->pool(5);
+        $cohort = (string) $this->cohort()->json('data.id');
+        [$a, $b, $c] = $this->learners(3);
+        $this->in($this->ubuntu, fn () => Learner::query()->whereKey($a)->update(['email' => 'learner1@example.test']));
+
+        $this->enrol($cohort, [$a, $b])->assertOk();
+        $letters = $this->in($this->ubuntu, fn () => IssuedDocument::query()->where('kind', AcceptanceLetter::KIND)->orderBy('number')->get());
+        $this->assertCount(2, $letters); // one each; the learner without e-mail still gets a letter to download
+        $this->assertNotNull($letters[0]->path);
+        Notification::assertSentOnDemandTimes(AcceptanceLetterIssued::class, 1);
+        Notification::assertSentOnDemand(AcceptanceLetterIssued::class, fn (AcceptanceLetterIssued $n, array $channels, object $to) => $to->routes['mail'] === 'learner1@example.test' && str_starts_with($n->pdf, '%PDF'));
+
+        $enrolment = (string) $this->in($this->ubuntu, fn () => Enrolment::query()->where('learner_id', $a)->value('id'));
+        $pdf = $this->fresh()->get($this->url("/enrolments/{$enrolment}/acceptance-letter"), $this->bearer($this->admin))->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+        $this->assertSame($this->in($this->ubuntu, fn () => IssuedDocument::query()->where('subject_id', $enrolment)->value('sha256')), hash('sha256', (string) $pdf)); // exactly as sent
+
+        // Reissue: a new number, the earlier letter withdrawn (its QR check says so).
+        $number = (string) $this->fresh()->postJson($this->url("/enrolments/{$enrolment}/acceptance-letter"), [], $this->bearer($this->admin))->assertOk()->json('data.number');
+        $this->in($this->ubuntu, function () use ($enrolment, $number): void {
+            $this->assertSame($number, AcceptanceLetter::current(Enrolment::query()->findOrFail($enrolment))?->number);
+            $this->assertSame(1, IssuedDocument::query()->where('subject_id', $enrolment)->whereNotNull('withdrawn_at')->count());
+        });
+
+        // Switched off: new placements get no letter.
+        $this->fresh()->putJson($this->url('/letterhead'), ['acceptance_auto' => false], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.settings.acceptance_auto', false);
+        $this->enrol($cohort, [$c])->assertOk();
+        $this->assertSame(0, $this->in($this->ubuntu, fn () => IssuedDocument::query()->where('kind', AcceptanceLetter::KIND)->where('subject_id', Enrolment::query()->where('learner_id', $c)->value('id'))->count()));
     }
 
     public function test_enrolling_takes_seats_and_refuses_when_there_are_not_enough(): void

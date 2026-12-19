@@ -81,3 +81,16 @@ Approved by Srini, 19 Dec 2026, from Muzi's answers:
 - Web: a **Letterhead** card on Academy. It covers missing-details hints, the signatory form, logo and signature uploads, centre contacts, a preview, and the issued documents with check and withdraw. Strings in en/af/zu/xh.
 - The Statement of Work Experience is now on the letterhead (the class's centre), numbered, QR-checkable and signed by the academy signatory. Each issue is registered.
 - Tests: `LetterheadTest` (settings, upload checks, centre contacts, preview, numbering, SHA-256, public check without personal data, another academy's host can't see it, withdraw), `letterhead.test.tsx`.
+
+## SF-3b report (delivered)
+- `App\Documents\AcceptanceLetter`: the letter of registration and acceptance.
+  - One A4 page on the letterhead of the class's centre: learner, ID ending, programme, quality partner, funder, centre and address, class, start and end dates, next steps, and how to contact the centre.
+  - Signed by the academy signatory, numbered and QR-checkable.
+  - The file is kept (`issued_documents.path`), so a download is byte-for-byte what was sent.
+  - A reissue withdraws the earlier letter ("Replaced by DOC-…").
+- `SendAcceptanceLetters` job: dispatched after placements are saved (after commit). It skips learners who already have a letter and is controlled by Letterhead → "Send acceptance letters automatically" (on by default). The e-mail (`AcceptanceLetterIssued`) is sent when the learner has an address; learners without one still get a letter staff can download.
+- API:
+  - `GET /enrolments/{id}/acceptance-letter`, for staff or the learner. Staff with learners.manage get one made if a learner was placed before this sprint.
+  - `POST /enrolments/{id}/acceptance-letter` reissues the letter and e-mails it.
+- Web: a **Letter** link on each learner in the class, and the auto-send switch on the Letterhead card.
+- Tests: CohortTest `placed learners get their acceptance letter on the letterhead`, and the letterhead web test (switch).
