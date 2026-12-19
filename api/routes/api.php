@@ -39,7 +39,9 @@ use App\Http\Controllers\Api\V1\Billing\ShopController;
 use App\Http\Controllers\Api\V1\Billing\SignupController;
 use App\Http\Controllers\Api\V1\Cohorts\CohortController;
 use App\Http\Controllers\Api\V1\CurrentTenantController;
+use App\Http\Controllers\Api\V1\Documents\DocumentCheckController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
+use App\Http\Controllers\Api\V1\Documents\LetterheadController;
 use App\Http\Controllers\Api\V1\Documents\TemplateController;
 use App\Http\Controllers\Api\V1\DomainAllowedController;
 use App\Http\Controllers\Api\V1\Exit\ExitController;
@@ -197,6 +199,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
             Route::get('/checklists/{token}', [ShareController::class, 'show'])->name('checklists.show'); // read-only link a learner shared
             Route::get('/badges/{token}', [PathController::class, 'checkBadge'])->where('token', '[A-Za-z0-9]{32}')->name('badges.check'); // J2: a learner's shared unit badge
+            Route::get('/verify/{code}', DocumentCheckController::class)->where('code', '[A-Za-z0-9]{24}')->name('documents.check'); // SF-3a: the QR check, no personal data
             // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
             // U7-3c: a signer's link: code to their phone, read, type their name, share location, sign.
             Route::get('/sign/{token}', [SignLinkController::class, 'open'])->name('sign.open');
@@ -540,6 +543,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/academy', [AcademyController::class, 'show'])->middleware('permission:academy.manage')->name('academy.show');
             Route::get('/academy/addons', [AddonController::class, 'show'])->middleware('permission:academy.manage')->name('academy.addons'); // U7-3c
             Route::put('/academy/addons', [AddonController::class, 'update'])->middleware(['permission:academy.manage', 'throttle:20,1'])->name('academy.addons.update');
+            // SF-3a: the academy letterhead and its issued documents.
+            Route::middleware('permission:academy.manage')->group(function (): void {
+                Route::get('/letterhead', [LetterheadController::class, 'show'])->name('letterhead.show');
+                Route::put('/letterhead', [LetterheadController::class, 'update'])->middleware('throttle:30,1')->name('letterhead.update');
+                Route::get('/letterhead/preview', [LetterheadController::class, 'preview'])->middleware('throttle:20,1')->name('letterhead.preview');
+                Route::post('/letterhead/images/{which}', [LetterheadController::class, 'upload'])->whereIn('which', ['logo', 'signature'])->middleware('throttle:10,1')->name('letterhead.upload');
+                Route::delete('/letterhead/images/{which}', [LetterheadController::class, 'removeImage'])->whereIn('which', ['logo', 'signature'])->name('letterhead.remove');
+                Route::put('/letterhead/centres/{centre}', [LetterheadController::class, 'centre'])->whereUuid('centre')->name('letterhead.centre');
+                Route::post('/documents/issued/{document}/withdraw', [LetterheadController::class, 'withdraw'])->whereUuid('document')->middleware('throttle:20,1')->name('documents.withdraw');
+            });
             // A4: the academy's own trainers as lesson presenters (with their signed consent).
             Route::middleware('permission:academy.manage')->group(function (): void {
                 Route::get('/academy/presenters', [TrainerPresenterController::class, 'index'])->name('academy.presenters');
