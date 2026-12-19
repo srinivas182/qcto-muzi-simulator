@@ -13,6 +13,7 @@
         "laravel/octane": "^2.26",
         "laravel/sanctum": "*",
         "laravel/tinker": "^2.10.1",
+        "phpoffice/phpspreadsheet": "^4.0",
         "symfony/brevo-mailer": "^7.4",
         "symfony/http-client": "^7.4"
     },

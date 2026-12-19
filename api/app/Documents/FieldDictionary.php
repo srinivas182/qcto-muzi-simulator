@@ -282,7 +282,7 @@ final class FieldDictionary
      *
      * @return array<string, string|null>
      */
-    private static function profile(Learner $l): array
+    public static function profile(Learner $l): array
     {
         $languages = ['en' => 'English', 'af' => 'Afrikaans', 'zu' => 'isiZulu', 'xh' => 'isiXhosa', 'st' => 'Sesotho', 'tn' => 'Setswana', 'nso' => 'Sepedi',
             'ts' => 'Xitsonga', 'ss' => 'siSwati', 've' => 'Tshivenda', 'nr' => 'isiNdebele', 'sasl' => 'South African Sign Language', 'other' => 'Other'];
