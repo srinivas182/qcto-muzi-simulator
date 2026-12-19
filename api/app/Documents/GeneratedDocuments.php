@@ -44,6 +44,7 @@ final class GeneratedDocuments
     {
         /** @var Tenant $tenant */
         $tenant = $this->context->tenant();
+        $body ??= self::bodyFor($enrolment, $extra);
         $template = $this->library->current($kind, $body) ?? throw ValidationException::withMessages(['kind' => 'There is no published template for this document yet.']);
         $version = $this->library->versionFor($template, $enrolment?->cohort->starts_on) ?? throw ValidationException::withMessages(['kind' => 'This template has no version in force yet.']);
         $this->fields->detect($version);
@@ -98,7 +99,7 @@ final class GeneratedDocuments
     {
         /** @var Tenant $tenant */
         $tenant = $this->context->tenant();
-        $template = $this->library->current($kind, $body);
+        $template = $this->library->current($kind, $body ?? self::bodyFor($enrolment));
         $version = $template !== null ? $this->library->versionFor($template, $enrolment->cohort->starts_on) : null;
         if ($version === null) {
             return null;
@@ -141,6 +142,19 @@ final class GeneratedDocuments
 
             return $v === null || trim($v) === '';
         })->map(fn (DocumentTemplateField $f) => $f->label)->unique()->values()->all();
+    }
+
+    /**
+     * SF-1: whose form a document uses: the learner's programme's certifying body (Services SETA, MICT SETA, QCTO…),
+     * or, for a project's own document, the project's funding SETA.
+     *
+     * @param  array<string, string|null>  $extra
+     */
+    public static function bodyFor(?Enrolment $enrolment, array $extra = []): ?string
+    {
+        $body = $enrolment?->programme->quality_body ?? ($extra['project.funding_seta'] ?? null);
+
+        return $body !== null && trim($body) !== '' ? trim($body) : null;
     }
 
     private function stampText(DocumentTemplate $template, DocumentTemplateVersion $version, string $number): string

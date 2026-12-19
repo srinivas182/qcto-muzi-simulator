@@ -196,4 +196,22 @@ final class TemplateLibraryTest extends AccessTestCase
         Carbon::setTestNow();
         $context->clear();
     }
+
+    /** SF-1: a document uses the form of the programme's SETA, else the general one; never guessed from another SETA. */
+    public function test_the_form_of_the_programmes_seta_is_chosen(): void
+    {
+        $ids = app(TenantContext::class)->runAs(null, function (): array {
+            $make = fn (?string $body) => DocumentTemplate::query()->create(['tenant_id' => null, 'kind' => 'termination_report', 'title' => 'Termination '.($body ?? 'general'), 'body' => $body, 'status' => 'published'])->id;
+
+            return ['general' => $make(null), 'services' => $make('Services SETA'), 'mict' => $make('MICT SETA')];
+        }, platform: true);
+        DocumentTemplate::query()->withoutGlobalScopes()->where('kind', 'termination_report')->whereNotIn('id', $ids)->update(['status' => 'retired']);
+        $library = app(TemplateLibrary::class);
+        $pick = fn (?string $body) => app(TenantContext::class)->runAs($this->ubuntu, fn () => $library->current('termination_report', $body)?->id);
+
+        $this->assertSame($ids['services'], $pick('services seta '));
+        $this->assertSame($ids['mict'], $pick('MICT SETA'));
+        $this->assertSame($ids['general'], $pick('QCTO'));
+        $this->assertSame($ids['general'], $pick(null));
+    }
 }

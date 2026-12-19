@@ -243,10 +243,14 @@ final class TemplateLibrary
         $pick = function (Builder $q) use ($kind, $body): ?DocumentTemplate {
             $q->where('kind', $kind)->where('status', 'published');
             if ($body !== null) {
-                $q->where(fn (Builder $w) => $w->where('body', $body)->orWhereNull('body'));
+                // SF-1: the form of the programme's SETA first ("Services SETA" = "services seta"), else a general one.
+                $q->where(fn (Builder $w) => $w->whereRaw('lower(trim(body)) = ?', [mb_strtolower(trim($body))])->orWhereNull('body'));
+                $q->orderByRaw('body IS NULL');
+            } else {
+                $q->orderByRaw('body IS NOT NULL'); // no SETA known: the general form first
             }
 
-            $found = $q->orderByRaw('body IS NULL')->orderByDesc('updated_at')->first();
+            $found = $q->orderByDesc('updated_at')->first();
 
             return $found instanceof DocumentTemplate ? $found : null;
         };
