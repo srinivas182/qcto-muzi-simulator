@@ -11,6 +11,7 @@ import { applyTheme, isDark } from '../../lib/theme';
 import type { NavItem, Session } from '@simuwork/core';
 import { Avatar, cx, Drawer, Kbd } from '../ui';
 import { AskButton } from '../assistant/AskButton';
+import { CentrePicker } from './CentrePicker';
 import { CommandPalette } from './CommandPalette';
 import { ConsentGate } from './ConsentGate';
 import { LanguageMenu, MenuItem, Popover, ThemeMenu, useChangeLocale } from './Menus';
@@ -304,6 +305,7 @@ export function AppShell({ session }: { session: Session }) {
 
           <div className="ml-auto flex items-center gap-1">
             {learnerOnly && AREA === 'tenant' && <LearnerBar />}
+            {!learnerOnly && AREA === 'tenant' && <CentrePicker centres={session.centres ?? []} />}
             <button
               onClick={() => setPaletteOpen(true)}
               className="flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-2.5 text-[13px] text-muted shadow-xs hover:border-brand/40 hover:text-ink sm:w-56 sm:px-3"

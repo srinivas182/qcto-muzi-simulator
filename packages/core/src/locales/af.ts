@@ -234,6 +234,8 @@ const af: Messages = {
   'consent.continue': 'Stem in en gaan voort',
 
   'shell.menu': 'Maak spyskaart oop',
+  'shell.centre': "Sentrum",
+  'shell.centreAll': "Alle sentrums",
   'shell.collapse': 'Vou spyskaart in',
   'shell.expand': 'Vou spyskaart uit',
   'shell.account': 'Rekening',

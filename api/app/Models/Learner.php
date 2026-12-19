@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Centres\CentreLimit;
 use App\Tenancy\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -57,6 +59,18 @@ use Illuminate\Support\Carbon;
 class Learner extends Model
 {
     use BelongsToTenant, HasUuids;
+
+    /** CS-2: only the centres the signed-in person works in (see App\Centres\CentreLimit). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('centre', static function (Builder $query): void {
+            // Learners in a class of the person's centres, plus learners not yet placed in any class (so they can be placed).
+            if (app(CentreLimit::class)->ids() !== null) {
+                $query->where(fn (Builder $q) => $q->whereIn($q->qualifyColumn('id'), Enrolment::query()->select('learner_id')->whereIn('cohort_id', Cohort::query()->select('id')))
+                    ->orWhereNotIn($q->qualifyColumn('id'), Enrolment::query()->select('learner_id')));
+            }
+        });
+    }
 
     public const INVITED = 'invited';
 

@@ -259,7 +259,7 @@ final class LearnerDirectory
             if (! isset($errors['id_number']) && ! isset($errors['id_type'])) {
                 $clean['id_type'] = $type;
                 $clean += IdNumbers::protect($type, $number);
-                $dupe = Learner::query()->where('id_number_hash', $clean['id_number_hash'])->when($existing, fn ($q) => $q->whereKeyNot($existing->id))->first();
+                $dupe = Learner::query()->withoutGlobalScope('centre')->where('id_number_hash', $clean['id_number_hash'])->when($existing, fn ($q) => $q->whereKeyNot($existing->id))->first();
                 if ($dupe !== null) {
                     $errors['id_number'] = "Already a learner: {$dupe->fullName()}.";
                 }
@@ -270,7 +270,7 @@ final class LearnerDirectory
         $clean['phone'] = $phoneRaw === '' ? null : PhoneNumber::normalise($phoneRaw);
         if ($phoneRaw !== '' && $clean['phone'] === null) {
             $errors['phone'] = 'Enter a valid mobile number, for example 082 123 4567.';
-        } elseif ($clean['phone'] !== null && Learner::query()->where('phone', $clean['phone'])->when($existing, fn ($q) => $q->whereKeyNot($existing->id))->exists()) {
+        } elseif ($clean['phone'] !== null && Learner::query()->withoutGlobalScope('centre')->where('phone', $clean['phone'])->when($existing, fn ($q) => $q->whereKeyNot($existing->id))->exists()) {
             $errors['phone'] = 'Another learner already has this mobile number.';
         }
 

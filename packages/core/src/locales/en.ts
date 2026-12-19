@@ -232,6 +232,8 @@ const en = {
   'consent.continue': 'Agree and continue',
 
   'shell.menu': 'Open menu',
+  'shell.centre': "Centre",
+  'shell.centreAll': "All centres",
   'shell.collapse': 'Collapse menu',
   'shell.expand': 'Expand menu',
   'shell.account': 'Account',
