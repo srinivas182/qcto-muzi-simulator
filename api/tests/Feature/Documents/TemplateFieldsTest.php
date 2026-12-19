@@ -17,6 +17,7 @@ use App\Models\Package;
 use App\Models\Workplace;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
+use Dompdf\Dompdf;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
@@ -199,7 +200,7 @@ final class TemplateFieldsTest extends AccessTestCase
     private function flatForm(): UploadedFile
     {
         $at = fn (int $x, int $y, string $t) => "<div style=\"position:absolute;left:{$x}pt;top:{$y}pt;font-size:10pt\">{$t}</div>";
-        $dompdf = new \Dompdf\Dompdf;
+        $dompdf = new Dompdf;
         $dompdf->loadHtml('<html><body style="margin:0;font-family:DejaVu Sans">'.$at(40, 40, '<b>TERMINATIONS AND ABSCONSION FORM</b>')
             .$at(40, 100, 'SURNAME:').$at(40, 130, 'ID NUMBER').$at(40, 160, 'CELL NUMBER').$at(40, 190, 'MIDDLE NAME').'</body></html>');
         $dompdf->setPaper('A4');
