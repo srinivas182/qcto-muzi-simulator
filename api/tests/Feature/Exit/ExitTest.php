@@ -131,6 +131,6 @@ final class ExitTest extends AccessTestCase
         [$manager, $cm] = $this->person($this->ubuntu, 'centre_manager', ['email' => 'cm@ubuntu.test']);
         $durban = app(TenantContext::class)->runAs($this->ubuntu, fn () => Centre::query()->create(['name' => 'Durban'])->id);
         app(TenantContext::class)->runAs($this->ubuntu, fn () => DB::table('role_user')->where('user_id', $manager->id)->update(['centre_id' => $durban]));
-        $this->fresh()->getJson($this->url("/cohorts/{$this->cohort->id}/exit"), $this->bearer($cm) + ['Accept' => 'application/json'])->assertForbidden(); // another centre
+        $this->fresh()->getJson($this->url("/cohorts/{$this->cohort->id}/exit"), $this->bearer($cm) + ['Accept' => 'application/json'])->assertNotFound(); // another centre (CS-2: hidden, not just refused)
     }
 }

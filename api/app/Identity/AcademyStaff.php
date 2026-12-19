@@ -6,6 +6,7 @@ namespace App\Identity;
 
 use App\Audit\AuditLogger;
 use App\Authorization\RoleService;
+use App\Centres\CentreLimit;
 use App\Models\Centre;
 use App\Models\Invitation;
 use App\Models\Role;
@@ -30,6 +31,7 @@ final class AcademyStaff
         private readonly InvitationService $invitations,
         private readonly RoleService $roles,
         private readonly AuditLogger $audit,
+        private readonly CentreLimit $limit,
     ) {}
 
     /** @return array{staff: list<array<string, mixed>>, invited: list<array<string, mixed>>, roles: list<array{key: string, name: string}>, centres: list<array{id: string, name: string}>} */
@@ -47,12 +49,12 @@ final class AcademyStaff
                     'roles' => $roles->unique('key')->map(fn (Role $r) => ['key' => $r->key, 'name' => $r->name])->values()->all(),
                     // Every centre when any role has no centre; else the centres on the roles.
                     'centres' => in_array(null, $centreIds, true) ? null : collect($centreIds)->unique()->map(fn ($id) => ['id' => $id, 'name' => $names[$id] ?? ''])->values()->all()];
-            })->values()->all();
+            })->filter(fn (array $p) => $this->mine($p['centres'] === null ? null : array_column($p['centres'], 'id')))->values()->all();
         $invited = Invitation::query()->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->whereNotIn('role', self::NOT_STAFF)
             ->whereNull('learner_id')->orderByDesc('created_at')->get()
             ->map(fn (Invitation $i) => ['id' => $i->id, 'name' => $i->name, 'email' => $i->email, 'role' => $i->role,
                 'centres' => $i->centre_ids === null ? null : array_map(fn ($id) => ['id' => $id, 'name' => $names[$id] ?? ''], $i->centre_ids),
-                'expires_at' => $i->expires_at->toIso8601String()])->values()->all();
+                'expires_at' => $i->expires_at->toIso8601String()])->filter(fn (array $i) => $this->mine($i['centres'] === null ? null : array_column($i['centres'], 'id')))->values()->all();
 
         return ['staff' => $staff, 'invited' => $invited, 'roles' => $this->staffRoles(), 'centres' => $centres->map(fn (Centre $c) => ['id' => $c->id, 'name' => $c->name])->values()->all()];
     }
@@ -81,6 +83,11 @@ final class AcademyStaff
     {
         $role = $this->assignable($roleKey, $actor);
         $centreIds = $this->centres($centreIds);
+        $current = $user->roles()->get()->reject(fn (Role $r) => in_array($r->key, self::NOT_STAFF, true))
+            ->map(fn (Role $r) => $r->getRelationValue('pivot')?->centre_id)->all();
+        if (! $this->mine(in_array(null, $current, true) ? null : array_values(array_unique($current)), whole: true)) {
+            throw ValidationException::withMessages(['centres' => 'This person also works in centres you do not manage. Ask an academy administrator.']);
+        }
         $keep = $user->roles()->get()->filter(fn (Role $r) => in_array($r->key, self::NOT_STAFF, true))
             ->map(fn (Role $r) => ['role_id' => $r->id, 'centre_id' => $r->getRelationValue('pivot')?->centre_id])->values()->all();
         $assign = $centreIds === null ? [['role_id' => $role->id, 'centre_id' => null]] : array_map(fn (string $c) => ['role_id' => $role->id, 'centre_id' => $c], $centreIds);
@@ -116,6 +123,10 @@ final class AcademyStaff
     private function centres(?array $ids): ?array
     {
         if ($ids === null) {
+            if ($this->limit->allowed() !== null) {
+                throw ValidationException::withMessages(['centres' => 'Choose one or more of your centres.']);
+            }
+
             return null;
         }
         $ids = array_values(array_unique($ids));
@@ -124,5 +135,24 @@ final class AcademyStaff
         }
 
         return $ids;
+    }
+
+    /**
+     * CS-2: whether a staff member (their centres; null = every centre) is visible to (any overlap) or fully managed by
+     * (`whole`) the signed-in person. Academy-wide people see and manage everyone.
+     *
+     * @param  list<string>|null  $centres
+     */
+    private function mine(?array $centres, bool $whole = false): bool
+    {
+        $allowed = $this->limit->allowed();
+        if ($allowed === null) {
+            return true;
+        }
+        if ($centres === null) {
+            return false;
+        }
+
+        return $whole ? array_diff($centres, $allowed) === [] : array_intersect($centres, $allowed) !== [];
     }
 }

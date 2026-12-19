@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Centres\LimitedToCentres;
 use App\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -51,6 +52,20 @@ use Illuminate\Support\Carbon;
 class Enrolment extends Model
 {
     use BelongsToTenant, HasUuids;
+
+    /**
+     * CS-2: staff limited to some centres can't open an enrolment of another centre's class (404).
+     *
+     * @param  mixed  $value
+     * @param  string|null  $field
+     */
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        /** @var self|null $found */
+        $found = parent::resolveRouteBinding($value, $field);
+
+        return $found !== null && LimitedToCentres::cohortOpen($found->cohort_id) ? $found : null;
+    }
 
     public const ENROLLED = 'enrolled';
 

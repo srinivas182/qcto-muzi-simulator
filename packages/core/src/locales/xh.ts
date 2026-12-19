@@ -234,6 +234,8 @@ const xh: Messages = {
   'consent.continue': 'Vuma uqhubeke',
 
   'shell.menu': 'Vula imenyu',
+  'shell.centre': "Iziko",
+  'shell.centreAll': "Onke amaziko",
   'shell.collapse': 'Songa imenyu',
   'shell.expand': 'Yandisa imenyu',
   'shell.account': 'iAkhawunti',

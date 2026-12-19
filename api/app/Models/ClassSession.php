@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Centres\LimitedToCentres;
 use App\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,12 @@ use Illuminate\Support\Carbon;
 class ClassSession extends Model
 {
     use BelongsToTenant, HasUuids;
+
+    /** CS-2: only the centres the signed-in person works in (see App\Centres\CentreLimit). */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('centre', LimitedToCentres::byCohort());
+    }
 
     /** A class left open is closed automatically after this long. */
     public const MAX_HOURS = 4;

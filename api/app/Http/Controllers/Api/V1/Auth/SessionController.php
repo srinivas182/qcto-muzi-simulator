@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureProviderOpen;
 use App\Identity\Authenticator;
 use App\Identity\OtpService;
+use App\Models\Centre;
 use App\Models\SupportSession;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -53,6 +54,9 @@ final class SessionController extends Controller
             'permissions' => $permissions,
             'navigation' => Navigation::for($area, $permissions),
             'otp_test_mode' => OtpService::testCode() !== null, // staff and HQ see a "test codes are on" banner
+            // CS-2: the centres this person works in, for the "All centres / one centre" picker (staff of 2+ centres).
+            'centres' => $tenant !== null && ($user->hasPermission('classes.view') || $user->hasPermission('learners.view'))
+                ? Centre::query()->orderBy('created_at')->get(['id', 'name'])->map(fn (Centre $c) => ['id' => $c->id, 'name' => $c->name])->values()->all() : [],
             'tenant' => $tenant === null ? null : [
                 'id' => $tenant->id, 'name' => $tenant->name, 'slug' => $tenant->slug, 'status' => $tenant->status,
                 // Staff of a suspended provider see "account on hold" instead of the app.
