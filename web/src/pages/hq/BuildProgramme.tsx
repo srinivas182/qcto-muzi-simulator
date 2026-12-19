@@ -15,7 +15,7 @@ import { PlanCard } from './PlanCard';
 import { BuildProgress, type BuildState } from './BuildProgress';
 
 type Kind = 'lesson' | 'simulator' | 'assessment';
-type Item = { id: string; code: string; title: string; status: string; ai: boolean; reviewed: boolean; changed: boolean } | null;
+type Item = { id: string; code: string; title: string; status: string; ai: boolean; reviewed: boolean; changed: boolean; problems?: string[] } | null;
 type Row = { code: string; statement: string; plain_words: string | null; area: number; area_title: string } & Record<Kind, Item>;
 type Progress = BuildState;
 type Board = { version: number | null; outcomes: Row[]; missing: Record<Kind, number>; progress: Progress | null; avatar: boolean };
@@ -330,7 +330,7 @@ function BuildSteps({ code }: { code: string }) {
                   )}
                   <tr className="border-b border-line/60 align-top">
                     <td className="py-2 pr-3"><span className="font-mono text-[12px] text-muted">{o.code}</span><span className="block max-w-xs text-ink">{o.plain_words || o.statement}</span></td>
-                    {KINDS.map((k) => <td key={k} className="py-2 pr-3"><Chip code={code} kind={k} item={o[k]} queued={!!p && running && p.items.some((x) => x.outcome === o.code && x.kind === k && x.status === 'queued')} /></td>)}
+                    {KINDS.map((k) => <td key={k} className="py-2 pr-3"><Chip code={code} kind={k} item={o[k]} queued={!!p && running && p.items.some((x) => x.outcome === o.code && (x.kind === k || (k === 'assessment' && x.kind === 'repair')) && x.status === 'queued')} /></td>)}
                   </tr>
                 </Fragment>
               ))}
@@ -353,6 +353,8 @@ function Chip({ code, kind, item, queued }: { code: string; kind: Kind; item: It
       <span className={cx('mt-0.5 inline-flex items-center gap-1 text-[12px] font-semibold', live ? 'text-[#0B7A5C]' : item.reviewed ? 'text-brand' : 'text-[#B45309]')}>
         {live ? <><CheckCircle2 className="size-3.5" />{t('bd.live')}</> : item.reviewed ? t('bd.reviewed') : item.ai ? t('bd.aiDraft') : t('bd.draft')}
       </span>
+      {/* 19 Dec 2026: why a test is held, and that the next build repairs it */}
+      {!live && (item.problems?.length ?? 0) > 0 && <span className="mt-0.5 block text-[11px] leading-snug text-[#B45309]" title={item.problems!.join(' ')}>{t('bd.held', { reason: item.problems![0]! })}</span>}
     </Link>
   );
 }

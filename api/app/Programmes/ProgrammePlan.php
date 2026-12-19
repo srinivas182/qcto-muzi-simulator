@@ -39,7 +39,7 @@ final class ProgrammePlan
         $missing = $board['missing'];
         $material = ClassTasks::hasMaterial($programme->id);
         $outcomes = count($board['outcomes']);
-        $ai = AiUsage::estimate(['lesson' => $missing['lesson'], 'simulator' => $missing['simulator'], 'assessment' => $missing['assessment']]);
+        $ai = AiUsage::estimate(['lesson' => $missing['lesson'], 'simulator' => $missing['simulator'], 'assessment' => $missing['assessment'], 'repair' => $missing['repair']]);
         $minutes = (int) ceil($missing['lesson'] * self::VIDEO_MINUTES_PER_LESSON);
         $perMinute = config('services.heygen.usd_per_minute');
         $videoZar = is_numeric($perMinute) && (float) $perMinute > 0 ? round($minutes * (float) $perMinute * (float) config('services.anthropic.usd_zar'), 2) : null;
@@ -61,6 +61,7 @@ final class ProgrammePlan
                 'simulators' => $missing['simulator'], 'jobs' => $material ? $missing['simulator'] * 2 : $missing['simulator'],
                 'questions' => $missing['assessment'] * ProgrammeBuild::QUESTIONS + $missing['lesson'] * self::BANK_PER_LESSON,
                 'tests' => $missing['assessment'],
+                'repairs' => $missing['repair'], // 19 Dec 2026: held tests topped up and put live
             ],
             'ai' => ['zar' => $ai['zar'], 'items' => $ai['items'], 'ready' => $this->ai->configured()],
             'videos' => ['minutes' => $minutes, 'zar' => $videoZar, 'ready' => $this->avatar->configured(), 'balance' => $balance],

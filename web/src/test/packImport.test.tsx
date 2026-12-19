@@ -71,4 +71,19 @@ describe('module pack import in the background', () => {
     const build = calls.mock.calls.find(([u, i]) => String(u).endsWith('/build') && (i as RequestInit)?.method === 'POST')![1] as RequestInit;
     expect(JSON.parse(String(build.body))).toEqual({ kinds: ['lesson', 'simulator', 'assessment'], videos: true });
   });
+
+  it('19 Dec 2026: a held test says why, and the plan includes repairing it', async () => {
+    const plan = { version: 4, outcomes: 33, material: true, live_as_made: true, make: { lessons: 0, simulators: 0, jobs: 0, questions: 0, tests: 0, repairs: 3 },
+      ai: { zar: 12.5, items: 3, ready: true }, videos: { minutes: 0, zar: null, ready: true, balance: null }, month: { spent: 0, budget: 3500, left: 3500 }, fits: true };
+    const item = (code: string, status: string, problems: string[] = []) => ({ id: code, code, title: code, status, ai: true, reviewed: false, changed: false, problems });
+    const outcomes = [{ code: 'TS-1', statement: 'Interact in oral communication', plain_words: null, area: 1, area_title: 'US 119472', lesson: item('TS-L03', 'published'), simulator: item('TSN-01', 'published'),
+      assessment: item('TS-K06', 'draft', ['The bank has 6 questions; each test draws 10. Add questions or draw fewer.']) }];
+    mockApi({ '/platform/programmes': programmes, '/platform/programmes/technical-support/plan': { data: plan },
+      '/platform/programmes/technical-support/build': { data: { version: 4, outcomes, missing: { lesson: 0, simulator: 0, assessment: 0, repair: 3 }, progress: null, avatar: true } } }, hq());
+    renderAt('/hq/build?p=technical-support');
+    const card = await screen.findByLabelText('The plan and its cost');
+    expect(card).toHaveTextContent("It also repairs 3 tests that can't go live yet");
+    expect(within(card).getByRole('button', { name: 'Build all · ≈ R12.50' })).toBeInTheDocument();
+    expect(screen.getByText(/Held: The bank has 6 questions; each test draws 10\. .* The next build repairs it\./)).toBeInTheDocument();
+  });
 });
