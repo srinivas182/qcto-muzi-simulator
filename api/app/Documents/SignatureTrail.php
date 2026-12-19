@@ -91,7 +91,7 @@ final class SignatureTrail
         $workplaces = Workplace::query()->whereIn('enrolment_id', $ids)->orderBy('starts_on')->get()->keyBy('enrolment_id');
         $confirmed = LogbookEntry::query()->whereIn('workplace_id', $workplaces->pluck('id'))->where('status', 'confirmed')
             ->selectRaw('workplace_id, count(*) as n, min(updated_at) as first_at')->groupBy('workplace_id')->get()->keyBy('workplace_id');
-        $letters = IssuedDocument::query()->where('kind', AcceptanceLetter::KIND)->where('subject_type', (new Enrolment)->getMorphClass())
+        $letters = IssuedDocument::query()->where('kind', AcceptanceLetter::KIND)->where('subject_type', 'enrolment')
             ->whereIn('subject_id', $ids)->orderBy('issued_at')->get()->keyBy('subject_id');
         $reminders = SignatureReminder::query()->whereIn('enrolment_id', $ids)->orderBy('sent_at')->get()->groupBy(fn (SignatureReminder $r) => $r->enrolment_id.'|'.$r->item);
 

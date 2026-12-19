@@ -96,6 +96,12 @@ final class SignatureTrailTest extends AccessTestCase
         $this->assertSame('not_started', $s['contract:learner']['state']);
 
         $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/signatures"))->assertUnauthorized();
+
+        // Issuing the acceptance letter signs it for the academy.
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolments[1]}/acceptance-letter"), [], $h)->assertOk();
+        $state = $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/signatures"), $h)->json('data');
+        $s = collect(collect($state['learners'])->firstWhere('learner', 'Sipho Ndlovu')['items'])->keyBy('key');
+        $this->assertSame(['signed', 'issued'], [$s['letter']['state'], $s['letter']['via']]);
     }
 
     public function test_staff_remind_whoever_owes_a_signature_once_a_day(): void
