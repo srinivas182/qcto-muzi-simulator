@@ -4885,6 +4885,7 @@ const af: Messages = {
   'pl.noPrice': "Nog geen plekprys nie: verskaffers kan nie hierdie program koop nie.",
   'pl.perSeat': "{price} per plek",
   'pl.includes': "Wat elke sentrumplan insluit",
+  'pl.history': "Vroeër pryse",
   'nav.hq.signups': "Registrasies",
   'onb.title': "Stel jou akademie op",
   'onb.lead': "Voeg jou sentrums by, kies programme en plekke vir elke sentrum, en sien die volle prys voor jy betaal.",

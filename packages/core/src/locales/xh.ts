@@ -4885,6 +4885,7 @@ const xh: Messages = {
   'pl.noPrice': "Akukabikho xabiso lesihlalo: ababoneleli abanakuyithenga le nkqubo.",
   'pl.perSeat': "{price} ngesihlalo",
   'pl.includes': "Oko kuqulethwe sisicwangciso seziko ngasinye",
+  'pl.history': "Amaxabiso angaphambili",
   'nav.hq.signups': "Ukubhalisa",
   'onb.title': "Seta i-akhademi yakho",
   'onb.lead': "Yongeza amaziko akho, khetha iinkqubo nezihlalo zeziko ngalinye, ubone ixabiso elipheleleyo phambi kokuba uhlawule.",
