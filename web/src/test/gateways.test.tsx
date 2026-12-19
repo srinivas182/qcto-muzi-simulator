@@ -25,10 +25,10 @@ describe('Payment gateways', () => {
       '/platform/billing/settings': { data: settings },
       '/platform/billing/gateways': { data: [paystack] },
       '/platform/billing/gateways/paystack': { data: { ...paystack, complete: true, fields: paystack.fields.map((f) => ({ ...f, set: true, hint: f.secret ? '••••1234' : 'pk_test_1' })) } },
-    }, session({ area: 'platform', tenant: null, permissions: ['billing.view', 'billing.settings'], navigation: nav('hq', 'hq.billing') }));
-    renderAt('/hq/billing');
+    }, session({ area: 'platform', tenant: null, permissions: ['billing.view', 'billing.settings', 'settings.manage'], navigation: nav('hq', 'hq.settings') }));
+    // 19 Dec 2026: payment gateways sit in Integrations → Payments, with the other connections.
+    renderAt('/hq/settings#payments');
 
-    fireEvent.click(await screen.findByRole('tab', { name: 'Billing settings' }));
     const secret = await screen.findByLabelText('Secret key');
     expect(secret).toHaveValue('');
     expect(secret).toHaveAttribute('placeholder', '••••1234');

@@ -1,11 +1,10 @@
 import { lazy, Suspense, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Search } from 'lucide-react';
 import { formatZar, type BillingSettingsData, type BillingSummary, type InvoiceRow } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { useSignedIn } from '../../app/access';
-import { Gateways } from '../../components/billing/Gateways';
 import { InvoiceDrawer } from '../../components/billing/InvoiceDrawer';
 import { InvoiceTable } from '../../components/billing/InvoiceTable';
 import { Button, Card, cx, Field, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
@@ -22,7 +21,8 @@ type Status = 'all' | 'issued' | 'overdue' | 'paid' | 'credited';
 export default function Billing() {
   const { t } = useI18n();
   const session = useSignedIn();
-  const [tab, setTab] = useState<Tab>('overview');
+  const { hash } = useLocation();
+  const [tab, setTab] = useState<Tab>(hash === '#settings' && can(session, 'billing.settings') ? 'settings' : 'overview'); // #settings: from Integrations → Payments
   const tabs: Tab[] = can(session, 'billing.settings') ? ['overview', 'invoices', 'settings'] : ['overview', 'invoices'];
   return (
     <div className="sw-in">
@@ -32,7 +32,7 @@ export default function Billing() {
       </div>
       {tab === 'overview' && <Overview onInvoices={() => setTab('invoices')} />}
       {tab === 'invoices' && <Invoices manage={can(session, 'billing.manage')} />}
-      {tab === 'settings' && <div className="space-y-10"><Settings /><Suspense fallback={null}><ApplyExitPrices /></Suspense><Gateways /></div>}
+      {tab === 'settings' && <div className="space-y-10"><Settings /><Suspense fallback={null}><ApplyExitPrices /></Suspense><p className="text-[14px] text-muted">{t('bill.gwMoved')} <Link to="/hq/settings#payments" className="font-semibold text-brand underline">{t('gw.title')}</Link></p></div>}
     </div>
   );
 }
