@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\V1\Billing\LicenceController;
 use App\Http\Controllers\Api\V1\Billing\OnlinePaymentController;
 use App\Http\Controllers\Api\V1\Billing\PackageController;
 use App\Http\Controllers\Api\V1\Billing\PlatformBillingController;
+use App\Http\Controllers\Api\V1\Billing\PriceListController;
 use App\Http\Controllers\Api\V1\Billing\ShopController;
 use App\Http\Controllers\Api\V1\Cohorts\CohortController;
 use App\Http\Controllers\Api\V1\CurrentTenantController;
@@ -338,6 +339,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/shop/{package}/quote', [ShopController::class, 'quote'])->name('shop.quote');
                 Route::get('/licences', [LicenceController::class, 'index'])->name('licences.index');
                 Route::post('/orders', [LicenceController::class, 'order'])->name('orders.store');
+                Route::post('/plan/quote', [PriceListController::class, 'quote'])->name('plan.quote'); // CP-2
                 Route::patch('/licences/{pool}', [LicenceController::class, 'update'])->whereUuid('pool')->name('licences.update');
                 Route::post('/licences/{pool}/cancel', [LicenceController::class, 'cancel'])->whereUuid('pool')->name('licences.cancel');
             });
@@ -756,6 +758,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/packages/{package}', [PackageController::class, 'show'])->name('packages.show');
             });
             Route::middleware('permission:packages.manage')->group(function (): void {
+                // CP-2: the one-page price list (centre plan, seats per programme, bundles, public sign-up).
+                Route::get('/price-list', [PriceListController::class, 'show'])->name('price-list');
+                Route::put('/price-list', [PriceListController::class, 'update'])->name('price-list.update');
+                Route::put('/price-list/programmes/{code}', [PriceListController::class, 'seats'])->where('code', '[a-z0-9-]+')->name('price-list.seats');
                 Route::post('/packages', [PackageController::class, 'store'])->name('packages.store');
                 Route::patch('/packages/{package}', [PackageController::class, 'update'])->name('packages.update');
                 Route::delete('/packages/{package}', [PackageController::class, 'destroy'])->name('packages.destroy');

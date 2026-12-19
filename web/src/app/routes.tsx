@@ -90,6 +90,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },
           { path: 'hq/packages', lazy: page(() => import('../pages/hq/Packages')) },
+          { path: 'hq/prices', lazy: page(() => import('../pages/hq/PriceList')) }, // CP-2
           { path: 'hq/billing', lazy: page(() => import('../pages/hq/Billing')) },
           { path: 'hq/providers/:id', lazy: page(() => import('../pages/hq/ProviderDetail')) },
           { path: 'assess', lazy: page(() => import('../pages/assess/Queue')) },

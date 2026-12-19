@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * A training centre / campus of a provider. Used later for geofenced attendance.
@@ -19,13 +20,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $name
  * @property string|null $code
  * @property int $geofence_radius_m
+ * @property Carbon|null $plan_until CP-2: the centre plan is paid up to this date
  */
 class Centre extends Model
 {
     /** @use HasFactory<CentreFactory> */
     use BelongsToTenant, HasFactory, HasUuids, SoftDeletes;
 
-    protected $fillable = ['name', 'code', 'address', 'latitude', 'longitude', 'geofence_radius_m'];
+    protected $fillable = ['name', 'code', 'address', 'latitude', 'longitude', 'geofence_radius_m', 'plan_until'];
 
     protected function casts(): array
     {
@@ -33,6 +35,7 @@ class Centre extends Model
             'latitude' => 'float',
             'longitude' => 'float',
             'geofence_radius_m' => 'integer',
+            'plan_until' => 'date',
         ];
     }
 }

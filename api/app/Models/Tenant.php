@@ -39,6 +39,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $status_reason
  * @property Carbon|null $status_changed_at
  * @property Carbon|null $created_at
+ * @property Carbon|null $renews_on CP-2: one renewal date for everything the provider buys
+ * @property string $plan_billing CP-2: yearly · monthly (the centre fee)
  */
 class Tenant extends Model
 {
@@ -58,7 +60,7 @@ class Tenant extends Model
         'name', 'slug', 'status', 'accreditation_number', 'vat_number',
         'contact_email', 'contact_phone', 'branding', 'settings',
         'legal_name', 'registration_number', 'address', 'accreditation_expires_at', 'billing_email',
-        'payment_terms', 'status_reason', 'status_changed_at',
+        'payment_terms', 'status_reason', 'status_changed_at', 'renews_on', 'plan_billing',
     ];
 
     public const STATUSES = [self::STATUS_TRIAL, self::STATUS_ACTIVE, self::STATUS_SUSPENDED, self::STATUS_ARCHIVED];
@@ -92,6 +94,7 @@ class Tenant extends Model
             'payment_terms' => 'array',
             'accreditation_expires_at' => 'date',
             'status_changed_at' => 'datetime',
+            'renews_on' => 'date',
         ];
     }
 
