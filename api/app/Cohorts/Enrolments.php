@@ -75,7 +75,7 @@ final class Enrolments
             if ($free < count($ready)) {
                 $short = count($ready) - $free;
                 throw ValidationException::withMessages(['learners' => $pools->isEmpty()
-                    ? "{$cohort->centre->name} has no seats for this programme. Buy seats for this centre in Licences & packages first."
+                    ? "{$cohort->centre->name} has no seats for this programme. Add seats for this centre in Plan & seats first."
                     : "Only {$free} seats are free for this programme at {$cohort->centre->name}; you picked ".count($ready).". Buy {$short} more seats for this centre or pick fewer learners."]);
             }
 

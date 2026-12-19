@@ -32,7 +32,7 @@ return [
     // Provider: account
     'admin.academy' => 'Academy details hold your registration details, contact details and settings such as camera checks for tests, AI customer roleplay and the Ask assistant.',
     'admin.presenters' => 'Trainer presenters let your own trainers appear as video presenters, only with their signed consent.',
-    'admin.licences' => 'Licences & packages show your seats per programme: used, free and when they renew. Buy more seats from here.',
+    'admin.licences' => 'Plan & seats shows each centre, its programmes and seats (used and free) and when everything renews. Add a centre, a programme or seats, or move unused seats between centres, from here.',
     'admin.billing' => 'Billing shows invoices and payments. Download an invoice as PDF.',
     'admin.branding' => 'Branding sets your logo, colours and display name for learner screens. The platform footer always stays.',
     'admin.website' => 'Website builds your public academy website with programmes and an application form.',

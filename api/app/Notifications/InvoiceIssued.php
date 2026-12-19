@@ -32,7 +32,7 @@ final class InvoiceIssued extends Notification
         return (new MailMessage)
             ->subject("Tax invoice {$this->number}")
             ->line("Your tax invoice {$this->number} for ".InvoicePdf::money($this->totalCents)." is attached. It is due on {$this->dueDate}.")
-            ->line('You can pay by EFT using the invoice number as the reference, or online from Licences & packages → Invoices.')
+            ->line('You can pay by EFT using the invoice number as the reference, or online from Billing.')
             ->attachData($this->pdf, "{$this->number}.pdf", ['mime' => 'application/pdf'])
             ->salutation('Developed and Maintained by Mayura Consultancy Services');
     }

@@ -55,6 +55,7 @@ describe('Provider licences and invoices', () => {
       '/orders': { invoice: { ...invoice }, pool: pool({ status: 'pending', seats: 0, seats_next_month: null }) },
     }, session({ permissions: ['licences.manage'], navigation: nav('admin', 'admin.licences') }));
     renderAt('/admin/licences');
+    fireEvent.click(await screen.findByRole('tab', { name: 'My licences' }));
     expect(await screen.findByText(/Soweto/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('tab', { name: 'Shop' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Get a price' }));
@@ -66,6 +67,7 @@ describe('Provider licences and invoices', () => {
   it('shows seat use and end date, and stops buying when the account is blocked', async () => {
     mockApi({ '/licences': { data: [pool({})], past: [], account: { ...account, blocked: true } } }, session({ permissions: ['licences.manage'], navigation: nav('admin', 'admin.licences') }));
     renderAt('/admin/licences');
+    fireEvent.click(await screen.findByRole('tab', { name: 'My licences' }));
 
     expect(await screen.findByText('12 of 60 seats in use')).toBeInTheDocument();
     expect(screen.getByText(/Ends .*\(300 days left\)/)).toBeInTheDocument();

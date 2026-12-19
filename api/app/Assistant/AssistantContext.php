@@ -118,7 +118,7 @@ final class AssistantContext
     private function seats(): array
     {
         $used = Enrolment::query()->whereIn('status', Enrolment::CURRENT)->where('holds_seat', true)->selectRaw('licence_pool_id, count(*) as n')->groupBy('licence_pool_id')->pluck('n', 'licence_pool_id');
-        $this->links['/admin/licences'] = 'Licences & packages';
+        $this->links['/admin/licences'] = 'Plan & seats';
 
         return LicencePool::query()->with('programme')->where('status', 'active')->orderBy('ends_on')->limit(20)->get()
             ->map(fn (LicencePool $p) => ['programme' => $p->programme->title, 'seats' => $p->seats, 'used' => (int) ($used[$p->id] ?? 0), 'free' => max(0, $p->seats - (int) ($used[$p->id] ?? 0)),
