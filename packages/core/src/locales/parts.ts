@@ -18,7 +18,7 @@ export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'r2', 'pstat'] as const;
 
 /** P2b-2: the coding job form in Scenario Studio (and V-1..3: classroom videos, 'cv'). Loaded with the HQ part, kept apart so neither file passes 15 KB. */
-export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt', 'pl'] as const; // 'pl' (CP-2): HQ's price list // 'rd' (U4-1): readiness; 'bq' (U6): build controls and the import plan
+export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt', 'pl', 'su'] as const; // 'su' (CP-3): HQ's sign-ups // 'pl' (CP-2): HQ's price list // 'rd' (U4-1): readiness; 'bq' (U6): build controls and the import plan
 
 /**
  * Quality assurance (Sprint 5.4): the assessor workspace, workplace placements, moderation and results; and the
@@ -32,7 +32,7 @@ export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb'
  * steps that follow. Loaded with the staff part (provider staff, HQ and company contacts), kept apart so no file
  * passes its 15 KB budget.
  */
-export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ivs', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e'] as const;
+export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ivs', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e', 'onb'] as const; // 'onb' (CP-3): the public set-up wizard (it calls needStaff)
 
 /** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
 export const SIMS_PREFIXES = ['tsd'] as const;

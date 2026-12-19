@@ -11,6 +11,7 @@ use App\Models\Invoice;
 use App\Models\LicencePool;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PlanOrder;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
@@ -25,6 +26,7 @@ final class Payments
 {
     public function __construct(
         private readonly LicenceOrders $orders,
+        private readonly PlanCheckout $plans,
         private readonly AuditLogger $audit,
         private readonly TenantContext $context,
     ) {}
@@ -63,6 +65,9 @@ final class Payments
             if ($locked->status === Invoice::PAID && $locked->order_id !== null) {
                 $this->orders->fulfil(Order::query()->findOrFail($locked->order_id));
             }
+            if ($locked->status === Invoice::PAID && $locked->plan_order_id !== null) { // CP-3: one payment opens the whole plan order
+                $this->plans->open(PlanOrder::query()->findOrFail($locked->plan_order_id));
+            }
 
             return $payment;
         }));
@@ -100,6 +105,9 @@ final class Payments
                     $pool->save();
                 }
                 $order->update(['status' => 'cancelled']);
+            }
+            if ($locked->plan_order_id !== null) {
+                $this->plans->cancel(PlanOrder::query()->findOrFail($locked->plan_order_id));
             }
             $this->audit->record('billing.invoice_credited', $locked, null, ['invoice' => $locked->number, 'credit_note' => $note->number, 'reason' => $reason], $actor);
 

@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\V1\Billing\PackageController;
 use App\Http\Controllers\Api\V1\Billing\PlatformBillingController;
 use App\Http\Controllers\Api\V1\Billing\PriceListController;
 use App\Http\Controllers\Api\V1\Billing\ShopController;
+use App\Http\Controllers\Api\V1\Billing\SignupController;
 use App\Http\Controllers\Api\V1\Cohorts\CohortController;
 use App\Http\Controllers\Api\V1\CurrentTenantController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
@@ -165,6 +166,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
 
     // Payment gateway notifications (public, signed by each gateway; see App\Billing\OnlinePayments).
     Route::post('/payments/{driver}/notify', [OnlinePaymentController::class, 'notify'])->whereAlpha('driver')->middleware('throttle:120,1')->name('payments.notify');
+
+    // CP-3: "Set up your academy" (public when HQ allows it, or by HQ's link). No academy exists yet.
+    Route::prefix('signup')->name('signup.')->group(function (): void {
+        Route::get('/offer', [SignupController::class, 'offer'])->middleware('throttle:60,1')->name('offer');
+        Route::post('/quote', [SignupController::class, 'quote'])->middleware('throttle:60,1')->name('quote');
+        Route::post('/', [SignupController::class, 'store'])->middleware('throttle:10,10')->name('store');
+        Route::get('/link/{token}', [SignupController::class, 'link'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:30,1')->name('link');
+        Route::post('/link/{token}', [SignupController::class, 'storeLink'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:10,10')->name('link.store');
+    });
 
     // A3: the prospect's blind presenter trial (HQ shares the link; no account, expires after 14 days).
     Route::middleware('throttle:30,1')->group(function (): void {
@@ -771,6 +781,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/packages/{package}/duplicate', [PackageController::class, 'duplicate'])->name('packages.duplicate');
             });
 
+            Route::middleware('permission:providers.manage')->group(function (): void { // CP-3: onboarding
+                Route::get('/signups', [SignupController::class, 'index'])->name('signups.index');
+                Route::post('/signups', [SignupController::class, 'invite'])->middleware('throttle:30,1')->name('signups.invite');
+                Route::post('/signups/{signup}/approve', [SignupController::class, 'approve'])->whereUuid('signup')->name('signups.approve');
+                Route::post('/signups/{signup}/reject', [SignupController::class, 'reject'])->whereUuid('signup')->name('signups.reject');
+            });
             Route::get('/providers', [ProviderController::class, 'index'])->middleware('permission:providers.view')->name('providers.index');
             Route::get('/providers/{provider}', [ProviderController::class, 'show'])->whereUuid('provider')->middleware('permission:providers.view')->name('providers.show');
             Route::middleware('permission:providers.manage')->group(function (): void {

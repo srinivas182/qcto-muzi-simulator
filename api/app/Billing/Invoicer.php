@@ -8,6 +8,7 @@ use App\Models\BillingSetting;
 use App\Models\Invoice;
 use App\Models\LicencePool;
 use App\Models\Order;
+use App\Models\PlanOrder;
 use App\Models\Tenant;
 use App\Notifications\InvoiceIssued;
 use App\Tenancy\TenantContext;
@@ -30,7 +31,7 @@ final class Invoicer
      * @param  list<array{description: string, quantity: int, unit_cents: int, amount_cents: int}>  $lines
      * @param  array{0: Carbon, 1: Carbon}|null  $period
      */
-    public function issue(Tenant $tenant, string $kind, array $lines, ?Order $order, ?LicencePool $pool, ?array $period, ?int $dueDays = null): Invoice
+    public function issue(Tenant $tenant, string $kind, array $lines, ?Order $order, ?LicencePool $pool, ?array $period, ?int $dueDays = null, ?PlanOrder $planOrder = null): Invoice
     {
         $settings = BillingSetting::current();
         $rate = $settings->vatRate();
@@ -42,6 +43,7 @@ final class Invoicer
             'number' => DocumentNumbers::next('invoice', $settings->invoice_prefix),
             'kind' => $kind,
             'order_id' => $order?->id,
+            'plan_order_id' => $planOrder?->id,
             'licence_pool_id' => $pool?->id,
             'period_start' => $period[0] ?? null,
             'period_end' => $period[1] ?? null,
