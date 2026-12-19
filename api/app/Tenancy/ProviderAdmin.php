@@ -40,25 +40,27 @@ final class ProviderAdmin
     ) {}
 
     /**
-     * Create a provider with its sub-domain and a first centre, and invite its first TP Admin by email.
+     * Create a provider with its sub-domain and a first centre (unless it bought its own), and invite its first TP Admin by email.
      *
      * @param  array<string, mixed>  $details
      * @return array{tenant: Tenant, invite_url: string}
      */
-    public function create(array $details, string $adminName, string $adminEmail, User $actor): array
+    public function create(array $details, string $adminName, string $adminEmail, User $actor, bool $mainCampus = true): array
     {
         $slug = Str::slug((string) ($details['slug'] ?? $details['name']));
         if ($slug === '' || in_array($slug, TenantResolver::reservedSubdomains(), true) || Tenant::withTrashed()->where('slug', $slug)->exists()) {
             throw ValidationException::withMessages(['slug' => 'This web address is not available. Choose another.']);
         }
 
-        return DB::transaction(function () use ($details, $slug, $adminName, $adminEmail, $actor): array {
+        return DB::transaction(function () use ($details, $slug, $adminName, $adminEmail, $actor, $mainCampus): array {
             $tenant = Tenant::query()->create(['slug' => $slug, 'status' => Tenant::STATUS_TRIAL, 'status_changed_at' => now()]
                 + array_intersect_key($details, array_flip([...self::HQ_FIELDS, ...self::PROVIDER_FIELDS])));
             $this->domains->createSubdomain($tenant);
 
-            $invite = $this->context->runAs($tenant, function () use ($tenant, $adminName, $adminEmail, $actor): array {
-                Centre::query()->create(['name' => 'Main campus']);
+            $invite = $this->context->runAs($tenant, function () use ($tenant, $adminName, $adminEmail, $actor, $mainCampus): array {
+                if ($mainCampus) { // CP-3: an onboarded academy gets the centres it bought instead
+                    Centre::query()->create(['name' => 'Main campus']);
+                }
                 $invite = $this->invitations->create($tenant, $adminName, 'tp_admin', null, $adminEmail, $actor);
                 $this->audit->record('providers.created', $tenant, null, ['slug' => $tenant->slug, 'admin_email' => $adminEmail], $actor);
 

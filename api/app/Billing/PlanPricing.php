@@ -60,7 +60,7 @@ final class PlanPricing
 
     /**
      * @param  list<array<string, mixed>>  $cart
-     * @return array{lines: list<array{type: string, description: string, centre: string|null, programme: string|null, quantity: int, unit_cents: int, months: int, amount_cents: int, kind?: string}>, subtotal_cents: int, vat_rate: float, vat_cents: int, total_cents: int, months: int, renews_on: string, includes: list<string>}
+     * @return array{lines: list<array{type: string, description: string, centre: string|null, programme: string|null, quantity: int, unit_cents: int, months: int, amount_cents: int, kind?: string, size?: int, year_cents?: int, package?: string}>, subtotal_cents: int, vat_rate: float, vat_cents: int, total_cents: int, months: int, renews_on: string, includes: list<string>}
      */
     public function quote(?Tenant $tenant, array $cart): array
     {
@@ -122,7 +122,8 @@ final class PlanPricing
             foreach ($items as $item) {
                 $n = (int) $item['seats'];
                 $lines[] = ['type' => 'seats', 'description' => "{$programme->title}: {$n} seats at ".$centreName((string) $item['centre']).', '.self::period($months, $renews),
-                    'centre' => (string) $item['centre'], 'programme' => $code, 'quantity' => $n, 'unit_cents' => $unit, 'months' => $months, 'amount_cents' => $unit * $n];
+                    'centre' => (string) $item['centre'], 'programme' => $code, 'quantity' => $n, 'unit_cents' => $unit, 'months' => $months, 'amount_cents' => $unit * $n,
+                    'year_cents' => $band->unit_price_cents, 'package' => $package->id];
             }
         }
 
@@ -137,7 +138,7 @@ final class PlanPricing
                 throw ValidationException::withMessages(['cart' => 'That bundle is not on sale.']);
             }
             $lines[] = ['type' => 'bundle', 'kind' => $kind, 'description' => number_format($b['size'], 0, '.', ' ').' '.self::BUNDLES[$kind], 'centre' => null, 'programme' => null,
-                'quantity' => 1, 'unit_cents' => $b['cents'], 'months' => $months, 'amount_cents' => $b['cents']];
+                'quantity' => 1, 'unit_cents' => $b['cents'], 'months' => $months, 'amount_cents' => $b['cents'], 'size' => $b['size']];
         }
 
         if ($lines === []) {

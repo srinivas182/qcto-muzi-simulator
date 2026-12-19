@@ -73,7 +73,7 @@ function PlanCard({ data }: { data: PriceListData }) {
       </div>
       <details className="mt-3 text-[13px]">
         <summary className="cursor-pointer font-semibold text-ink">{t('pl.includes')}</summary>
-        <ul className="mt-2 space-y-1 text-muted">{data.includes.map((i) => <li key={i} className="flex gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden />{i}</li>)}</ul>
+        <ul className="mt-2 space-y-1 text-muted">{data.includes.map((i) => <li key={i} className="flex gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-[#0B7A5C] dark:text-[#5FD3B1]" aria-hidden />{i}</li>)}</ul>
       </details>
 
       <h3 className="mt-6 text-[14px] font-bold text-ink">{t('pl.bundles')}</h3>
@@ -132,7 +132,7 @@ function SeatRow({ row }: { row: ProgrammeRow }) {
         {edit === null && <Button variant="ghost" size="sm" onClick={start}>{t('pl.edit')}</Button>}
       </div>
       {edit === null ? (
-        row.prices.length === 0 ? <p className="text-[13px] text-warning">{t('pl.noPrice')}</p> : (
+        row.prices.length === 0 ? <p className="text-[13px] text-[#8A5A00] dark:text-[#F5C46B]">{t('pl.noPrice')}</p> : (
           <p className="text-[13px] text-muted tabular-nums">
             {row.prices.map((b) => `${t('pl.from', { n: b.from_seats })}: ${t('pl.perSeat', { price: formatZar(b.unit_price_cents) })}`).join(' · ')}
           </p>

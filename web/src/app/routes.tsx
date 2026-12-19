@@ -28,6 +28,8 @@ export const routes: RouteObject[] = [
       { path: 'try', lazy: page(() => import('../pages/public/Try')) }, // public (W6.2): try a simulator from the academy's website
       { path: 'presenter-trial/:token', lazy: page(() => import('../pages/public/PresenterTrialReview')) }, // public (A3): the prospect's blind presenter trial
       { path: 'badge/:token', lazy: page(() => import('../pages/public/Badge')) }, // public (J2): a learner's shared unit badge
+      { path: 'start', lazy: page(() => import('../pages/public/StartAcademy')) }, // public (CP-3): set up an academy (HQ approves)
+      { path: 'start/:token', lazy: page(() => import('../pages/public/StartAcademy')) }, // public (CP-3): HQ's set-up link
       { path: 'try/:slug', lazy: page(() => import('../pages/public/Try')) }, // public (W8): each programme's guided taster
       {
         element: <RequireSession />,
@@ -90,6 +92,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },
           { path: 'hq/packages', lazy: page(() => import('../pages/hq/Packages')) },
+          { path: 'hq/signups', lazy: page(() => import('../pages/hq/Signups')) }, // CP-3
           { path: 'hq/prices', lazy: page(() => import('../pages/hq/PriceList')) }, // CP-2
           { path: 'hq/billing', lazy: page(() => import('../pages/hq/Billing')) },
           { path: 'hq/providers/:id', lazy: page(() => import('../pages/hq/ProviderDetail')) },
