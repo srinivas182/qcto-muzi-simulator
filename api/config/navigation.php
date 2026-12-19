@@ -19,12 +19,11 @@ return [
         ['id' => 'admin.guide', 'section' => 'Curriculum', 'label' => 'Mentor guide', 'icon' => 'book-open', 'path' => '/admin/guide', 'permission' => 'catalogue.view'],
         ['id' => 'admin.learners', 'section' => 'People', 'label' => 'Learners', 'icon' => 'users', 'path' => '/admin/learners', 'permission' => 'learners.view'],
         ['id' => 'admin.applications', 'section' => 'People', 'label' => 'Applications', 'icon' => 'user-plus', 'path' => '/admin/applications', 'permission' => 'learners.manage'],
-        ['id' => 'admin.cohorts', 'section' => 'People', 'label' => 'Cohorts', 'icon' => 'graduation-cap', 'path' => '/admin/cohorts', 'permission' => 'classes.view'],
+        ['id' => 'admin.cohorts', 'section' => 'People', 'label' => 'Classes', 'icon' => 'graduation-cap', 'path' => '/admin/cohorts', 'permission' => 'classes.view'],
         ['id' => 'admin.team', 'section' => 'People', 'label' => 'Staff', 'icon' => 'user-plus', 'path' => '/admin/team', 'permission' => 'staff.manage'], // CS-1
         ['id' => 'admin.roles', 'section' => 'People', 'label' => 'Roles', 'icon' => 'shield-check', 'path' => '/admin/roles', 'permission' => 'roles.manage_tenant'],
         ['id' => 'admin.centres', 'section' => 'People', 'label' => 'Centres', 'icon' => 'building', 'path' => '/admin/centres', 'permission' => 'centres.manage'],
         ['id' => 'teach', 'section' => 'Teaching', 'label' => 'My classes', 'icon' => 'users-round', 'path' => '/teach', 'permission' => 'classes.view'],
-        ['id' => 'teach.live', 'section' => 'Teaching', 'label' => 'Live classroom', 'icon' => 'presentation', 'path' => '/teach/live', 'permission' => 'live_classroom.run'],
         ['id' => 'teach.attendance', 'section' => 'Teaching', 'label' => 'Attendance', 'icon' => 'calendar-check', 'path' => '/teach/attendance', 'permission' => 'attendance.mark'],
         ['id' => 'assess', 'section' => 'Quality assurance', 'label' => 'To review', 'icon' => 'inbox', 'path' => '/assess', 'permission' => 'assessments.review'],
         ['id' => 'moderate', 'section' => 'Quality assurance', 'label' => 'Moderation', 'icon' => 'gavel', 'path' => '/moderate', 'permission' => 'moderation.perform'],

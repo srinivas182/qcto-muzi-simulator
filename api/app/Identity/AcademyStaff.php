@@ -67,6 +67,8 @@ final class AcademyStaff
         if (User::query()->whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])->exists()) {
             throw ValidationException::withMessages(['email' => 'Someone at this academy already has this email. Change their role or centres instead.']);
         }
+        // Inviting the same email again replaces the earlier invitation (its link stops working).
+        Invitation::query()->whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])->whereNull('accepted_at')->whereNull('revoked_at')->update(['revoked_at' => now()]);
         $r = $this->invitations->create($tenant, trim($name), $role->key, null, $email, $actor, $centreIds);
         Notification::route('mail', mb_strtolower(trim($email)))->notify(new InvitationLink($tenant->name, $r['url']));
         $this->audit->record('staff.invited', $r['invitation'], null, ['role' => $role->key, 'centres' => $centreIds === null ? 'all' : count($centreIds)], $actor);

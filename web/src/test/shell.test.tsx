@@ -43,8 +43,8 @@ describe('app shell', () => {
   });
 
   it('shows menu items that are not built yet as "on the way"', async () => {
-    mockApi({}, session({ navigation: nav('admin', 'admin.centres') }));
-    renderAt('/admin/centres');
+    mockApi({}, session({ navigation: nav('admin', 'admin.later') }));
+    renderAt('/admin/later');
     expect(await screen.findByText('On the way')).toBeInTheDocument();
   });
 

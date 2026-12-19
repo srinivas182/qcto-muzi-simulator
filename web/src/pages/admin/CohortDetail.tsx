@@ -32,7 +32,7 @@ export default function CohortDetail() {
   const [moving, setMoving] = useState<EnrolmentItem | null>(null);
   const [placing, setPlacing] = useState<EnrolmentItem | null>(null);
   const cohort = useQuery({ queryKey: ['cohort', id], queryFn: () => api<{ data: Detail }>(`/cohorts/${id}`) });
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['cohort', id] }); void qc.invalidateQueries({ queryKey: ['cohorts'] }); };
+  const refresh = () => { for (const key of [['cohort', id], ['cohorts'], ['signatures', id], ['verification', id]]) void qc.invalidateQueries({ queryKey: key }); }; // the class's signature trail and readiness follow its changes
   const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
 
   const patch = useMutation({

@@ -39,7 +39,7 @@
 <div class="lh-foot">
   <table><tr>
     <td>
-      @php($docLine = empty($doc) ? null : $doc->number.' · issued '.$doc->issued_at->format('j F Y').(empty($qr) ? '' : ' · scan the code to check this document is genuine'))
+      @php($docLine = empty($doc) ? null : $doc->number.' · issued '.$doc->issued_at->copy()->tz(config('app.display_timezone'))->format('j F Y').(empty($qr) ? '' : ' · scan the code to check this document is genuine'))
       @if ($docLine)<strong>{{ $docLine }}</strong><br>@endif
       @if ($lh['footer_note']){{ $lh['footer_note'] }}<br>@endif
       Developed and Maintained by Mayura Consultancy Services · www.mayuraconsultancy.com
