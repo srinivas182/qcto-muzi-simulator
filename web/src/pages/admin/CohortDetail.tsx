@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { signingLocation } from '../../lib/signingLocation';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRightLeft, Briefcase, Clock, FileText, LayoutGrid, Printer, Radio, RefreshCw, Search, UserPlus } from 'lucide-react';
@@ -53,7 +54,7 @@ export default function CohortDetail() {
   });
 
   const countersign = useMutation({ // SF-3c
-    mutationFn: (e: string) => api(`/enrolments/${e}/induction/countersign`, { method: 'POST' }),
+    mutationFn: async (e: string) => api(`/enrolments/${e}/induction/countersign`, { method: 'POST', body: await signingLocation() }), // 5c-S: the countersign's signing record
     onSuccess: () => { refresh(); toast(t('coh.indDone')); },
     onError: (e) => toast(firstError(e, t('common.error')), 'error'),
   });

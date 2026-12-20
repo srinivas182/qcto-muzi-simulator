@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { signingLocation } from '../../lib/signingLocation';
 import { useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
@@ -80,7 +81,7 @@ function LinkDays({ token, session, onExpired }: { token: string; session: strin
     {/* SF-4b: sign the learner's Statement of Work Experience */}
     <StatementSign queryKey={['mentor-statements', token]}
       load={async () => (await api<{ data: { statements: StatementToSign[] } }>(`/mentor/${token}/days`, { headers })).data.statements}
-      sign={async (_id, name) => (await api<{ data: { statements: StatementToSign[] } }>(`/mentor/${token}/statement`, { method: 'POST', headers, body: { name } })).data.statements} />
+      sign={async (_id, name) => (await api<{ data: { statements: StatementToSign[] } }>(`/mentor/${token}/statement`, { method: 'POST', headers, body: { name, ...(await signingLocation()) } })).data.statements} />
     </>
   );
 }

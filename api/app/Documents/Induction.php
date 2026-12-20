@@ -64,8 +64,9 @@ final class Induction
      * The learner ticks every item and signs by typing their full name.
      *
      * @param  list<bool>  $ticks
+     * @param  array<string, mixed>|null  $evidence  5c-S: the signing record
      */
-    public function learnerSign(Tenant $tenant, Enrolment $e, array $ticks, string $typedName, ?string $ip, ?string $device): InductionRecord
+    public function learnerSign(Tenant $tenant, Enrolment $e, array $ticks, string $typedName, ?string $ip, ?string $device, ?array $evidence = null): InductionRecord
     {
         if (InductionRecord::query()->where('enrolment_id', $e->id)->exists()) {
             throw ValidationException::withMessages(['induction' => 'You already signed your induction checklist.']);
@@ -82,7 +83,7 @@ final class Induction
         $record = InductionRecord::query()->create([
             'enrolment_id' => $e->id, 'items' => array_map(fn (string $t) => ['text' => $t, 'ticked' => true], $items),
             'learner_name' => $e->learner->fullName(), 'learner_signed_at' => now(), 'learner_ip' => $ip,
-            'learner_device' => $device === null ? null : Str::limit($device, 155, ''),
+            'learner_device' => $device === null ? null : Str::limit($device, 155, ''), 'learner_evidence' => $evidence,
         ]);
         $this->audit->record('induction.learner_signed', $e, null, ['items' => count($items)]);
 
@@ -90,7 +91,8 @@ final class Induction
     }
 
     /** The academy countersigns; the signed checklist is issued on the letterhead. */
-    public function countersign(Tenant $tenant, Enrolment $e, User $staff): InductionRecord
+    /** @param array<string, mixed>|null $evidence 5c-S: the signing record */
+    public function countersign(Tenant $tenant, Enrolment $e, User $staff, ?array $evidence = null): InductionRecord
     {
         $record = InductionRecord::query()->where('enrolment_id', $e->id)->first();
         if ($record === null) {
@@ -99,7 +101,7 @@ final class Induction
         if ($record->staff_signed_at !== null) {
             throw ValidationException::withMessages(['induction' => 'This induction checklist is already countersigned.']);
         }
-        $record->fill(['staff_id' => $staff->id, 'staff_name' => $staff->name, 'staff_signed_at' => now()])->save();
+        $record->fill(['staff_id' => $staff->id, 'staff_name' => $staff->name, 'staff_signed_at' => now(), 'staff_evidence' => $evidence])->save();
         $e->loadMissing(['learner', 'programme', 'cohort.centre']);
         $doc = $this->register->reserve($tenant, self::KIND, 'Induction checklist', $e, $e->cohort->centre_id, $staff);
         $pdf = PdfDocument::render('documents.induction', [

@@ -161,7 +161,8 @@ final class MentorConfirmations
     }
 
     /** SF-4b: the mentor signs the statement by typing their name; it covers the days confirmed so far. */
-    public function signStatement(Workplace $w, string $name, string $via, ?User $actor): void
+    /** @param array<string, mixed>|null $evidence 5c-S: the signing record */
+    public function signStatement(Workplace $w, string $name, string $via, ?User $actor, ?array $evidence = null): void
     {
         $name = trim(preg_replace('/\s+/', ' ', $name) ?? '');
         if (mb_strlen($name) < 3) {
@@ -171,7 +172,7 @@ final class MentorConfirmations
         if ($days === 0) {
             throw ValidationException::withMessages(['name' => 'Confirm at least one day before you sign the statement.']);
         }
-        $w->fill(['mentor_signed_name' => mb_substr($name, 0, 160), 'mentor_signed_at' => now(), 'mentor_signed_via' => $via, 'mentor_signed_days' => $days])->save();
+        $w->fill(['mentor_signed_name' => mb_substr($name, 0, 160), 'mentor_signed_at' => now(), 'mentor_signed_via' => $via, 'mentor_signed_days' => $days, 'mentor_evidence' => $evidence])->save();
         $this->audit->record('workplace.statement_signed_by_mentor', $w, null, ['days' => $days, 'via' => $via, 'mentor' => $name], $actor);
     }
 

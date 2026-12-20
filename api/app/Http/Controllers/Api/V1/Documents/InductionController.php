@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Documents;
 
 use App\Documents\AcceptanceLetter;
 use App\Documents\Induction;
+use App\Documents\SigningEvidence;
 use App\Http\Controllers\Controller;
 use App\Models\Enrolment;
 use App\Models\InductionRecord;
@@ -50,17 +51,19 @@ final class InductionController extends Controller
     public function sign(Request $request, Enrolment $enrolment): JsonResponse
     {
         $this->own($request, $enrolment);
-        $data = $request->validate(['ticks' => ['required', 'array', 'max:40'], 'ticks.*' => ['boolean'], 'name' => ['required', 'string', 'max:160']]);
+        $data = $request->validate(['ticks' => ['required', 'array', 'max:40'], 'ticks.*' => ['boolean'], 'name' => ['required', 'string', 'max:160'], ...SigningEvidence::rules()]);
         /** @var list<bool> $ticks */
         $ticks = array_values(array_map(fn ($v) => (bool) $v, $data['ticks']));
-        $this->induction->learnerSign($this->tenant(), $enrolment, $ticks, $data['name'], $request->ip(), $request->userAgent());
+        $this->induction->learnerSign($this->tenant(), $enrolment, $ticks, $data['name'], $request->ip(), $request->userAgent(),
+            SigningEvidence::capture($request, $data, 'signed_in', SigningEvidence::who($this->user($request))));
 
         return $this->show($request, $enrolment);
     }
 
     public function countersign(Request $request, Enrolment $enrolment): JsonResponse
     {
-        $record = $this->induction->countersign($this->tenant(), $enrolment, $this->user($request));
+        $geo = $request->validate(SigningEvidence::rules());
+        $record = $this->induction->countersign($this->tenant(), $enrolment, $this->user($request), SigningEvidence::capture($request, $geo, 'signed_in', SigningEvidence::who($this->user($request))));
 
         return response()->json(['data' => ['status' => Induction::status($record)]]);
     }

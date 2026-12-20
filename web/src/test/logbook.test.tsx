@@ -97,7 +97,7 @@ describe('Workplace mentor', () => {
     expect(await within(box).findByText(/You signed on/)).toBeInTheDocument();
     const post = calls.mock.calls.find(([u, i]) => String(u).endsWith('/mentor/T0K3N/statement') && (i as RequestInit).method === 'POST')!;
     expect((post[1] as RequestInit).headers).toMatchObject({ 'X-Mentor-Session': 'S3SS' });
-    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'Thabo Mokoena' });
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ name: 'Thabo Mokoena', location: 'unavailable' }) // 5c-S: the signing record (no GPS in the test browser);
     window.sessionStorage.clear();
   });
 

@@ -6,6 +6,7 @@ namespace App\Apply;
 
 use App\Audit\AuditLogger;
 use App\Documents\GeneratedDocuments;
+use App\Documents\SigningEvidence;
 use App\Identity\Messaging\SmsChannel;
 use App\Identity\OtpService;
 use App\Identity\PhoneNumber;
@@ -231,7 +232,11 @@ final class Contracts
         $flag = $confirmedBy !== null ? 'in_person' : ($abroad ? 'abroad' : ($distance !== null && $distance > $limit ? 'far' : null));
 
         DB::transaction(function () use ($r, $in, $ip, $lat, $lng, $distance, $flag, $confirmedBy): void {
-            $r->update(['status' => 'signed', 'signed_name' => trim($in['name']), 'signed_at' => now(), 'ip' => $ip, 'latitude' => round($lat, 4), 'longitude' => round($lng, 4),
+            // 5c-S: the full signing record (seconds, IP, device, location, how the signer proved who they are).
+            $evidence = SigningEvidence::capture(request(), ['latitude' => $lat, 'longitude' => $lng, 'accuracy' => $in['accuracy'] ?? null],
+                $confirmedBy !== null ? 'phone_code' : 'link_code', PhoneNumber::mask($r->phone).($confirmedBy !== null ? ', in person with '.$confirmedBy->name : ''));
+            $evidence['ip'] = $ip ?? $evidence['ip'];
+            $r->update(['evidence' => $evidence, 'status' => 'signed', 'signed_name' => trim($in['name']), 'signed_at' => now(), 'ip' => $ip, 'latitude' => round($lat, 4), 'longitude' => round($lng, 4),
                 'accuracy_m' => isset($in['accuracy']) ? (int) $in['accuracy'] : null, 'distance_km' => $distance, 'location_flag' => $flag, 'confirmed_by' => $confirmedBy?->id]);
             if ($r->role === 'learner' && ! empty($in['bank'])) {
                 $b = $in['bank'];
@@ -279,8 +284,8 @@ final class Contracts
         $starter = User::query()->findOrFail($c->started_by);
         $extra = [];
         foreach ($requests as $x) {
-            $when = $x->signed_at?->format('Y-m-d H:i') ?? '';
-            $extra['sign.'.$x->role] = "Signed electronically by {$x->signed_name} on {$when} (one-time code; location recorded".($x->location_flag === 'in_person' ? '; in person' : '').')';
+            // 5c-S: the signing record under each signature (the date was UTC before; now South African time, to the second).
+            $extra['sign.'.$x->role] = "{$x->signed_name}: ".SigningEvidence::line($x->evidence ?? ['location' => 'shared', 'lat' => $x->latitude, 'lng' => $x->longitude, 'accuracy_m' => $x->accuracy_m, 'method' => 'link_code', 'proof' => PhoneNumber::mask($x->phone)], 'Signed', $x->signed_at, $x->ip);
             $extra['date.'.$x->role.'_signed'] = $x->signed_at?->format('Y-m-d');
         }
         $ids = [];

@@ -1,4 +1,5 @@
 import { MentorDayList, type MentorDay } from '../../components/MentorDayList';
+import { signingLocation } from '../../lib/signingLocation';
 import { StatementSign, type StatementToSign } from '../../components/StatementSign';
 import { PageHeader } from '../../components/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ export default function MentorAccount() {
       <div className="mt-8">
         <StatementSign queryKey={['mentor-account-statements']}
           load={async () => (await api<{ data: { statements: StatementToSign[] } }>('/mentor-days')).data.statements}
-          sign={async (workplace_id, name) => (await api<{ data: { statements: StatementToSign[] } }>('/mentor-days/statement', { method: 'POST', body: { workplace_id, name } })).data.statements} />
+          sign={async (workplace_id, name) => (await api<{ data: { statements: StatementToSign[] } }>('/mentor-days/statement', { method: 'POST', body: { workplace_id, name, ...(await signingLocation()) } })).data.statements} />
       </div>
     </div>
   );

@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string $code
  * @property string|null $sha256
  * @property string|null $issued_by
+ * @property array<string, mixed>|null $issued_evidence 5c-S: the academy's signing record
  * @property Carbon $issued_at
  * @property Carbon|null $withdrawn_at
  * @property string|null $withdrawn_reason
@@ -33,10 +34,10 @@ class IssuedDocument extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['number', 'kind', 'title', 'subject_type', 'subject_id', 'centre_id', 'code', 'sha256', 'issued_by', 'issued_at', 'withdrawn_at', 'withdrawn_reason', 'path'];
+    protected $fillable = ['number', 'kind', 'title', 'subject_type', 'subject_id', 'centre_id', 'code', 'sha256', 'issued_by', 'issued_at', 'withdrawn_at', 'withdrawn_reason', 'path', 'issued_evidence'];
 
     protected function casts(): array
     {
-        return ['issued_at' => 'datetime', 'withdrawn_at' => 'datetime'];
+        return ['issued_at' => 'datetime', 'withdrawn_at' => 'datetime', 'issued_evidence' => 'array'];
     }
 }

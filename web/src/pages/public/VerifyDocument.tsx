@@ -1,13 +1,14 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, FileX2, SearchX } from 'lucide-react';
+import { CheckCircle2, FileSearch, FileX2, SearchX } from 'lucide-react';
 import { Card, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { intlLocale } from '@simuwork/core';
 
-type Check = { number: string; title: string; academy: string; issued_on: string; status: 'valid' | 'withdrawn'; withdrawn_on: string | null };
+type Sig = { role: string; at: string | null; line: string | null; map: string | null };
+type Check = { number: string; title: string; academy: string; issued_on: string; status: 'valid' | 'withdrawn'; withdrawn_on: string | null; signatures?: Sig[]; full?: boolean };
 
 /**
  * SF-3a: the page behind each document's QR code. Anyone (a SETA verifier, an employer) can check a letter or
@@ -44,10 +45,54 @@ export default function VerifyDocument() {
               <dt className="text-muted">{t('vfy.academy')}</dt><dd className="text-ink">{d.academy}</dd>
               <dt className="text-muted">{t('vfy.issued')}</dt><dd className="text-ink">{date(d.issued_on)}</dd>
             </dl>
+            {(d.signatures ?? []).length > 0 && (
+              <section className="mt-5 border-t border-line pt-4" aria-label={t('vfy.signatures')}>
+                <h2 className="text-[14px] font-bold text-ink">{t('vfy.signatures')}</h2>
+                <ul className="mt-2 space-y-2 text-[13px]">
+                  {(d.signatures ?? []).map((g, i) => (
+                    <li key={i} className="rounded-lg bg-surface-2 p-2.5">
+                      <p className="font-semibold text-ink">{t('vfy.signedAt', { role: g.role, at: g.at ?? '—' })}</p>
+                      {g.line && <p className="mt-0.5 text-muted">{g.line}</p>}
+                      {g.map && <a href={g.map} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block font-semibold text-brand underline">{t('vfy.map')}</a>}
+                    </li>
+                  ))}
+                </ul>
+                {d.full && <p className="mt-2 text-[12px] text-muted">{t('vfy.staffNote')}</p>}
+              </section>
+            )}
+            <CheckCopy code={code} />
             <p className="mt-5 text-[13px] text-muted">{t('vfy.compare')}</p>
           </>
         )}
       </Card>
     </main>
+  );
+}
+
+/** 5c-S: anyone can check that a PDF they were given is exactly the document that was signed (its fingerprint). */
+function CheckCopy({ code }: { code: string }) {
+  const { t } = useI18n();
+  const [result, setResult] = useState<boolean | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    const body = new FormData();
+    body.append('file', f);
+    try { setResult((await api<{ data: { matches: boolean | null } }>(`/verify/${encodeURIComponent(code)}/file`, { method: 'POST', body })).data.matches); } catch { setResult(undefined); }
+    setBusy(false);
+  };
+  return (
+    <section className="mt-5 border-t border-line pt-4" aria-label={t('vfy.checkCopy')}>
+      <h2 className="text-[14px] font-bold text-ink">{t('vfy.checkCopy')}</h2>
+      <p className="mt-0.5 text-[13px] text-muted">{t('vfy.checkCopyHint')}</p>
+      <label className="mt-2 inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-line px-4 text-[14px] font-semibold text-ink hover:bg-surface-2">
+        <FileSearch className="size-4" aria-hidden />{t('vfy.checkCopy')}
+        <input type="file" accept="application/pdf" className="sr-only" disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
+      </label>
+      {result === true && <p role="status" className="mt-2 flex items-center gap-1.5 text-[14px] font-semibold text-[#1F7A4D]"><CheckCircle2 className="size-4" />{t('vfy.matches')}</p>}
+      {result === false && <p role="alert" className="mt-2 flex items-center gap-1.5 text-[14px] font-semibold text-[#B42318]"><FileX2 className="size-4" />{t('vfy.changed')}</p>}
+      {result === null && <p className="mt-2 text-[13px] text-muted">{t('vfy.noPrint')}</p>}
+    </section>
   );
 }
