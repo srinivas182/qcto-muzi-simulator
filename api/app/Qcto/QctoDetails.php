@@ -95,6 +95,25 @@ final class QctoDetails
             }
             $set['disability_encrypted'] = $status === null ? null : ['status' => $status, 'rating' => $status === 'N' ? null : $rating];
         }
+        // 5c-2: everything the learner can fix themself is on the form (home language; date of birth for a passport).
+        if (array_key_exists('home_language', $in)) {
+            $v = $in['home_language'] === null || $in['home_language'] === '' ? null : (string) $in['home_language'];
+            if ($v !== null && ! in_array($v, Learner::LANGUAGES, true)) {
+                $errors['home_language'] = 'Choose a language from the list.';
+            }
+            $set['home_language'] = $v;
+        }
+        if (array_key_exists('date_of_birth', $in) && $learner->id_type !== 'sa_id') {
+            $v = $in['date_of_birth'] === null || $in['date_of_birth'] === '' ? null : (string) $in['date_of_birth'];
+            if ($v !== null && (strtotime($v) === false || strtotime($v) > strtotime('-10 years') || strtotime($v) < strtotime('-100 years'))) {
+                $errors['date_of_birth'] = 'Enter your date of birth.';
+            }
+            $set['date_of_birth'] = $v;
+        }
+        // The learner agreed to the POPIA notice when they joined; saving their own details records it on the file.
+        if ($learner->popi_agreed_at === null && $learner->user_id !== null && $learner->user_id === $actor->id) {
+            $set['popi_agreed_at'] = now();
+        }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
@@ -124,7 +143,7 @@ final class QctoDetails
     }
 
     /** @return array<string, mixed> */
-    public static function present(Learner $l, bool $withSensitive): array
+    public static function present(Learner $l, bool $withSensitive, bool $self = false): array
     {
         self::defaults($l);
 
@@ -134,11 +153,23 @@ final class QctoDetails
             'socioeconomic_code' => $l->socioeconomic_code, 'home_address' => $l->home_address, 'postal_address' => $l->postal_address,
             'province_code' => $l->province_code, 'stats_area_code' => $l->stats_area_code, 'flc_code' => $l->flc_code, 'flc_sor_number' => $l->flc_sor_number,
             'popi_agreed_at' => $l->popi_agreed_at?->toIso8601String(),
+            'home_language' => $l->home_language, 'date_of_birth' => $l->date_of_birth?->toDateString(), 'needs_dob' => $l->id_type !== 'sa_id', // 5c-2
             'equity' => $withSensitive ? $l->equity_encrypted : null,
             'disability_status' => $withSensitive ? ($l->disability_encrypted['status'] ?? null) : null,
             'disability_rating' => $withSensitive ? ($l->disability_encrypted['rating'] ?? null) : null,
-            'missing' => self::missing($l),
+            'missing' => $self ? self::missingForLearner($l) : self::missing($l),
         ];
+    }
+
+    /**
+     * 5c-2 (Srini: "it says 1 more detail is needed and doesn't say what"): what the learner themself must still give.
+     * The Stats SA area code is the academy's job (learners do not know it), so it never blocks a learner.
+     *
+     * @return list<string>
+     */
+    public static function missingForLearner(Learner $l): array
+    {
+        return array_values(array_diff(self::missing($l), ['stats_area_code']));
     }
 
     /**

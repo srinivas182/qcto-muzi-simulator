@@ -4,7 +4,7 @@ import { mockApi, nav, renderAt, session } from './harness';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const learner = () => session({ permissions: ['learning.use'], navigation: nav('learn') });
+const learner = () => session({ permissions: ['learning.use'], navigation: nav('learn', 'learn.details', 'learn.documents', 'learn.account') });
 const wallet = [{ enrolment_id: 'e1', programme: 'Technical Support', class: 'TS February', status: 'active', documents: [
   { key: 'letter', state: 'ready', url: '/enrolments/e1/acceptance-letter', number: 'DOC-2027-000012', issued_at: '2027-02-01T09:00:00Z' },
   { key: 'induction', state: 'to_sign', url: null, sign: '/learn/enrolments/e1/induction' },

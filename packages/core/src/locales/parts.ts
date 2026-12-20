@@ -6,13 +6,13 @@
  * English ships whole with the app. The source stays one file per language (translators and the mobile app
  * see no change); the split happens when the web app is built.
  */
-export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'shell', 'palette', 'section', 'hold', 'qd', 'lv', 'lp', 'jr', 'off', 'as', 'rw', 'ck', 'rep', 'ex', 'av', 'fc', 'rc', 'rush', 'tour', 'ask', 'lsec', 'lh2', 'cp', 'lh3', 'lq', 'lh4', 'ind'] as const;
+export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'shell', 'palette', 'section', 'hold', 'lv', 'lp', 'jr', 'off', 'as', 'rw', 'ck', 'rep', 'ex', 'av', 'fc', 'rc', 'rush', 'tour', 'ask', 'lsec', 'lh2', 'cp', 'lh3', 'lq', 'lh4', 'ind'] as const;
 
 /**
  * OB-5c (20 Dec 2026): joining, consent and the person's own account and sign-in settings ("account"). Loaded for
  * everyone with the learner and play parts; split off because the learner part reached 14.4 KB.
  */
-export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct'] as const;
+export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd'] as const; // 'qd' (5c-2): the learner's QCTO details
 
 /**
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone

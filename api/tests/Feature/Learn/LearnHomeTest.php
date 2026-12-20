@@ -99,7 +99,13 @@ final class LearnHomeTest extends AccessTestCase
             ->assertJsonPath('data.equity', 'BA')->assertJsonPath('data.title', 'Mr');
         $meta = (string) app(TenantContext::class)->runAs(null, fn () => DB::table('audit_logs')->where('action', 'learners.qcto_changed')->value('meta'), platform: true);
         $this->assertTrue(json_decode($meta, true)['by_learner']);
-        $this->fresh()->getJson($this->url('/learn/home'), $this->bearer($this->learnerToken))->assertJsonPath('data.learner.qcto_missing', 6); // work status, address, province, Stats SA code, POPIA date, FLC
+        // 5c-2: saving their own details records the POPIA agreement they gave when joining, and the Stats SA code is the
+        // academy's job: what is left is work status, address, province and FLC, each named on the form.
+        $missing = $this->fresh()->getJson($this->url('/learn/me/qcto'), $this->bearer($this->learnerToken))->json('data.missing');
+        $this->assertSame(['socioeconomic_code', 'home_address', 'province_code', 'flc_code'], array_values(array_diff($missing, ['home_language'])));
+        $this->fresh()->patchJson($this->url('/learn/me/qcto'), ['home_language' => 'klingon'], $this->bearer($this->learnerToken))->assertUnprocessable()->assertJsonValidationErrors('home_language');
+        $this->fresh()->patchJson($this->url('/learn/me/qcto'), ['home_language' => 'zu'], $this->bearer($this->learnerToken))->assertOk()->assertJsonPath('data.home_language', 'zu');
+        $this->fresh()->getJson($this->url('/learn/home'), $this->bearer($this->learnerToken))->assertJsonPath('data.learner.qcto_missing', 4);
     }
 
     public function test_licences_show_seat_health(): void

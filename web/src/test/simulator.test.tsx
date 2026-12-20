@@ -74,7 +74,7 @@ describe('Simulator', () => {
 
     expect(await screen.findByText('Score 87%')).toBeInTheDocument(); // (1 − 0.25 − 0.15 + 1 + 1) / 3
     expect(screen.getByText('Passed in practice. Try it as a real job next.')).toBeInTheDocument();
-    const first = screen.getAllByRole('listitem')[0]!;
+    const first = within(screen.getByRole('main')).getAllByRole('listitem')[0]!; // 5c-2: the side menu's items come first on the page
     expect(within(first).getByText(/Mistakes: 1 · Hints: 1/)).toBeInTheDocument();
     expect(within(first).getByRole('link', { name: 'Review the lesson' })).toHaveAttribute('href', '/learn/enrolments/e1/lessons/l2');
     expect(screen.getByRole('button', { name: 'Try it as a real job' })).toBeInTheDocument();

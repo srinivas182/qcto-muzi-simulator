@@ -7,6 +7,7 @@ import { activeItem, sections, intlLocale } from '@simuwork/core';
 import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, KeyRound, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
 import { AREA } from '../../lib/area';
 import { navIcon } from '../../lib/icons';
+import { DetailsGate } from '../learn/DetailsGate';
 import { LOCALES, sectionKey, useI18n, type Locale } from '../../lib/i18n';
 import { homePath, useSignOut } from '../../lib/session';
 import { applyTheme, isDark } from '../../lib/theme';
@@ -268,7 +269,8 @@ export function AppShell({ session }: { session: Session }) {
         {t('shell.skip')}
       </a>
 
-      {!learnerOnly && (
+      {/* 5c-2 (Srini, 20 Dec 2026): learners have the same side menu as everyone else on a computer. */}
+      {(
         <aside className={cx('sticky top-0 hidden h-dvh shrink-0 flex-col bg-nav transition-[width] duration-200 lg:flex', collapsed ? 'w-[76px]' : 'w-64')}>
           <BrandMark session={session} collapsed={collapsed} />
           <NavList items={items} collapsed={collapsed} />
@@ -285,24 +287,12 @@ export function AppShell({ session }: { session: Session }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <SupportBanner session={session} />
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-bg/85 px-3 backdrop-blur-md sm:px-5">
-          {!learnerOnly && (
+          {(
             <button onClick={() => setMobileOpen(true)} className="inline-flex size-10 items-center justify-center rounded-xl text-ink hover:bg-surface-2 lg:hidden" aria-label={t('shell.menu')}>
               <Menu className="size-5" />
             </button>
           )}
-          {learnerOnly && (
-            <>
-              <div className="mr-1 min-w-0 shrink sm:mr-4"><BrandInline session={session} /></div>
-              <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-                {items.map((item) => (
-                  <NavLink key={item.id} to={item.path} end data-tour={`nav:${item.id}`} className={({ isActive }) => cx('rounded-xl px-3 py-2 text-[14px] font-semibold', isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
-                    {/* U5-1b (preview L1): the wide bar says My courses and My skills; the phone bar keeps the short words. */}
-                    {tx('lh4.top.' + item.id, tx('nav.' + item.id, item.label))}
-                  </NavLink>
-                ))}
-              </nav>
-            </>
-          )}
+          {learnerOnly && <div className="mr-1 min-w-0 shrink sm:mr-4 lg:hidden"><BrandInline session={session} /></div>}
           <div className="hidden min-w-0 items-center gap-2 text-[14px] md:flex">
             {current && !learnerOnly && (
               <>
@@ -363,7 +353,7 @@ export function AppShell({ session }: { session: Session }) {
       {learnerOnly && (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
           <ul className="mx-auto flex max-w-md justify-around">
-            {items.map((item) => {
+            {items.filter((item) => item.section === 'Learn').slice(0, 4).map((item) => {
               const Icon = navIcon(item.icon);
               const active = current?.id === item.id;
               return (
@@ -389,6 +379,7 @@ export function AppShell({ session }: { session: Session }) {
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} items={paletteItems} />}
       {AREA === 'tenant' && !session.support && session.user.consent_required.length > 0 && <ConsentGate purposes={session.user.consent_required} />}
       <HomeHint session={session} />
+      {learnerOnly && AREA === 'tenant' && !session.support && <DetailsGate />}
     </div>
   );
 }
