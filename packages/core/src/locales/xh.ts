@@ -3033,6 +3033,7 @@ const xh: Messages = {
   'rt.partner': "Iziko lovavanyo le-EISA okanye i-Quality Partner",
   'rt.partnerHint': "Ayinyanzelekanga: ophethe i-EISA",
   'rt.bodyHint': "Chwetheza i-SETA, umz. MICT SETA",
+  'rt.automatic': "Isetwe ngokuzenzekelayo kwikharityhulam. {reason} Yitshintshe kuphela ukuba i-SETA ikuxelele ngokwahlukileyo.",
   'rt.last': "Umhla wokugqibela iklasi entsha enokuqala ngawo",
   'rt.funderNote': "Oxhasa iklasi (ikhontrakthi ye-SETA) usetwa kwiprojekthi nganye, hayi apha.",
   'rt.save': "Gcina",

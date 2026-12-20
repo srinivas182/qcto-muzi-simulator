@@ -19,7 +19,7 @@ export function RouteCard({ code, route, canSet }: { code: string; route: Progra
   const toast = useToast();
   const qc = useQueryClient();
   const start = route.route ?? route.suggested?.route ?? 'qcto';
-  const [editing, setEditing] = useState(!route.confirmed && canSet);
+  const [editing, setEditing] = useState(!route.confirmed && !route.automatic && canSet); // SF-4a-6: an automatic route needs no step
   const [form, setForm] = useState({ route: start, quality_body: route.quality_body ?? route.suggested?.body ?? (start === 'qcto' ? 'QCTO' : ''),
     quality_partner: route.quality_partner ?? '', last_enrolment: route.last_enrolment ?? '' });
   const save = useMutation({
@@ -42,6 +42,7 @@ export function RouteCard({ code, route, canSet }: { code: string; route: Progra
                 {route.route === 'qcto' && route.quality_partner ? ` · ${t('rt.partnerIs', { partner: route.quality_partner })}` : ''}
                 {route.route === 'legacy' && route.last_enrolment ? ` · ${t('rt.lastIs', { date: route.last_enrolment })}` : ''}</p>
               <p className="mt-0.5 text-[13px] text-muted">{steps(route.route)}</p>
+              {route.automatic && <p className="mt-0.5 text-[12px] text-muted">{t('rt.automatic', { reason: route.suggested?.reason ?? '' })}</p>}
             </>
           ) : (
             <p className="text-[13px] text-muted">{route.suggested ? t('rt.suggested', { route: t(route.suggested.route === 'qcto' ? 'rt.qcto' : 'rt.legacy'), reason: route.suggested.reason }) : t('rt.notSet')}</p>

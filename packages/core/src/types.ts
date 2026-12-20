@@ -136,6 +136,8 @@ export interface ProgrammeRoute {
   quality_partner: string | null;
   last_enrolment: string | null;
   confirmed: boolean;
+  /** SF-4a-6: set from the curriculum, not yet changed by HQ */
+  automatic?: boolean;
   suggested: { route: 'qcto' | 'legacy'; body: string | null; reason: string } | null;
 }
 

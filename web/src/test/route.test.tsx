@@ -37,4 +37,14 @@ describe('U7-0 route to certification', () => {
     expect(screen.queryByRole('row', { name: /Technical Support/ })).not.toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Systems Support/ })).toBeInTheDocument();
   });
+  it('SF-4a-6: says when the route was set automatically from the curriculum', async () => {
+    const route = { route: 'legacy', quality_body: 'MICT SETA', quality_partner: null, last_enrolment: null, confirmed: false, automatic: true,
+      suggested: { route: 'legacy', body: 'MICT SETA', reason: 'It is a unit-standard qualification (SAQA 78964).' } };
+    mockApi({ '/platform/programmes/technical-support': { data: { programme: { code: 'technical-support', prefix: 'TS', title: 'Technical Support', family: 'x', status: 'active', route }, versions: [], current: null } },
+      '/platform/programmes': { data: [] } }, hq());
+    renderAt('/hq/programmes/technical-support');
+    const card = await screen.findByLabelText('Route to certification');
+    expect(card).toHaveTextContent('Legacy route, certified by MICT SETA');
+    expect(card).toHaveTextContent('Set automatically from the curriculum. It is a unit-standard qualification (SAQA 78964).');
+  });
 });

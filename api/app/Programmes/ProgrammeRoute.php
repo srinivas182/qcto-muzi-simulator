@@ -9,6 +9,8 @@ use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\QualificationRef;
 use App\Models\User;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -43,7 +45,7 @@ final class ProgrammeRoute
     public static function suggest(Programme $programme): ?array
     {
         $version = $programme->published()->first() ?? $programme->openDraft()->first();
-        $quals = $version instanceof ProgrammeVersion ? QualificationRef::query()->where('programme_version_id', $version->id)->orderBy('position')->get(['kind', 'title', 'saqa_id']) : collect();
+        $quals = $version instanceof ProgrammeVersion ? QualificationRef::query()->where('programme_version_id', $version->id)->orderBy('position')->get(['kind', 'title', 'saqa_id', 'source_text']) : collect();
         $codes = $version instanceof ProgrammeVersion ? DB::table('outcomes')->where('programme_version_id', $version->id)->limit(200)->pluck('code')->all() : [];
         $titles = [$programme->title, ...$quals->pluck('title')->filter()->all()];
         foreach ($titles as $t) {
@@ -57,14 +59,65 @@ final class ProgrammeRoute
         foreach ($quals as $q) {
             if (in_array(strtolower((string) $q->kind), ['fetc', 'nc', 'legacy'], true)
                 || preg_match('/^(?:Further\s+Education\s+and\s+Training\s+Certificate|National\s+Certificate|FETC|NC\b)/i', trim((string) $q->title)) === 1) {
-                return ['route' => 'legacy', 'body' => null, 'reason' => 'It is a unit-standard qualification'.($q->saqa_id ? " (SAQA {$q->saqa_id})" : '').'.'];
+                return ['route' => 'legacy', 'body' => self::setaFor($programme, $quals), 'reason' => 'It is a unit-standard qualification'.($q->saqa_id ? " (SAQA {$q->saqa_id})" : '').'.'];
             }
         }
         if (preg_grep('/-US\d{4,6}|-M\d{2}-\d{4,6}/', $codes) !== []) {
-            return ['route' => 'legacy', 'body' => null, 'reason' => 'Its curriculum is made of unit standards.'];
+            return ['route' => 'legacy', 'body' => self::setaFor($programme, $quals), 'reason' => 'Its curriculum is made of unit standards.'];
         }
 
         return null;
+    }
+
+    /**
+     * SF-4a-6: the SETA that quality-assures a legacy qualification: named in the curriculum (its quality assurance
+     * body) when it is, otherwise the SETA for the field (IT and computers: MICT SETA). Null when neither tells.
+     *
+     * @param  Collection<int, QualificationRef>  $quals
+     */
+    public static function setaFor(Programme $programme, Collection $quals): ?string
+    {
+        $text = mb_strtolower(implode(' ', array_filter([$programme->title, ...$quals->pluck('title')->all(), ...$quals->pluck('source_text')->all()])));
+        $named = ['merseta' => 'merSETA', 'w&rseta' => 'W&RSETA', 'bankseta' => 'BANKSETA', 'inseta' => 'INSETA', 'etdp' => 'ETDP SETA', 'services seta' => 'Services SETA',
+            'mict' => 'MICT SETA', 'ceta' => 'CETA'];
+        foreach ($named as $needle => $body) {
+            if (preg_match('/(?<![a-z])'.preg_quote($needle, '/').'(?![a-z])/', $text) === 1) {
+                return $body;
+            }
+        }
+        $fields = [
+            'MICT SETA' => '/information technology|\bict\b|computer|software|network|systems development|technical support|end user computing|telecommunication/',
+            'BANKSETA' => '/banking|microfinance/', 'INSETA' => '/insurance/', 'ETDP SETA' => '/education, training and development|\betd\b|early childhood/',
+            'CETA' => '/construction|civil engineering|building/', 'W&RSETA' => '/wholesale|retail/',
+            'Services SETA' => '/business administration|office administration|contact cent(?:re|er)|project management|marketing|real estate|hospitality|cleaning/',
+        ];
+        foreach ($fields as $body => $pattern) {
+            if (preg_match($pattern, $text) === 1) {
+                return $body;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * SF-4a-6 (Srini, 20 Dec 2026): the route is set from the curriculum without HQ having to: on publish and for
+     * programmes that have none. A route HQ chose is never changed. Returns true when it set one.
+     */
+    public function autoSet(Programme $programme): bool
+    {
+        if ($programme->route !== null) {
+            return false;
+        }
+        $s = self::suggest($programme);
+        if ($s === null || ($s['route'] === 'legacy' && $s['body'] === null)) {
+            return false; // HQ chooses the SETA when the curriculum does not tell
+        }
+        $programme->forceFill(['route' => $s['route'], 'quality_body' => $s['body'] ?? 'QCTO', 'route_confirmed_at' => null])->save();
+        // A catalogue change is an HQ event: recorded in the platform part of the audit log.
+        app(TenantContext::class)->runAs(null, fn () => $this->audit->record('programme.route_auto', $programme, null, ['route' => $s['route'], 'quality_body' => $s['body'], 'reason' => $s['reason']]), platform: true);
+
+        return true;
     }
 
     /** @return array<string, mixed> */
@@ -73,6 +126,7 @@ final class ProgrammeRoute
         return [
             'route' => $programme->route, 'quality_body' => $programme->quality_body, 'quality_partner' => $programme->quality_partner,
             'last_enrolment' => $programme->last_enrolment?->toDateString(), 'confirmed' => $programme->route_confirmed_at !== null,
+            'automatic' => $programme->route !== null && $programme->route_confirmed_at === null,
             'suggested' => self::suggest($programme),
         ];
     }
