@@ -40,6 +40,12 @@ final class PlatformSettings
         return $this->memo[$key] = $value;
     }
 
+    /** Forget what was read, so the next read sees the database (settings saved by another request). */
+    public function forget(): void
+    {
+        $this->memo = [];
+    }
+
     /** Save (or with null, remove) a setting. Only the setting's name is audited, never its value. */
     public function put(string $key, ?string $value, User $actor): void
     {

@@ -324,6 +324,8 @@ export interface InvoiceRow {
   buyer_name: string | null;
   tenant_id: string;
   description: string;
+  /** OB-4: the academy's latest proof of EFT payment and HQ's check of it. */
+  proof?: { status: 'pending' | 'confirmed' | 'rejected'; paid_on: string; reference: string | null; note: string | null; uploaded_at: string } | null;
 }
 
 export interface InvoiceDetail extends InvoiceRow {
@@ -391,6 +393,7 @@ export interface BillingSummary {
   active_seats: number;
   seats_by_programme: { title: string; prefix: string; seats: number }[];
   blocked_providers: { id: string; name: string }[];
+  proofs_to_check?: number;
 }
 
 export interface GatewaySetting {

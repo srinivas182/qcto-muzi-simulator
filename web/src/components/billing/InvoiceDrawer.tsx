@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileMinus2, Landmark } from 'lucide-react';
+import { Download, Eye, FileCheck2, FileMinus2, Landmark, Upload } from 'lucide-react';
 import { formatZar, type InvoiceDetail, type InvoiceRow, intlLocale } from '@simuwork/core';
 import { Badge, Button, Card, cx, Drawer, Field, inputClass, Skeleton, useToast } from '../ui';
-import { api, ApiError, downloadFile } from '../../lib/api';
+import { api, apiBlobGet, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { PayOnline } from './PayOnline';
 
-export function InvoiceStatusBadge({ invoice }: { invoice: Pick<InvoiceRow, 'status' | 'overdue_days' | 'paid_cents'> }) {
+export function InvoiceStatusBadge({ invoice }: { invoice: Pick<InvoiceRow, 'status' | 'overdue_days' | 'paid_cents' | 'proof'> }) {
   const { t } = useI18n();
   if (invoice.status === 'paid') return <Badge tone="success">{t('inv.status.paid')}</Badge>;
   if (invoice.status === 'credited') return <Badge tone="neutral">{t('inv.status.credited')}</Badge>;
+  if (invoice.proof?.status === 'pending') return <Badge tone="brand">{t('pop.badge.pending')}</Badge>; // OB-4
+  if (invoice.proof?.status === 'rejected') return <Badge tone="danger">{t('pop.badge.rejected')}</Badge>;
   if (invoice.overdue_days > 0) return <Badge tone="danger">{t('inv.overdue', { n: invoice.overdue_days })}</Badge>;
   return <Badge tone="warning">{invoice.paid_cents > 0 ? t('inv.status.part') : t('inv.status.issued')}</Badge>;
 }
@@ -82,6 +84,9 @@ export function InvoiceDrawer({ id, prefix, manage = false, onClose }: { id: str
             </Card>
           )}
 
+          {inv.status === 'issued' && prefix === '' && <ProofUpload invoice={inv} onDone={done} />}
+          {manage && inv.status === 'issued' && inv.proof?.status === 'pending' && <ProofCheck invoice={inv} onDone={done} />}
+
           {inv.payments.length > 0 && (
             <div>
               <h3 className="mb-2 text-[12px] font-bold uppercase tracking-[0.1em] text-muted">{t('inv.payments')}</h3>
@@ -98,6 +103,89 @@ export function InvoiceDrawer({ id, prefix, manage = false, onClose }: { id: str
         </div>
       )}
     </Drawer>
+  );
+}
+
+/**
+ * OB-4 (Srini, 20 Dec 2026): paid by EFT? Upload the proof here. The seats start at once; HQ confirms it, or says why not.
+ */
+function ProofUpload({ invoice, onDone }: { invoice: InvoiceDetail; onDone: (d: InvoiceDetail, m: string) => void }) {
+  const { t, locale } = useI18n();
+  const toast = useToast();
+  const [file, setFile] = useState<File | null>(null);
+  const [paidOn, setPaidOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [reference, setReference] = useState(invoice.number);
+  const pending = invoice.proof?.status === 'pending';
+  const [open, setOpen] = useState(!pending);
+  const send = useMutation({
+    mutationFn: async () => {
+      const body = new FormData();
+      body.append('file', file!);
+      body.append('paid_on', paidOn);
+      if (reference.trim()) body.append('reference', reference.trim());
+      return api<{ data: InvoiceDetail }>(`/invoices/${invoice.id}/proof`, { method: 'POST', body });
+    },
+    onSuccess: (res) => { onDone(res.data, t('pop.sent')); setFile(null); setOpen(false); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
+  const when = invoice.proof ? new Date(invoice.proof.uploaded_at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' }) : '';
+  return (
+    <Card className="p-4 text-[14px]" role="region" aria-label={t('pop.title')}>
+      <div className="flex items-center gap-2 font-semibold text-ink"><FileCheck2 className="size-4" />{t('pop.title')}</div>
+      {pending && <p className="mt-1 rounded-lg bg-brand-soft px-3 py-2 text-ink">{t('pop.pending', { date: when })}</p>}
+      {invoice.proof?.status === 'rejected' && <p role="alert" className="mt-1 rounded-lg bg-[#FDECEC] px-3 py-2 text-[#B42328]">{t('pop.rejected', { reason: invoice.proof.note ?? '' })}</p>}
+      {!pending && !invoice.proof && <p className="mt-1 text-muted">{t('pop.lead')}</p>}
+      {open ? (
+        <div className="mt-3 space-y-3">
+          <div>
+            <label htmlFor="pop-file" className="mb-1.5 block text-[13px] font-semibold text-ink">{t('pop.file')}</label>
+            <input id="pop-file" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-[13px]" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('pop.paidOn')} type="date" value={paidOn} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPaidOn(e.target.value)} />
+            <Field label={t('pop.reference')} value={reference} onChange={(e) => setReference(e.target.value)} />
+          </div>
+          <Button icon={<Upload className="size-4" />} disabled={!file || !paidOn} loading={send.isPending} onClick={() => send.mutate()}>{t('pop.send')}</Button>
+        </div>
+      ) : <Button className="mt-2" size="sm" variant="ghost" onClick={() => setOpen(true)}>{t('pop.again')}</Button>}
+    </Card>
+  );
+}
+
+/** OB-4: HQ checks a proof against the bank statement: confirm (records the EFT) or reject with the reason. */
+function ProofCheck({ invoice, onDone }: { invoice: InvoiceDetail; onDone: (d: InvoiceDetail, m: string) => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [reason, setReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
+  const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
+  const confirm = useMutation({ mutationFn: () => api<{ data: InvoiceDetail }>(`/platform/billing/invoices/${invoice.id}/proof/confirm`, { method: 'POST' }), onSuccess: (r) => onDone(r.data, t('pop.confirmed')), onError: fail });
+  const reject = useMutation({ mutationFn: () => api<{ data: InvoiceDetail }>(`/platform/billing/invoices/${invoice.id}/proof/reject`, { method: 'POST', body: { reason } }), onSuccess: (r) => { onDone(r.data, t('pop.rejectedDone')); setRejecting(false); }, onError: fail });
+  const view = async () => {
+    try {
+      const url = URL.createObjectURL(await apiBlobGet(`/platform/billing/invoices/${invoice.id}/proof`));
+      window.open(url, '_blank', 'noopener');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) { fail(e); }
+  };
+  const p = invoice.proof!;
+  return (
+    <Card className="border-brand/40 p-4 text-[14px]" role="region" aria-label={t('pop.check')}>
+      <div className="font-semibold text-ink">{t('pop.check')}</div>
+      <p className="mt-1 text-muted">{t('pop.checkLead', { date: p.paid_on, reference: p.reference ?? '—' })}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" icon={<Eye className="size-4" />} onClick={() => void view()}>{t('pop.view')}</Button>
+        <Button size="sm" loading={confirm.isPending} onClick={() => confirm.mutate()}>{t('pop.confirm', { amount: formatZar(invoice.balance_cents) })}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setRejecting((x) => !x)}>{t('pop.reject')}</Button>
+      </div>
+      {rejecting && (
+        <div className="mt-3 space-y-2">
+          <label htmlFor="pop-reason" className="block text-[13px] font-semibold text-ink">{t('prov.reason')}</label>
+          <textarea id="pop-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('pop.reasonHint')} className={cx(inputClass, 'h-auto py-2.5')} />
+          <Button size="sm" variant="secondary" disabled={reason.trim().length < 5} loading={reject.isPending} onClick={() => reject.mutate()}>{t('pop.rejectSend')}</Button>
+        </div>
+      )}
+    </Card>
   );
 }
 

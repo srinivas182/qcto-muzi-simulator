@@ -29,9 +29,12 @@ export function EmailCard() {
     onSuccess: (r) => { qc.setQueryData(['settings-email'], r); qc.invalidateQueries({ queryKey: ['hq-setup'] }); setForm({}); toast(t('set.mail.saved')); },
     onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
   });
+  const [testTo, setTestTo] = useState('');
+  const [lastId, setLastId] = useState<string | null>(null);
   const test = useMutation({
-    mutationFn: () => api<{ data: { ok: boolean; message: string | null; to: string } }>('/platform/settings/email/test', { method: 'POST' }),
-    onSuccess: (r) => toast(r.data.ok ? (r.data.message ?? t('set.mail.sent', { to: r.data.to })) : t('set.mail.fails', { message: r.data.message ?? '' }), r.data.ok ? 'success' : 'error'),
+    mutationFn: () => api<{ data: { ok: boolean; message: string | null; to: string; message_id?: string | null } }>('/platform/settings/email/test', { method: 'POST', body: testTo.trim() ? { to: testTo.trim() } : {} }),
+    onSuccess: (r) => { setLastId(r.data.ok ? r.data.message_id ?? null : null); toast(r.data.ok ? (r.data.message ?? t('set.mail.sent', { to: r.data.to })) : t('set.mail.fails', { message: r.data.message ?? '' }), r.data.ok ? 'success' : 'error'); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
   const m = q.data?.data;
   if (!m) return <Skeleton className="mt-4 h-48 rounded-2xl" />;
@@ -112,7 +115,9 @@ export function EmailCard() {
         </>)}
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button type="submit" loading={save.isPending}>{t('set.mail.save')}</Button>
+          <input type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder={t('set.mail.testTo')} aria-label={t('set.mail.testTo')} className={cx(input, 'max-w-xs')} />
           <Button type="button" variant="secondary" icon={<Send className="size-4" />} loading={test.isPending} onClick={() => test.mutate()}>{t('set.mail.test')}</Button>
+          {lastId && <p className="basis-full text-[12.5px] text-muted">{t('set.mail.msgId', { id: lastId })}</p>}
         </div>
       </form>
       <ConnectSteps open={!m.ready} steps={['cv.how.m1', 'cv.how.m2', 'cv.how.m3']} link={{ href: 'https://www.brevo.com', label: 'cv.how.mLink' }} />

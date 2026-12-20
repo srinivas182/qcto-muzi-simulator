@@ -33,9 +33,9 @@ final class AcademyStaffController extends Controller
         $tenant = $this->context->tenant();
         /** @var list<string>|null $centres */
         $centres = $data['centres'] ?? null;
-        $this->staff->invite($tenant, $data['name'], $data['email'], $data['role'], $centres, $this->actor($request));
+        $invitation = $this->staff->invite($tenant, $data['name'], $data['email'], $data['role'], $centres, $this->actor($request));
 
-        return response()->json(['data' => $this->staff->list()], 201);
+        return response()->json(['data' => $this->staff->list(), 'invite' => ['id' => $invitation->id, 'url' => $this->staff->lastUrl]], 201);
     }
 
     /** 20 Dec 2026: send an invitation again, for example when the first email did not arrive. */
@@ -43,9 +43,9 @@ final class AcademyStaffController extends Controller
     {
         /** @var Tenant $tenant */
         $tenant = $this->context->tenant();
-        $this->staff->resend($tenant, Invitation::query()->findOrFail($invitation), $this->actor($request));
+        $new = $this->staff->resend($tenant, Invitation::query()->findOrFail($invitation), $this->actor($request));
 
-        return response()->json(['data' => $this->staff->list()]);
+        return response()->json(['data' => $this->staff->list(), 'invite' => ['id' => $new->id, 'url' => $this->staff->lastUrl]]);
     }
 
     public function update(Request $request, string $user): JsonResponse

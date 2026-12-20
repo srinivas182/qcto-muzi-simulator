@@ -43,7 +43,7 @@ final class PlanCheckout
     public function order(Tenant $tenant, array $cart, ?User $actor): array
     {
         if (LicenceOrders::isBlocked($tenant)) {
-            throw new HttpException(423, 'An invoice is more than 30 days overdue. Pay it to buy more.');
+            throw new HttpException(423, 'An invoice is more than 30 days overdue, or its proof of payment was not accepted. Settle it to buy more.');
         }
         if (self::onTrial($tenant)) {
             throw ValidationException::withMessages(['cart' => 'During the free trial, start your paid plan first (Plan & seats → Start my paid plan). Then you can add more.']);
@@ -210,7 +210,7 @@ final class PlanCheckout
     public function renew(Tenant $tenant, array $seats, ?User $actor): array
     {
         if (LicenceOrders::isBlocked($tenant)) {
-            throw new HttpException(423, 'An invoice is more than 30 days overdue. Pay it first.');
+            throw new HttpException(423, 'An invoice is more than 30 days overdue, or its proof of payment was not accepted. Settle it first.');
         }
 
         return $this->context->runAs($tenant, fn (): array => DB::transaction(function () use ($tenant, $seats, $actor): array {

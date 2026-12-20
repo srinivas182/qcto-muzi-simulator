@@ -34,6 +34,9 @@ final class BillingPresenter
             'buyer_name' => $i->buyer['trading_name'] ?? $i->buyer['name'] ?? null,
             'tenant_id' => $i->tenant_id,
             'description' => $i->lines[0]['description'] ?? '',
+            // OB-4: the academy's proof of payment and HQ's check of it.
+            'proof' => ($pf = $i->proofs->first()) === null ? null : ['status' => $pf->status, 'paid_on' => $pf->paid_on->toDateString(), 'reference' => $pf->reference,
+                'note' => $pf->note, 'uploaded_at' => $pf->created_at->toIso8601String()],
         ];
         if ($full) {
             $i->loadMissing(['payments', 'creditNote']);

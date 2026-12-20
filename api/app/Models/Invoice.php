@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Tenancy\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -39,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property int $reminder_level
  * @property Carbon $created_at
  * @property-read Order|null $order
+ * @property-read Collection<int, PaymentProof> $proofs
  * @property-read Tenant $tenant
  */
 class Invoice extends Model
@@ -60,6 +62,22 @@ class Invoice extends Model
             'seller' => 'array', 'buyer' => 'array', 'lines' => 'array',
             'subtotal_cents' => 'integer', 'vat_cents' => 'integer', 'total_cents' => 'integer', 'paid_cents' => 'integer', 'reminder_level' => 'integer',
         ];
+    }
+
+    /**
+     * OB-4: the academy's proofs of payment, newest first.
+     *
+     * @return HasMany<PaymentProof, $this>
+     */
+    public function proofs(): HasMany
+    {
+        return $this->hasMany(PaymentProof::class)->orderByDesc('created_at');
+    }
+
+    /** OB-4: SQL for "the newest proof on this invoice has this status" (used in where clauses). */
+    public static function latestProofIs(string $status): string
+    {
+        return "(select p.status from payment_proofs p where p.invoice_id = invoices.id order by p.created_at desc limit 1) = '".preg_replace('/[^a-z]/', '', $status)."'";
     }
 
     /** @return BelongsTo<Order, $this> */

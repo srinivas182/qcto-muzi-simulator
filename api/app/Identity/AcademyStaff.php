@@ -57,6 +57,9 @@ final class AcademyStaff
         return ['staff' => $staff, 'invited' => $invited, 'roles' => $this->staffRoles(), 'centres' => $centres->map(fn (Centre $c) => ['id' => $c->id, 'name' => $c->name])->values()->all()];
     }
 
+    /** 20 Dec 2026: the link of the invitation just made, to copy and share (WhatsApp) if the email does not arrive. */
+    public ?string $lastUrl = null;
+
     /** @param list<string>|null $centreIds null: every centre */
     public function invite(Tenant $tenant, string $name, string $email, string $roleKey, ?array $centreIds, User $actor): Invitation
     {
@@ -70,6 +73,8 @@ final class AcademyStaff
         $r = $this->invitations->create($tenant, trim($name), $role->key, null, $email, $actor, $centreIds);
         InvitationMail::send($r['invitation'], $tenant->name, $r['url']);
         $this->audit->record('staff.invited', $r['invitation'], null, ['role' => $role->key, 'centres' => $centreIds === null ? 'all' : count($centreIds)], $actor);
+
+        $this->lastUrl = $r['url'];
 
         return $r['invitation'];
     }

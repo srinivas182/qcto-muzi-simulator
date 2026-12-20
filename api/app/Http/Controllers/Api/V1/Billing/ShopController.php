@@ -9,6 +9,7 @@ use App\Billing\PriceCalculator;
 use App\Http\Controllers\Controller;
 use App\Models\BillingSetting;
 use App\Models\Package;
+use App\Programmes\Readiness;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,7 +24,9 @@ final class ShopController extends Controller
     public function index(): JsonResponse
     {
         return response()->json([
-            'data' => $this->catalogue->onSale()->map(fn (Package $p) => $this->catalogue->present($p))->values()->all(),
+            // OB-4 (Srini, 20 Dec 2026): only programmes that are live for learners can be bought.
+            'data' => $this->catalogue->onSale()->filter(fn (Package $p) => in_array($p->programme->code, app(Readiness::class)->liveCodes(), true))
+                ->map(fn (Package $p) => $this->catalogue->present($p))->values()->all(),
             'vat_rate' => BillingSetting::current()->vatRate(),
         ]);
     }

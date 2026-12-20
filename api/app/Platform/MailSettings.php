@@ -80,6 +80,7 @@ final class MailSettings
 
     public function refresh(): void
     {
+        $this->settings->forget();
         $this->apply();
         if (app()->resolved('mail.manager')) {
             app('mail.manager')->forgetMailers();

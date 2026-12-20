@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Platform;
 
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\Feature\Access\AccessTestCase;
@@ -13,7 +14,7 @@ final class MailSettingsTest extends AccessTestCase
 {
     public function test_hq_sets_brevo_in_settings_and_it_wins_over_env(): void
     {
-        config(['mail.default' => 'log', 'mail.mailers.brevo.key' => null, 'mail.from.address' => 'hello@example.com', 'mail.from.name' => 'Env Name']);
+        config(['mail.default' => 'log', 'mail.mailers.brevo.key' => null, 'mail.from.address' => 'hello@example.com', 'mail.from.name' => 'Env Name', 'mail.env_snapshot' => null]);
         [, $admin] = $this->person(null, 'super_admin');
         [, $designer] = $this->person(null, 'scenario_designer');
         $url = $this->url('/platform/settings/email', self::HQ);
@@ -56,6 +57,9 @@ final class MailSettingsTest extends AccessTestCase
         $sent = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
         $this->assertCount(1, $sent);
         $this->assertStringContainsString('Mayura Consultancy Services', quoted_printable_decode($sent[0]->toString()));
+        $this->assertNotEmpty($res['message_id']); // to find it in the provider's logs
+        // 20 Dec 2026: to a real inbox typed on the page (HQ's sign-in may be a demo address).
+        $this->fresh()->postJson($this->url('/platform/settings/email/test', self::HQ), ['to' => 'srini@example.org'], $this->bearer($admin))->assertOk()->assertJsonPath('data.to', 'srini@example.org');
     }
 
     public function test_the_setup_checklist_lists_each_step_with_where_to_do_it(): void
@@ -69,5 +73,17 @@ final class MailSettingsTest extends AccessTestCase
         $this->assertFalse($steps['ai']['done']);
         $this->assertSame('/hq/settings#email', $steps['email']['to']);
         $this->assertSame(8, $data['total']);
+    }
+
+    /** Srini, 20 Dec 2026: invitations said "sent" but never reached Brevo; HQ's saved settings must reach every email. */
+    public function test_hqs_saved_email_settings_reach_emails_sent_from_an_academy(): void
+    {
+        config(['mail.default' => 'array', 'mail.env_snapshot' => null]);
+        app('mail.manager'); // built before HQ's settings were read
+        DB::table('platform_settings')->insert(['key' => 'mail.mailer', 'value' => Crypt::encryptString('log'), 'created_at' => now(), 'updated_at' => now()]);
+        [, $admin] = $this->person($this->ubuntu, 'tp_admin');
+        $this->fresh()->postJson($this->url('/team'), ['name' => 'Lilli', 'email' => 'lilli@example.org', 'role' => 'centre_manager'], $this->bearer($admin))->assertCreated();
+        $this->assertSame('log', config('mail.default'));
+        $this->assertCount(0, app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()); // not the .env mailer
     }
 }

@@ -8,6 +8,7 @@ use App\Billing\PriceCalculator;
 use App\Models\Package;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Access\AccessTestCase;
 
@@ -104,6 +105,10 @@ final class PackageTest extends AccessTestCase
         $this->draft(['name' => 'Still a draft']);
         [, $admin] = $this->person($this->ubuntu, 'tp_admin');
 
+        // OB-4 (Srini, 20 Dec 2026): a programme that is not live for learners is not offered.
+        $this->fresh()->getJson($this->url('/shop'), $this->bearer($admin))->assertOk()->assertJsonCount(0, 'data');
+        DB::table('programmes')->update(['pilot_live' => true]);
+        Cache::forget('readiness:live-codes');
         $this->fresh()->getJson($this->url('/shop'), $this->bearer($admin))->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.code', $published)->assertJsonPath('vat_rate', 15);
 

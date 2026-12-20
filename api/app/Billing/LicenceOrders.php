@@ -173,17 +173,21 @@ final class LicenceOrders
         $this->audit->record('billing.seats_added', $pool, null, ['order' => $order->id, 'seats' => $order->seats, 'total_seats' => $pool->seats]);
     }
 
-    /** Has this provider an invoice more than 30 days overdue? Then it cannot buy or enrol more. */
+    /**
+     * Has this provider an invoice more than 30 days overdue, or (OB-4) one whose proof of payment HQ did not accept?
+     * Then it cannot buy or enrol more; learners already enrolled keep learning.
+     */
     public static function isBlocked(Tenant $tenant): bool
     {
-        return app(TenantContext::class)->runAs($tenant, fn (): bool => Invoice::query()
-            ->where('status', Invoice::ISSUED)->where('due_date', '<', today()->subDays(self::BLOCK_AFTER_DAYS))->exists());
+        return app(TenantContext::class)->runAs($tenant, fn (): bool => Invoice::query()->where('status', Invoice::ISSUED)
+            ->where(fn ($q) => $q->where('due_date', '<', today()->subDays(self::BLOCK_AFTER_DAYS))
+                ->orWhereRaw(Invoice::latestProofIs('rejected')))->exists());
     }
 
     private function assertCanBuy(Tenant $tenant): void
     {
         if (self::isBlocked($tenant)) {
-            throw new HttpException(423, 'An invoice is more than 30 days overdue. Pay it to buy more seats.');
+            throw new HttpException(423, 'An invoice is more than 30 days overdue, or its proof of payment was not accepted. Settle it to buy more seats.');
         }
     }
 

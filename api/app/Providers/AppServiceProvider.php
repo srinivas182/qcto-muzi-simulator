@@ -18,6 +18,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Mail\SentMessage;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -52,6 +53,19 @@ class AppServiceProvider extends ServiceProvider
 
         // W11: HQ → Settings → Email wins over .env, so HQ can switch provider without touching the server.
         $this->app->afterResolving('mail.manager', fn () => $this->app->make(MailSettings::class)->apply());
+        // 20 Dec 2026 (Srini: invitations showed "sent" but never reached Brevo, while HQ's test email did): when the
+        // mail manager was built before this hook (something early in the request needed it), HQ's saved email
+        // settings were never laid over .env. Apply them again just before every notification is sent.
+        Event::listen(NotificationSending::class, function (NotificationSending $e): void {
+            if ($e->channel === 'mail') {
+                $this->app->make(MailSettings::class)->refresh();
+            }
+        });
+        $this->app->booted(function (): void {
+            if ($this->app->resolved('mail.manager')) {
+                $this->app->make(MailSettings::class)->refresh();
+            }
+        });
 
         // Sign-in endpoints: generous for real people, hostile to scripted guessing.
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(30)->by((string) $request->ip()));
