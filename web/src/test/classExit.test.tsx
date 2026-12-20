@@ -100,8 +100,9 @@ describe('U7-5b ready for exit', () => {
     const calls = mockApi({ '/cohorts/c1': { data: detail }, '/cohorts/c1/exit': { data: exit }, '/seta-queries': { data: [] },
       '/cohorts/c1/verification': { data: { percent: 0, ready: 0, total: 0, learners: 0, sections: [] } },
       '/cohorts/c1/signatures': { data: { totals: { signed: 0, waiting: 0, outdated: 0, not_started: 0, na: 0 }, learners: [] } },
-      '/cohorts/c1/mict': { data: { included: 1, unit_standards: 3, credits: 15, problems: [], not_included: [{ name: 'Sipho Ndlovu', reason: 'no_sor' }] } },
-      '/cohorts/c1/mict/sor.xlsx': new Blob(['xlsx']) },
+      '/cohorts/c1/mict': { data: { included: 1, unit_standards: 3, credits: 15, problems: [], not_included: [{ name: 'Sipho Ndlovu', reason: 'no_sor' }],
+        nlrd: { learners: 2, complete: 1, missing: [{ name: 'Sipho Ndlovu', columns: ['DATE OF BIRTH', 'PROVINCE'] }] } } },
+      '/cohorts/c1/mict/sor.xlsx': new Blob(['xlsx']), '/cohorts/c1/mict/nlrd.xlsx': new Blob(['xlsx']) },
     session({ permissions: ['classes.view', 'learners.view', 'reports.export'], navigation: nav('admin', 'admin.cohorts') }));
     renderAt('/admin/cohorts/c1');
     const card = within(await screen.findByRole('region', { name: 'MICT exit verification sheets' }));
@@ -109,5 +110,10 @@ describe('U7-5b ready for exit', () => {
     expect(card.getByText('Not included (no Statement of Results yet): Sipho Ndlovu')).toBeInTheDocument();
     fireEvent.click(card.getByRole('button', { name: 'Download SoR sheet' }));
     await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/cohorts/c1/mict/sor.xlsx'))).toBe(true));
+    // SF-4a-3: the NLRD sheet, with each learner's empty columns by MICT's names
+    expect(card.getByText('NLRD bulk upload: 2 learners, 1 with every column MICT needs')).toBeInTheDocument();
+    expect(card.getByText(': DATE OF BIRTH, PROVINCE', { exact: false })).toBeInTheDocument();
+    fireEvent.click(card.getByRole('button', { name: 'Download NLRD sheet' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/cohorts/c1/mict/nlrd.xlsx'))).toBe(true));
   });
 });

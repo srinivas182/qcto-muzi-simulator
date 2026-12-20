@@ -79,3 +79,24 @@ blank official forms; they are used for their layout only and are not committed.
 - To confirm with MICT: the transcript template has no First Name column (kept exactly as MICT wrote it), and whether
   a learner with more than two unit standards takes several SoR rows (as built) or one row.
 - Tests: MictSheetsTest (HQ list, paste, validation; both sheets cell by cell; >36 flagged), mict.test.tsx, classExit.
+
+## SF-4a-3 report (delivered)
+- `App\Reports\Seta\MictNlrd`: MICT's **NLRD bulk-upload sheet** in the 38 columns of MICT_Bulk_Upload-NLRD_Submission.xlsx,
+  headers kept exactly as MICT wrote them (including "TITTLE", "CITIZIENSHIP", "REGISTRATIOJN", "HOME ADDRESS LINE3"),
+  because a bulk upload matches on the header text. One row per learner on the class (withdrawn and no-shows left out).
+- Values come from records already kept: the learner's QCTO details (SAQA/QCTO codes for ID type, nationality, home
+  language, citizenship, socio-economic and disability status, province), the enrolment (start, SoR date), the class
+  (end date, qualification: the legacy SAQA ID on MICT's legacy route, otherwise the QCTO qualification), the SETA
+  project's contract number for learnerships, the latest assessment decision and the latest agreed moderation (learners
+  outside the moderation sample take the class's moderation date). Achievement status: Competent (SoR issued),
+  Not yet competent (finished without one), or Enrolled.
+- **Missing columns per learner**, by MICT's own column names, on the class exit page before downloading. Achievement
+  columns are only asked for once a learner is competent; the learnership number only on a learnership.
+- Assessor and moderator registration numbers stay empty and listed as missing until SF-4a-1 adds them to the staff
+  records.
+- API: `GET /cohorts/{id}/mict` now also returns `nlrd`; `GET /cohorts/{id}/mict/nlrd.xlsx` (reports.export, audited).
+- Web: an NLRD section on the **MICT exit verification sheets** card (count, missing list, download).
+- To confirm with MICT: whether the NLRD upload wants codes (as built, the same SAQA codes QCTO uses) or words, the
+  date format (built as real dates shown yyyy/mm/dd), and the achievement-status values.
+- Tests: MictNlrdTest (columns, a full row cell by cell, leading zeros, missing lists, learnership number, permission),
+  classExit.test.
