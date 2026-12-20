@@ -81,4 +81,6 @@ return [
     'thanks_next_title' => 'Okulandelayo',
     'thanks_email' => 'Gcina ifowuni yakho kufutshane: i-akhademi iza kuqhagamshelana nawe.',
     'thanks_try' => 'Ngoxa ulindile, zama isilinganisi somsebenzi',
+    // OB-5b: legal pages
+    'terms_link' => 'Imiqathango Yokusebenzisa', 'privacy_link' => 'Isaziso se-POPIA (ubumfihlo)', 'read_privacy' => 'Funda isaziso sethu se-POPIA',
 ];

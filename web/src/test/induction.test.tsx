@@ -12,6 +12,9 @@ describe('SF-3c induction checklist', () => {
     const calls = mockApi({ '/learn/enrolments/e1/induction': (init?: RequestInit) => ({ data: init?.method === 'POST' ? { ...pending, status: 'learner_signed', learner_signed_at: '2027-02-01T09:00:00Z' } : pending }) }, learner());
     renderAt('/learn/enrolments/e1/induction');
     const sign = await screen.findByRole('button', { name: 'Sign induction checklist' });
+    fireEvent.change(screen.getByLabelText('Type your full name to sign'), { target: { value: 'King' } }); // OB-5b: a different name cannot sign
+    expect(screen.getByText('Type your full name exactly as on your profile: Thandiwe Mokoena')).toBeInTheDocument();
+    expect(sign).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Type your full name to sign'), { target: { value: 'Thandiwe Mokoena' } });
     fireEvent.click(screen.getByLabelText('Welcome and tour'));
     fireEvent.click(screen.getByLabelText('Code of conduct'));

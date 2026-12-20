@@ -81,4 +81,6 @@ return [
     'thanks_next_title' => 'Okulandelayo',
     'thanks_email' => 'Gcina ifoni yakho eduze: i-akhademi izokuthinta.',
     'thanks_try' => 'Ngesikhathi ulindile, zama isilingisi somsebenzi',
+    // OB-5b: legal pages
+    'terms_link' => 'Imigomo Yokusebenzisa', 'privacy_link' => 'Isaziso se-POPIA (ubumfihlo)', 'read_privacy' => 'Funda isaziso sethu se-POPIA',
 ];

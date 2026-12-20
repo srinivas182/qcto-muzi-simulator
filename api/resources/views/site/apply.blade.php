@@ -124,7 +124,7 @@
           @if ($e('cv'))<span class="err">{{ $e('cv') }}</span>@endif</div>
       </fieldset>
 
-      <div class="f {{ $e('consent') ? 'bad' : '' }}"><label class="check"><input type="checkbox" name="consent" value="1" @checked(!empty($old['consent']))> <span>{{ $t('consent', ['academy' => $b['display_name']]) }}</span></label>@if ($e('consent'))<span class="err">{{ $e('consent') }}</span>@endif</div>
+      <div class="f {{ $e('consent') ? 'bad' : '' }}"><label class="check"><input type="checkbox" name="consent" value="1" @checked(!empty($old['consent']))> <span>{{ $t('consent', ['academy' => $b['display_name']]) }} <a href="/privacy" target="_blank" rel="noopener">{{ $t('read_privacy') }}</a></span></label>@if ($e('consent'))<span class="err">{{ $e('consent') }}</span>@endif</div>
       <button class="btn btn-a ap-go" type="submit" @disabled($preview)>{{ $t('submit') }}</button>
     </form>
     @endif

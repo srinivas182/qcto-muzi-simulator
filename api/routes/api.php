@@ -89,6 +89,7 @@ use App\Http\Controllers\Api\V1\Projects\ProjectReportController;
 use App\Http\Controllers\Api\V1\Projects\StipendController;
 use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Http\Controllers\Api\V1\Providers\AddonController;
+use App\Http\Controllers\Api\V1\Providers\LegalController;
 use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Providers\TrainerPresenterController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
@@ -634,6 +635,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::put('/academy/presenter-programmes/{programme}', [TrainerPresenterController::class, 'assign'])->where('programme', '[a-z0-9-]{2,60}')->middleware('throttle:10,1')->name('academy.presenters.assign');
             });
             Route::patch('/academy', [AcademyController::class, 'update'])->middleware('permission:academy.manage')->name('academy.update');
+            Route::get('/academy/legal', [LegalController::class, 'show'])->middleware('permission:academy.manage')->name('academy.legal'); // OB-5b
+            Route::put('/academy/legal/{doc}', [LegalController::class, 'update'])->whereIn('doc', ['terms', 'privacy'])->middleware(['permission:academy.manage', 'throttle:20,1'])->name('academy.legal.update');
             Route::get('/academy/assessment', [AssessmentSettingsController::class, 'show'])->middleware('permission:academy.manage')->name('academy.assessment');
             Route::patch('/academy/assessment', [AssessmentSettingsController::class, 'update'])->middleware('permission:academy.manage')->name('academy.assessment.update');
             Route::get('/academy/attendance', [AttendanceController::class, 'settings'])->middleware('permission:academy.manage')->name('academy.attendance');

@@ -67,7 +67,7 @@ export default function Join() {
                 {PURPOSES.map((p) => (
                   <label key={p} className="flex items-start gap-2 text-[14px] text-ink">
                     <input type="checkbox" className="mt-1 size-4" checked={agreed[p] === true} onChange={(e) => setAgreed({ ...agreed, [p]: e.target.checked })} />
-                    <span>{t(p === 'terms' ? 'consent.terms' : i.staff ? 'consent.popia_staff' : 'consent.popia_processing')}</span>
+                    <span><Linked text={t(p === 'terms' ? 'consent.terms' : i.staff ? 'consent.popia_staff' : 'consent.popia_processing')} phrase={t(p === 'terms' ? 'consent.termsLink' : 'consent.popiaLink')} href={p === 'terms' ? '/terms' : '/privacy'} /></span>
                   </label>
                 ))}
                 {(accept.isError || send.isError) && <p role="alert" className="rounded-xl bg-[#FDECEC] px-3.5 py-2.5 text-[14px] font-medium text-[#B42328]">{err(accept.error ?? send.error)}</p>}
@@ -79,4 +79,12 @@ export default function Join() {
       </div>
     </AuthLayout>
   );
+}
+
+/** OB-5b: the Terms of Use / POPIA notice phrase in the sentence opens the academy's page in a new tab (the code typed here is kept). */
+function Linked({ text, phrase, href }: { text: string; phrase: string; href: string }) {
+  const at = text.indexOf(phrase);
+  const link = <a href={href} target="_blank" rel="noopener" className="font-semibold text-brand underline">{at < 0 ? phrase : text.slice(at, at + phrase.length)}</a>;
+  if (at < 0) return <>{text} ({link})</>;
+  return <>{text.slice(0, at)}{link}{text.slice(at + phrase.length)}</>;
 }

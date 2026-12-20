@@ -8,6 +8,7 @@ use App\Audit\AuditLogger;
 use App\Models\PasswordReset;
 use App\Models\User;
 use App\Notifications\HqWelcome;
+use App\Notifications\PlatformMessage;
 use App\Notifications\ResetPasswordLink;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -22,10 +23,21 @@ final class PasswordResetService
     {
         $user = User::query()
             ->whereRaw('lower(email) = ?', [Str::lower(trim($email))])
-            ->whereNotNull('password')
+            ->orderByRaw('password is null') // someone with a password first
             ->first();
 
         if ($user === null || ! $user->isActive()) {
+            return;
+        }
+        if ($user->password === null) {
+            // OB-5b (Srini: "forgot password, no email"): a learner who signs in with a phone code has no password to
+            // reset. Tell them how they sign in instead of sending nothing. The reply is the same either way (no leak).
+            $phone = is_string($user->phone ?? null) && $user->phone !== '' ? '••• '.substr((string) $user->phone, -3) : null;
+            $user->notify(new PlatformMessage('How you sign in', 'Hi '.(preg_split('/\s+/', trim((string) $user->name))[0] ?? '').',',
+                ['Someone asked to reset the password for this email address. Your account does not use a password: you sign in with your **mobile number** and a one-time code sent to your phone'.($phone !== null ? " ({$phone})" : '').'.',
+                    'On the sign-in page, choose **Mobile number**, type your number and tap **Send code**.'],
+                'Go to sign in', rtrim($baseUrl, '/').'/sign-in', ['If you did not ask for this, you can ignore this email.']));
+
             return;
         }
 

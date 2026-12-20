@@ -28,5 +28,5 @@
   <p>{{ $c('body') }}</p>
   <a class="btn" href="/sign-in">{{ $c('signin') }}</a>
 </div></main>
-<footer><a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a></footer>
+<footer><p><a href="/terms">Terms of Use</a> · <a href="/privacy">POPIA notice</a></p><a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a></footer>
 </body></html>
