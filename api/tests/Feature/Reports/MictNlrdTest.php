@@ -11,12 +11,14 @@ use App\Models\Centre;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\Moderation;
 use App\Models\LicencePool;
 use App\Models\Package;
 use App\Models\PractitionerRegistration;
 use App\Models\Project;
 use App\Programmes\GuideImporter;
 use App\Reports\Seta\MictNlrd;
+use App\Reports\Seta\MictVerificationReport;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,7 +27,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\Feature\Access\AccessTestCase;
 
-/** SF-4a-3: a class exports MICT SETA's NLRD bulk-upload sheet, and names each learner's missing columns. */
+/** SF-4a-3: a class exports MICT SETA's NLRD bulk-upload sheet, and names each learner's missing columns. SF-4a-4: and the verification report. */
 final class MictNlrdTest extends AccessTestCase
 {
     private string $admin;
@@ -112,6 +114,65 @@ final class MictNlrdTest extends AccessTestCase
         });
         $missing = $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/mict"), $this->bearer($this->admin))->json('data.nlrd.missing.0.columns');
         $this->assertContains('LEARNERSHIP REGISTRATIOJN NUMBER', $missing);
+    }
+
+    public function test_the_verification_report_is_a_word_file_with_the_provider_details_sample_and_learner_list(): void
+    {
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => PractitionerRegistration::query()->create(['user_id' => $this->assessor, 'role' => 'assessor', 'registration_number' => 'MICT-ASS-1234']));
+        $h = $this->bearer($this->admin);
+        $summary = $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/mict"), $h)->assertOk()->json('data.report');
+        $this->assertSame([2, 1, 0], [$summary['learners'], $summary['sample'], $summary['moderated_in_sample']]);
+        $this->assertSame('MICT-ASS-1234', $summary['assessors'][0]['number']);
+
+        $bytes = (string) $this->fresh()->get($this->url("/cohorts/{$this->cohort}/mict/verification-report.docx"), $h)->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')->getContent();
+        $path = (string) tempnam(sys_get_temp_dir(), 'vr');
+        file_put_contents($path, $bytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($path));
+        $xml = (string) $zip->getFromName('word/document.xml');
+        $text = html_entity_decode(strip_tags(str_replace('</w:t>', ' ', $xml)), ENT_XML1 | ENT_QUOTES);
+        foreach (['Exit verification report: MICT SETA', 'MICT/ACC/0042', 'Ubuntu Skills Academy (Pty) Ltd', '118707', 'MICT-ASS-1234', '2027/11/20',
+            'No of Learners (Statement of Results): 1', 'Mokoena', '0201015009087', 'Section 5; MICT SoR, transcript and NLRD sheets from the class (2 learners)', '1 of 2 learners found competent by the assessor'] as $needle) {
+            $this->assertStringContainsString($needle, $text);
+        }
+        $this->assertSame(1, substr_count($xml, 'w:fill="FFF2CC"') / 5); // one learner row highlighted (five cells)
+        $this->assertStringContainsString('Developed and Maintained by Mayura Consultancy Services', (string) $zip->getFromName('word/footer1.xml'));
+        $zip->close();
+        @unlink($path);
+        $this->assertAudited('seta.mict_verification_report_exported');
+    }
+
+    public function test_the_sample_takes_every_moderated_portfolio_then_spreads_across_the_list(): void
+    {
+        $all = array_map(fn (int $i) => "e{$i}", range(1, 10));
+        $this->assertSame(['e1', 'e5', 'e9'], MictVerificationReport::sample($all, ['e9'])); // ceil(25% of 10) = 3
+        $this->assertSame(['e2', 'e3', 'e5', 'e7'], MictVerificationReport::sample($all, ['e2', 'e3', 'e5', 'e7'])); // more than 25% moderated: all kept
+        $this->assertSame([], MictVerificationReport::sample([], []));
+    }
+
+    public function test_the_assessment_and_moderation_reports_print_on_the_letterhead(): void
+    {
+        [$moderator] = $this->person($this->ubuntu, 'moderator', ['name' => 'Bongani Moderator']);
+        app(TenantContext::class)->runAs($this->ubuntu, function () use ($moderator): void {
+            $d = AssessmentDecision::query()->firstOrFail();
+            Moderation::query()->create(['subject_type' => 'decision', 'subject_id' => $d->id, 'enrolment_id' => $d->enrolment_id, 'assessor_id' => $d->assessor_id,
+                'reason' => 'random', 'status' => 'agreed', 'moderator_id' => $moderator->id, 'note' => 'Evidence matches the observation.', 'decided_at' => '2027-11-25 09:00:00']);
+            PractitionerRegistration::query()->create(['user_id' => $moderator->id, 'role' => 'moderator', 'registration_number' => 'MICT-MOD-0777']);
+        });
+        $h = $this->bearer($this->admin);
+        $s = $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/mict"), $h)->json('data.exit_reports');
+        $this->assertSame(['learners' => 2, 'competent' => 1, 'not_yet' => 0, 'in_progress' => 1, 'moderated' => 1, 'sample_met' => true, 'open' => 0], $s);
+
+        $pdf = (string) $this->fresh()->get($this->url("/cohorts/{$this->cohort}/assessment-report.pdf"), $h)->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+        $this->assertStringStartsWith('%PDF', $pdf);
+        $pdf = (string) $this->fresh()->get($this->url("/cohorts/{$this->cohort}/moderation-report.pdf"), $h)->assertOk()->getContent();
+        $this->assertStringStartsWith('%PDF', $pdf);
+        $this->assertAudited('seta.assessment_report_printed');
+        $this->assertAudited('seta.moderation_report_printed');
+        $this->assertSame(2, app(TenantContext::class)->runAs($this->ubuntu, fn () => DB::table('issued_documents')->whereIn('kind', ['assessment_report', 'moderation_report'])->count())); // numbered, with a QR check
+        // The report with the moderator's number and the sample filled in now names both registrations.
+        $this->assertSame('MICT-MOD-0777', $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/mict"), $h)->json('data.report.moderators.0.number'));
     }
 
     private function sheet(string|false $bytes): Worksheet

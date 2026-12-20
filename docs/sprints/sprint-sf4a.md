@@ -122,3 +122,37 @@ blank official forms; they are used for their layout only and are not committed.
   from their profile; the same records for other SETAs (Services, CETA).
 - Tests: VerificationDocumentsTest (save, validation, file type, encrypted storage, download, audit, other academy,
   permission), MictNlrdTest (numbers filled), verificationDocuments.test.tsx.
+
+## SF-4a-4a report (delivered): verification report (Word)
+- `App\Reports\Seta\MictVerificationReport`: the provider's part of MICT's exit verification report as a Word file:
+  1. provider details in MICT's own rows (pages 1–2: accreditation, provider, centre, representative, programme title,
+     SAQA ID, unit standards, NQF level and credits, learners started/completed/SoR, assessors and moderators with their
+     MICT registration numbers from Verification documents, assessment and moderation dates);
+  2. the advisor's outcome table, left blank;
+  3. MICT's provider checklist: Yes/No only where records answer it (learner list, moderation evidence, progress
+     tracking, SLAs and registrations, summative results, attendance), each with where to find the evidence; the rest blank;
+  4. the sample: every internally moderated portfolio, then spread evenly to reach at least 25%;
+  5. the full learner list with the sample highlighted; 6. the approval table.
+- `DocxWriter` gained paragraphs, tables (header row, highlighted rows, widths) and a footer on every page (the locked
+  "Developed and Maintained by Mayura Consultancy Services" line).
+- On MICT's legacy route the report names the legacy qualification; otherwise the class's QCTO qualification.
+- API: `GET /cohorts/{id}/mict` returns `report` (learners, sample); `GET /cohorts/{id}/mict/verification-report.docx`
+  (reports.export, throttled, audited). Web: a download on the MICT card.
+- Gaps we fill: leaders hand the provider MICT's blank Word file to retype; here pages 1–2, the checklist evidence,
+  the sample and the list are filled from the class. Proposed for later: let the moderator complete the findings
+  sections online and sign; the same report for other SETAs.
+- Tests: MictNlrdTest (report content, highlighted sample row, footer, audit; sample rule), classExit.test.
+
+## SF-4a-4b report (delivered): assessment and internal moderation reports (PDF)
+- `App\Reports\Seta\ExitReports`: two numbered PDFs on the letterhead (QR check, locked footer), MICT items 6 and 7.
+  - **Assessment report:** totals (competent, not yet competent, in progress), assessment dates, assessors with their
+    MICT numbers, and per learner: required assessments passed, opportunities used, last decision, assessor, result.
+  - **Internal moderation report:** learners, portfolios moderated, the 25% sample (met or not), agreed / sent back /
+    open, moderators with their MICT numbers, and every moderated decision with the reason, outcome, date and comments.
+  - Signature lines for the assessor and moderator. No ID numbers (the verification report's learner list has them).
+- API: `GET /cohorts/{id}/mict` returns `exit_reports`; `GET /cohorts/{id}/assessment-report.pdf` and
+  `/moderation-report.pdf` (reports.export, throttled, audited, registered as issued documents).
+- Web: both downloads on the MICT card, with a warning while the 25% sample is not met.
+- Gaps we fill: leaders print these by hand from spreadsheets; here they come from the recorded decisions, so the
+  numbers match the SoR, NLRD and verification report. Proposed for later: the moderator signs the report online.
+- Tests: MictNlrdTest (summary, both PDFs, audit, issued documents), classExit.test.
