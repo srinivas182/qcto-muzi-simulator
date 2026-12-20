@@ -5,6 +5,7 @@ import { Check, MessageSquareWarning, RotateCcw, ShieldAlert, ThumbsUp, Wrench }
 import { Badge, Button, Card, cx, EmptyState, PageHeader, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Verdict = 'right' | 'change' | 'wrong';
 type Item = {
@@ -63,7 +64,7 @@ export default function FeedbackInbox() {
                     <Badge tone={TONE[i.verdict]}><Icon className="size-3" />{t(`cp.fb.${i.verdict}`)}</Badge>
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-ink">{i.activity?.title ?? i.step}</p>
-                      <p className="text-[13px] text-muted">{[i.programme, stepName(i.step), i.academy, i.author].filter(Boolean).join(' · ')} · {new Date(i.created_at).toLocaleString(locale)}</p>
+                      <p className="text-[13px] text-muted">{[i.programme, stepName(i.step), i.academy, i.author].filter(Boolean).join(' · ')} · {new Date(i.created_at).toLocaleString(intlLocale(locale))}</p>
                       {i.quote && <p className="mt-2 border-l-[3px] border-[#F59E0B] pl-3 text-[13px] italic text-ink">“{i.quote}”</p>}
                       {i.body && <p className="mt-2 whitespace-pre-line text-[14px] text-ink">{i.body}</p>}
                       {i.resolved_at && <p className="mt-2 text-[12px] text-muted">{t('rq.fb.resolvedBy', { name: i.resolved_by ?? '—' })}</p>}

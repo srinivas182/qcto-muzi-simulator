@@ -7,6 +7,7 @@ import { Badge, Button, Card, cx, inputClass, PageHeader, Skeleton } from '../..
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { ReasonBadge } from './Moderate';
+import { intlLocale } from '@simuwork/core';
 
 /** One item to moderate: the assessor's judgement, the evidence, and the moderator's verdict. */
 export default function ModerateItem() {
@@ -47,7 +48,7 @@ export default function ModerateItem() {
       {m.status !== 'open' ? (
         <Card className="p-5">
           <Badge tone={m.status === 'agreed' ? 'success' : 'danger'}>{t(`mo.status.${m.status}`)}</Badge>
-          <p className="mt-2 text-[13px] text-muted">{t('mo.decidedBy', { name: m.moderator ?? '—', date: new Date(m.decided_at ?? m.at).toLocaleDateString(locale) })}</p>
+          <p className="mt-2 text-[13px] text-muted">{t('mo.decidedBy', { name: m.moderator ?? '—', date: new Date(m.decided_at ?? m.at).toLocaleDateString(intlLocale(locale)) })}</p>
           {m.note && <p className="mt-2 text-[14px] text-ink">{m.note}</p>}
         </Card>
       ) : (

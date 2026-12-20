@@ -7,6 +7,7 @@ import { Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { ProviderBoard } from './ProviderBoard';
+import { intlLocale } from '@simuwork/core';
 
 /**
  * R1 (13 Dec 2026, "each role dashboard … best user experience like the leaders"): a provider's home shows what each
@@ -23,7 +24,7 @@ export function StaffToday() {
   const q = useQuery({ queryKey: ['staff-today'], queryFn: () => api<{ data: StaffTodayData }>('/staff/today') });
   const classes = useQuery({ queryKey: ['teach-classes'], enabled: has('teach'), queryFn: async () => (await api<{ data: { own: boolean; classes: MyClass[] } }>('/teach/classes')).data });
   const d = q.data?.data;
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' });
   if (!d) return <Skeleton className="mb-8 h-40 rounded-2xl" />;
   const assessing = d.assess ? d.assess.runs + d.assess.observe + d.assess.mark : 0;
 

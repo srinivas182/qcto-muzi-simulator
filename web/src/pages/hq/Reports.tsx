@@ -5,6 +5,7 @@ import type { HqReport, HqSimulators } from '@simuwork/core';
 import { Badge, Card, cx, Skeleton } from '../../components/ui';
 import { API_BASE, api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 /** HQ: providers (counts only) and content analytics with the hardest step per simulator (Sprint 9.3). */
 export default function HqReports() {
@@ -29,7 +30,7 @@ export default function HqReports() {
                 <td className="px-5 py-2.5 font-semibold text-ink">{p.name}</td>
                 <td className="px-3 tabular-nums">{p.used} / {p.seats}</td>
                 <td className="px-3 tabular-nums">{p.active_week}</td>
-                <td className="px-3 text-muted">{p.last_activity ? new Date(p.last_activity).toLocaleDateString(locale) : '–'}</td>
+                <td className="px-3 text-muted">{p.last_activity ? new Date(p.last_activity).toLocaleDateString(intlLocale(locale)) : '–'}</td>
                 <td className="px-3">{p.quiet && <Badge tone="warning">{t('hr.quiet')}</Badge>}</td>
               </tr>
             ))}

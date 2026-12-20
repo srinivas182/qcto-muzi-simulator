@@ -6,6 +6,7 @@ import type { UnitBadgeCheck } from '@simuwork/core';
 import { Card, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 /**
  * Public (J2): a learner's shared unit badge, checked against the academy's records. Shows the first name and
@@ -34,7 +35,7 @@ export default function Badge() {
             {b.credits ? <p className="mt-1 text-[14px] text-[#F2D27A]">{t('pth.badge.credits', { n: b.credits })}</p> : null}
           </div>
           <div className="p-6">
-            <p className="text-[17px] text-ink"><span className="font-bold">{t('pth.badge.earned', { name: b.learner })}</span> {t('pth.badge.on', { date: new Date(b.issued_on).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>
+            <p className="text-[17px] text-ink"><span className="font-bold">{t('pth.badge.earned', { name: b.learner })}</span> {t('pth.badge.on', { date: new Date(b.issued_on).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>
             <p className="mt-1 text-[14px] text-muted">{t('pth.badge.where', { programme: b.programme, academy: b.academy ?? '' })}</p>
             <p className="mt-5 flex items-center justify-center gap-1.5 text-[13px] font-semibold text-[#1E7A46]"><BadgeCheck className="size-4" />{t('pth.badge.genuine', { academy: b.academy ?? '' })}</p>
             <p className="mt-3 text-[12px] text-muted">{t('pth.badge.note')}</p>

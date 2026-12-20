@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { AccessGuard } from '../../app/access';
-import { activeItem, sections } from '@simuwork/core';
+import { activeItem, sections, intlLocale } from '@simuwork/core';
 import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
 import { AREA } from '../../lib/area';
 import { navIcon } from '../../lib/icons';
@@ -165,7 +165,7 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
 function SupportBanner({ session }: { session: Session }) {
   const { t, locale } = useI18n();
   if (!session.support) return null;
-  const time = new Date(session.support.expires_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const time = new Date(session.support.expires_at).toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' });
   return (
     <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-[#E8A21B] px-4 py-2 text-center text-[13px] font-semibold text-[#2B1D00]">
       <ShieldAlert className="size-4" aria-hidden />

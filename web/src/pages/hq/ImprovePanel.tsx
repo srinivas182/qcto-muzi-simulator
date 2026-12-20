@@ -3,6 +3,7 @@ import { MessageSquarePlus, Sparkles, Wand2 } from 'lucide-react';
 import type { StudioScenarioDetail } from '@simuwork/core';
 import { Button, Card } from '../../components/ui';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 const QUICK = ['ss.ai.q1', 'ss.ai.q2', 'ss.ai.q3', 'ss.ai.q4'] as const;
 
@@ -58,7 +59,7 @@ export function ImprovePanel({ a, busy, disabled, onImprove }: { a: StudioScenar
               {[...(a.feedback ?? [])].reverse().map((f) => (
                 <li key={f.at} className="rounded-lg bg-surface px-2.5 py-2">
                   <p className="text-ink">{f.text}</p>
-                  <p className="mt-0.5 text-[11px] text-muted">{f.by} · {new Date(f.at).toLocaleString(locale)}</p>
+                  <p className="mt-0.5 text-[11px] text-muted">{f.by} · {new Date(f.at).toLocaleString(intlLocale(locale))}</p>
                 </li>
               ))}
             </ol>

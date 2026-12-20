@@ -6,6 +6,7 @@ import { api } from '../../src/lib/api';
 import { useI18n } from '../../src/lib/i18n';
 import { Check } from '../../src/ui/icons';
 import { Button, Card, EmptyState, haptics, radius, Screen, space, T, useTheme } from '../../src/ui';
+import { intlLocale } from '@simuwork/core';
 
 type Day = LogbookEntryOut & { learner: string; employer: string; outcome_labels: string[] };
 type Decision = { id: string; action: 'confirm' | 'query'; note: string | null };
@@ -23,7 +24,7 @@ export default function MentorScreen() {
     onSuccess: () => { haptics.success(); setPicked({}); void qc.invalidateQueries({ queryKey: ['mentor-days'] }); void qc.invalidateQueries({ queryKey: ['staff-today'] }); },
   });
   const days = (q.data ?? []).filter((d) => d.status === 'submitted');
-  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric', month: 'short' });
   const n = Object.keys(picked).length;
   return (
     <Screen title={t('sa.mentorTitle')} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>

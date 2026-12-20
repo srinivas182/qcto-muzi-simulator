@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Flame, Lock } from 'lucide-react';
-import { challenges, levelOf, type LearnActivity, type LearnPath } from '@simuwork/core';
+import { challenges, levelOf, type LearnActivity, type LearnPath, intlLocale } from '@simuwork/core';
 import { ChallengeCard } from '../../../components/course/ChallengeCard';
 import { SimulatorSections } from '../../../components/course/SimulatorSections';
 import { Skeleton } from '../../../components/ui';
@@ -53,7 +53,7 @@ function Ladder({ path }: { path: LearnPath }) {
   const all = challenges(sims);
   const locked = all.some((c) => c.open) ? all.filter((c) => !c.open).slice(0, 1) : [];
   if (passed.length === 0 && locked.length === 0) return null;
-  const when = (d: string) => new Date(d).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = (d: string) => new Date(d).toLocaleString(intlLocale(locale), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
     <ul aria-label={t('lh4.ladder')} className="mt-3 grid gap-2">
       {passed.map((a) => (

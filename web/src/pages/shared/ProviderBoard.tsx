@@ -7,6 +7,7 @@ import { useSignedIn } from '../../app/access';
 import { Button, cx, Drawer, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Data = Required<Pick<StaffTodayData, 'board'>> & StaffTodayData;
 type Case = Data['board']['cases'][number];
@@ -67,7 +68,7 @@ function Needs({ d }: { d: Data }) {
     onSuccess: (r) => { toast(t('r1.n.sent', { n: r.sent, skipped: r.skipped })); void qc.invalidateQueries({ queryKey: ['staff-today'] }); },
     onError: () => toast(t('common.error'), 'error'),
   });
-  const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric', month: 'short' });
   const groups = (d.needs ?? []).filter((n) => n.id !== 'assessments'); // retakes are listed per learner below
   const count = d.board.cases.length + groups.length;
   const btn = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink hover:border-brand';

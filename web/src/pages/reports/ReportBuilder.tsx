@@ -7,6 +7,7 @@ import { Button, Card, cx, inputClass, Skeleton, useToast } from '../../componen
 import { api, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
+import { intlLocale } from '@simuwork/core';
 
 type What = 'sims' | 'assess' | 'progress' | 'outcomes';
 type Range = 'month' | '30' | '90' | 'all' | 'custom';
@@ -122,7 +123,7 @@ function ClassMarks({ c }: { c: Choice }) {
   if (!d) return <Skeleton className="h-96 rounded-2xl" />;
   const sims = c.what.includes('sims');
   const assess = c.what.includes('assess');
-  const fmt = (s: string | null) => (s ? new Date(s).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : '');
+  const fmt = (s: string | null) => (s ? new Date(s).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' }) : '');
   const stage = (s: ClassConsolidated['rows'][number]['mid']) => (s.tries === 0 ? '–' : <span>{s.tries} · <b className={tone(s.best)}>{s.best ?? '–'}%</b></span>);
   const STATUS = { ready: 'bg-[#E7F6F0] text-[#0B7A5C]', on_track: 'bg-[#EEF0FF] text-[#4338CA]', retake: 'bg-[#FFF1DB] text-[#B45309]', at_risk: 'bg-[#FDE8E7] text-[#B42318]' } as const;
   const rows = all ? d.rows : d.rows.slice(0, 15);

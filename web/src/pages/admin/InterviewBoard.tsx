@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { Badge, Button, Card, Field, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Slot = { id: string; starts_at: string; minutes: number; place: string; capacity: number; booked: number; company_id: string | null };
 type Row = { id: string; name: string; status: 'invited' | 'booked' | 'done'; outcome: string | null; company: string | null; slot: { starts_at: string; place: string } | null; screening: { score: number; of: number } | null; opened: boolean };
@@ -25,7 +26,7 @@ export default function InterviewBoard({ projectId, company }: { projectId: stri
   const call = useMutation({ mutationFn: ({ path, method, body }: { path: string; method: 'POST' | 'DELETE'; body?: Record<string, unknown> }) => api(path, { method, body }),
     onSuccess: () => { toast(t('ivs.saved')); void qc.invalidateQueries({ queryKey: key }); }, onError: fail });
   const [slot, setSlot] = useState({ starts_at: '', place: '', capacity: '1', minutes: '30' });
-  const when = (iso: string) => new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = (iso: string) => new Date(iso).toLocaleString(intlLocale(locale), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const add = (e: FormEvent) => {
     e.preventDefault();
     const body = { starts_at: slot.starts_at, place: slot.place, capacity: Number(slot.capacity), minutes: Number(slot.minutes), ...(company ? {} : { project_id: projectId }) };

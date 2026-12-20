@@ -19,3 +19,12 @@ export function pickLocale(preferred: readonly string[]): Locale {
   }
   return 'en';
 }
+
+/**
+ * The locale for formatting dates, times and numbers in South Africa: day month year ("1 Feb 2027", "2027/02/01"),
+ * 24-hour times. Afrikaans uses af-ZA; English, isiZulu and isiXhosa use en-ZA, because the zu and xh locale data in
+ * browsers and phones falls back to the US order ("Feb 1, 2027").
+ */
+export function intlLocale(locale: string): string {
+  return locale === 'af' ? 'af-ZA' : 'en-ZA';
+}

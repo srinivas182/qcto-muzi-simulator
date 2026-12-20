@@ -9,6 +9,7 @@ import { Badge, Card, PageHeader, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
+import { intlLocale } from '@simuwork/core';
 
 const AssessorDesk = lazy(() => import('../../components/assessment/AssessorDesk'));
 
@@ -26,7 +27,7 @@ export default function RunReview() {
   return (
     <div className="sw-in max-w-5xl">
       <Link to="/assess" className="mb-3 inline-flex items-center gap-1 text-[13px] font-semibold text-brand"><ArrowLeft className="size-4" />{t('rv.back')}</Link>
-      <PageHeader title={r.learner} actions={<AccommodationsButton enrolmentId={r.enrolment_id} learner={r.learner} />} lead={`${r.simulator.title} · ${new Date(r.finished_at ?? r.started_at).toLocaleString(locale)} · ${Math.round(r.duration_seconds / 60)} min${r.device ? ` · ${r.device}` : ''}`} />
+      <PageHeader title={r.learner} actions={<AccommodationsButton enrolmentId={r.enrolment_id} learner={r.learner} />} lead={`${r.simulator.title} · ${new Date(r.finished_at ?? r.started_at).toLocaleString(intlLocale(locale))} · ${Math.round(r.duration_seconds / 60)} min${r.device ? ` · ${r.device}` : ''}`} />
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <div className="space-y-4">
           <Card className="flex flex-wrap items-center gap-3 p-4">
@@ -76,7 +77,7 @@ export default function RunReview() {
           {r.decision ? (
             <Card className="p-5">
               <Badge tone={r.decision.result === 'competent' ? 'success' : 'warning'}>{t(r.decision.result === 'competent' ? 'rv.competent' : 'rv.notYet')}</Badge>
-              <p className="mt-2 text-[13px] text-muted">{t('rv.byOn', { n: r.decision.round, name: r.decision.assessor, date: new Date(r.decision.at).toLocaleDateString(locale) })}</p>
+              <p className="mt-2 text-[13px] text-muted">{t('rv.byOn', { n: r.decision.round, name: r.decision.assessor, date: new Date(r.decision.at).toLocaleDateString(intlLocale(locale)) })}</p>
               {r.decision.feedback && <p className="mt-2 text-[14px] text-ink">{r.decision.feedback}</p>}
               <p className={`mt-3 text-[12px] font-semibold ${r.decision.hash_matches ? 'text-[#0E7C66]' : 'text-[#C92A2F]'}`}>{t(r.decision.hash_matches ? 'rv.hashSame' : 'rv.hashChanged')}</p>
             </Card>

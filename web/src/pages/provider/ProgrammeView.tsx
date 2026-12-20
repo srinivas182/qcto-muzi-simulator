@@ -10,6 +10,7 @@ import { Badge, Button, Card, cx, Editable, inputClass, Skeleton, useToast } fro
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can } from '../../lib/session';
+import { intlLocale } from '@simuwork/core';
 
 const EVIDENCE: EvidenceType[] = ['document', 'record', 'photo', 'observation', 'sign_off', 'feedback'];
 type Tab = 'outcomes' | 'checklist' | 'about';
@@ -209,7 +210,7 @@ function CheckItem({ check, manage, run }: { check: ProviderCheck; manage: boole
           <p className="text-[15px] font-semibold text-ink">{check.text}</p>
           {check.status && check.answered_by && (
             <p className="mt-0.5 text-[12px] text-muted">
-              {t(`cat.check.${check.status}` as MessageKey)} · {t('cat.answeredBy', { name: check.answered_by, date: new Date(check.answered_at ?? '').toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) })}
+              {t(`cat.check.${check.status}` as MessageKey)} · {t('cat.answeredBy', { name: check.answered_by, date: new Date(check.answered_at ?? '').toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' }) })}
             </p>
           )}
           {!manage && check.note && <p className="mt-2 rounded-lg bg-surface-2 px-3 py-2 text-[14px] text-ink">{check.note}</p>}

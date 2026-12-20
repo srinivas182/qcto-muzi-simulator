@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CalendarClock, KeyRound, Package as PackageIcon, Plus, Search, ShoppingCart } from 'lucide-react';
-import { formatZar, quotePackage, type InvoiceRow, type LicenceAccount, type LicencePoolItem, type PackageItem } from '@simuwork/core';
+import { formatZar, quotePackage, type InvoiceRow, type LicenceAccount, type LicencePoolItem, type PackageItem, intlLocale } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { PackageCard, QuoteLines } from '../../components/billing/PackageParts';
 import { Badge, Button, Card, cx, Drawer, EmptyState, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
@@ -70,7 +70,7 @@ function PoolCard({ pool, blocked, onTopUp }: { pool: LicencePoolItem; blocked: 
   const toast = useToast();
   const qc = useQueryClient();
   const [next, setNext] = useState(String(pool.seats_next_month ?? pool.seats));
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   const mutate = useMutation({
     mutationFn: (body: { seats_next_month?: number; cancel?: boolean }) => api(`/licences/${pool.id}${body.cancel === undefined ? '' : '/cancel'}`, { method: body.cancel === undefined ? 'PATCH' : 'POST', body }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['licences'] }); toast(t('acad.saved')); },

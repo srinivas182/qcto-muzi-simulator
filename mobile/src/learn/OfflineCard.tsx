@@ -6,6 +6,7 @@ import { downloadPack, packInfo, removePack } from '../lib/packs';
 import { useI18n } from '../lib/i18n';
 import { Download, WifiOff } from '../ui/icons';
 import { Button, Card, haptics, radius, space, T, useTheme } from '../ui';
+import { intlLocale } from '@simuwork/core';
 
 const mb = (bytes: number) => `${Math.max(0.1, bytes / 1_048_576).toFixed(1)} MB`;
 
@@ -49,7 +50,7 @@ export function OfflineCard({ eid }: { eid: string }) {
         <View style={[styles.icon, { backgroundColor: c.brandSoft }]}>{p ? <WifiOff size={20} color={c.brand} /> : <Download size={20} color={c.brand} />}</View>
         <View style={{ flex: 1 }}>
           <T style={{ fontWeight: '700' }}>{t(p ? 'off.ready' : 'off.title')}</T>
-          <T variant="caption" tone="muted">{p ? t('off.readyBody', { size: mb(p.bytes), date: new Date(p.saved_at).toLocaleDateString(locale) }) : t('off.body')}</T>
+          <T variant="caption" tone="muted">{p ? t('off.readyBody', { size: mb(p.bytes), date: new Date(p.saved_at).toLocaleDateString(intlLocale(locale)) }) : t('off.body')}</T>
         </View>
       </View>
       {progress !== null ? (

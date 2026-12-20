@@ -7,6 +7,7 @@ import { AccommodationsButton } from '../../components/assessment/Accommodations
 import { Badge, Button, Card, cx, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { API_BASE, api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 /** Mark the written answers of a test, beside the model answer; camera-check photos are shown small. */
 export default function SittingMark() {
@@ -37,7 +38,7 @@ export default function SittingMark() {
         {s.camera && (
           <div className="ml-auto flex items-center gap-2" aria-label={t('rv.photos')}>
             {s.photos.length === 0 ? <span className="text-[12px] text-muted">{t('rv.noPhotos')}</span> : s.photos.map((p) => (
-              <img key={p.id} src={`${API_BASE}/sittings/${id}/photos/${p.id}`} alt={t('rv.photoAt', { time: new Date(p.taken_at).toLocaleTimeString(locale) })} className="h-12 w-16 rounded-md object-cover" loading="lazy" />
+              <img key={p.id} src={`${API_BASE}/sittings/${id}/photos/${p.id}`} alt={t('rv.photoAt', { time: new Date(p.taken_at).toLocaleTimeString(intlLocale(locale)) })} className="h-12 w-16 rounded-md object-cover" loading="lazy" />
             ))}
           </div>
         )}

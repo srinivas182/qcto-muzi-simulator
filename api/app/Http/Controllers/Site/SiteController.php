@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Site;
 
 use App\Apply\ApplyId;
+use App\Branding\BrandingService;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Sites\Applications;
@@ -15,6 +16,7 @@ use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantResolver;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +41,7 @@ final class SiteController extends Controller
         private readonly SitePages $pages,
         private readonly Applications $applications,
         private readonly PlatformLanding $landing,
+        private readonly BrandingService $branding,
     ) {}
 
     public function home(Request $request): Response|RedirectResponse|JsonResponse
@@ -203,7 +206,14 @@ final class SiteController extends Controller
     {
         $tenant = $this->context->tenant();
         $site = $tenant === null ? null : $this->sites->live($tenant);
-        abort_if($tenant === null || $site === null, 404);
+        abort_if($tenant === null, 404);
+        if ($site === null) {
+            // An academy that has not published its website yet: say so on its own branding (not a bare "not found").
+            $request = request();
+            $brand = $this->branding->present($tenant);
+            $locale = SitePages::locale(is_string($request->query('lang')) ? $request->query('lang') : null, $request->header('Accept-Language'), $brand['default_locale']);
+            throw new HttpResponseException($this->html(view('site.unpublished', ['brand' => $brand, 'locale' => $locale])->render(), 404));
+        }
 
         return [$tenant, $site];
     }

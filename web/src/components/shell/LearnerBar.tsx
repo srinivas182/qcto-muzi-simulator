@@ -4,6 +4,7 @@ import type { LearnHomeData, LearnMessages } from '@simuwork/core';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { Popover } from './Menus';
+import { intlLocale } from '@simuwork/core';
 
 /**
  * U5-1b (preview L1): the learner's top bar has the streak and a bell for facilitator messages.
@@ -62,7 +63,7 @@ function MessagesBell() {
             <ul className="grid max-h-80 gap-1 overflow-y-auto">
               {box.data!.items.map((m) => (
                 <li key={m.id} className={m.read ? 'rounded-lg px-2 py-1.5' : 'rounded-lg bg-brand-soft/60 px-2 py-1.5'}>
-                  <p className="text-[12px] text-muted">{m.from ?? t('lh4.facilitator')} · {m.programme} · {new Date(m.at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</p>
+                  <p className="text-[12px] text-muted">{m.from ?? t('lh4.facilitator')} · {m.programme} · {new Date(m.at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })}</p>
                   <p className="text-[14px] text-ink">{m.body}</p>
                 </li>
               ))}

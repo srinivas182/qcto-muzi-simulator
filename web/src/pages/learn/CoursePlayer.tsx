@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Outlet, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Award, Box, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Lock, Play, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
-import { stepNeighbours, topicSteps, type CourseAssessmentStage, type LearnActivity, type LearnHomeData, type LearnPath, type PathMock, type PathRecap, type PathUnit, type TopicStep } from '@simuwork/core';
+import { stepNeighbours, topicSteps, type CourseAssessmentStage, type LearnActivity, type LearnHomeData, type LearnPath, type PathMock, type PathRecap, type PathUnit, type TopicStep, intlLocale } from '@simuwork/core';
 import { BadgeList } from '../../components/course/BadgeList';
 import { RecapCard } from '../../components/course/RecapCard';
 import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
@@ -172,7 +172,7 @@ function Step({ eid, s, current }: { eid: string; s: TopicStep; current: boolean
 function AssessStop({ eid, s }: { eid: string; s: CourseAssessmentStage }) {
   const { t, locale } = useI18n();
   const status = s.passed ? t('ca.passedBest', { n: s.best ?? 0 })
-    : s.next_try_at ? t('ca.tryAgainOn', { date: new Date(s.next_try_at).toLocaleDateString(locale, { day: 'numeric', month: 'long' }) })
+    : s.next_try_at ? t('ca.tryAgainOn', { date: new Date(s.next_try_at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long' }) })
     : `${t('ca.partA', { n: s.questions, min: s.minutes })} ${t('ca.partB', { n: s.jobs })}`;
   return (
     <li className="border-b border-line">
