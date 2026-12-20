@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { CohortDetail } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
 
@@ -19,6 +19,8 @@ const exit = {
 
 /** U7-5b: "Ready for exit" on the class page. */
 describe('U7-5b ready for exit', () => {
+  // 5c-4: the class page's sections open and close; open them all, as a person would to look.
+  beforeEach(() => { localStorage.setItem('sw.class.sections', JSON.stringify({ path: true, mastery: true, exit: true, report: true, join: true, archive: true })); });
   it('shows what blocks each learner, records the next step and logs a SETA query', async () => {
     const calls = mockApi({
       '/cohorts/c1': { data: detail }, '/cohorts/c1/exit': { data: exit }, '/seta-queries': { data: [] },

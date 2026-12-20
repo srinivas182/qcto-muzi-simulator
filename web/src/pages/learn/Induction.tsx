@@ -7,6 +7,7 @@ import { api, API_BASE, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { intlLocale } from '@simuwork/core';
 import { signingLocation } from '../../lib/signingLocation';
+import { CheckInPhone } from '../../components/learn/CheckInPhone';
 
 type View = { status: 'pending' | 'learner_signed' | 'complete'; programme: string; full_name: string; items: string[]; learner_signed_at: string | null; staff_signed_at: string | null };
 
@@ -86,6 +87,8 @@ export default function Induction() {
               )}
             </Card>
           )}
+          {/* 5c-4: register the phone for check-in while the facilitator is there to approve it */}
+          <CheckInPhone />
         </>
       )}
     </div>

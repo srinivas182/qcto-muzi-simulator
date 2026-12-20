@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CohortDetail, CohortItem, LearnerItem, QctoCheck, QctoDetails } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
 
@@ -22,6 +22,8 @@ const bodyOf = (calls: ReturnType<typeof mockApi>, end: string) => {
 };
 
 describe('Cohorts', () => {
+  // 5c-4: the class page's sections open and close; open them all, as a person would to look.
+  beforeEach(() => { localStorage.setItem('sw.class.sections', JSON.stringify({ path: true, mastery: true, exit: true, report: true, join: true, archive: true })); });
   it('lists cohorts as cards that open the cohort', async () => {
     mockApi({ '/cohorts': { data: [base] } }, admin());
     renderAt('/admin/cohorts');
@@ -76,7 +78,7 @@ describe('Cohorts', () => {
     admin(['classes.view', 'learners.view']));
     renderAt('/admin/cohorts/c1');
     expect(await screen.findByText('Where learners are on the path')).toBeInTheDocument();
-    expect(screen.getByText('1. US 14913: Safety')).toBeInTheDocument();
+    expect(await screen.findByText('1. US 14913: Safety')).toBeInTheDocument();
     expect(screen.getByText('More practice')).toBeInTheDocument();
   });
 

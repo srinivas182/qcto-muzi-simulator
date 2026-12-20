@@ -31,7 +31,7 @@ final class AttendanceExport
             ->orderBy('starts_at')->get();
         $out = fopen('php://temp', 'r+');
         assert($out !== false);
-        fputcsv($out, ['Date', 'Start', 'End', 'Topic', 'Place', 'Learner', 'Status', 'Checked in', 'Flags', 'Marked by hand', 'Reason'], ',', '"', '');
+        fputcsv($out, ['Date', 'Start', 'End', 'Topic', 'Place', 'Learner', 'Status', 'Checked in', 'Flags', 'Marked by hand', 'Reason', 'How', 'Checked out', 'Still-here checks missed'], ',', '"', '');
         foreach ($sessions as $s) {
             $marks = AttendanceMark::query()->where('session_id', $s->id)->get()->keyBy('enrolment_id');
             foreach (Attendance::roll($s)->sortBy(fn ($e) => $e->learner->surname.' '.$e->learner->first_names) as $e) {
@@ -42,6 +42,9 @@ final class AttendanceExport
                     $m === null ? ($s->closed_at === null ? 'not yet' : 'absent') : $m->status,
                     $m?->checked_in_at?->setTimezone(self::TZ)->format('H:i') ?? '', implode(' ', $m->flags ?? []),
                     $m?->source === 'manual' ? 'yes' : '', (string) $m?->reason,
+                    // 5c-4: how they checked in (registered phone, code after signing in, or by hand), and when they left.
+                    ['phone' => 'registered phone', 'code' => 'signed in with code', 'manual' => 'by hand'][(string) $m?->method] ?? '',
+                    $m?->checked_out_at?->setTimezone(self::TZ)->format('H:i') ?? '', (string) PhoneAttendance::missed($s, $m),
                 ]), ',', '"', '');
             }
         }

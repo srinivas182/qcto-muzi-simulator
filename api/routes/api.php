@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\Assessment\ResultsController;
 use App\Http\Controllers\Api\V1\Assessment\TestController;
 use App\Http\Controllers\Api\V1\Assistant\AssistantController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
+use App\Http\Controllers\Api\V1\Attendance\PhoneController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
@@ -220,6 +221,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/badges/{token}', [PathController::class, 'checkBadge'])->where('token', '[A-Za-z0-9]{32}')->name('badges.check'); // J2: a learner's shared unit badge
             Route::get('/verify/{code}', DocumentCheckController::class)->where('code', '[A-Za-z0-9]{24}')->name('documents.check'); // SF-3a: the QR check, no personal data
             Route::post('/verify/{code}/file', [DocumentCheckController::class, 'file'])->where('code', '[A-Za-z0-9]{24}')->middleware('throttle:20,1')->name('documents.check.file'); // 5c-S: check a copy
+            // 5c-4: the registered phone checks in by itself (no sign-in): a challenge, then the phone's signed action.
+            Route::post('/attend/{session}/challenge', [PhoneController::class, 'challenge'])->middleware('throttle:40,1')->name('attend.challenge');
+            Route::post('/attend/{session}', [PhoneController::class, 'act'])->middleware('throttle:30,1')->name('attend.act');
             // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
             // U7-3c: a signer's link: code to their phone, read, type their name, share location, sign.
             Route::get('/sign/{token}', [SignLinkController::class, 'open'])->name('sign.open');
@@ -507,6 +511,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/cohorts/{cohort}/attendance.csv', [AttendanceController::class, 'csv'])->whereUuid('cohort')->middleware('throttle:20,1')->name('attendance.csv');
                 Route::get('/attendance-sessions/{session}/register.pdf', [AttendanceController::class, 'pdf'])->whereUuid('session')->middleware('throttle:20,1')->name('attendance.pdf');
                 Route::get('/attendance-marks/{mark}/selfie', [AttendanceController::class, 'selfie'])->whereUuid('mark')->name('attendance.selfie');
+                // 5c-4: "I'm still here" checks, the headcount, and approving learners' check-in phones.
+                Route::post('/attendance-sessions/{session}/ping', [PhoneController::class, 'ping'])->whereUuid('session')->middleware('throttle:20,1')->name('attendance.ping');
+                Route::post('/attendance-sessions/{session}/headcount', [PhoneController::class, 'headcount'])->whereUuid('session')->middleware('throttle:30,1')->name('attendance.headcount');
+                Route::get('/cohorts/{cohort}/phones', [PhoneController::class, 'cohort'])->whereUuid('cohort')->name('attendance.phones');
+                Route::post('/attendance-devices/{device}/decide', [PhoneController::class, 'decide'])->whereUuid('device')->middleware('throttle:60,1')->name('attendance.phones.decide');
             });
             Route::middleware('permission:live_classroom.run')->group(function (): void {
                 Route::post('/cohorts/{cohort}/class', [CohortController::class, 'startClass'])->whereUuid('cohort')->name('cohorts.class.start');
@@ -576,6 +585,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::put('/learn/sittings/{sitting}', [TestController::class, 'save'])->whereUuid('sitting')->middleware('throttle:120,1')->name('learn.sittings.save');
                 Route::get('/learn/enrolments/{enrolment}/pack', [LearnController::class, 'pack'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('learn.pack');
                 Route::post('/learn/attendance/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:20,1')->name('learn.attendance.check-in');
+                Route::get('/learn/attendance/phone', [PhoneController::class, 'mine'])->name('learn.attendance.phone'); // 5c-4
+                Route::post('/learn/attendance/phone', [PhoneController::class, 'register'])->middleware('throttle:10,1')->name('learn.attendance.phone.register');
                 Route::get('/learn/enrolments/{enrolment}/cards', [FlashcardController::class, 'session'])->whereUuid('enrolment')->name('learn.cards');
                 Route::post('/learn/enrolments/{enrolment}/cards/reviews', [FlashcardController::class, 'review'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('learn.cards.review');
                 Route::get('/learn/enrolments/{enrolment}/recap', [FlashcardController::class, 'recap'])->whereUuid('enrolment')->name('learn.recap');

@@ -9,7 +9,8 @@ import { useI18n } from '../../lib/i18n';
 import { useQctoLabel } from '../../lib/qctoLabels';
 
 /** Cohort page: QCTO deadline, data check, and the enrolment file download. */
-export function QctoCohortCard({ cohort, manage, download, onPatch }: { cohort: CohortDetail; manage: boolean; download: boolean; onPatch: (body: Record<string, unknown>) => void }) {
+export function QctoCohortCard({ cohort, manage, download, onPatch, bare = false }: { cohort: CohortDetail; manage: boolean; download: boolean; onPatch: (body: Record<string, unknown>) => void; bare?: boolean }) {
+  const Box = bare ? 'div' : Card;
   const { t, locale } = useI18n();
   const toast = useToast();
   const [qualId, setQualId] = useState(cohort.qcto_qualification_id ?? '');
@@ -36,10 +37,10 @@ export function QctoCohortCard({ cohort, manage, download, onPatch }: { cohort: 
   };
 
   return (
-    <Card className="p-5">
+    <Box className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink"><FileSpreadsheet className="size-4" />{t('qc.title')}</h2>
+          {!bare && <h2 className="flex items-center gap-2 text-[15px] font-bold text-ink"><FileSpreadsheet className="size-4" />{t('qc.title')}</h2>}
           <p className="mt-1 text-[13px] text-muted">{t('qc.due', { date: due })}</p>
         </div>
         <Badge tone={tone} className="shrink-0 whitespace-nowrap">{submitted ? t('qc.submitted') : left < 0 ? t('qc.late', { n: -left }) : left === 0 ? t('qc.today') : t('qc.left', { n: left })}</Badge>
@@ -79,6 +80,6 @@ export function QctoCohortCard({ cohort, manage, download, onPatch }: { cohort: 
         {download && <Button variant="secondary" icon={<Download className="size-4" />} loading={busy} onClick={() => void get()}>{t('qc.download')}</Button>}
         {manage && <label className="flex items-center justify-between gap-3 text-[14px] font-medium text-ink">{t('qc.markSubmitted')}<Switch checked={submitted} onChange={(v) => onPatch({ qcto_submitted: v })} label={t('qc.markSubmitted')} /></label>}
       </div>
-    </Card>
+    </Box>
   );
 }

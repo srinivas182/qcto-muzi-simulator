@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Attendance;
 use App\Attendance\Attendance;
 use App\Attendance\AttendanceExport;
 use App\Audit\AuditLogger;
+use App\Documents\SigningEvidence;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
@@ -55,8 +56,8 @@ final class AttendanceController extends Controller
         $data = $request->validate([
             'starts_at' => ['required', 'date'], 'ends_at' => ['required', 'date', 'after:starts_at'], 'place' => ['sometimes', Rule::in(['centre', 'online'])],
             'title' => ['nullable', 'string', 'max:120'], 'grace_minutes' => ['sometimes', 'integer', 'min:0', 'max:120'], 'selfie' => ['sometimes', 'boolean'],
-        ]);
-        $session = $this->attendance->open($cohort, $data, $this->actor($request));
+        ] + SigningEvidence::rules()); // 5c-4: where the facilitator opened the register
+        $session = $this->attendance->open($cohort, $data, $this->actor($request), $request);
 
         return response()->json(['data' => Attendance::register($session->load('cohort')) + ['now' => Attendance::current($session)]], 201);
     }

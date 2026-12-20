@@ -1,17 +1,30 @@
 /** Sprint 8: attendance registers and check-in. */
 export type AttendanceStatus = 'present' | 'late' | 'absent';
-export type AttendanceFlag = 'outside' | 'no_location' | 'offline';
+export type AttendanceFlag = 'outside' | 'no_location' | 'offline' | 'not_registered' | 'same_phone' | 'missed_check' | 'left_early';
+export type AttendanceMethod = 'phone' | 'code' | 'manual';
+/** 5c-4: a learner's check-in phone. */
+export interface AttendancePhone { id: string; label: string | null; status: 'pending' | 'active' | 'declined' | 'revoked'; at: string }
 
 export interface AttendanceRow {
   enrolment_id: string; name: string; status: AttendanceStatus | 'waiting'; flags: AttendanceFlag[]; source: 'learner' | 'manual' | null;
   checked_in_at: string | null; distance_m: number | null; reason: string | null; mark_id: string | null; selfie: boolean;
+  /** 5c-4: how they checked in, when they left, "still here" checks missed, and their check-in phone. */
+  method?: AttendanceMethod | null; checked_out_at?: string | null; missed?: number; phone?: 'active' | 'pending' | null;
+  phone_request?: { id: string; label: string | null; at: string; replaces: boolean } | null;
 }
 export interface AttendanceRegister {
   id: string; cohort: { id: string; name: string }; title: string | null; place: 'centre' | 'online'; starts_at: string; ends_at: string;
   grace_minutes: number; closed: boolean; counts: Record<AttendanceStatus | 'waiting' | 'flagged', number>; rows: AttendanceRow[];
   /** The code on screen now (open registers only). */
   now?: { code: string; qr: string; seconds_left: number } | null;
+  /** 5c-4 */
+  headcount?: number | null; headcount_at?: string | null; over_headcount?: boolean; ping?: { until: string; answered: number } | null; pings?: number;
+  opener_distance_m?: number | null; opener_located?: boolean; phone_requests?: number; phones?: number;
 }
+/** 5c-4: the class's learners and their check-in phones. */
+export interface CohortPhone { enrolment_id: string; name: string; active: AttendancePhone | null; pending: AttendancePhone | null }
+/** 5c-4: the public door page's view of one register for this phone. */
+export interface AttendChallenge { nonce: string; checked_in: boolean; checked_out: boolean; ping: { id: string; until: string } | null; answered: boolean; closed: boolean }
 export interface AttendanceToday { sessions: AttendanceRegister[]; cohorts: { id: string; name: string }[] }
 export interface MyAttendance {
   rate: number | null;
@@ -25,17 +38,18 @@ export interface AttendanceCheckIn {
 }
 
 /**
- * What the class screen's QR code holds. The web shows a link (`…/learn/check-in?s=<session>&c=<code>`), so a
- * phone's own camera opens the check-in page; the app also reads the plain form `simuwork:attend:<session>:<code>`.
+ * What the class screen's QR code holds. The web shows a link (`…/attend?s=<session>&c=<code>`; 5c-4: the door page,
+ * where a registered phone checks in without signing in), so a phone's own camera opens it; older screens showed
+ * `…/learn/check-in?s=…&c=…`; the app also reads the plain form `simuwork:attend:<session>:<code>`.
  */
 export function parseAttendanceQr(text: string): { session_id: string; code: string } | null {
   const plain = /^simuwork:attend:([0-9a-f-]{36}):(\d{6})$/i.exec(text.trim());
   if (plain) return { session_id: plain[1]!, code: plain[2]! };
-  const link = /\/learn\/check-in\?s=([0-9a-f-]{36})&c=(\d{6})/i.exec(text);
+  const link = /\/(?:learn\/check-in|attend)\?s=([0-9a-f-]{36})&c=(\d{6})/i.exec(text);
   return link ? { session_id: link[1]!, code: link[2]! } : null;
 }
 
-export const attendanceLink = (origin: string, session: string, code: string) => `${origin}/learn/check-in?s=${session}&c=${code}`;
+export const attendanceLink = (origin: string, session: string, code: string) => `${origin}/attend?s=${session}&c=${code}`;
 
 /** Attended sessions in a row, newest first, ignoring sessions still open (the attendance streak). */
 export function attendanceStreak(sessions: MyAttendance['sessions']): number {

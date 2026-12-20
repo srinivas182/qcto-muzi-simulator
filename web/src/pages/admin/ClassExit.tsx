@@ -22,7 +22,8 @@ const errorOf = (e: unknown, fallback: string) => (e instanceof ApiError ? Objec
  * U7-5b: "Ready for exit" for one class. Each learner's file (what still blocks exit), the steps of the programme's
  * route in order, the exit verification application for legacy classes, and the SETA's open queries.
  */
-export default function ClassExit({ cohortId, manage }: { cohortId: string; manage: boolean }) {
+export default function ClassExit({ cohortId, manage, bare = false }: { cohortId: string; manage: boolean; bare?: boolean }) {
+  const Box = bare ? 'div' : Card;
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -60,9 +61,9 @@ export default function ClassExit({ cohortId, manage }: { cohortId: string; mana
   const next = (r: Row) => r.steps.find((s) => !s.done);
   return (
     <>
-    <Card className="p-5" aria-label={t('ext.title')}>
+    <Box className="p-5" aria-label={t('ext.title')}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[15px] font-bold text-ink">{t('ext.title')}</h2>
+        {!bare && <h2 className="text-[15px] font-bold text-ink">{t('ext.title')}</h2>}
         <span className="text-[13px] text-muted">{x.route ? t(`ext.route.${x.route}` as MessageKey) : t('ext.noRoute')}</span>
       </div>
       <p className="mt-1 text-[13px] text-ink">{t('ext.counts', { ready: x.ready, blocked: x.blocked, exited: x.exited })}</p>
@@ -135,7 +136,7 @@ export default function ClassExit({ cohortId, manage }: { cohortId: string; mana
           <div className="flex items-end"><Button size="sm" disabled={newQuery.summary.trim().length < 5} loading={open.isPending} onClick={() => open.mutate()}>{t('ext.logQuery')}</Button></div>
         </div>
       )}
-    </Card>
+    </Box>
     <VerificationCard cohortId={cohortId} manage={manage} />
     <SignatureTrailCard cohortId={cohortId} manage={manage} />
     {canExport && <MictPackCard cohortId={cohortId} />}
