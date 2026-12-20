@@ -15,6 +15,7 @@ Our learning platform, Julo Code Simulators, is developed and maintained for us 
 - **When you enrol:** the details QCTO and the SETA require to register you, such as home language, citizenship, address, work status and schooling.
 - **Equity and disability:** population group and disability status. This is special personal information. QCTO and the SETAs require it for national reporting. We keep it encrypted, only a few staff can see it, and you may choose "Prefer not to say".
 - **While you learn:** your progress, simulator attempts, assessments, attendance, documents you sign, and messages with your facilitator.
+- **When you sign a document:** the exact time, your IP address and device, how you proved it was you (for example a code sent to your phone), and, if you allow it, your phone's location. This signing record is printed under your signature and kept with the document as proof.
 - **When you use the platform:** basic technical records, such as sign-in times, device type and IP address, to keep your account secure.
 
 We do not use biometric information (such as face recognition). A selfie for attendance is only taken if you agree to it separately.

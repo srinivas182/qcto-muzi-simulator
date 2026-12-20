@@ -23,7 +23,7 @@ describe('SF-3c induction checklist', () => {
     fireEvent.click(sign);
     await waitFor(() => {
       const post = calls.mock.calls.find(([u, i]) => String(u).endsWith('/learn/enrolments/e1/induction') && (i as RequestInit | undefined)?.method === 'POST');
-      expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ ticks: [true, true, true], name: 'Thandiwe Mokoena' });
+      expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ ticks: [true, true, true], name: 'Thandiwe Mokoena', location: 'unavailable' }) // 5c-S: no GPS in the test browser: recorded as unavailable, never blocking;
     });
     expect(await screen.findByText('You signed. Waiting for your centre to countersign.')).toBeInTheDocument();
   });

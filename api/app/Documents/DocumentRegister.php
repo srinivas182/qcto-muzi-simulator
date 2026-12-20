@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Documents;
 
 use App\Audit\AuditLogger;
+use App\Models\InductionRecord;
 use App\Models\IssuedDocument;
 use App\Models\Tenant;
 use App\Models\User;
@@ -14,6 +15,7 @@ use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -40,6 +42,7 @@ final class DocumentRegister
                     'number' => $next, 'kind' => $kind, 'title' => $title,
                     'subject_type' => $subject === null ? null : Str::snake(class_basename($subject)), 'subject_id' => $subject?->getKey(),
                     'centre_id' => $centreId, 'code' => Str::random(24), 'issued_by' => $actor?->id, 'issued_at' => now(),
+                    'issued_evidence' => SigningEvidence::issued($actor), // 5c-S
                 ]);
             } catch (UniqueConstraintViolationException $e) {
                 if ($try >= 3) {
@@ -96,5 +99,39 @@ final class DocumentRegister
             'issued_on' => $doc->issued_at->toDateString(), 'status' => $doc->withdrawn_at === null ? 'valid' : 'withdrawn',
             'withdrawn_on' => $doc->withdrawn_at?->toDateString(),
         ];
+    }
+
+    /**
+     * 5c-S: the signatures on an issued document with their signing records. The public check shows who signed (by
+     * role) and when, to the second; academy staff signed in see the full record (IP, device, location, map link).
+     *
+     * @return list<array{role: string, at: string|null, line: string|null, map: string|null}>
+     */
+    public static function signatures(IssuedDocument $doc, bool $full): array
+    {
+        $out = [];
+        $add = function (string $role, ?array $e, ?Carbon $at, string $verb) use (&$out, $full): void {
+            $when = isset($e['at']) ? Carbon::parse((string) $e['at']) : $at;
+            $out[] = ['role' => $role, 'at' => $when?->copy()->tz((string) config('app.display_timezone'))->format('j M Y, H:i:s').($when !== null ? ' SAST' : ''),
+                'line' => $full ? SigningEvidence::line($e, $verb, $at) : null, 'map' => $full ? SigningEvidence::mapUrl($e) : null];
+        };
+        if ($doc->kind === Induction::KIND) {
+            $r = InductionRecord::query()->where('issued_document_id', $doc->id)->first();
+            if ($r !== null) {
+                $add('Learner', $r->learner_evidence, $r->learner_signed_at, 'Signed');
+                $add('Academy (countersign)', $r->staff_evidence, $r->staff_signed_at, 'Countersigned');
+
+                return $out;
+            }
+        }
+        $add('Academy', $doc->issued_evidence, $doc->issued_at, 'Signed');
+
+        return $out;
+    }
+
+    /** 5c-S: does an uploaded copy match the document exactly as issued? */
+    public static function matches(IssuedDocument $doc, string $bytes): ?bool
+    {
+        return $doc->sha256 === null ? null : hash_equals($doc->sha256, hash('sha256', $bytes));
     }
 }

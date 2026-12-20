@@ -164,7 +164,8 @@ final class ContractsTest extends AccessTestCase
         $file = (string) tempnam(sys_get_temp_dir(), 'pdf');
         file_put_contents($file, (string) Storage::disk('local')->get((string) $final->file_path));
         $text = (string) preg_replace('/\s+/', ' ', Process::run(['pdftotext', $file, '-'])->output());
-        $this->assertStringContainsString('Signed electronically by sipho ndlovu', $text);
+        $this->assertStringContainsString('sipho ndlovu: Signed electronically 1 Mar 2027, 11:00:00 SAST · IP 127.xx.xx.1 · Location -26.25000, 27.86000 (±20 m)', $text); // 5c-S: the signing record
+        $this->assertStringContainsString('in person with Muzi Ndlovu', $text);
         $this->assertStringContainsString('in person', $text);
         $this->assertAudited('contract.completed');
 

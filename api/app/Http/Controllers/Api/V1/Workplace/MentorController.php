@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Workplace;
 
+use App\Documents\SigningEvidence;
 use App\Http\Controllers\Controller;
+use App\Identity\PhoneNumber;
 use App\Models\Enrolment;
 use App\Models\MentorLink;
 use App\Models\User;
@@ -74,8 +76,9 @@ final class MentorController extends Controller
     public function linkSign(Request $request, string $token): JsonResponse
     {
         $link = $this->session($request, $token);
-        $name = (string) $request->validate(['name' => ['required', 'string', 'max:160']])['name'];
-        $this->mentors->signStatement($link->workplace, $name, 'link', null);
+        $data = $request->validate(['name' => ['required', 'string', 'max:160'], ...SigningEvidence::rules()]);
+        $this->mentors->signStatement($link->workplace, (string) $data['name'], 'link', null,
+            SigningEvidence::capture($request, $data, 'link_code', PhoneNumber::mask($link->workplace->mentor_phone)));
 
         return $this->noStore(['statements' => MentorConfirmations::statements([$link->workplace_id])]);
     }
@@ -83,12 +86,13 @@ final class MentorController extends Controller
     /** SF-4b: a mentor with an account signs a learner's statement. */
     public function accountSign(Request $request): JsonResponse
     {
-        $data = $request->validate(['workplace_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:160']]);
+        $data = $request->validate(['workplace_id' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:160'], ...SigningEvidence::rules()]);
         $mine = $this->mine($request);
         abort_unless(in_array($data['workplace_id'], $mine, true), 404);
         /** @var User $user */
         $user = $request->user();
-        $this->mentors->signStatement(Workplace::query()->findOrFail($data['workplace_id']), (string) $data['name'], 'account', $user);
+        $this->mentors->signStatement(Workplace::query()->findOrFail($data['workplace_id']), (string) $data['name'], 'account', $user,
+            SigningEvidence::capture($request, $data, 'signed_in', SigningEvidence::who($user)));
 
         return response()->json(['data' => ['statements' => MentorConfirmations::statements($mine)]]);
     }

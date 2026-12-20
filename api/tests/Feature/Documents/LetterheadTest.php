@@ -73,7 +73,7 @@ final class LetterheadTest extends AccessTestCase
         // Anyone can check it: no sign-in, no personal data.
         $check = $this->fresh()->getJson($this->url('/verify/'.$first->code))->assertOk()->assertJsonPath('data.status', 'valid')
             ->assertJsonPath('data.number', $first->number)->json('data');
-        $this->assertSame(['number', 'title', 'academy', 'issued_on', 'status', 'withdrawn_on'], array_keys($check));
+        $this->assertSame(['number', 'title', 'academy', 'issued_on', 'status', 'withdrawn_on', 'signatures', 'full'], array_keys($check));
         $this->fresh()->getJson($this->url('/verify/'.str_repeat('x', 24)))->assertNotFound();
 
         // Another academy's host doesn't find it.

@@ -6,6 +6,7 @@ import { Button, Card, Field, Skeleton, useToast } from '../../components/ui';
 import { api, API_BASE, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { intlLocale } from '@simuwork/core';
+import { signingLocation } from '../../lib/signingLocation';
 
 type View = { status: 'pending' | 'learner_signed' | 'complete'; programme: string; full_name: string; items: string[]; learner_signed_at: string | null; staff_signed_at: string | null };
 
@@ -23,7 +24,7 @@ export default function Induction() {
   const [ticks, setTicks] = useState<Record<number, boolean>>({});
   const [name, setName] = useState('');
   const sign = useMutation({
-    mutationFn: async (v: View) => (await api<{ data: View }>(`/learn/enrolments/${eid}/induction`, { method: 'POST', body: { ticks: v.items.map((_, i) => ticks[i] === true), name } })).data,
+    mutationFn: async (v: View) => (await api<{ data: View }>(`/learn/enrolments/${eid}/induction`, { method: 'POST', body: { ticks: v.items.map((_, i) => ticks[i] === true), name, ...(await signingLocation()) } })).data, // 5c-S
     onSuccess: (d) => { qc.setQueryData(key, d); void qc.invalidateQueries({ queryKey: ['learn-inductions'] }); toast(t('ind.signed')); }, // OB-5b: the page then offers Home and the download
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });

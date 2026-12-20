@@ -57,4 +57,15 @@ describe('SF-3a letterhead', () => {
     expect(await within(result).findByText('Genuine document')).toBeInTheDocument();
     expect(within(result).getByText('DOC-2027-000001')).toBeInTheDocument();
   });
+
+  it('5c-S: lists each signature with its time; staff see the signing record and a map link', async () => {
+    mockApi({ '/verify/abcdefghijklmnopqrstuvwx': { data: { number: 'DOC-2027-000002', title: 'Induction checklist', academy: 'Ubuntu Skills Academy', issued_on: '2027-02-01', status: 'valid', withdrawn_on: null, full: true,
+      signatures: [{ role: 'Learner', at: '1 Feb 2027, 11:00:52 SAST', line: 'Signed electronically 1 Feb 2027, 11:00:52 SAST · IP 102.xx.xx.10 · Location -26.23850, 27.90810 (±32 m)', map: 'https://www.openstreetmap.org/?mlat=-26.23850&mlon=27.90810#map=17/-26.23850/27.90810' }] } } }, null);
+    renderAt('/verify/abcdefghijklmnopqrstuvwx');
+    const sigs = await screen.findByRole('region', { name: 'Signatures' });
+    expect(within(sigs).getByText('Learner: signed 1 Feb 2027, 11:00:52 SAST')).toBeInTheDocument();
+    expect(within(sigs).getByText(/IP 102\.xx\.xx\.10/)).toBeInTheDocument();
+    expect(within(sigs).getByRole('link', { name: 'View on map' })).toHaveAttribute('href', expect.stringContaining('openstreetmap.org'));
+    expect(screen.getByRole('region', { name: 'Check a copy' })).toBeInTheDocument();
+  });
 });

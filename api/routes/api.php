@@ -219,6 +219,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/checklists/{token}', [ShareController::class, 'show'])->name('checklists.show'); // read-only link a learner shared
             Route::get('/badges/{token}', [PathController::class, 'checkBadge'])->where('token', '[A-Za-z0-9]{32}')->name('badges.check'); // J2: a learner's shared unit badge
             Route::get('/verify/{code}', DocumentCheckController::class)->where('code', '[A-Za-z0-9]{24}')->name('documents.check'); // SF-3a: the QR check, no personal data
+            Route::post('/verify/{code}/file', [DocumentCheckController::class, 'file'])->where('code', '[A-Za-z0-9]{24}')->middleware('throttle:20,1')->name('documents.check.file'); // 5c-S: check a copy
             // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
             // U7-3c: a signer's link: code to their phone, read, type their name, share location, sign.
             Route::get('/sign/{token}', [SignLinkController::class, 'open'])->name('sign.open');

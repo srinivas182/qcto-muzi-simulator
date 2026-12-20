@@ -64,7 +64,7 @@
     @if ($workplace->mentor_signed_at)
       <div style="height:16mm;font-style:italic;font-size:12pt;padding-top:6mm">{{ $workplace->mentor_signed_name }}</div>
       <div style="border-top:.6pt solid #1b1d29;padding-top:2pt;font-size:8.5pt">Workplace mentor: {{ $workplace->mentor_signed_name }}, {{ $workplace->employer }}<br>
-        <span class="muted">Signed electronically {{ $workplace->mentor_signed_at->copy()->tz(config('app.display_timezone'))->format('j F Y') }} ({{ $workplace->mentor_signed_via === 'account' ? 'mentor account' : 'link + phone code' }}), covering {{ $workplace->mentor_signed_days }} confirmed days{{ $summary['confirmed_days'] > (int) $workplace->mentor_signed_days ? '; '.($summary['confirmed_days'] - (int) $workplace->mentor_signed_days).' more days were confirmed after that' : '' }}</span></div>
+        <span class="muted">{{ \App\Documents\SigningEvidence::line($workplace->mentor_evidence, 'Signed', $workplace->mentor_signed_at) }}{{ $workplace->mentor_evidence === null ? ' ('.($workplace->mentor_signed_via === 'account' ? 'mentor account' : 'link + phone code').')' : '' }}, covering {{ $workplace->mentor_signed_days }} confirmed days{{ $summary['confirmed_days'] > (int) $workplace->mentor_signed_days ? '; '.($summary['confirmed_days'] - (int) $workplace->mentor_signed_days).' more days were confirmed after that' : '' }}</span></div>
     @else
       <div style="height:16mm"></div>
       <div style="border-top:.6pt solid #1b1d29;padding-top:2pt;font-size:8.5pt">Workplace mentor: {{ $workplace->mentor_name }}, {{ $workplace->employer }}<br><span class="muted">Not yet signed by the mentor</span></div>

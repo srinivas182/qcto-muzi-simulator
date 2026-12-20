@@ -26,8 +26,8 @@
 </table>
 <table class="sig" style="page-break-inside: avoid"><tr>
   <td><div style="height:10mm;font-style:italic;font-size:12pt">{{ $record->learner_name }}</div>
-    <div class="line">Learner: {{ $record->learner_name }}<br><span class="muted">Signed electronically {{ $record->learner_signed_at->copy()->tz(config('app.display_timezone'))->format('j F Y, H:i') }} in the learner app</span></div></td>
+    <div class="line">Learner: {{ $record->learner_name }}<br><span class="muted">{{ \App\Documents\SigningEvidence::line($record->learner_evidence, 'Signed', $record->learner_signed_at, $record->learner_ip) }}</span></div></td>
   <td><div style="height:10mm;font-style:italic;font-size:12pt">{{ $record->staff_name }}</div>
-    <div class="line">For {{ $lh['name'] }}: {{ $record->staff_name }}<br><span class="muted">Countersigned electronically {{ $record->staff_signed_at?->copy()->tz(config('app.display_timezone'))->format('j F Y, H:i') }}</span></div></td>
+    <div class="line">For {{ $lh['name'] }}: {{ $record->staff_name }}<br><span class="muted">{{ \App\Documents\SigningEvidence::line($record->staff_evidence, 'Countersigned', $record->staff_signed_at) }}</span></div></td>
 </tr></table>
 </body></html>

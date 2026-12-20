@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string $token_hash
  * @property string $status pending · signed · cancelled
  * @property string|null $signed_name
+ * @property array<string, mixed>|null $evidence 5c-S: the signing record
  * @property Carbon|null $signed_at
  * @property string|null $ip
  * @property string|null $latitude
@@ -40,11 +41,11 @@ final class SignatureRequest extends Model
     use BelongsToTenant, HasUuids;
 
     protected $fillable = ['contract_id', 'role', 'name', 'phone', 'email', 'token_hash', 'status', 'signed_name', 'signed_at', 'ip', 'latitude', 'longitude',
-        'accuracy_m', 'location_flag', 'distance_km', 'confirmed_by', 'expires_at', 'sent_at'];
+        'accuracy_m', 'location_flag', 'distance_km', 'confirmed_by', 'expires_at', 'sent_at', 'evidence'];
 
     protected function casts(): array
     {
-        return ['signed_at' => 'datetime', 'expires_at' => 'datetime', 'sent_at' => 'datetime', 'accuracy_m' => 'integer', 'distance_km' => 'integer'];
+        return ['signed_at' => 'datetime', 'expires_at' => 'datetime', 'sent_at' => 'datetime', 'accuracy_m' => 'integer', 'distance_km' => 'integer', 'evidence' => 'array'];
     }
 
     /** @return BelongsTo<Contract, $this> */
