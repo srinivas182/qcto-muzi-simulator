@@ -21,6 +21,10 @@ use Illuminate\Support\Carbon;
  * @property list<string>|null $centre_ids CS-1: the centres a staff member works in (null: every centre)
  * @property Carbon|null $accepted_at
  * @property Carbon|null $revoked_at
+ * @property Carbon|null $email_sent_at
+ * @property Carbon|null $email_failed_at
+ * @property string|null $email_error
+ * @property string|null $email_message_id
  * @property string|null $learner_id
  */
 class Invitation extends Model
@@ -36,6 +40,8 @@ class Invitation extends Model
             'accepted_at' => 'datetime',
             'centre_ids' => 'array',
             'revoked_at' => 'datetime',
+            'email_sent_at' => 'datetime',
+            'email_failed_at' => 'datetime',
         ];
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Projects;
 
 use App\Audit\AuditLogger;
+use App\Identity\InvitationMail;
 use App\Identity\InvitationService;
 use App\Identity\Messaging\SmsChannel;
 use App\Models\Company;
@@ -15,13 +16,11 @@ use App\Models\Project;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Workplace;
-use App\Notifications\InvitationLink;
 use App\Workplace\Logbook;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -92,7 +91,7 @@ final class Companies
                 $this->sms->sendText($created['invitation']->phone, "{$text} Join here: {$created['url']}");
                 $channel = 'sms';
             } elseif ($created['invitation']->email !== null) {
-                Notification::route('mail', $created['invitation']->email)->notify(new InvitationLink($tenant->name, $created['url']));
+                InvitationMail::send($created['invitation'], $tenant->name, $created['url']);
                 $channel = 'email';
             }
         } catch (Throwable $e) {

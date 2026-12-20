@@ -16,6 +16,7 @@ final class InvitationLink extends Notification
     public function __construct(
         public readonly string $academy,
         public readonly string $url,
+        public readonly ?string $invitationId = null, // 20 Dec 2026: the sent message's id is kept on the invitation
     ) {}
 
     /** @return list<string> */
@@ -27,8 +28,8 @@ final class InvitationLink extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("You're invited to {$this->academy} on SimuWork")
-            ->line("You have been invited to join {$this->academy} on SimuWork.")
+            ->subject("You're invited to {$this->academy}")
+            ->line("You have been invited to join {$this->academy} on ".config('app.name').'.')
             ->action('Accept the invitation', $this->url)
             ->line('The link expires in '.(int) config('identity.invitations.ttl_days').' days. If you were not expecting it, you can ignore this email.')
             ->salutation('Developed and Maintained by Mayura Consultancy Services');

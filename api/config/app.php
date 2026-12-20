@@ -15,7 +15,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'SimuWork'),
+    'name' => env('APP_NAME', 'Julo Code Simulators'),
 
     // Sprint 7.3: where server alerts go (ops:monitor).
     'alert_email' => env('ALERT_EMAIL'),

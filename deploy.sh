@@ -216,6 +216,10 @@ cmd_update() {
     [ "$tag" = "$from" ] && { ok "Already on $tag. Nothing to do."; return; }
     # P2c: servers installed before the code runner get its token once (never printed, never in git).
     [ -n "$(getenv RUNNER_TOKEN || true)" ] || setenv RUNNER_TOKEN "$(openssl rand -hex 24)"
+    # 20 Dec 2026: emails and texts carry the platform's name (Julo Code Simulators), not the old working name.
+    for k in APP_NAME MAIL_FROM_NAME; do
+      case "$(getenv "$k" || true)" in SimuWork|'"SimuWork"') setenv "$k" '"Julo Code Simulators"' ;; esac
+    done
     build "$tag"
   else
     docker image inspect "simuwork:$tag" >/dev/null 2>&1 || fail "Image simuwork:$tag not found"

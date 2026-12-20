@@ -46,7 +46,7 @@ final class AssessmentSettingsController extends Controller
         isset($data['camera_checks']) && $camera->configure($tenant, (bool) $data['camera_checks'], $actor);
         if (isset($data['ai_roleplay'])) {
             if ($data['ai_roleplay'] && ! app(Claude::class)->configured()) {
-                throw ValidationException::withMessages(['ai_roleplay' => 'AI roleplay needs the platform’s AI key. Ask SimuWork support to set it up.']);
+                throw ValidationException::withMessages(['ai_roleplay' => 'AI roleplay needs the platform’s AI key. Ask '.config('app.name').' support to set it up.']);
             }
             $roleplay->configure($tenant->refresh(), (bool) $data['ai_roleplay'], $actor);
         }

@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace App\Tenancy;
 
 use App\Audit\AuditLogger;
+use App\Identity\InvitationMail;
 use App\Identity\InvitationService;
 use App\Models\Centre;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Notifications\InvitationLink;
 use App\Sites\ProviderSite;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -77,7 +76,7 @@ final class ProviderAdmin
 
             // 20 Dec 2026: the academy's address opens its own (starter) website from day one; it edits it later.
             app(ProviderSite::class)->publishStarter($tenant->refresh());
-            Notification::route('mail', $adminEmail)->notify(new InvitationLink($tenant->name, $invite['url']));
+            InvitationMail::send($invite['invitation'], $tenant->name, $invite['url']);
 
             return ['tenant' => $tenant, 'invite_url' => $invite['url']];
         });
@@ -121,7 +120,7 @@ final class ProviderAdmin
     public function inviteAdmin(Tenant $tenant, string $name, string $email, User $actor): string
     {
         $invite = $this->context->runAs($tenant, fn () => $this->invitations->create($tenant, $name, 'tp_admin', null, $email, $actor));
-        Notification::route('mail', $email)->notify(new InvitationLink($tenant->name, $invite['url']));
+        InvitationMail::send($invite['invitation'], $tenant->name, $invite['url']);
 
         return $invite['url'];
     }

@@ -12,8 +12,6 @@ use App\Models\Invitation;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Notifications\InvitationLink;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -54,7 +52,7 @@ final class AcademyStaff
             ->whereNull('learner_id')->orderByDesc('created_at')->get()
             ->map(fn (Invitation $i) => ['id' => $i->id, 'name' => $i->name, 'email' => $i->email, 'role' => $i->role,
                 'centres' => $i->centre_ids === null ? null : array_map(fn ($id) => ['id' => $id, 'name' => $names[$id] ?? ''], $i->centre_ids),
-                'expires_at' => $i->expires_at->toIso8601String()])->filter(fn (array $i) => $this->mine($i['centres'] === null ? null : array_column($i['centres'], 'id')))->values()->all();
+                'expires_at' => $i->expires_at->toIso8601String(), 'mail' => InvitationMail::status($i)])->filter(fn (array $i) => $this->mine($i['centres'] === null ? null : array_column($i['centres'], 'id')))->values()->all();
 
         return ['staff' => $staff, 'invited' => $invited, 'roles' => $this->staffRoles(), 'centres' => $centres->map(fn (Centre $c) => ['id' => $c->id, 'name' => $c->name])->values()->all()];
     }
@@ -70,10 +68,20 @@ final class AcademyStaff
         // Inviting the same email again replaces the earlier invitation (its link stops working).
         Invitation::query()->whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])->whereNull('accepted_at')->whereNull('revoked_at')->update(['revoked_at' => now()]);
         $r = $this->invitations->create($tenant, trim($name), $role->key, null, $email, $actor, $centreIds);
-        Notification::route('mail', mb_strtolower(trim($email)))->notify(new InvitationLink($tenant->name, $r['url']));
+        InvitationMail::send($r['invitation'], $tenant->name, $r['url']);
         $this->audit->record('staff.invited', $r['invitation'], null, ['role' => $role->key, 'centres' => $centreIds === null ? 'all' : count($centreIds)], $actor);
 
         return $r['invitation'];
+    }
+
+    /** 20 Dec 2026: send the invitation again (a new link; the earlier one stops working). */
+    public function resend(Tenant $tenant, Invitation $invitation, User $actor): Invitation
+    {
+        if ($invitation->accepted_at !== null || $invitation->revoked_at !== null || $invitation->email === null || $invitation->role === 'learner') {
+            throw ValidationException::withMessages(['invitation' => 'This invitation can no longer be sent again.']);
+        }
+
+        return $this->invite($tenant, $invitation->name, $invitation->email, $invitation->role, $invitation->centre_ids, $actor);
     }
 
     /**

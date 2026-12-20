@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Providers;
 
+use App\Http\Controllers\Api\V1\Providers\AcademyController;
 use App\Models\Centre;
 use App\Models\Invitation;
 use App\Models\Tenant;
@@ -117,6 +118,9 @@ final class ProviderManagementTest extends AccessTestCase
             ->assertJsonPath('data.vat_number', '4123456789')->assertJsonPath('data.payment_terms.mode', 'pay_first');
         $this->fresh()->patchJson($this->url('/academy'), ['vat_number' => '1234', 'contact_email' => 'kaiwara-center@mayura-academy', 'registration_number' => '12345'], $this->bearer($admin))
             ->assertUnprocessable()->assertJsonValidationErrors(['vat_number', 'contact_email', 'registration_number']);
+        // Srini, 20 Dec 2026: an expiry date already past is refused, with a reason.
+        $this->fresh()->patchJson($this->url('/academy'), ['accreditation_expires_at' => now()->subDay()->toDateString()], $this->bearer($admin))
+            ->assertUnprocessable()->assertJsonPath('errors.accreditation_expires_at.0', AcademyController::EXPIRY_MESSAGES['accreditation_expires_at.after_or_equal']);
 
         [, $facilitator] = $this->person($this->ubuntu, 'facilitator');
         $this->fresh()->getJson($this->url('/academy'), $this->bearer($facilitator))->assertForbidden();

@@ -43,7 +43,7 @@ final class ProviderController extends Controller
             'admin_name' => ['required', 'string', 'min:2', 'max:120'],
             'admin_email' => ['required', 'email:rfc', 'max:190'],
             ...$this->detailRules(),
-        ]);
+        ], AcademyController::EXPIRY_MESSAGES);
         $result = $this->admin->create($data, (string) $data['admin_name'], (string) $data['admin_email'], $this->actor($request));
 
         return response()->json(['data' => $this->presenter->forHq($result['tenant']), 'invite_url' => $result['invite_url']], 201);
@@ -51,7 +51,7 @@ final class ProviderController extends Controller
 
     public function update(Request $request, Tenant $provider): JsonResponse
     {
-        $data = $request->validate($this->detailRules());
+        $data = $request->validate($this->detailRules(), AcademyController::EXPIRY_MESSAGES);
         $this->admin->update($provider, $data, [...ProviderAdmin::HQ_FIELDS, ...ProviderAdmin::PROVIDER_FIELDS], $this->actor($request));
 
         return $this->show($provider->refresh());
@@ -101,7 +101,7 @@ final class ProviderController extends Controller
             'registration_number' => ['nullable', 'string', 'max:40'],
             'vat_number' => ['nullable', 'string', 'regex:/^4\d{9}$/'],
             'accreditation_number' => ['nullable', 'string', 'max:40'],
-            'accreditation_expires_at' => ['nullable', 'date'],
+            'accreditation_expires_at' => ['nullable', 'date', 'after_or_equal:today', 'before:+11 years'], // 20 Dec 2026: not a date already past
             'payment_terms' => ['sometimes', 'array'],
             'payment_terms.mode' => ['required_with:payment_terms', Rule::in(['pay_first', 'on_account'])],
             'payment_terms.days' => ['required_with:payment_terms', 'integer', 'min:0', 'max:90'],

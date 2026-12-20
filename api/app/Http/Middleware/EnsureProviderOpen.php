@@ -25,7 +25,7 @@ final class EnsureProviderOpen
 
         if ($tenant !== null && $tenant->isSuspended() && $user instanceof User && ! $user->isSupportViewer() && self::isStaff($user)) {
             return response()->json([
-                'message' => 'Your academy’s account is on hold. Contact SimuWork HQ.',
+                'message' => 'Your academy’s account is on hold. Contact '.config('app.name').' HQ.',
                 'code' => 'provider_on_hold',
             ], 423);
         }

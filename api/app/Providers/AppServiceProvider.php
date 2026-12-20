@@ -7,7 +7,9 @@ namespace App\Providers;
 use App\Authorization\PermissionRegistry;
 use App\Identity\Messaging\CodeDelivery;
 use App\Identity\Messaging\CodeSender;
+use App\Models\Invitation;
 use App\Models\User;
+use App\Notifications\InvitationLink;
 use App\Platform\MailSettings;
 use App\Platform\PlatformSettings;
 use App\Tenancy\Dns\DnsResolver;
@@ -15,6 +17,9 @@ use App\Tenancy\Dns\SystemDnsResolver;
 use App\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\SentMessage;
+use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -38,6 +43,12 @@ class AppServiceProvider extends ServiceProvider
     {
         // Brevo's email API (MAIL_MAILER=brevo, BREVO_API_KEY): for servers that send through Brevo without SMTP.
         Mail::extend('brevo', fn (array $config) => (new BrevoTransportFactory)->create(new Dsn('brevo+api', 'default', (string) ($config['key'] ?? ''))));
+        // 20 Dec 2026: the email service's message id goes on the invitation, to find the email in Brevo's logs.
+        Event::listen(NotificationSent::class, function (NotificationSent $e): void {
+            if ($e->notification instanceof InvitationLink && $e->notification->invitationId !== null && $e->response instanceof SentMessage) {
+                Invitation::query()->whereKey($e->notification->invitationId)->update(['email_message_id' => mb_substr($e->response->getMessageId(), 0, 200)]);
+            }
+        });
 
         // W11: HQ → Settings → Email wins over .env, so HQ can switch provider without touching the server.
         $this->app->afterResolving('mail.manager', fn () => $this->app->make(MailSettings::class)->apply());

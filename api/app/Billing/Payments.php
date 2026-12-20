@@ -80,7 +80,7 @@ final class Payments
             /** @var Invoice $locked */
             $locked = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
             if ($locked->status !== Invoice::ISSUED || $locked->paid_cents > 0) {
-                throw ValidationException::withMessages(['invoice' => 'Only an unpaid invoice can be credited. Refunds of paid invoices are handled outside SimuWork.']);
+                throw ValidationException::withMessages(['invoice' => 'Only an unpaid invoice can be credited. Refunds of paid invoices are handled outside '.config('app.name').'.']);
             }
 
             $note = CreditNote::query()->create([
