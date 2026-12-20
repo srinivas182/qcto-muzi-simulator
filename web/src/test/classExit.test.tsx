@@ -64,4 +64,36 @@ describe('U7-5b ready for exit', () => {
       expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ done: true, note: 'QMS v3, file 2' });
     });
   });
+  it('SF-4e-1: shows who still owes a signature and reminds them', async () => {
+    const item = (key: string, state: string, extra: Record<string, unknown> = {}) => ({ key, state, can_remind: false, reminded_at: null, reminders: 0, ...extra });
+    const trail = (reminded: string | null) => ({ totals: { signed: 2, waiting: 2, outdated: 0, not_started: 1, na: 1 }, learners: [
+      { enrolment_id: 'e1', learner: 'Thandiwe Mokoena', missing: 2, items: [
+        item('contract:learner', 'signed', { name: 'Thandiwe Mokoena', at: '2027-02-01T09:00:00Z', via: 'link' }),
+        item('contract:provider', 'na'),
+        item('induction', 'waiting', { who: 'Thandiwe Mokoena', can_remind: reminded === null, reminded_at: reminded, reminders: reminded ? 1 : 0 }),
+        item('statement', 'waiting', { who: 'Lerato Dube', can_remind: true, days: 2 }),
+        item('letter', 'not_started', { staff_task: true }),
+      ] },
+      { enrolment_id: 'e2', learner: 'Sipho Ndlovu', missing: 0, items: [item('induction', 'signed', { name: 'Sipho Ndlovu', at: '2027-02-01T09:00:00Z', via: 'app' })] },
+    ] });
+    const calls = mockApi({ '/cohorts/c1': { data: detail }, '/cohorts/c1/exit': { data: exit }, '/seta-queries': { data: [] },
+      '/cohorts/c1/verification': { data: { percent: 0, ready: 0, total: 0, learners: 0, sections: [] } },
+      '/cohorts/c1/signatures': { data: trail(null) }, '/cohorts/c1/signatures/remind': { data: { ...trail('2027-02-03T09:00:00Z'), channel: 'sms' } } },
+    session({ permissions: ['classes.view', 'learners.view', 'learners.manage'], navigation: nav('admin', 'admin.cohorts') }));
+    renderAt('/admin/cohorts/c1');
+    const card = within(await screen.findByRole('region', { name: 'Signature trail' }));
+    expect(await card.findByText('2 signed · 2 still owed')).toBeInTheDocument();
+    expect(card.queryByText('Sipho Ndlovu')).not.toBeInTheDocument(); // only learners still owing, until "show every learner"
+    const t = within(card.getByRole('listitem', { name: 'Thandiwe Mokoena' }));
+    expect(t.getByText('Waiting for Lerato Dube')).toBeInTheDocument();
+    expect(t.queryByText(/Contract: academy/)).not.toBeInTheDocument();
+    fireEvent.click(t.getByRole('button', { name: 'Remind: Induction: learner' }));
+    await waitFor(() => {
+      const post = calls.mock.calls.find(([u, i]) => String(u).endsWith('/cohorts/c1/signatures/remind') && (i as RequestInit | undefined)?.method === 'POST');
+      expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ enrolment_id: 'e1', item: 'induction' });
+    });
+    expect(await t.findByText(/Reminded .* \(1 in all\)/)).toBeInTheDocument();
+    fireEvent.click(card.getByLabelText('Show every learner and signature'));
+    expect(card.getByText('Sipho Ndlovu')).toBeInTheDocument();
+  });
 });

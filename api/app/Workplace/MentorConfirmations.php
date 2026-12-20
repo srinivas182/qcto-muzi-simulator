@@ -37,18 +37,22 @@ final class MentorConfirmations
         private readonly AuditLogger $audit,
     ) {}
 
-    /** Make a new link (stopping any earlier one) and send it to the mentor. Returns the channel used. */
-    public function sendLink(Tenant $tenant, Workplace $w, ?User $actor): string
+    /**
+     * Make a new link (stopping any earlier one) and send it to the mentor. Returns the channel used.
+     * SF-4e-1: $purpose 'statement' asks the mentor to sign the Statement of Work Experience.
+     */
+    public function sendLink(Tenant $tenant, Workplace $w, ?User $actor, string $purpose = 'days'): string
     {
         $token = Str::random(40);
         MentorLink::query()->where('workplace_id', $w->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
         $link = MentorLink::query()->create(['workplace_id' => $w->id, 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(self::LINK_DAYS), 'created_by' => $actor?->id]);
         $learner = $w->enrolment->learner;
-        $text = sprintf('%s: please confirm the workplace days of %s at %s. Open %s — a code will be sent to this phone.',
-            $tenant->name, $learner->first_names, $w->employer, 'https://'.DomainService::primaryHost($tenant).'/m/'.$token);
+        $ask = $purpose === 'statement' ? 'please sign the Statement of Work Experience of' : 'please confirm the workplace days of';
+        $text = sprintf('%s: %s %s at %s. Open %s — a code will be sent to this phone.',
+            $tenant->name, $ask, $learner->first_names, $w->employer, 'https://'.DomainService::primaryHost($tenant).'/m/'.$token);
         $channel = $this->messages->send($w->mentor_phone, $text, 'en');
         $link->update(['channel' => $channel]);
-        $this->audit->record('workplace.mentor_link_sent', $w, null, ['channel' => $channel], $actor);
+        $this->audit->record('workplace.mentor_link_sent', $w, null, ['channel' => $channel, 'purpose' => $purpose], $actor);
 
         return $channel;
     }
