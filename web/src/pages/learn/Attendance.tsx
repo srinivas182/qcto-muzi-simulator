@@ -8,6 +8,7 @@ import { Confetti } from '../../components/rewards/Rewards';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { blobToDataUrl, compressPhoto, dataUrlToBlob } from '../../lib/photo';
+import { CheckInPhone } from '../../components/learn/CheckInPhone';
 
 type Waiting = AttendanceCheckIn & { selfie?: string };
 const KEY = 'sw.attendance';
@@ -108,6 +109,7 @@ export default function Attendance() {
     <div className="sw-in mx-auto max-w-md space-y-4">
       <Link to={eid ? `/learn/enrolments/${eid}` : '/learn'} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('nav.learn')}</Link>
       <h1 className="text-[24px] font-bold text-ink">{t('ck.title')}</h1>
+      <CheckInPhone highlight={params.get('register') === '1'} />
 
       {done ? (
         <Card className="relative overflow-hidden p-6 text-center">

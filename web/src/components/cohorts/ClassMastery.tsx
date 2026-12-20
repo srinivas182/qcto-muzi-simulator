@@ -13,16 +13,17 @@ type Row = { enrolment: string; name: string; met: number; outcomes: number; per
  * feels differs from what they proved. "Sure, not proven" needs a check before the summative; "proven, unsure" needs
  * encouragement. Loaded lazily with the class page (its text is in the lazy English part).
  */
-export default function ClassMastery({ cohortId }: { cohortId: string }) {
+export default function ClassMastery({ cohortId, bare = false }: { cohortId: string; bare?: boolean }) {
+  const Box = bare ? 'div' : Card;
   const { t } = useI18n();
   const q = useQuery({ queryKey: ['cohort-mastery', cohortId], queryFn: async () => (await api<{ data: { learners: Row[] } }>(`/cohorts/${cohortId}/mastery`)).data.learners });
   const rows = q.data ?? [];
   if (rows.length === 0 || rows.every((r) => r.outcomes === 0)) return null;
   const ready = rows.filter((r) => r.ready).length;
   return (
-    <Card className="mt-5 overflow-hidden p-0">
-      <div className="border-b border-line px-5 py-4">
-        <h2 className="text-[15px] font-bold text-ink">{t('code.cm.title')}</h2>
+    <Box className={bare ? 'overflow-hidden' : 'mt-5 overflow-hidden p-0'}>
+      <div className={bare ? 'px-5 pt-3' : 'border-b border-line px-5 py-4'}>
+        {!bare && <h2 className="text-[15px] font-bold text-ink">{t('code.cm.title')}</h2>}
         <p className="text-[13px] text-muted">{t('code.cm.lead', { ready, n: rows.length })}</p>
       </div>
       <div className="overflow-x-auto">
@@ -51,6 +52,6 @@ export default function ClassMastery({ cohortId }: { cohortId: string }) {
           </tbody>
         </table>
       </div>
-    </Card>
+    </Box>
   );
 }

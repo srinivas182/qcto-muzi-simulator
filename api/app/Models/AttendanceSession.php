@@ -28,6 +28,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $opened_by
  * @property Carbon|null $closed_at
  * @property bool|null $selfie off for this register only (W6.3); null follows the provider's setting
+ * @property array<string, mixed>|null $opened_evidence the facilitator's location when opening (5c-4)
+ * @property int|null $opener_distance_m
+ * @property int|null $headcount
+ * @property Carbon|null $headcount_at
+ * @property list<array{id: string, at: string, until: string}> $pings "I'm still here" checks
  * @property-read Cohort $cohort
  * @property-read Centre|null $centre
  */
@@ -41,14 +46,17 @@ class AttendanceSession extends Model
         static::addGlobalScope('centre', LimitedToCentres::byCohort());
     }
 
-    protected $fillable = ['cohort_id', 'centre_id', 'place', 'title', 'starts_at', 'ends_at', 'grace_minutes', 'secret', 'opened_by', 'closed_at', 'selfie'];
+    /** @var array<string, mixed> */
+    protected $attributes = ['pings' => '[]'];
+
+    protected $fillable = ['cohort_id', 'centre_id', 'place', 'title', 'starts_at', 'ends_at', 'grace_minutes', 'secret', 'opened_by', 'closed_at', 'selfie', 'opened_evidence', 'opener_distance_m', 'headcount', 'headcount_at', 'pings'];
 
     protected $hidden = ['secret'];
 
     protected function casts(): array
     {
         return [
-            'selfie' => 'boolean', 'starts_at' => 'datetime', 'ends_at' => 'datetime', 'closed_at' => 'datetime', 'grace_minutes' => 'integer'];
+            'selfie' => 'boolean', 'starts_at' => 'datetime', 'ends_at' => 'datetime', 'closed_at' => 'datetime', 'grace_minutes' => 'integer', 'opened_evidence' => 'array', 'opener_distance_m' => 'integer', 'headcount' => 'integer', 'headcount_at' => 'datetime', 'pings' => 'array'];
     }
 
     /** @return BelongsTo<Cohort, $this> */

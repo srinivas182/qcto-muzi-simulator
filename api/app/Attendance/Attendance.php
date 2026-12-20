@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Attendance;
 
 use App\Audit\AuditLogger;
+use App\Documents\SigningEvidence;
 use App\Identity\ConsentService;
+use App\Models\AttendanceDevice;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
 use App\Models\Cohort;
@@ -15,6 +17,7 @@ use App\Models\User;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,8 +45,8 @@ final class Attendance
 
     public function __construct(private readonly AuditLogger $audit, private readonly ConsentService $consents) {}
 
-    /** @param array{starts_at: string, ends_at: string, place?: string, title?: string|null, grace_minutes?: int, selfie?: bool} $data */
-    public function open(Cohort $cohort, array $data, User $by): AttendanceSession
+    /** @param array{starts_at: string, ends_at: string, place?: string, title?: string|null, grace_minutes?: int, selfie?: bool, latitude?: float|null, longitude?: float|null, accuracy?: float|null, location?: string|null} $data */
+    public function open(Cohort $cohort, array $data, User $by, ?Request $request = null): AttendanceSession
     {
         $place = ($data['place'] ?? 'centre') === 'online' ? 'online' : 'centre';
         $session = AttendanceSession::query()->create([
@@ -52,7 +55,14 @@ final class Attendance
             'grace_minutes' => $data['grace_minutes'] ?? 15, 'secret' => bin2hex(random_bytes(32)), 'opened_by' => $by->id,
             // W6.3: the facilitator may switch the selfie off for this register only (null keeps the provider's setting).
             'selfie' => isset($data['selfie']) && $data['selfie'] === false ? false : null,
+            // 5c-4: where the facilitator stood when opening (a record, and the fence when the centre has no location).
+            'opened_evidence' => SigningEvidence::capture($request, $data, 'signed_in', SigningEvidence::who($by)),
         ]);
+        $centre = $session->centre;
+        $ev = $session->opened_evidence;
+        if ($centre !== null && $centre->latitude !== null && $centre->longitude !== null && isset($ev['lat'], $ev['lng'])) {
+            $session->update(['opener_distance_m' => self::metres((float) $ev['lat'], (float) $ev['lng'], (float) $centre->latitude, (float) $centre->longitude)]);
+        }
         $this->audit->record('attendance.opened', $session, null, ['cohort' => $cohort->id], $by);
 
         return $session;
@@ -150,6 +160,10 @@ final class Attendance
             }
         }
         $offline && $flags[] = 'offline';
+        // 5c-4: at the centre, a check-in by signing in instead of with the registered phone is shown to the facilitator.
+        if ($session->place === 'centre' && ! AttendanceDevice::query()->where('learner_id', $enrolment->learner_id)->where('status', AttendanceDevice::ACTIVE)->exists()) {
+            $flags[] = 'not_registered';
+        }
         $late = $at > CarbonImmutable::parse($session->starts_at)->addMinutes($session->grace_minutes);
 
         return DB::transaction(function () use ($session, $enrolment, $data, $flags, $at, $late, $lat, $lng, $distance, $selfie): AttendanceMark {
@@ -160,7 +174,7 @@ final class Attendance
             $values = [
                 'client_id' => $data['client_id'], 'status' => $late ? 'late' : 'present', 'flags' => $flags, 'source' => 'learner',
                 'checked_in_at' => $at, 'latitude' => $lat, 'longitude' => $lng, 'accuracy_m' => isset($data['accuracy_m']) ? (int) $data['accuracy_m'] : null,
-                'distance_m' => $distance, 'reason' => null, 'marked_by' => null,
+                'distance_m' => $distance, 'reason' => null, 'marked_by' => null, 'method' => 'code',
             ];
             $mark === null
                 ? $mark = AttendanceMark::query()->create($values + ['session_id' => $session->id, 'enrolment_id' => $enrolment->id])
@@ -218,7 +232,7 @@ final class Attendance
             throw ValidationException::withMessages(['enrolment_id' => 'This learner is not in this class.']);
         }
         $mark = AttendanceMark::query()->updateOrCreate(['session_id' => $session->id, 'enrolment_id' => $enrolment->id], [
-            'status' => $status, 'source' => 'manual', 'reason' => $reason, 'marked_by' => $by->id,
+            'status' => $status, 'source' => 'manual', 'method' => 'manual', 'reason' => $reason, 'marked_by' => $by->id,
             'checked_in_at' => $status === 'absent' ? null : CarbonImmutable::now(),
         ]);
         $this->audit->record('attendance.marked', $mark, null, ['status' => $status, 'reason' => $reason], $by);
@@ -232,7 +246,7 @@ final class Attendance
         DB::transaction(function () use ($session, $by): void {
             $marked = AttendanceMark::query()->where('session_id', $session->id)->pluck('enrolment_id')->all();
             foreach (self::roll($session)->whereNotIn('id', $marked) as $e) {
-                AttendanceMark::query()->create(['session_id' => $session->id, 'enrolment_id' => $e->id, 'status' => 'absent', 'flags' => [], 'source' => 'manual', 'reason' => 'Did not check in', 'marked_by' => $by->id]);
+                AttendanceMark::query()->create(['session_id' => $session->id, 'enrolment_id' => $e->id, 'status' => 'absent', 'flags' => [], 'source' => 'manual', 'method' => 'manual', 'reason' => 'Did not check in', 'marked_by' => $by->id]);
             }
             $session->update(['closed_at' => CarbonImmutable::now()]);
         });
@@ -256,14 +270,29 @@ final class Attendance
     public static function register(AttendanceSession $session): array
     {
         $marks = AttendanceMark::query()->where('session_id', $session->id)->get()->keyBy('enrolment_id');
-        $rows = self::roll($session)->map(function (Enrolment $e) use ($marks): array {
+        $roll = self::roll($session);
+        $phones = AttendanceDevice::query()->whereIn('learner_id', $roll->pluck('learner_id'))->whereIn('status', [AttendanceDevice::ACTIVE, AttendanceDevice::PENDING])->get();
+        $ends = CarbonImmutable::parse($session->ends_at);
+        $rows = $roll->map(function (Enrolment $e) use ($marks, $session, $phones, $ends): array {
             $m = $marks->get($e->id);
+            $flags = $m->flags ?? [];
+            $missed = PhoneAttendance::missed($session, $m);
+            $missed > 0 && $flags[] = 'missed_check';
+            $m?->checked_out_at !== null && $m->checked_out_at < $ends->subMinutes(15) && $flags[] = 'left_early';
+            $active = $phones->where('learner_id', $e->learner_id)->firstWhere('status', AttendanceDevice::ACTIVE);
+            $asked = $phones->where('learner_id', $e->learner_id)->firstWhere('status', AttendanceDevice::PENDING);
 
             return ['enrolment_id' => $e->id, 'name' => trim($e->learner->first_names.' '.$e->learner->surname),
-                'status' => $m->status ?? 'waiting', 'flags' => $m->flags ?? [], 'source' => $m?->source,
+                'status' => $m->status ?? 'waiting', 'flags' => array_values(array_unique($flags)), 'source' => $m?->source,
                 'checked_in_at' => $m?->checked_in_at?->toIso8601String(), 'distance_m' => $m?->distance_m, 'reason' => $m?->reason,
-                'mark_id' => $m?->id, 'selfie' => $m?->selfie_path !== null];
+                'mark_id' => $m?->id, 'selfie' => $m?->selfie_path !== null,
+                // 5c-4
+                'method' => $m?->method, 'checked_out_at' => $m?->checked_out_at?->toIso8601String(), 'missed' => $missed,
+                'phone' => $active !== null ? 'active' : ($asked !== null ? 'pending' : null),
+                'phone_request' => $asked === null ? null : ['id' => $asked->id, 'label' => $asked->label, 'at' => $asked->created_at->toIso8601String(), 'replaces' => $active !== null]];
         })->sortBy('name')->values();
+        $ping = PhoneAttendance::openPing($session);
+        $attended = $rows->whereIn('status', ['present', 'late'])->count();
 
         return [
             'id' => $session->id, 'cohort' => ['id' => $session->cohort_id, 'name' => $session->cohort->name], 'title' => $session->title,
@@ -271,8 +300,13 @@ final class Attendance
             'grace_minutes' => $session->grace_minutes, 'closed' => $session->closed_at !== null, 'selfie' => self::selfieRequired(null, $session),
             'counts' => ['present' => $rows->where('status', 'present')->count(), 'late' => $rows->where('status', 'late')->count(),
                 'absent' => $rows->where('status', 'absent')->count(), 'waiting' => $rows->where('status', 'waiting')->count(),
-                'flagged' => $rows->filter(fn ($r) => $r['flags'] !== [] && ! ($r['flags'] === ['offline']))->count()],
+                'flagged' => $rows->filter(fn ($r) => array_diff($r['flags'], ['offline', 'not_registered']) !== [])->count()],
             'rows' => $rows->all(),
+            // 5c-4: headcount against check-ins, the open "I'm still here" check, the facilitator's distance when opening.
+            'headcount' => $session->headcount, 'headcount_at' => $session->headcount_at?->toIso8601String(), 'over_headcount' => $session->headcount !== null && $attended > $session->headcount,
+            'ping' => $ping === null ? null : ['until' => $ping['until'], 'answered' => $rows->filter(fn ($r) => $marks->get($r['enrolment_id']) !== null && in_array($ping['id'], $marks->get($r['enrolment_id'])->confirmations, true))->count()],
+            'pings' => count($session->pings), 'opener_distance_m' => $session->opener_distance_m, 'opener_located' => isset($session->opened_evidence['lat']),
+            'phone_requests' => $rows->filter(fn ($r) => $r['phone_request'] !== null)->count(), 'phones' => $rows->where('phone', AttendanceDevice::ACTIVE)->count(),
         ];
     }
 

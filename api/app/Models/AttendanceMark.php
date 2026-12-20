@@ -30,6 +30,11 @@ use Illuminate\Support\Carbon;
  * @property int|null $selfie_bytes
  * @property string|null $reason
  * @property string|null $marked_by
+ * @property string|null $method phone · code · manual (5c-4)
+ * @property string|null $device_id
+ * @property Carbon|null $checked_out_at
+ * @property list<string> $confirmations the "I'm still here" checks answered (ping ids)
+ * @property array<string, mixed>|null $evidence
  * @property-read Enrolment $enrolment
  */
 class AttendanceMark extends Model
@@ -38,11 +43,14 @@ class AttendanceMark extends Model
 
     public const STATUSES = ['present', 'late', 'absent'];
 
-    protected $fillable = ['session_id', 'enrolment_id', 'client_id', 'status', 'flags', 'source', 'checked_in_at', 'latitude', 'longitude', 'accuracy_m', 'distance_m', 'selfie_path', 'selfie_bytes', 'reason', 'marked_by'];
+    /** @var array<string, mixed> */
+    protected $attributes = ['confirmations' => '[]'];
+
+    protected $fillable = ['session_id', 'enrolment_id', 'client_id', 'status', 'flags', 'source', 'checked_in_at', 'latitude', 'longitude', 'accuracy_m', 'distance_m', 'selfie_path', 'selfie_bytes', 'reason', 'marked_by', 'method', 'device_id', 'checked_out_at', 'confirmations', 'evidence'];
 
     protected function casts(): array
     {
-        return ['flags' => 'array', 'checked_in_at' => 'datetime', 'latitude' => 'float', 'longitude' => 'float', 'accuracy_m' => 'integer', 'distance_m' => 'integer', 'selfie_bytes' => 'integer'];
+        return ['flags' => 'array', 'checked_in_at' => 'datetime', 'latitude' => 'float', 'longitude' => 'float', 'accuracy_m' => 'integer', 'distance_m' => 'integer', 'selfie_bytes' => 'integer', 'checked_out_at' => 'datetime', 'confirmations' => 'array', 'evidence' => 'array'];
     }
 
     /** @return BelongsTo<Enrolment, $this> */

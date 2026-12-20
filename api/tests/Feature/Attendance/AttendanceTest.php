@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Attendance;
 
 use App\Attendance\Attendance;
+use App\Attendance\PhoneKey;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
 use App\Models\Attempt;
@@ -133,7 +134,7 @@ final class AttendanceTest extends AccessTestCase
         $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy_m' => 20], $selfie)->assertUnprocessable()->assertJsonValidationErrors('consent');
         $client = (string) Str::uuid();
         $this->checkIn($this->sipho, ['client_id' => $client, 'code' => $this->code($id), 'latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy_m' => 20, 'consent' => '1'], UploadedFile::fake()->image('me.jpg', 320, 320)->size(60))
-            ->assertOk()->assertJsonPath('data.status', 'present')->assertJsonPath('data.flags', []);
+            ->assertOk()->assertJsonPath('data.status', 'present')->assertJsonPath('data.flags', ['not_registered']);
         app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->assertDatabaseHas('user_consents', ['purpose' => 'attendance_selfie', 'version' => '2026-12', 'granted' => true]));
         // Sent twice from the phone: the same mark.
         $this->checkIn($this->sipho, ['client_id' => $client, 'code' => '999999'])->assertOk()->assertJsonPath('data.status', 'present');
@@ -155,16 +156,16 @@ final class AttendanceTest extends AccessTestCase
         $bongi = $this->enrolled('Bongi');
 
         // 1.1 km away: flagged.
-        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2385, 'longitude' => 27.8540, 'accuracy_m' => 30])->assertOk()->assertJsonPath('data.flags', ['outside']);
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2385, 'longitude' => 27.8540, 'accuracy_m' => 30])->assertOk()->assertJsonPath('data.flags', ['outside', 'not_registered']);
         // No location at all: flagged.
-        $this->checkIn($thandi, ['code' => $this->code($id)])->assertOk()->assertJsonPath('data.flags', ['no_location']);
+        $this->checkIn($thandi, ['code' => $this->code($id)])->assertOk()->assertJsonPath('data.flags', ['no_location', 'not_registered']);
 
         // Offline at 09:05 with that moment's code, sent at 09:40: present, flagged offline.
         Carbon::setTestNow('2027-03-10 07:40:00');
         // Scanned from the screen: the session is known, the class isn't sent.
         $this->checkIn($bongi, ['code' => '123', 'session_id' => $id, 'enrolment_id' => null])->assertUnprocessable()->assertJsonValidationErrors('code');
         $this->checkIn($bongi, ['code' => $this->code($id, '2027-03-10 07:05:00'), 'at' => '2027-03-10T09:05:10+02:00', 'offline' => '1', 'latitude' => -26.2485, 'longitude' => 27.8540])
-            ->assertOk()->assertJsonPath('data.status', 'present')->assertJsonPath('data.flags', ['offline']);
+            ->assertOk()->assertJsonPath('data.status', 'present')->assertJsonPath('data.flags', ['offline', 'not_registered']);
         // A code from 09:05 doesn't work at 09:40 online.
         $late = $this->enrolled('Late');
         $this->checkIn($late, ['code' => $this->code($id, '2027-03-10 07:05:00'), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertUnprocessable();
@@ -346,5 +347,162 @@ final class AttendanceTest extends AccessTestCase
         $this->checkIn($this->sipho, ['code' => $this->code($id)])->assertOk(); // no selfie needed for this register
         // The provider's setting is unchanged for the next register.
         $this->fresh()->getJson($this->url('/academy/attendance'), $this->bearer($this->admin))->assertJsonPath('data.selfie', true);
+    }
+
+    /**
+     * 5c-4: a phone key like the browser makes (P-256), with a signer that answers like Web Crypto (raw r‖s).
+     *
+     * @return array{0: string, 1: \Closure(string): string}
+     */
+    private function phoneKey(): array
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $this->assertNotFalse($key);
+        $pem = (string) openssl_pkey_get_details($key)['key'];
+        $spki = str_replace(['-----BEGIN PUBLIC KEY-----', '-----END PUBLIC KEY-----', "\n"], '', $pem);
+
+        return [$spki, static function (string $message) use ($key): string {
+            openssl_sign($message, $der, $key, OPENSSL_ALGO_SHA256);
+
+            return rtrim(strtr(base64_encode(PhoneKey::raw((string) $der)), '+/', '-_'), '=');
+        }];
+    }
+
+    /**
+     * Register a phone for a learner and have the facilitator approve it.
+     *
+     * @param  array{0: string, 1: Enrolment}  $who
+     * @return array{0: string, 1: \Closure(string): string, 2: string}
+     */
+    private function phone(array $who, bool $approve = true, ?string $browser = null): array
+    {
+        [$spki, $sign] = $this->phoneKey();
+        $browser ??= (string) Str::uuid();
+        $device = (string) $this->fresh()->postJson($this->url('/learn/attendance/phone'), ['public_key' => $spki, 'browser_id' => $browser, 'latitude' => -26.2485, 'longitude' => 27.8540, 'accuracy' => 12], $this->bearer($who[0]))
+            ->assertCreated()->assertJsonPath('data.status', 'pending')->json('data.id');
+        if ($approve) {
+            $this->fresh()->postJson($this->url("/attendance-devices/{$device}/decide"), ['approve' => true], $this->bearer($this->facilitator))->assertOk()->assertJsonPath('data.status', 'active');
+        }
+
+        return [$device, $sign, $browser];
+    }
+
+    /**
+     * The phone at the door: get a challenge, sign it, send the action. No sign-in.
+     *
+     * @param  array{0: string, 1: \Closure(string): string, 2: string}  $phone
+     */
+    private function door(string $session, array $phone, string $action, array $body = []): TestResponse
+    {
+        $nonce = (string) $this->fresh()->postJson($this->url("/attend/{$session}/challenge"), ['device_id' => $phone[0]])->assertOk()->json('data.nonce');
+        $code = $action === 'in' ? (string) ($body['code'] ?? $this->code($session)) : '';
+
+        return $this->fresh()->postJson($this->url("/attend/{$session}"), $body + [
+            'device_id' => $phone[0], 'nonce' => $nonce, 'action' => $action, 'code' => $code, 'browser_id' => $phone[2],
+            'signature' => ($phone[1])(PhoneKey::message($session, $nonce, $action, $code)), 'latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15,
+        ]);
+    }
+
+    public function test_5c4_a_registered_phone_checks_in_without_signing_in_by_signing_the_code_on_screen(): void
+    {
+        $id = (string) $this->open(['latitude' => -26.2485, 'longitude' => 27.8541, 'accuracy' => 10])->assertCreated()->json('data.id');
+        $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertJsonPath('data.opener_located', true)->assertJsonPath('data.opener_distance_m', 10);
+
+        // Not registered yet: the door says so; a waiting phone is "pending" until the facilitator approves it.
+        $phone = $this->phone($this->sipho, approve: false);
+        $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->assertUnprocessable()->assertJsonPath('errors.device.0', 'pending');
+        $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertJsonPath('data.phone_requests', 1)->assertJsonPath('data.rows.0.phone', 'pending');
+        $this->fresh()->postJson($this->url("/attendance-devices/{$phone[0]}/decide"), ['approve' => true], $this->bearer($this->sipho[0]))->assertForbidden();
+        $this->fresh()->postJson($this->url("/attendance-devices/{$phone[0]}/decide"), ['approve' => true], $this->bearer($this->facilitator))->assertOk();
+        $this->assertAudited('attendance.phone_approved');
+
+        // A wrong code or a forged signature fails; the real phone with the code on screen checks in.
+        $this->door($id, $phone, 'in', ['code' => '000000'])->assertUnprocessable()->assertJsonValidationErrors('code');
+        [, $otherSign] = $this->phoneKey();
+        $this->door($id, [$phone[0], $otherSign, $phone[2]], 'in')->assertUnprocessable()->assertJsonValidationErrors('signature');
+        $this->door($id, $phone, 'in')->assertOk()->assertJsonPath('data.status', 'present')->assertJsonPath('data.first_name', 'Sipho');
+        // A challenge is used once.
+        $nonce = (string) $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->assertJsonPath('data.checked_in', true)->json('data.nonce');
+        $msg = PhoneKey::message($id, $nonce, 'out', '');
+        $this->fresh()->postJson($this->url("/attend/{$id}"), ['device_id' => $phone[0], 'nonce' => $nonce, 'action' => 'out', 'signature' => ($phone[1])($msg)])->assertOk();
+        $this->fresh()->postJson($this->url("/attend/{$id}"), ['device_id' => $phone[0], 'nonce' => $nonce, 'action' => 'out', 'signature' => ($phone[1])($msg)])->assertUnprocessable()->assertJsonValidationErrors('nonce');
+
+        $row = $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertOk()
+            ->assertJsonPath('data.rows.0.method', 'phone')->assertJsonPath('data.rows.0.phone', 'active')->assertJsonPath('data.counts.present', 1)->json('data.rows.0');
+        $this->assertNotNull($row['checked_out_at']);
+        $this->assertContains('left_early', $row['flags']); // checked out at 08:55, class ends 12:00
+        $mark = app(TenantContext::class)->runAs($this->ubuntu, fn () => AttendanceMark::query()->where('session_id', $id)->firstOrFail());
+        $this->assertSame('phone_key', $mark->evidence['method']);
+        $this->assertSame(15, $mark->evidence['accuracy_m']);
+    }
+
+    public function test_5c4_the_100_m_rule_one_phone_per_learner_and_the_signed_in_fallback_is_flagged(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $phone = $this->phone($this->sipho);
+        // 1.1 km away (±30 m): refused, with the distance; no location at all: refused.
+        $this->door($id, $phone, 'in', ['latitude' => -26.2385, 'longitude' => 27.8540, 'accuracy' => 30])->assertUnprocessable()->assertJsonPath('errors.location.0', 'too_far:1112');
+        $this->door($id, $phone, 'in', ['latitude' => null, 'longitude' => null])->assertUnprocessable()->assertJsonPath('errors.location.0', 'location_needed');
+        // 180 m away but the phone says ±150 m: allowed (it may be inside).
+        $this->door($id, $phone, 'in', ['latitude' => -26.2469, 'longitude' => 27.8540, 'accuracy' => 400])->assertOk();
+
+        // The same phone cannot be registered for a second learner.
+        $thandi = $this->enrolled('Thandi');
+        [$spki] = $this->phoneKey();
+        $this->fresh()->postJson($this->url('/learn/attendance/phone'), ['public_key' => $spki, 'browser_id' => $phone[2]], $this->bearer($thandi[0]))->assertUnprocessable()->assertJsonValidationErrors('browser_id');
+        $this->fresh()->postJson($this->url('/learn/attendance/phone'), ['public_key' => 'bm90IGEga2V5', 'browser_id' => (string) Str::uuid()], $this->bearer($thandi[0]))->assertUnprocessable()->assertJsonValidationErrors('public_key');
+
+        // Thandi checks in by signing in instead: allowed, flagged for the facilitator.
+        $this->checkIn($thandi, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk()->assertJsonPath('data.flags', ['not_registered']);
+
+        // A new phone replaces the old one only once approved; the old key then stops working.
+        $new = $this->phone($this->sipho, approve: false);
+        $this->fresh()->getJson($this->url('/learn/attendance/phone'), $this->bearer($this->sipho[0]))->assertJsonPath('data.active.id', $phone[0])->assertJsonPath('data.pending.id', $new[0]);
+        $this->fresh()->getJson($this->url("/cohorts/{$this->cohort->id}/phones"), $this->bearer($this->facilitator))->assertOk()->assertJsonPath('data.0.pending.id', $new[0]);
+        $this->fresh()->postJson($this->url("/attendance-devices/{$new[0]}/decide"), ['approve' => true], $this->bearer($this->facilitator))->assertOk();
+        $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->assertUnprocessable()->assertJsonPath('errors.device.0', 'not_registered');
+        // Removing needs a note.
+        $this->fresh()->postJson($this->url("/attendance-devices/{$new[0]}/decide"), ['approve' => false], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('note');
+        $this->fresh()->postJson($this->url("/attendance-devices/{$new[0]}/decide"), ['approve' => false, 'note' => 'Lost phone'], $this->bearer($this->facilitator))->assertOk()->assertJsonPath('data.status', 'revoked');
+        $this->assertAudited('attendance.phone_removed');
+    }
+
+    public function test_5c4_still_here_checks_and_the_headcount_show_who_left_and_extra_check_ins(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $thandi = $this->enrolled('Thandi');
+        $a = $this->phone($this->sipho);
+        $b = $this->phone($thandi);
+        $this->door($id, $a, 'in')->assertOk();
+        $this->door($id, $b, 'in')->assertOk();
+        // No check open yet.
+        $this->door($id, $a, 'here')->assertUnprocessable()->assertJsonValidationErrors('action');
+
+        Carbon::setTestNow('2027-03-10 08:00:00');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/ping"), [], $this->bearer($this->facilitator))->assertOk()->assertJsonPath('data.ping.answered', 0);
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/ping"), [], $this->bearer($this->facilitator))->assertUnprocessable();
+        $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $a[0]])->assertJsonPath('data.answered', false)->assertJsonPath('data.ping.until', '2027-03-10T08:03:00+00:00');
+        $this->door($id, $a, 'here')->assertOk();
+        // Thandi went home: her "still here" from 1 km away is refused.
+        $this->door($id, $b, 'here', ['latitude' => -26.2385, 'longitude' => 27.8540, 'accuracy' => 20])->assertUnprocessable()->assertJsonValidationErrors('location');
+
+        Carbon::setTestNow('2027-03-10 08:05:00');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/headcount"), ['count' => 1], $this->bearer($this->facilitator))->assertOk()->assertJsonPath('data.over_headcount', true);
+        $r = $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertOk()->assertJsonPath('data.pings', 1)->assertJsonPath('data.headcount', 1);
+        $rows = collect($r->json('data.rows'))->keyBy('name');
+        $this->assertSame(0, $rows['Sipho Ndlovu']['missed']);
+        $this->assertSame(1, $rows['Thandi Ndlovu']['missed']);
+        $this->assertContains('missed_check', $rows['Thandi Ndlovu']['flags']);
+        $this->assertAudited('attendance.still_here');
+        $this->assertAudited('attendance.headcount');
+    }
+
+    public function test_5c4_the_phone_signature_helpers_round_trip(): void
+    {
+        [$spki, $sign] = $this->phoneKey();
+        $pem = PhoneKey::pem($spki);
+        $this->assertTrue(PhoneKey::verify($pem, 'hello', $sign('hello')));
+        $this->assertFalse(PhoneKey::verify($pem, 'hello!', $sign('hello')));
+        $this->assertFalse(PhoneKey::verify($pem, 'hello', 'short'));
     }
 }

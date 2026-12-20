@@ -12,7 +12,7 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'sh
  * OB-5c (20 Dec 2026): joining, consent and the person's own account and sign-in settings ("account"). Loaded for
  * everyone with the learner and play parts; split off because the learner part reached 14.4 KB.
  */
-export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr'] as const; // 'qd' (5c-2): the learner's QCTO details
+export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr', 'ph'] as const; // 'ph' (5c-4): the check-in phone and the door page // 'qd' (5c-2): the learner's QCTO details
 
 /**
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
@@ -31,7 +31,7 @@ export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt
  * website builder and applications inbox (Sprint 10). Loaded with the staff part (both are for provider staff);
  * kept apart so neither file grows past its 15 KB budget.
  */
-export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1', 'mb', 'pv', 'lr', 'rb', 'team', 'cen', 'pop', 'ivs', 'lgl'] as const; // 'lgl' (OB-5b): the academy's terms and POPIA notice // 'ivs' (OB-5): moved from the flow part, which reached 14.7 KB // 'team', 'cen' (20 Dec 2026): moved from the flow part, which reached 15 KB // 'mb' (U3-2): tries, assessment attempts and the marks book
+export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1', 'mb', 'pv', 'lr', 'rb', 'team', 'cen', 'pop', 'ivs', 'lgl', 'cls'] as const; // 'cls' (5c-4): the class page's sections // 'lgl' (OB-5b): the academy's terms and POPIA notice // 'ivs' (OB-5): moved from the flow part, which reached 14.7 KB // 'team', 'cen' (20 Dec 2026): moved from the flow part, which reached 15 KB // 'mb' (U3-2): tries, assessment attempts and the marks book
 
 /**
  * U7 (apply to exit): document templates ('dt'), SETA projects ('pj') and contracting companies ('cmp'), and the

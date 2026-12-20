@@ -33,6 +33,9 @@
   <tr><td>Venue</td><td>{{ $register['place'] === 'online' ? 'Online' : ($session->cohort->centre->name ?? 'Training centre') }}</td></tr>
   <tr><td>Facilitator</td><td>{{ $facilitators ?: '—' }}</td></tr>
   <tr><td>Attended</td><td>{{ $register['counts']['present'] + $register['counts']['late'] }} of {{ count($register['rows']) }} ({{ $register['counts']['late'] }} late)</td></tr>
+  @if ($register['headcount'] !== null)<tr><td>Headcount</td><td>{{ $register['headcount'] }} in the room{{ $register['over_headcount'] ? ' (fewer than checked in: check the flagged learners)' : '' }}</td></tr>@endif
+  @if ($register['pings'] > 0)<tr><td>Still-here checks</td><td>{{ $register['pings'] }}</td></tr>@endif
+  <tr><td>Opened</td><td>{{ str_replace('Opened electronically', 'Opened', \App\Documents\SigningEvidence::line($session->opened_evidence, 'Opened')) }}</td></tr>
 </table>
 <table class="grid">
   <tr><th style="width:4%">#</th><th>Learner</th><th style="width:12%">Status</th><th style="width:10%">In</th><th style="width:20%">Note</th><th class="sig">Signature</th></tr>
@@ -42,7 +45,7 @@
     <td>{{ $r['name'] }}</td>
     <td>{{ $r['status'] === 'waiting' ? '' : ucfirst($r['status']) }}</td>
     <td>{{ $t($r['checked_in_at']) }}</td>
-    <td class="muted">{{ $r['source'] === 'manual' ? 'By hand: '.$r['reason'] : implode(', ', array_map(fn ($f) => ['outside' => 'away from centre', 'no_location' => 'no location', 'offline' => 'sent later'][$f] ?? $f, $r['flags'])) }}</td>
+    <td class="muted">{{ $r['source'] === 'manual' ? 'By hand: '.$r['reason'] : implode(', ', array_map(fn ($f) => ['outside' => 'away from centre', 'no_location' => 'no location', 'offline' => 'sent later', 'not_registered' => 'signed in, not own phone', 'same_phone' => 'same phone as another', 'missed_check' => 'missed a still-here check', 'left_early' => 'left early'][$f] ?? $f, $r['flags'])) }}{{ $r['method'] === 'phone' ? ' · registered phone' : '' }}{{ $r['checked_out_at'] ? ' · out '.\Carbon\Carbon::parse($r['checked_out_at'])->setTimezone('Africa/Johannesburg')->format('H:i') : '' }}</td>
     <td class="sig"></td>
   </tr>
   @endforeach

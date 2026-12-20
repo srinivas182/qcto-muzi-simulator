@@ -6,16 +6,17 @@ import { useI18n } from '../../lib/i18n';
 type Row = { number: number; title: string | null; here: number; quiet: number; done: number };
 
 /** J1 trainer view: where the class is on the learning path, per unit (counts only; names stay on the progress page). */
-export function ClassPath({ cohortId }: { cohortId: string }) {
+export function ClassPath({ cohortId, bare = false }: { cohortId: string; bare?: boolean }) {
+  const Box = bare ? 'div' : Card;
   const { t } = useI18n();
   const q = useQuery({ queryKey: ['cohort-path', cohortId], queryFn: async () => (await api<{ data: { units: Row[] } }>(`/cohorts/${cohortId}/path`)).data.units });
   const rows = q.data ?? [];
   if (rows.length === 0) return null;
   const max = Math.max(1, ...rows.map((r) => r.here + r.done));
   return (
-    <Card className="mt-5 overflow-hidden p-0">
-      <div className="border-b border-line px-5 py-4">
-        <h2 className="text-[15px] font-bold text-ink">{t('cpth.title')}</h2>
+    <Box className={bare ? 'overflow-hidden' : 'mt-5 overflow-hidden p-0'}>
+      <div className={bare ? 'px-5 pt-3' : 'border-b border-line px-5 py-4'}>
+        {!bare && <h2 className="text-[15px] font-bold text-ink">{t('cpth.title')}</h2>}
         <p className="text-[13px] text-muted">{t('cpth.lead')}</p>
       </div>
       <div className="overflow-x-auto">
@@ -44,6 +45,6 @@ export function ClassPath({ cohortId }: { cohortId: string }) {
           </tbody>
         </table>
       </div>
-    </Card>
+    </Box>
   );
 }
