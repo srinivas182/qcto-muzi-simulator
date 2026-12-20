@@ -137,7 +137,7 @@ function LiveRegister({ id }: { id: string }) {
   });
   const ping = useMutation({ // 5c-4: ask every phone to tap "I'm still here"
     mutationFn: () => api(`/attendance-sessions/${id}/ping`, { method: 'POST' }),
-    onSuccess: () => { toast(t('at.pingSent')); void qc.invalidateQueries({ queryKey: ['attendance', id] }); },
+    onSuccess: () => { toast(t('atp.pingSent')); void qc.invalidateQueries({ queryKey: ['attendance', id] }); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
   const [heads, setHeads] = useState('');
@@ -180,22 +180,22 @@ function LiveRegister({ id }: { id: string }) {
               <Card key={k} className={cx('p-3', tone === 'warning' && v > 0 && 'border-[#F5C26B] bg-[#FFF7E6]')}><p className="text-[12px] font-semibold text-muted">{t(k)}</p><p className="text-[22px] font-bold tabular-nums text-ink">{v}</p></Card>
             ))}
           </div>
-          {r.over_headcount && <p role="alert" className="flex items-start gap-2 rounded-xl bg-[#FDECEC] px-3 py-2 text-[14px] text-[#B42328]"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{t('at.overHead', { n: attended, h: r.headcount ?? 0 })}</p>}
+          {r.over_headcount && <p role="alert" className="flex items-start gap-2 rounded-xl bg-[#FDECEC] px-3 py-2 text-[14px] text-[#B42328]"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{t('atp.overHead', { n: attended, h: r.headcount ?? 0 })}</p>}
           {!r.closed && (
             <Card className="flex flex-wrap items-center gap-3 p-3">
               <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (heads !== '') headcount.mutate(); }}>
                 <Users className="size-4 text-muted" aria-hidden />
-                <label className="text-[13px] font-semibold text-ink" htmlFor="heads">{t('at.headcount')}</label>
+                <label className="text-[13px] font-semibold text-ink" htmlFor="heads">{t('atp.headcount')}</label>
                 <input id="heads" inputMode="numeric" style={{ width: '5rem' }} className={cx(inputClass, 'h-9')} value={heads} placeholder={r.headcount != null ? String(r.headcount) : ''} onChange={(e) => setHeads(e.target.value.replace(/\D/g, '').slice(0, 4))} />
-                <Button size="sm" variant="secondary" type="submit" className="whitespace-nowrap" disabled={heads === ''} loading={headcount.isPending}>{t('at.headcountSave')}</Button>
+                <Button size="sm" variant="secondary" type="submit" className="whitespace-nowrap" disabled={heads === ''} loading={headcount.isPending}>{t('atp.headcountSave')}</Button>
               </form>
               <div className="ml-auto flex items-center gap-2">
-                {r.ping ? <span className="text-[13px] font-semibold text-brand" role="status">{t('at.pingOpen', { n: r.ping.answered, total: attended, time: time(r.ping.until) })}</span>
-                  : <Button size="sm" variant="secondary" icon={<Hand className="size-4" />} loading={ping.isPending} disabled={attended === 0} onClick={() => ping.mutate()}>{t('at.ping')}</Button>}
+                {r.ping ? <span className="text-[13px] font-semibold text-brand" role="status">{t('atp.pingOpen', { n: r.ping.answered, total: attended, time: time(r.ping.until) })}</span>
+                  : <Button size="sm" variant="secondary" icon={<Hand className="size-4" />} loading={ping.isPending} disabled={attended === 0} onClick={() => ping.mutate()}>{t('atp.ping')}</Button>}
               </div>
               <p className="basis-full text-[12px] text-muted">
-                {t('at.phonesLine', { n: r.phones ?? 0, total: r.rows.length })}
-                {r.place === 'centre' && ` · ${r.opener_located ? (r.opener_distance_m != null ? t('at.openedAt', { m: r.opener_distance_m }) : t('at.openedHere')) : t('at.openedNoLoc')}`}
+                {t('atp.phonesLine', { n: r.phones ?? 0, total: r.rows.length })}
+                {r.place === 'centre' && ` · ${r.opener_located ? (r.opener_distance_m != null ? t('atp.openedAt', { m: r.opener_distance_m }) : t('atp.openedHere')) : t('atp.openedNoLoc')}`}
               </p>
             </Card>
           )}
@@ -229,11 +229,11 @@ function Row({ row, onEdit }: { row: AttendanceRow; onEdit: () => void }) {
           {row.flags.includes('outside') && <span className="inline-flex items-center gap-1 text-[#8A5A00]"><MapPin className="size-3" />{t('at.flagOutside', { m: row.distance_m ?? 0 })}</span>}
           {row.flags.includes('no_location') && <span className="inline-flex items-center gap-1 text-[#8A5A00]"><MapPinOff className="size-3" />{t('at.flagNoLocation')}</span>}
           {row.flags.includes('offline') && <span className="inline-flex items-center gap-1"><WifiOff className="size-3" />{t('at.flagOffline')}</span>}
-          {row.method === 'phone' && <span className="inline-flex items-center gap-1 text-[#1F7A4D]"><Smartphone className="size-3" />{t('at.byPhone')}</span>}
-          {row.flags.includes('not_registered') && <span className="inline-flex items-center gap-1 text-[#8A5A00]"><Smartphone className="size-3" />{t('at.flagNotRegistered')}</span>}
-          {row.flags.includes('same_phone') && <span className="inline-flex items-center gap-1 text-[#B42328]"><TriangleAlert className="size-3" />{t('at.flagSamePhone')}</span>}
-          {row.flags.includes('missed_check') && <span className="inline-flex items-center gap-1 text-[#B42328]"><Hand className="size-3" />{t('at.flagMissed', { n: row.missed ?? 1 })}</span>}
-          {row.checked_out_at && <span className={cx('inline-flex items-center gap-1', row.flags.includes('left_early') && 'text-[#8A5A00]')}><LogOut className="size-3" />{t(row.flags.includes('left_early') ? 'at.leftEarly' : 'at.out', { time: time(row.checked_out_at) })}</span>}
+          {row.method === 'phone' && <span className="inline-flex items-center gap-1 text-[#1F7A4D]"><Smartphone className="size-3" />{t('atp.byPhone')}</span>}
+          {row.flags.includes('not_registered') && <span className="inline-flex items-center gap-1 text-[#8A5A00]"><Smartphone className="size-3" />{t('atp.flagNotRegistered')}</span>}
+          {row.flags.includes('same_phone') && <span className="inline-flex items-center gap-1 text-[#B42328]"><TriangleAlert className="size-3" />{t('atp.flagSamePhone')}</span>}
+          {row.flags.includes('missed_check') && <span className="inline-flex items-center gap-1 text-[#B42328]"><Hand className="size-3" />{t('atp.flagMissed', { n: row.missed ?? 1 })}</span>}
+          {row.checked_out_at && <span className={cx('inline-flex items-center gap-1', row.flags.includes('left_early') && 'text-[#8A5A00]')}><LogOut className="size-3" />{t(row.flags.includes('left_early') ? 'atp.leftEarly' : 'atp.out', { time: time(row.checked_out_at) })}</span>}
           {row.source === 'manual' && row.reason && <span>{t('at.byHand', { reason: row.reason })}</span>}
         </p>
       </div>

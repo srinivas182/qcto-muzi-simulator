@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Briefcase, ClipboardCheck, Compass, Dumbbell } from 'lucide-react';
-import { courseSteps, type LearnPath, type StepKind, type TopicStep } from '@simuwork/core';
+import { courseSteps, type LearnPath, type PathUnit, type StepKind, type TopicStep } from '@simuwork/core';
 import { api } from './api';
 import { guided } from './guided';
 import { useI18n } from './i18n';
@@ -25,6 +25,22 @@ export function useSteps(eid: string): TopicStep[] | null {
   const p = path.data?.data;
   return p ? courseSteps(eid, p, new Set(guided.watched(eid))) : null;
 }
+
+/** OB-6: the steps plus each topic's title, for the contents drawer. */
+export function useTopicTitles(eid: string): Map<number, string | null> {
+  const path = useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
+  return new Map((path.data?.data.stops ?? []).filter((s): s is PathUnit => s.type === 'unit').map((u) => [u.number, u.title]));
+}
+
+/** OB-6: the step a simulator run belongs to, when it was opened without ?step= (from a list or a lesson). */
+export function stepFor(steps: TopicStep[] | null, kind: 'guided' | 'practice' | 'job', activity: string): string | null {
+  return steps?.find((s) => s.key === `${kind}:${activity}`)?.key ?? null;
+}
+
+/** OB-6: what each kind of step means, in plain words (shown beside the step's name). */
+export const STEP_MEANS: Record<StepKind, string> = {
+  lesson: 'ob6.means.lesson', guided: 'ob6.means.guided', practice: 'ob6.means.practice', job: 'ob6.means.job', quiz: 'ob6.means.quiz',
+};
 
 export function useStepLabel() {
   const { t } = useI18n();
