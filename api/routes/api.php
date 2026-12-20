@@ -443,6 +443,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // SF-3b: the letter of registration and acceptance (staff, or the learner); staff can reissue it.
             Route::get('/enrolments/{enrolment}/acceptance-letter', [AcceptanceLetterController::class, 'show'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.acceptance');
             Route::post('/enrolments/{enrolment}/acceptance-letter', [AcceptanceLetterController::class, 'reissue'])->whereUuid('enrolment')->middleware(['permission:learners.manage', 'throttle:20,1'])->name('enrolments.acceptance.reissue');
+            Route::post('/enrolments/{enrolment}/induction/waive', [InductionController::class, 'waive'])->whereUuid('enrolment')->middleware(['permission:learners.manage', 'throttle:30,1'])->name('enrolments.induction.waive'); // 5c-3
             Route::post('/enrolments/{enrolment}/induction/countersign', [InductionController::class, 'countersign'])->whereUuid('enrolment')->middleware(['permission:learners.manage', 'throttle:30,1'])->name('enrolments.induction.countersign'); // SF-3c
             Route::get('/enrolments/{enrolment}/induction.pdf', [InductionController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('enrolments.induction.pdf'); // staff, or the learner
             Route::middleware('permission:eisa.manage')->group(function (): void {
@@ -460,6 +461,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learners/import', [LearnerController::class, 'import'])->middleware('throttle:20,1')->name('learners.import');
                 Route::patch('/learners/{learner}', [LearnerController::class, 'update'])->whereUuid('learner')->name('learners.update');
                 Route::post('/learners/{learner}/invite', [LearnerController::class, 'invite'])->whereUuid('learner')->middleware('throttle:30,1')->name('learners.invite');
+                Route::post('/name-requests/{nameRequest}/decide', [LearnerController::class, 'decideName'])->whereUuid('nameRequest')->middleware('throttle:30,1')->name('name-requests.decide'); // 5c-3
                 Route::post('/learners/{learner}/password-link', [LearnerController::class, 'passwordLink'])->whereUuid('learner')->middleware('throttle:10,1')->name('learners.password-link'); // OB-5c
                 Route::post('/learners/{learner}/status', [LearnerController::class, 'status'])->whereUuid('learner')->name('learners.status');
             });
@@ -598,6 +600,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learn/attempts/sync', [LearnController::class, 'sync'])->middleware('throttle:60,1')->name('learn.sync');
                 Route::post('/learn/listen', LearnListenController::class)->middleware('throttle:20,1')->name('learn.listen'); // M1: say a reply in the app
                 Route::get('/learn/me/qcto', [LearnController::class, 'qcto'])->name('learn.qcto');
+                Route::get('/learn/me/name', [LearnController::class, 'nameRequest'])->name('learn.name'); // 5c-3
+                Route::post('/learn/me/name', [LearnController::class, 'askName'])->middleware('throttle:5,10')->name('learn.name.ask');
                 Route::patch('/learn/me/qcto', [LearnController::class, 'updateQcto'])->middleware('throttle:30,1')->name('learn.qcto.update');
             });
             Route::post('/cohorts/join', [CohortController::class, 'join'])->middleware(['permission:learning.use', 'throttle:10,1'])->name('cohorts.join');

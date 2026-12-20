@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TopicSummary } from '../../components/course/TopicSummary';
 import { Link, Outlet, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Award, Box, CalendarCheck, Check, ChevronDown, ClipboardCheck, Flame, Layers, ListChecks, Lock, Play, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react';
@@ -238,13 +239,7 @@ export function CourseOverview() {
           {unitTitle && <p className="relative mt-1 text-[13px] text-white/75">{unitTitle}</p>}
           <p className="relative mt-1 text-[20px] font-bold leading-snug">{label(n)}</p>
           <p className="relative text-[13px] text-white/75">{t('pth.minutes', { n: n.minutes })}</p>
-          <ol className="relative mt-3 flex flex-wrap gap-1.5" aria-label={t('cp.step.nav')}>
-            {topic.map((s) => (
-              <li key={s.key} className={cx('rounded-full px-2.5 py-0.5 text-[11px] font-bold', s.done ? 'bg-[#0B7A5C] text-white' : s.key === n.key ? 'bg-white text-nav' : 'bg-white/15 text-white/80')}>
-                {s.done ? '✓ ' : ''}{t(`cp.step.${s.kind}`)}
-              </li>
-            ))}
-          </ol>
+          <div className="relative"><TopicSummary steps={topic} dark /></div>
           <Link to={stepHref(eid, n)} className="relative mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-bold text-nav hover:brightness-95">
             <Play className="size-4" />{steps.some((s) => s.done) ? t('pth.continue') : t('pth.start')}
           </Link>

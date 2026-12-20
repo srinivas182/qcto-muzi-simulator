@@ -214,6 +214,7 @@ function LearnerDrawer({ learner, manage, reveal, onClose }: { learner: LearnerI
         {row(t('lrn.f.joined'), learner.joined_at && new Date(learner.joined_at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' }))}
       </dl>
       {number && <p className="mt-2 text-[12px] text-muted">{t('lrn.revealNote')}</p>}
+      {manage && learner.name_request?.status === 'pending' && <NameRequestPanel req={learner.name_request} />}
       <QctoSummary learner={learner} manage={manage} />
       <AttendanceSummary id={learner.id} />
 
@@ -357,6 +358,30 @@ function QctoSummary({ learner, manage }: { learner: LearnerItem; manage: boolea
       {missing && missing.length > 0 && <p className="mt-2 text-[13px] text-muted">{missing.map((m) => t(`qd.m.${m}` as MessageKey)).join(' · ')}</p>}
       {manage && <Button className="mt-3" size="sm" variant="secondary" onClick={() => setEditing(true)}>{t('qd.edit')}</Button>}
       {editing && <QctoDetailsDrawer learner={learner} onClose={() => setEditing(false)} />}
+    </div>
+  );
+}
+
+/** 5c-3: a learner asked to correct their name; staff check it against the ID and approve or decline. */
+function NameRequestPanel({ req }: { req: NonNullable<LearnerItem['name_request']> }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [note, setNote] = useState('');
+  const decide = useMutation({
+    mutationFn: (approve: boolean) => api(`/name-requests/${req.id}/decide`, { method: 'POST', body: { approve, note: note || null } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learners'] }); toast(t('acad.saved')); },
+    onError: (e) => toast(firstError(e, t('common.error')), 'error'),
+  });
+  return (
+    <div role="region" aria-label={t('nr.staffTitle')} className="mt-4 space-y-2 rounded-xl border border-[#F5C46B] bg-[#FFF8E6] p-3 text-[13px] text-[#5C3B00]">
+      <p className="font-bold">{t('nr.staffTitle')}</p>
+      <p>{t('nr.staffAsk', { name: `${req.first_names} ${req.surname}`, reason: req.reason })}</p>
+      <input aria-label={t('nr.declineNote')} placeholder={t('nr.declineNote')} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className={inputClass} />
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" loading={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}>{t('nr.approve')}</Button>
+        <Button size="sm" variant="secondary" disabled={note.trim().length < 3} loading={decide.isPending && decide.variables === false} onClick={() => decide.mutate(false)}>{t('nr.decline')}</Button>
+      </div>
     </div>
   );
 }

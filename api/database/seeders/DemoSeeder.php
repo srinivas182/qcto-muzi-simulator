@@ -429,6 +429,8 @@ final class DemoSeeder extends Seeder
                 'ends_on' => today()->addMonths(12)->toDateString(),
             ], $admin);
             app(Enrolments::class)->enrol($tenant, $cpr, [end($ids), $ids[1], $ids[2]], $admin);
+            // 5c-3: the demo learner may start before an induction day (as a facilitator can allow), so the demo opens.
+            Enrolment::query()->where('learner_id', end($ids))->update(['induction_waived_at' => now(), 'induction_waived_by' => $admin->id, 'induction_waived_reason' => 'Demo learner']);
         });
     }
 

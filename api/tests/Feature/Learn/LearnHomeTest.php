@@ -86,6 +86,12 @@ final class LearnHomeTest extends AccessTestCase
             'id_type' => 'passport', 'phone' => '+27825550109', 'status' => 'active'] + IdNumbers::protect('passport', 'A9999999')));
         $this->fresh()->postJson($this->url("/learn/enrolments/{$this->enrolment->id}/start"), [], $this->bearer($other))->assertNotFound();
 
+        // 5c-3: the induction comes first; staff may let a learner start before it (with a reason, audited).
+        $this->fresh()->postJson($this->url("/learn/enrolments/{$this->enrolment->id}/start"), [], $this->bearer($this->learnerToken))->assertUnprocessable()->assertJsonValidationErrors('induction');
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/induction/waive"), ['reason' => 'x'], $this->bearer($this->admin))->assertUnprocessable();
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/induction/waive"), ['reason' => 'Induction day is on Monday'], $this->bearer($this->admin))->assertOk();
+        $this->assertAudited('induction.waived');
+        $this->assertSame([], $this->fresh()->getJson($this->url('/learn/inductions'), $this->bearer($this->learnerToken))->json('data'));
         $this->fresh()->postJson($this->url("/learn/enrolments/{$this->enrolment->id}/start"), [], $this->bearer($this->learnerToken))->assertOk()->assertJsonPath('data.status', 'active');
         Carbon::setTestNow('2027-03-01 09:00:00');
         app(BillingRun::class)->run();
@@ -117,5 +123,22 @@ final class LearnHomeTest extends AccessTestCase
         app(BillingRun::class)->run();
         $this->fresh()->getJson($this->url('/licences'), $this->bearer($this->admin))
             ->assertJsonPath('data.0.seats_used', 0)->assertJsonPath('data.0.seats_not_started', 0)->assertJsonPath('data.0.seats_returned', 1);
+    }
+
+    public function test_a_learner_asks_to_correct_their_name_and_the_academy_approves_it(): void
+    {
+        // 5c-3 (Srini: "Student Srini is not my name").
+        $me = $this->bearer($this->learnerToken);
+        $this->fresh()->postJson($this->url('/learn/me/name'), ['first_names' => 'S', 'surname' => 'K', 'reason' => 'typo on apply'], $me)->assertUnprocessable();
+        $id = $this->fresh()->postJson($this->url('/learn/me/name'), ['first_names' => 'Srini', 'surname' => 'Kumar', 'reason' => 'I typed Student by mistake'], $me)->assertCreated()->json('data.id');
+        $this->fresh()->postJson($this->url('/learn/me/name'), ['first_names' => 'Srini', 'surname' => 'Kumar', 'reason' => 'again please'], $me)->assertUnprocessable();
+        $this->assertAudited('learners.name_requested');
+        $this->fresh()->getJson($this->url('/learn/me/name'), $me)->assertOk()->assertJsonPath('data.status', 'pending');
+
+        $this->fresh()->postJson($this->url("/name-requests/{$id}/decide"), ['approve' => true], $me)->assertForbidden(); // only staff
+        $this->fresh()->postJson($this->url("/name-requests/{$id}/decide"), ['approve' => true, 'note' => 'Checked against the ID'], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.name', 'Srini Kumar');
+        $this->assertAudited('learners.name_corrected');
+        $this->fresh()->getJson($this->url('/learn/me/name'), $me)->assertJsonPath('data.status', 'done');
+        $this->fresh()->postJson($this->url("/name-requests/{$id}/decide"), ['approve' => false], $this->bearer($this->admin))->assertUnprocessable();
     }
 }

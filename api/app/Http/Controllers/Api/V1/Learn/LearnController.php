@@ -8,8 +8,10 @@ use App\Audit\AuditLogger;
 use App\CodeRun\CodeRunner;
 use App\CodeRun\PracticeJobs;
 use App\Cohorts\Enrolments;
+use App\Documents\Induction;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Controller;
+use App\Learners\NameRequests;
 use App\Learning\AttemptSync;
 use App\Learning\ClassMode;
 use App\Learning\CohortProgress;
@@ -27,6 +29,7 @@ use App\Models\Learner;
 use App\Models\LearnerRating;
 use App\Models\PracticeJob;
 use App\Models\RushScore;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Qcto\QctoDetails;
 use App\Reports\MostImproved;
@@ -88,6 +91,9 @@ final class LearnController extends Controller
         $learner = $this->learner($request);
         if ($enrolment->learner_id !== $learner->id) {
             throw new NotFoundHttpException;
+        }
+        if (Induction::blocks($enrolment)) { // 5c-3: the induction comes first
+            throw ValidationException::withMessages(['induction' => 'Sign your induction checklist first. It takes about 2 minutes.']);
         }
         Enrolments::markStarted($enrolment);
 
@@ -361,6 +367,24 @@ final class LearnController extends Controller
     }
 
     /** @return ($required is true ? Learner : Learner|null) */
+    /** 5c-3: the learner's own name-correction request (the latest), and asking for one. */
+    public function nameRequest(Request $request): JsonResponse
+    {
+        return response()->json(['data' => NameRequests::latest($this->learner($request))])->header('Cache-Control', 'no-store');
+    }
+
+    public function askName(Request $request, NameRequests $names, TenantContext $context): JsonResponse
+    {
+        $data = $request->validate(['first_names' => ['required', 'string', 'max:120'], 'surname' => ['required', 'string', 'max:120'], 'reason' => ['required', 'string', 'min:5', 'max:300']]);
+        /** @var User $user */
+        $user = $request->user();
+        /** @var Tenant $tenant */
+        $tenant = $context->tenant();
+        $names->ask($tenant, $this->learner($request), $data['first_names'], $data['surname'], $data['reason'], $user);
+
+        return response()->json(['data' => NameRequests::latest($this->learner($request))], 201);
+    }
+
     private function learner(Request $request, bool $required = true): ?Learner
     {
         /** @var User $user */

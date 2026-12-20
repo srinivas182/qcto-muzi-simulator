@@ -4,6 +4,8 @@ import { ArrowLeft } from 'lucide-react';
 import type { QctoDetails } from '@simuwork/core';
 import { QctoForm } from '../../components/qcto/QctoDetailsDrawer';
 import { Reminders } from '../../components/course/Reminders';
+import { NameCard } from '../../components/learn/NameCard';
+import { useSignedIn } from '../../app/access';
 import { Card, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -12,6 +14,7 @@ import { useI18n } from '../../lib/i18n';
 export default function MyDetails() {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const session = useSignedIn();
   const details = useQuery({ queryKey: ['my-qcto'], queryFn: () => api<{ data: QctoDetails }>('/learn/me/qcto') });
   return (
     <div className="sw-in mx-auto max-w-2xl">
@@ -23,6 +26,7 @@ export default function MyDetails() {
           <QctoForm self endpoint="/learn/me/qcto" queryKey={['my-qcto']} details={details.data.data} hasSaId={details.data.data.alt_id_type === null} onDone={() => void navigate('/learn')} />
         )}
       </Card>
+      <NameCard name={session.user.name} />
       <Reminders />
     </div>
   );

@@ -19,7 +19,10 @@ use Illuminate\Support\Carbon;
  * enrolment (or after the cohort starts, if later), or is withdrawn before 10% progress. Otherwise it stays used.
  *
  * @property string $id
- * @property string|null $contract_status U7-3c: NULL (no contract needed) · pending · signed
+ * @property string|null $contract_status
+ * @property Carbon|null $induction_waived_at 5c-3: staff let the learner start before signing the induction
+ * @property string|null $induction_waived_by
+ * @property string|null $induction_waived_reason U7-3c: NULL (no contract needed) · pending · signed
  * @property string|null $company_id U7-2b: the contracting company the learner is with
  * @property string $tenant_id
  * @property string $learner_id
@@ -84,11 +87,11 @@ class Enrolment extends Model
 
     public const FREE_WITHDRAWAL_BELOW = 10;
 
-    protected $fillable = ['learner_id', 'cohort_id', 'programme_id', 'programme_version_id', 'licence_pool_id', 'holds_seat', 'status', 'progress', 'seat_taken_at', 'started_at', 'ended_at', 'reason', 'created_by', 'sor_issued_on', 'last_activity_at', 'reminded_at', 'reminders_sent', 'pack_downloads', 'pack_bytes', 'accommodations', 'sor_number', 'sor_issued_by', 'company_id', 'contract_status'];
+    protected $fillable = ['learner_id', 'cohort_id', 'programme_id', 'programme_version_id', 'licence_pool_id', 'holds_seat', 'status', 'progress', 'seat_taken_at', 'started_at', 'ended_at', 'reason', 'created_by', 'sor_issued_on', 'last_activity_at', 'reminded_at', 'reminders_sent', 'pack_downloads', 'pack_bytes', 'accommodations', 'sor_number', 'sor_issued_by', 'company_id', 'contract_status', 'induction_waived_at', 'induction_waived_by', 'induction_waived_reason'];
 
     protected function casts(): array
     {
-        return ['holds_seat' => 'boolean', 'progress' => 'integer', 'seat_taken_at' => 'datetime', 'started_at' => 'datetime', 'ended_at' => 'datetime', 'sor_issued_on' => 'date', 'last_activity_at' => 'datetime', 'reminded_at' => 'datetime', 'reminders_sent' => 'integer', 'accommodations' => 'array'];
+        return ['induction_waived_at' => 'datetime', 'holds_seat' => 'boolean', 'progress' => 'integer', 'seat_taken_at' => 'datetime', 'started_at' => 'datetime', 'ended_at' => 'datetime', 'sor_issued_on' => 'date', 'last_activity_at' => 'datetime', 'reminded_at' => 'datetime', 'reminders_sent' => 'integer', 'accommodations' => 'array'];
     }
 
     /** @return BelongsTo<Programme, $this> */

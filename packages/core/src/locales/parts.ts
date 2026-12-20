@@ -12,13 +12,13 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'sh
  * OB-5c (20 Dec 2026): joining, consent and the person's own account and sign-in settings ("account"). Loaded for
  * everyone with the learner and play parts; split off because the learner part reached 14.4 KB.
  */
-export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd'] as const; // 'qd' (5c-2): the learner's QCTO details
+export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr'] as const; // 'qd' (5c-2): the learner's QCTO details
 
 /**
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
  * (a learner and a website visitor both play), kept apart so neither file grows past its 15 KB budget.
  */
-export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv2', 'iv', 'sg', 'wal'] as const; // 'wal' (SF-4e-2): the learner's documents (web and app) // 'iv' (U7-3b): an applicant's interview page (public) // 'rv2' (U5-4c): review mode // 'ca' (U2-2): the mid-course and final assessments // 'pc' (U1-2): the public phone check page
+export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv2', 'iv', 'sg'] as const; // 'wal' moved to the account part (5c-3) // 'iv' (U7-3b): an applicant's interview page (public) // 'rv2' (U5-4c): review mode // 'ca' (U2-2): the mid-course and final assessments // 'pc' (U1-2): the public phone check page
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'r2', 'pstat', 'ust', 'adr'] as const;
