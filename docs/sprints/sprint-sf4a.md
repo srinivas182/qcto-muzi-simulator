@@ -1,0 +1,81 @@
+# SF-4a — MICT exit verification pack (SoR, transcript, NLRD upload, verification report)
+
+Source: MICT SETA's email "Link to Upload Exit Verification Supporting Documents" (received by Muzi, 20 Dec 2026) and its
+blank templates: `SOR_Demo_template.xlsx` (both copies identical), `Transcript_Speadsheet.xlsx`,
+`MICT_Bulk_Upload-NLRD_Submission.xlsx` and `MICT_SETA_Verification_Report_Template.doc` (22 pages). The templates are
+blank official forms; they are used for their layout only and are not committed.
+
+## What MICT asks for (desktop evaluation, within 10 working days)
+| # | Document | Where it comes from in the platform |
+|---|---|---|
+| 1 | Verification Report Template: provider details (pages 1–2), learner list and sample | **SF-4a-4** filled from the academy, class, staff and results |
+| 2 | SDP accreditation letter | **SF-4a-1** uploaded once per academy, with expiry |
+| 3 | Assessor MICT SETA registration | **SF-4a-1** uploaded per assessor (number, scope, expiry) |
+| 4 | Moderator MICT SETA registration | **SF-4a-1** uploaded per moderator |
+| 5 | SLA of assessor | **SF-4a-1** uploaded per assessor |
+| 6 | SLA of moderator | **SF-4a-1** uploaded per moderator |
+| 7 | Assessment report | **SF-4a-4** generated from assessment decisions |
+| 8 | Moderation report | **SF-4a-4** generated from moderation records |
+| 9 | SOR or transcript spreadsheet | **SF-4a-2** generated in MICT's exact columns |
+| 10 | MICT bulk upload: NLRD submission | **SF-4a-3** generated in MICT's exact columns |
+
+## The MICT layouts (read from the blank templates)
+- **SOR sheet** (17 columns): First Name, Middle Name, Last Name, ID Number, "ID (please leave it blank)" (MICT's own
+  `=LEN(D)` check), SDP Name, Accreditation Number, US 1 ID/Title/Level/Credits, US 2 ID/Title/Level/Credits, Date of Issue,
+  SOR Number. One row per learner per pair of unit standards.
+- **Transcript** (151 columns): Last Name, Middle Name, National ID, Trade Name, Accreditation No, Certificate Number,
+  Date of Issue, then 36 × (SAQA ID, Unit Standard Title, Level, Credits). One row per learner. (The template has no
+  First Name column; we keep MICT's layout exactly and put the first name in a note column only if MICT confirms.)
+- **NLRD bulk upload** (38 columns): number, surname, name, middle name, ID number, date of birth, ID type, title, gender,
+  nationality, home language, citizenship, socio-economic status, disability, phones, email, enrolment and end dates,
+  qualification ID, learnership registration number, achievement status, training provider, assessor registration number,
+  assessment date, moderator registration number, moderation date, achievement date, home and postal address, province.
+- **Verification report**: provider details (verification type, accreditation no, provider, host company, location,
+  representative, address; programme type, title, SAQA ID, number of unit standards, NQF level and credits, electives,
+  learners started/completed/certificate/SoR, assessor and moderator names, registration numbers and dates), the
+  provider checklist (section 1), the internal moderation review checklist (section 2), the learner list (section 13,
+  samples highlighted) and the sample table.
+
+## What leaders do, and their weaknesses
+- Learner-management systems (e.g. SA LMS/ETQA tools) export a generic learner list; staff retype it into each SETA's
+  spreadsheet, NLRD codes are fixed by hand, and registrations and SLAs live in email folders. Missing or expired
+  assessor registrations are found by the verifier, not before.
+
+## Sub-sprints (small PRs)
+- **SF-4a-1 Verification documents:** per academy: accreditation letter (number, scope, expiry); per assessor and
+  moderator: MICT SETA registration number, scope, expiry, registration letter and signed SLA. Expiry warnings 60 days
+  ahead. Feeds NLRD columns and the report.
+- **SF-4a-2 Unit standards, SoR and transcript sheets:** HQ lists each legacy programme's unit standards (SAQA ID, title,
+  level, credits), optionally mapped to topics; a learner achieves a unit standard when its topics are competent (all,
+  when unmapped, once the SoR is issued). Class → download the SOR sheet and the transcript in MICT's columns.
+- **SF-4a-3 NLRD bulk upload:** the 38 columns from the learner's QCTO details, enrolment, results and staff
+  registrations, with MICT's code values; a "fix before sending" list for learners with missing fields.
+- **SF-4a-4 Verification report, assessment report, moderation report:** pages 1–2, the learner list and sample
+  (25%, highlighted) as Word, ready for the moderator to complete; assessment and moderation reports on the letterhead.
+- **SF-4a-5 The pack:** on the class, the 10 items as MICT lists them, each ready / missing with its download, the
+  10-working-day deadline from the date the email arrived, and **Download all (ZIP)** to upload to MICT's link.
+
+## Gaps we fill and best recommendations
+| Gap / recommendation | When |
+|---|---|
+| Spreadsheets in MICT's exact columns, filled from records (no retyping) | SF-4a-2, SF-4a-3 |
+| Missing NLRD fields listed per learner before submission | SF-4a-3 |
+| Registrations and SLAs with expiry warnings before the verifier finds them | SF-4a-1 |
+| One pack with the deadline and a single ZIP for MICT's upload link | SF-4a-5 |
+| The same pack for other SETAs (Services, CETA) from their templates | proposed for later |
+| Upload straight to MICT's SharePoint link (needs a connection to their SharePoint) | proposed for later |
+
+## SF-4a-2 report (delivered)
+- `unit_standards` (platform catalogue) and `App\Programmes\UnitStandards`: list, replace (audited), and a paste reader
+  for lines copied from Excel or the SAQA site (tabs, "|" or ";"; headings skipped; type optional).
+- `App\Reports\Seta\MictSheets`: summary, **SOR sheet** (MICT's 17 columns exactly, two unit standards a row, learner
+  details repeated on each row, MICT's `=LEN()` check kept, ID numbers as text, real dates) and **transcript** (151 columns,
+  up to 36 unit standards). Only learners with an issued Statement of Results; the rest are named. Exports audited.
+- API: HQ `GET/PUT /platform/programmes/{code}/unit-standards`, `POST /platform/unit-standards/parse`;
+  academy `GET /cohorts/{id}/mict`, `/mict/sor.xlsx`, `/mict/transcript.xlsx` (reports.export).
+- Web: HQ **Unit standards** card on the programme page; **MICT exit verification sheets** card on the class exit page.
+- Version 1 lists every unit standard of the programme for a learner whose SoR is issued (the SoR certifies them all).
+  Mapping unit standards to topics, so partial achievement shows per unit standard, is proposed for later.
+- To confirm with MICT: the transcript template has no First Name column (kept exactly as MICT wrote it), and whether
+  a learner with more than two unit standards takes several SoR rows (as built) or one row.
+- Tests: MictSheetsTest (HQ list, paste, validation; both sheets cell by cell; >36 flagged), mict.test.tsx, classExit.

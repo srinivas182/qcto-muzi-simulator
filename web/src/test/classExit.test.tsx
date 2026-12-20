@@ -96,4 +96,18 @@ describe('U7-5b ready for exit', () => {
     fireEvent.click(card.getByLabelText('Show every learner and signature'));
     expect(card.getByText('Sipho Ndlovu')).toBeInTheDocument();
   });
+  it('SF-4a-2: MICT sheets say who is left out and download when ready', async () => {
+    const calls = mockApi({ '/cohorts/c1': { data: detail }, '/cohorts/c1/exit': { data: exit }, '/seta-queries': { data: [] },
+      '/cohorts/c1/verification': { data: { percent: 0, ready: 0, total: 0, learners: 0, sections: [] } },
+      '/cohorts/c1/signatures': { data: { totals: { signed: 0, waiting: 0, outdated: 0, not_started: 0, na: 0 }, learners: [] } },
+      '/cohorts/c1/mict': { data: { included: 1, unit_standards: 3, credits: 15, problems: [], not_included: [{ name: 'Sipho Ndlovu', reason: 'no_sor' }] } },
+      '/cohorts/c1/mict/sor.xlsx': new Blob(['xlsx']) },
+    session({ permissions: ['classes.view', 'learners.view', 'reports.export'], navigation: nav('admin', 'admin.cohorts') }));
+    renderAt('/admin/cohorts/c1');
+    const card = within(await screen.findByRole('region', { name: 'MICT exit verification sheets' }));
+    expect(card.getByText('1 learners with an issued Statement of Results · 3 unit standards · 15 credits')).toBeInTheDocument();
+    expect(card.getByText('Not included (no Statement of Results yet): Sipho Ndlovu')).toBeInTheDocument();
+    fireEvent.click(card.getByRole('button', { name: 'Download SoR sheet' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/cohorts/c1/mict/sor.xlsx'))).toBe(true));
+  });
 });
