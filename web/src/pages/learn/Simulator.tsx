@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, MousePointerClick, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Trophy, Wifi, WifiOff, X } from 'lucide-react';
-import { NextStep, StepBar } from '../../components/course/StepNav';
+import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Lock, MousePointerClick, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Trophy, Wifi, WifiOff, X } from 'lucide-react';
+import { NextLink, NextStep, StepBar } from '../../components/course/StepNav';
+import { STEP_MEANS, stepFor, useSteps } from '../../lib/steps';
+import { stepNeighbours } from '@simuwork/core';
+import type { MessageKey } from '@simuwork/core/locales/en';
 import { momentsOf, scoreRun, starsFor, type LearnRewards, type LearnScenario, type RoleplayTurn, type SimMode, type SimScore, type SimState } from '@simuwork/core';
 import { Confetti, LevelUp, Stars, XpGain } from '../../components/rewards/Rewards';
 import { RateCard } from '../../components/sim/RateCard';
@@ -126,7 +129,13 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const roleplay = useCallback((step: string, said: string, variant: string | null) =>
     api<{ data: RoleplayTurn }>(`/learn/enrolments/${eid}/scenarios/${sc.id}/roleplay`, { method: 'POST', body: { step, said, variant, locale } }).then((r) => r.data), [eid, sc.id, locale]);
   // U1-1: opened as a step of the topic (?step=), the bar shows Previous / Next; otherwise the old way back.
-  const stepKey = params.get('step');
+  // OB-6: opened from a list or a lesson (no ?step=), the run still finds its place in the course, so Next works.
+  const steps = useSteps(eid);
+  const recommended: SimMode | 'guided' = !watched && !sc.results.practice ? 'guided' : sc.results.practice?.passed ? 'job' : 'practice';
+  const stepKey = params.get('step') ?? stepFor(steps, finished?.mode ?? run?.mode ?? (show ? 'guided' : recommended), sc.id);
+  const here = stepKey && steps ? stepNeighbours(steps, stepKey).at : null;
+  const topicSize = here && steps ? steps.filter((x) => x.unit === here.unit).length : 0;
+  const jobLocked = !!steps?.find((x) => x.key === `job:${sc.id}`)?.locked;
   const back = stepKey ? <StepBar eid={eid} stepKey={stepKey} />
     : <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>;
 
@@ -184,9 +193,18 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     return (
       <div className="fixed inset-0 z-[60] overflow-y-auto bg-bg [--sw-dock:0px]" role="region" aria-label={sc.title}>
       <div className={cx('sw-in mx-auto px-4 py-4 sm:px-6', wide)}>
-        <div className="mb-3 flex items-center gap-3">
-          <div className="min-w-0 flex-1"><h1 className="truncate text-[18px] font-bold text-ink">{sc.title}</h1>{sc.content.source && <FromClass source={sc.content.source} compact />}</div>
-          <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold', run.mode === 'job' ? 'bg-[#F3E8FF] text-[#7C3AED]' : 'bg-[#E6F7F1] text-[#0B7A5C]')}>{t(run.mode === 'job' ? 'cp.step.job' : 'cp.step.practice')}</span>
+        {/* OB-6: the goal bar: where this is in the course, what this mode means, and what to achieve. */}
+        <div className="mb-3 rounded-2xl border border-line bg-surface px-4 py-3" role="note" aria-label={t('ob6.goal')}>
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              {here && <p className="text-[11px] font-bold uppercase tracking-wide text-muted">{here.unit > 0 ? t('cp.step.where', { unit: here.unit, n: here.index, total: topicSize }) : t('cp.step.whereMore', { n: here.index, total: topicSize })}</p>}
+              <h1 className="truncate text-[18px] font-bold text-ink">{sc.title}</h1>
+            </div>
+            <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold', run.mode === 'job' ? 'bg-[#F3E8FF] text-[#7C3AED]' : 'bg-[#E6F7F1] text-[#0B7A5C]')}>{t(run.mode === 'job' ? 'cp.step.job' : 'cp.step.practice')}</span>
+          </div>
+          <p className="mt-1 text-[13px] text-muted">{t(STEP_MEANS[run.mode] as MessageKey)}</p>
+          {sc.summary && <p className="mt-1 text-[13px] text-ink"><b>{t('ob6.goal')}: </b>{sc.summary}</p>}
+          {sc.content.source && <FromClass source={sc.content.source} compact />}
         </div>
         {leaving && (
           <div role="alertdialog" aria-label={t('sim.leaveJob')} className="mb-3 rounded-2xl border-[1.5px] border-[#F59E0B] bg-[#FFF8E6] p-4">
@@ -205,7 +223,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
       </div>
     );
   }
-  if (finished) return <Debrief eid={eid} sc={sc} f={finished} onAgain={start} back={back} stepKey={stepKey} assess={assess} />;
+  if (finished) return <Debrief eid={eid} sc={sc} f={finished} onAgain={start} onShowMe={showMe} back={back} stepKey={stepKey} assess={assess} />;
 
   if (classId) {
     return (
@@ -229,29 +247,36 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
         {sc.summary && <p className="mt-1 text-[15px] text-muted">{sc.summary}</p>}
         {sc.content.source && <FromClass source={sc.content.source} />}
       </div>
+      <p className="text-[14px] text-muted">{t('ob6.order')}</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="flex flex-col border-[#F59E0B]/50 p-5">
+        <Card className={cx('relative flex flex-col p-5', recommended === 'guided' && 'border-2 border-brand')}>
+          {recommended === 'guided' && <NextRibbon />}
           <div className="flex items-center gap-2">
+            <span className="grid size-6 place-items-center rounded-full bg-[#FFF2DB] text-[12px] font-bold text-[#9A5B00]">1</span>
             <MousePointerClick className="size-5 text-[#B45309]" />
             <h2 className="text-[17px] font-bold text-ink">{t('sim.guided')}</h2>
             {watched && <Badge tone="success"><Check className="size-3" />{t('sim.watched')}</Badge>}
           </div>
-          <p className="mt-2 flex-1 text-[14px] text-muted">{t('sim.guidedBody')}</p>
-          <Button className="mt-4" size="lg" variant={watched || sc.results.practice ? 'secondary' : 'primary'} onClick={showMe}>{t('sim.showMe')}</Button>
+          <p className="mt-2 flex-1 text-[14px] text-muted">{t('ob6.means.guided')}</p>
+          <Button className="mt-4" size="lg" variant={recommended === 'guided' ? 'primary' : 'secondary'} onClick={showMe}>{t('sim.showMe')}</Button>
           {canExplore(sc.content) && <button type="button" onClick={() => setExploring(true)} className="mt-2 text-[13px] font-semibold text-brand hover:underline">{t('sim.explore.first')}</button>}
         </Card>
-        {(['practice', 'job'] as const).map((mode) => {
+        {(['practice', 'job'] as const).map((mode, i) => {
           const r = sc.results[mode];
+          const locked = mode === 'job' && jobLocked && !r;
           return (
-            <Card key={mode} className="flex flex-col p-5">
+            <Card key={mode} className={cx('relative flex flex-col p-5', recommended === mode && 'border-2 border-brand')}>
+              {recommended === mode && <NextRibbon />}
               <div className="flex items-center gap-2">
+                <span className={cx('grid size-6 place-items-center rounded-full text-[12px] font-bold', mode === 'practice' ? 'bg-[#E6F7F1] text-[#0B7A5C]' : 'bg-[#F3E8FF] text-[#7C3AED]')}>{i + 2}</span>
                 {mode === 'practice' ? <Dumbbell className="size-5 text-brand" /> : <Briefcase className="size-5 text-brand" />}
                 <h2 className="text-[17px] font-bold text-ink">{t(mode === 'practice' ? 'sim.practice' : 'sim.job')}</h2>
                 {r?.passed && <Badge tone="success"><Check className="size-3" />{t('sim.passed')}</Badge>}
               </div>
-              <p className="mt-2 flex-1 text-[14px] text-muted">{t(mode === 'practice' ? 'sim.practiceBody' : 'sim.jobBody')}</p>
+              <p className="mt-2 flex-1 text-[14px] text-muted">{t(mode === 'practice' ? 'ob6.means.practice' : 'ob6.means.job')}</p>
               {r && <p className="mt-2 text-[13px] text-muted">{t('sim.best', { score: r.best, n: r.tries })}</p>}
-              <Button className="mt-4" size="lg" variant={mode === 'practice' && (watched || sc.results.practice) && !sc.results.practice?.passed ? 'primary' : mode === 'job' && sc.results.practice?.passed ? 'primary' : 'secondary'} onClick={() => start(mode)}>{t('sim.start')}</Button>
+              {locked && <p className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-[#8A5A00]"><Lock className="size-3.5" />{t('ob6.jobLocked')}</p>}
+              <Button className="mt-4" size="lg" disabled={locked} variant={recommended === mode ? 'primary' : 'secondary'} onClick={() => start(mode)}>{t('sim.start')}</Button>
             </Card>
           );
         })}
@@ -261,7 +286,9 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
 }
 
 /** How it went: the result, each step with mistakes marked, why it matters, and the lesson that covers it. */
-function Debrief({ eid, sc, f, onAgain, back, stepKey, assess = null }: { eid: string; sc: LearnScenario; f: Finished; onAgain: (m: SimMode) => void; back: ReactNode; stepKey: string | null; assess?: 'mid' | 'final' | null }) {
+function Debrief({ eid, sc, f, onAgain, onShowMe, back, stepKey, assess = null }: { eid: string; sc: LearnScenario; f: Finished; onAgain: (m: SimMode) => void; onShowMe: () => void; back: ReactNode; stepKey: string | null; assess?: 'mid' | 'final' | null }) {
+  const steps = useSteps(eid);
+  const next = stepKey && steps ? stepNeighbours(steps, stepKey).next : null;
   const { t } = useI18n();
   const { score } = f;
   const verdict = score.passed ? (f.mode === 'job' ? 'sim.passedJob' : 'sim.passedPractice') : f.mode === 'job' && score.critical ? 'sim.criticalFail' : 'sim.notPassed';
@@ -294,12 +321,18 @@ function Debrief({ eid, sc, f, onAgain, back, stepKey, assess = null }: { eid: s
             <Link to={`/learn/enrolments/${eid}/assess/${assess}`} className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-[15px] font-bold text-white hover:brightness-110">{t('ca.backToAssessment')}</Link>
           </div>
         ) : (
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <Button icon={<RotateCcw className="size-4" />} variant={score.passed && f.mode === 'practice' ? 'secondary' : 'primary'} onClick={() => onAgain(f.mode)}>{t('sim.again')}</Button>
-          {score.passed && f.mode === 'practice' && !stepKey && <Button icon={<Briefcase className="size-4" />} onClick={() => onAgain('job')}>{t('sim.asJob')}</Button>}
+        // OB-6: one clear way on. Passed: Next is the big button. Not passed: try again, or watch how first.
+        <div className="mt-5 space-y-3">
+          {score.passed && next && <div className="flex justify-center"><NextLink eid={eid} s={next} big /></div>}
+          <p className="text-[14px] text-muted">{t(score.passed ? (next ? 'ob6.wrap.passedNext' : 'ob6.wrap.passed') : 'ob6.wrap.notYet')}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button icon={<RotateCcw className="size-4" />} variant={score.passed ? 'secondary' : 'primary'} size={score.passed ? 'md' : 'lg'} onClick={() => onAgain(f.mode)}>{t('sim.again')}</Button>
+            {!score.passed && <Button variant="secondary" icon={<MousePointerClick className="size-4" />} onClick={onShowMe}>{t('ob6.watchHow')}</Button>}
+            {score.passed && f.mode === 'practice' && !next && <Button icon={<Briefcase className="size-4" />} onClick={() => onAgain('job')}>{t('sim.asJob')}</Button>}
+          </div>
+          {!score.passed && next && <Link to={`/learn/enrolments/${eid}`} className="inline-block text-[13px] font-semibold text-muted hover:text-ink">{t('ob6.backToCourse')}</Link>}
         </div>
         )}
-        {stepKey && <div className="mt-3 flex justify-center"><NextStep eid={eid} stepKey={stepKey} /></div>}
       </Card>
 
       <Moments state={f.state} />
@@ -372,4 +405,10 @@ function FromClass({ source, compact = false }: { source: { file: string; where:
       <BookOpen aria-hidden className="size-3.5 shrink-0" /><span className="truncate">{t('sim.fromClass', { where })}</span>
     </p>
   );
+}
+
+/** OB-6: marks the card to do next on a simulator's page. */
+function NextRibbon() {
+  const { t } = useI18n();
+  return <span className="absolute -top-2.5 left-4 rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold text-white">{t('ob6.doNext')}</span>;
 }

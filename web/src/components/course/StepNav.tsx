@@ -4,7 +4,8 @@ import { stepNeighbours, type TopicStep } from '@simuwork/core';
 import { cx } from '../ui';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageSquareText, X } from 'lucide-react';
+import { ListTree, MessageSquareText, X } from 'lucide-react';
+import { ContentsDrawer } from './ContentsDrawer';
 import { FeedbackButton } from './FeedbackButton';
 import { ReviewBanner, ReviewPanel, reviewMode } from './ReviewPanel';
 import { useI18n } from '../../lib/i18n';
@@ -19,6 +20,7 @@ export function StepBar({ eid, stepKey, className }: { eid: string; stepKey: str
   const steps = useSteps(eid);
   const label = useStepLabel();
   const [review] = useState(reviewMode.get);
+  const [contents, setContents] = useState(false); // OB-6: the whole course, one tap away
   // Open beside the step when the screen has room; otherwise one tap on "Give feedback on this step".
   const [panel, setPanel] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1280);
   // While the panel is open on a wide screen the page makes room for it, so it never covers the step.
@@ -53,12 +55,15 @@ export function StepBar({ eid, stepKey, className }: { eid: string; stepKey: str
           <ArrowLeft className="size-4" />{t('cp.step.course')}
         </Link>
       )}
-      <span className="flex-1 text-center text-[12px] font-semibold text-muted">
-        {at.unit > 0 ? t('cp.step.where', { unit: at.unit, n: at.index, total: inTopic }) : t('cp.step.whereMore', { n: at.index, total: inTopic })}
-      </span>
+      <button type="button" onClick={() => setContents(true)} aria-haspopup="dialog" title={t('ob6.contents')}
+        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[12px] font-semibold text-muted hover:bg-surface-2 hover:text-ink">
+        <ListTree className="size-4 shrink-0" aria-hidden />
+        <span>{at.unit > 0 ? t('cp.step.where', { unit: at.unit, n: at.index, total: inTopic }) : t('cp.step.whereMore', { n: at.index, total: inTopic })}</span>
+      </button>
       {!review && <FeedbackButton eid={eid} stepKey={at.key} activityId={at.activity} />}
       {next ? <NextLink eid={eid} s={next} /> : <Link to={`/learn/enrolments/${eid}`} className="rounded-xl bg-brand px-3 py-1.5 text-[13px] font-bold text-white">{t('cp.step.done')}</Link>}
     </nav>
+    <ContentsDrawer eid={eid} at={at.key} open={contents} onClose={() => setContents(false)} />
     {/* A portal: the page's entrance animation would otherwise pin the "fixed" panel inside the step. */}
     {review && typeof document !== 'undefined' && createPortal((panel ? (
       <div className="fixed inset-x-2 bottom-2 z-40 max-h-[75dvh] overflow-y-auto rounded-2xl shadow-2xl lg:inset-x-auto lg:bottom-auto lg:right-4 lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:w-[360px]">

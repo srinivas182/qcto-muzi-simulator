@@ -5805,6 +5805,23 @@ const xh: Messages = {
   'cls.joinClosed': "Ukujoyina kuvaliwe",
   'cls.joinOpen': "Abafundi bangajoyina ngekhowudi",
   'atp.headcountSave': "Gcina inani",
+  'ob6.contents': "Iziqulatho zekhosi",
+  'ob6.contentsLead': "{done} kumanyathelo ali-{n} zigqityiwe. Cofa naliphi na inyathelo ukuya kulo.",
+  'ob6.youAreHere': "ulapha",
+  'ob6.goal': "Injongo yakho",
+  'ob6.means.lesson': "Funda ubukele: izimvo ozidingayo kwimisebenzi.",
+  'ob6.means.guided': "Bukela indlela: isilinganisi senza umsebenzi sikubonise inyathelo ngalinye. Akukho nto iphawulwayo.",
+  'ob6.means.practice': "Zama ngokwakho: iingcebiso zivuliwe kwaye iimpazamo zilungile. Phumelela ukuze uvule umsebenzi wokwenene.",
+  'ob6.means.job': "Umsebenzi wokwenene: ngokwakho, akukho ngcebiso, unexesha. Ubalelwa kumanqaku akho.",
+  'ob6.means.quiz': "Imibuzo yesihloko: jonga oko ukwaziyo phambi kwesihloko esilandelayo.",
+  'ob6.order': "Zenze ngolu landelelwano: bukela indlela, zama ngeengcebiso, uze wenze umsebenzi wokwenene.",
+  'ob6.doNext': "Yenza oku emva koko",
+  'ob6.jobLocked': "Iyavuleka xa uphumelela u-\"Zama\"",
+  'ob6.wrap.passedNext': "Wenze kakuhle. Qhubeka nenyathelo elilandelayo.",
+  'ob6.wrap.passed': "Wenze kakuhle. Zama kwakhona ufumane amanqaku angcono, okanye ubuyele kwikhosi.",
+  'ob6.wrap.notYet': "Akukapheleli. Jonga amanyathelo aphawulwe ngezantsi, uze uzame kwakhona, okanye ubukele indlela kuqala.",
+  'ob6.watchHow': "Bukela indlela okwenziwa ngayo",
+  'ob6.backToCourse': "Buyela kwikhosi",
 };
 
 export default xh;

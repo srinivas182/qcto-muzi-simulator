@@ -5803,6 +5803,23 @@ const en = {
   'cls.joinClosed': "Joining closed",
   'cls.joinOpen': "Learners can join with the code",
   'atp.headcountSave': "Save count",
+  'ob6.contents': "Course contents",
+  'ob6.contentsLead': "{done} of {n} steps done. Tap any step to go there.",
+  'ob6.youAreHere': "you are here",
+  'ob6.goal': "Your goal",
+  'ob6.means.lesson': "Read and watch: the ideas you need for the jobs.",
+  'ob6.means.guided': "Watch how: the simulator does the job and shows you each move. Nothing is marked.",
+  'ob6.means.practice': "Try it yourself: hints are on and mistakes are fine. Pass it to open the real job.",
+  'ob6.means.job': "The real job: on your own, no hints, timed. It counts towards your mark.",
+  'ob6.means.quiz': "Topic quiz: check what you know before the next topic.",
+  'ob6.order': "Do these in order: watch how it's done, try it with hints, then do the real job.",
+  'ob6.doNext': "Do this next",
+  'ob6.jobLocked': "Opens when you pass \"Try it\"",
+  'ob6.wrap.passedNext': "Well done. Carry on with the next step.",
+  'ob6.wrap.passed': "Well done. Try again for a better score, or go back to the course.",
+  'ob6.wrap.notYet': "Not passed yet. Look at the steps marked below, then try again, or watch how it's done first.",
+  'ob6.watchHow': "Watch how it's done",
+  'ob6.backToCourse': "Back to the course",
 } as const;
 
 export type MessageKey = keyof typeof en;

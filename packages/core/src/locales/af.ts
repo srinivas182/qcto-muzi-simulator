@@ -5805,6 +5805,23 @@ const af: Messages = {
   'cls.joinClosed': "Aansluiting gesluit",
   'cls.joinOpen': "Leerders kan met die kode aansluit",
   'atp.headcountSave': "Stoor telling",
+  'ob6.contents': "Kursusinhoud",
+  'ob6.contentsLead': "{done} van {n} stappe klaar. Tik op enige stap om daarheen te gaan.",
+  'ob6.youAreHere': "jy is hier",
+  'ob6.goal': "Jou doel",
+  'ob6.means.lesson': "Lees en kyk: die idees wat jy vir die werk nodig het.",
+  'ob6.means.guided': "Kyk hoe: die simulator doen die werk en wys jou elke stap. Niks word gemerk nie.",
+  'ob6.means.practice': "Probeer self: wenke is aan en foute is reg. Slaag om die regte werk oop te maak.",
+  'ob6.means.job': "Die regte werk: op jou eie, geen wenke, met 'n tydsbeperking. Dit tel vir jou punt.",
+  'ob6.means.quiz': "Onderwerpvasvra: toets wat jy weet voor die volgende onderwerp.",
+  'ob6.order': "Doen dit in volgorde: kyk hoe dit gedoen word, probeer dit met wenke, doen dan die regte werk.",
+  'ob6.doNext': "Doen dit volgende",
+  'ob6.jobLocked': "Gaan oop wanneer jy \"Probeer\" slaag",
+  'ob6.wrap.passedNext': "Mooi so. Gaan voort met die volgende stap.",
+  'ob6.wrap.passed': "Mooi so. Probeer weer vir 'n beter punt, of gaan terug na die kursus.",
+  'ob6.wrap.notYet': "Nog nie geslaag nie. Kyk na die gemerkte stappe hieronder en probeer weer, of kyk eers hoe dit gedoen word.",
+  'ob6.watchHow': "Kyk hoe dit gedoen word",
+  'ob6.backToCourse': "Terug na die kursus",
 };
 
 export default af;

@@ -5805,6 +5805,23 @@ const zu: Messages = {
   'cls.joinClosed': "Ukujoyina kuvaliwe",
   'cls.joinOpen': "Abafundi bangajoyina ngekhodi",
   'atp.headcountSave': "Gcina inani",
+  'ob6.contents': "Okuqukethwe yisifundo",
+  'ob6.contentsLead': "{done} kwezinyathelo ezingu-{n} kuqediwe. Thinta noma yisiphi isinyathelo ukuya kuso.",
+  'ob6.youAreHere': "ulapha",
+  'ob6.goal': "Inhloso yakho",
+  'ob6.means.lesson': "Funda ubuke: imibono oyidingayo emisebenzini.",
+  'ob6.means.guided': "Buka indlela: isilingisi senza umsebenzi sikukhombise isinyathelo ngasinye. Akukho okumakwayo.",
+  'ob6.means.practice': "Zama wena: amathiphu avuliwe futhi amaphutha alungile. Phumelela ukuze uvule umsebenzi wangempela.",
+  'ob6.means.job': "Umsebenzi wangempela: wedwa, awekho amathiphu, unesikhathi. Ubalwa kumamaki akho.",
+  'ob6.means.quiz': "Imibuzo yesihloko: hlola okwaziyo ngaphambi kwesihloko esilandelayo.",
+  'ob6.order': "Kwenze ngokulandelana: buka indlela, zama ngamathiphu, bese wenza umsebenzi wangempela.",
+  'ob6.doNext': "Yenza lokhu okulandelayo",
+  'ob6.jobLocked': "Iyavuleka uma uphumelela u-\"Zama\"",
+  'ob6.wrap.passedNext': "Wenze kahle. Qhubeka nesinyathelo esilandelayo.",
+  'ob6.wrap.passed': "Wenze kahle. Zama futhi uthole amamaki angcono, noma ubuyele esifundweni.",
+  'ob6.wrap.notYet': "Akukaphumeleli. Buka izinyathelo ezimakwe ngezansi, bese uzama futhi, noma ubuke indlela kuqala.",
+  'ob6.watchHow': "Buka ukuthi kwenziwa kanjani",
+  'ob6.backToCourse': "Buyela esifundweni",
 };
 
 export default zu;

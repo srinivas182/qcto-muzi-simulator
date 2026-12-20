@@ -12,7 +12,7 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'sh
  * OB-5c (20 Dec 2026): joining, consent and the person's own account and sign-in settings ("account"). Loaded for
  * everyone with the learner and play parts; split off because the learner part reached 14.4 KB.
  */
-export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr', 'ph'] as const; // 'ph' (5c-4): the check-in phone and the door page // 'qd' (5c-2): the learner's QCTO details
+export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr', 'ph', 'ob6'] as const; // 'ob6' (OB-6): the learning journey's plain words // 'ph' (5c-4): the check-in phone and the door page // 'qd' (5c-2): the learner's QCTO details
 
 /**
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
