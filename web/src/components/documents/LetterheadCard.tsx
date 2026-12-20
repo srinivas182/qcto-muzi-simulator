@@ -146,8 +146,9 @@ function ImageSlot({ which, on, onDone, onError, signatory }: { which: 'logo' | 
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [pad, setPad] = useState<'draw' | 'type' | null>(null);
+  const [rev, setRev] = useState(0); // 20 Dec 2026 (Srini): a new image shows at once, without reloading the page
   // 20 Dec 2026: a preview of what is on file, not just a "Replace" button.
-  const preview = useQuery({ queryKey: ['letterhead-image', which, on], enabled: on, staleTime: Infinity,
+  const preview = useQuery({ queryKey: ['letterhead-image', which, on, rev], enabled: on, staleTime: Infinity,
     queryFn: async () => URL.createObjectURL(await apiBlobGet(`/letterhead/images/${which}`)) });
   const up = useMutation({
     mutationFn: async (file: Blob) => {
@@ -155,7 +156,7 @@ function ImageSlot({ which, on, onDone, onError, signatory }: { which: 'logo' | 
       body.append('file', file, which === 'signature' ? 'signature.png' : (file as File).name ?? 'logo.png');
       return (await api<{ data: LetterheadData }>(`/letterhead/images/${which}`, { method: 'POST', body })).data;
     },
-    onSuccess: (d) => { setPad(null); onDone(d); }, onError,
+    onSuccess: (d) => { setPad(null); setRev((r) => r + 1); onDone(d); }, onError,
   });
   const rm = useMutation({ mutationFn: async () => (await api<{ data: LetterheadData }>(`/letterhead/images/${which}`, { method: 'DELETE' })).data, onSuccess: onDone, onError });
   return (

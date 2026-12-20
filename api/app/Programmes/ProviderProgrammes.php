@@ -175,7 +175,7 @@ final class ProviderProgrammes
     private function assertEnabled(Tenant $tenant): void
     {
         if (! $tenant->allowsProgrammeAdditions()) {
-            throw new AccessDeniedHttpException('Adding your own outcomes is not switched on for your academy. Ask SimuWork HQ to switch it on.');
+            throw new AccessDeniedHttpException('Adding your own outcomes is not switched on for your academy. Ask '.config('app.name').' HQ to switch it on.');
         }
     }
 

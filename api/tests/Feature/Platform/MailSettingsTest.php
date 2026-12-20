@@ -55,7 +55,7 @@ final class MailSettingsTest extends AccessTestCase
         $this->assertSame($user->email, $res['to']);
         $sent = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
         $this->assertCount(1, $sent);
-        $this->assertStringContainsString('Mayura Consultancy Services', $sent[0]->toString());
+        $this->assertStringContainsString('Mayura Consultancy Services', quoted_printable_decode($sent[0]->toString()));
     }
 
     public function test_the_setup_checklist_lists_each_step_with_where_to_do_it(): void

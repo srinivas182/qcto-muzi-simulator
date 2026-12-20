@@ -37,4 +37,13 @@ describe('CS-1 academy staff', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(body(calls, 'PUT', '/team/u1')).toEqual({ role: 'facilitator', centres: null }));
   });
+  it('says when an invitation email could not be sent and sends it again', async () => {
+    const failed: TeamData = { ...data, invited: [{ ...data.invited[0]!, mail: { sent_at: null, failed_at: '2026-12-20T12:00:00Z', error: 'sender is not valid', message_id: null } }] };
+    const calls = mockApi({ '/team': { data: failed }, '/team/invitations/i1/resend': { data } }, session({ permissions: ['staff.manage'], navigation: nav('admin', 'admin.team') }));
+    renderAt('/admin/team');
+    const row = await screen.findByRole('listitem', { name: 'Sipho Khumalo' });
+    expect(row).toHaveTextContent('Invitation email not sent: sender is not valid');
+    fireEvent.click(within(row).getByRole('button', { name: 'Send again' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/team/invitations/i1/resend'))).toBe(true));
+  });
 });

@@ -21,7 +21,7 @@ export function PdfPreview({ path, title, filename, onClose }: { path: string; t
   return (
     <Drawer open onClose={onClose} title={title} subtitle={t('pdf.sub')} width="max-w-4xl"
       footer={url ? <a href={url} download={filename} className="inline-flex"><Button icon={<Download className="size-4" />}>{t('pdf.download')}</Button></a> : undefined}>
-      {failed ? <p role="alert" className="text-[13px] text-danger">{t('pdf.failed')}</p>
+      {failed ? <p role="alert" className="text-[13px] text-[#B42318]">{t('pdf.failed')}</p>
         : url ? <iframe src={url} title={title} className="h-[75vh] w-full rounded-xl border border-line bg-white" />
           : <Skeleton className="h-[75vh] rounded-xl" />}
     </Drawer>

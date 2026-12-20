@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Access;
 
 use App\Http\Controllers\Controller;
 use App\Identity\AcademyStaff;
+use App\Models\Invitation;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
@@ -35,6 +36,16 @@ final class AcademyStaffController extends Controller
         $this->staff->invite($tenant, $data['name'], $data['email'], $data['role'], $centres, $this->actor($request));
 
         return response()->json(['data' => $this->staff->list()], 201);
+    }
+
+    /** 20 Dec 2026: send an invitation again, for example when the first email did not arrive. */
+    public function resend(Request $request, string $invitation): JsonResponse
+    {
+        /** @var Tenant $tenant */
+        $tenant = $this->context->tenant();
+        $this->staff->resend($tenant, Invitation::query()->findOrFail($invitation), $this->actor($request));
+
+        return response()->json(['data' => $this->staff->list()]);
     }
 
     public function update(Request $request, string $user): JsonResponse

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Learners;
 
 use App\Audit\AuditLogger;
+use App\Identity\InvitationMail;
 use App\Identity\InvitationService;
 use App\Identity\Messaging\SmsChannel;
 use App\Identity\PhoneNumber;
@@ -12,10 +13,8 @@ use App\Models\Invitation;
 use App\Models\Learner;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Notifications\InvitationLink;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -148,10 +147,10 @@ final class LearnerDirectory
         $channel = 'link';
         try {
             if ($learner->phone !== null && $this->sms->isConfigured()) {
-                $this->sms->sendText($learner->phone, "{$tenant->name}: you are invited to SimuWork. Join here: {$created['url']}");
+                $this->sms->sendText($learner->phone, "{$tenant->name}: you are invited to ".config('app.name').". Join here: {$created['url']}");
                 $channel = 'sms';
             } elseif ($learner->email !== null) {
-                Notification::route('mail', $learner->email)->notify(new InvitationLink($tenant->name, $created['url']));
+                InvitationMail::send($created['invitation'], $tenant->name, $created['url']);
                 $channel = 'email';
             } else {
                 Log::info('Learner invitation created; no SMS provider configured, share the link.', ['learner' => $learner->id]);

@@ -11,6 +11,7 @@ use App\Notifications\InvitationLink;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Testing\Fakes\NotificationFake;
 
 /** CS-1: an academy invites staff with a role in every centre or chosen centres, and changes it later. */
 final class AcademyStaffTest extends AccessTestCase
@@ -36,6 +37,7 @@ final class AcademyStaffTest extends AccessTestCase
         $list = $this->fresh()->postJson($this->url('/team'), ['name' => 'Lerato Dube', 'email' => 'Lerato@Ubuntu.test', 'role' => 'facilitator', 'centres' => [$this->soweto]], $this->bearer($this->admin))
             ->assertCreated()->json('data');
         $this->assertSame([['id' => $this->soweto, 'name' => 'Soweto']], $list['invited'][0]['centres']);
+        $this->assertNotNull($list['invited'][0]['mail']['sent_at']); // 20 Dec 2026: the email was handed over
         $this->assertContains('facilitator', array_column($list['roles'], 'key'));
         $this->assertNotContains('learner', array_column($list['roles'], 'key'));
         $this->assertSame(['Soweto', 'Durban'], array_slice(array_column($list['centres'], 'name'), -2));
@@ -62,6 +64,33 @@ final class AcademyStaffTest extends AccessTestCase
         $row = collect($this->fresh()->putJson($this->url("/team/{$lerato->id}"), ['role' => 'assessor', 'centres' => null], $this->bearer($this->admin))->assertOk()->json('data.staff'))->firstWhere('id', $lerato->id);
         $this->assertNull($row['centres']);
         $this->assertSame('assessor', $row['roles'][0]['key']);
+    }
+
+    /** Srini, 20 Dec 2026: "the invite email to staff didn't go". A failed email is shown with its reason and can be sent again. */
+    public function test_an_invitation_email_that_could_not_be_sent_says_why_and_can_be_sent_again(): void
+    {
+        Notification::swap(new class extends NotificationFake
+        {
+            public function sendNow($notifiables, $notification, ?array $channels = null): void
+            {
+                throw new \RuntimeException('Unable to send an email: sender noreply@julocodesimulators.com is not valid (code 400). key xkeysib-abc123');
+            }
+        });
+        $list = $this->fresh()->postJson($this->url('/team'), ['name' => 'Sipho Khumalo', 'email' => 'sipho@ubuntu.test', 'role' => 'assessor'], $this->bearer($this->admin))
+            ->assertCreated()->json('data');
+        $mail = $list['invited'][0]['mail'];
+        $this->assertNull($mail['sent_at']);
+        $this->assertStringContainsString('sender noreply@julocodesimulators.com is not valid', (string) $mail['error']);
+        $this->assertStringNotContainsString('abc123', (string) $mail['error']); // no key in the reason
+
+        Notification::fake();
+        $old = $list['invited'][0]['id'];
+        $list = $this->fresh()->postJson($this->url("/team/invitations/{$old}/resend"), [], $this->bearer($this->admin))->assertOk()->json('data');
+        $this->assertCount(1, $list['invited']);
+        $this->assertNotSame($old, $list['invited'][0]['id']); // a new link; the old one stops working
+        $this->assertNotNull($list['invited'][0]['mail']['sent_at']);
+        Notification::assertSentOnDemand(InvitationLink::class);
+        $this->fresh()->postJson($this->url("/team/invitations/{$old}/resend"), [], $this->bearer($this->admin))->assertUnprocessable();
     }
 
     public function test_staff_invitations_are_checked(): void

@@ -336,6 +336,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/team', [AcademyStaffController::class, 'index'])->name('academy-team.index');
                 Route::post('/team', [AcademyStaffController::class, 'store'])->middleware('throttle:20,1')->name('academy-team.store');
                 Route::put('/team/{user}', [AcademyStaffController::class, 'update'])->whereUuid('user')->name('academy-team.update');
+                Route::post('/team/invitations/{invitation}/resend', [AcademyStaffController::class, 'resend'])->whereUuid('invitation')->middleware('throttle:10,1')->name('academy-team.resend');
             });
             Route::post('/staff/today/nudge-quiet', [StaffController::class, 'nudgeQuiet'])->middleware(['permission:learners.manage', 'throttle:5,1'])->name('staff.today.nudge'); // U3-1
             Route::get('/reports/provider', [ReportsController::class, 'provider'])->middleware('permission:reports.view')->name('reports.provider');

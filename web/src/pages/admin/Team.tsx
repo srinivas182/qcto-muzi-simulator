@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Pencil, UserPlus } from 'lucide-react';
+import { Building2, MailCheck, MailX, Pencil, Send, UserPlus } from 'lucide-react';
 import { Badge, Button, Card, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 type Centre = { id: string; name: string };
 type Person = { id: string; name: string; email: string | null; phone: string | null; joined: boolean; roles: { key: string; name: string }[]; centres: Centre[] | null };
-type Invited = { id: string; name: string; email: string | null; role: string; centres: Centre[] | null; expires_at: string };
+type Mail = { sent_at: string | null; failed_at: string | null; error: string | null; message_id: string | null };
+type Invited = { id: string; name: string; email: string | null; role: string; centres: Centre[] | null; expires_at: string; mail?: Mail };
 export type TeamData = { staff: Person[]; invited: Invited[]; roles: { key: string; name: string }[]; centres: Centre[] };
 
 const KEY = ['academy-team'] as const;
@@ -19,6 +20,14 @@ const KEY = ['academy-team'] as const;
 export default function Team() {
   const { t } = useI18n();
   const q = useQuery({ queryKey: KEY, queryFn: async () => (await api<{ data: TeamData }>('/team')).data });
+  const qc = useQueryClient();
+  const toast = useToast();
+  // 20 Dec 2026 (Srini): each invitation says whether its email went, or why not, and can be sent again.
+  const resend = useMutation({
+    mutationFn: async (i: Invited) => (await api<{ data: TeamData }>(`/team/invitations/${i.id}/resend`, { method: 'POST' })).data,
+    onSuccess: (d, i) => { qc.setQueryData(KEY, d); toast(t('team.sent', { email: i.email ?? '' })); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
   const [edit, setEdit] = useState<Person | 'new' | null>(null);
   const d = q.data;
   const roleName = (key: string) => d?.roles.find((r) => r.key === key)?.name ?? key;
@@ -34,9 +43,15 @@ export default function Team() {
               <h2 className="text-[15px] font-bold text-ink">{t('team.invited')}</h2>
               <ul className="mt-2 divide-y divide-line">
                 {d.invited.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[14px]">
-                    <span><span className="font-semibold text-ink">{i.name}</span> <span className="text-muted">{i.email}</span></span>
-                    <span className="flex items-center gap-2 text-[13px] text-muted">{roleName(i.role)} · {where(i.centres)} <Badge tone="warning">{t('team.notJoined')}</Badge></span>
+                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[14px]" aria-label={i.name}>
+                    <span className="min-w-0">
+                      <span className="font-semibold text-ink">{i.name}</span> <span className="text-muted">{i.email}</span>
+                      {i.mail?.failed_at ? <span className="mt-0.5 flex items-start gap-1.5 text-[12.5px] text-[#B42318]"><MailX className="mt-0.5 size-3.5 shrink-0" aria-hidden />{t('team.mailFailed', { reason: i.mail.error ?? '' })}</span>
+                        : i.mail?.sent_at ? <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted"><MailCheck className="size-3.5 text-[#0B7A5C]" aria-hidden />{t('team.mailSent', { time: new Date(i.mail.sent_at).toLocaleString() })}</span> : null}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted">{roleName(i.role)} · {where(i.centres)} <Badge tone="warning">{t('team.notJoined')}</Badge>
+                      <Button size="sm" variant="ghost" icon={<Send className="size-3.5" />} loading={resend.isPending && resend.variables?.id === i.id} onClick={() => resend.mutate(i)}>{t('team.resend')}</Button>
+                    </span>
                   </li>
                 ))}
               </ul>
