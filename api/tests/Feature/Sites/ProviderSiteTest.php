@@ -101,7 +101,7 @@ final class ProviderSiteTest extends AccessTestCase
     {
         $this->get($this->site())->assertRedirect('/sign-in');
         // The academy exists but has not published: its own page says so, with sign-in and the locked footer (not a bare "not found").
-        $this->get($this->site('/apply'))->assertNotFound()->assertSee("website is not published yet.", false)->assertSee('href="/sign-in"', false)
+        $this->get($this->site('/apply'))->assertNotFound()->assertSee('website is not published yet.', false)->assertSee('href="/sign-in"', false)
             ->assertSee('Developed and Maintained by Mayura Consultancy Services')->assertSee('noindex')->assertHeader('Cache-Control', 'no-store, private'); // never cached: it changes the moment the academy publishes
         $this->get($this->site('/apply?lang=zu'))->assertNotFound()->assertSee('ayikashicilelwa');
         $this->get('http://nobody.simuwork.test/apply')->assertNotFound()->assertDontSee('not published yet'); // no academy at this address
