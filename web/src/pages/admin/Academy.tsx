@@ -15,6 +15,7 @@ import { useI18n } from '../../lib/i18n';
 
 const AddonsCard = lazy(() => import('../../components/billing/AddonsCard')); // U7-6
 const LetterheadCard = lazy(() => import('../../components/documents/LetterheadCard')); // SF-3a
+const LegalCard = lazy(() => import('../../components/legal/LegalCard')); // OB-5b
 
 /** The provider's own company, accreditation, contact and billing details. */
 export default function Academy() {
@@ -51,6 +52,7 @@ export default function Academy() {
       )}
       {p ? <ProviderDetailsForm key={p.id} provider={p} scope="provider" editable onSave={save} errors={errors} /> : <Skeleton className="h-96" />}
       <Suspense fallback={null}><LetterheadCard /></Suspense>
+      <Suspense fallback={null}><LegalCard /></Suspense>
       <CameraChecksCard />
       <RoleplayCard />
       <AssistantCard />

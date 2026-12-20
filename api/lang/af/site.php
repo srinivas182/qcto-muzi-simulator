@@ -81,4 +81,6 @@ return [
     'thanks_next_title' => 'Wat gebeur nou',
     'thanks_email' => 'Hou jou foon naby: die akademie sal jou kontak.',
     'thanks_try' => 'Probeer intussen \'n werksimulator',
+    // OB-5b: legal pages
+    'terms_link' => 'Gebruiksvoorwaardes', 'privacy_link' => 'POPIA-kennisgewing (privaatheid)', 'read_privacy' => 'Lees ons POPIA-kennisgewing',
 ];

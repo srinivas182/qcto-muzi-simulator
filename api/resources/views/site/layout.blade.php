@@ -74,6 +74,7 @@
   <div class="base">
     <span>© {{ date('Y') }} {{ $b['display_name'] }}</span>
     <nav class="lang" aria-label="{{ $t('language') }}">@foreach ($langs as $code => $name)<a href="{{ $langHref($code) }}" @if ($code === $L) aria-current="true" @endif>{{ $name }}</a>@endforeach</nav>
+    <nav class="legal" aria-label="{{ $t('privacy_link') }}"><a href="/terms">{{ $t('terms_link') }}</a> · <a href="/privacy">{{ $t('privacy_link') }}</a></nav>
     <a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a>
   </div>
 </div></footer>

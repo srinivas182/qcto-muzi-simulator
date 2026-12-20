@@ -82,4 +82,6 @@ return [
     'thanks_next_title' => 'What happens next',
     'thanks_email' => 'Keep your phone close: the academy will contact you.',
     'thanks_try' => 'While you wait, try a job simulator',
+    // OB-5b: legal pages
+    'terms_link' => 'Terms of Use', 'privacy_link' => 'POPIA notice (privacy)', 'read_privacy' => 'Read our POPIA notice',
 ];

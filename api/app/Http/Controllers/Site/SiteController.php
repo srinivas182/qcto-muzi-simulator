@@ -9,6 +9,7 @@ use App\Branding\BrandingService;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Sites\Applications;
+use App\Sites\LegalPages;
 use App\Sites\PlatformLanding;
 use App\Sites\ProviderSite;
 use App\Sites\SitePages;
@@ -22,6 +23,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -192,6 +194,18 @@ final class SiteController extends Controller
         }
 
         return null;
+    }
+
+    /** OB-5b: the academy's Terms of Use (/terms) or POPIA notice (/privacy), shown even before its website is published. */
+    public function legal(Request $request, LegalPages $legal): Response
+    {
+        $doc = $request->routeIs('site.terms') ? 'terms' : 'privacy';
+        $tenant = $this->context->tenant();
+        $brand = $tenant !== null ? $this->branding->present($tenant) : ['display_name' => (string) config('app.name'), 'logo_url' => null, 'primary' => '#4B45D6'];
+        $page = $legal->get($tenant, $doc);
+        $updated = $page['updated_at'] !== null ? Carbon::parse($page['updated_at'])->format('j F Y') : '1 December 2026';
+
+        return $this->html(view('site.legal', ['brand' => $brand, 'doc' => $doc, 'html' => $legal->html($tenant, $doc), 'updated' => $updated])->render());
     }
 
     /** @param array<string, mixed> $site */

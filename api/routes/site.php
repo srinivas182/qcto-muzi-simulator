@@ -15,6 +15,8 @@ Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): voi
     Route::post('/apply/id', [SiteController::class, 'scan'])->middleware('throttle:20,1')->name('site.scan'); // U7-3a
     Route::post('/apply', [SiteController::class, 'submit'])->middleware('throttle:20,1')->name('site.submit');
     Route::post('/demo', [DemoController::class, 'store'])->middleware('throttle:10,1')->name('site.demo'); // OB-1: the platform's "Book a demo"
+    Route::get('/terms', [SiteController::class, 'legal'])->name('site.terms'); // OB-5b
+    Route::get('/privacy', [SiteController::class, 'legal'])->name('site.privacy');
     Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('site.sitemap');
     Route::get('/robots.txt', [SiteController::class, 'robots'])->name('site.robots');
 });

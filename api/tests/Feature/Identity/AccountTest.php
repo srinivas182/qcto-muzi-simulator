@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Identity;
 
 use App\Models\User;
+use App\Notifications\PlatformMessage;
 use App\Notifications\ResetPasswordLink;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
@@ -112,5 +113,16 @@ final class AccountTest extends IdentityTestCase
         $this->postJson($this->url('/auth/password/forgot'), ['email' => 'nobody@example.com'])->assertStatus(202);
 
         Notification::assertNothingSent();
+    }
+
+    public function test_forgot_password_for_a_phone_sign_in_learner_explains_how_to_sign_in(): void
+    {
+        Notification::fake();
+        $learner = $this->userIn($this->ubuntu, ['email' => 'thabo@example.com', 'phone' => '+27825550199', 'password' => null]);
+
+        $this->postJson($this->url('/auth/password/forgot'), ['email' => 'thabo@example.com'])->assertStatus(202);
+
+        Notification::assertNotSentTo($learner, ResetPasswordLink::class);
+        Notification::assertSentTo($learner, PlatformMessage::class, fn (PlatformMessage $m) => $m->subject === 'How you sign in' && str_contains($m->lines[0], '••• 199'));
     }
 }

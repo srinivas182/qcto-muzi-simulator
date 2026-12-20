@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Identity;
 
 use App\Audit\AuditLogger;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserConsent;
+use App\Sites\LegalPages;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 
 /**
@@ -15,13 +18,21 @@ use Illuminate\Http\Request;
  */
 final class ConsentService
 {
-    /** @return array<string, string> purpose => current version */
-    public function current(): array
+    /**
+     * @return array<string, string> purpose => current version. OB-5b: an academy that edits its terms or POPIA notice
+     *                               adds its own edit number, so its people are asked to agree again.
+     */
+    public function current(?User $user = null): array
     {
         /** @var array<string, string> $versions */
         $versions = config('identity.consents', []);
+        $tenant = $user !== null && $user->tenant_id !== null ? Tenant::query()->find($user->tenant_id) : app(TenantContext::class)->tenant();
+        $out = [];
+        foreach ($versions as $purpose => $base) {
+            $out[$purpose] = LegalPages::consentVersion($tenant, $purpose, $base);
+        }
 
-        return $versions;
+        return $out;
     }
 
     /** @return list<string> purposes the user still has to agree to */
@@ -29,11 +40,12 @@ final class ConsentService
     {
         $outstanding = [];
 
-        foreach ($this->current() as $purpose => $version) {
+        foreach ($this->current($user) as $purpose => $version) {
             $latest = UserConsent::query()
                 ->where('user_id', $user->id)
                 ->where('purpose', $purpose)
                 ->latest()
+                ->orderByDesc('id') // two decisions in the same second: the later one (ids are time-ordered)
                 ->first();
 
             if ($latest === null || ! $latest->granted || $latest->version !== $version) {
@@ -49,7 +61,7 @@ final class ConsentService
         $consent = new UserConsent([
             'user_id' => $user->id,
             'purpose' => $purpose,
-            'version' => $this->current()[$purpose] ?? config('identity.optional_consents.'.$purpose, 'unversioned'),
+            'version' => $this->current($user)[$purpose] ?? config('identity.optional_consents.'.$purpose, 'unversioned'),
             'granted' => $granted,
             'ip_address' => $request?->ip(),
             'user_agent' => $request ? mb_substr((string) $request->userAgent(), 0, 500) : null,
