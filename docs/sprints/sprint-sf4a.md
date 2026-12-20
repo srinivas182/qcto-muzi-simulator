@@ -100,3 +100,25 @@ blank official forms; they are used for their layout only and are not committed.
   date format (built as real dates shown yyyy/mm/dd), and the achievement-status values.
 - Tests: MictNlrdTest (columns, a full row cell by cell, leading zeros, missing lists, learnership number, permission),
   classExit.test.
+
+## SF-4a-1 report (delivered)
+- `practitioner_registrations` (RLS): per assessor and moderator and SETA (MICT by default): registration number, scope,
+  expiry, registration letter, signed SLA and its date. `tenants` gains the accreditation scope and letter.
+- `App\Verification\VerificationDocuments`: overview (who assesses or moderates here, from their roles' permissions),
+  save, file upload (PDF, JPEG or PNG of at most 8 MB, checked by content, stored encrypted), download (audited), and the
+  registration numbers for other exports. Expiry state: in date, expiring (60 days or less), expired, no number, no expiry.
+- The accreditation number and expiry stay where HQ records them (from the accreditation letter); the academy adds the
+  scope and the letter itself.
+- **NLRD (SF-4a-3) now fills the assessor's and moderator's registration numbers** from these records, and stops listing
+  them as missing once entered.
+- API (academy.manage): `GET /verification/documents`, `PATCH /verification/accreditation`,
+  `POST|GET /verification/accreditation/letter`, `PUT /verification/registrations/{user}/{role}`,
+  `POST|GET /verification/registrations/{user}/{role}/{letter|sla}`. Audited: registration saved, file uploaded, file viewed.
+- Web: **Quality assurance → Verification documents**: one count of what needs attention, the accreditation card and a
+  card per assessor/moderator with the form, state badge and the two files.
+- Gaps we fill: leaders keep registrations in spreadsheets or a document library with no link to the learner
+  records; here the numbers flow into the NLRD sheet and the verification report, and expiry is visible before a visit.
+  Proposed for later: email the academy 60, 30 and 7 days before an expiry; let assessors upload their own letter and SLA
+  from their profile; the same records for other SETAs (Services, CETA).
+- Tests: VerificationDocumentsTest (save, validation, file type, encrypted storage, download, audit, other academy,
+  permission), MictNlrdTest (numbers filled), verificationDocuments.test.tsx.

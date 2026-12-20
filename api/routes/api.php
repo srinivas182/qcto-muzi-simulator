@@ -92,6 +92,7 @@ use App\Http\Controllers\Api\V1\Providers\ProviderController;
 use App\Http\Controllers\Api\V1\Providers\TrainerPresenterController;
 use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Api\V1\Quality\VerificationController;
+use App\Http\Controllers\Api\V1\Quality\VerificationDocumentController;
 use App\Http\Controllers\Api\V1\Reports\AttemptReportController;
 use App\Http\Controllers\Api\V1\Reports\EnrolmentReportController;
 use App\Http\Controllers\Api\V1\Reports\MictSheetController;
@@ -578,6 +579,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::post('/learners/{learner}/reveal-id', [LearnerController::class, 'revealId'])->whereUuid('learner')
                 ->middleware(['permission:learners.reveal_id', 'throttle:30,1'])->name('learners.reveal-id');
             Route::get('/academy', [AcademyController::class, 'show'])->middleware('permission:academy.manage')->name('academy.show');
+            // SF-4a-1: verification documents (accreditation letter; assessors' and moderators' SETA registrations and SLAs)
+            Route::middleware('permission:academy.manage')->group(function (): void {
+                Route::get('/verification/documents', [VerificationDocumentController::class, 'index'])->name('verification.documents');
+                Route::patch('/verification/accreditation', [VerificationDocumentController::class, 'scope'])->middleware('throttle:30,1')->name('verification.accreditation');
+                Route::post('/verification/accreditation/letter', [VerificationDocumentController::class, 'uploadLetter'])->middleware('throttle:20,1')->name('verification.accreditation.upload');
+                Route::get('/verification/accreditation/letter', [VerificationDocumentController::class, 'letter'])->middleware('throttle:30,1')->name('verification.accreditation.letter');
+                Route::put('/verification/registrations/{user}/{role}', [VerificationDocumentController::class, 'save'])->whereIn('role', ['assessor', 'moderator'])->middleware('throttle:30,1')->name('verification.registration');
+                Route::post('/verification/registrations/{user}/{role}/{kind}', [VerificationDocumentController::class, 'upload'])->whereIn('role', ['assessor', 'moderator'])->whereIn('kind', ['letter', 'sla'])->middleware('throttle:20,1')->name('verification.registration.upload');
+                Route::get('/verification/registrations/{user}/{role}/{kind}', [VerificationDocumentController::class, 'download'])->whereIn('role', ['assessor', 'moderator'])->whereIn('kind', ['letter', 'sla'])->middleware('throttle:30,1')->name('verification.registration.file');
+            });
             Route::get('/academy/addons', [AddonController::class, 'show'])->middleware('permission:academy.manage')->name('academy.addons'); // U7-3c
             Route::put('/academy/addons', [AddonController::class, 'update'])->middleware(['permission:academy.manage', 'throttle:20,1'])->name('academy.addons.update');
             // The Centres page: every training centre's details (adding a centre is a purchase in Plan & seats).

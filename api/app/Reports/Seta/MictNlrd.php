@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Qcto\QctoCodes;
 use App\Qcto\QctoDetails;
 use App\Qcto\QctoRegister;
+use App\Verification\VerificationDocuments;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -29,7 +30,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 /**
  * SF-4a-3: MICT SETA's NLRD bulk-upload sheet for a class, in the 38 columns of MICT_Bulk_Upload-NLRD_Submission.xlsx
  * (headers kept exactly as MICT wrote them, spelling included, because the upload matches on them).
- * Codes are the SAQA/QCTO values the learner's QCTO details already hold. missing() lists, per learner, the
+ * Codes are the SAQA/QCTO values the learner's QCTO details already hold; registration numbers come from Verification documents. missing() lists, per learner, the
  * columns still empty that MICT needs, by MICT's own column names, so the academy fixes them before uploading.
  */
 final class MictNlrd
@@ -48,9 +49,6 @@ final class MictNlrd
 
     /** Extra columns once a learner is found competent. */
     private const ON_ACHIEVEMENT = ['ASSESSOR REGISTRATION NUMBER', 'ASSESSMENTS DATE', 'MODERATOR REGISTRATION NUMBER', 'MODERATION DATE', 'ACHIEVEMENT DATE'];
-
-    /** Registration numbers come with the assessor and moderator records (SF-4a-1); until then they show as missing. */
-    public const REGISTRATION_COLUMNS = ['ASSESSOR REGISTRATION NUMBER', 'MODERATOR REGISTRATION NUMBER'];
 
     public function __construct(private readonly AuditLogger $audit) {}
 
@@ -124,6 +122,9 @@ final class MictNlrd
         $assessed = AssessmentDecision::query()->whereIn('enrolment_id', $ids)->whereNull('withdrawn_at')->orderBy('declared_at')->get()->keyBy('enrolment_id');
         $moderated = Moderation::query()->whereIn('enrolment_id', $ids)->where('status', 'agreed')->whereNotNull('decided_at')->orderBy('decided_at')->get()->keyBy('enrolment_id');
         $classModeration = $moderated->last(); // learners outside the moderation sample take the class's moderation
+        // SF-4a-1: the assessor's and moderator's MICT registration numbers, from Verification documents
+        $assessorNo = VerificationDocuments::numbers($assessed->pluck('assessor_id')->filter()->values()->all(), 'assessor');
+        $moderatorNo = VerificationDocuments::numbers($moderated->pluck('moderator_id')->filter()->values()->all(), 'moderator');
         $project = $cohort->project_id !== null ? Project::query()->find($cohort->project_id) : null;
         $learnership = $project?->type === 'learnership';
         $qualification = $this->qualificationId($cohort);
@@ -154,8 +155,8 @@ final class MictNlrd
                 'QUALIFICATION ID' => $qualification, 'LEARNERSHIP REGISTRATIOJN NUMBER' => $learnership ? $project->contract_number : null,
                 'ACHIEVEMENT STATUS' => $competent ? 'Competent' : ($e->status === Enrolment::COMPLETED ? 'Not yet competent' : 'Enrolled'),
                 'TRAINING PROVIDER' => $provider,
-                'ASSESSOR REGISTRATION NUMBER' => null, 'ASSESSMENTS DATE' => $this->ymd($decision?->declared_at),
-                'MODERATOR REGISTRATION NUMBER' => null, 'MODERATION DATE' => $this->ymd($moderation?->decided_at),
+                'ASSESSOR REGISTRATION NUMBER' => $decision !== null ? ($assessorNo[$decision->assessor_id] ?? null) : null, 'ASSESSMENTS DATE' => $this->ymd($decision?->declared_at),
+                'MODERATOR REGISTRATION NUMBER' => $moderation?->moderator_id !== null ? ($moderatorNo[$moderation->moderator_id] ?? null) : null, 'MODERATION DATE' => $this->ymd($moderation?->decided_at),
                 'ACHIEVEMENT DATE' => $competent ? $this->ymd($e->sor_issued_on) : null,
                 'HOME ADDRESS LINE 1' => $home['line1'] ?? null, 'HOME ADDRESS LINE 2' => $home['line2'] ?? null, 'HOME ADDRESS LINE3' => $home['line3'] ?? null,
                 'PROVINCE' => $l->province_code, 'HOME ADDRESS POSTAL CODE' => $home['postal_code'] ?? null,

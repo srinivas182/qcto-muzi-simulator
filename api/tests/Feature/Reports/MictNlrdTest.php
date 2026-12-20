@@ -13,6 +13,7 @@ use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\PractitionerRegistration;
 use App\Models\Project;
 use App\Programmes\GuideImporter;
 use App\Reports\Seta\MictNlrd;
@@ -31,12 +32,15 @@ final class MictNlrdTest extends AccessTestCase
 
     private string $cohort;
 
+    private string $assessor;
+
     protected function setUp(): void
     {
         parent::setUp();
         app(GuideImporter::class)->import(publish: true);
         app(TenantContext::class)->clear();
         [$assessor, $this->admin] = $this->person($this->ubuntu, 'tp_admin');
+        $this->assessor = $assessor->id;
         DB::table('tenants')->where('id', $this->ubuntu->id)->update(['accreditation_number' => 'MICT/ACC/0042', 'legal_name' => 'Ubuntu Skills Academy (Pty) Ltd']);
         $programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
         $package = Package::query()->create(['code' => 'ts', 'name' => 'TS', 'programme_id' => $programme, 'includes_simulators' => true, 'includes_courses' => true, 'billing' => 'term', 'term_months' => 12, 'min_seats' => 1]);
@@ -91,6 +95,12 @@ final class MictNlrdTest extends AccessTestCase
 
         [, $learner] = $this->person($this->ubuntu, 'learner');
         $this->fresh()->get($this->url("/cohorts/{$this->cohort}/mict/nlrd.xlsx"), $this->bearer($learner))->assertForbidden();
+
+        // SF-4a-1: once the assessor's MICT registration is on Verification documents, it fills the column.
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => PractitionerRegistration::query()->create(['user_id' => $this->assessor, 'role' => 'assessor', 'registration_number' => 'MICT-ASS-1234']));
+        $this->assertSame(['MODERATOR REGISTRATION NUMBER', 'MODERATION DATE'], $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/mict"), $h)->json('data.nlrd.missing.0.columns'));
+        $s = $this->sheet($this->fresh()->get($this->url("/cohorts/{$this->cohort}/mict/nlrd.xlsx"), $h)->getContent());
+        $this->assertSame('MICT-ASS-1234', $s->getCell('Y2')->getValue());
     }
 
     public function test_a_learnership_class_needs_its_registration_number(): void
