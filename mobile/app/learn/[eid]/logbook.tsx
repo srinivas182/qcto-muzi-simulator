@@ -11,6 +11,7 @@ import { useI18n } from '../../../src/lib/i18n';
 import { compressPhoto } from '../../../src/lib/photo';
 import { Camera, Check, WifiOff } from '../../../src/ui/icons';
 import { Button, Card, radius, Screen, space, T, useTheme } from '../../../src/ui';
+import { intlLocale } from '@simuwork/core';
 
 type Waiting = CheckIn & { photo?: string };
 const KEY = (eid: string) => `sw.logbook.${eid}`;
@@ -50,7 +51,7 @@ export default function LogbookScreen() {
     return NetInfo.addEventListener((s) => { if (s.isConnected) void flush(); });
   }, [flush]);
   const v = q.data?.data;
-  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <Screen title={t('as.lb.title')} subtitle={t('as.lb.lead')} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       {!v ? null : !v.workplace ? <T tone="muted">{t('as.lb.noPlacement')}</T> : (
@@ -121,7 +122,7 @@ function CheckInForm({ eid, v, onDone }: { eid: string; v: LogbookView; onDone: 
         {days.map((d) => (
           <Pressable key={d} accessibilityRole="radio" accessibilityState={{ checked: day === d }} onPress={() => setDay(d)}
             style={[styles.chip, { borderColor: day === d ? c.brand : c.line, backgroundColor: day === d ? c.brandSoft : 'transparent' }]}>
-            <T variant="caption" style={{ fontWeight: '700' }}>{new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}</T>
+            <T variant="caption" style={{ fontWeight: '700' }}>{new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric' })}</T>
           </Pressable>
         ))}
       </View>

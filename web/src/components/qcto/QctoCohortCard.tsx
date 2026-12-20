@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileSpreadsheet } from 'lucide-react';
-import { QCTO_CODES, type CohortDetail, type QctoCheck } from '@simuwork/core';
+import { QCTO_CODES, type CohortDetail, type QctoCheck, intlLocale } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, cx, inputClass, Switch, useToast } from '../ui';
 import { api, downloadFile } from '../../lib/api';
@@ -22,7 +22,7 @@ export function QctoCohortCard({ cohort, manage, download, onPatch }: { cohort: 
   const left = cohort.qcto_days_left ?? 0;
   const submitted = cohort.qcto_submitted_at !== null;
   const tone = submitted ? 'success' : left <= 0 ? 'danger' : left <= 5 ? 'warning' : 'neutral';
-  const due = cohort.qcto_due_on ? new Date(cohort.qcto_due_on).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const due = cohort.qcto_due_on ? new Date(cohort.qcto_due_on).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const incomplete = c ? c.learners.filter((l) => l.missing.length > 0) : [];
 
   const get = async () => {

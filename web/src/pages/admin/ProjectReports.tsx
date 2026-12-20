@@ -4,6 +4,7 @@ import { Badge, Button, Card, cx, inputClass, useToast } from '../../components/
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import type { Project } from './projectTypes';
+import { intlLocale } from '@simuwork/core';
 
 type Doc = { id: string; number: string; subject: string | null; status: 'draft' | 'final'; missing: string[]; created_at: string | null };
 
@@ -57,7 +58,7 @@ export default function ProjectReports({ project }: { project: Project }) {
               <ul className="mt-1 flex flex-wrap gap-2">
                 {of(s.key).map((d) => (
                   <li key={d.id}><button type="button" className="font-semibold text-brand hover:underline" onClick={() => void downloadFile(`/projects/${project.id}/reports/${d.id}/file`, `${d.number}.pdf`)}>
-                    {d.number} · {t(d.status === 'final' ? 'prp.isFinal' : 'prp.isDraft')}{d.created_at ? ` · ${new Date(d.created_at).toLocaleDateString(locale)}` : ''}</button></li>
+                    {d.number} · {t(d.status === 'final' ? 'prp.isFinal' : 'prp.isDraft')}{d.created_at ? ` · ${new Date(d.created_at).toLocaleDateString(intlLocale(locale))}` : ''}</button></li>
                 ))}
               </ul>
             )}
@@ -80,7 +81,7 @@ export default function ProjectReports({ project }: { project: Project }) {
           return (
             <li key={tr.id} className="flex flex-wrap items-center gap-2 py-2" aria-label={tr.name}>
               <span className="font-semibold text-ink">{tr.name}</span>
-              {tr.pack_downloaded_at && <span className="text-muted">{t('prp.packMade', { date: new Date(tr.pack_downloaded_at).toLocaleDateString(locale) })}</span>}
+              {tr.pack_downloaded_at && <span className="text-muted">{t('prp.packMade', { date: new Date(tr.pack_downloaded_at).toLocaleDateString(intlLocale(locale)) })}</span>}
               <span className="ml-auto">
                 {tr.ready ? <Button size="sm" loading={pack.isPending && pack.variables === tr.id} onClick={() => pack.mutate(tr.id)}>{t('prp.pack')}</Button>
                   : <span className="text-muted">{t('prp.packWaiting', { n: missing })}</span>}

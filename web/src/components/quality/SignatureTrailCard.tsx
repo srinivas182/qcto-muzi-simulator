@@ -5,6 +5,7 @@ import { Button, Card, useToast } from '../ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import type { MessageKey } from '@simuwork/core';
+import { intlLocale } from '@simuwork/core';
 
 type State = 'signed' | 'waiting' | 'outdated' | 'not_started' | 'na';
 type Item = { key: string; state: State; who?: string; name?: string | null; at?: string; via?: string | null; days?: number; signed_days?: number | null;
@@ -68,7 +69,7 @@ function ItemRow({ item, enrolmentId, cohortId, manage, queryKey }: { item: Item
     onSuccess: (d) => { qc.setQueryData(queryKey, d); toast(t('sgt.sent')); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
-  const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   const label = t(itemKey(item.key));
   const icon = item.state === 'signed' ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#1F7A4D]" aria-hidden />
     : item.state === 'outdated' ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[#8A5A00]" aria-hidden />

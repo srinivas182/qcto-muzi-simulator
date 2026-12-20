@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { CheckCircle2, Copy, Eye, FileUp, MessageCircle, Plus, Search, Send, UserMinus, UserPlus, Users } from 'lucide-react';
-import { checkSaId, HOME_LANGUAGES, type ImportReport, type LearnerItem, type LearnerStatus, type QctoDetails } from '@simuwork/core';
+import { checkSaId, HOME_LANGUAGES, type ImportReport, type LearnerItem, type LearnerStatus, type QctoDetails, intlLocale } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, cx, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, Switch, useToast } from '../../components/ui';
 import { readLearnerFile, TEMPLATE_CSV, type ImportRow } from '../../components/learners/importFile';
@@ -206,7 +206,7 @@ function LearnerDrawer({ learner, manage, reveal, onClose }: { learner: LearnerI
         {row(t('lrn.f.phone'), localPhone(learner.phone))}
         {row(t('lrn.f.email'), learner.email)}
         {row(t('lrn.f.lang'), learner.home_language && t(`lrn.lang.${learner.home_language}` as MessageKey))}
-        {row(t('lrn.f.joined'), learner.joined_at && new Date(learner.joined_at).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }))}
+        {row(t('lrn.f.joined'), learner.joined_at && new Date(learner.joined_at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' }))}
       </dl>
       {number && <p className="mt-2 text-[12px] text-muted">{t('lrn.revealNote')}</p>}
       <QctoSummary learner={learner} manage={manage} />

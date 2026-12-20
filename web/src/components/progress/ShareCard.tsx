@@ -5,6 +5,7 @@ import type { ChecklistShareItem } from '@simuwork/core';
 import { Button, Card, inputClass, useToast } from '../ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 /** The learner shares a read-only checklist link with a mentor or employer, and can stop it at any time. */
 export function ShareCard({ eid }: { eid: string }) {
@@ -27,7 +28,7 @@ export function ShareCard({ eid }: { eid: string }) {
       else { await navigator.clipboard.writeText(url); toast(t('jr.share.copied')); }
     } catch { /* the learner closed the share sheet */ }
   };
-  const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' });
 
   return (
     <Card className="p-5">

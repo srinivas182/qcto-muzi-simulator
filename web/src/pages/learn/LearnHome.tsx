@@ -12,6 +12,7 @@ import { Button, Card, cx, inputClass, Skeleton, useToast } from '../../componen
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { greetingKey } from '../../lib/time';
+import { intlLocale } from '@simuwork/core';
 
 const itemHref = (eid: string, a: { kind: string; id: string }) => `/learn/enrolments/${eid}/${a.kind === 'lesson' ? 'lessons' : 'simulators'}/${a.id}`;
 
@@ -106,7 +107,7 @@ function Hero({ e }: { e: LearnEnrolment }) {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learn-home'] }); toast(t('lh.started')); },
     onError: () => toast(t('common.error'), 'error'),
   });
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long', year: 'numeric' });
   const step = steps?.find((s) => !s.done && !s.locked) ?? null;
   const topic = step ? (steps ?? []).filter((s) => s.unit === step.unit) : [];
   const unit = step ? units.get(step.unit) : undefined;
@@ -236,7 +237,7 @@ function MyCourses({ enrolments }: { enrolments: LearnEnrolment[] }) {
             <li key={e.id}><Link to={`/learn/enrolments/${e.id}`} className="flex items-center gap-3 hover:text-brand">
               <Ring percent={e.progress} done={e.progress >= 100} />
               <div className="min-w-0"><h3 className="text-[15px] font-bold leading-snug text-ink">{e.programme.title}</h3>
-                <span className="block text-[12px] text-muted">{e.cohort.name} · {e.progress >= 100 ? t('lh4.passed') : notYet ? t('lh.startsOn', { date: new Date(e.starts_on).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) }) : e.days_left !== null ? t('lh.daysLeft', { n: e.days_left }) : t('lh.noEnd')}</span></div>
+                <span className="block text-[12px] text-muted">{e.cohort.name} · {e.progress >= 100 ? t('lh4.passed') : notYet ? t('lh.startsOn', { date: new Date(e.starts_on).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' }) }) : e.days_left !== null ? t('lh.daysLeft', { n: e.days_left }) : t('lh.noEnd')}</span></div>
             </Link></li>
           );
         })}

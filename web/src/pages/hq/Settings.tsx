@@ -13,6 +13,7 @@ import { AvatarCard } from './AvatarCard';
 import { EmailCard } from './EmailCard';
 import { PicturesCard } from './PicturesCard';
 import { ConnectSteps } from './ConnectSteps';
+import { intlLocale } from '@simuwork/core';
 
 type Ai = { configured: boolean; source: 'settings' | 'env' | null; last4: string | null; model: string; saved: { by: string | null; at: string | null } | null };
 
@@ -55,7 +56,7 @@ function AiCard() {
                 <Badge tone={ai.configured ? 'success' : 'warning'}>{t(ai.configured ? (ai.source === 'env' ? 'set.ai.fromEnv' : 'set.ai.on') : 'set.ai.off')}</Badge>
               </p>
               <p className="mt-1 text-[13px] text-muted">{t('set.ai.lead')}</p>
-              {ai.last4 && <p className="mt-2 text-[13px] text-ink">{t('set.ai.current', { last4: ai.last4 })}{ai.saved?.by ? ` · ${t('set.ai.savedBy', { name: ai.saved.by, date: new Date(ai.saved.at ?? '').toLocaleDateString(locale) })}` : ''}</p>}
+              {ai.last4 && <p className="mt-2 text-[13px] text-ink">{t('set.ai.current', { last4: ai.last4 })}{ai.saved?.by ? ` · ${t('set.ai.savedBy', { name: ai.saved.by, date: new Date(ai.saved.at ?? '').toLocaleDateString(intlLocale(locale)) })}` : ''}</p>}
             </div>
           </div>
           <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-[1fr_16rem]">

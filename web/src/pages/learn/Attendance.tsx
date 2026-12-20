@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Camera, CircleCheck, Flame, MapPin, WifiOff } from 'lucide-react';
-import { newId, ATTENDANCE_AT_RISK, attendanceStreak, type AttendanceCheckIn, type AttendanceFlag, type AttendanceStatus, type MyAttendance } from '@simuwork/core';
+import { newId, ATTENDANCE_AT_RISK, attendanceStreak, type AttendanceCheckIn, type AttendanceFlag, type AttendanceStatus, type MyAttendance, intlLocale } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { Confetti } from '../../components/rewards/Rewards';
 import { api, ApiError } from '../../lib/api';
@@ -103,7 +103,7 @@ export default function Attendance() {
   const m = mine.data?.data;
   const selfieAsked = needSelfie || !!m?.selfie_required;
   const streak = m ? attendanceStreak(m.sessions) : 0;
-  const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <div className="sw-in mx-auto max-w-md space-y-4">
       <Link to={eid ? `/learn/enrolments/${eid}` : '/learn'} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('nav.learn')}</Link>

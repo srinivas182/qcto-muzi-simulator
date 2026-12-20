@@ -5,12 +5,13 @@ import type { MyClass } from '@simuwork/core';
 import { Card, EmptyState, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 /** J3b "My classes": a trainer's classes at a glance, with where learners are on the path and who has gone quiet. */
 export default function MyClasses() {
   const { t, locale } = useI18n();
   const q = useQuery({ queryKey: ['teach-classes'], queryFn: async () => (await api<{ data: { own: boolean; classes: MyClass[] } }>('/teach/classes')).data });
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' });
   const d = q.data;
   return (
     <div className="sw-in">

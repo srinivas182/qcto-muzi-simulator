@@ -181,7 +181,7 @@ export function ReviewPanel({ id, content, step, root, running }: {
             <li key={x.id} className={cx('grid gap-1.5 p-3', x.resolved && 'opacity-60')}>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted">
                 <span className="font-semibold text-ink">{stepLabel(content, x.ref, t)}</span>
-                <span>{x.author} · {new Date(x.at).toLocaleDateString()}</span>
+                <span>{x.author} · {new Date(x.at).toLocaleDateString('en-ZA')}</span>
               </div>
               <p className="whitespace-pre-line text-[14px] text-ink">{x.body}</p>
               {x.shot && (

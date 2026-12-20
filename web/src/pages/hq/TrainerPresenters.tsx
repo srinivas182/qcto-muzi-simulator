@@ -5,6 +5,7 @@ import { Badge, Button, Card, PageHeader, Skeleton, useToast } from '../../compo
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { PresenterPicker } from './PresenterPicker';
+import { intlLocale } from '@simuwork/core';
 
 type Service = 'heygen' | 'synthesia';
 type Row = {
@@ -48,7 +49,7 @@ function TrainerRow({ row, services }: { row: Row; services: Record<Service, boo
     onSuccess: (r) => { done(r); setLook(''); setPicking(false); toast(t('tph.saved')); }, onError,
   });
   const deleted = useMutation({ mutationFn: () => api<{ data: Data }>(`/platform/trainer-presenters/${row.id}/copy-deleted`, { method: 'POST' }), onSuccess: done, onError });
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   const live = row.status === 'pending' || row.status === 'active';
   return (
     <Card className="p-5">

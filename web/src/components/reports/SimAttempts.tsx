@@ -5,6 +5,7 @@ import type { AttemptsReport, TryRow } from '@simuwork/core';
 import { cx, Skeleton } from '../ui';
 import { useI18n } from '../../lib/i18n';
 import { useSession } from '../../lib/session';
+import { intlLocale } from '@simuwork/core';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const hm = (s: number) => `${Math.floor(s / 3600)}h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}m`;
@@ -28,7 +29,7 @@ export function SimAttempts({ r, mode, topic }: { r: AttemptsReport | undefined;
   const best = scored.length ? Math.max(...scored.map((x) => x.score ?? 0)) : null;
   const seen = new Set(r.simulators.map((x) => x.activity_id)).size;
   const seconds = r.simulators.reduce((n, x) => n + x.seconds, 0);
-  const date = (d: string | null) => (d ? new Date(d).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–');
+  const date = (d: string | null) => (d ? new Date(d).toLocaleString(intlLocale(locale), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–');
   const shown = all ? tries : tries.slice(0, 12);
   const result = (x: TryRow) => x.critical ? ['lr.r.critical', 'bg-[#FDE8E7] text-[#B42318]'] as const : x.mode === 'practice' ? ['lr.r.practice', 'bg-surface-2 text-muted'] as const
     : x.passed ? ['lr.r.pass', 'bg-[#E7F6F0] text-[#0B7A5C]'] as const : ['lr.r.fail', 'bg-[#FFF1DB] text-[#B45309]'] as const;

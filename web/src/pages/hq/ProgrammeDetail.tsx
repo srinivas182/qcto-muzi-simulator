@@ -20,6 +20,7 @@ import { ProductionTab } from './ProductionTab';
 import { programmeKey, useStudioMutation } from './programmeApi';
 import { BuildProgress } from './BuildProgress';
 import { RouteCard } from './RouteCard';
+import { intlLocale } from '@simuwork/core';
 
 const EVIDENCE: EvidenceType[] = ['document', 'record', 'photo', 'observation', 'sign_off', 'feedback'];
 type Tab = 'topics' | 'outcomes' | 'content' | 'videos' | 'assessment' | 'production' | 'coverage' | 'overview' | 'history';
@@ -391,7 +392,7 @@ function HistoryTab({ code, data }: { code: string; data: ProgrammeStudioData })
             <li key={v.version} className="relative">
               <span aria-hidden className={cx('absolute -left-[26px] top-1 size-3 rounded-full border-2 border-surface', v.status === 'published' ? 'bg-[#0B7A5C]' : v.status === 'retired' ? 'bg-line' : 'bg-brand')} />
               <div className="text-[14px] font-bold text-ink">v{v.version} · {t(`prog.status.${v.status}` as MessageKey, { n: v.version })}</div>
-              <div className="text-[12px] text-muted">{new Date(v.published_at ?? v.created_at ?? '').toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+              <div className="text-[12px] text-muted">{new Date(v.published_at ?? v.created_at ?? '').toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' })}</div>
               {v.change_notes && <p className="mt-1 text-[13px] text-muted">{v.change_notes}</p>}
             </li>
           ))}

@@ -5,6 +5,7 @@ import type { GatewaySetting } from '@simuwork/core';
 import { Badge, Button, Card, cx, Field, inputClass, Skeleton, Switch, useToast } from '../ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 const KEY = ['hq-gateways'] as const;
 
@@ -84,7 +85,7 @@ function GatewayCard({ gateway }: { gateway: GatewaySetting }) {
         {gateway.last_test && (
           <span className={cx('inline-flex items-center gap-1.5 text-[13px]', gateway.last_test.ok ? 'text-[#0B7A5C] dark:text-[#5FD3B1]' : 'text-[#B42328] dark:text-[#FF9A9E]')}>
             {gateway.last_test.ok ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
-            {gateway.last_test.message} · {new Date(gateway.last_test.at).toLocaleString(locale)}
+            {gateway.last_test.message} · {new Date(gateway.last_test.at).toLocaleString(intlLocale(locale))}
           </span>
         )}
       </div>

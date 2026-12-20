@@ -7,6 +7,7 @@ import { Badge, Card, cx, EmptyState, inputClass, PageHeader, Skeleton } from '.
 import { api } from '../../lib/api';
 import { flush, pending } from '../../lib/decisionOutbox';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Tab = 'mark' | 'runs' | 'observe' | 'done';
 
@@ -27,7 +28,7 @@ export default function AssessQueuePage() {
     window.addEventListener('online', send);
     return () => window.removeEventListener('online', send);
   }, [refetch]);
-  const date = (s?: string | null) => (s ? new Date(s).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : '');
+  const date = (s?: string | null) => (s ? new Date(s).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' }) : '');
   const count = (k: Tab) => (data ? data[k].length : 0);
 
   const rows = (() => {

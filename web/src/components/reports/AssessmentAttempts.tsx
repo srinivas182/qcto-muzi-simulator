@@ -5,6 +5,7 @@ import type { AttemptsReport, CourseAssessmentAttempt, StaffPaper } from '@simuw
 import { cx, Skeleton } from '../ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 const PASS = 70;
 const AREA_MIN = 50;
@@ -35,7 +36,7 @@ function Stage({ stage, tries, best, selected, onOpen }: { stage: 'mid' | 'final
   const { t, locale } = useI18n();
   const passedOn = tries.find((a) => a.passed)?.attempt;
   const next = [...tries].reverse().find((a) => a.next_try_at)?.next_try_at ?? null;
-  const day = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const day = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' });
   const last = tries.at(-1);
   return (
     <section aria-label={t(stage === 'mid' ? 'ca.mid' : 'ca.final')} className="overflow-x-auto rounded-2xl border border-line bg-surface">
@@ -78,7 +79,7 @@ function Paper({ eid, a, consolidated, r }: { eid: string; a: CourseAssessmentAt
   const [all, setAll] = useState(false);
   const q = useQuery({ queryKey: ['staff-paper', eid, a.id], queryFn: async () => (await api<{ data: StaffPaper }>(`/enrolments/${eid}/course-assessments/${a.id}`)).data });
   const p = q.data;
-  const when = `${new Date(a.started_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${new Date(a.started_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
+  const when = `${new Date(a.started_at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })} ${new Date(a.started_at).toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' })}`;
   const items = p ? (all ? p.items : p.items.slice(0, 8)) : [];
   const ready = (r.final.passed || (r.mid.passed && (consolidated ?? 0) >= PASS));
   return (

@@ -223,7 +223,7 @@ function InterviewInvite({ app }: { app: SiteApplication }) {
   return (
     <div className="space-y-2 rounded-xl border border-line p-3 text-[13px]" aria-label={t('ivs.interview')}>
       <p className="font-semibold text-ink">{t('ivs.interview')}</p>
-      {iv && <p>{t(`ivs.s.${iv.status}` as 'ivs.s.invited')}{iv.company ? ` · ${iv.company}` : ''}{iv.starts_at ? ` · ${new Date(iv.starts_at).toLocaleString()}` : ''}{iv.screening ? ` · ${t('ivs.screeningShort', { score: iv.screening })}` : ''}{iv.outcome ? ` · ${t(`ivs.o.${iv.outcome}` as 'ivs.o.appointed')}` : ''}</p>}
+      {iv && <p>{t(`ivs.s.${iv.status}` as 'ivs.s.invited')}{iv.company ? ` · ${iv.company}` : ''}{iv.starts_at ? ` · ${new Date(iv.starts_at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}{iv.screening ? ` · ${t('ivs.screeningShort', { score: iv.screening })}` : ''}{iv.outcome ? ` · ${t(`ivs.o.${iv.outcome}` as 'ivs.o.appointed')}` : ''}</p>}
       {(!iv || iv.status === 'invited') && (
         <div className="flex flex-wrap items-end gap-2">
           {(projects.data ?? []).length > 0 && (

@@ -4,6 +4,7 @@ import { CircleCheck, CircleHelp } from 'lucide-react';
 import type { LogbookEntryOut } from '@simuwork/core';
 import { useI18n } from '../lib/i18n';
 import { Badge, Button, Card, cx, inputClass, Skeleton } from './ui';
+import { intlLocale } from '@simuwork/core';
 
 export type MentorDay = LogbookEntryOut & { learner: string; employer: string; outcome_labels: string[] };
 type Choice = { action: 'confirm' | 'query'; note: string };
@@ -27,7 +28,7 @@ export function MentorDayList({ queryKey, load, send, showLearner = false }: {
   const waiting = days.filter((d) => d.status === 'submitted');
   const pick = (id: string, c: Choice | null) => setChoice((x) => { const n = { ...x }; if (c) n[id] = c; else delete n[id]; return n; });
   const ready = Object.keys(choice).length > 0 && Object.values(choice).every((c) => c.action === 'confirm' || c.note.trim() !== '');
-  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <div className="space-y-3">
       {done && <p role="status" className="rounded-xl bg-[#E6F4F0] px-4 py-3 text-[14px] font-medium text-[#0E7C66]">{done}</p>}

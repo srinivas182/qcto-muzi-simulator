@@ -5,6 +5,7 @@ import { CheckCircle2, FileX2, SearchX } from 'lucide-react';
 import { Card, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Check = { number: string; title: string; academy: string; issued_on: string; status: 'valid' | 'withdrawn'; withdrawn_on: string | null };
 
@@ -17,7 +18,7 @@ export default function VerifyDocument() {
   const { t, needStaff, locale } = useI18n();
   useEffect(() => { needStaff(); }, [needStaff]);
   const q = useQuery({ queryKey: ['verify', code], retry: false, queryFn: async () => (await api<{ data: Check }>(`/verify/${encodeURIComponent(code)}`)).data });
-  const date = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+  const date = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long', year: 'numeric' });
   const d = q.data;
   return (
     <main className="mx-auto w-full max-w-lg flex-1 px-4 py-12">

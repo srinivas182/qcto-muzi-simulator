@@ -9,6 +9,7 @@ import { useI18n } from '../../lib/i18n';
 import { relativeTime } from '../../lib/time';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import type { AuditEntry, CursorPage, SupportSessionRow } from '@simuwork/core';
+import { intlLocale } from '@simuwork/core';
 
 const FILTERS = ['', 'auth', 'roles', 'consent', 'support', 'branding'] as const;
 
@@ -75,7 +76,7 @@ export default function Audit() {
                         {e.support_session_id && <Badge tone="warning">{t('audit.viaSupport')}</Badge>}
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-muted" title={new Date(e.created_at).toLocaleString(locale)}>{relativeTime(e.created_at, locale)}</td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-muted" title={new Date(e.created_at).toLocaleString(intlLocale(locale))}>{relativeTime(e.created_at, locale)}</td>
                     <td className="hidden px-5 py-3.5 font-mono text-[12px] text-muted md:table-cell">{e.ip_address ?? '—'}</td>
                   </tr>
                 ))}
@@ -122,7 +123,7 @@ function SupportAccess() {
                 </div>
                 {s.active ? (
                   <>
-                    <Badge tone="warning">{t('audit.active')} · {t('audit.until', { time: new Date(s.expires_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}</Badge>
+                    <Badge tone="warning">{t('audit.active')} · {t('audit.until', { time: new Date(s.expires_at).toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' }) })}</Badge>
                     <Button size="sm" variant="danger" loading={end.isPending} onClick={() => end.mutate(s.id)}>{t('audit.end')}</Button>
                   </>
                 ) : (

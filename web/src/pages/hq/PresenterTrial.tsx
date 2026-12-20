@@ -5,6 +5,7 @@ import { CheckCircle2, Copy, Link2, Loader2, Plus, Trash2, Upload } from 'lucide
 import { Badge, Button, Card, PageHeader, Skeleton, useToast, cx } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Service = 'heygen' | 'synthesia';
 type Who = 'thandi' | 'sipho';
@@ -211,7 +212,7 @@ function Share({ board }: { board: Board }) {
     <Step n={3} title={t('pt.s3')} lead={t('pt.s3Lead', { days: 14 })}>
       <div className="flex flex-wrap items-center gap-3">
         <Button icon={<Link2 className="size-4" />} onClick={() => link.mutate()} loading={link.isPending} disabled={board.trials.length === 0}>{t('pt.newLink')}</Button>
-        {!url && board.link_expires && <span className="text-[13px] text-muted">{t('pt.expires', { date: new Date(board.link_expires).toLocaleDateString(locale, { day: 'numeric', month: 'long' }) })}</span>}
+        {!url && board.link_expires && <span className="text-[13px] text-muted">{t('pt.expires', { date: new Date(board.link_expires).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long' }) })}</span>}
       </div>
       {url && (
         <div className="mt-3">

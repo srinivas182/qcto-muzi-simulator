@@ -6,6 +6,7 @@ import type { CourseAssessmentAttempt, CourseAssessmentPaper, CourseAssessmentSt
 import { Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -56,7 +57,7 @@ export default function CourseAssessment() {
 
 function Intro({ s, unitTitle, starting, onStart }: { s: CourseAssessmentStage; unitTitle: Map<number, string>; starting: boolean; onStart: () => void }) {
   const { t, locale } = useI18n();
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <>
       <Card className="mt-4 p-5">
@@ -81,7 +82,7 @@ function Intro({ s, unitTitle, starting, onStart }: { s: CourseAssessmentStage; 
             <thead className="text-muted"><tr><th className="px-5 py-2">{t('ca.attempt')}</th><th className="px-2 py-2">{t('ca.colA')}</th><th className="px-2 py-2">{t('ca.colB')}</th><th className="px-2 py-2">{t('ca.colScore')}</th><th className="px-2 py-2">{t('ca.colTime')}</th></tr></thead>
             <tbody>{s.attempts.map((a) => (
               <tr key={a.id} className="border-t border-line text-ink">
-                <td className="px-5 py-2">{a.attempt} · {new Date(a.started_at).toLocaleDateString(locale)}</td>
+                <td className="px-5 py-2">{a.attempt} · {new Date(a.started_at).toLocaleDateString(intlLocale(locale))}</td>
                 <td className="px-2 py-2">{a.part_a.score ?? '–'}%</td><td className="px-2 py-2">{a.part_b.score ?? '–'}%</td>
                 <td className="px-2 py-2 font-semibold">{a.score ?? '–'}% {a.passed === true ? <CheckCircle2 className="inline size-4 text-[#0B7A5C]" aria-label={t('ca.passed')} /> : a.passed === false ? <XCircle className="inline size-4 text-[#B42318]" aria-label={t('ca.notPassed')} /> : null}</td>
                 <td className="px-2 py-2">{a.minutes_taken ? t('lp.minutes', { n: a.minutes_taken }) : '–'}</td>

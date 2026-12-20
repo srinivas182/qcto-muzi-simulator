@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Search } from 'lucide-react';
-import { formatZar, type BillingSettingsData, type BillingSummary, type InvoiceRow } from '@simuwork/core';
+import { formatZar, type BillingSettingsData, type BillingSummary, type InvoiceRow, intlLocale } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { useSignedIn } from '../../app/access';
 import { InvoiceDrawer } from '../../components/billing/InvoiceDrawer';
@@ -86,7 +86,7 @@ function Invoices({ manage }: { manage: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const params = new URLSearchParams({ ...(status !== 'all' ? { status } : {}), ...(q ? { q } : {}) }).toString();
   const list = useQuery({ queryKey: ['hq-invoices', params], queryFn: async () => (await api<{ data: InvoiceRow[] }>(`/platform/billing/invoices${params ? `?${params}` : ''}`)).data });
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <>
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center">

@@ -4,6 +4,7 @@ import { Eye, FileSignature, ImageUp, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, Drawer, Field, Skeleton, Switch, useToast } from '../ui';
 import { api, apiBlobGet, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Settings = { signatory_name: string | null; signatory_title: string | null; seta: string | null; footer_note: string | null; logo: boolean; signature: boolean; acceptance_auto: boolean };
 type CentreRow = { id: string; name: string; address: string | null; phone: string | null; email: string | null };
@@ -75,7 +76,7 @@ export default function LetterheadCard() {
               <ul className="mt-2 divide-y divide-line">
                 {d.issued.map((x) => (
                   <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[14px]">
-                    <span><span className="font-semibold tabular-nums text-ink">{x.number}</span> <span className="text-muted">{x.title} · {new Date(x.issued_at).toLocaleDateString(locale)}</span></span>
+                    <span><span className="font-semibold tabular-nums text-ink">{x.number}</span> <span className="text-muted">{x.title} · {new Date(x.issued_at).toLocaleDateString(intlLocale(locale))}</span></span>
                     <span className="flex items-center gap-2">
                       {x.withdrawn_at ? <Badge tone="danger">{t('lhd.withdrawn')}</Badge> : <>
                         <a href={x.check_url} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-brand hover:underline">{t('lhd.check')}</a>

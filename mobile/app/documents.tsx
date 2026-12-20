@@ -6,6 +6,7 @@ import { api, ApiError } from '../src/lib/api';
 import { useI18n } from '../src/lib/i18n';
 import { Download, FileText, PenLine } from '../src/ui/icons';
 import { Button, Card, Screen, space, T, useTheme } from '../src/ui';
+import { intlLocale } from '@simuwork/core';
 
 type Doc = { key: 'letter' | 'induction' | 'work_experience' | 'sor'; state: 'ready' | 'waiting' | 'to_sign' | 'withdrawn'; url: string | null; sign?: string | null;
   number?: string; issued_at?: string | null; days?: number; mentor_signed?: boolean };
@@ -23,7 +24,7 @@ export default function DocumentsScreen() {
     mutationFn: async (v: { enrolment_id: string; key: string }) => (await api<{ data: { url: string } }>('/learn/documents/link', { method: 'POST', body: v })).data.url,
     onSuccess: (url) => void Linking.openURL(url),
   });
-  const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <Screen title={t('wal.title')} subtitle={t('wal.lead')} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       {q.data?.length === 0 && <Card><T tone="muted">{t('wal.empty')}</T></Card>}

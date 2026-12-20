@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
-import { formatZar, type InvoiceRow } from '@simuwork/core';
+import { formatZar, type InvoiceRow, intlLocale } from '@simuwork/core';
 import { InvoiceDrawer } from '../../components/billing/InvoiceDrawer';
 import { InvoiceTable } from '../../components/billing/InvoiceTable';
 import { PageHeader } from '../../components/ui';
@@ -15,7 +15,7 @@ export default function Billing() {
   const [open, setOpen] = useState<string | null>(null);
   const invoices = useQuery({ queryKey: ['invoices'], queryFn: async () => (await api<{ data: InvoiceRow[] }>('/invoices')).data });
   const owed = (invoices.data ?? []).filter((i) => i.status === 'issued').reduce((s, i) => s + i.balance_cents, 0);
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
     <div className="sw-in">

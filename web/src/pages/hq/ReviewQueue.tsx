@@ -5,6 +5,7 @@ import { Check, ListChecks, MessageSquare, RotateCcw, Sparkles } from 'lucide-re
 import { Badge, Button, Card, cx, EmptyState, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Item = { type: 'activity' | 'task'; kind: string; id: string; code: string; title: string; programme: { code: string; title: string }; ai: boolean; open_comments: number; updated_at: string | null };
 type Comment = { id: string; ref: string | null; body: string; author: string; at: string; resolved: boolean; resolved_by: string | null };
@@ -79,7 +80,7 @@ function Thread({ item }: { item: Item }) {
         {q.data?.data.map((c) => (
           <li key={c.id} className={cx('rounded-xl bg-surface p-3 text-[14px]', c.resolved && 'opacity-60')}>
             <p className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-              <span className="font-semibold text-ink">{c.author}</span>{new Date(c.at).toLocaleDateString(locale)}
+              <span className="font-semibold text-ink">{c.author}</span>{new Date(c.at).toLocaleDateString(intlLocale(locale))}
               {c.ref && <span className="rounded bg-surface-2 px-1.5 font-mono">{c.ref}</span>}
               {c.resolved && <span>{t('rq.resolvedBy', { name: c.resolved_by ?? '' })}</span>}
             </p>

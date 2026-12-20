@@ -4,6 +4,7 @@ import { CheckCircle2, FileSignature } from 'lucide-react';
 import { Button, Card, Field, useToast } from './ui';
 import { ApiError } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 export type StatementToSign = { workplace_id: string; learner: string; employer: string; confirmed_days: number; confirmed_hours: number; signed_at: string | null; signed_days: number | null };
 
@@ -40,7 +41,7 @@ function One({ s, queryKey, sign, locale }: { s: StatementToSign; queryKey: read
     <Card className="space-y-3 p-5">
       <p className="text-[14px] text-ink">{t('mst.covers', { learner: s.learner, employer: s.employer, days: s.confirmed_days, hours })}</p>
       {upToDate ? (
-        <p role="status" className="flex items-center gap-2 text-[14px] font-semibold text-[#1F7A4D]"><CheckCircle2 className="size-4" aria-hidden />{t('mst.done', { date: new Date(s.signed_at!).toLocaleDateString(locale) })}</p>
+        <p role="status" className="flex items-center gap-2 text-[14px] font-semibold text-[#1F7A4D]"><CheckCircle2 className="size-4" aria-hidden />{t('mst.done', { date: new Date(s.signed_at!).toLocaleDateString(intlLocale(locale)) })}</p>
       ) : (
         <>
           {s.signed_at && <p className="text-[13px] text-muted">{t('mst.again', { n: s.confirmed_days - (s.signed_days ?? 0) })}</p>}
