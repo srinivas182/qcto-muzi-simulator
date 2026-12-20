@@ -71,4 +71,14 @@ return [
     'id_retake' => 'Zama enye ifoto',
     'certified_same' => 'Ifayile yesazisi endiyilayishileyo sele iyikopi eqinisekisiweyo (inesitampu)',
     'f_id_file' => 'Ifayile yesazisi',
+    // 20 Dec 2026: CV, start date, and the thank-you page.
+    'f_cv' => 'I-CV yakho (ukhetho)',
+    'cv_hint' => 'I-PDF okanye i-Word, ukuya kuthi ga kwi-5 MB. Inceda i-akhademi nabaqeshi bakwazi.',
+    'e_cv' => 'Layisha i-CV yakho njengefayile ye-PDF okanye ye-Word, ukuya kuthi ga kwi-5 MB.',
+    'e_start_past' => 'Khetha namhlanje okanye umhla emva kwanamhlanje.',
+    'thanks_kicker' => 'Isicelo sithunyelwe',
+    'thanks_ref' => 'Isalathiso sakho: :ref',
+    'thanks_next_title' => 'Okulandelayo',
+    'thanks_email' => 'Gcina ifowuni yakho kufutshane: i-akhademi iza kuqhagamshelana nawe.',
+    'thanks_try' => 'Ngoxa ulindile, zama isilinganisi somsebenzi',
 ];

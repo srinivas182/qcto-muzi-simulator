@@ -19,6 +19,7 @@ final class PhoneNumberTest extends TestCase
             'international' => ['+27 82 123 4567', '+27821234567'],
             'country code no plus' => ['27821234567', '+27821234567'],
             'double zero' => ['0027821234567', '+27821234567'],
+            'without its 0' => ['82 123 4567', '+27821234567'], // 20 Dec 2026
             'foreign' => ['+263 77 123 4567', '+263771234567'],
             'too short' => ['082 123', null],
             'SA too long' => ['08212345678', null],

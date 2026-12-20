@@ -111,11 +111,17 @@
       </fieldset>
 
       <fieldset class="ap-group"><legend>{{ $t('sec_about') }}</legend>
-        <div class="f"><label for="start">{{ $t('f_start') }}</label><input id="start" name="start" value="{{ $o('start') }}" maxlength="40"></div>
+        {{-- 20 Dec 2026 (Srini): a date picker, from today onwards. --}}
+        <div class="f {{ $e('start') ? 'bad' : '' }}"><label for="start">{{ $t('f_start') }}</label><input id="start" name="start" type="date" min="{{ now()->toDateString() }}" value="{{ preg_match('/^\d{4}-\d{2}-\d{2}$/', $o('start')) ? $o('start') : '' }}">@if ($e('start'))<span class="err">{{ $e('start') }}</span>@endif</div>
         <div class="row2">
           <div class="f"><label for="highest_grade">{{ $t('f_grade') }}</label><select id="highest_grade" name="highest_grade"><option value="">{{ $t('choose') }}</option>@foreach ($t('grades') as $k => $v)<option value="{{ $k }}" @selected($o('highest_grade') === $k)>{{ $v }}</option>@endforeach</select></div>
           <div class="f"><label for="heard_from">{{ $t('f_heard') }}</label><select id="heard_from" name="heard_from"><option value="">{{ $t('choose') }}</option>@foreach ($t('heard') as $k => $v)<option value="{{ $k }}" @selected($o('heard_from') === $k)>{{ $v }}</option>@endforeach</select></div>
         </div>
+        {{-- 20 Dec 2026: an optional CV. --}}
+        <div class="f {{ $e('cv') ? 'bad' : '' }}"><label for="cv">{{ $t('f_cv') }}</label>
+          <input id="cv" name="cv" type="file" accept="application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          <span class="ap-hint" style="margin:0">{{ $t('cv_hint') }}</span>
+          @if ($e('cv'))<span class="err">{{ $e('cv') }}</span>@endif</div>
       </fieldset>
 
       <div class="f {{ $e('consent') ? 'bad' : '' }}"><label class="check"><input type="checkbox" name="consent" value="1" @checked(!empty($old['consent']))> <span>{{ $t('consent', ['academy' => $b['display_name']]) }}</span></label>@if ($e('consent'))<span class="err">{{ $e('consent') }}</span>@endif</div>

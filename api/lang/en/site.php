@@ -72,4 +72,14 @@ return [
     'id_retake' => 'Try another photo',
     'certified_same' => 'The ID file I uploaded is already a certified copy (stamped)',
     'f_id_file' => 'ID file',
+    // 20 Dec 2026: CV, start date, and the thank-you page.
+    'f_cv' => 'Your CV (optional)',
+    'cv_hint' => 'PDF or Word, up to 5 MB. It helps the academy and employers get to know you.',
+    'e_cv' => 'Upload your CV as a PDF or Word file, up to 5 MB.',
+    'e_start_past' => 'Choose today or a date after today.',
+    'thanks_kicker' => 'Application sent',
+    'thanks_ref' => 'Your reference: :ref',
+    'thanks_next_title' => 'What happens next',
+    'thanks_email' => 'Keep your phone close: the academy will contact you.',
+    'thanks_try' => 'While you wait, try a job simulator',
 ];

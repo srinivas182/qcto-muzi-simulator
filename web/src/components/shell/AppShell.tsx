@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
 import { AccessGuard } from '../../app/access';
+import { api } from '../../lib/api';
 import { activeItem, sections, intlLocale } from '@simuwork/core';
 import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
 import { AREA } from '../../lib/area';
@@ -95,8 +97,13 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
   });
   // U5 (Srini, 16 Dec 2026: "always good to have menu left side"): the everyday pages sit first, then the other groups.
   const { top, more: rest } = topItems(items);
+  // 20 Dec 2026 (Srini): a number on the menu for what waits for a person (new applications to call).
+  const wantsCounts = AREA === 'tenant' && items.some((i) => i.id === 'admin.applications');
+  const counts = useQuery({ queryKey: ['nav-counts'], enabled: wantsCounts, refetchInterval: 60_000, staleTime: 30_000, retry: false,
+    queryFn: async () => (await api<{ data: Record<string, number> }>('/nav/counts')).data });
   const link = (item: NavItem, label: string) => {
     const Icon = navIcon(item.icon);
+    const n = counts.data?.[item.id] ?? 0;
     const active = current?.id === item.id;
     return (
       <NavLink
@@ -115,6 +122,9 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
         {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-accent" />}
         <Icon className="size-[18px] shrink-0" aria-hidden />
         {!collapsed && <span className="truncate">{label}</span>}
+        {n > 0 && (collapsed
+          ? <span aria-label={t('apl.waitingN', { n })} className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#F04438]" />
+          : <span aria-label={t('apl.waitingN', { n })} className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[#F04438] px-1.5 text-[11px] font-bold leading-5 text-white">{n > 99 ? '99+' : n}</span>)}
       </NavLink>
     );
   };

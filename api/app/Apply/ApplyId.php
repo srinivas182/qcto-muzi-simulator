@@ -85,12 +85,28 @@ final class ApplyId
         return in_array($mime, ['image/jpeg', 'image/png', 'application/pdf'], true) ? $mime : null;
     }
 
+    public const CV_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'];
+
+    /** 20 Dec 2026: a CV as PDF or Word, up to 5 MB, by its content. */
+    public static function cvMime(UploadedFile $file): ?string
+    {
+        if (! $file->isValid() || (int) $file->getSize() > 5 * 1024 * 1024) {
+            return null;
+        }
+        $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file((string) $file->getRealPath());
+        if ($mime === 'application/zip' && str_ends_with(strtolower($file->getClientOriginalName()), '.docx')) {
+            $mime = self::CV_TYPES[1]; // some systems see a .docx only as a zip
+        }
+
+        return in_array($mime, self::CV_TYPES, true) ? $mime : null;
+    }
+
     /** Stores a file encrypted on the private disk. */
-    public function store(UploadedFile $file, string $folder): string
+    public function store(UploadedFile $file, string $folder, ?string $mime = null): string
     {
         $path = "applications/{$folder}/".Str::uuid()->toString().'.bin';
         Storage::disk('local')->put($path, Crypt::encryptString((string) json_encode([
-            'mime' => self::mime($file), 'name' => Str::limit($file->getClientOriginalName(), 120, ''), 'data' => base64_encode((string) file_get_contents((string) $file->getRealPath())),
+            'mime' => $mime ?? self::mime($file), 'name' => Str::limit($file->getClientOriginalName(), 120, ''), 'data' => base64_encode((string) file_get_contents((string) $file->getRealPath())),
         ])));
 
         return $path;

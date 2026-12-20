@@ -4,6 +4,7 @@
     $p1 = $b['primary']; $acc = $b['accent']; $nav = $b['nav'];
     $c = $site['contact'] ?? [];
     $wa = preg_replace('/\D/', '', (string) ($c['whatsapp'] ?? ''));
+    $wa = str_starts_with($wa, '0') ? '27'.substr($wa, 1) : (strlen($wa) === 9 ? '27'.$wa : $wa); // 20 Dec 2026: wa.me needs the country code
     if ($wa !== '' && str_starts_with($wa, '0')) { $wa = '27'.substr($wa, 1); }
     $initials = mb_strtoupper(collect(preg_split('/\s+/', trim($b['display_name'])) ?: [])->filter()->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode(''));
     $langHref = fn (string $code) => $path.($code === $default ? '' : (str_contains($path, '?') ? '&' : '?').'lang='.$code);

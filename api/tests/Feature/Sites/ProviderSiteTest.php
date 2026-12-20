@@ -255,12 +255,23 @@ final class ProviderSiteTest extends AccessTestCase
 
         $this->fresh()->post($this->site('/apply'), $form + ['id_number' => '8001014009084'])->assertStatus(422)->assertSee('This SA ID number is not valid')->assertDontSee('8001014009084');
         // The ID file is also the certified copy: only the stamp date is asked for.
-        $this->fresh()->post($this->site('/apply'), $form + ['id_number' => '800101 4009 088', 'certified_same' => '1', 'certified_on' => now()->subMonth()->toDateString()])->assertOk()->assertSee('Thank you, Thandiwe!');
+        $this->fresh()->post($this->site('/apply'), $form + ['id_number' => '8001014009088', 'start' => now()->subDay()->toDateString()])->assertStatus(422)->assertSee('Choose today or a date after today');
+        $this->fresh()->post($this->site('/apply'), $form + ['id_number' => '8001014009088', 'cv' => UploadedFile::fake()->createWithContent('cv.txt', 'hello')])->assertStatus(422)->assertSee('Upload your CV as a PDF or Word file');
+        // The ID file is also the certified copy: only the stamp date is asked for. A CV and a start date are added.
+        $this->fresh()->post($this->site('/apply'), $form + ['id_number' => '800101 4009 088', 'certified_same' => '1', 'certified_on' => now()->subMonth()->toDateString(),
+            'start' => now()->addMonth()->toDateString(), 'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\n%%EOF")])
+            ->assertOk()->assertSee('Thank you, Thandiwe!')->assertSee('Your reference:')->assertSee('What happens next');
         $app = $this->in($this->ubuntu, fn () => Application::query()->firstOrFail());
         $this->assertSame('9088', $app->id_last4);
         $this->assertEquals(['id_read' => false, 'certified' => 'ok', 'existing_learner' => false], $app->checks);
         $this->assertNotNull($app->id_document_path);
         $this->assertSame($app->id_document_path, $app->certified_copy_path);
+        $this->assertNotNull($app->cv_path);
+        $row = $this->fresh()->getJson($this->url('/applications'), $this->bearer($this->admin))->assertOk()->json('data.0');
+        $this->assertSame([true, true, now()->addMonth()->toDateString()], [$row['certified_same'], $row['has_cv'], $row['start']]);
+        $this->fresh()->get($this->url("/applications/{$app->id}/documents/cv"), $this->bearer($this->admin))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        // The menu shows how many applications wait for a call.
+        $this->fresh()->getJson($this->url('/nav/counts'), $this->bearer($this->admin))->assertOk()->assertJsonPath('data', ['admin.applications' => 1]);
     }
 
     public function test_reading_tries_harder_and_spots_a_sample_number(): void

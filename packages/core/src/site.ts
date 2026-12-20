@@ -34,6 +34,8 @@ export const APPLICATION_STATUSES: ApplicationStatus[] = ['new', 'contacted', 'a
 
 export interface SiteApplication {
   id: string;
+  /** 20 Dec 2026: the reference the applicant was given. */
+  ref?: string;
   status: ApplicationStatus;
   first_names: string;
   surname: string;
@@ -54,6 +56,9 @@ export interface SiteApplication {
   checks?: { id_read?: boolean; names_match?: boolean; certified?: 'ok' | 'warn'; existing_learner?: boolean };
   has_id_document?: boolean;
   has_certified_copy?: boolean;
+  /** 20 Dec 2026: the ID file is also the certified copy (one file); an optional CV. */
+  certified_same?: boolean;
+  has_cv?: boolean;
   certified_on?: string | null;
   /** U7-3b: the latest interview. */
   interview?: { status: 'invited' | 'booked' | 'done'; outcome: string | null; company: string | null; starts_at: string | null; screening: string | null } | null;
@@ -69,5 +74,6 @@ export interface ApplicationsPage {
 export const whatsappLink = (phone: string, text = ''): string => {
   let d = phone.replace(/\D/g, '');
   if (d.startsWith('0')) d = '27' + d.slice(1);
+  else if (d.length === 9 && !phone.trim().startsWith('+')) d = '27' + d; // 20 Dec 2026: typed without its 0
   return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 };

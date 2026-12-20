@@ -128,7 +128,7 @@ final class SiteController extends Controller
         [$tenant, $site] = $this->site();
         $locale = $this->locale($request, $site);
         $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent', 'id_scan', 'certified_on', 'certified_same'])
-            + ['id_photo' => $request->file('id_photo'), 'certified_copy' => $request->file('certified_copy')]; // U7-3a
+            + ['id_photo' => $request->file('id_photo'), 'certified_copy' => $request->file('certified_copy'), 'cv' => $request->file('cv')]; // U7-3a; CV 20 Dec 2026
         if ($this->looksLikeABot($request)) {
             return $this->thanks($tenant, $site, $locale, (string) ($in['first_names'] ?? ''), ''); // say thanks, keep nothing
         }
@@ -139,7 +139,7 @@ final class SiteController extends Controller
         RateLimiter::hit($key, 600);
         [$clean, $errors] = $this->applications->check($in);
         if ($errors !== []) {
-            unset($in['id_number'], $in['id_photo'], $in['certified_copy']); // never echo an ID number back into the page
+            unset($in['id_number'], $in['id_photo'], $in['certified_copy'], $in['cv']); // never echo an ID number back into the page
             $in['consent'] = filter_var($in['consent'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $scan = is_string($in['id_scan'] ?? null) ? ApplyId::fromToken((string) $in['id_scan']) : null;
             $step = ($in['id_type'] ?? 'sa_id') === 'passport' || $scan !== null ? 'form' : 'id';
@@ -151,7 +151,7 @@ final class SiteController extends Controller
         }
         $app = $this->applications->submit($tenant, $clean, $locale, $in, $request->ip());
 
-        return $this->thanks($tenant, $site, $locale, $app->first_names, $app->programme->title);
+        return $this->thanks($tenant, $site, $locale, $app->first_names, $app->programme->title, strtoupper(substr(str_replace('-', '', $app->id), -6)), $app->email !== null);
     }
 
     public function sitemap(): Response
@@ -195,9 +195,9 @@ final class SiteController extends Controller
     }
 
     /** @param array<string, mixed> $site */
-    private function thanks(Tenant $tenant, array $site, string $locale, string $name, string $programme): Response
+    private function thanks(Tenant $tenant, array $site, string $locale, string $name, string $programme, string $ref = '', bool $email = false): Response
     {
-        return $this->html($this->pages->render($tenant, $site, 'thanks', $locale, ['name' => $name, 'programme' => $programme]));
+        return $this->html($this->pages->render($tenant, $site, 'thanks', $locale, ['name' => $name, 'programme' => $programme, 'ref' => $ref, 'email' => $email]), 200, private: $ref !== '');
     }
 
     private function looksLikeABot(Request $request): bool

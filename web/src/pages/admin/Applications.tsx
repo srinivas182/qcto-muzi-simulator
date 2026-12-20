@@ -6,6 +6,7 @@ import { APPLICATION_STATUSES, whatsappLink, type ApplicationsPage, type Applica
 import { useSignedIn } from '../../app/access';
 import { Badge, Button, Card, Drawer, EmptyState, inputClass, PageHeader, Skeleton, useToast, cx } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
+import { PdfPreview } from '../../components/documents/PdfPreview';
 import { useI18n } from '../../lib/i18n';
 import { relativeTime } from '../../lib/time';
 
@@ -27,11 +28,19 @@ export default function Applications() {
     <div className="sw-in">
       <PageHeader title={t('nav.admin.applications')} lead={t('apl.lead')}
         actions={<Button variant="secondary" icon={<Download className="size-4" />} onClick={() => downloadFile(`/applications.csv${status ? `?status=${status}` : ''}`, 'applications.csv')}>{t('apl.csv')}</Button>} />
+      {(q.data?.counts.new ?? 0) > 0 && status !== 'new' && (
+        <button type="button" onClick={() => setStatus('new')} className="mb-4 flex w-full items-center gap-3 rounded-xl border border-[#F04438]/30 bg-[#FEF3F2] px-4 py-3 text-left text-[14px] font-semibold text-[#B42318]">
+          <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[#F04438] px-2 text-[12px] font-bold leading-6 text-white">{q.data!.counts.new}</span>
+          {t('apl.toCall', { n: q.data!.counts.new })}
+        </button>
+      )}
       <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist">
         {(['', ...APPLICATION_STATUSES] as const).map((s) => (
           <button key={s || 'all'} role="tab" aria-selected={status === s} onClick={() => setStatus(s)}
             className={cx('rounded-full border px-3 py-1.5 text-[13px] font-semibold', status === s ? 'border-[var(--brand-primary)] bg-brand-soft text-brand' : 'border-line text-muted hover:bg-surface-2')}>
-            {s ? t(`apl.status.${s}`) : t('apl.all')} <span className="opacity-70">{q.data ? (s ? q.data.counts[s] : total) : ''}</span>
+            {s ? t(`apl.status.${s}`) : t('apl.all')} {s === 'new' && (q.data?.counts.new ?? 0) > 0
+              ? <span className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[#F04438] px-1.5 text-[11px] font-bold leading-5 text-white">{q.data!.counts.new}</span>
+              : <span className="opacity-70">{q.data ? (s ? q.data.counts[s] : total) : ''}</span>}
           </button>
         ))}
         <label className="relative ml-auto w-full sm:w-72">
@@ -88,7 +97,7 @@ function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; cl
   const error = (accept.error ?? move.error) instanceof ApiError ? ((accept.error ?? move.error) as ApiError) : null;
 
   return (
-    <Drawer open onClose={onClose} title={`${app.first_names} ${app.surname}`} subtitle={app.programme.title}>
+    <Drawer open onClose={onClose} title={`${app.first_names} ${app.surname}`} subtitle={app.ref ? `${app.programme.title} · ${app.ref}` : app.programme.title}>
       <div className="space-y-5">
         <div className="flex flex-wrap gap-2">
           <a href={`tel:${app.phone}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-medium hover:bg-surface-2"><Phone className="size-4" />{t('apl.call')}</a>
@@ -99,7 +108,7 @@ function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; cl
           <dt className="text-muted">{t('wb.phone')}</dt><dd>{app.phone}</dd>
           {app.email && <><dt className="text-muted">{t('wb.email')}</dt><dd>{app.email}</dd></>}
           {app.centre && <><dt className="text-muted">{t('apl.centre')}</dt><dd>{app.centre}</dd></>}
-          {app.start && <><dt className="text-muted">{t('apl.start')}</dt><dd>{app.start}</dd></>}
+          {app.start && <><dt className="text-muted">{t('apl.start')}</dt><dd>{/^\d{4}-\d{2}-\d{2}$/.test(app.start) ? new Date(app.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : app.start}</dd></>}
           {app.highest_grade && <><dt className="text-muted">{t('apl.grade')}</dt><dd>{app.highest_grade.replace('_', ' ')}</dd></>}
           {app.heard_from && <><dt className="text-muted">{t('apl.heard')}</dt><dd>{app.heard_from}</dd></>}
         </dl>
@@ -186,21 +195,25 @@ function FreeSignups() {
 function IdentityChecks({ app }: { app: SiteApplication }) {
   const { t } = useI18n();
   const c = app.checks ?? {};
-  const view = (which: 'id' | 'certified') => void downloadFile(`/applications/${app.id}/documents/${which}`, `${which}-${app.id_last4}`);
+  // 20 Dec 2026 (Srini: "it says View, but it downloads"): opens on the page, with a download button.
+  const [viewing, setViewing] = useState<null | { which: 'id' | 'certified' | 'cv'; title: string }>(null);
+  const view = (which: 'id' | 'certified' | 'cv', title: string) => setViewing({ which, title });
   return (
     <div className="space-y-2 rounded-xl border border-line p-3 text-[13px]" aria-label={t('apl.checks')}>
       <p className="font-semibold text-ink">{t('apl.checks')}</p>
       <ul className="flex flex-wrap gap-1.5">
-        <li><Badge tone={c.id_read ? 'success' : 'warning'}>{t(c.id_read ? 'apl.idRead' : 'apl.idManual')}</Badge></li>
+        <li><Badge tone={c.id_read ? 'success' : 'warning'}>{t(c.id_read ? 'apl.idRead' : app.id_type === 'passport' ? 'apl.idPassport' : 'apl.idTyped')}</Badge></li>
         {c.names_match !== undefined && <li><Badge tone={c.names_match ? 'success' : 'warning'}>{t(c.names_match ? 'apl.namesMatch' : 'apl.namesUnchecked')}</Badge></li>}
         {c.certified && <li><Badge tone={c.certified === 'ok' ? 'success' : 'warning'}>{t(c.certified === 'ok' ? 'apl.certOk' : 'apl.certWarn', { date: app.certified_on ?? '' })}</Badge></li>}
         {!app.has_certified_copy && <li><Badge>{t('apl.certNone')}</Badge></li>}
         {c.existing_learner && <li><Badge tone="warning">{t('apl.existing')}</Badge></li>}
       </ul>
       <div className="flex flex-wrap gap-3">
-        {app.has_id_document && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('id')}>{t('apl.viewId')}</button>}
-        {app.has_certified_copy && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('certified')}>{t('apl.viewCertified')}</button>}
+        {app.has_id_document && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('id', t(app.certified_same ? 'apl.viewIdCopy' : 'apl.viewId'))}>{t(app.certified_same ? 'apl.viewIdCopy' : 'apl.viewId')}</button>}
+        {app.has_certified_copy && !app.certified_same && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('certified', t('apl.viewCertified'))}>{t('apl.viewCertified')}</button>}
+        {app.has_cv && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('cv', t('apl.viewCv'))}>{t('apl.viewCv')}</button>}
       </div>
+      {viewing && <PdfPreview path={`/applications/${app.id}/documents/${viewing.which}`} title={viewing.title} filename={`${viewing.which}-${app.id_last4}`} subtitle={`${app.first_names} ${app.surname}`} onClose={() => setViewing(null)} />}
     </div>
   );
 }

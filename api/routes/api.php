@@ -331,6 +331,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/{template}/suggest', [TemplateController::class, 'suggest'])->name('suggest');
             });
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
+            Route::get('/nav/counts', [StaffController::class, 'counts'])->middleware('throttle:120,1')->name('nav.counts'); // 20 Dec 2026
             // CS-1: the academy's staff (invite with a role in every centre or chosen centres; change later).
             Route::middleware('permission:staff.manage')->group(function (): void {
                 Route::get('/team', [AcademyStaffController::class, 'index'])->name('academy-team.index');
@@ -389,7 +390,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/interview-slots', [InterviewController::class, 'addSlot'])->middleware('throttle:60,1')->name('interview-slots.store');
                 Route::delete('/interview-slots/{slot}', [InterviewController::class, 'removeSlot'])->whereUuid('slot')->name('interview-slots.destroy');
                 Route::post('/interviews/{interview}/outcome', [InterviewController::class, 'outcome'])->whereUuid('interview')->name('interviews.outcome');
-                Route::get('/applications/{application}/documents/{which}', [ApplicationController::class, 'document'])->whereUuid('application')->whereIn('which', ['id', 'certified'])->middleware(['permission:learners.reveal_id', 'throttle:30,1'])->name('applications.document'); // U7-3a
+                Route::get('/applications/{application}/documents/{which}', [ApplicationController::class, 'document'])->whereUuid('application')->whereIn('which', ['id', 'certified', 'cv'])->middleware(['permission:learners.reveal_id', 'throttle:30,1'])->name('applications.document'); // U7-3a
                 Route::post('/applications/{application}/accept', [ApplicationController::class, 'accept'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.accept');
             });
             Route::middleware('permission:licences.manage')->group(function (): void {

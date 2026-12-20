@@ -170,4 +170,14 @@ input:focus,select:focus{border-color:var(--p);outline:2px solid color-mix(in sr
 .ap-cert:has(input[name=certified_same]:checked) .ap-cert-file{display:none}
 .ap-hint{font-size:14px;color:var(--ink2);margin-top:-6px}
 .ap-secure{display:flex;align-items:center;gap:8px;margin-top:22px;font-size:14px;color:var(--ink2)}
+.ty-head{display:flex;align-items:center;gap:16px;margin-bottom:6px}
+.ty-tick{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#E6F6F1;color:#0B7A5C;flex:none}
+.ty-ref{display:inline-block;background:var(--mist);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px;margin:0 0 24px}
+.ty-next{font-size:19px;margin-bottom:14px}
+.ty-line{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:0}
+.ty-line li{position:relative;display:flex;gap:14px;padding:0 0 18px}
+.ty-line li:not(:last-child)::before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--line)}
+.ty-line span{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--p);color:#fff;font-weight:700;font-size:15px;flex:none}
+.ty-line p{margin-top:4px}
+.ty-actions{display:flex;flex-wrap:wrap;gap:12px}
 </style>
