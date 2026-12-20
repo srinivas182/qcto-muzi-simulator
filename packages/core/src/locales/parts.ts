@@ -12,7 +12,7 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'jo
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
  * (a learner and a website visitor both play), kept apart so neither file grows past its 15 KB budget.
  */
-export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv2', 'iv', 'sg'] as const; // 'iv' (U7-3b): an applicant's interview page (public) // 'rv2' (U5-4c): review mode // 'ca' (U2-2): the mid-course and final assessments // 'pc' (U1-2): the public phone check page
+export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv2', 'iv', 'sg', 'wal'] as const; // 'wal' (SF-4e-2): the learner's documents (web and app) // 'iv' (U7-3b): an applicant's interview page (public) // 'rv2' (U5-4c): review mode // 'ca' (U2-2): the mid-course and final assessments // 'pc' (U1-2): the public phone check page
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'r2', 'pstat'] as const;
@@ -32,7 +32,7 @@ export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb'
  * steps that follow. Loaded with the staff part (provider staff, HQ and company contacts), kept apart so no file
  * passes its 15 KB budget.
  */
-export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ivs', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e', 'onb', 'plan', 'team', 'lhd', 'vfy', 'mst', 'vr', 'cen'] as const; // 'onb' (CP-3): the public set-up wizard (it calls needStaff)
+export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ivs', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e', 'onb', 'plan', 'team', 'lhd', 'vfy', 'mst', 'vr', 'sgt', 'cen'] as const; // 'onb' (CP-3): the public set-up wizard (it calls needStaff)
 
 /** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
 export const SIMS_PREFIXES = ['tsd'] as const;

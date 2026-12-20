@@ -116,7 +116,7 @@ final class Contracts
     }
 
     /** A new link for a signer (the old one stops working). */
-    public function resend(Tenant $tenant, SignatureRequest $r, User $actor): void
+    public function resend(Tenant $tenant, SignatureRequest $r, ?User $actor): void
     {
         if ($r->status !== 'pending') {
             throw ValidationException::withMessages(['request' => 'This person has already signed.']);

@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\V1\Documents\DocumentCheckController;
 use App\Http\Controllers\Api\V1\Documents\DocumentController;
 use App\Http\Controllers\Api\V1\Documents\InductionController;
 use App\Http\Controllers\Api\V1\Documents\LetterheadController;
+use App\Http\Controllers\Api\V1\Documents\SignatureTrailController;
 use App\Http\Controllers\Api\V1\Documents\TemplateController;
 use App\Http\Controllers\Api\V1\DomainAllowedController;
 use App\Http\Controllers\Api\V1\Exit\ExitController;
@@ -56,6 +57,7 @@ use App\Http\Controllers\Api\V1\Learn\LearnListenController;
 use App\Http\Controllers\Api\V1\Learn\MessageController;
 use App\Http\Controllers\Api\V1\Learn\PathController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
+use App\Http\Controllers\Api\V1\Learn\WalletController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AvatarSettingsController;
@@ -225,6 +227,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/mentor/{token}/days', [MentorController::class, 'linkDays'])->name('mentor.days');
             Route::post('/mentor/{token}/days', [MentorController::class, 'linkDecide'])->name('mentor.decide');
             Route::post('/mentor/{token}/statement', [MentorController::class, 'linkSign'])->name('mentor.statement'); // SF-4b
+            Route::get('/learn/documents/file/{token}', [WalletController::class, 'file'])->middleware('throttle:30,1')->name('learn.documents.file'); // SF-4e-2: the app's one-time link
             Route::post('/invitations/{token}/code', [InvitationController::class, 'sendCode'])->name('invitations.code');
             Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
         });
@@ -287,11 +290,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 // SF-4d: moderation and verification readiness
                 Route::get('/cohorts/{cohort}/verification', [VerificationController::class, 'show'])->whereUuid('cohort')->name('cohorts.verification');
                 Route::get('/cohorts/{cohort}/verification.pdf', [VerificationController::class, 'pdf'])->whereUuid('cohort')->middleware('throttle:20,1')->name('cohorts.verification.pdf');
+                // SF-4e-1: signature trail
+                Route::get('/cohorts/{cohort}/signatures', [SignatureTrailController::class, 'show'])->whereUuid('cohort')->name('cohorts.signatures');
+                Route::get('/cohorts/{cohort}/signatures.pdf', [SignatureTrailController::class, 'pdf'])->whereUuid('cohort')->middleware('throttle:20,1')->name('cohorts.signatures.pdf');
             });
             Route::middleware(['permission:learners.manage', 'throttle:60,1'])->group(function (): void {
                 Route::put('/enrolments/{enrolment}/exit-steps/{key}', [ExitController::class, 'step'])->whereUuid('enrolment')->whereIn('key', ['sowe', 'eisa_registration', 'eisa_result', 'certificate', 'exit_verification', 'seta_outcome', 'sor'])->name('enrolments.exit-step');
                 Route::post('/cohorts/{cohort}/exit/verification', [ExitController::class, 'verification'])->whereUuid('cohort')->name('cohorts.exit.verification');
                 Route::put('/cohorts/{cohort}/verification/{key}', [VerificationController::class, 'tick'])->whereUuid('cohort')->where('key', '[a-z_]+')->name('cohorts.verification.tick'); // SF-4d
+                Route::post('/cohorts/{cohort}/signatures/remind', [SignatureTrailController::class, 'remind'])->whereUuid('cohort')->middleware('throttle:30,1')->name('cohorts.signatures.remind'); // SF-4e-1
                 Route::post('/seta-queries', [ExitController::class, 'openQuery'])->name('seta-queries.store');
                 Route::post('/seta-queries/{query}/close', [ExitController::class, 'closeQuery'])->whereUuid('query')->name('seta-queries.close');
                 Route::get('/seta-queries/{query}/evidence', [ExitController::class, 'evidence'])->whereUuid('query')->name('seta-queries.evidence');
@@ -505,6 +512,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::put('/learn/enrolments/{enrolment}/mastery/{code}/confidence', [PathController::class, 'masteryConfidence'])->whereUuid('enrolment')->where('code', '[A-Za-z0-9.\-]{2,20}')->middleware('throttle:60,1')->name('learn.mastery.confidence'); // P5-2
                 // U2-2: the mid-course and final assessments.
                 Route::get('/learn/messages', [MessageController::class, 'index'])->name('learn.messages'); // U5-1b
+                Route::get('/learn/documents', [WalletController::class, 'index'])->name('learn.documents'); // SF-4e-2
+                Route::post('/learn/documents/link', [WalletController::class, 'link'])->middleware('throttle:30,1')->name('learn.documents.link');
                 Route::post('/learn/messages/read', [MessageController::class, 'read'])->name('learn.messages.read');
                 Route::get('/learn/enrolments/{enrolment}/course-assessments', [CourseAssessmentController::class, 'index'])->whereUuid('enrolment')->name('learn.course-assessments');
                 Route::post('/learn/enrolments/{enrolment}/course-assessments/{stage}', [CourseAssessmentController::class, 'start'])->whereUuid('enrolment')->whereIn('stage', ['mid', 'final'])->middleware('throttle:10,1')->name('learn.course-assessments.start');
