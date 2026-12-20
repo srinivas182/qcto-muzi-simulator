@@ -1,4 +1,4 @@
-@php($d = fn ($x) => $x?->format('j F Y'))
+@php($d = fn ($x) => $x?->copy()->tz(config('app.display_timezone'))->format('j F Y'))
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Letter of registration and acceptance — {{ $learner->fullName() }}</title>
 <style>

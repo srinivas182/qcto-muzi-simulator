@@ -57,7 +57,7 @@ final class EnrolmentReport
             $letter = AcceptanceLetter::current($e);
             $rows[] = [(string) ($i + 1), $l->surname, $l->first_names, (string) IdNumbers::reveal($l->id_number_encrypted), (string) $l->date_of_birth?->format('Y-m-d'),
                 ucfirst((string) $l->gender), (string) $p['learner.equity'], (string) $p['learner.disabled'], (string) $p['learner.citizenship'], (string) $p['learner.home_language'],
-                (string) $p['learner.employed'], (string) $l->phone, (string) $l->email, $e->seat_taken_at->format('Y-m-d'),
+                (string) $p['learner.employed'], (string) $l->phone, (string) $l->email, $e->seat_taken_at->copy()->tz(config('app.display_timezone'))->format('Y-m-d'),
                 ucfirst(str_replace('_', ' ', $e->status)).($e->reason ? ' ('.$e->reason.')' : ''),
                 match ($e->contract_status) {
                     'signed' => 'Signed', 'pending' => 'Waiting for signatures', default => 'Not needed'
@@ -117,7 +117,7 @@ final class EnrolmentReport
             [$lh['centre'] !== null ? collect([$lh['centre']['name'].($lh['centre']['address'] ? ': '.$lh['centre']['address'] : ''), $lh['centre']['phone'], $lh['centre']['email']])->filter()->implode('  |  ') : collect([$lh['address'], $lh['phone'], $lh['email']])->filter()->implode('  |  '), 9, false],
             ['SETA enrolment report: '.$cohort->name, 12, true],
             [collect($data['class'])->filter()->map(fn ($v, $k) => "{$k}: {$v}")->implode('   ·   '), 9, false],
-            ['Document '.$doc->number.' · exported '.now()->format('j F Y H:i').' · contains ID numbers: keep it safe (POPIA)', 8, false],
+            ['Document '.$doc->number.' · exported '.now(config('app.display_timezone'))->format('j F Y H:i').' · contains ID numbers: keep it safe (POPIA)', 8, false],
         ];
         foreach ($lines as $r => [$text, $size, $bold]) {
             $cell = $start.($r + 1);

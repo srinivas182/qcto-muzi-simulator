@@ -1,4 +1,4 @@
-@php($d = fn ($x) => $x?->format('j F Y'))
+@php($d = fn ($x) => $x?->copy()->tz(config('app.display_timezone'))->format('j F Y'))
 <!doctype html>
 <html lang="en">
 <head>
@@ -50,7 +50,7 @@
   <tr><th>Day</th><th class="num">Hours</th><th>What the learner did</th><th>Confirmed</th></tr>
   @foreach ($entries as $x)
     <tr><td>{{ $x->day->format('D j M Y') }}</td><td class="num">{{ rtrim(rtrim(number_format($x->hours, 1, '.', ''), '0'), '.') }}</td><td>{{ $x->note ?? '—' }}</td>
-      <td>{{ $x->confirmed_name }} · {{ $x->confirmed_at?->format('j M Y') }} · {{ $x->confirmed_via === 'account' ? 'mentor account' : 'link + phone code' }}</td></tr>
+      <td>{{ $x->confirmed_name }} · {{ $x->confirmed_at?->copy()->tz(config('app.display_timezone'))->format('j M Y') }} · {{ $x->confirmed_via === 'account' ? 'mentor account' : 'link + phone code' }}</td></tr>
   @endforeach
 </table>
 
@@ -64,7 +64,7 @@
     @if ($workplace->mentor_signed_at)
       <div style="height:16mm;font-style:italic;font-size:12pt;padding-top:6mm">{{ $workplace->mentor_signed_name }}</div>
       <div style="border-top:.6pt solid #1b1d29;padding-top:2pt;font-size:8.5pt">Workplace mentor: {{ $workplace->mentor_signed_name }}, {{ $workplace->employer }}<br>
-        <span class="muted">Signed electronically {{ $workplace->mentor_signed_at->format('j F Y') }} ({{ $workplace->mentor_signed_via === 'account' ? 'mentor account' : 'link + phone code' }}), covering {{ $workplace->mentor_signed_days }} confirmed days{{ $summary['confirmed_days'] > (int) $workplace->mentor_signed_days ? '; '.($summary['confirmed_days'] - (int) $workplace->mentor_signed_days).' more days were confirmed after that' : '' }}</span></div>
+        <span class="muted">Signed electronically {{ $workplace->mentor_signed_at->copy()->tz(config('app.display_timezone'))->format('j F Y') }} ({{ $workplace->mentor_signed_via === 'account' ? 'mentor account' : 'link + phone code' }}), covering {{ $workplace->mentor_signed_days }} confirmed days{{ $summary['confirmed_days'] > (int) $workplace->mentor_signed_days ? '; '.($summary['confirmed_days'] - (int) $workplace->mentor_signed_days).' more days were confirmed after that' : '' }}</span></div>
     @else
       <div style="height:16mm"></div>
       <div style="border-top:.6pt solid #1b1d29;padding-top:2pt;font-size:8.5pt">Workplace mentor: {{ $workplace->mentor_name }}, {{ $workplace->employer }}<br><span class="muted">Not yet signed by the mentor</span></div>

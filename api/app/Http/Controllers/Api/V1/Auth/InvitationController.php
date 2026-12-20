@@ -27,6 +27,7 @@ final class InvitationController extends Controller
 
         return response()->json(['data' => [
             'name' => $invitation->name,
+            'staff' => $invitation->role !== 'learner', // staff consent to their personal details, learners to their training records
             'provider' => $context->tenant()?->name,
             'method' => $invitation->phone !== null ? 'phone' : 'email',
             'sent_to' => $invitation->phone !== null ? PhoneNumber::mask($invitation->phone) : $invitation->email,

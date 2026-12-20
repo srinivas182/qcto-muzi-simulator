@@ -108,7 +108,7 @@ export default function StartAcademy() {
         {step === 'academy' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('onb.academyName')} value={academy.name} onChange={(e) => setAcademy({ ...academy, name: e.target.value, slug: slugTouched ? academy.slug : slugify(e.target.value) })} />
-            <Field label={t('onb.address')} hint={`${academy.slug || slugify(academy.name) || '…'}.${o.platform_domain}`} value={academy.slug} onChange={(e) => { setSlugTouched(true); setAcademy({ ...academy, slug: slugify(e.target.value) }); }} />
+            <Field label={t('onb.address')} hint={`${academy.slug || slugify(academy.name) || 'your-academy'}.${o.platform_domain}`} value={academy.slug} onChange={(e) => { setSlugTouched(true); setAcademy({ ...academy, slug: slugify(e.target.value) }); }} />
             <Field label={t('onb.registration')} value={academy.registration_number} onChange={(e) => setAcademy({ ...academy, registration_number: e.target.value })} />
             <Field label={t('onb.accreditation')} value={academy.accreditation_number} onChange={(e) => setAcademy({ ...academy, accreditation_number: e.target.value })} />
             <Field label={t('onb.adminName')} autoComplete="name" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} />

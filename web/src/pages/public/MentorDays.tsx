@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { MentorDayList, type MentorDay } from '../../components/MentorDayList';
 import { StatementSign, type StatementToSign } from '../../components/StatementSign';
@@ -46,6 +46,7 @@ function Code({ token, hint, onOpen }: { token: string; hint: string; onOpen: (s
   return (
     <Card className="space-y-4 p-5">
       <p className="flex items-start gap-2 text-[14px] text-ink"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />{t('as.mt.why', { hint })}</p>
+      {send.isError && <p role="alert" className="text-[13px] text-[#C92A2F]">{send.error instanceof ApiError ? Object.values(send.error.errors)[0]?.[0] ?? send.error.message : t('common.error')}</p>}
       {!sent ? <Button className="w-full" size="lg" loading={send.isPending} onClick={() => send.mutate()}>{t('as.mt.sendCode')}</Button> : (
         <>
           <label className="block text-[13px] font-semibold text-ink">{t('as.mt.code')}
@@ -63,6 +64,7 @@ function Code({ token, hint, onOpen }: { token: string; hint: string; onOpen: (s
 
 function LinkDays({ token, session, onExpired }: { token: string; session: string; onExpired: () => void }) {
   const headers = { 'X-Mentor-Session': session };
+  const qc = useQueryClient();
   return (
     <>
     <MentorDayList queryKey={['mentor-days', token]}
@@ -70,7 +72,11 @@ function LinkDays({ token, session, onExpired }: { token: string; session: strin
         try { return (await api<{ data: { days: MentorDay[] } }>(`/mentor/${token}/days`, { headers })).data.days; }
         catch (e) { if (e instanceof ApiError && e.status === 401) onExpired(); throw e; }
       }}
-      send={async (decisions) => (await api<{ data: { confirmed: number; queried: number } }>(`/mentor/${token}/days`, { method: 'POST', headers, body: { decisions } })).data} />
+      send={async (decisions) => {
+        const r = (await api<{ data: { confirmed: number; queried: number } }>(`/mentor/${token}/days`, { method: 'POST', headers, body: { decisions } })).data;
+        void qc.invalidateQueries({ queryKey: ['mentor-statements', token] }); // newly confirmed days make the statement ready to sign
+        return r;
+      }} />
     {/* SF-4b: sign the learner's Statement of Work Experience */}
     <StatementSign queryKey={['mentor-statements', token]}
       load={async () => (await api<{ data: { statements: StatementToSign[] } }>(`/mentor/${token}/days`, { headers })).data.statements}

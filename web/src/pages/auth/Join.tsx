@@ -10,7 +10,7 @@ import { useI18n } from '../../lib/i18n';
 import { homePath, useRefreshSession } from '../../lib/session';
 import { AuthLayout } from './AuthLayout';
 
-type Invite = { name: string; provider: string | null; method: 'phone' | 'email'; sent_to: string; expires_at: string };
+type Invite = { name: string; staff?: boolean; provider: string | null; method: 'phone' | 'email'; sent_to: string; expires_at: string };
 const PURPOSES = ['terms', 'popia_processing'] as const;
 
 /**
@@ -67,7 +67,7 @@ export default function Join() {
                 {PURPOSES.map((p) => (
                   <label key={p} className="flex items-start gap-2 text-[14px] text-ink">
                     <input type="checkbox" className="mt-1 size-4" checked={agreed[p] === true} onChange={(e) => setAgreed({ ...agreed, [p]: e.target.checked })} />
-                    <span>{t(p === 'terms' ? 'consent.terms' : 'consent.popia_processing')}</span>
+                    <span>{t(p === 'terms' ? 'consent.terms' : i.staff ? 'consent.popia_staff' : 'consent.popia_processing')}</span>
                   </label>
                 ))}
                 {(accept.isError || send.isError) && <p role="alert" className="rounded-xl bg-[#FDECEC] px-3.5 py-2.5 text-[14px] font-medium text-[#B42328]">{err(accept.error ?? send.error)}</p>}

@@ -45,6 +45,7 @@ function Code({ token, hint, onOpen }: { token: string; hint: string; onOpen: (s
   return (
     <Card className="space-y-3 p-5">
       <p className="flex items-start gap-2 text-[14px] text-ink"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />{t('sg.why', { hint })}</p>
+      {send.isError && <p role="alert" className="text-[13px] text-[#C92A2F]">{send.error instanceof ApiError ? Object.values(send.error.errors)[0]?.[0] ?? send.error.message : t('common.error')}</p>}
       {!sent ? <Button className="w-full" size="lg" loading={send.isPending} onClick={() => send.mutate()}>{t('iv.sendCode')}</Button> : (
         <>
           <label className="block text-[13px] font-semibold text-ink">{t('iv.code')}

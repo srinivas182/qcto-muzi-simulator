@@ -84,6 +84,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Dates and times printed on documents and reports (stored times stay in UTC).
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Africa/Johannesburg'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
