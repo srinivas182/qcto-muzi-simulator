@@ -73,6 +73,8 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const [exploring, setExploring] = useState(false);
   const showMe = () => { setExploring(false); setFinished(null); setRun(null); setShow((x) => ({ n: (x?.n ?? 0) + 1, done: false })); };
   const noop = useCallback(() => undefined, []);
+  // 20 Dec 2026: a coding workbench gets the width of the screen (code and checks side by side, long lines readable).
+  const wide = sc.content.workbench ? 'max-w-6xl' : 'max-w-3xl';
   const onGuidedDone = useCallback(() => { guided.mark(eid, sc.id); setWatched(true); setShow((x) => (x ? { ...x, done: true } : x)); }, [eid, sc.id]);
   // From the programme's sections: ?run=guided|practice|job starts straight away (once).
   const wanted = params.get('run');
@@ -138,7 +140,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   }
   if (show && !show.done) {
     return (
-      <div className="sw-in mx-auto max-w-3xl">
+      <div className={cx('sw-in mx-auto', wide)}>
         <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}<span className="ml-2 inline-block rounded-md bg-[#FFF8E6] px-2 py-0.5 align-middle text-[12px] font-semibold text-[#8A5A00]">{t('sim.guidedTag')}</span></h1>
         <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}>
           <SimRunner key={`g${show.n}`} content={sc.content} mode="practice" guided customer={null} audio={sc.audio} onMove={noop} onDone={onGuidedDone} onQuit={() => setShow(null)} />
@@ -180,8 +182,8 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
     // Leaving a real job hands it in as it stands, after asking.
     const quit = () => (run.mode === 'job' ? setLeaving(true) : setRun(null));
     return (
-      <div className="fixed inset-0 z-[60] overflow-y-auto bg-bg" role="region" aria-label={sc.title}>
-      <div className="sw-in mx-auto max-w-3xl px-4 py-4 sm:px-6">
+      <div className="fixed inset-0 z-[60] overflow-y-auto bg-bg [--sw-dock:0px]" role="region" aria-label={sc.title}>
+      <div className={cx('sw-in mx-auto px-4 py-4 sm:px-6', wide)}>
         <div className="mb-3 flex items-center gap-3">
           <div className="min-w-0 flex-1"><h1 className="truncate text-[18px] font-bold text-ink">{sc.title}</h1>{sc.content.source && <FromClass source={sc.content.source} compact />}</div>
           <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold', run.mode === 'job' ? 'bg-[#F3E8FF] text-[#7C3AED]' : 'bg-[#E6F7F1] text-[#0B7A5C]')}>{t(run.mode === 'job' ? 'cp.step.job' : 'cp.step.practice')}</span>

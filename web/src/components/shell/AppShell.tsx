@@ -282,7 +282,7 @@ export function AppShell({ session }: { session: Session }) {
           )}
           {learnerOnly && (
             <>
-              <div className="mr-4"><BrandInline session={session} /></div>
+              <div className="mr-1 min-w-0 shrink sm:mr-4"><BrandInline session={session} /></div>
               <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
                 {items.map((item) => (
                   <NavLink key={item.id} to={item.path} end data-tour={`nav:${item.id}`} className={({ isActive }) => cx('rounded-xl px-3 py-2 text-[14px] font-semibold', isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink')}>
@@ -303,7 +303,8 @@ export function AppShell({ session }: { session: Session }) {
             )}
           </div>
 
-          <div className="ml-auto flex items-center gap-1">
+          {/* 20 Dec 2026: on a phone the academy name gives way first, so the bar never runs past the screen. */}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {learnerOnly && AREA === 'tenant' && <LearnerBar />}
             {!learnerOnly && AREA === 'tenant' && <CentrePicker centres={session.centres ?? []} />}
             <button
@@ -341,7 +342,7 @@ export function AppShell({ session }: { session: Session }) {
         </header>
         {session.otp_test_mode && !learnerOnly && <div role="status" className="bg-[#FFF4DC] px-4 py-1.5 text-center text-[12px] font-semibold text-[#6B4A00]">{t('auth.testModeOn')}</div>}
 
-        <main id="main" tabIndex={-1} className={cx('mx-auto w-full flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9', learnerOnly ? 'max-w-[1240px]' : 'max-w-[1440px]')}>
+        <main id="main" tabIndex={-1} className={cx('mx-auto w-full flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9', learnerOnly ? 'max-w-[1240px] [--sw-dock:calc(4.4rem+env(safe-area-inset-bottom))] lg:[--sw-dock:0px]' : 'max-w-[1440px]')}>
           {/* U1-2: staff screens wait for the staff text (a few KB, loaded once) so no raw keys flash. */}
           {learnerOnly || items.length === 0 || staffReady ? <AccessGuard session={session} /> : <div aria-busy="true" className="h-64 animate-pulse rounded-2xl bg-surface-2" />}
         </main>
@@ -384,9 +385,9 @@ export function AppShell({ session }: { session: Session }) {
 function BrandInline({ session }: { session: Session }) {
   const b = session.tenant?.branding;
   return (
-    <NavLink to={homePath(session)} className="flex items-center gap-2.5">
-      {b?.logo_url ? <img src={b.logo_url} alt="" className="size-8 rounded-lg object-contain" /> : <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white">{(b?.display_name ?? 'S').slice(0, 1)}</span>}
-      <span className="max-w-[38vw] truncate text-[15px] font-bold text-ink sm:max-w-none">{b?.display_name}</span>
+    <NavLink to={homePath(session)} className="flex min-w-0 items-center gap-2.5">
+      {b?.logo_url ? <img src={b.logo_url} alt="" className="size-8 shrink-0 rounded-lg object-contain" /> : <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white">{(b?.display_name ?? 'S').slice(0, 1)}</span>}
+      <span className="min-w-0 truncate text-[15px] font-bold text-ink">{b?.display_name}</span>
     </NavLink>
   );
 }
