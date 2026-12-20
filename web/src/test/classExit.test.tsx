@@ -101,8 +101,9 @@ describe('U7-5b ready for exit', () => {
       '/cohorts/c1/verification': { data: { percent: 0, ready: 0, total: 0, learners: 0, sections: [] } },
       '/cohorts/c1/signatures': { data: { totals: { signed: 0, waiting: 0, outdated: 0, not_started: 0, na: 0 }, learners: [] } },
       '/cohorts/c1/mict': { data: { included: 1, unit_standards: 3, credits: 15, problems: [], not_included: [{ name: 'Sipho Ndlovu', reason: 'no_sor' }],
-        nlrd: { learners: 2, complete: 1, missing: [{ name: 'Sipho Ndlovu', columns: ['DATE OF BIRTH', 'PROVINCE'] }] } } },
-      '/cohorts/c1/mict/sor.xlsx': new Blob(['xlsx']), '/cohorts/c1/mict/nlrd.xlsx': new Blob(['xlsx']) },
+        nlrd: { learners: 2, complete: 1, missing: [{ name: 'Sipho Ndlovu', columns: ['DATE OF BIRTH', 'PROVINCE'] }] }, report: { learners: 2, sample: 1 },
+        exit_reports: { learners: 2, competent: 1, not_yet: 0, in_progress: 1, moderated: 0, sample_met: false, open: 0 } } },
+      '/cohorts/c1/mict/sor.xlsx': new Blob(['xlsx']), '/cohorts/c1/mict/nlrd.xlsx': new Blob(['xlsx']), '/cohorts/c1/mict/verification-report.docx': new Blob(['docx']), '/cohorts/c1/moderation-report.pdf': new Blob(['%PDF']) },
     session({ permissions: ['classes.view', 'learners.view', 'reports.export'], navigation: nav('admin', 'admin.cohorts') }));
     renderAt('/admin/cohorts/c1');
     const card = within(await screen.findByRole('region', { name: 'MICT exit verification sheets' }));
@@ -115,5 +116,13 @@ describe('U7-5b ready for exit', () => {
     expect(card.getByText(': DATE OF BIRTH, PROVINCE', { exact: false })).toBeInTheDocument();
     fireEvent.click(card.getByRole('button', { name: 'Download NLRD sheet' }));
     await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/cohorts/c1/mict/nlrd.xlsx'))).toBe(true));
+    // SF-4a-4: the verification report (Word)
+    expect(card.getByText(/the 1-learner sample and the learner list/)).toBeInTheDocument();
+    fireEvent.click(card.getByRole('button', { name: 'Download verification report' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/cohorts/c1/mict/verification-report.docx'))).toBe(true));
+    // SF-4a-4b: assessment and moderation reports
+    expect(card.getByText('The 25% moderation sample is not met yet.')).toBeInTheDocument();
+    fireEvent.click(card.getByRole('button', { name: 'Download moderation report' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/cohorts/c1/moderation-report.pdf'))).toBe(true));
   });
 });
