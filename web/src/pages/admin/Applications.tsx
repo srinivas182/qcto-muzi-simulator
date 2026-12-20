@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Download, Mail, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
+import { CalendarClock, Download, FileUser, Mail, Megaphone, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
+import { OpeningsDrawer } from '../../components/applications/OpeningsDrawer';
 import { Link } from 'react-router';
 import { APPLICATION_STATUSES, whatsappLink, type ApplicationsPage, type ApplicationStatus, type SiteApplication } from '@simuwork/core';
 import { useSignedIn } from '../../app/access';
@@ -22,7 +23,9 @@ export default function Applications() {
   const [term, setTerm] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [times, setTimes] = useState(false); // OB-5: the academy's own interview times
-  const params = new URLSearchParams({ ...(status ? { status } : {}), ...(term.trim() ? { q: term.trim() } : {}) }).toString();
+  const [openings, setOpenings] = useState(false); // OB-7: learnership openings
+  const [opening, setOpening] = useState('');
+  const params = new URLSearchParams({ ...(status ? { status } : {}), ...(term.trim() ? { q: term.trim() } : {}), ...(opening ? { opening } : {}) }).toString();
   const q = useQuery({ queryKey: ['applications', params], queryFn: () => api<ApplicationsPage>(`/applications${params ? `?${params}` : ''}`), placeholderData: keepPreviousData });
   const total = useMemo(() => (q.data ? Object.values(q.data.counts).reduce((a, b) => a + b, 0) : 0), [q.data]);
   const current = q.data?.data.find((a) => a.id === open) ?? null;
@@ -31,6 +34,7 @@ export default function Applications() {
     <div className="sw-in">
       <PageHeader title={t('nav.admin.applications')} lead={t('apl.lead')}
         actions={<>
+          <Button variant="secondary" icon={<Megaphone className="size-4" />} onClick={() => setOpenings(true)}>{t('opn.button')}</Button>
           <Button variant="secondary" icon={<CalendarClock className="size-4" />} onClick={() => setTimes(true)}>{t('ivs.openTimes')}</Button>
           <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => downloadFile(`/applications.csv${status ? `?status=${status}` : ''}`, 'applications.csv')}>{t('apl.csv')}</Button>
         </>} />
@@ -39,6 +43,7 @@ export default function Applications() {
           <Suspense fallback={<Skeleton className="h-40 rounded-xl" />}><InterviewBoard company={false} bare /></Suspense>
         </Drawer>
       )}
+      {openings && <OpeningsDrawer onClose={() => setOpenings(false)} onShow={(id) => { setOpening(id); setOpenings(false); }} />}
       {(q.data?.counts.new ?? 0) > 0 && status !== 'new' && (
         <button type="button" onClick={() => setStatus('new')} className="mb-4 flex w-full items-center gap-3 rounded-xl border border-[#F04438]/30 bg-[#FEF3F2] px-4 py-3 text-left text-[14px] font-semibold text-[#B42318]">
           <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[#F04438] px-2 text-[12px] font-bold leading-6 text-white">{q.data!.counts.new}</span>
@@ -54,6 +59,11 @@ export default function Applications() {
               : <span className="opacity-70">{q.data ? (s ? q.data.counts[s] : total) : ''}</span>}
           </button>
         ))}
+        {(q.data?.openings ?? []).length > 0 && (
+          <select aria-label={t('opn.filter')} value={opening} onChange={(e) => setOpening(e.target.value)} className={cx(inputClass, 'ml-auto w-full sm:w-64')}>
+            <option value="">{t('opn.filterAll')}</option>{q.data!.openings!.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}
+          </select>
+        )}
         <label className="relative ml-auto w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('apl.search')} aria-label={t('apl.search')} className={cx(inputClass, 'pl-9')} />
@@ -72,6 +82,8 @@ export default function Applications() {
                   <div className="font-semibold">{a.first_names} {a.surname}</div>
                   <div className="text-[13px] text-muted">{a.programme.title} · {t('apl.applied', { when: relativeTime(a.created_at, locale) })}</div>
                 </div>
+                {a.opening && <Badge tone="brand"><Megaphone className="size-3" />{a.opening.title}</Badge>}
+                {a.cv_shared && <Badge tone="success"><FileUser className="size-3" />{t('opn.cvShared')}</Badge>}
                 {waiting >= 2 && <Badge tone="warning">{t('apl.waiting', { n: waiting })}</Badge>}
                 <Badge tone={TONE[a.status]}>{t(`apl.status.${a.status}`)}</Badge>
               </button>

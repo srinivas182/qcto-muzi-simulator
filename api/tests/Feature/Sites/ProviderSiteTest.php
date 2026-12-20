@@ -11,6 +11,7 @@ use App\Learning\ScenarioContent;
 use App\Models\Application;
 use App\Models\Centre;
 use App\Models\Cohort;
+use App\Models\CompanyAccess;
 use App\Models\DemoRequest;
 use App\Models\Enrolment;
 use App\Models\Learner;
@@ -463,5 +464,68 @@ final class ProviderSiteTest extends AccessTestCase
         $this->assertGreaterThanOrEqual(2, substr_count($html, 'class="fact"'), 'The facts strip always has company');
         $this->assertStringContainsString('class="rows"', $html);
         $this->assertLessThan(60_000, strlen($html));
+    }
+
+    public function test_ob7_a_learnership_opening_has_its_own_page_and_apply_link_tags_applicants_and_shares_a_cv_only_with_consent(): void
+    {
+        Storage::fake('local');
+        $this->publish();
+        $h = $this->bearer($this->admin) + ['Accept' => 'application/json'];
+        $centre = $this->in($this->ubuntu, fn () => (string) Centre::query()->value('id'));
+        $project = (string) $this->fresh()->postJson($this->url('/projects'), ['name' => 'MICT TS 2027', 'funding_seta' => 'MICT SETA', 'type' => 'learnership', 'programme_ids' => [$this->programme],
+            'centre_ids' => [$centre], 'intake_target' => 25, 'starts_on' => '2027-04-01', 'ends_on' => '2028-03-31', 'allowance' => 3500], $h)->assertCreated()->json('data.id');
+        $company = (string) $this->fresh()->postJson($this->url('/companies'), ['name' => 'Vodacom'], $h)->json('data.id');
+        $this->fresh()->postJson($this->url("/projects/{$project}/companies"), ['company_id' => $company], $h)->assertOk();
+
+        // A programme outside the project is refused; the opening is made, then opened.
+        $this->fresh()->postJson($this->url('/openings'), ['title' => 'Cellphone repair learnership', 'programme' => 'cellphone-repair', 'project_id' => $project], $h)->assertUnprocessable()->assertJsonValidationErrors('programme');
+        $op = $this->fresh()->postJson($this->url('/openings'), ['title' => 'IT Technical Support learnership 2027', 'programme' => 'technical-support', 'project_id' => $project, 'company_id' => $company,
+            'centre_id' => $centre, 'summary' => 'A year of learning with a workplace at Vodacom.', 'requirements' => "Grade 12\nAged 18 to 35\nNot working or studying", 'seats' => 25, 'closes_on' => '2027-02-28'], $h)
+            ->assertCreated()->assertJsonPath('data.status', 'draft')->assertJsonPath('data.slug', 'it-technical-support-learnership-2027')->json('data');
+        $this->assertAudited('openings.created');
+        $this->get($this->site('/openings/'.$op['slug']))->assertNotFound(); // a draft is not public
+        $this->fresh()->patchJson($this->url("/openings/{$op['id']}"), ['title' => $op['title'], 'programme' => 'technical-support', 'project_id' => $project, 'company_id' => $company, 'closes_on' => '2027-02-28', 'status' => 'open'], $h)
+            ->assertOk()->assertJsonPath('data.taking', true);
+
+        // Its own page, on the home page, in the sitemap; the apply link fixes the programme.
+        $this->get($this->site('/openings/'.$op['slug']))->assertOk()->assertSee('IT Technical Support learnership 2027')->assertSee('MICT SETA learnership')->assertSee('Vodacom')
+            ->assertSee('R 3 500 a month')->assertSee('A year of learning with a workplace at Vodacom.')->assertSee('Aged 18 to 35')->assertSee('"@type":"JobPosting"', false)->assertSee('/apply?opening='.$op['slug'], false);
+        $this->get($this->site('/'))->assertOk()->assertSee('Learnerships open now')->assertSee('IT Technical Support learnership 2027');
+        $this->get($this->site('/sitemap.xml'))->assertSee('/openings/'.$op['slug']);
+        $this->get($this->site('/apply?opening='.$op['slug']))->assertOk()->assertSee('You are applying for: IT Technical Support learnership 2027')->assertSee('name="opening" value="'.$op['slug'].'"', false);
+
+        // Two applicants: one agrees to share the CV with Vodacom, one doesn't.
+        $cv = fn () => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+        $this->apply(['opening' => $op['slug'], 'programme' => 'python-programmer', 'cv' => $cv(), 'cv_share' => '1'])->assertOk()->assertSee('IT Technical Support learnership 2027');
+        $other = '9001015009082';
+        $this->apply(['opening' => $op['slug'], 'cv' => $cv(), 'first_names' => 'Lerato', 'surname' => 'Dube', 'id_number' => $other,
+            'id_scan' => ApplyId::tokenFor(['id_number' => $other, 'surname' => 'DUBE', 'first_names' => 'LERATO', 'date_of_birth' => '1990-01-01', 'gender' => 'female', 'citizenship' => 'sa'], 'applications/ids/test2.bin')])->assertOk();
+        $list = $this->fresh()->getJson($this->url('/applications?opening='.$op['id']), $h)->assertOk()->json('data');
+        $this->assertCount(2, $list);
+        $byName = collect($list)->keyBy('first_names');
+        $this->assertSame('technical-support', $byName['Thando']['programme']['code']); // the opening's programme, whatever was sent
+        $this->assertSame(['id' => $op['id'], 'title' => 'IT Technical Support learnership 2027', 'project' => 'MICT TS 2027'], $byName['Thando']['opening']);
+        $this->assertTrue($byName['Thando']['cv_shared']);
+        $this->assertFalse($byName['Lerato']['cv_shared']);
+        $this->fresh()->getJson($this->url('/openings'), $h)->assertOk()->assertJsonPath('data.0.applications', 2)->assertJsonPath('data.0.cv_shared', 1);
+
+        // The company sees the CV only of the applicant who agreed.
+        [$user, $contact] = $this->person($this->ubuntu, 'company_contact', ['email' => 'thabo@vodacom.test']);
+        $this->in($this->ubuntu, fn () => CompanyAccess::query()->create(['company_id' => $company, 'project_id' => $project, 'user_id' => $user->id, 'name' => 'Thabo', 'ends_on' => '2027-12-31']));
+        foreach ($byName as $a) {
+            $this->fresh()->postJson($this->url("/applications/{$a['id']}/interview"), ['project_id' => $project, 'company_id' => $company], $h)->assertCreated();
+        }
+        $board = collect($this->fresh()->getJson($this->url("/company/projects/{$project}/interviews"), $this->bearer($contact))->assertOk()->json('data.interviews'))->keyBy('name');
+        $this->assertTrue($board['Thando Mokoena']['cv']);
+        $this->assertFalse($board['Lerato Dube']['cv']);
+        $this->assertSame('IT Technical Support learnership 2027', $board['Thando Mokoena']['opening']);
+        $this->fresh()->get($this->url("/company/projects/{$project}/interviews/{$board['Thando Mokoena']['id']}/cv"), $this->bearer($contact))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertAudited('applications.cv_viewed_by_company');
+        $this->fresh()->get($this->url("/company/projects/{$project}/interviews/{$board['Lerato Dube']['id']}/cv"), $this->bearer($contact) + ['Accept' => 'application/json'])->assertNotFound();
+
+        // Closed: the page says so, and the link no longer takes applications.
+        $this->fresh()->patchJson($this->url("/openings/{$op['id']}"), ['title' => $op['title'], 'programme' => 'technical-support', 'project_id' => $project, 'status' => 'closed'], $h)->assertOk()->assertJsonPath('data.taking', false);
+        $this->get($this->site('/openings/'.$op['slug']))->assertOk()->assertSee('Applications for this learnership have closed.');
+        $this->apply(['opening' => $op['slug']])->assertStatus(422)->assertSee('This learnership has closed for applications.');
     }
 }

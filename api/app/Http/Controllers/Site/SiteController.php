@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Sites\Applications;
 use App\Sites\LegalPages;
+use App\Sites\Openings;
 use App\Sites\PlatformLanding;
 use App\Sites\ProviderSite;
 use App\Sites\SitePages;
@@ -72,7 +73,25 @@ final class SiteController extends Controller
             return redirect('/sign-in');
         }
 
-        return $this->html($this->pages->render($tenant, $site, 'home', $this->locale($request, $site)));
+        return $this->html($this->pages->render($tenant, $site, 'home', $this->locale($request, $site), ['openings' => Openings::taking()]));
+    }
+
+    /** OB-7: the learnerships open now, each with its own page and apply link. */
+    public function openings(Request $request): Response
+    {
+        [$tenant, $site] = $this->site();
+
+        return $this->html($this->pages->render($tenant, $site, 'openings', $this->locale($request, $site), ['openings' => Openings::taking()]));
+    }
+
+    /** OB-7: one opening's page (a closed one still shows, and says it has closed). Drafts are not public. */
+    public function opening(Request $request, string $slug): Response
+    {
+        [$tenant, $site] = $this->site();
+        $op = Openings::bySlug($slug);
+        abort_if($op === null || $op->status === 'draft', 404);
+
+        return $this->html($this->pages->render($tenant, $site, 'opening', $this->locale($request, $site), ['op' => $op]));
     }
 
     public function programme(Request $request, string $slug): Response
@@ -90,9 +109,12 @@ final class SiteController extends Controller
         $chosen = $slug === null ? (string) $request->query('programme', '') : (string) (self::bySlug($site, $slug)['code'] ?? '');
 
         $passport = $request->query('passport') === '1';
+        // OB-7: from a learnership opening's link: its programme, and the opening carried through both steps.
+        $opening = is_string($request->query('opening')) ? Openings::bySlug((string) $request->query('opening')) : null;
+        $opening = $opening !== null && $opening->taking() ? $opening : null;
 
-        return $this->html($this->pages->render($tenant, $site, 'apply', $this->locale($request, $site), ['old' => ['programme' => $chosen, 'heard_from' => $request->query('from') === 'try' ? 'taster' : '',
-            'id_type' => $passport ? 'passport' : 'sa_id'], 'errors' => [], 'step' => $passport ? 'form' : 'id']));
+        return $this->html($this->pages->render($tenant, $site, 'apply', $this->locale($request, $site), ['old' => ['programme' => $opening?->programme->code ?? $chosen, 'heard_from' => $request->query('from') === 'try' ? 'taster' : '',
+            'id_type' => $passport ? 'passport' : 'sa_id', 'opening' => $opening->slug ?? ''], 'errors' => [], 'step' => $passport ? 'form' : 'id', 'opening' => $opening]));
     }
 
     /**
@@ -103,25 +125,26 @@ final class SiteController extends Controller
     {
         [$tenant, $site] = $this->site();
         $locale = $this->locale($request, $site);
-        $old = ['programme' => (string) $request->input('programme', ''), 'heard_from' => (string) $request->input('heard_from', ''), 'id_type' => 'sa_id'];
+        $old = ['programme' => (string) $request->input('programme', ''), 'heard_from' => (string) $request->input('heard_from', ''), 'id_type' => 'sa_id', 'opening' => (string) $request->input('opening', '')];
+        $opening = $old['opening'] !== '' ? Openings::bySlug($old['opening']) : null; // OB-7
         $key = 'apply-id:'.$tenant->id.':'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 10)) {
-            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => ['_' => 'busy'], 'step' => 'id']), 429);
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => ['_' => 'busy'], 'step' => 'id', 'opening' => $opening]), 429);
         }
         RateLimiter::hit($key, 600);
         $photo = $request->file('id_photo');
         $result = $photo instanceof UploadedFile ? $ids->scan($photo) : 'id_type';
         if (is_string($result)) {
-            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => ['id_photo' => $result], 'step' => 'id']), 422);
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => ['id_photo' => $result], 'step' => 'id', 'opening' => $opening]), 422);
         }
         $read = $result['read'];
         if ($read === null) { // 20 Dec 2026: not readable: carry on and type the ID number (the photo is kept)
-            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => [], 'step' => 'form',
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => [], 'step' => 'form', 'opening' => $opening,
                 'scan' => ['token' => $result['token'], 'manual' => true, 'problem' => $result['problem']]]), 200, private: true);
         }
         $old += ['first_names' => $read['first_names'] !== null ? Str::title(Str::lower($read['first_names'])) : '', 'surname' => $read['surname'] !== null ? Str::title(Str::lower($read['surname'])) : ''];
 
-        return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => [], 'step' => 'form',
+        return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => [], 'step' => 'form', 'opening' => $opening,
             'scan' => ['token' => $result['token'], 'last4' => substr($read['id_number'], -4), 'date_of_birth' => $read['date_of_birth']]]), 200, private: true);
     }
 
@@ -129,14 +152,14 @@ final class SiteController extends Controller
     {
         [$tenant, $site] = $this->site();
         $locale = $this->locale($request, $site);
-        $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent', 'id_scan', 'certified_on', 'certified_same'])
+        $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent', 'id_scan', 'certified_on', 'certified_same', 'opening', 'cv_share'])
             + ['id_photo' => $request->file('id_photo'), 'certified_copy' => $request->file('certified_copy'), 'cv' => $request->file('cv')]; // U7-3a; CV 20 Dec 2026
         if ($this->looksLikeABot($request)) {
             return $this->thanks($tenant, $site, $locale, (string) ($in['first_names'] ?? ''), ''); // say thanks, keep nothing
         }
         $key = 'apply:'.$tenant->id.':'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 5)) {
-            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => ['_' => 'busy']]), 429);
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => ['_' => 'busy'], 'opening' => is_string($in['opening'] ?? null) ? Openings::bySlug($in['opening']) : null]), 429);
         }
         RateLimiter::hit($key, 600);
         [$clean, $errors] = $this->applications->check($in);
@@ -147,20 +170,22 @@ final class SiteController extends Controller
             $step = ($in['id_type'] ?? 'sa_id') === 'passport' || $scan !== null ? 'form' : 'id';
             $errors = $step === 'id' ? ['id_photo' => 'id_scan'] : $errors; // an SA ID starts with its photo
 
-            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => $errors, 'step' => $step,
+            $in['cv_share'] = filter_var($in['cv_share'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => $errors, 'step' => $step, 'opening' => is_string($in['opening'] ?? null) && $in['opening'] !== '' ? Openings::bySlug($in['opening']) : null,
                 'scan' => $scan === null ? null : ($scan['id_number'] === null ? ['token' => (string) $in['id_scan'], 'manual' => true, 'problem' => null]
                     : ['token' => (string) $in['id_scan'], 'last4' => substr($scan['id_number'], -4), 'date_of_birth' => null])]), 422, private: true);
         }
         $app = $this->applications->submit($tenant, $clean, $locale, $in, $request->ip());
 
-        return $this->thanks($tenant, $site, $locale, $app->first_names, $app->programme->title, strtoupper(substr(str_replace('-', '', $app->id), -6)), $app->email !== null);
+        return $this->thanks($tenant, $site, $locale, $app->first_names, $app->opening_id !== null ? (string) $app->opening?->title : $app->programme->title, strtoupper(substr(str_replace('-', '', $app->id), -6)), $app->email !== null);
     }
 
     public function sitemap(): Response
     {
         [$tenant, $site] = $this->site();
         $base = 'https://'.DomainService::primaryHost($tenant);
-        $urls = ['/', '/apply', ...array_map(fn ($p) => '/programmes/'.$p['slug'], $site['list'])];
+        $urls = ['/', '/apply', ...array_map(fn ($p) => '/programmes/'.$p['slug'], $site['list']), ...Openings::taking()->map(fn ($o) => '/openings/'.$o->slug)->all()];
         $xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
         foreach ($urls as $u) {
             $xml .= '<url><loc>'.e($base.$u).'</loc></url>';

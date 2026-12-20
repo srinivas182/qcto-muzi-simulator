@@ -44,6 +44,10 @@ use Illuminate\Support\Carbon;
  * @property string|null $decided_by
  * @property Carbon|null $decided_at
  * @property Carbon $created_at
+ * @property string|null $opening_id OB-7: applied through a learnership opening's link
+ * @property string|null $project_id OB-7: the SETA project of that opening
+ * @property Carbon|null $cv_share_consent_at OB-7: agreed to share the CV with the host company
+ * @property-read Opening|null $opening
  * @property-read Programme $programme
  * @property-read Centre|null $centre
  */
@@ -61,13 +65,19 @@ class Application extends Model
 
     protected $fillable = ['programme_id', 'centre_id', 'first_names', 'surname', 'id_type', 'id_number_encrypted', 'id_number_hash', 'id_last4', 'phone', 'email', 'start',
         'highest_grade', 'heard_from', 'locale', 'consent_version', 'status', 'note', 'learner_id', 'enrolment_id', 'decided_by', 'decided_at',
-        'id_document_path', 'certified_copy_path', 'certified_on', 'checks', 'submitted_ip', 'cv_path'];
+        'id_document_path', 'certified_copy_path', 'certified_on', 'checks', 'submitted_ip', 'cv_path', 'opening_id', 'project_id', 'cv_share_consent_at'];
 
     protected $hidden = ['id_number_encrypted', 'id_number_hash'];
 
     protected function casts(): array
     {
-        return ['decided_at' => 'datetime', 'certified_on' => 'date', 'checks' => 'array'];
+        return ['decided_at' => 'datetime', 'certified_on' => 'date', 'checks' => 'array', 'cv_share_consent_at' => 'datetime'];
+    }
+
+    /** @return BelongsTo<Opening, $this> */
+    public function opening(): BelongsTo
+    {
+        return $this->belongsTo(Opening::class);
     }
 
     /** @return BelongsTo<Programme, $this> */

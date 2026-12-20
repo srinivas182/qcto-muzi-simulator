@@ -82,6 +82,14 @@
   </div>
 </div></section>
 
+@if (($openings ?? collect())->isNotEmpty())
+{{-- OB-7: learnerships open now, each with its own page and apply link --}}
+<section class="sec sec-mist" id="openings"><div class="w">
+  <div class="head"><h2>{{ $t('op_title') }}</h2><p class="lead">{{ $t('op_sub') }}</p></div>
+  <div class="rows">@foreach ($openings->take(4) as $op)@include('site._opening', ['op' => $op])@endforeach</div>
+  @if ($openings->count() > 4)<p><a class="btn btn-o btn-sm" href="{{ $u('/openings') }}">{{ $t('op_all') }}</a></p>@endif
+</div></section>
+@endif
 <section class="sec sec-mist" id="how"><div class="w">
   <div class="head"><h2>{{ $t('how_title') }}</h2></div>
   <ol class="steps">@foreach ($t('how_steps') as [$h, $txt])<li><h3>{{ $h }}</h3><p>{{ $txt }}</p></li>@endforeach</ol>

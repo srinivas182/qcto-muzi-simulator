@@ -19,6 +19,7 @@ use App\Models\Centre;
 use App\Models\Cohort;
 use App\Models\Interview;
 use App\Models\Learner;
+use App\Models\Opening;
 use App\Models\Programme;
 use App\Models\Tenant;
 use App\Models\User;
@@ -70,13 +71,26 @@ final class Applications
                 $errors[$k] = 'required';
             }
         }
-        $programme = Programme::query()->where('code', $text('programme', 20))->first();
+        // OB-7: applying through a learnership opening's link: its programme, project and centre, while it is open.
+        $opening = $text('opening', 80) !== '' ? Openings::bySlug($text('opening', 80)) : null;
+        if ($text('opening', 80) !== '' && ($opening === null || ! $opening->taking())) {
+            $errors['opening'] = 'opening_closed';
+        }
+        $taking = $opening !== null && $opening->taking() ? $opening : null;
+        if ($taking !== null) {
+            $clean['opening_id'] = $taking->id;
+            $clean['project_id'] = $taking->project_id;
+            if (filter_var($in['cv_share'] ?? false, FILTER_VALIDATE_BOOLEAN) && ($taking->company_id !== null || $taking->project_id !== null)) {
+                $clean['cv_share_consent_at'] = now();
+            }
+        }
+        $programme = Programme::query()->where('code', $taking?->programme->code ?? $text('programme', 20))->first();
         if ($programme === null || ! in_array($programme->code, $this->site->offered(), true)) {
             $errors['programme'] = 'programme';
         } else {
             $clean['programme_id'] = $programme->id;
         }
-        $centre = $text('centre_id', 36);
+        $centre = $text('centre_id', 36) !== '' ? $text('centre_id', 36) : (string) ($taking->centre_id ?? '');
         if ($centre !== '') {
             if (Centre::query()->whereKey($centre)->exists()) {
                 $clean['centre_id'] = $centre;
@@ -234,7 +248,7 @@ final class Applications
     }
 
     /**
-     * @param  array{status?: string|null, q?: string|null, programme?: string|null}  $filter
+     * @param  array{status?: string|null, q?: string|null, programme?: string|null, opening?: string|null, project?: string|null}  $filter
      * @return array{data: list<array<string, mixed>>, counts: array<string, int>}
      */
     public function list(array $filter): array
@@ -245,6 +259,12 @@ final class Applications
         }
         if (($filter['programme'] ?? '') !== '') {
             $q->whereHas('programme', fn ($p) => $p->where('code', $filter['programme']));
+        }
+        if (($filter['opening'] ?? '') !== '') { // OB-7: one learnership opening's applicants
+            $q->where('opening_id', $filter['opening']);
+        }
+        if (($filter['project'] ?? '') !== '') {
+            $q->where('project_id', $filter['project']);
         }
         $term = trim((string) ($filter['q'] ?? ''));
         if ($term !== '') {
@@ -355,6 +375,9 @@ final class Applications
             'checks' => $a->checks ?? [], 'has_id_document' => $a->id_document_path !== null, 'has_certified_copy' => $a->certified_copy_path !== null,
             'certified_same' => $a->certified_copy_path !== null && $a->certified_copy_path === $a->id_document_path, 'has_cv' => $a->cv_path !== null, // 20 Dec 2026
             'certified_on' => $a->certified_on?->toDateString(),
+            // OB-7: the learnership opening it came through, and whether the CV may go to the host company.
+            'opening' => $a->opening_id === null ? null : (($op = Opening::query()->with('project')->find($a->opening_id)) === null ? null : ['id' => $op->id, 'title' => $op->title, 'project' => $op->project?->name]),
+            'cv_shared' => $a->cv_share_consent_at !== null && $a->cv_path !== null,
             'interview' => ($i = Interview::query()->with(['slot', 'company', 'notes.author', 'notes.company'])->where('application_id', $a->id)->where('status', '!=', 'cancelled')->latest()->first()) === null ? null
                 : ['status' => $i->status, 'outcome' => $i->outcome, 'company' => $i->company?->name, 'starts_at' => $i->slot?->starts_at->toIso8601String(),
                     'screening' => $i->screening !== null ? $i->screening['score'].'/'.$i->screening['of'] : null, // U7-3b

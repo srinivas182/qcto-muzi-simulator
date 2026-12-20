@@ -9,6 +9,7 @@ use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\Cohort;
+use App\Models\Opening;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Sites\Applications;
@@ -26,12 +27,15 @@ final class ApplicationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $f = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(Application::STATUSES)], 'q' => ['sometimes', 'nullable', 'string', 'max:80'], 'programme' => ['sometimes', 'nullable', 'string', 'max:20']]);
+        $f = $request->validate(['status' => ['sometimes', 'nullable', Rule::in(Application::STATUSES)], 'q' => ['sometimes', 'nullable', 'string', 'max:80'], 'programme' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'opening' => ['sometimes', 'nullable', 'uuid'], 'project' => ['sometimes', 'nullable', 'uuid']]); // OB-7
         $list = $this->applications->list($f);
         $classes = Cohort::query()->whereNull('archived_at')->with('programme:id,code')->orderByDesc('starts_on')->get(['id', 'name', 'programme_id', 'starts_on'])
             ->map(fn (Cohort $c) => ['id' => $c->id, 'name' => $c->name, 'programme' => $c->programme->code, 'starts_on' => $c->starts_on->toDateString()])->values();
 
-        return response()->json($list + ['classes' => $classes]);
+        $openings = Opening::query()->latest()->get(['id', 'title', 'status'])->map(fn (Opening $o) => ['id' => $o->id, 'title' => $o->title, 'status' => $o->status])->values();
+
+        return response()->json($list + ['classes' => $classes, 'openings' => $openings]);
     }
 
     public function update(Request $request, Application $application): JsonResponse

@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): void {
     Route::get('/', [SiteController::class, 'home'])->name('site.home');
     Route::get('/programmes/{slug}', [SiteController::class, 'programme'])->where('slug', '[a-z0-9-]+')->name('site.programme');
+    Route::get('/openings', [SiteController::class, 'openings'])->name('site.openings'); // OB-7
+    Route::get('/openings/{slug}', [SiteController::class, 'opening'])->where('slug', '[a-z0-9-]+')->name('site.opening');
     Route::get('/apply', [SiteController::class, 'apply'])->name('site.apply');
     Route::get('/apply/{slug}', [SiteController::class, 'apply'])->where('slug', '[a-z0-9-]+')->name('site.apply.programme');
     Route::post('/apply/id', [SiteController::class, 'scan'])->middleware('throttle:20,1')->name('site.scan'); // U7-3a

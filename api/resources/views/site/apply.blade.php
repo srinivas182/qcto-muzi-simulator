@@ -9,6 +9,8 @@
     $chosen = collect($site['list'])->firstWhere('code', $o('programme'));
     $c = $site['contact'] ?? [];
     $now = $step === 'id' ? 1 : 2;
+    $opening = $opening ?? null; // OB-7: applying through a learnership opening's link
+    $sel = '<select id="programme" name="programme" required><option value="">'.e($t('choose')).'</option>'.collect($site['list'])->map(fn ($p) => '<option value="'.e($p['code']).'"'.($o('programme') === $p['code'] ? ' selected' : '').'>'.e($p['title']).'</option>')->implode('').'</select>';
 @endphp
 @section('main')
 {{-- 20 Dec 2026 (Srini: "make it professional and modern; students must not get frustrated"): a branded panel with
@@ -16,7 +18,7 @@
 <section class="ap"><div class="w ap-grid">
   <aside class="ap-side">
     <p class="ap-kicker">{{ $t('aside_kicker') }}</p>
-    <h1 class="ap-prog">{{ $chosen['title'] ?? $t('aside_any') }}</h1>
+    <h1 class="ap-prog">{{ $opening?->title ?? $chosen['title'] ?? $t('aside_any') }}</h1>
     @if (! empty($chosen['summary']))<p class="ap-sum">{{ \Illuminate\Support\Str::limit($chosen['summary'], 180) }}</p>@endif
     <ul class="ap-points">@foreach ($t('aside_points') as $pt)<li>{{ $pt }}</li>@endforeach</ul>
     @if (! empty($c['phone']) || ! empty($c['email']))
@@ -35,14 +37,20 @@
     </ol>
     <h2 class="ap-title">{{ $t('apply_title') }}</h2>
     <p class="ap-lead">{{ $step === 'id' ? $t('id_step_sub') : $t('apply_sub') }}</p>
-    @if (isset($errors['_']))<div class="alert" role="alert">{{ $t('e_busy') }}</div>@elseif ($errors !== [])<div class="alert" role="alert">{{ $t('e_fix') }}</div>@endif
+    @if ($opening)
+      <div class="ap-opening" role="note"><b>{{ $t('op_applying', ['title' => $opening->title]) }}</b>
+        <span>{{ collect([$opening->project ? $opening->project->funding_seta.' '.$t('op_type_'.$opening->project->type) : null, $opening->company?->name, $opening->closes_on ? $t('op_closes').' '.$opening->closes_on->translatedFormat('j F Y') : null])->filter()->implode(' · ') }}</span></div>
+    @endif
+    @if (isset($errors['opening']))<div class="alert" role="alert">{{ $t('e_opening_closed') }} <a href="{{ $u('/openings') }}">{{ $t('op_others') }}</a></div>
+    @elseif (isset($errors['_']))<div class="alert" role="alert">{{ $t('e_busy') }}</div>@elseif ($errors !== [])<div class="alert" role="alert">{{ $t('e_fix') }}</div>@endif
 
     @if ($step === 'id')
     {{-- U7-3a: step 1 for an SA ID: a photo of the ID is read on our server and fills the form. --}}
     <form method="post" action="{{ $preview ? '#' : $u('/apply/id') }}" enctype="multipart/form-data" novalidate>
       <div class="f {{ $e('programme') ? 'bad' : '' }}"><label for="programme">{{ $t('f_programme') }}</label>
-        <select id="programme" name="programme" required><option value="">{{ $t('choose') }}</option>@foreach ($site['list'] as $p)<option value="{{ $p['code'] }}" @selected($o('programme') === $p['code'])>{{ $p['title'] }}</option>@endforeach</select></div>
+        @if ($opening)<input type="hidden" name="programme" value="{{ $opening->programme->code }}"><p class="ap-fixed">{{ $opening->programme->title }}</p>@else{!! $sel !!}@endif</div>
       <input type="hidden" name="heard_from" value="{{ $o('heard_from') }}">
+      <input type="hidden" name="opening" value="{{ $o('opening') }}">
       <div class="f {{ $e('id_photo') ? 'bad' : '' }}"><label for="id_photo">{{ $t('f_id_photo') }}</label>
         <label class="ap-drop" for="id_photo">
           <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M14 10h4M14 13h3M6.5 16h5"/></svg>
@@ -52,16 +60,17 @@
         @if ($e('id_photo'))<span class="err">{{ $e('id_photo') }}</span>@endif</div>
       <ul class="ap-tips">@foreach ($t('id_tips') as $tip)<li>{{ $tip }}</li>@endforeach</ul>
       <button class="btn btn-a ap-go" type="submit" @disabled($preview)>{{ $t('id_read_btn') }}</button>
-      <p class="ap-alt"><a href="{{ $u('/apply?passport=1') }}">{{ $t('passport_instead') }}</a></p>
+      <p class="ap-alt"><a href="{{ $u('/apply?passport=1'.($opening ? '&opening='.$opening->slug : '')) }}">{{ $t('passport_instead') }}</a></p>
     </form>
     @else
     <form method="post" action="{{ $preview ? '#' : $u('/apply') }}" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="t" value="{{ $stamp }}">
+      <input type="hidden" name="opening" value="{{ $o('opening') }}">
       <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
 
       <fieldset class="ap-group"><legend>{{ $t('sec_identity') }}</legend>
         <div class="f {{ $e('programme') ? 'bad' : '' }}"><label for="programme">{{ $t('f_programme') }}</label>
-          <select id="programme" name="programme" required><option value="">{{ $t('choose') }}</option>@foreach ($site['list'] as $p)<option value="{{ $p['code'] }}" @selected($o('programme') === $p['code'])>{{ $p['title'] }}</option>@endforeach</select>
+          @if ($opening)<input type="hidden" name="programme" value="{{ $opening->programme->code }}"><p class="ap-fixed">{{ $opening->programme->title }}</p>@else{!! $sel !!}@endif
           @if ($e('programme'))<span class="err">{{ $e('programme') }}</span>@endif</div>
         @if ($scan)
           <input type="hidden" name="id_type" value="sa_id"><input type="hidden" name="id_scan" value="{{ $scan['token'] }}">
@@ -122,6 +131,10 @@
           <input id="cv" name="cv" type="file" accept="application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
           <span class="ap-hint" style="margin:0">{{ $t('cv_hint') }}</span>
           @if ($e('cv'))<span class="err">{{ $e('cv') }}</span>@endif</div>
+        @if ($opening && ($opening->company || $opening->project))
+          {{-- OB-7: the CV goes to the host company only if the applicant says so. --}}
+          <div class="f"><label class="check"><input type="checkbox" name="cv_share" value="1" @checked(!empty($old['cv_share']))> <span>{{ $opening->company ? $t('op_cv_share', ['company' => $opening->company->name]) : $t('op_cv_share_any') }}</span></label></div>
+        @endif
       </fieldset>
 
       <div class="f {{ $e('consent') ? 'bad' : '' }}"><label class="check"><input type="checkbox" name="consent" value="1" @checked(!empty($old['consent']))> <span>{{ $t('consent', ['academy' => $b['display_name']]) }} <a href="/privacy" target="_blank" rel="noopener">{{ $t('read_privacy') }}</a></span></label>@if ($e('consent'))<span class="err">{{ $e('consent') }}</span>@endif</div>
