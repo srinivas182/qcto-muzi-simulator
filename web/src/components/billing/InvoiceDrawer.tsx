@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FileMinus2, Landmark } from 'lucide-react';
-import { formatZar, type InvoiceDetail, type InvoiceRow } from '@simuwork/core';
+import { formatZar, type InvoiceDetail, type InvoiceRow, intlLocale } from '@simuwork/core';
 import { Badge, Button, Card, cx, Drawer, Field, inputClass, Skeleton, useToast } from '../ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -26,7 +26,7 @@ export function InvoiceDrawer({ id, prefix, manage = false, onClose }: { id: str
   const key = ['invoice', prefix, id] as const;
   const query = useQuery({ queryKey: key, enabled: id !== null, queryFn: async () => (await api<{ data: InvoiceDetail }>(`${prefix}/invoices/${id}`)).data });
   const inv = query.data;
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   const done = (data: InvoiceDetail, message: string) => {
     qc.setQueryData(key, data);
     void qc.invalidateQueries({ queryKey: ['invoices'] });

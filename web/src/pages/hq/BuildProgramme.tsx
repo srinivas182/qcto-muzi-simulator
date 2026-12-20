@@ -13,6 +13,7 @@ import { PackDiff } from './PackDiff';
 import { PackCheck } from './PackCheck';
 import { PlanCard } from './PlanCard';
 import { BuildProgress, type BuildState } from './BuildProgress';
+import { intlLocale } from '@simuwork/core';
 
 type Kind = 'lesson' | 'simulator' | 'assessment';
 type Item = { id: string; code: string; title: string; status: string; ai: boolean; reviewed: boolean; changed: boolean; problems?: string[] } | null;
@@ -89,7 +90,7 @@ type PackState = { status: 'queued' | 'reading' | 'done' | 'failed'; file?: stri
 
 function PackResult({ report, code }: { report: PackReport; code: string }) {
   const { t, locale } = useI18n();
-  const n = (x: number) => x.toLocaleString(locale);
+  const n = (x: number) => x.toLocaleString(intlLocale(locale));
   const us = report.kind === 'unit_standards' || report.kind === 'unit_standard_folders';
   return (
     <div className="mb-4">

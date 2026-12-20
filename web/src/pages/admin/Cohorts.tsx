@@ -8,6 +8,7 @@ import { Badge, Button, Card, cx, Drawer, EmptyState, Field, inputClass, PageHea
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
+import { intlLocale } from '@simuwork/core';
 
 /** Provider: cohorts (classes of learners on one programme). */
 export default function Cohorts() {
@@ -16,7 +17,7 @@ export default function Cohorts() {
   const [archived, setArchived] = useState(false);
   const [creating, setCreating] = useState(false);
   const list = useQuery({ queryKey: ['cohorts', archived], queryFn: () => api<{ data: CohortItem[] }>(`/cohorts${archived ? '?archived=1' : ''}`) });
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
     <div className="sw-in">

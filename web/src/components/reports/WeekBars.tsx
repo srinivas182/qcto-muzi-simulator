@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 /**
  * Eight weeks of one measure as thin bars (Sprint 9.3). One series, so no legend: the card title names it. Bars
@@ -11,7 +12,7 @@ export function WeekBars({ label, weeks, values, unit = '' }: { label: string; w
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...values.map((v) => v ?? 0));
   const last = values[values.length - 1];
-  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' });
   const shown = hover ?? values.length - 1;
   return (
     <figure className="rounded-2xl border border-line bg-surface p-4">

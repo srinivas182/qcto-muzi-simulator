@@ -214,7 +214,7 @@ describe('HQ coverage and providers', () => {
     fireEvent.change(screen.getByLabelText(/Azure Speech key/), { target: { value: 'azureKEY0123456789abcdefWXYZ' } });
     fireEvent.change(screen.getAllByLabelText('Say it like this (one per line)')[2]!, { target: { value: 'Nomsa = Nom-sa' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save voices' }));
-    expect(await screen.findByText(/Azure 1,234/)).toBeInTheDocument();
+    expect(await screen.findByText(/Azure 1\s234/)).toBeInTheDocument();
     const put = calls.mock.calls.find(([url, init]) => String(url).includes('/settings/voices') && (init as RequestInit | undefined)?.method === 'PUT')!;
     expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ azure_key: 'azureKEY0123456789abcdefWXYZ', lexicon: { zu: 'Nomsa = Nom-sa' } });
     expect((screen.getByLabelText(/Azure Speech key/) as HTMLInputElement).value).toBe(''); // never shown again

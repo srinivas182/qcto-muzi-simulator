@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
-import { ATTENDANCE_AT_RISK, attendanceStreak, parseAttendanceQr, type AttendanceCheckIn, type AttendanceFlag, type AttendanceStatus, type MyAttendance } from '@simuwork/core';
+import { ATTENDANCE_AT_RISK, attendanceStreak, parseAttendanceQr, type AttendanceCheckIn, type AttendanceFlag, type AttendanceStatus, type MyAttendance, intlLocale } from '@simuwork/core';
 import { api, ApiError } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { compressPhoto } from '../lib/photo';
@@ -169,7 +169,7 @@ export function CheckIn({ eid, session: scannedSession, code: scannedCode }: { e
           {m.rate !== null && m.rate < ATTENDANCE_AT_RISK ? <T variant="caption" style={{ color: c.danger }}>{t('ck.atRisk', { n: ATTENDANCE_AT_RISK })}</T> : null}
           <View style={styles.dots} accessibilityLabel={t('ck.history')}>
             {[...m.sessions].reverse().map((s) => (
-              <View key={s.id} accessibilityLabel={new Date(s.starts_at).toLocaleDateString(locale)} style={[styles.dot, s.status ? { backgroundColor: s.status === 'present' ? '#16A34A' : s.status === 'late' ? '#F59E0B' : '#DC2626' } : { borderWidth: 1, borderStyle: 'dashed', borderColor: c.line }]} />
+              <View key={s.id} accessibilityLabel={new Date(s.starts_at).toLocaleDateString(intlLocale(locale))} style={[styles.dot, s.status ? { backgroundColor: s.status === 'present' ? '#16A34A' : s.status === 'late' ? '#F59E0B' : '#DC2626' } : { borderWidth: 1, borderStyle: 'dashed', borderColor: c.line }]} />
             ))}
           </View>
         </Card>

@@ -5,6 +5,7 @@ import { Button, Card, Skeleton, useToast } from '../../components/ui';
 import { api, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import type { MessageKey } from '@simuwork/core';
+import { intlLocale } from '@simuwork/core';
 
 export type WalletDoc = { key: 'letter' | 'induction' | 'work_experience' | 'sor'; state: 'ready' | 'waiting' | 'to_sign' | 'withdrawn'; url: string | null; sign?: string | null;
   number?: string; issued_at?: string | null; days?: number; mentor_signed?: boolean };
@@ -15,7 +16,7 @@ export default function Documents() {
   const { t, locale } = useI18n();
   const toast = useToast();
   const q = useQuery({ queryKey: ['learn-documents'], queryFn: async () => (await api<{ data: WalletRow[] }>('/learn/documents')).data });
-  const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <div className="sw-in mx-auto max-w-2xl">
       <Link to="/learn" className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('wal.back')}</Link>

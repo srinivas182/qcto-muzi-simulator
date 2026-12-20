@@ -3,6 +3,7 @@ import { MessagesSquare } from 'lucide-react';
 import { Card, Switch, useToast } from '../ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Settings = { ai_roleplay: { on: boolean; available: boolean; by?: string; at?: string } };
 
@@ -32,7 +33,7 @@ export function RoleplayCard() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-ink">
             <li>{t('acad.rp.p1')}</li><li>{t('acad.rp.p2')}</li><li>{t('acad.rp.p3')}</li>
           </ul>
-          {s.on && s.by && <p className="mt-2 text-[13px] text-ink">{t('acad.rp.onBy', { name: s.by, date: new Date(s.at ?? '').toLocaleDateString(locale) })}</p>}
+          {s.on && s.by && <p className="mt-2 text-[13px] text-ink">{t('acad.rp.onBy', { name: s.by, date: new Date(s.at ?? '').toLocaleDateString(intlLocale(locale)) })}</p>}
           {!s.available && <p className="mt-2 text-[13px] font-medium text-[#B45309]">{t('acad.rp.noKey')}</p>}
         </div>
         <Switch checked={s.on} disabled={!s.available && !s.on} onChange={(v) => save.mutate(v)} label={t('acad.rp.title')} />

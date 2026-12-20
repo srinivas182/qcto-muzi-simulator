@@ -6,6 +6,7 @@ import type { ModerationItem, ModerationReport } from '@simuwork/core';
 import { Badge, Card, cx, EmptyState, inputClass, PageHeader, Skeleton } from '../../components/ui';
 import { API_BASE, api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Tab = 'open' | 'done' | 'report' | 'coverage';
 const Coverage = lazy(() => import('./Coverage')); // U7-4a
@@ -46,7 +47,7 @@ function Items({ status }: { status: 'open' | 'done' }) {
           <ReasonBadge reason={m.reason} />
           {m.result && <Badge tone={m.result === 'competent' ? 'success' : 'warning'}>{t(m.result === 'competent' ? 'rv.competent' : 'rv.notYet')}</Badge>}
           {m.status !== 'open' && <Badge tone={m.status === 'agreed' ? 'success' : 'danger'}>{t(`mo.status.${m.status}`)}</Badge>}
-          <span className="w-16 text-right text-[12px] text-muted">{new Date(m.decided_at ?? m.at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</span>
+          <span className="w-16 text-right text-[12px] text-muted">{new Date(m.decided_at ?? m.at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })}</span>
         </Link>
       ))}
     </Card>

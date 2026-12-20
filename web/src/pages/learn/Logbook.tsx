@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Briefcase, Camera, CircleCheck, CircleHelp, Clock, WifiOff } from 'lucide-react';
-import { newId, type CheckIn, type LogbookEntryOut, type LogbookView } from '@simuwork/core';
+import { newId, type CheckIn, type LogbookEntryOut, type LogbookView, intlLocale } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { API_BASE, api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -49,7 +49,7 @@ export default function Logbook() {
     return () => window.removeEventListener('online', send);
   }, [eid, qc]);
   const v = q.data?.data;
-  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <div className="sw-in mx-auto max-w-2xl space-y-4">
       <Link to={`/learn/enrolments/${eid}/assessments`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('as.title')}</Link>

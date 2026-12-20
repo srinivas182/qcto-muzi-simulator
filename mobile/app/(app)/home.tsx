@@ -15,6 +15,7 @@ import { StaffHome } from '../../src/staff/StaffHome';
 import { AskButton } from '../../src/assistant/AskSheet';
 import { greetingKey } from '../../src/lib/time';
 import { Button, Card, Field, haptics, radius, Screen, space, T, useTheme } from '../../src/ui';
+import { intlLocale } from '@simuwork/core';
 
 export default function Home() {
   const { session } = useAuth();
@@ -73,7 +74,7 @@ function ProgrammeCard({ e }: { e: LearnEnrolment }) {
     mutationFn: () => api(`/learn/enrolments/${e.id}/start`, { method: 'POST' }),
     onSuccess: () => { haptics.success(); void qc.invalidateQueries({ queryKey: ['learn-home'] }); },
   });
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long' });
   const notYet = new Date(e.starts_on) > new Date();
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: space.lg }}>

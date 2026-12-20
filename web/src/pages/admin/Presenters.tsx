@@ -4,6 +4,7 @@ import { FileText, UserPlus } from 'lucide-react';
 import { Badge, Button, Card, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Status = 'pending' | 'active' | 'withdrawn' | 'expired';
 type Presenter = {
@@ -98,7 +99,7 @@ function AddTrainer() {
 
 function Trainers({ list }: { list: Presenter[] }) {
   const { t, locale } = useI18n();
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <Card className="mb-5 p-5">
       <h2 className="mb-3 text-[16px] font-bold text-ink">{t('tpa.title')}</h2>

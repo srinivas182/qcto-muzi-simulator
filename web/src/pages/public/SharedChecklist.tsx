@@ -7,6 +7,7 @@ import { Checklist } from '../../components/progress/Checklist';
 import { Card, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 /** Public, read-only: a learner's job-ready checklist, opened from a link the learner shared. */
 export default function SharedChecklist() {
@@ -28,7 +29,7 @@ export default function SharedChecklist() {
         <>
           <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">{d.academy}</p>
           <h1 className="mt-1 text-[26px] font-bold tracking-tight text-ink">{t('jr.public.title', { name: d.learner })}</h1>
-          <p className="mt-1 text-[15px] text-muted">{d.programme} · {t('jr.public.asOf', { date: new Date(d.as_of).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>
+          <p className="mt-1 text-[15px] text-muted">{d.programme} · {t('jr.public.asOf', { date: new Date(d.as_of).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>
           <Card className="mt-5 p-5"><Checklist areas={d.areas} /></Card>
           <p className="mt-4 flex items-start gap-2 text-[13px] text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0" />{t('jr.public.note')}</p>
         </>

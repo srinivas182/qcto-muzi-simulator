@@ -5,6 +5,7 @@ import { Badge, Button, Card, Skeleton, useToast, RevealInput } from '../../comp
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { ConnectSteps } from './ConnectSteps';
+import { intlLocale } from '@simuwork/core';
 
 type Saved = { by: string | null; at: string | null } | null;
 type Voices = {
@@ -58,7 +59,7 @@ export function VoicesCard() {
     if (Object.keys(lexicon).length) body.lexicon = lexicon;
     if (Object.keys(body).length) save.mutate(body);
   };
-  const since = (s: Saved) => (s?.by ? ` · ${t('set.ai.savedBy', { name: s.by, date: new Date(s.at ?? '').toLocaleDateString(locale) })}` : '');
+  const since = (s: Saved) => (s?.by ? ` · ${t('set.ai.savedBy', { name: s.by, date: new Date(s.at ?? '').toLocaleDateString(intlLocale(locale)) })}` : '');
 
   return (
     <Card id="voices" className="mt-4 scroll-mt-24 p-5">
@@ -67,7 +68,7 @@ export function VoicesCard() {
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink">{t('set.v.title')}</p>
           <p className="mt-1 text-[13px] text-muted">{t('set.v.lead')}</p>
-          <p className="mt-2 text-[13px] text-ink">{t('set.v.usage', { azure: v.usage.azure.chars.toLocaleString(locale), rs: v.usage.readspeaker.chars.toLocaleString(locale) })}</p>
+          <p className="mt-2 text-[13px] text-ink">{t('set.v.usage', { azure: v.usage.azure.chars.toLocaleString(intlLocale(locale)), rs: v.usage.readspeaker.chars.toLocaleString(intlLocale(locale)) })}</p>
         </div>
       </div>
 

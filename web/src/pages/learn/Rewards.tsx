@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Flame, Medal, Star, Target, TrendingUp, Users } from 'lucide-react';
-import { levelProgress, type LearnRewards } from '@simuwork/core';
+import { levelProgress, type LearnRewards, intlLocale } from '@simuwork/core';
 import { BadgeTile, LevelRing } from '../../components/rewards/Rewards';
 import { Button, Card, cx, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -86,7 +86,7 @@ function League({ eid }: { eid: string }) {
   });
   const d = q.data?.data;
   if (!d) return null;
-  const resets = new Date(d.resets).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const resets = new Date(d.resets).toLocaleDateString(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-center gap-2">

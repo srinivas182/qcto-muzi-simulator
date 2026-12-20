@@ -6,6 +6,7 @@ import { Button, Card, cx, inputClass, Skeleton } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { TestCodeHint } from '../../components/auth/TestCodeHint';
+import { intlLocale } from '@simuwork/core';
 
 type Slot = { id: string; starts_at: string; minutes: number; place: string };
 type View = { status: 'invited' | 'booked' | 'done'; outcome: string | null; with: string | null; booked: Slot | null; slots: Slot[]; screening: { question: string; options: string[] }[] };
@@ -70,7 +71,7 @@ function Booking({ token, session }: { token: string; session: string }) {
     mutationFn: () => api<{ data: View }>(`/interview/${token}/book`, { method: 'POST', headers, body: { slot_id: slot, answers: (q.data?.screening ?? []).map((_, n) => answers[n] ?? -1) } }),
     onSuccess: (r) => qc.setQueryData(['interview-view', token], r.data),
   });
-  const when = (s: Slot) => new Date(s.starts_at).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const when = (s: Slot) => new Date(s.starts_at).toLocaleString(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const v = q.data;
   if (!v) return <Skeleton className="h-48 rounded-2xl" />;
   if (v.booked) {

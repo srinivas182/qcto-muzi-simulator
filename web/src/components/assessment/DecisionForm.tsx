@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { newId, type AssessResult, type DecisionOut, type PracticalTask } from '@simuwork/core';
+import { newId, type AssessResult, type DecisionOut, type PracticalTask, intlLocale } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, useToast } from '../ui';
 import { api, ApiError } from '../../lib/api';
 import { enqueue, isOffline } from '../../lib/decisionOutbox';
@@ -156,7 +156,7 @@ export function DecisionHistory({ history }: { history: DecisionOut[] }) {
         {history.map((h) => (
           <li key={h.id} className="text-[13px]">
             <div className="flex items-center gap-2"><Badge tone={h.result === 'competent' ? 'success' : 'warning'}>{t(h.result === 'competent' ? 'rv.competent' : 'rv.notYet')}</Badge>
-              <span className="text-muted">{t('rv.byOn', { n: h.round, name: h.assessor, date: new Date(h.at).toLocaleDateString(locale) })}</span></div>
+              <span className="text-muted">{t('rv.byOn', { n: h.round, name: h.assessor, date: new Date(h.at).toLocaleDateString(intlLocale(locale)) })}</span></div>
             {h.feedback && <p className="mt-1 text-ink">{h.feedback}</p>}
           </li>
         ))}

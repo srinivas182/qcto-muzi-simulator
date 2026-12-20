@@ -4,6 +4,7 @@ import { Camera } from 'lucide-react';
 import { Button, Card, Switch, useToast } from '../ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type Settings = { camera_checks: { on: boolean; accepted_by?: string; accepted_at?: string } };
 
@@ -29,7 +30,7 @@ export function CameraChecksCard() {
         <div className="flex-1">
           <p className="font-semibold text-ink">{t('acad.cam.title')}</p>
           <p className="mt-1 text-[13px] text-muted">{t('acad.cam.lead')}</p>
-          {s.on && s.accepted_by && <p className="mt-2 text-[13px] text-ink">{t('acad.cam.onBy', { name: s.accepted_by, date: new Date(s.accepted_at ?? '').toLocaleDateString(locale) })}</p>}
+          {s.on && s.accepted_by && <p className="mt-2 text-[13px] text-ink">{t('acad.cam.onBy', { name: s.accepted_by, date: new Date(s.accepted_at ?? '').toLocaleDateString(intlLocale(locale)) })}</p>}
         </div>
         <Switch checked={s.on || wantOn} onChange={(v) => (v ? setWantOn(true) : save.mutate(false))} label={t('acad.cam.title')} />
       </div>

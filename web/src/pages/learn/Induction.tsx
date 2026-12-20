@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Download } from 'lucide-react';
 import { Button, Card, Field, Skeleton, useToast } from '../../components/ui';
 import { api, API_BASE, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { intlLocale } from '@simuwork/core';
 
 type View = { status: 'pending' | 'learner_signed' | 'complete'; programme: string; full_name: string; items: string[]; learner_signed_at: string | null; staff_signed_at: string | null };
 
@@ -57,7 +58,7 @@ export default function Induction() {
           ) : (
             <Card className="mt-5 p-5" role="status">
               <p className="flex items-center gap-2 text-[16px] font-bold text-ink"><CheckCircle2 className="size-5 text-[#1F7A4D]" aria-hidden />{t(v.status === 'complete' ? 'ind.complete' : 'ind.waiting')}</p>
-              {v.learner_signed_at && <p className="mt-1 text-[14px] text-muted">{t('ind.signedOn', { date: new Date(v.learner_signed_at).toLocaleString(locale) })}</p>}
+              {v.learner_signed_at && <p className="mt-1 text-[14px] text-muted">{t('ind.signedOn', { date: new Date(v.learner_signed_at).toLocaleString(intlLocale(locale)) })}</p>}
               {v.status === 'complete' && (
                 <a href={`${API_BASE}/enrolments/${eid}/induction.pdf`} className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-[14px] font-semibold text-ink hover:bg-surface-2"><Download className="size-4" aria-hidden />{t('ind.download')}</a>
               )}

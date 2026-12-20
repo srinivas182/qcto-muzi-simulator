@@ -8,7 +8,7 @@ import { QrCode } from '../../components/cohorts/QrCode';
 import { API_BASE, api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const time = (iso: string) => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
 
 /** Facilitator: today's registers, open a new one, and run a live register (Sprint 8.2). */
 export default function Attendance() {

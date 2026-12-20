@@ -12,6 +12,7 @@ import { api, ApiError, API_BASE, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 import { WorkplaceDrawer } from '../../components/WorkplaceDrawer';
+import { intlLocale } from '@simuwork/core';
 
 const ClassMastery = lazy(() => import('../../components/cohorts/ClassMastery')); // P5-2
 const ClassExit = lazy(() => import('./ClassExit')); // U7-5b
@@ -33,7 +34,7 @@ export default function CohortDetail() {
   const [placing, setPlacing] = useState<EnrolmentItem | null>(null);
   const cohort = useQuery({ queryKey: ['cohort', id], queryFn: () => api<{ data: Detail }>(`/cohorts/${id}`) });
   const refresh = () => { for (const key of [['cohort', id], ['cohorts'], ['signatures', id], ['verification', id]]) void qc.invalidateQueries({ queryKey: key }); }; // the class's signature trail and readiness follow its changes
-  const date = (d: string) => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
 
   const patch = useMutation({
     mutationFn: (body: Record<string, unknown>) => api(`/cohorts/${id}`, { method: 'PATCH', body }),
