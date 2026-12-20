@@ -20,6 +20,7 @@ import { ProductionTab } from './ProductionTab';
 import { programmeKey, useStudioMutation } from './programmeApi';
 import { BuildProgress } from './BuildProgress';
 import { RouteCard } from './RouteCard';
+import { UnitStandardsCard } from './UnitStandardsCard';
 import { intlLocale } from '@simuwork/core';
 
 const EVIDENCE: EvidenceType[] = ['document', 'record', 'photo', 'observation', 'sign_off', 'feedback'];
@@ -118,6 +119,7 @@ export default function ProgrammeDetail() {
 
       <Banner current={current} viewingPublished={viewPublished || !isOpen} />
       {data.data.programme.route && <RouteCard code={code} route={data.data.programme.route} canSet={can(session, 'programmes.manage')} />}
+      <UnitStandardsCard code={code} canSet={can(session, 'programmes.manage')} />
       {can(session, 'roles.manage_platform') && <StatusSwitch code={code} status={data.data.programme.status} />}
       {publishedNumber && data.data.programme.status !== 'paused' && can(session, 'roles.manage_platform') && <LaunchCard code={code} />}
       {publishedNumber && <PilotSwitch code={code} on={!!data.data?.programme.pilot_live} canSet={can(session, 'roles.manage_platform')} />}

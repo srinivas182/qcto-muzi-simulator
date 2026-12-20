@@ -5,7 +5,9 @@ import { api, ApiError, downloadFile } from '../../lib/api';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { VerificationCard } from '../../components/quality/VerificationCard';
 import { SignatureTrailCard } from '../../components/quality/SignatureTrailCard';
+import { MictSheetsCard } from '../../components/quality/MictSheetsCard';
 import { useI18n } from '../../lib/i18n';
+import { can, useSession } from '../../lib/session';
 
 type Step = { key: string; done: boolean; done_on: string | null; reference: string | null };
 type Row = { enrolment_id: string; learner: string; state: 'ready' | 'blocked' | 'exited' | 'left'; missing: string[]; steps: Step[]; termination_report: boolean | null };
@@ -23,6 +25,8 @@ export default function ClassExit({ cohortId, manage }: { cohortId: string; mana
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
+  const { data: session } = useSession();
+  const canExport = can(session, 'reports.export');
   const key = ['class-exit', cohortId];
   const q = useQuery({ queryKey: key, queryFn: async () => (await api<{ data: Exit }>(`/cohorts/${cohortId}/exit`)).data });
   const queries = useQuery({ queryKey: ['seta-queries', cohortId], queryFn: async () => (await api<{ data: Query[] }>(`/seta-queries?cohort_id=${cohortId}`)).data });
@@ -133,6 +137,7 @@ export default function ClassExit({ cohortId, manage }: { cohortId: string; mana
     </Card>
     <VerificationCard cohortId={cohortId} manage={manage} />
     <SignatureTrailCard cohortId={cohortId} manage={manage} />
+    {canExport && <MictSheetsCard cohortId={cohortId} />}
     </>
   );
 }

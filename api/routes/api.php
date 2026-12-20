@@ -80,6 +80,7 @@ use App\Http\Controllers\Api\V1\Programmes\ReferencePageController;
 use App\Http\Controllers\Api\V1\Programmes\ReviewQueueController;
 use App\Http\Controllers\Api\V1\Programmes\SimulatorGalleryController;
 use App\Http\Controllers\Api\V1\Programmes\SimulatorReviewController;
+use App\Http\Controllers\Api\V1\Programmes\UnitStandardController;
 use App\Http\Controllers\Api\V1\Projects\CompanyController;
 use App\Http\Controllers\Api\V1\Projects\CompanyPortalController;
 use App\Http\Controllers\Api\V1\Projects\ProjectController;
@@ -93,6 +94,7 @@ use App\Http\Controllers\Api\V1\Qcto\QctoController;
 use App\Http\Controllers\Api\V1\Quality\VerificationController;
 use App\Http\Controllers\Api\V1\Reports\AttemptReportController;
 use App\Http\Controllers\Api\V1\Reports\EnrolmentReportController;
+use App\Http\Controllers\Api\V1\Reports\MictSheetController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Sites\ApplicationController;
@@ -346,6 +348,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/enrolments/{enrolment}/attempts.csv', [AttemptReportController::class, 'learnerCsv'])->whereUuid('enrolment')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.learner.attempts.csv'); // U3-2
             Route::get('/cohorts/{cohort}/marks.csv', [AttemptReportController::class, 'cohortCsv'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.marks.csv'); // U3-2
             Route::get('/cohorts/{cohort}/enrolment-report', EnrolmentReportController::class)->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.enrolment'); // SF-4c: PDF or ?format=xlsx
+            // SF-4a-2: MICT SETA's SoR and transcript sheets (exit verification).
+            Route::get('/cohorts/{cohort}/mict', [MictSheetController::class, 'summary'])->whereUuid('cohort')->middleware('permission:reports.export')->name('reports.cohort.mict');
+            Route::get('/cohorts/{cohort}/mict/sor.xlsx', [MictSheetController::class, 'sor'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.mict.sor');
+            Route::get('/cohorts/{cohort}/mict/transcript.xlsx', [MictSheetController::class, 'transcript'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.mict.transcript');
             Route::get('/enrolments/{enrolment}/report.pdf', [PerformanceController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('reports.learner.pdf');
             Route::patch('/branding', [BrandingController::class, 'update'])->middleware('permission:branding.manage')->name('branding.update');
             Route::middleware('permission:branding.manage')->group(function (): void { // Sprint 10.2: the website builder
@@ -801,6 +807,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::post('/programmes/{programme}/launch', [PlatformProgrammeController::class, 'launch'])->middleware(['permission:roles.manage_platform', 'throttle:5,1'])->name('programmes.launch');
             Route::post('/programmes', [PlatformProgrammeController::class, 'store'])->middleware(['permission:programmes.manage', 'throttle:10,1'])->name('programmes.store'); // U5-3
             Route::put('/programmes/{programme}/route', [PlatformProgrammeController::class, 'route'])->middleware(['permission:programmes.manage', 'throttle:20,1'])->name('programmes.route');
+            // SF-4a-2: a legacy programme's unit standards (SAQA ID, title, level, credits) for the SETA's SoR and transcript.
+            Route::get('/programmes/{programme}/unit-standards', [UnitStandardController::class, 'show'])->middleware('permission:programmes.view')->name('programmes.unit-standards');
+            Route::put('/programmes/{programme}/unit-standards', [UnitStandardController::class, 'update'])->middleware(['permission:programmes.manage', 'throttle:20,1'])->name('programmes.unit-standards.update');
+            Route::post('/unit-standards/parse', [UnitStandardController::class, 'parse'])->middleware(['permission:programmes.manage', 'throttle:30,1'])->name('unit-standards.parse');
             Route::put('/programmes/{programme}/status', [PlatformProgrammeController::class, 'status'])->middleware(['permission:roles.manage_platform', 'throttle:20,1'])->name('programmes.status');
             Route::put('/programmes/{programme}/pilot', [PlatformProgrammeController::class, 'pilot'])->middleware(['permission:roles.manage_platform', 'throttle:10,1'])->name('programmes.pilot');
             // C6c: the AI proposes crosswalk links; only an expert's own click confirms or rejects one.
