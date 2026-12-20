@@ -60,6 +60,9 @@ final class MictSheets
         if ($us === []) {
             $problems[] = 'no_unit_standards';
         }
+        if (collect($us)->contains(fn (array $u) => $u['nqf_level'] === null || $u['credits'] === null)) {
+            $problems[] = 'unit_standards_incomplete'; // from the curriculum, a level or credits missing: HQ completes it
+        }
         if (count($us) > UnitStandards::TRANSCRIPT_MAX) {
             $problems[] = 'too_many_for_transcript';
         }

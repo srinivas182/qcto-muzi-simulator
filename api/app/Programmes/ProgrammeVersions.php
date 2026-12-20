@@ -101,6 +101,7 @@ final class ProgrammeVersions
 
         // SF-4a-6: a programme with no route gets it from its curriculum (HQ's own choice is kept).
         app(ProgrammeRoute::class)->autoSet($version->programme()->firstOrFail());
+        app(UnitStandards::class)->autoFill($version->programme()->firstOrFail()); // and its unit standards, when HQ has none
         $this->catalogue->forgetList();
         // 13 Dec 2026: every class moves to the new version, keeping its learners' records (CohortUpgrade).
         app(CohortUpgrade::class)->afterPublish($version);

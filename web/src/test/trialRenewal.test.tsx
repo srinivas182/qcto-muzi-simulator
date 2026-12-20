@@ -46,7 +46,8 @@ describe('CP-5 free trial and renewal', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Start my free trial' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Start my free trial' }));
 
-    expect(await screen.findByText(/Your free trial runs until 1 May 2027/)).toBeInTheDocument();
+    expect(await screen.findByText('Free trial until 1 May 2027.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in to your academy' })).toHaveAttribute('href', 'https://kasi.julocodesimulators.com/sign-in');
     const sent = post(calls, '/signup');
     expect(sent.payment).toBe('trial');
     expect(sent.cart).toHaveLength(2);

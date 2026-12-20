@@ -5,6 +5,7 @@ import { Building2, Check, CheckCircle2, Clock, Mail, Plus, Trash2 } from 'lucid
 import { formatZar } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Button, Card, cx, Field, inputClass, Skeleton, useToast } from '../../components/ui';
+import { AddressInput } from '../../components/AddressInput';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
@@ -14,7 +15,7 @@ type Offer = {
   bundles: { kind: string; size: number; cents: number }[];
   programmes: { code: string; title: string; min_seats: number | null; prices: Band[] }[];
   link: { email: string; name: string | null; academy: string | null } | null;
-  checks?: boolean; test_codes?: boolean; brand_name?: string; home_url?: string;
+  checks?: boolean; test_codes?: boolean; brand_name?: string; home_url?: string; address_lookup?: boolean;
 };
 type Line = { type: string; description: string; amount_cents: number; centre: string | null };
 type Quote = { lines: Line[]; subtotal_cents: number; vat_cents: number; total_cents: number; vat_rate: number; months: number; renews_on: string };
@@ -27,7 +28,7 @@ const PROVINCES = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Li
 const CIPC = /^\d{4}\/\d{6}\/\d{2}$/;
 const ACC = /^[A-Za-z0-9][A-Za-z0-9 /.-]{3,39}$/;
 const VAT = /^4\d{9}$/;
-const MOBILE = /^(?:\+?27|0)[6-8]\d{8}$/;
+const MOBILE = /^(?:\+?27|0)?[6-8]\d{8}$/; // 082…, +27 82… or 82… (no leading 0)
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 let refs = 0;
 const newCentre = (): Centre => ({ ref: `c${++refs}`, name: '', town: '' });
@@ -92,7 +93,7 @@ export default function StartAcademy() {
   if (offer.isError || offer.data?.open === false) return <Shell><Card className="p-8 text-center text-[15px] text-muted">{t(offer.isError ? 'onb.gone' : 'onb.closed')}</Card></Shell>;
   if (!offer.data) return <Shell><Skeleton className="h-96 rounded-2xl" /></Shell>;
   const o = offer.data;
-  if (done) return <Shell offer={o}><Finished done={done} /></Shell>;
+  if (done) return <Shell offer={o} aside={<DoneSteps />}><Finished done={done} /></Shell>;
 
   const checks = o.checks ?? true;
   const regBad = checks && academy.registration_number !== '' && !CIPC.test(academy.registration_number.trim());
@@ -102,6 +103,15 @@ export default function StartAcademy() {
   const mobileOk = MOBILE.test(person.phone.replace(/[\s-]/g, ''));
   const emailOk = token ? true : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(person.email.trim());
   const pwMismatch = codes.password_confirmation !== '' && codes.password !== codes.password_confirmation;
+  const mobileBad = person.phone.trim() !== '' && !mobileOk;
+  const emailBad = !token && person.email.trim() !== '' && !emailOk;
+  // What still stops Next on step 1, by the field's own label, so nobody is left with a grey button and no reason.
+  const missing = [
+    academy.name.trim().length < 2 && t('onb.academyName'), address.line1.trim().length < 3 && t('onb.line1'), address.city.trim().length < 2 && t('onb.city'),
+    address.province === '' && t('onb.province'), !/^\d{4}$/.test(address.postal_code) && t('onb.postal'), person.name.trim().length < 2 && t('onb.adminName'),
+    !emailOk && t('onb.email'), !mobileOk && t('onb.mobile'), !token && codes.email_code.trim().length < 4 && t('onb.emailCode'), codes.phone_code.trim().length < 4 && t('onb.phoneCode'),
+    (codes.password.length < 10 || codes.password !== codes.password_confirmation) && t('onb.password'), (regBad || accBad || vatBad) && t('onb.fixFormats'),
+  ].filter(Boolean) as string[];
   const okAcademy = academy.name.trim().length >= 2 && person.name.trim().length >= 2 && emailOk && mobileOk && !regBad && !accBad && !vatBad
     && address.line1.trim().length >= 3 && address.city.trim().length >= 2 && address.province !== '' && /^\d{4}$/.test(address.postal_code)
     && (!!token || codes.email_code.trim().length >= 4) && codes.phone_code.trim().length >= 4 && codes.password.length >= 10 && codes.password === codes.password_confirmation;
@@ -116,29 +126,44 @@ export default function StartAcademy() {
   const at = STEPS.indexOf(step);
   const next = STEPS[at + 1];
 
-  return (
-    <Shell offer={o}>
-      <h1 className="text-[28px] font-bold tracking-tight text-ink">{t('onb.title')}</h1>
-      <p className="mt-1 max-w-prose text-[15px] text-muted">{t('onb.lead')}</p>
-      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-[13px] text-ink">
-        {o.trial_days > 0 && <li className="flex items-center gap-1.5"><Check className="size-4 text-[#0B7A5C] dark:text-[#5FD3B1]" aria-hidden />{t('onb.why1', { n: o.trial_days })}</li>}
-        <li className="flex items-center gap-1.5"><Check className="size-4 text-[#0B7A5C] dark:text-[#5FD3B1]" aria-hidden />{t('onb.why2')}</li>
-        <li className="flex items-center gap-1.5"><Check className="size-4 text-[#0B7A5C] dark:text-[#5FD3B1]" aria-hidden />{t('onb.why3')}</li>
-      </ul>
-      <ol className="mt-6 flex flex-wrap gap-2" aria-label={t('onb.steps')}>
-        {STEPS.map((s, i) => (
-          <li key={s}>
-            <button type="button" disabled={!can[s]} aria-current={s === step ? 'step' : undefined} onClick={() => setStep(s)}
-              className={cx('flex h-9 items-center gap-2 rounded-full px-3 text-[13px] font-semibold transition disabled:opacity-40', s === step ? 'bg-ink text-surface' : i < at ? 'bg-surface-2 text-ink' : 'text-muted')}>
-              <span className="tabular-nums">{i + 1}</span>{t(`onb.step.${s}` as MessageKey)}
-            </button>
-          </li>
-        ))}
+  const aside = (
+    <>
+      <ol className="mt-10 space-y-1" aria-label={t('onb.steps')}>
+        {STEPS.map((s, i) => {
+          const current = s === step;
+          const doneStep = i < at;
+          return (
+            <li key={s}>
+              <button type="button" disabled={!can[s]} aria-current={current ? 'step' : undefined} onClick={() => setStep(s)}
+                className={cx('group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition disabled:cursor-not-allowed', current ? 'bg-white/10' : 'hover:bg-white/5')}>
+                <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold tabular-nums',
+                  current ? 'bg-[#C9A24B] text-[#0D1230]' : doneStep ? 'bg-white/15 text-white' : 'border border-white/25 text-white/60')}>
+                  {doneStep ? <Check className="size-4" aria-hidden /> : i + 1}
+                </span>
+                <span className={cx('text-[14px] font-semibold', current ? 'text-white' : doneStep ? 'text-white/85' : 'text-white/55')}>{t(`onb.step.${s}` as MessageKey)}</span>
+              </button>
+            </li>
+          );
+        })}
       </ol>
+      <ul className="mt-10 space-y-3 border-t border-white/10 pt-8 text-[14px] text-white/80">
+        {o.trial_days > 0 && <li className="flex gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#C9A24B]" aria-hidden />{t('onb.why1', { n: o.trial_days })}</li>}
+        <li className="flex gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#C9A24B]" aria-hidden />{t('onb.why2')}</li>
+        <li className="flex gap-3"><Check className="mt-0.5 size-4 shrink-0 text-[#C9A24B]" aria-hidden />{t('onb.why3')}</li>
+      </ul>
+    </>
+  );
 
-      <Card className="mt-4 p-5 sm:p-6">
+  return (
+    <Shell offer={o} aside={aside} progress={{ at: at + 1, total: STEPS.length, label: t(`onb.step.${step}` as MessageKey) }}>
+      <p className="text-[13px] font-semibold text-[#4B45D6] dark:text-[#A9A5FF]">{t('onb.stepOf', { n: at + 1, total: STEPS.length })}</p>
+      <h2 className="mt-1 text-[26px] font-bold leading-tight text-ink sm:text-[30px]" style={{ fontFamily: HEADING }}>{t(`onb.step.${step}` as MessageKey)}</h2>
+      <p className="mt-2 max-w-prose text-[15px] text-muted">{t(`onb.stepLead.${step}` as MessageKey)}</p>
+      <div className="mt-6">
         {step === 'academy' && (
-          <div className="space-y-6">
+          <div className="space-y-5">
+            <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-label={t('onb.details')}>
+            <h3 className="mb-4 text-[16px] font-bold text-ink">{t('onb.details')}</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('onb.academyName')} value={academy.name} onChange={(e) => setAcademy({ ...academy, name: e.target.value, slug: slugTouched ? academy.slug : slugify(e.target.value) })} />
               <Field label={t('onb.address')} hint={`${academy.slug || slugify(academy.name) || 'your-academy'}.${o.platform_domain}`} value={academy.slug} onChange={(e) => { setSlugTouched(true); setAcademy({ ...academy, slug: slugify(e.target.value) }); }} />
@@ -146,10 +171,15 @@ export default function StartAcademy() {
               <Field label={t('onb.accreditation')} placeholder={t('onb.accHint')} error={accBad ? t('onb.badAcc') : undefined} value={academy.accreditation_number} onChange={(e) => setAcademy({ ...academy, accreditation_number: e.target.value })} />
               <Field label={t('onb.vatNumber')} placeholder={t('onb.vatHint')} inputMode="numeric" error={vatBad ? t('onb.badVat') : undefined} value={academy.vat_number} onChange={(e) => setAcademy({ ...academy, vat_number: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
             </div>
-            <fieldset>
-              <legend className="mb-2 text-[14px] font-bold text-ink">{t('onb.billing')}</legend>
+            </section>
+            <fieldset className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+              <legend className="sr-only">{t('onb.billing')}</legend>
+              <h3 className="text-[16px] font-bold text-ink">{t('onb.billingTitle')}</h3>
+              <p className="mb-4 mt-1 text-[13px] text-muted">{t('onb.billingHelp')}</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={t('onb.line1')} autoComplete="street-address" value={address.line1} onChange={(e) => setAddress({ ...address, line1: e.target.value })} />
+                <AddressInput label={t('onb.line1')} lookup={!!o.address_lookup} hint={o.address_lookup ? t('onb.addressHint') : undefined} value={address.line1}
+                  onChange={(v) => setAddress({ ...address, line1: v })}
+                  onPick={(a) => setAddress({ line1: a.line1, line2: a.line2 ?? address.line2, city: a.city ?? address.city, province: a.province ?? address.province, postal_code: a.postal_code ?? address.postal_code })} />
                 <Field label={t('onb.line2')} value={address.line2} onChange={(e) => setAddress({ ...address, line2: e.target.value })} />
                 <Field label={t('onb.city')} autoComplete="address-level2" value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} />
                 <label className="block text-[13px] font-semibold text-ink">{t('onb.province')}
@@ -160,12 +190,14 @@ export default function StartAcademy() {
                 <Field label={t('onb.postal')} inputMode="numeric" autoComplete="postal-code" error={postalBad ? t('onb.badPostal') : undefined} value={address.postal_code} onChange={(e) => setAddress({ ...address, postal_code: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
               </div>
             </fieldset>
-            <fieldset>
-              <legend className="mb-2 text-[14px] font-bold text-ink">{t('onb.you')}</legend>
+            <fieldset className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+              <legend className="sr-only">{t('onb.you')}</legend>
+              <h3 className="text-[16px] font-bold text-ink">{t('onb.you')}</h3>
+              <p className="mb-4 mt-1 text-[13px] text-muted">{t('onb.youHelp')}</p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t('onb.adminName')} autoComplete="name" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} />
-                <Field label={t('onb.email')} type="email" autoComplete="email" readOnly={!!token} value={person.email} onChange={(e) => setPerson({ ...person, email: e.target.value })} />
-                <Field label={t('onb.mobile')} type="tel" autoComplete="tel" placeholder={t('onb.mobileHint')} value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} />
+                <Field label={t('onb.email')} type="email" autoComplete="email" readOnly={!!token} error={emailBad ? t('onb.badEmail') : undefined} value={person.email} onChange={(e) => setPerson({ ...person, email: e.target.value })} />
+                <Field label={t('onb.mobile')} type="tel" autoComplete="tel" placeholder={t('onb.mobileHint')} error={mobileBad ? t('onb.badMobile') : undefined} value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} />
                 <div className="flex items-end">
                   <Button variant="secondary" icon={<Mail className="size-4" />} loading={sendCodes.isPending} disabled={!emailOk || !mobileOk} onClick={() => sendCodes.mutate()}>{t(sendCodes.isSuccess ? 'onb.resend' : 'onb.sendCodes')}</Button>
                 </div>
@@ -180,7 +212,7 @@ export default function StartAcademy() {
         )}
 
         {step === 'centres' && (
-          <div>
+          <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
             <p className="text-[14px] text-muted">{t('onb.centresLead')}</p>
             <ul className="mt-3 space-y-3">
               {centres.map((c, i) => (
@@ -199,7 +231,7 @@ export default function StartAcademy() {
         )}
 
         {step === 'seats' && (
-          <div className="space-y-6">
+          <div className="space-y-6 rounded-2xl border border-line bg-surface p-5 sm:p-6">
             {o.trial_days > 0 && (
               <fieldset className="grid gap-2 sm:grid-cols-2">
                 <legend className="mb-1 text-[15px] font-bold text-ink">{t('onb.howStart')}</legend>
@@ -239,7 +271,7 @@ export default function StartAcademy() {
         )}
 
         {step === 'review' && (
-          <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
+          <div className="grid gap-6 rounded-2xl border border-line bg-surface p-5 sm:p-6 xl:grid-cols-[1fr_1.3fr]">
             <div>
               <h3 className="text-[15px] font-bold text-ink">{t('onb.youGet')}</h3>
               <ul className="mt-2 space-y-1.5 text-[13px] text-muted">{o.includes.map((i) => <li key={i} className="flex gap-2"><Check className="mt-0.5 size-3.5 shrink-0 text-[#0B7A5C] dark:text-[#5FD3B1]" aria-hidden />{i}</li>)}</ul>
@@ -277,12 +309,13 @@ export default function StartAcademy() {
           </div>
         )}
 
-        <div className="mt-6 flex justify-between gap-2">
-          {at > 0 ? <Button variant="ghost" onClick={() => setStep(STEPS[at - 1]!)}>{t('onb.back')}</Button> : <span />}
+        <div className="sticky bottom-0 z-10 -mx-4 mt-8 flex items-center justify-between gap-2 border-t border-line bg-[#F5F6FA]/95 px-4 py-4 backdrop-blur dark:bg-bg/95 sm:mx-0 sm:rounded-2xl sm:border sm:bg-surface sm:px-5">
+          {at > 0 ? <Button variant="ghost" onClick={() => setStep(STEPS[at - 1]!)}>{t('onb.back')}</Button> : <span className="text-[13px] text-muted">{t('onb.stepOf', { n: at + 1, total: STEPS.length })}</span>}
+          {step === 'academy' && missing.length > 0 && <p className="ml-auto mr-3 hidden max-w-md text-right text-[12px] text-muted sm:block">{t('onb.missing', { items: missing.slice(0, 4).join(', ') + (missing.length > 4 ? ' …' : '') })}</p>}
           {next ? <Button disabled={!can[next]} onClick={() => setStep(next)}>{t('onb.next')}</Button>
             : <Button loading={submit.isPending} disabled={(pay === 'pay' && !quote.data) || tooMany || !consents.terms || !consents.popia_processing} onClick={() => submit.mutate()}>{t(pay === 'trial' ? 'onb.startTrial' : 'onb.create')}</Button>}
         </div>
-      </Card>
+      </div>
     </Shell>
   );
 }
@@ -304,35 +337,127 @@ function QuoteTable({ q }: { q: Quote }) {
   );
 }
 
-function Finished({ done }: { done: Done }) {
+/** All four steps ticked, for the brand panel once the academy exists. */
+function DoneSteps() {
   const { t } = useI18n();
-  const ready = done.status === 'approved';
-  const Icon = ready ? CheckCircle2 : Clock;
   return (
-    <Card className="p-8 text-center">
-      <Icon className={cx('mx-auto size-10', ready ? 'text-[#0B7A5C] dark:text-[#5FD3B1]' : 'text-muted')} aria-hidden />
-      <h1 className="mt-3 text-[22px] font-bold text-ink">{t(ready ? 'onb.readyTitle' : 'onb.pendingTitle')}</h1>
-      <p className="mx-auto mt-2 max-w-prose text-[15px] text-muted">{t(!ready ? 'onb.pendingBody' : done.trial ? 'onb.trialBody' : 'onb.readyBody', { email: done.email, date: done.trial_ends_on ? new Date(done.trial_ends_on).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' }) : '' })}</p>
-      {ready && done.academy_url && <p className="mt-3 text-[14px] font-semibold text-ink">{done.academy_url.replace('https://', '')}</p>}
-    </Card>
+    <ol className="mt-10 space-y-1" aria-label={t('onb.steps')}>
+      {STEPS.map((s) => (
+        <li key={s} className="flex items-center gap-3 px-3 py-2.5">
+          <span className="flex size-8 items-center justify-center rounded-full bg-[#C9A24B] text-[#0D1230]"><Check className="size-4" aria-hidden /></span>
+          <span className="text-[14px] font-semibold text-white/85">{t(`onb.step.${s}` as MessageKey)}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
-function Shell({ children, offer }: { children: React.ReactNode; offer?: Offer }) {
+/** The end of sign-up: what is ready, how to get in now, and the first things to do (Srini, 20 Dec 2026). */
+function Finished({ done }: { done: Done }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const ready = done.status === 'approved';
+  const host = done.academy_url?.replace('https://', '') ?? '';
+  const date = done.trial_ends_on ? new Date(done.trial_ends_on).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  if (!ready) {
+    return (
+      <div className="rounded-3xl border border-line bg-surface p-8 sm:p-10">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-[#FFF4DB] text-[#8A5A00]"><Clock className="size-7" aria-hidden /></span>
+        <h2 className="mt-6 text-[30px] font-bold leading-tight text-ink" style={{ fontFamily: HEADING }}>{t('onb.pendingTitle')}</h2>
+        <p className="mt-3 max-w-prose text-[16px] text-muted">{t('onb.pendingBody', { email: done.email })}</p>
+      </div>
+    );
+  }
+  const steps = ['onb.f.n1', 'onb.f.n2', 'onb.f.n3', 'onb.f.n4'] as const;
+  return (
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-3xl bg-surface p-8 shadow-[0_1px_0_rgba(13,18,48,.06),0_24px_48px_-24px_rgba(13,18,48,.25)] sm:p-10">
+        <div aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#4B45D6] via-[#4B45D6] to-[#C9A24B]" />
+        <span className="flex size-16 items-center justify-center rounded-2xl bg-[#0D1230] text-[#C9A24B]"><CheckCircle2 className="size-9" aria-hidden /></span>
+        <h2 className="mt-6 text-[34px] font-bold leading-[1.1] text-ink sm:text-[40px]" style={{ fontFamily: HEADING }}>{t('onb.readyTitle')}</h2>
+        <p className="mt-3 max-w-prose text-[16px] text-muted">{t(done.trial ? 'onb.f.leadTrial' : 'onb.f.leadPaid', { date })}</p>
+
+        <div className="mt-8 rounded-2xl border border-line bg-[#F5F6FA] p-5 dark:bg-surface-2">
+          <p className="text-[13px] font-semibold text-muted">{t('onb.f.address')}</p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <p className="break-all text-[20px] font-bold text-ink">{host}</p>
+            <button type="button" className="text-[13px] font-semibold text-[#4B45D6] hover:underline dark:text-[#A9A5FF]"
+              onClick={() => { void navigator.clipboard?.writeText(host).then(() => toast(t('onb.f.copied'))); }}>{t('onb.f.copy')}</button>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            {done.academy_url && <a href={`${done.academy_url}/sign-in`} className="inline-flex h-12 items-center rounded-xl bg-[#4B45D6] px-6 text-[15px] font-semibold text-white hover:brightness-110">{t('onb.f.signIn')}</a>}
+            <p className="text-[13px] text-muted">{t('onb.f.signInHint', { email: done.email })}</p>
+          </div>
+        </div>
+
+        {done.trial && date && (
+          <div className="mt-4 flex items-start gap-3 rounded-2xl border border-[#C9A24B]/40 bg-[#FBF5E6] p-4 dark:bg-transparent">
+            <Clock className="mt-0.5 size-5 shrink-0 text-[#8A6A1F]" aria-hidden />
+            <p className="text-[14px] text-ink"><span className="font-semibold">{t('onb.f.trialUntil', { date })}</span> <span className="text-muted">{t('onb.f.trialNote')}</span></p>
+          </div>
+        )}
+        {!done.trial && <p className="mt-4 text-[14px] text-muted">{t('onb.f.paidNote')}</p>}
+      </section>
+
+      <section className="rounded-3xl border border-line bg-surface p-8 sm:p-10" aria-label={t('onb.f.next')}>
+        <h3 className="text-[20px] font-bold text-ink" style={{ fontFamily: HEADING }}>{t('onb.f.next')}</h3>
+        <ol className="mt-5 grid gap-4 sm:grid-cols-2">
+          {steps.map((k, i) => (
+            <li key={k} className="flex gap-4 rounded-2xl bg-[#F5F6FA] p-4 dark:bg-surface-2">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0D1230] text-[14px] font-bold text-white tabular-nums">{i + 1}</span>
+              <p className="text-[14px] text-ink">{t(k)}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-6 text-[13px] text-muted">{t('onb.f.help', { email: done.email })}</p>
+      </section>
+    </div>
+  );
+}
+
+const HEADING = 'Bahnschrift, "DIN Alternate", "DIN Next", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif';
+
+/** The brand frame: a navy panel with the brand, the title, the steps and why to start; the form on the right. */
+function Shell({ children, offer, aside, progress }: { children: React.ReactNode; offer?: Offer; aside?: React.ReactNode; progress?: { at: number; total: number; label: string } }) {
   const { t } = useI18n();
   const name = offer?.brand_name ?? '';
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'S';
+  // The same mark as the platform's website: first letter and the last word's capital (Julo Code Simulators → JS).
+  const initials = name ? (name[0]! + (name.match(/[A-Z][a-z]*$/)?.[0]?.[0] ?? '')).toUpperCase() : 'S';
+  const brand = (
+    <a href={offer?.home_url ?? '/'} className="flex items-center gap-3 text-[18px] font-bold text-white" style={{ fontFamily: HEADING }}>
+      <span aria-hidden className="flex size-10 items-center justify-center rounded-lg bg-[#4B45D6] text-[16px] font-bold text-white">{initials}</span>{name}
+    </a>
+  );
+  // One uniform page: the navy column runs the full height (behind the locked footer too) and the rest is the light
+  // page colour, so no white bands show above or below the panel.
+  useEffect(() => {
+    const prev = document.body.style.background;
+    document.body.style.background = '#F5F6FA';
+    return () => { document.body.style.background = prev; };
+  }, []);
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <a href={offer?.home_url ?? '/'} className="flex items-center gap-2.5 text-[16px] font-bold text-ink">
-            <span aria-hidden className="flex size-9 items-center justify-center rounded-xl bg-brand text-[14px] font-bold text-white">{initials}</span>{name}
-          </a>
-          <a href="/login" className="text-[14px] font-semibold text-brand hover:underline">{t('onb.signIn')}</a>
+    <div className="relative flex min-h-screen flex-col bg-[#F5F6FA] dark:bg-bg lg:grid lg:grid-cols-[400px_1fr]">
+      <div aria-hidden className="pointer-events-none fixed inset-y-0 left-0 z-0 hidden w-[400px] bg-[#0D1230] lg:block" />
+      <aside className="relative z-10 overflow-hidden bg-[#0D1230] px-6 py-6 text-white lg:sticky lg:top-0 lg:h-screen lg:self-start lg:overflow-y-auto lg:px-10 lg:py-10">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[#4B45D6] opacity-40 blur-3xl" />
+        <div className="relative flex items-center justify-between gap-3">
+          {brand}
+          <a href="/login" className="text-[14px] font-semibold text-white/80 hover:text-white">{t('onb.signIn')}</a>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+        <div className="relative">
+          <h1 className="mt-8 text-[30px] font-bold leading-[1.1] lg:mt-14 lg:text-[38px]" style={{ fontFamily: HEADING }}>{t('onb.title')}</h1>
+          <p className="mt-3 max-w-sm text-[15px] text-white/75">{t('onb.lead')}</p>
+          {progress && (
+            <div className="mt-6 lg:hidden" aria-hidden>
+              <div className="h-1.5 rounded-full bg-white/15"><div className="h-1.5 rounded-full bg-[#C9A24B]" style={{ width: `${(progress.at / progress.total) * 100}%` }} /></div>
+            </div>
+          )}
+          {aside && <div className="hidden lg:block">{aside}</div>}
+        </div>
+      </aside>
+      <main className="relative z-10 w-full flex-1 px-4 py-8 sm:px-8 lg:py-14">
+        <div className="mx-auto w-full max-w-3xl">{children}</div>
+      </main>
     </div>
   );
 }

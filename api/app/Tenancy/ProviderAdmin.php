@@ -10,6 +10,7 @@ use App\Models\Centre;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\InvitationLink;
+use App\Sites\ProviderSite;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -67,6 +68,8 @@ final class ProviderAdmin
                 return $invite;
             });
 
+            // 20 Dec 2026: the academy's address opens its own (starter) website from day one; it edits it later.
+            app(ProviderSite::class)->publishStarter($tenant->refresh());
             Notification::route('mail', $adminEmail)->notify(new InvitationLink($tenant->name, $invite['url']));
 
             return ['tenant' => $tenant, 'invite_url' => $invite['url']];

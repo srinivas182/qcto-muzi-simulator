@@ -16,6 +16,7 @@ use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -64,7 +65,9 @@ final class ProviderSite
                 ['q' => 'Do I need my own computer?', 'a' => 'No. The lessons and simulators work on a smartphone. Our centre has computers too.'],
                 ['q' => 'Is the programme accredited?', 'a' => 'Yes. The programmes follow the QCTO occupational curriculum and lead to the external assessment.'],
             ],
-            'contact' => ['phone' => '', 'email' => '', 'whatsapp' => '', 'address' => '', 'hours' => ''],
+            // 20 Dec 2026: the academy's own contact details from sign-up, so the starter site is usable at once.
+            'contact' => ['phone' => (string) ($tenant->contact_phone ?? ''), 'email' => (string) ($tenant->contact_email ?? ''), 'whatsapp' => '',
+                'address' => implode(', ', array_filter(array_map(fn ($v) => is_string($v) ? trim($v) : '', array_intersect_key($tenant->address ?? [], array_flip(['line1', 'line2', 'city', 'province', 'postal_code']))))), 'hours' => ''],
             'show_stats' => true,
             'show_simulators' => true,
             'taster' => ['enabled' => true, 'code' => null, 'per' => []],
@@ -175,6 +178,24 @@ final class ProviderSite
         $this->audit->record('site.published', $tenant, null, ['enabled' => (bool) ($tenant->site['enabled'] ?? true), 'layout' => $tenant->site['layout'] ?? 'bold'], $actor);
 
         return $this->editor($tenant);
+    }
+
+    /**
+     * Srini, 20 Dec 2026: a new academy's address opens its own website, not the sign-in page. The starter site is
+     * published when the academy is created (and for academies that never touched their website); they edit it later.
+     * Returns true when it published one.
+     */
+    public function publishStarter(Tenant $tenant): bool
+    {
+        if ($tenant->site !== null || $tenant->site_draft !== null || $tenant->site_published_at !== null) {
+            return false; // the academy has its own website, or chose to keep it off
+        }
+        $tenant->site = $this->defaults($tenant);
+        $tenant->site_published_at = now();
+        $tenant->save();
+        app(TenantContext::class)->runAs($tenant, fn () => $this->audit->record('site.published_starter', $tenant, null, ['layout' => 'bold']));
+
+        return true;
     }
 
     public function image(Tenant $tenant, UploadedFile $file): string
