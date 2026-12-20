@@ -57,6 +57,7 @@ final class QctoController extends Controller
             'home_address' => ['sometimes', 'nullable', 'array'], 'postal_address' => ['sometimes', 'nullable', 'array'],
             'province_code' => ['sometimes', 'nullable', 'string'], 'stats_area_code' => ['sometimes', 'nullable', 'string', 'max:20'],
             'flc_code' => ['sometimes', 'nullable', 'string'], 'flc_sor_number' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'home_language' => ['sometimes', 'nullable', 'string', 'max:10'], 'date_of_birth' => ['sometimes', 'nullable', 'date'], // 5c-2
         ];
     }
 

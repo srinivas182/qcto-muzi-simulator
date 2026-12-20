@@ -43,6 +43,10 @@ return [
         // U1-3: the phone's bottom bar reads Home · Courses · Challenges · Me.
         ['id' => 'learn.simulate', 'section' => 'Learn', 'label' => 'Challenges', 'icon' => 'trophy', 'path' => '/learn/simulate', 'permission' => 'learning.use'],
         ['id' => 'learn.progress', 'section' => 'Learn', 'label' => 'Me', 'icon' => 'circle-user', 'path' => '/learn/progress', 'permission' => 'learning.use'],
+        // 5c-2 (Srini, 20 Dec 2026): learners get the side menu too; their file sits in its own group.
+        ['id' => 'learn.documents', 'section' => 'My file', 'label' => 'My documents', 'icon' => 'file-text', 'path' => '/learn/documents', 'permission' => 'learning.use'],
+        ['id' => 'learn.details', 'section' => 'My file', 'label' => 'My details', 'icon' => 'id-card', 'path' => '/learn/details', 'permission' => 'learning.use'],
+        ['id' => 'learn.account', 'section' => 'My file', 'label' => 'Sign-in and security', 'icon' => 'key-round', 'path' => '/learn/account', 'permission' => 'learning.use'],
         ['id' => 'review', 'section' => 'Review', 'label' => 'Review packs', 'icon' => 'folder-check', 'path' => '/review', 'permission' => 'review_pack.view'],
     ],
 

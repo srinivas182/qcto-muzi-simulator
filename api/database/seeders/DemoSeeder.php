@@ -414,6 +414,12 @@ final class DemoSeeder extends Seeder
                     'home_address' => ['line1' => (12 + $i).' Florida Road', 'line2' => 'Morningside', 'line3' => 'Durban', 'postal_code' => '4001'],
                 ])->save();
             }
+            // 5c-2: the demo learner has given every detail, so the details window does not stand in front of the demo.
+            Learner::query()->findOrFail(end($ids))->fill([
+                'title' => 'Ms', 'equity_encrypted' => 'BA', 'disability_encrypted' => ['status' => 'N', 'rating' => null], 'nationality_code' => 'SA', 'citizen_status' => 'SA', 'immigrant_status' => '03',
+                'socioeconomic_code' => '02', 'province_code' => '5', 'stats_area_code' => '59910', 'flc_code' => '03',
+                'home_address' => ['line1' => '8 Florida Road', 'line2' => 'Morningside', 'line3' => 'Durban', 'postal_code' => '4001'],
+            ])->save();
             Enrolment::query()->where('learner_id', $ids[0])->update(['started_at' => now(), 'status' => Enrolment::ACTIVE, 'progress' => 12]);
 
             // A Cellphone Repair class too (W1.4), with the demo learner in it, so the flagship is one tap away.

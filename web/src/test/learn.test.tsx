@@ -5,7 +5,7 @@ import { mockApi, nav, renderAt, session } from './harness';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const learner = () => session({ permissions: ['learning.use'], navigation: nav('learn') });
+const learner = () => session({ permissions: ['learning.use'], navigation: nav('learn', 'learn.details', 'learn.documents', 'learn.account') });
 const home: LearnHomeData = {
   learner: { name: 'Sipho Ndlovu', qcto_missing: 3 },
   enrolments: [{

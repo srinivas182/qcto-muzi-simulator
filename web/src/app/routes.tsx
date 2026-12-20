@@ -131,6 +131,7 @@ export const routes: RouteObject[] = [
           { path: 'assess/observe/:eid/:tid', lazy: page(() => import('../pages/assess/Observe')) },
           { path: 'assess/sittings/:id', lazy: page(() => import('../pages/assess/Sitting')) },
           { path: 'account', lazy: page(() => import('../pages/shared/Account')) }, // OB-5c: sign-in and security, for everyone
+          { path: 'learn/account', lazy: page(() => import('../pages/shared/Account')) }, // 5c-2: the same page in the learner's menu
           { path: 'learn', lazy: page(() => import('../pages/learn/LearnHome')) },
           // 13 Dec 2026: the learner menu's Simulate, Courses and Progress (they showed "On the way").
           { path: 'learn/simulate', lazy: page(() => import('../pages/learn/sections/Simulate')) },

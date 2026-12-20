@@ -32,6 +32,10 @@ export interface QctoDetails {
   home_address: QctoAddress | null;
   postal_address: QctoAddress | null;
   province_code: string | null;
+  /** 5c-2 */
+  home_language?: string | null;
+  date_of_birth?: string | null;
+  needs_dob?: boolean;
   stats_area_code: string | null;
   flc_code: string | null;
   flc_sor_number: string | null;

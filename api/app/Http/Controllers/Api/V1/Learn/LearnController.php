@@ -53,7 +53,7 @@ final class LearnController extends Controller
             ->orderByDesc('seat_taken_at')->get();
 
         return response()->json(['data' => [
-            'learner' => $learner === null ? null : ['name' => $learner->fullName(), 'qcto_missing' => count(QctoDetails::missing($learner)), 'reminders' => $learner->reminders_off_at === null],
+            'learner' => $learner === null ? null : ['name' => $learner->fullName(), 'qcto_missing' => count(QctoDetails::missingForLearner($learner)), 'reminders' => $learner->reminders_off_at === null],
             'enrolments' => $enrolments->map(function (Enrolment $e): array {
                 $c = $e->cohort;
                 $end = $c->ends_on;
@@ -348,7 +348,7 @@ final class LearnController extends Controller
     public function qcto(Request $request): JsonResponse
     {
         // The learner's own details, including equity and disability.
-        return response()->json(['data' => QctoDetails::present($this->learner($request), true)])->header('Cache-Control', 'no-store');
+        return response()->json(['data' => QctoDetails::present($this->learner($request), true, self: true)])->header('Cache-Control', 'no-store');
     }
 
     public function updateQcto(Request $request): JsonResponse
@@ -357,7 +357,7 @@ final class LearnController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        return response()->json(['data' => QctoDetails::present($this->details->update($this->learner($request), $input, $user), true)])->header('Cache-Control', 'no-store');
+        return response()->json(['data' => QctoDetails::present($this->details->update($this->learner($request), $input, $user), true, self: true)])->header('Cache-Control', 'no-store');
     }
 
     /** @return ($required is true ? Learner : Learner|null) */

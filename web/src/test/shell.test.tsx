@@ -76,12 +76,12 @@ describe('app shell', () => {
     expect(dialog).toBeInTheDocument();
   });
 
-  it('gives learners a bottom tab bar instead of the admin sidebar', async () => {
+  it('gives learners a bottom tab bar on phones and the side menu (5c-2) like everyone else', async () => {
     mockApi({}, session({ navigation: nav('learn', 'learn.simulate', 'learn.courses', 'learn.progress') }));
     renderAt('/learn');
     await screen.findByRole('heading', { level: 1 });
     await waitFor(() => expect(document.documentElement.dataset.tabbar).toBe(''));
-    expect(screen.queryByRole('button', { name: 'Open menu' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open menu' })).toBeInTheDocument();
   });
 
   it('signs in with email and password', async () => {
