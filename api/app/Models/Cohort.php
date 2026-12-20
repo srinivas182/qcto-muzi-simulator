@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property string|null $qcto_qualification_id
  * @property string|null $project_id U7-2a: the SETA contract this class belongs to
+ * @property Carbon|null $seta_pack_requested_on SF-4a-5: when the SETA asked for the exit verification documents
  * @property-read Project|null $project
  * @property string $readiness_type
  * @property int $qcto_reminder_level
@@ -56,7 +57,7 @@ class Cohort extends Model
 
     protected function casts(): array
     {
-        return ['starts_on' => 'date', 'ends_on' => 'date', 'qcto_submitted_at' => 'datetime', 'join_open' => 'boolean', 'archived_at' => 'datetime'];
+        return ['starts_on' => 'date', 'ends_on' => 'date', 'qcto_submitted_at' => 'datetime', 'join_open' => 'boolean', 'archived_at' => 'datetime', 'seta_pack_requested_on' => 'date'];
     }
 
     /** @return BelongsTo<Centre, $this> */

@@ -10,6 +10,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Reports\Seta\ExitReports;
 use App\Reports\Seta\MictNlrd;
+use App\Reports\Seta\MictPack;
 use App\Reports\Seta\MictSheets;
 use App\Reports\Seta\MictVerificationReport;
 use App\Tenancy\TenantContext;
@@ -25,7 +26,7 @@ final class MictSheetController extends Controller
 
     private const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-    public function __construct(private readonly MictSheets $sheets, private readonly MictNlrd $nlrd, private readonly MictVerificationReport $report, private readonly ExitReports $exitReports, private readonly TenantContext $context) {}
+    public function __construct(private readonly MictSheets $sheets, private readonly MictNlrd $nlrd, private readonly MictVerificationReport $report, private readonly ExitReports $exitReports, private readonly MictPack $pack, private readonly TenantContext $context) {}
 
     public function summary(Cohort $cohort): JsonResponse
     {
@@ -62,6 +63,25 @@ final class MictSheetController extends Controller
     public function moderationReport(Request $request, Cohort $cohort): Response
     {
         return $this->file($this->exitReports->moderationPdf($this->tenant(), $cohort, $this->actor($request)), 'moderation-report-'.Str::slug($cohort->name).'.pdf', 'application/pdf');
+    }
+
+    /** SF-4a-5: MICT's ten items for this class, the deadline, and one ZIP. */
+    public function pack(Cohort $cohort): JsonResponse
+    {
+        return response()->json(['data' => $this->pack->state($this->tenant(), $cohort)]);
+    }
+
+    public function setRequested(Request $request, Cohort $cohort): JsonResponse
+    {
+        $data = $request->validate(['requested_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after:2020-01-01']]);
+        $this->pack->setRequested($cohort, $data['requested_on'] ?? null, $this->actor($request));
+
+        return $this->pack($cohort->refresh());
+    }
+
+    public function packZip(Request $request, Cohort $cohort): Response
+    {
+        return $this->file($this->pack->zip($this->tenant(), $cohort, $this->actor($request)), 'mict-exit-verification-pack-'.Str::slug($cohort->name).'.zip', 'application/zip');
     }
 
     private function file(string $bytes, string $name, string $type = self::XLSX): Response

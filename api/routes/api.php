@@ -357,6 +357,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/cohorts/{cohort}/mict/verification-report.docx', [MictSheetController::class, 'report'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.mict.report');
             Route::get('/cohorts/{cohort}/assessment-report.pdf', [MictSheetController::class, 'assessmentReport'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.assessment-report');
             Route::get('/cohorts/{cohort}/moderation-report.pdf', [MictSheetController::class, 'moderationReport'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.moderation-report');
+            Route::get('/cohorts/{cohort}/mict/pack', [MictSheetController::class, 'pack'])->whereUuid('cohort')->middleware('permission:reports.export')->name('reports.cohort.mict.pack');
+            Route::put('/cohorts/{cohort}/mict/pack', [MictSheetController::class, 'setRequested'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:30,1'])->name('reports.cohort.mict.pack.requested');
+            Route::get('/cohorts/{cohort}/mict/pack.zip', [MictSheetController::class, 'packZip'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:10,1'])->name('reports.cohort.mict.pack.zip');
             Route::get('/enrolments/{enrolment}/report.pdf', [PerformanceController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('reports.learner.pdf');
             Route::patch('/branding', [BrandingController::class, 'update'])->middleware('permission:branding.manage')->name('branding.update');
             Route::middleware('permission:branding.manage')->group(function (): void { // Sprint 10.2: the website builder

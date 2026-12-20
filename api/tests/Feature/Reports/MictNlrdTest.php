@@ -18,6 +18,7 @@ use App\Models\PractitionerRegistration;
 use App\Models\Project;
 use App\Programmes\GuideImporter;
 use App\Reports\Seta\MictNlrd;
+use App\Reports\Seta\MictPack;
 use App\Reports\Seta\MictVerificationReport;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -173,6 +174,45 @@ final class MictNlrdTest extends AccessTestCase
         $this->assertSame(2, app(TenantContext::class)->runAs($this->ubuntu, fn () => DB::table('issued_documents')->whereIn('kind', ['assessment_report', 'moderation_report'])->count())); // numbered, with a QR check
         // The report with the moderator's number and the sample filled in now names both registrations.
         $this->assertSame('MICT-MOD-0777', $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/mict"), $h)->json('data.report.moderators.0.number'));
+    }
+
+    public function test_the_mict_pack_lists_the_ten_items_the_deadline_and_zips_what_is_ready(): void
+    {
+        $h = $this->bearer($this->admin);
+        $state = $this->fresh()->getJson($this->url("/cohorts/{$this->cohort}/mict/pack"), $h)->assertOk()->json('data');
+        $this->assertSame(MictPack::ITEMS, array_column($state['items'], 'key'));
+        $this->assertSame([10, null], [$state['total'], $state['due_on']]);
+        $items = collect($state['items'])->keyBy('key');
+        $this->assertTrue($items['verification_report']['ready']);
+        $this->assertSame('upload_on_verification_documents', $items['accreditation_letter']['why']);
+        $this->assertSame('no_moderator', $items['moderator_registration']['why']);
+        $this->assertSame('no_unit_standards', $items['sor_or_transcript']['why']);
+
+        $this->fresh()->putJson($this->url("/cohorts/{$this->cohort}/mict/pack"), ['requested_on' => now()->addDay()->toDateString()], $h)->assertUnprocessable();
+        // Friday 4 Dec 2026 + 10 working days = Monday 21 Dec 2026 (16 Dec, Day of Reconciliation, is a public holiday)
+        $this->fresh()->putJson($this->url("/cohorts/{$this->cohort}/mict/pack"), ['requested_on' => '2026-12-04'], $h)->assertOk()
+            ->assertJsonPath('data.requested_on', '2026-12-04')->assertJsonPath('data.due_on', '2026-12-21');
+        $this->assertAudited('seta.mict_pack_requested_on');
+
+        $bytes = (string) $this->fresh()->get($this->url("/cohorts/{$this->cohort}/mict/pack.zip"), $h)->assertOk()->assertHeader('Content-Type', 'application/zip')->getContent();
+        $path = (string) tempnam(sys_get_temp_dir(), 'pk');
+        file_put_contents($path, $bytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($path));
+        $names = [];
+        for ($k = 0; $k < $zip->numFiles; $k++) {
+            $names[] = (string) $zip->getNameIndex($k);
+        }
+        sort($names);
+        $this->assertSame(['00 README.txt', '01 Verification report - ts-february.docx', '07 Assessment report - ts-february.pdf', '10 MICT bulk upload NLRD - ts-february.xlsx'], $names);
+        $readme = (string) $zip->getFromName('00 README.txt');
+        $this->assertStringContainsString('Due at MICT by 2026-12-21', $readme);
+        $this->assertStringContainsString('02 SDP accreditation letter: upload it on Verification documents', $readme);
+        $zip->close();
+        @unlink($path);
+        $this->assertAudited('seta.mict_pack_downloaded');
+        [, $learner] = $this->person($this->ubuntu, 'learner');
+        $this->fresh()->get($this->url("/cohorts/{$this->cohort}/mict/pack.zip"), $this->bearer($learner))->assertForbidden();
     }
 
     private function sheet(string|false $bytes): Worksheet

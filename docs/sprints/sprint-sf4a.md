@@ -156,3 +156,19 @@ blank official forms; they are used for their layout only and are not committed.
 - Gaps we fill: leaders print these by hand from spreadsheets; here they come from the recorded decisions, so the
   numbers match the SoR, NLRD and verification report. Proposed for later: the moderator signs the report online.
 - Tests: MictNlrdTest (summary, both PDFs, audit, issued documents), classExit.test.
+
+## SF-4a-5 report (delivered): the MICT pack
+- `App\Reports\Seta\MictPack`: MICT's ten items in its order (verification report, accreditation letter, assessor and
+  moderator registrations, their SLAs, assessment report, moderation report, SoR or transcript, NLRD), each ready or
+  with the reason and what to do. `cohorts.seta_pack_requested_on`: the day MICT's email arrived; the due date is 10
+  South African working days later (public holidays excluded, e.g. 16 December), with days left or days late.
+- **Download pack (ZIP):** every item that can be produced now, numbered as MICT lists them (01 … 10), the uploaded
+  letters and SLAs decrypted into it, and a README with the due date and what is still missing. Audited.
+- API: `GET|PUT /cohorts/{id}/mict/pack`, `GET /cohorts/{id}/mict/pack.zip` (reports.export, throttled).
+- Web: **MICT exit verification pack** card at the top of the class exit page; the sheets card stays below with details.
+- Fixed on the way (Srini's test): HQ route card. "MICT SETA" was a grey placeholder that looked filled in; the hint now
+  says to type the SETA, and switching to Legacy fills in the suggested SETA when there is one.
+- Gaps we fill: leaders leave the provider to gather ten documents from folders and email threads against a deadline
+  they track themselves; here the class shows what is missing and builds the upload in one click. Proposed for later:
+  upload straight to MICT's SharePoint link; the same pack for Services SETA and CETA.
+- Tests: MictNlrdTest (ten items, reasons, deadline with a public holiday, ZIP contents and README, permission), classExit.test.
