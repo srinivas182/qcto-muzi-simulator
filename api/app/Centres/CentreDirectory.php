@@ -37,20 +37,22 @@ final class CentreDirectory
 
         return ['all_centre_staff' => $allCentres, 'centres' => $centres->map(fn (Centre $c) => [
             'id' => $c->id, 'name' => $c->name, 'code' => $c->code, 'address' => $c->address, 'phone' => $c->phone, 'email' => $c->email,
-            'geofence_radius_m' => $c->geofence_radius_m, 'plan_until' => $c->plan_until?->toDateString(),
+            'geofence_radius_m' => $c->geofence_radius_m, 'latitude' => $c->latitude, 'longitude' => $c->longitude, 'plan_until' => $c->plan_until?->toDateString(),
             'staff' => (int) ($staff[$c->id] ?? 0), 'classes' => (int) ($classes[$c->id] ?? 0), 'learners' => (int) ($learners[$c->id] ?? 0), 'seats' => (int) ($seats[$c->id] ?? 0),
         ])->all()];
     }
 
-    /** @param  array{name: string, address?: string|null, phone?: string|null, email?: string|null, geofence_radius_m?: int|null}  $data */
+    /** @param  array{name: string, address?: string|null, phone?: string|null, email?: string|null, geofence_radius_m?: int|null, latitude?: float|null, longitude?: float|null}  $data */
     public function update(Centre $centre, array $data, User $actor): Centre
     {
-        $fields = ['name', 'address', 'phone', 'email', 'geofence_radius_m'];
+        $fields = ['name', 'address', 'phone', 'email', 'geofence_radius_m', 'latitude', 'longitude'];
         $before = $centre->only($fields);
         $clean = fn (?string $v) => $v !== null && trim($v) !== '' ? trim($v) : null;
         DB::transaction(fn () => $centre->update([
             'name' => trim($data['name']), 'address' => $clean($data['address'] ?? null), 'phone' => $clean($data['phone'] ?? null), 'email' => $clean($data['email'] ?? null),
             'geofence_radius_m' => $data['geofence_radius_m'] ?? $centre->geofence_radius_m,
+            // 20 Dec 2026: the centre's point on the map (from the address or a dragged pin) for the check-in radius.
+            ...(array_key_exists('latitude', $data) ? ['latitude' => $data['latitude'], 'longitude' => $data['longitude'] ?? null] : []),
         ]));
         $this->audit->record('centres.changed', $centre, ['before' => $before, 'after' => $centre->only($fields)], [], $actor);
 

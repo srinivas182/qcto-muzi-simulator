@@ -42,7 +42,7 @@ final class AddressLookup
     }
 
     /**
-     * @return list<array{label: string, line1: string, line2: string|null, city: string|null, province: string|null, postal_code: string|null}>
+     * @return list<array{label: string, line1: string, line2: string|null, city: string|null, province: string|null, postal_code: string|null, lat: float|null, lng: float|null}>
      */
     public function search(string $query): array
     {
@@ -71,7 +71,7 @@ final class AddressLookup
         });
     }
 
-    /** @return list<array<string, string|null>> */
+    /** @return list<array<string, string|float|null>> */
     private function photon(string $q): array
     {
         $r = Http::timeout(4)->withHeaders(['User-Agent' => (string) config('app.name').' address lookup'])
@@ -82,23 +82,24 @@ final class AddressLookup
             if (strtoupper((string) ($p['countrycode'] ?? '')) !== 'ZA') {
                 continue;
             }
-            $out[] = $this->row($p['housenumber'] ?? null, $p['street'] ?? ($p['name'] ?? null), $p['district'] ?? ($p['locality'] ?? null), $p['city'] ?? ($p['county'] ?? null), $p['state'] ?? null, $p['postcode'] ?? null);
+            $c = (array) ($f['geometry']['coordinates'] ?? []);
+            $out[] = $this->row($p['housenumber'] ?? null, $p['street'] ?? ($p['name'] ?? null), $p['district'] ?? ($p['locality'] ?? null), $p['city'] ?? ($p['county'] ?? null), $p['state'] ?? null, $p['postcode'] ?? null, $c[1] ?? null, $c[0] ?? null);
         }
 
         return $this->clean($out);
     }
 
-    /** @return list<array<string, string|null>> */
+    /** @return list<array<string, string|float|null>> */
     private function geoapify(string $q): array
     {
         $r = Http::timeout(4)->get('https://api.geoapify.com/v1/geocode/autocomplete', ['text' => $q, 'filter' => 'countrycode:za', 'format' => 'json', 'limit' => 6,
             'apiKey' => (string) $this->settings->get(self::SETTING_GEOAPIFY)]);
 
-        return $this->clean(array_map(fn ($a) => $this->row($a['housenumber'] ?? null, $a['street'] ?? null, $a['suburb'] ?? ($a['district'] ?? null), $a['city'] ?? null, $a['state'] ?? null, $a['postcode'] ?? null),
+        return $this->clean(array_map(fn ($a) => $this->row($a['housenumber'] ?? null, $a['street'] ?? null, $a['suburb'] ?? ($a['district'] ?? null), $a['city'] ?? null, $a['state'] ?? null, $a['postcode'] ?? null, $a['lat'] ?? null, $a['lon'] ?? null),
             (array) $r->json('results', [])));
     }
 
-    /** @return list<array<string, string|null>> */
+    /** @return list<array<string, string|float|null>> */
     private function locationiq(string $q): array
     {
         $r = Http::timeout(4)->get('https://api.locationiq.com/v1/autocomplete', ['q' => $q, 'countrycodes' => 'za', 'limit' => 6, 'normalizecity' => 1, 'format' => 'json',
@@ -108,12 +109,12 @@ final class AddressLookup
         return $this->clean(array_map(function ($x) {
             $a = (array) ($x['address'] ?? []);
 
-            return $this->row($a['house_number'] ?? null, $a['road'] ?? ($a['name'] ?? null), $a['suburb'] ?? ($a['neighbourhood'] ?? null), $a['city'] ?? ($a['town'] ?? null), $a['state'] ?? null, $a['postcode'] ?? null);
+            return $this->row($a['house_number'] ?? null, $a['road'] ?? ($a['name'] ?? null), $a['suburb'] ?? ($a['neighbourhood'] ?? null), $a['city'] ?? ($a['town'] ?? null), $a['state'] ?? null, $a['postcode'] ?? null, $x['lat'] ?? null, $x['lon'] ?? null);
         }, $rows));
     }
 
-    /** @return array<string, string|null> */
-    private function row(mixed $number, mixed $street, mixed $suburb, mixed $city, mixed $state, mixed $postcode): array
+    /** @return array<string, string|float|null> */
+    private function row(mixed $number, mixed $street, mixed $suburb, mixed $city, mixed $state, mixed $postcode, mixed $lat = null, mixed $lng = null): array
     {
         $line1 = trim(trim((string) $number).' '.trim((string) $street));
         $postal = preg_match('/^\d{4}$/', trim((string) $postcode)) === 1 ? trim((string) $postcode) : null;
@@ -121,7 +122,12 @@ final class AddressLookup
         $suburb = filled($suburb) && $suburb !== $city ? trim((string) $suburb) : null;
         $label = implode(', ', array_filter([$line1, $suburb, filled($city) ? trim((string) $city) : null, $province, $postal]));
 
-        return ['label' => $label, 'line1' => $line1, 'line2' => $suburb, 'city' => filled($city) ? trim((string) $city) : null, 'province' => $province, 'postal_code' => $postal];
+        // The point on the map (centres use it for the attendance check-in radius).
+        $lat = is_numeric($lat) && (float) $lat >= -35.5 && (float) $lat <= -21.5 ? round((float) $lat, 6) : null;
+        $lng = is_numeric($lng) && (float) $lng >= 16 && (float) $lng <= 33.5 ? round((float) $lng, 6) : null;
+
+        return ['label' => $label, 'line1' => $line1, 'line2' => $suburb, 'city' => filled($city) ? trim((string) $city) : null, 'province' => $province, 'postal_code' => $postal,
+            'lat' => $lat !== null && $lng !== null ? $lat : null, 'lng' => $lat !== null && $lng !== null ? $lng : null];
     }
 
     private function province(string $state): ?string
@@ -139,8 +145,8 @@ final class AddressLookup
     }
 
     /**
-     * @param  list<array<string, string|null>>  $rows
-     * @return list<array{label: string, line1: string, line2: string|null, city: string|null, province: string|null, postal_code: string|null}>
+     * @param  list<array<string, string|float|null>>  $rows
+     * @return list<array{label: string, line1: string, line2: string|null, city: string|null, province: string|null, postal_code: string|null, lat: float|null, lng: float|null}>
      */
     private function clean(array $rows): array
     {
@@ -151,7 +157,7 @@ final class AddressLookup
                 continue;
             }
             $seen[$r['label']] = true;
-            /** @var array{label: string, line1: string, line2: string|null, city: string|null, province: string|null, postal_code: string|null} $r */
+            /** @var array{label: string, line1: string, line2: string|null, city: string|null, province: string|null, postal_code: string|null, lat: float|null, lng: float|null} $r */
             $out[] = $r;
             if (count($out) === 5) {
                 break;

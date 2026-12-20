@@ -40,6 +40,9 @@ return [
     /*
     | POPIA consents. Bump a version to ask everyone again at their next sign-in.
     */
+    // RealEmail: check that an email's domain can receive mail (DNS). Off in tests (no network).
+    'email_dns' => (bool) env('EMAIL_DNS_CHECK', true),
+
     'consents' => [
         'terms' => '2026-11',
         'popia_processing' => '2026-11',

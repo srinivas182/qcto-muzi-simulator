@@ -3,6 +3,8 @@
 //  2. Each language file (loaded only for the language the user picks) must stay within 15 KB gzip.
 //  3. The 3D engine (three.js), downloaded only when a simulator opens, must stay within 150 KB gzip.
 //  4. The code editor (CodeMirror), downloaded only when a coding job opens, must stay within 110 KB gzip (P2a, 14 Dec 2026).
+//  4b. The map (Leaflet), downloaded only when an academy admin edits a centre's location, must stay within 50 KB
+//     gzip (OB-3, 20 Dec 2026).
 //  5. Each other lazy chunk (a page, or a helper a page loads on demand) must stay within 25 KB gzip.
 //  6. Python (Pyodide), downloaded once only when a Python job opens, must stay within the size learners are told
 //     before they download it (P2b-1, PYODIDE_MB in src/sim/workbench/python.ts).
@@ -19,6 +21,8 @@ const ENGINE_KB = 150;
 const ENGINE = /^assets\/three-[\w-]+\.js$/;
 const EDITOR_KB = 110;
 const EDITOR = /^assets\/editor-[\w-]+\.js$/;
+const MAP_KB = 50;
+const MAP = /^assets\/leaflet-[\w-]+\.js$/;
 const LANGUAGE = /^assets\/lang-(zu|af|xh)-(learner|play|staff|qa|flow|hq|hqcode|sims)-[\w-]+\.js$/;
 
 const kb = (f) => gzipSync(readFileSync(join(dist, f))).length / 1024;
@@ -39,9 +43,10 @@ const lazy = readdirSync(join(dist, 'assets')).map((f) => `assets/${f}`).filter(
 let largest = { f: '', size: 0 };
 for (const f of lazy) {
   const size = kb(f);
-  const limit = LANGUAGE.test(f) ? LANGUAGE_KB : ENGINE.test(f) ? ENGINE_KB : EDITOR.test(f) ? EDITOR_KB : CHUNK_KB;
+  const limit = LANGUAGE.test(f) ? LANGUAGE_KB : ENGINE.test(f) ? ENGINE_KB : EDITOR.test(f) ? EDITOR_KB : MAP.test(f) ? MAP_KB : CHUNK_KB;
   if (ENGINE.test(f)) console.log(`${size.toFixed(1).padStart(7)} KB  ${f} (3D engine, limit ${ENGINE_KB} KB)`);
   else if (EDITOR.test(f)) console.log(`${size.toFixed(1).padStart(7)} KB  ${f} (code editor, limit ${EDITOR_KB} KB)`);
+  else if (MAP.test(f)) console.log(`${size.toFixed(1).padStart(7)} KB  ${f} (map, limit ${MAP_KB} KB)`);
   else if (!LANGUAGE.test(f) && size > largest.size) largest = { f, size };
   if (LANGUAGE.test(f)) console.log(`${size.toFixed(1).padStart(7)} KB  ${f} (language, limit ${LANGUAGE_KB} KB)`);
   if (size > limit) failures.push(`${f} is ${size.toFixed(1)} KB (limit ${limit} KB).`);

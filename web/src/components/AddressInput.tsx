@@ -3,7 +3,7 @@ import { MapPin } from 'lucide-react';
 import { Field } from './ui';
 import { api } from '../lib/api';
 
-export type AddressPick = { label: string; line1: string; line2: string | null; city: string | null; province: string | null; postal_code: string | null };
+export type AddressPick = { label: string; line1: string; line2: string | null; city: string | null; province: string | null; postal_code: string | null; lat?: number | null; lng?: number | null };
 
 /**
  * A street-address box that suggests South African addresses while typing (OpenStreetMap or the provider HQ set),

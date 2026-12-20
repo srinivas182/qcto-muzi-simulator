@@ -27,7 +27,14 @@ use Illuminate\Validation\ValidationException;
  */
 final class ProviderAdmin
 {
-    /** Fields only HQ may change (legal identity and accreditation). */
+    /**
+     * Srini, 20 Dec 2026: the academy keeps its own company, VAT and accreditation details (audited, HQ sees every
+     * change); payment terms stay with HQ.
+     */
+    public const ACADEMY_FIELDS = ['name', 'legal_name', 'registration_number', 'vat_number', 'accreditation_number', 'accreditation_expires_at',
+        'contact_email', 'contact_phone', 'billing_email', 'address', 'qcto_sdp_code'];
+
+    /** Fields HQ may change (legal identity, accreditation and payment terms). */
     public const HQ_FIELDS = ['name', 'legal_name', 'registration_number', 'vat_number', 'accreditation_number', 'accreditation_expires_at', 'payment_terms'];
 
     /** Fields the provider may change itself. */

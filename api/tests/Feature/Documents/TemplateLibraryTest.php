@@ -166,6 +166,33 @@ final class TemplateLibraryTest extends AccessTestCase
         $this->fresh()->getJson($this->url('/templates'), $this->h($facilitator))->assertForbidden();
     }
 
+    /** OB-3 (Srini, 20 Dec 2026): a starter comes out on the academy's letterhead, with page numbers, in a form layout. */
+    public function test_a_starter_is_printed_on_the_academys_letterhead_with_page_numbers(): void
+    {
+        $this->ubuntu->forceFill(['legal_name' => 'Ubuntu Skills (Pty) Ltd', 'registration_number' => '2019/123456/07', 'accreditation_number' => 'QCTO/SDP/1234', 'contact_phone' => '011 555 0100'])->save();
+        $list = $this->fresh()->getJson($this->url('/templates'), $this->h($this->tp))->assertOk()->json('data');
+        $agreement = $this->find($list['templates'], 'learnership_agreement');
+        $this->assertSame('Starter r3', $agreement['live']['note'] ?? null);
+        $pdf = (string) $this->fresh()->get($this->url("/templates/{$agreement['id']}/versions/{$agreement['live']['id']}/preview"), $this->h($this->tp))->assertOk()->getContent();
+        $file = (string) tempnam(sys_get_temp_dir(), 'pdf');
+        file_put_contents($file, $pdf);
+        $text = (string) shell_exec('pdftotext -layout '.escapeshellarg($file).' -');
+        @unlink($file);
+        $this->assertStringContainsString('Ubuntu Skills (Pty) Ltd', $text);
+        $this->assertStringContainsString('Reg. 2019/123456/07', $text);
+        $this->assertStringContainsString('Accreditation QCTO/SDP/1234', $text);
+        $this->assertMatchesRegularExpression('/Page 1 of \d/', $text);
+        $this->assertStringContainsString('Developed and Maintained by Mayura Consultancy Services', $text);
+        $this->assertStringContainsString('Signed by', $text); // the signature table
+
+        // A starter made with the old layout gets the new one as a new version on the next visit.
+        app(TenantContext::class)->runAs(null, function (): void {
+            DocumentTemplate::query()->whereNull('tenant_id')->where('kind', 'declaration')->firstOrFail()->versions()->update(['note' => 'Starter']);
+        }, platform: true);
+        $list = $this->fresh()->getJson($this->url('/templates'), $this->h($this->tp))->assertOk()->json('data');
+        $this->assertSame(['Starter r3', 2], [$this->find($list['templates'], 'declaration')['live']['note'] ?? null, $this->find($list['templates'], 'declaration')['live']['number'] ?? null]);
+    }
+
     public function test_a_running_class_keeps_its_version_unless_hq_marks_the_change_required(): void
     {
         $library = app(TemplateLibrary::class);

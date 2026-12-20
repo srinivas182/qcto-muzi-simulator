@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, nav, renderAt, session } from './harness';
 
 const v = (n: number, starter = false, published = true, confirmed = true) => ({ id: `v${n}`, number: n, file_name: `form-v${n}.docx`, file_type: 'docx', note: null, starts_on: '2026-12-18', required_change: false, is_starter: starter, published_at: published ? '2026-12-18T10:00:00Z' : null, fields_confirmed: confirmed });
@@ -28,6 +28,21 @@ describe('U7-1a document templates', () => {
     expect(s).toHaveTextContent('From Julocode — MICT sent this on 17 Dec');
     fireEvent.click(within(s).getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/s1/accept'))).toBe(true));
+  });
+
+  it('OB-3: a template is previewed on the page, filled for a sample learner, and can be downloaded', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:sample', revokeObjectURL: () => undefined }));
+    const hq = session({ area: 'platform', tenant: null, permissions: ['templates.manage'], navigation: nav('hq.templates') });
+    const calls = mockApi({ '/platform/templates': { data: { templates: [tpl({})], suggestions: [], kinds: { official: ['learnership_agreement'], provider: [] } } },
+      '/platform/templates/t1/versions/v1/preview': { ok: true } }, hq);
+    renderAt('/hq/templates');
+    const row = await screen.findByRole('listitem', { name: 'Learnership agreement' });
+    fireEvent.click(within(row).getByRole('button', { name: 'Preview' }));
+    const frame = await screen.findByTitle('Learnership agreement');
+    expect(frame).toHaveAttribute('src', 'blob:sample');
+    expect(calls.mock.calls.some(([u]) => String(u).endsWith('/versions/v1/preview'))).toBe(true);
+    expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('download', 'sample-learnership_agreement-v1.pdf');
+    vi.unstubAllGlobals();
   });
 
   it('a provider copies an official form and suggests its own newer SETA form to HQ', async () => {

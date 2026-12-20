@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, FileSignature, ImageUp, Trash2 } from 'lucide-react';
+import { Eye, FileSignature, ImageUp, PenLine, Trash2, Type } from 'lucide-react';
+import { SignaturePad } from './SignaturePad';
 import { Badge, Button, Card, Drawer, Field, Skeleton, Switch, useToast } from '../ui';
 import { api, apiBlobGet, ApiError } from '../../lib/api';
+import { PdfPreview } from './PdfPreview';
 import { useI18n } from '../../lib/i18n';
 import { intlLocale } from '@simuwork/core';
 
@@ -32,15 +34,9 @@ export default function LetterheadCard() {
   const q = useQuery({ queryKey: KEY, queryFn: async () => (await api<{ data: LetterheadData }>('/letterhead')).data });
   const [withdraw, setWithdraw] = useState<Issued | null>(null);
   const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
-  const done = (d: LetterheadData) => qc.setQueryData(KEY, d);
+  const done = (d: LetterheadData) => { qc.setQueryData(KEY, d); toast(t('acad.saved')); }; // 20 Dec 2026: every save says so
 
-  const preview = async () => {
-    try {
-      const url = URL.createObjectURL(await apiBlobGet('/letterhead/preview'));
-      window.open(url, '_blank', 'noopener');
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (e) { fail(e); }
-  };
+  const [previewing, setPreviewing] = useState(false);
 
   const d = q.data;
   const missing = d ? [!d.academy.registration && t('lhd.miss.registration'), !d.academy.accreditation && t('lhd.miss.accreditation'), !d.academy.has_address && t('lhd.miss.address')].filter(Boolean) as string[] : [];
@@ -51,7 +47,8 @@ export default function LetterheadCard() {
           <h2 className="flex items-center gap-2 text-[17px] font-bold text-ink"><FileSignature className="size-5 text-brand" aria-hidden />{t('lhd.title')}</h2>
           <p className="mt-1 max-w-prose text-[14px] text-muted">{t('lhd.lead')}</p>
         </div>
-        <Button variant="secondary" icon={<Eye className="size-4" />} onClick={() => void preview()} disabled={!d}>{t('lhd.preview')}</Button>
+        <Button variant="secondary" icon={<Eye className="size-4" />} onClick={() => setPreviewing(true)} disabled={!d}>{t('lhd.preview')}</Button>
+        {previewing && <PdfPreview path="/letterhead/preview" title={t('lhd.title')} filename="letterhead-sample.pdf" onClose={() => setPreviewing(false)} />}
       </div>
       {!d ? <Skeleton className="mt-4 h-64" /> : (
         <div className="mt-5 space-y-6">
@@ -60,7 +57,7 @@ export default function LetterheadCard() {
           <AutoLetters on={d.settings.acceptance_auto} onSaved={done} onError={fail} />
           <div className="grid gap-4 sm:grid-cols-2">
             <ImageSlot which="logo" on={d.settings.logo} onDone={done} onError={fail} />
-            <ImageSlot which="signature" on={d.settings.signature} onDone={done} onError={fail} />
+            <ImageSlot which="signature" on={d.settings.signature} onDone={done} onError={fail} signatory={d.settings.signatory_name ?? ''} />
           </div>
           <InductionItems key={d.induction_items.join('|')} items={d.induction_items} standard={d.induction_default} onSaved={done} onError={fail} />
           {d.centres.length > 0 && (
@@ -145,27 +142,41 @@ function InductionItems({ items, standard, onSaved, onError }: { items: string[]
   );
 }
 
-function ImageSlot({ which, on, onDone, onError }: { which: 'logo' | 'signature'; on: boolean; onDone: (d: LetterheadData) => void; onError: (e: unknown) => void }) {
+function ImageSlot({ which, on, onDone, onError, signatory }: { which: 'logo' | 'signature'; on: boolean; onDone: (d: LetterheadData) => void; onError: (e: unknown) => void; signatory?: string }) {
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
+  const [pad, setPad] = useState<'draw' | 'type' | null>(null);
+  // 20 Dec 2026: a preview of what is on file, not just a "Replace" button.
+  const preview = useQuery({ queryKey: ['letterhead-image', which, on], enabled: on, staleTime: Infinity,
+    queryFn: async () => URL.createObjectURL(await apiBlobGet(`/letterhead/images/${which}`)) });
   const up = useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async (file: Blob) => {
       const body = new FormData();
-      body.append('file', file);
+      body.append('file', file, which === 'signature' ? 'signature.png' : (file as File).name ?? 'logo.png');
       return (await api<{ data: LetterheadData }>(`/letterhead/images/${which}`, { method: 'POST', body })).data;
     },
-    onSuccess: onDone, onError,
+    onSuccess: (d) => { setPad(null); onDone(d); }, onError,
   });
   const rm = useMutation({ mutationFn: async () => (await api<{ data: LetterheadData }>(`/letterhead/images/${which}`, { method: 'DELETE' })).data, onSuccess: onDone, onError });
   return (
     <div className="rounded-xl border border-line p-4">
       <p className="text-[14px] font-semibold text-ink">{t(`lhd.${which}`)}</p>
       <p className="mt-0.5 text-[13px] text-muted">{t(on ? `lhd.${which}On` : `lhd.${which}Off`)}</p>
+      <p className="mt-1 text-[12px] text-muted">{t(which === 'logo' ? 'lhd.logoSpec' : 'lhd.signatureSpec')}</p>
+      {on && (
+        <div className={`mt-3 flex h-24 items-center justify-center rounded-lg border border-line ${which === 'logo' ? 'bg-white' : 'bg-white'} p-2`}>
+          {preview.data ? <img src={preview.data} alt={t(which === 'logo' ? 'lhd.logoPreview' : 'lhd.signaturePreview')} className="max-h-20 max-w-full object-contain" /> : <span className="text-[12px] text-muted">…</span>}
+        </div>
+      )}
       <input ref={input} type="file" accept="image/png,image/jpeg" className="sr-only" aria-label={t(`lhd.${which}Upload`)} onChange={(e) => { const f = e.target.files?.[0]; if (f) up.mutate(f); e.target.value = ''; }} />
-      <div className="mt-3 flex gap-2">
-        <Button size="sm" variant="secondary" icon={<ImageUp className="size-4" />} loading={up.isPending} onClick={() => input.current?.click()}>{t(on ? 'lhd.replace' : 'lhd.upload')}</Button>
-        {on && <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} loading={rm.isPending} aria-label={t(`lhd.${which}Remove`)} onClick={() => rm.mutate()} />}
-      </div>
+      {pad ? <SignaturePad mode={pad} name={signatory ?? ''} busy={up.isPending} onDone={(png) => up.mutate(png)} onCancel={() => setPad(null)} /> : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" icon={<ImageUp className="size-4" />} loading={up.isPending} onClick={() => input.current?.click()}>{t(on ? 'lhd.replace' : 'lhd.upload')}</Button>
+          {which === 'signature' && <Button size="sm" variant="secondary" icon={<PenLine className="size-4" />} onClick={() => setPad('draw')}>{t('lhd.draw')}</Button>}
+          {which === 'signature' && <Button size="sm" variant="secondary" icon={<Type className="size-4" />} onClick={() => setPad('type')}>{t('lhd.type')}</Button>}
+          {on && <Button size="sm" variant="ghost" icon={<Trash2 className="size-4" />} loading={rm.isPending} aria-label={t(`lhd.${which}Remove`)} onClick={() => rm.mutate()} />}
+        </div>
+      )}
     </div>
   );
 }

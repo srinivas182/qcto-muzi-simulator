@@ -611,6 +611,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::put('/letterhead', [LetterheadController::class, 'update'])->middleware('throttle:30,1')->name('letterhead.update');
                 Route::get('/letterhead/preview', [LetterheadController::class, 'preview'])->middleware('throttle:20,1')->name('letterhead.preview');
                 Route::post('/letterhead/images/{which}', [LetterheadController::class, 'upload'])->whereIn('which', ['logo', 'signature'])->middleware('throttle:10,1')->name('letterhead.upload');
+                Route::get('/letterhead/images/{which}', [LetterheadController::class, 'image'])->whereIn('which', ['logo', 'signature'])->name('letterhead.image');
                 Route::delete('/letterhead/images/{which}', [LetterheadController::class, 'removeImage'])->whereIn('which', ['logo', 'signature'])->name('letterhead.remove');
                 Route::put('/letterhead/induction-items', [LetterheadController::class, 'inductionItems'])->middleware('throttle:20,1')->name('letterhead.induction'); // SF-3c
                 Route::put('/letterhead/centres/{centre}', [LetterheadController::class, 'centre'])->whereUuid('centre')->name('letterhead.centre');

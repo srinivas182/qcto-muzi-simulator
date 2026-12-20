@@ -20,7 +20,8 @@ const toValues = (p: ProviderDetails): Values => ({
 
 /**
  * Company, accreditation, contact and billing details of a provider.
- * HQ edits everything (`scope="hq"`); the provider edits only contact, billing and address (`scope="provider"`).
+ * HQ edits everything (`scope="hq"`); the provider edits all its own details except payment terms (`scope="provider"`,
+ * 20 Dec 2026: company name, VAT and accreditation too, audited).
  */
 export function ProviderDetailsForm({ provider, scope, editable, onSave, errors }: {
   provider: ProviderDetails;
@@ -33,7 +34,7 @@ export function ProviderDetailsForm({ provider, scope, editable, onSave, errors 
   const [values, setValues] = useState<Values>(() => toValues(provider));
   const [saving, setSaving] = useState(false);
   const initial = toValues(provider);
-  const canEdit = (field: string) => editable && (scope === 'hq' || (CONTACT_FIELDS as readonly string[]).includes(field) || field.startsWith('address'));
+  const canEdit = (field: string) => editable && field !== 'payment_terms';
 
   const changes: Record<string, unknown> = {};
   for (const f of [...HQ_FIELDS, ...CONTACT_FIELDS]) {
@@ -68,7 +69,7 @@ export function ProviderDetailsForm({ provider, scope, editable, onSave, errors 
         void onSave(changes).then(() => setSaving(false));
       }}
     >
-      <Section title={t('acad.company')} note={scope === 'provider' ? t('acad.askHq') : undefined}>
+      <Section title={t('acad.company')} note={scope === 'provider' ? t('acad.ownNote') : undefined}>
         {input('name')}
         {input('legal_name')}
         {input('registration_number')}

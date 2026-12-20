@@ -46,6 +46,16 @@ final class LetterheadController extends Controller
         return response()->json(['data' => $this->present()]);
     }
 
+    /** The uploaded logo or signature, so the page can show a preview (20 Dec 2026). */
+    public function image(string $which): Response
+    {
+        abort_unless(in_array($which, Letterhead::IMAGES, true), 404);
+        $f = Letterhead::file($this->tenant(), $which);
+        abort_if($f === null, 404);
+
+        return response($f['bytes'], 200, ['Content-Type' => $f['mime'], 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function upload(Request $request, string $which): JsonResponse
     {
         abort_unless(in_array($which, Letterhead::IMAGES, true), 404);

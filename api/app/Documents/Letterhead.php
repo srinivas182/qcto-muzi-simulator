@@ -69,6 +69,17 @@ final class Letterhead
         self::put($tenant, $s);
     }
 
+    /** @return array{bytes: string, mime: string}|null the uploaded logo or signature, for its preview on the page */
+    public static function file(Tenant $tenant, string $which): ?array
+    {
+        $path = self::raw($tenant)["{$which}_path"] ?? null;
+        if (! is_string($path) || ! Storage::disk('local')->exists($path)) {
+            return null;
+        }
+
+        return ['bytes' => (string) Storage::disk('local')->get($path), 'mime' => str_ends_with($path, '.png') ? 'image/png' : 'image/jpeg'];
+    }
+
     public static function remove(Tenant $tenant, string $which): void
     {
         $s = self::raw($tenant);

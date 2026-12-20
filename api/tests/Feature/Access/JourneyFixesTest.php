@@ -45,10 +45,15 @@ final class JourneyFixesTest extends AccessTestCase
         $this->assertSame(['name' => 'Soweto', 'staff' => 0, 'classes' => 0, 'learners' => 0, 'seats' => 0], array_intersect_key($row, array_flip(['name', 'staff', 'classes', 'learners', 'seats'])));
 
         $this->fresh()->patchJson($this->url("/centres/{$this->soweto}"), ['name' => 'Soweto campus', 'email' => 'not-an-email'], $h)->assertUnprocessable()->assertJsonValidationErrors('email');
+        // Srini, 20 Dec 2026: an address with no ".co.za"/".com" is refused; the map point must be in South Africa.
+        $this->fresh()->patchJson($this->url("/centres/{$this->soweto}"), ['name' => 'Soweto campus', 'email' => 'kaiwara-center@mayura-academy'], $h)->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->fresh()->patchJson($this->url("/centres/{$this->soweto}"), ['name' => 'Soweto campus', 'latitude' => 51.5, 'longitude' => -0.12], $h)->assertUnprocessable()->assertJsonValidationErrors(['latitude', 'longitude']);
         $this->fresh()->patchJson($this->url("/centres/{$this->soweto}"), ['name' => 'Soweto campus', 'geofence_radius_m' => 10], $h)->assertUnprocessable()->assertJsonValidationErrors('geofence_radius_m');
         $row = collect($this->fresh()->patchJson($this->url("/centres/{$this->soweto}"), [
             'name' => ' Soweto campus ', 'address' => '12 Vilakazi Street, Soweto', 'phone' => '011 555 0101', 'email' => 'soweto@ubuntu.test', 'geofence_radius_m' => 200,
+            'latitude' => -26.238, 'longitude' => 27.908,
         ], $h)->assertOk()->json('data.centres'))->firstWhere('id', $this->soweto);
+        $this->assertSame([-26.238, 27.908], [$row['latitude'], $row['longitude']]);
         $this->assertSame(['Soweto campus', '12 Vilakazi Street, Soweto', '011 555 0101', 'soweto@ubuntu.test', 200], [$row['name'], $row['address'], $row['phone'], $row['email'], $row['geofence_radius_m']]);
         $this->assertAudited('centres.changed');
 

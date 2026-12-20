@@ -65,17 +65,19 @@ describe('HQ providers', () => {
 });
 
 describe('Academy details (provider)', () => {
-  it('warns about accreditation expiry and saves only contact and billing changes', async () => {
+  it('warns about accreditation expiry and saves its own details, accreditation included', async () => {
     const calls = mockApi({ '/academy': (init?: RequestInit) => ({ data: init?.method === 'PATCH' ? { ...details, billing_email: 'accounts@ubuntu.test' } : details }) },
       session({ permissions: ['academy.manage'], navigation: nav('admin', 'admin.academy') }));
     renderAt('/admin/academy');
 
     expect(await screen.findByText(/expires in 30 days/)).toBeInTheDocument();
-    expect(screen.getByLabelText('SDP accreditation number')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('SDP accreditation number')).not.toHaveAttribute('readonly'); // 20 Dec 2026: the academy keeps it itself
+    fireEvent.change(screen.getByLabelText('SDP accreditation number'), { target: { value: 'MICT/ACC/2023/0012' } });
     fireEvent.change(screen.getByLabelText('Billing email (invoices go here)'), { target: { value: 'accounts@ubuntu.test' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    await waitFor(() => expect(body(calls, '/academy')).toEqual({ billing_email: 'accounts@ubuntu.test' }));
+    await waitFor(() => expect(body(calls, '/academy')).toEqual({ accreditation_number: 'MICT/ACC/2023/0012', billing_email: 'accounts@ubuntu.test' }));
+    expect(await screen.findByText('Details saved')).toBeInTheDocument();
   });
 
   it('puts staff of a suspended provider on hold, with the locked footer still shown', async () => {

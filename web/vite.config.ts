@@ -30,6 +30,8 @@ export default defineConfig({
           if (id.includes('node_modules/@tanstack/')) return 'query';
           // The 3D engine: only downloaded when a simulator opens (own budget, 150 KB gzip).
           if (id.includes('node_modules/three/') && !id.includes('/examples/')) return 'three'; // model loaders load only for the Detailed look
+          // OB-3: the map, only downloaded when an academy admin edits a centre's location (own budget, 50 KB gzip).
+          if (id.includes('node_modules/leaflet/')) return 'leaflet';
           // P2a: the code editor, only downloaded when a coding job opens (own budget, 110 KB gzip).
           // P2c: each language's highlighting mode is its own small file, loaded with the first job in that language.
           if (id.includes('node_modules/@codemirror/legacy-modes/')) return undefined;

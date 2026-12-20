@@ -13,7 +13,13 @@ namespace App\Documents;
 final class StarterTemplates
 {
     /** Starters whose layout changed after release: a new starter version is added where the starter is still in use. */
-    public const REVISIONS = ['monitoring_report' => 2]; // U7-5a: live figures and issues
+    public const REVISIONS = ['monitoring_report' => 3]; // U7-5a: live figures and issues; r3 (OB-3): the form layout
+
+    /** OB-3: every starter's layout revision; a starter still in use gets the new layout as a new version. */
+    public const LAYOUT = 3;
+
+    /** OB-3: room left at the top of each page for the academy's letterhead (about 40 mm, in twentieths of a point). */
+    public const TOP = 2270;
 
     private const LEARNER = [['Learner first names', 'learner.first_names'], ['Learner surname', 'learner.surname'], ['ID number', 'learner.id_number'], ['Date of birth', 'learner.date_of_birth'], ['Phone', 'learner.phone'], ['Email', 'learner.email'], ['Home address', 'learner.address']];
 
@@ -80,7 +86,12 @@ final class StarterTemplates
         ];
     }
 
-    /** @return list<array{type: 'title'|'heading'|'field'|'note', text: string, key?: string}> */
+    /**
+     * OB-3: a form layout. Title, the note, a shaded band per section with a label/value table, then the signature
+     * table. The letterhead and the page footer are added when a document is made.
+     *
+     * @return list<array{type: 'title'|'note'|'section'|'fields'|'signs', text?: string, fields?: list<array{0: string, 1: string}>, signs?: list<string>}>
+     */
     public static function blocks(string $kind): array
     {
         $d = self::definitions()[$kind];
@@ -89,19 +100,25 @@ final class StarterTemplates
             $blocks[] = ['type' => 'note', 'text' => $d['note']];
         }
         foreach ($d['sections'] as $heading => $fields) {
-            $blocks[] = ['type' => 'heading', 'text' => $heading];
-            foreach ($fields as [$label, $key]) {
-                $blocks[] = ['type' => 'field', 'text' => $label, 'key' => $key];
-            }
+            $blocks[] = ['type' => 'section', 'text' => $heading];
+            $blocks[] = ['type' => 'fields', 'fields' => $fields];
         }
-        $blocks[] = ['type' => 'heading', 'text' => 'Signatures'];
-        foreach ($d['signs'] as $who) {
-            $label = ucfirst($who);
-            $blocks[] = ['type' => 'field', 'text' => "Signed by {$label}", 'key' => "sign.{$who}"];
-            $blocks[] = ['type' => 'field', 'text' => 'Date', 'key' => "date.{$who}_signed"];
-        }
-        $blocks[] = ['type' => 'note', 'text' => 'Starter template by Mayura Consultancy Services. It is replaced when the official form is uploaded.'];
+        $blocks[] = ['type' => 'section', 'text' => 'Signatures'];
+        $blocks[] = ['type' => 'signs', 'signs' => $d['signs']];
+        $blocks[] = ['type' => 'note', 'text' => 'Starter template. It is replaced when the official form is uploaded.'];
 
         return $blocks;
+    }
+
+    /** The starter's Word file. */
+    public static function write(string $kind, string $path): void
+    {
+        DocxWriter::write($path, self::blocks($kind), null, self::TOP);
+    }
+
+    /** The note on a starter version: "Starter r<n>" for the current layout. */
+    public static function note(string $kind): string
+    {
+        return 'Starter r'.max(self::LAYOUT, self::REVISIONS[$kind] ?? 0);
     }
 }
