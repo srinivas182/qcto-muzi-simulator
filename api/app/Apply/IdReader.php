@@ -16,27 +16,57 @@ use Illuminate\Support\Str;
  */
 final class IdReader
 {
+    /** Seconds spent trying before giving up (the applicant is waiting). */
+    private const BUDGET = 15;
+
+    /** 20 Dec 2026: why the last read failed: a 13-digit number was found but its check digit is wrong (a sample ID). */
+    public ?string $problem = null;
+
     /**
+     * 20 Dec 2026 (Srini: four sample ID PDFs could not be read): text in a PDF is taken directly; otherwise each page
+     * (up to two) is tried as it is, cleaned (grey, enlarged, sharper contrast) and turned a quarter, half and three
+     * quarters, with a full-text and a digits-only pass, until the ID number is found.
+     *
      * @return array{id_number: string, surname: string|null, first_names: string|null, date_of_birth: string, gender: string, citizenship: string}|null null when the ID cannot be read
      */
     public function read(string $path, string $mime): ?array
     {
+        $this->problem = null;
+        $started = microtime(true);
         $dir = storage_path('app/tmp/id-'.Str::uuid()->toString());
         File::ensureDirectoryExists($dir);
         try {
-            $image = $path;
+            $pages = [$path];
             if ($mime === 'application/pdf') {
-                Process::timeout(30)->run(['pdftoppm', '-r', '200', '-png', '-f', '1', '-l', '1', $path, $dir.'/page']);
-                $image = collect(glob($dir.'/page*.png') ?: [])->first() ?? $path;
-            }
-            foreach (['3', '6', '11'] as $psm) {
-                $run = Process::timeout(40)->run(['tesseract', $image, 'stdout', '--psm', $psm, '-l', 'eng']);
-                if (! $run->successful()) {
-                    continue;
-                }
-                $found = self::parse($run->output());
-                if ($found !== null) {
+                $text = Process::timeout(20)->run(['pdftotext', '-layout', '-l', '2', $path, '-']);
+                if ($text->successful() && ($found = $this->found($text->output())) !== null) {
                     return $found;
+                }
+                Process::timeout(40)->run(['pdftoppm', '-r', '300', '-png', '-f', '1', '-l', '2', $path, $dir.'/page']);
+                $pages = glob($dir.'/page*.png') ?: [];
+                sort($pages);
+            }
+            $digits = ['--psm', '11', '-c', 'tessedit_char_whitelist=0123456789 '];
+            foreach ($pages as $n => $page) {
+                foreach ($this->variants($page, $dir.'/p'.$n) as $k => $image) {
+                    // The page as it is gets the full passes (names too); the cleaned and turned copies look for the number.
+                    foreach ($k === 0 ? [['--psm', '3'], ['--psm', '6'], ['--psm', '11']] : ($k === 1 ? [['--psm', '6'], $digits] : [$digits]) as $args) {
+                        if (microtime(true) - $started > self::BUDGET) {
+                            return null;
+                        }
+                        $run = Process::timeout(30)->run(['tesseract', $image, 'stdout', ...$args, '-l', 'eng']);
+                        if ($run->successful() && ($found = $this->found($run->output())) !== null) {
+                            if ($found['surname'] === null && $args === $digits) { // found by digits only: read the names from the same picture
+                                $full = Process::timeout(30)->run(['tesseract', $image, 'stdout', '--psm', '6', '-l', 'eng']);
+                                $named = $full->successful() ? self::parse($full->output()) : null;
+                                if ($named !== null && $named['id_number'] === $found['id_number']) {
+                                    return $named;
+                                }
+                            }
+
+                            return $found;
+                        }
+                    }
                 }
             }
 
@@ -44,6 +74,64 @@ final class IdReader
         } finally {
             File::deleteDirectory($dir);
         }
+    }
+
+    /** @return array{id_number: string, surname: string|null, first_names: string|null, date_of_birth: string, gender: string, citizenship: string}|null */
+    private function found(string $text): ?array
+    {
+        $read = self::parse($text);
+        if ($read === null && self::badCheckDigit($text)) {
+            $this->problem = 'checksum';
+        }
+
+        return $read;
+    }
+
+    /**
+     * The page as it is, then cleaned, then cleaned and turned 90, 270 and 180 degrees (phone photos are often sideways).
+     *
+     * @return \Generator<int, string>
+     */
+    private function variants(string $image, string $base): \Generator
+    {
+        yield $image;
+        $raw = @file_get_contents($image);
+        $img = $raw !== false ? @imagecreatefromstring($raw) : false;
+        if ($img === false) {
+            return;
+        }
+        $w = imagesx($img);
+        if ($w < 1600) { // small photos: enlarge so the digits are big enough to read
+            $scaled = imagescale($img, 1800, (int) round(imagesy($img) * 1800 / max(1, $w)), IMG_BICUBIC);
+            if ($scaled !== false) {
+                $img = $scaled;
+            }
+        }
+        imagefilter($img, IMG_FILTER_GRAYSCALE);
+        imagefilter($img, IMG_FILTER_CONTRAST, -35);
+        foreach ([0, 90, 270, 180] as $deg) {
+            $turned = $deg === 0 ? $img : imagerotate($img, $deg, 0xFFFFFF);
+            if ($turned === false) {
+                continue;
+            }
+            $file = "{$base}-{$deg}.png";
+            imagepng($turned, $file, 1);
+            yield $file;
+        }
+    }
+
+    /** Whether the text holds 13 digits in a row that are not a valid SA ID number (a specimen or a mistyped sample). */
+    public static function badCheckDigit(string $text): bool
+    {
+        preg_match_all('/(?<!\d)\d{6}\s?\d{4}\s?\d{3}(?!\d)/', $text, $m);
+        foreach ($m[0] as $c) {
+            $digits = str_replace(' ', '', $c);
+            if (SaIdNumber::parse($digits) === null && preg_match('/^\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/', $digits) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

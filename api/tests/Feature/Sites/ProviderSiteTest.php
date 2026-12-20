@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Sites;
 
 use App\Apply\ApplyId;
+use App\Apply\IdReader;
 use App\Learning\ActivityCatalogue;
 use App\Learning\ScenarioContent;
 use App\Models\Application;
@@ -210,8 +211,9 @@ final class ProviderSiteTest extends AccessTestCase
         Storage::fake('local');
         $this->publish();
         $photo = fn (string $f) => UploadedFile::fake()->createWithContent($f, (string) file_get_contents(base_path("tests/fixtures/{$f}")));
+        // 20 Dec 2026: an ID that cannot be read is no dead end: the form opens and the number is typed (tested below).
         $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => $photo('blurry.jpg')])
-            ->assertStatus(422)->assertSee('We could not read this ID');
+            ->assertOk()->assertSee('We could not read your ID automatically')->assertSee('SA ID number (13 digits)');
         $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => UploadedFile::fake()->createWithContent('id.txt', 'not a photo')])
             ->assertStatus(422)->assertSee('Upload a photo (JPEG or PNG) or a PDF of your ID');
 
@@ -238,6 +240,40 @@ final class ProviderSiteTest extends AccessTestCase
         $this->assertSame([true, true, 'warn'], [$list['has_id_document'], $list['has_certified_copy'], $list['checks']['certified']]);
         $this->fresh()->get($this->url("/applications/{$app->id}/documents/id"), $this->bearer($this->admin))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->assertAudited('applications.document_viewed');
+    }
+
+    /** Srini, 20 Dec 2026: an ID photo that cannot be read must not stop anyone applying. */
+    public function test_an_unreadable_id_photo_is_kept_and_the_number_is_typed(): void
+    {
+        Storage::fake('local');
+        $this->publish();
+        $photo = UploadedFile::fake()->createWithContent('blurry.jpg', (string) file_get_contents(base_path('tests/fixtures/blurry.jpg')));
+        $page = (string) $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => $photo])->assertOk()->getContent();
+        preg_match('/name="id_scan" value="([^"]+)"/', $page, $m);
+        $form = ['programme' => 'technical-support', 'id_type' => 'sa_id', 'id_scan' => html_entity_decode($m[1]), 'first_names' => 'Thandiwe', 'surname' => 'Mokoena',
+            'phone' => '082 555 0103', 'consent' => '1', 't' => Crypt::encryptString((string) (time() - 60))];
+
+        $this->fresh()->post($this->site('/apply'), $form + ['id_number' => '8001014009084'])->assertStatus(422)->assertSee('This SA ID number is not valid')->assertDontSee('8001014009084');
+        // The ID file is also the certified copy: only the stamp date is asked for.
+        $this->fresh()->post($this->site('/apply'), $form + ['id_number' => '800101 4009 088', 'certified_same' => '1', 'certified_on' => now()->subMonth()->toDateString()])->assertOk()->assertSee('Thank you, Thandiwe!');
+        $app = $this->in($this->ubuntu, fn () => Application::query()->firstOrFail());
+        $this->assertSame('9088', $app->id_last4);
+        $this->assertEquals(['id_read' => false, 'certified' => 'ok', 'existing_learner' => false], $app->checks);
+        $this->assertNotNull($app->id_document_path);
+        $this->assertSame($app->id_document_path, $app->certified_copy_path);
+    }
+
+    public function test_reading_tries_harder_and_spots_a_sample_number(): void
+    {
+        $this->assertTrue(IdReader::badCheckDigit("Identity Number\n8001014009084"));
+        $this->assertFalse(IdReader::badCheckDigit("Identity Number\n8001014009088"));
+        $reader = new IdReader;
+        $sideways = (string) tempnam(sys_get_temp_dir(), 'id');
+        $img = imagecreatefromjpeg(base_path('tests/fixtures/id-card.jpg'));
+        $this->assertNotFalse($img);
+        imagejpeg((imagerotate($img, 90, 0) ?: $img), $sideways, 90);
+        $this->assertSame('8001015009087', $reader->read($sideways, 'image/jpeg')['id_number'] ?? null); // a photo taken sideways
+        @unlink($sideways);
     }
 
     public function test_a_passport_applicant_uploads_the_photo_page(): void
