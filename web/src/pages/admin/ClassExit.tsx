@@ -5,6 +5,7 @@ import { api, ApiError, downloadFile } from '../../lib/api';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { VerificationCard } from '../../components/quality/VerificationCard';
 import { SignatureTrailCard } from '../../components/quality/SignatureTrailCard';
+import { MictPackCard } from '../../components/quality/MictPackCard';
 import { MictSheetsCard } from '../../components/quality/MictSheetsCard';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
@@ -137,6 +138,7 @@ export default function ClassExit({ cohortId, manage }: { cohortId: string; mana
     </Card>
     <VerificationCard cohortId={cohortId} manage={manage} />
     <SignatureTrailCard cohortId={cohortId} manage={manage} />
+    {canExport && <MictPackCard cohortId={cohortId} />}
     {canExport && <MictSheetsCard cohortId={cohortId} />}
     </>
   );

@@ -46,6 +46,17 @@ final class MictVerificationReport
             'assessors' => $f['assessors'], 'moderators' => $f['moderators']];
     }
 
+    /** @return array{assessors: list<string>, moderators: list<string>} who assessed and who moderated on this class */
+    public function peopleIds(Cohort $cohort): array
+    {
+        $ids = Enrolment::query()->where('cohort_id', $cohort->id)->whereNotIn('status', [Enrolment::WITHDRAWN, Enrolment::NO_SHOW])->pluck('id');
+
+        return [
+            'assessors' => AssessmentDecision::query()->whereIn('enrolment_id', $ids)->whereNull('withdrawn_at')->distinct()->pluck('assessor_id')->map(fn ($v) => (string) $v)->values()->all(),
+            'moderators' => Moderation::query()->whereIn('enrolment_id', $ids)->whereIn('status', ['agreed', 'sent_back'])->whereNotNull('moderator_id')->distinct()->pluck('moderator_id')->map(fn ($v) => (string) $v)->values()->all(),
+        ];
+    }
+
     public function docx(Tenant $tenant, Cohort $cohort, User $actor): string
     {
         $f = $this->facts($cohort);

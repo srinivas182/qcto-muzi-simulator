@@ -103,9 +103,25 @@ describe('U7-5b ready for exit', () => {
       '/cohorts/c1/mict': { data: { included: 1, unit_standards: 3, credits: 15, problems: [], not_included: [{ name: 'Sipho Ndlovu', reason: 'no_sor' }],
         nlrd: { learners: 2, complete: 1, missing: [{ name: 'Sipho Ndlovu', columns: ['DATE OF BIRTH', 'PROVINCE'] }] }, report: { learners: 2, sample: 1 },
         exit_reports: { learners: 2, competent: 1, not_yet: 0, in_progress: 1, moderated: 0, sample_met: false, open: 0 } } },
-      '/cohorts/c1/mict/sor.xlsx': new Blob(['xlsx']), '/cohorts/c1/mict/nlrd.xlsx': new Blob(['xlsx']), '/cohorts/c1/mict/verification-report.docx': new Blob(['docx']), '/cohorts/c1/moderation-report.pdf': new Blob(['%PDF']) },
+      '/cohorts/c1/mict/sor.xlsx': new Blob(['xlsx']), '/cohorts/c1/mict/nlrd.xlsx': new Blob(['xlsx']), '/cohorts/c1/mict/verification-report.docx': new Blob(['docx']), '/cohorts/c1/moderation-report.pdf': new Blob(['%PDF']),
+      '/cohorts/c1/mict/pack': { data: { ready: 1, total: 2, requested_on: '2026-12-04', due_on: '2026-12-21', days_left: 1, items: [
+        { key: 'verification_report', ready: true, why: null, detail: {} }, { key: 'accreditation_letter', ready: false, why: 'upload_on_verification_documents', detail: {} }] } },
+      '/cohorts/c1/mict/pack.zip': new Blob(['zip']) },
     session({ permissions: ['classes.view', 'learners.view', 'reports.export'], navigation: nav('admin', 'admin.cohorts') }));
     renderAt('/admin/cohorts/c1');
+    // SF-4a-5: the pack, with the deadline and one ZIP
+    const pack = within(await screen.findByRole('region', { name: 'MICT exit verification pack' }));
+    expect(pack.getByText('1 of 2 documents ready')).toBeInTheDocument();
+    expect(pack.getByText(/1 working days left/)).toBeInTheDocument();
+    expect(pack.getByText('Upload it on Verification documents.')).toBeInTheDocument();
+    fireEvent.change(pack.getByLabelText("MICT's email arrived on"), { target: { value: '2026-12-07' } });
+    fireEvent.click(pack.getByRole('button', { name: 'Save date' }));
+    await waitFor(() => {
+      const put = calls.mock.calls.find(([u, i]) => String(u).endsWith('/cohorts/c1/mict/pack') && (i as RequestInit | undefined)?.method === 'PUT');
+      expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ requested_on: '2026-12-07' });
+    });
+    fireEvent.click(pack.getByRole('button', { name: 'Download pack (ZIP)' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).endsWith('/cohorts/c1/mict/pack.zip'))).toBe(true));
     const card = within(await screen.findByRole('region', { name: 'MICT exit verification sheets' }));
     expect(card.getByText('1 learners with an issued Statement of Results · 3 unit standards · 15 credits')).toBeInTheDocument();
     expect(card.getByText('Not included (no Statement of Results yet): Sipho Ndlovu')).toBeInTheDocument();

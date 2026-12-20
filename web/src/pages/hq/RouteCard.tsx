@@ -56,7 +56,7 @@ export function RouteCard({ code, route, canSet }: { code: string; route: Progra
             {(['qcto', 'legacy'] as const).map((r) => (
               <label key={r} className={cx('flex cursor-pointer gap-2.5 rounded-xl border-[1.5px] p-3', form.route === r ? 'border-brand bg-brand-soft/60' : 'border-line')}>
                 <input type="radio" name={`route-${code}`} className="mt-1" checked={form.route === r}
-                  onChange={() => setForm((f) => ({ ...f, route: r, quality_body: r === 'qcto' ? 'QCTO' : f.quality_body === 'QCTO' ? '' : f.quality_body }))} />
+                  onChange={() => setForm((f) => ({ ...f, route: r, quality_body: r === 'qcto' ? 'QCTO' : f.quality_body === 'QCTO' || f.quality_body === '' ? (route.suggested?.body && route.suggested.body !== 'QCTO' ? route.suggested.body : '') : f.quality_body }))} />
                 <span><span className="block text-[14px] font-semibold text-ink">{t(r === 'qcto' ? 'rt.qcto' : 'rt.legacy')}{route.suggested?.route === r ? ` · ${t('rt.suggestedTag')}` : ''}</span>
                   <span className="block text-[12px] text-muted">{steps(r)}</span></span>
               </label>
@@ -64,7 +64,7 @@ export function RouteCard({ code, route, canSet }: { code: string; route: Progra
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-[13px] font-semibold text-ink">{t('rt.body')}
-              <input list={`bodies-${code}`} className={cx(inputClass, 'mt-1')} value={form.quality_body} onChange={(e) => setForm((f) => ({ ...f, quality_body: e.target.value }))} placeholder={form.route === 'legacy' ? 'MICT SETA' : 'QCTO'} />
+              <input list={`bodies-${code}`} className={cx(inputClass, 'mt-1')} value={form.quality_body} onChange={(e) => setForm((f) => ({ ...f, quality_body: e.target.value }))} placeholder={form.route === 'legacy' ? t('rt.bodyHint') : 'QCTO'} />
               <datalist id={`bodies-${code}`}>{BODIES.map((b) => <option key={b} value={b} />)}</datalist>
             </label>
             {form.route === 'qcto'
