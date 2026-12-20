@@ -71,7 +71,7 @@ final class ModulePackTest extends AccessTestCase
         // U2-3: "Import, build and publish": the build (lessons, simulators, quizzes; no videos) starts in the background.
         $this->assertTrue($r['launched']);
         $this->assertSame('qcto', $r['route']['suggested']['route']); // U7-0: KM, PM and WM modules: the QCTO route
-        $this->assertNull($r['route']['route']); // HQ confirms it on the programme
+        $this->assertSame(['qcto', true], [$r['route']['route'], $r['route']['automatic']]); // SF-4a-6: set from the curriculum; HQ can change it
         Bus::assertDispatched(LaunchProgramme::class, fn (LaunchProgramme $job) => $job->videos === false);
         $this->fresh()->getJson($this->url('/platform/programmes/python-programmer/launch', self::HQ), $this->bearer($this->admin))
             ->assertJsonPath('data.status', 'running')->assertJsonPath('data.videos', false);

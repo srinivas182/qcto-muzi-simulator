@@ -3031,6 +3031,7 @@ const en = {
   'rt.partner': "EISA assessment centre or Quality Partner",
   'rt.partnerHint': "Optional: who runs the EISA",
   'rt.bodyHint': "Type the SETA, e.g. MICT SETA",
+  'rt.automatic': "Set automatically from the curriculum. {reason} Change it only if the SETA told you otherwise.",
   'rt.last': "Last date a new class can start",
   'rt.funderNote': "Who funds a class (the SETA contract) is set on each project, not here.",
   'rt.save': "Save",

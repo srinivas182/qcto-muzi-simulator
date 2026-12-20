@@ -3033,6 +3033,7 @@ const zu: Messages = {
   'rt.partner': "Isikhungo sokuhlola se-EISA noma i-Quality Partner",
   'rt.partnerHint': "Akuphoqelekile: obamba i-EISA",
   'rt.bodyHint': "Bhala i-SETA, isb. MICT SETA",
+  'rt.automatic': "Kusethwe ngokuzenzakalela kusuka kukharikhulamu. {reason} Kushintshe kuphela uma i-SETA ikutshele okuhlukile.",
   'rt.last': "Usuku lokugcina ikilasi elisha elingaqala ngalo",
   'rt.funderNote': "Oxhasa ikilasi (inkontileka ye-SETA) usethwa kuphrojekthi ngayinye, hhayi lapha.",
   'rt.save': "Londoloza",

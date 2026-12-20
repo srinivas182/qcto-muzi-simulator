@@ -3033,6 +3033,7 @@ const af: Messages = {
   'rt.partner': "EISA-assesseringsentrum of Quality Partner",
   'rt.partnerHint': "Opsioneel: wie die EISA hanteer",
   'rt.bodyHint': "Tik die SETA, bv. MICT SETA",
+  'rt.automatic': "Outomaties uit die kurrikulum gestel. {reason} Verander dit net as die SETA jou anders gesê het.",
   'rt.last': "Laaste datum waarop 'n nuwe klas kan begin",
   'rt.funderNote': "Wie 'n klas befonds (die SETA-kontrak) word per projek gestel, nie hier nie.",
   'rt.save': "Stoor",

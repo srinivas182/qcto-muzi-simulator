@@ -99,6 +99,8 @@ final class ProgrammeVersions
             $version->update(['status' => ProgrammeVersion::PUBLISHED, 'published_by' => $actor?->id, 'published_at' => now()]);
         });
 
+        // SF-4a-6: a programme with no route gets it from its curriculum (HQ's own choice is kept).
+        app(ProgrammeRoute::class)->autoSet($version->programme()->firstOrFail());
         $this->catalogue->forgetList();
         // 13 Dec 2026: every class moves to the new version, keeping its learners' records (CohortUpgrade).
         app(CohortUpgrade::class)->afterPublish($version);
