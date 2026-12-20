@@ -6,9 +6,11 @@ namespace App\Identity;
 
 use App\Billing\UsageMeter;
 use App\Identity\Messaging\CodeDelivery;
+use App\Notifications\EmailCode;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -33,8 +35,19 @@ final class OtpService
         return preg_match('/^\d{'.(int) config('identity.otp.length').'}$/', $code) === 1 ? $code : null;
     }
 
-    /** @return string channel used ("test" in test mode) */
-    public function send(string $phone, string $purpose): string
+    /** OB-1: the same one-time code, by email (test mode: the fixed code, nothing sent). Verify with verify($email, …). */
+    public function sendEmail(string $email, string $purpose): string
+    {
+        $email = mb_strtolower(trim($email));
+
+        return $this->send($email, $purpose, fn (string $code) => Notification::route('mail', $email)->notify(new EmailCode($code, (int) config('identity.otp.ttl_minutes'))));
+    }
+
+    /**
+     * @param  (callable(string): mixed)|null  $deliver  how the code goes out (default: SMS or WhatsApp to $phone)
+     * @return string channel used ("test" in test mode)
+     */
+    public function send(string $phone, string $purpose, ?callable $deliver = null): string
     {
         $key = $this->key($phone, $purpose);
         $limiterKey = 'otp-send:'.$key;
@@ -56,6 +69,11 @@ final class OtpService
             return 'test'; // nothing sent, nothing metered
         }
 
+        if ($deliver !== null) {
+            $deliver($code);
+
+            return 'email';
+        }
         $channel = $this->delivery->send($phone, $code);
         if (preg_match('/^(sign|interview|mentor):/', $purpose) === 1) {
             app(UsageMeter::class)->record($channel, 'code'); // U7-6: apply-to-exit codes are metered, never blocked

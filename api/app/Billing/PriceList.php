@@ -32,6 +32,7 @@ final class PriceList
             'bundles' => array_map(fn (string $kind) => ['kind' => $kind, 'label' => PlanPricing::BUNDLES[$kind], 'size' => (int) ($s->bundle_prices[$kind]['size'] ?? 0), 'cents' => (int) ($s->bundle_prices[$kind]['cents'] ?? 0)], array_keys(PlanPricing::BUNDLES)),
             'public_signup' => $s->public_signup, 'vat_rate' => $s->vatRate(), 'includes' => PlanPricing::INCLUDES,
             'trial_days' => $s->trial_days, 'trial_programmes' => $s->trial_programmes, 'signup_approval' => $s->signup_approval,
+            'signup_validate_numbers' => $s->signup_validate_numbers,
             'programmes' => $programmes->map(function (Programme $p): array {
                 $pkg = PlanPricing::seatPackage($p);
 
@@ -45,7 +46,7 @@ final class PriceList
     public function update(array $data, User $actor): void
     {
         $s = BillingSetting::current();
-        $fields = array_intersect_key($data, array_flip(['centre_year_cents', 'centre_month_cents', 'public_signup', 'trial_days', 'trial_programmes', 'signup_approval']));
+        $fields = array_intersect_key($data, array_flip(['centre_year_cents', 'centre_month_cents', 'public_signup', 'trial_days', 'trial_programmes', 'signup_approval', 'signup_validate_numbers']));
         if (isset($data['bundles']) && is_array($data['bundles'])) {
             $b = [];
             foreach ($data['bundles'] as $row) {

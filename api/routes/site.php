@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Site\DemoController;
 use App\Http\Controllers\Site\SiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +14,7 @@ Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): voi
     Route::get('/apply/{slug}', [SiteController::class, 'apply'])->where('slug', '[a-z0-9-]+')->name('site.apply.programme');
     Route::post('/apply/id', [SiteController::class, 'scan'])->middleware('throttle:20,1')->name('site.scan'); // U7-3a
     Route::post('/apply', [SiteController::class, 'submit'])->middleware('throttle:20,1')->name('site.submit');
+    Route::post('/demo', [DemoController::class, 'store'])->middleware('throttle:10,1')->name('site.demo'); // OB-1: the platform's "Book a demo"
     Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('site.sitemap');
     Route::get('/robots.txt', [SiteController::class, 'robots'])->name('site.robots');
 });

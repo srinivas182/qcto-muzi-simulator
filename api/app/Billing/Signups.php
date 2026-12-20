@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Billing;
 
 use App\Audit\AuditLogger;
+use App\Identity\InvitationService;
 use App\Models\BillingSetting;
+use App\Models\Invitation;
 use App\Models\Signup;
 use App\Models\Tenant;
 use App\Models\User;
@@ -15,6 +17,7 @@ use App\Tenancy\ProviderAdmin;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantResolver;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -77,7 +80,7 @@ final class Signups
     /**
      * Price the form and save it. An HQ link creates the academy at once; a public sign-up waits for HQ.
      *
-     * @param  array{academy: array<string, mixed>, name: string, email: string, phone?: string|null, payment?: string, centres: list<array{ref: string, name: string, town?: string|null}>, cart: list<array<string, mixed>>}  $data
+     * @param  array{academy: array<string, mixed>, name: string, email: string, phone?: string|null, password?: string|null, payment?: string, centres: list<array{ref: string, name: string, town?: string|null}>, cart: list<array<string, mixed>>}  $data
      */
     public function submit(?Signup $link, array $data): Signup
     {
@@ -107,7 +110,9 @@ final class Signups
             $signup = $link ?? new Signup(['source' => Signup::PUBLIC]);
             $signup->fill([
                 'status' => Signup::PENDING, 'email' => $email, 'name' => $data['name'],
-                'academy' => ['name' => trim((string) $data['academy']['name']), 'slug' => $slug] + array_filter(array_intersect_key($data['academy'], array_flip(['registration_number', 'accreditation_number'])) + ['phone' => $data['phone'] ?? null]),
+                'academy' => ['name' => trim((string) $data['academy']['name']), 'slug' => $slug] + array_filter(array_intersect_key($data['academy'], array_flip(['registration_number', 'accreditation_number', 'vat_number', 'address'])) + ['phone' => $data['phone'] ?? null]),
+                // OB-1: the admin's chosen password, hashed, until the academy (and the admin account) exists
+                'admin_password' => isset($data['password']) && $data['password'] !== '' ? Hash::make((string) $data['password']) : $signup->admin_password,
                 'centres' => $data['centres'], 'cart' => $cart, 'quote' => $quote, 'trial' => $trial, 'submitted_at' => now(),
             ])->save();
             $this->platformAudit('signups.submitted', $signup, ['source' => $signup->source, 'trial' => $trial, 'total_cents' => $quote['total_cents'] ?? 0]);
@@ -138,10 +143,21 @@ final class Signups
             $academy = $signup->academy;
             $created = $this->providers->create([
                 'name' => $academy['name'], 'slug' => $academy['slug'], 'registration_number' => $academy['registration_number'] ?? null,
-                'accreditation_number' => $academy['accreditation_number'] ?? null, 'contact_email' => $signup->email, 'billing_email' => $signup->email,
+                'accreditation_number' => $academy['accreditation_number'] ?? null, 'vat_number' => $academy['vat_number'] ?? null, 'address' => $academy['address'] ?? [],
+                'contact_email' => $signup->email, 'billing_email' => $signup->email,
                 'contact_phone' => $academy['phone'] ?? null, 'payment_terms' => $onAccount ? ['mode' => 'on_account', 'days' => 30] : ['mode' => 'pay_first', 'days' => 0],
             ], (string) ($signup->name ?? $academy['name']), $signup->email, $actor, mainCampus: false);
             $tenant = $created['tenant'];
+            // OB-1: the admin chose a password and proved the email with a code at sign-up, so the account is ready now.
+            if ($signup->admin_password !== null) {
+                $this->context->runAs($tenant, function () use ($signup): void {
+                    $invitation = Invitation::query()->whereRaw('lower(email) = ?', [mb_strtolower($signup->email)])->whereNull('accepted_at')->latest()->first();
+                    if ($invitation instanceof Invitation) {
+                        app(InvitationService::class)->accept($invitation, ['password' => $signup->admin_password, 'consents' => array_fill_keys(array_keys(config('identity.consents', [])), true)], request());
+                    }
+                });
+                $signup->admin_password = null;
+            }
             if ($signup->trial) {
                 $this->checkout->trial($tenant, $signup->cart, $actor);
             } else {

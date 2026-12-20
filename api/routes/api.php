@@ -185,6 +185,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
     Route::prefix('signup')->name('signup.')->group(function (): void {
         Route::get('/offer', [SignupController::class, 'offer'])->middleware('throttle:60,1')->name('offer');
         Route::post('/quote', [SignupController::class, 'quote'])->middleware('throttle:60,1')->name('quote');
+        Route::post('/codes', [SignupController::class, 'codes'])->middleware('throttle:6,10')->name('codes'); // OB-1: confirm email and phone
         Route::post('/', [SignupController::class, 'store'])->middleware('throttle:10,10')->name('store');
         Route::get('/link/{token}', [SignupController::class, 'link'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:30,1')->name('link');
         Route::post('/link/{token}', [SignupController::class, 'storeLink'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:10,10')->name('link.store');
@@ -877,6 +878,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
 
             Route::middleware('permission:providers.manage')->group(function (): void { // CP-3: onboarding
                 Route::get('/signups', [SignupController::class, 'index'])->name('signups.index');
+                Route::get('/demo-requests', [SignupController::class, 'demos'])->name('demo-requests.index'); // OB-1
+                Route::patch('/demo-requests/{demo}', [SignupController::class, 'demoStatus'])->whereUuid('demo')->name('demo-requests.status');
                 Route::post('/signups', [SignupController::class, 'invite'])->middleware('throttle:30,1')->name('signups.invite');
                 Route::post('/signups/{signup}/approve', [SignupController::class, 'approve'])->whereUuid('signup')->name('signups.approve');
                 Route::post('/signups/{signup}/reject', [SignupController::class, 'reject'])->whereUuid('signup')->name('signups.reject');

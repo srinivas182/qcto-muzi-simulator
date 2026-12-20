@@ -12,6 +12,7 @@ use App\Models\Tenant;
 use App\Programmes\WebsitePreview;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 /**
@@ -56,6 +57,8 @@ final class PlatformLanding
             // CP-5: "Start free trial" / "Get started" when HQ allows academies to sign up themselves.
             'start' => BillingSetting::current()->public_signup ? 'https://admin.'.config('tenancy.platform_domain').'/start' : null,
             'trial_days' => BillingSetting::current()->trial_days,
+            // OB-1: the demo form's timing token (a form sent in under 3 seconds is a bot)
+            'form_t' => Crypt::encryptString((string) time()),
         ];
     }
 

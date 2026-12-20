@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Plan } from '../pages/admin/PlanSeats';
 import { mockApi, nav, renderAt, session } from './harness';
+import { fillAcademyStep } from './onboardingSteps';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,20 +24,25 @@ describe('CP-5 free trial and renewal', () => {
     fireEvent.change(await screen.findByLabelText('Academy name'), { target: { value: 'Kasi' } });
     fireEvent.change(await screen.findByLabelText('Your name (academy admin)'), { target: { value: 'Thandi Mokoena' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'owner@kasi.test' } });
+    await fillAcademyStep();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.change(screen.getByLabelText('Centre 1'), { target: { value: 'Soweto' } });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    for (const box of within(screen.getByRole('region', { name: 'Soweto' })).getAllByLabelText('Seats')) fireEvent.change(box, { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
-    expect(await screen.findByLabelText(/Free 30-day trial/)).toBeChecked();
-    expect(screen.getByRole('alert')).toHaveTextContent('The free trial includes up to 2 programmes');
-    fireEvent.click(screen.getByLabelText('I accept the terms of service.'));
-    fireEvent.click(screen.getByLabelText(/I agree that my academy/));
-    expect(screen.getByRole('button', { name: 'Start my free trial' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.change(within(screen.getByRole('region', { name: 'Soweto' })).getAllByLabelText('Seats')[2]!, { target: { value: '' } });
+    // OB-1: the trial is chosen on the seats step; at most 2 programmes, and the minimum seats show at once.
+    expect(screen.getByLabelText(/Free 30-day trial/)).toBeChecked();
+    const boxes = within(screen.getByRole('region', { name: 'Soweto' })).getAllByLabelText('Seats');
+    fireEvent.change(boxes[0]!, { target: { value: '2' } });
+    expect(screen.getByText('At least 10 seats for this programme.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    fireEvent.change(boxes[0]!, { target: { value: '10' } });
+    fireEvent.change(boxes[1]!, { target: { value: '10' } });
+    expect(screen.getByText('Free trial: 2 of 2 programmes chosen.')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Soweto' })).getAllByLabelText('Seats')[2]).toBeDisabled();
+    expect(screen.getByText('Available after the trial')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(await screen.findByLabelText('I accept the terms of service.'));
+    fireEvent.click(screen.getByLabelText(/I agree that my academy/));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Start my free trial' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Start my free trial' }));
 

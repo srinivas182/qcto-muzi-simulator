@@ -27,7 +27,7 @@ final class PriceListController extends Controller
     {
         $data = $request->validate([
             'centre_year_cents' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000000'], 'centre_month_cents' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
-            'public_signup' => ['sometimes', 'boolean'], 'signup_approval' => ['sometimes', 'boolean'],
+            'public_signup' => ['sometimes', 'boolean'], 'signup_approval' => ['sometimes', 'boolean'], 'signup_validate_numbers' => ['sometimes', 'boolean'],
             'trial_days' => ['sometimes', 'integer', 'min:0', 'max:90'], 'trial_programmes' => ['sometimes', 'integer', 'min:1', 'max:20'], 'bundles' => ['sometimes', 'array'], 'bundles.*.kind' => ['required', 'string'],
             'bundles.*.size' => ['required', 'integer', 'min:0', 'max:10000000'], 'bundles.*.cents' => ['required', 'integer', 'min:0', 'max:1000000000'],
         ]);

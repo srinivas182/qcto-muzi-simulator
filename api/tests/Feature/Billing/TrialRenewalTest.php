@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Billing;
 
+use App\Identity\OtpService;
 use App\Models\BillingSetting;
 use App\Models\Centre;
 use App\Models\Invoice;
@@ -13,12 +14,16 @@ use App\Models\Tenant;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Access\AccessTestCase;
 
 /** CP-5: public sign-up without approval, the free trial, and renewing (or starting the paid plan) from Plan & seats. */
 final class TrialRenewalTest extends AccessTestCase
 {
+    private const ADDRESS = ['line1' => '12 Vilakazi Street', 'city' => 'Soweto', 'province' => 'Gauteng', 'postal_code' => '1804'];
+
     private string $super;
 
     protected function setUp(): void
@@ -39,6 +44,18 @@ final class TrialRenewalTest extends AccessTestCase
         }
     }
 
+    /** OB-1: the email and phone codes, sent as the form does (test mode: 123456). @return array{email_code: string, phone_code: string} */
+    private function codes(?string $email): array
+    {
+        config(['identity.otp.test_code' => '123456', 'identity.otp.max_sends_per_window' => 100]);
+        app(TenantContext::class)->runAs(null, function () use ($email): void {
+            $email !== null && app(OtpService::class)->sendEmail($email, 'signup');
+            app(OtpService::class)->send('+27821234567', 'signup');
+        });
+
+        return ['email_code' => '123456', 'phone_code' => '123456'];
+    }
+
     protected function tearDown(): void
     {
         Carbon::setTestNow();
@@ -49,7 +66,8 @@ final class TrialRenewalTest extends AccessTestCase
     private function form(array $programmes = ['technical-support', 'systems-support'], string $payment = 'trial'): array
     {
         return [
-            'academy' => ['name' => 'Kasi Skills Academy'], 'name' => 'Thandi Mokoena', 'email' => 'owner@kasi.test', 'payment' => $payment,
+            'academy' => ['name' => 'Kasi Skills Academy', 'address' => self::ADDRESS], 'name' => 'Thandi Mokoena', 'email' => 'owner@kasi.test', 'phone' => '0821234567', 'payment' => $payment,
+            'password' => 'a-strong-pass-1', 'password_confirmation' => 'a-strong-pass-1', ...$this->codes('owner@kasi.test'),
             'centres' => [['ref' => 'c1', 'name' => 'Soweto'], ['ref' => 'c2', 'name' => 'Durban']],
             'cart' => array_map(fn ($p) => ['type' => 'seats', 'centre' => 'c1', 'programme' => $p, 'seats' => 20], $programmes),
             'consents' => ['terms' => true, 'popia_processing' => true],
@@ -86,6 +104,37 @@ final class TrialRenewalTest extends AccessTestCase
         $plan = $this->fresh()->getJson($this->url('/plan', 'kasi-skills-academy.simuwork.test'), $this->bearer($this->admin($tenant)))->assertOk()->json('data');
         $this->assertTrue($plan['trial']);
         $this->assertSame('2027-05-01', $plan['renews_on']);
+    }
+
+    public function test_ob1_codes_password_vat_address_and_only_ready_programmes(): void
+    {
+        // Only programmes ready for learners are offered; HQ's pilot switch counts as ready.
+        $this->assertSame([], $this->fresh()->getJson($this->url('/signup/offer', self::HQ))->assertOk()->json('data.programmes'));
+        DB::table('programmes')->where('code', 'technical-support')->update(['pilot_live' => true]);
+        Cache::forget('readiness:live-codes');
+        $offer = $this->fresh()->getJson($this->url('/signup/offer', self::HQ))->json('data');
+        $this->assertSame(['technical-support'], array_column($offer['programmes'], 'code'));
+        $this->assertTrue($offer['checks']); // registration and accreditation formats are checked by default
+
+        // Codes: a wrong one is refused; formats are checked.
+        $bad = $this->form(['technical-support']);
+        $bad['phone_code'] = '000000';
+        $this->fresh()->postJson($this->url('/signup', self::HQ), $bad)->assertUnprocessable()->assertJsonValidationErrors('phone_code');
+        $bad = $this->form(['technical-support']);
+        $bad['academy'] += ['registration_number' => '12345', 'vat_number' => '1234'];
+        unset($bad['academy']['address']['postal_code']);
+        $this->fresh()->postJson($this->url('/signup', self::HQ), $bad)->assertUnprocessable()
+            ->assertJsonValidationErrors(['academy.registration_number', 'academy.vat_number', 'academy.address.postal_code']);
+        $this->assertSame(['sent' => ['email', 'phone'], 'test' => true], $this->fresh()->postJson($this->url('/signup/codes', self::HQ), ['email' => 'x@kasi.test', 'phone' => '0821234567'])->assertOk()->json('data'));
+
+        // The academy exists at once with the admin's password, VAT number and billing address.
+        $form = $this->form(['technical-support']);
+        $form['academy']['vat_number'] = '4123456789';
+        $this->fresh()->postJson($this->url('/signup', self::HQ), $form)->assertCreated();
+        $tenant = Tenant::query()->where('slug', 'kasi-skills-academy')->firstOrFail();
+        $this->assertSame(['4123456789', '1804'], [$tenant->vat_number, $tenant->address['postal_code'] ?? null]);
+        $this->fresh()->postJson($this->url('/auth/login', 'kasi-skills-academy.simuwork.test'), ['email' => 'owner@kasi.test', 'password' => 'a-strong-pass-1'])->assertOk();
+        $this->assertNull(DB::table('signups')->value('admin_password')); // the hash is not kept once the account exists
     }
 
     public function test_after_the_trial_the_paid_plan_is_one_renewal_invoice_and_payment_keeps_the_same_seats(): void
