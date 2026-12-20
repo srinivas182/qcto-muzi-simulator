@@ -113,6 +113,7 @@ export const routes: RouteObject[] = [
           { path: 'learn/progress', lazy: page(() => import('../pages/learn/sections/Progress')) },
           { path: 'learn/join/:code', lazy: page(() => import('../pages/learn/JoinCohort')) },
           { path: 'learn/details', lazy: page(() => import('../pages/learn/MyDetails')) },
+          { path: 'learn/documents', lazy: page(() => import('../pages/learn/Documents')) }, // SF-4e-2
           // 13 Dec 2026: the course player: contents on the left, the open lesson on the right.
           { path: 'learn/enrolments/:eid', lazy: page(() => import('../pages/learn/CoursePlayer')), children: [
             { index: true, lazy: async () => ({ Component: (await import('../pages/learn/CoursePlayer')).CourseOverview }) },
