@@ -16,7 +16,7 @@ export function splitLocale(source: string, part: LocalePart | 'nohq' | 'base' |
     if (!m) continue;
     const of = partOf(m[1]!);
     // 'base' (U1-2): English for the first load is only what learners use (learner + play); staff text loads with staff screens.
-    const keep = part === 'code' ? isCode(m[1]!) : part === 'nohq' ? of !== 'hq' && of !== 'hqcode' && !isCode(m[1]!) : part === 'base' ? (of === 'learner' || of === 'play') && !isCode(m[1]!) : of === part;
+    const keep = part === 'code' ? isCode(m[1]!) : part === 'nohq' ? of !== 'hq' && of !== 'hqcode' && !isCode(m[1]!) : part === 'base' ? (of === 'learner' || of === 'account' || of === 'play') && !isCode(m[1]!) : of === part;
     if (!keep) continue;
     // The value is a JS string literal from our own source file (build time only).
     out[m[1]!] = Function(`"use strict"; return (${m[2]!.replace(/,$/, '')});`)() as string;

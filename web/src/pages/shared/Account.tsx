@@ -1,0 +1,97 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { KeyRound, Mail, Smartphone } from 'lucide-react';
+import { Badge, Button, Card, Field, PageHeader, Skeleton, useToast } from '../../components/ui';
+import { api, ApiError } from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
+import { TestCodeHint } from '../../components/auth/TestCodeHint';
+
+type Methods = { email: string | null; phone: string | null; has_password: boolean };
+
+/**
+ * OB-5c (20 Dec 2026): everyone's sign-in settings. A learner who signs in with a phone code can add an email
+ * (confirmed with a code) and choose a password, so they can sign in without waiting for an SMS and reset by email.
+ */
+export default function Account() {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['sign-in-methods'], queryFn: async () => (await api<{ data: Methods }>('/auth/sign-in-methods')).data });
+  const m = q.data;
+  return (
+    <div className="sw-in mx-auto max-w-2xl">
+      <PageHeader title={t('acct.title')} lead={t('acct.lead')} />
+      {!m ? <Skeleton className="h-80" /> : (
+        <div className="space-y-4">
+          {m.phone && (
+            <Card className="flex items-start gap-3 p-5">
+              <Smartphone className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+              <div><p className="font-semibold text-ink">{t('acct.phone')}</p><p className="mt-0.5 font-mono text-[14px] text-ink">{m.phone}</p><p className="mt-1 text-[13px] text-muted">{t('acct.phoneHint')}</p></div>
+            </Card>
+          )}
+          <EmailCard current={m.email} />
+          <PasswordCard has={m.has_password} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const err = (e: unknown, fallback: string) => (e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : fallback);
+
+function EmailCard({ current }: { current: string | null }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [email, setEmail] = useState(current ?? '');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const send = useMutation({ mutationFn: () => api('/auth/email/code', { method: 'POST', body: { email } }), onSuccess: () => setSent(true), onError: (e) => toast(err(e, t('common.error')), 'error') });
+  const save = useMutation({
+    mutationFn: () => api('/auth/email', { method: 'PUT', body: { email, code } }),
+    onSuccess: () => { toast(t('acct.emailSaved')); setSent(false); setCode(''); void qc.invalidateQueries({ queryKey: ['sign-in-methods'] }); },
+    onError: (e) => toast(err(e, t('common.error')), 'error'),
+  });
+  return (
+    <Card className="flex items-start gap-3 p-5">
+      <Mail className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+      <div className="min-w-0 flex-1 space-y-3">
+        <div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-ink">{t('acct.email')}</p>{!current && <Badge tone="warning">{t('acct.noEmail')}</Badge>}</div>
+        <p className="text-[13px] text-muted">{t('acct.emailHint')}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field className="min-w-56 flex-1" label={t('acct.email')} type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setSent(false); }} />
+          <Button variant="secondary" loading={send.isPending} disabled={!/^\S+@\S+\.\S+$/.test(email) || email.toLowerCase() === (current ?? '').toLowerCase()} onClick={() => send.mutate()}>{t('acct.sendCode')}</Button>
+        </div>
+        {sent && (
+          <div className="space-y-2">
+            <Field label={t('acct.code')} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+            <TestCodeHint onUse={setCode} />
+            <Button loading={save.isPending} disabled={code.length < 6} onClick={() => save.mutate()}>{t('acct.confirmEmail')}</Button>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function PasswordCard({ has }: { has: boolean }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const save = useMutation({
+    mutationFn: () => api('/auth/password', { method: 'PUT', body: { current_password: has ? current : null, password: next } }),
+    onSuccess: () => { toast(t('acct.passwordSaved')); setCurrent(''); setNext(''); void qc.invalidateQueries({ queryKey: ['sign-in-methods'] }); },
+    onError: (e) => toast(err(e, t('common.error')), 'error'),
+  });
+  return (
+    <Card className="flex items-start gap-3 p-5">
+      <KeyRound className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+      <div className="min-w-0 flex-1 space-y-3">
+        <div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-ink">{t('acct.password')}</p><Badge tone={has ? 'success' : 'neutral'}>{t(has ? 'acct.hasPassword' : 'acct.noPassword')}</Badge></div>
+        {has && <Field label={t('acct.current')} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
+        <Field label={t('acct.new')} hint={t('acct.newHint')} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+        <Button loading={save.isPending} disabled={next.length < 10 || (has && current === '')} onClick={() => save.mutate()}>{t('acct.savePassword')}</Button>
+      </div>
+    </Card>
+  );
+}

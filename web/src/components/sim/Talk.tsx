@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Headset, Store } from 'lucide-react';
 import { moodOf, transcriptOf, type SimState } from '@simuwork/core';
 import { useI18n } from '../../lib/i18n';
@@ -16,6 +17,16 @@ export function Talk({ scene, state, line }: { scene: string; state: SimState; l
   const mood = moodOf(state);
   const said = transcriptOf(state);
   const Icon = scene === 'phone-call' ? Headset : Store;
+  // 20 Dec 2026 (Srini): after a reply, the newest lines show at once: the chat scrolls to its end, and the page
+  // brings the chat's end (and the reply box under it) into view, without the learner scrolling.
+  const list = useRef<HTMLOListElement>(null);
+  const count = said.length + (line ? 1 : 0) + (said.at(-1)?.answer ? 1 : 0);
+  useEffect(() => {
+    const el = list.current;
+    if (!el || count === 0) return;
+    el.scrollTop = el.scrollHeight;
+    el.lastElementChild?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [count, line]);
   return (
     <div className="rounded-2xl border border-line bg-surface p-3">
       {/* C5: the agent's desk during the call, headset on (a 10 KB photo of the 3D desk). */}
@@ -27,7 +38,7 @@ export function Talk({ scene, state, line }: { scene: string; state: SimState; l
           <p className="text-[13px] text-muted" aria-live="polite">{t('sim.talk.feels', { mood: t(MOODS[mood + 2] ?? 'sim.talk.mood2') })}</p>
         </div>
       </div>
-      <ol className="flex max-h-[38vh] flex-col gap-2 overflow-y-auto" aria-label={t('sim.talk.transcript')}>
+      <ol ref={list} className="flex max-h-[38vh] flex-col gap-2 overflow-y-auto scroll-smooth" aria-label={t('sim.talk.transcript')}>
         {said.map((x) => (
           <li key={x.step} className="contents">
             {x.customer && <Bubble who="customer" label={t('sim.talk.customer')}>{x.customer}</Bubble>}

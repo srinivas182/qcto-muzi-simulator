@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Learners;
 
+use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
+use App\Identity\PasswordResetService;
 use App\Learners\LearnerDirectory;
 use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Staff\AttendanceRisk;
+use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Provider: learners (list, add, import, change, invite, deactivate, reveal ID). */
 final class LearnerController extends Controller
@@ -22,6 +26,7 @@ final class LearnerController extends Controller
     public function __construct(
         private readonly LearnerDirectory $directory,
         private readonly TenantContext $context,
+        private readonly AuditLogger $audit,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -83,6 +88,24 @@ final class LearnerController extends Controller
     public function invite(Request $request, Learner $learner): JsonResponse
     {
         return response()->json(['data' => $this->directory->invite($this->tenant(), $learner, $this->actor($request))]);
+    }
+
+    /** OB-5c: email the learner a link to choose a password (they keep signing in with a phone code too). */
+    public function passwordLink(Request $request, Learner $learner, PasswordResetService $resets): JsonResponse
+    {
+        $user = $learner->user_id !== null ? User::query()->find($learner->user_id) : null;
+        if ($user === null) {
+            throw ValidationException::withMessages(['learner' => 'This learner has not joined yet. Send the invitation first.']);
+        }
+        $email = $user->email ?? $learner->email;
+        if ($email === null || $email === '') {
+            throw ValidationException::withMessages(['email' => 'Add the learner\'s email first, then send the link.']);
+        }
+        $tenant = $this->tenant();
+        $resets->setupLink($user, $email, 'https://'.DomainService::primaryHost($tenant), $tenant->name);
+        $this->audit->record('learners.password_link', $learner, null, [], $this->actor($request));
+
+        return response()->json(['data' => ['sent_to' => $email]]);
     }
 
     public function status(Request $request, Learner $learner): JsonResponse

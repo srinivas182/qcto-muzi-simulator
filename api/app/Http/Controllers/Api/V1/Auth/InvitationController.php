@@ -47,6 +47,7 @@ final class InvitationController extends Controller
         $data = $request->validate([
             'code' => ['nullable', 'string', 'max:10'],
             'password' => ['nullable', 'string', 'max:200'],
+            'email' => ['nullable', 'email', 'max:254'], // OB-5c: a phone-invited learner may add an email and password
             'consents' => ['required', 'array'],
             'consents.*' => ['boolean'],
             'device_name' => ['nullable', 'string', 'max:100'],
@@ -57,6 +58,7 @@ final class InvitationController extends Controller
         $user = $this->invitations->accept($invitation, [
             'code' => $data['code'] ?? null,
             'password' => $data['password'] ?? null,
+            'email' => $data['email'] ?? null,
             'consents' => array_map(fn ($v) => (bool) $v, $data['consents']),
         ], $request);
 
