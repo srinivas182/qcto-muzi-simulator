@@ -26,7 +26,11 @@ final class ApplyId
     public function __construct(private readonly IdReader $reader) {}
 
     /**
-     * @return array{token: string, read: array{id_number: string, surname: string|null, first_names: string|null, date_of_birth: string, gender: string, citizenship: string}}|string the token and what was read, or an error code
+     * 20 Dec 2026 (Srini: sample IDs could not be read, so nobody could apply): an ID that cannot be read no longer
+     * stops the application. The photo is kept and the applicant types the ID number instead; the provider sees
+     * "ID typed, check it against the photo".
+     *
+     * @return array{token: string, read: array{id_number: string, surname: string|null, first_names: string|null, date_of_birth: string, gender: string, citizenship: string}|null, problem: string|null}|string the token, what was read (null: type it), or an error code
      */
     public function scan(UploadedFile $photo): array|string
     {
@@ -35,12 +39,18 @@ final class ApplyId
             return 'id_type';
         }
         $read = $this->reader->read((string) $photo->getRealPath(), $mime);
-        if ($read === null) {
-            return 'id_unreadable';
-        }
         $path = $this->store($photo, 'ids');
+        if ($read === null) {
+            return ['token' => self::manualToken($path), 'read' => null, 'problem' => $this->reader->problem === 'checksum' ? 'id_checksum' : 'id_unreadable'];
+        }
 
-        return ['token' => self::tokenFor($read, $path), 'read' => $read];
+        return ['token' => self::tokenFor($read, $path), 'read' => $read, 'problem' => null];
+    }
+
+    /** A token for a photo that could not be read: the applicant types the ID number. */
+    public static function manualToken(string $path): string
+    {
+        return Crypt::encryptString((string) json_encode(['id_number' => null, 'manual' => true, 'path' => $path, 'at' => time()]));
     }
 
     /** @param array{id_number: string, surname: string|null, first_names: string|null, date_of_birth: string, gender: string, citizenship: string} $read */
@@ -49,7 +59,7 @@ final class ApplyId
         return Crypt::encryptString((string) json_encode($read + ['path' => $path, 'at' => time()]));
     }
 
-    /** @return array{id_number: string, surname: string|null, first_names: string|null, path: string}|null */
+    /** @return array{id_number: string|null, surname: string|null, first_names: string|null, path: string}|null id_number null: the photo could not be read, the applicant types the number */
     public static function fromToken(string $token): ?array
     {
         try {
@@ -57,11 +67,11 @@ final class ApplyId
         } catch (DecryptException) {
             return null;
         }
-        if (! is_array($data) || ! isset($data['id_number'], $data['path'], $data['at']) || time() - (int) $data['at'] > self::TOKEN_HOURS * 3600) {
+        if (! is_array($data) || ! isset($data['path'], $data['at']) || (! isset($data['id_number']) && empty($data['manual'])) || time() - (int) $data['at'] > self::TOKEN_HOURS * 3600) {
             return null;
         }
 
-        return ['id_number' => (string) $data['id_number'], 'surname' => $data['surname'] ?? null, 'first_names' => $data['first_names'] ?? null, 'path' => (string) $data['path']];
+        return ['id_number' => isset($data['id_number']) ? (string) $data['id_number'] : null, 'surname' => $data['surname'] ?? null, 'first_names' => $data['first_names'] ?? null, 'path' => (string) $data['path']];
     }
 
     /** A JPEG, PNG or PDF of at most 8 MB, by its content. */

@@ -12,6 +12,7 @@ use App\Cohorts\Enrolments;
 use App\Identity\PhoneNumber;
 use App\Learners\IdNumbers;
 use App\Learners\LearnerDirectory;
+use App\Learners\SaIdNumber;
 use App\Models\Application;
 use App\Models\Centre;
 use App\Models\Cohort;
@@ -89,6 +90,15 @@ final class Applications
             $scan = is_string($in['id_scan'] ?? null) ? ApplyId::fromToken((string) $in['id_scan']) : null;
             if ($scan === null) {
                 $errors['id_number'] = 'id_scan';
+            } elseif ($scan['id_number'] === null) {
+                // 20 Dec 2026: the photo could not be read; the applicant typed the number (checked by its check digit).
+                $number = preg_replace('/\D/', '', $text('id_number', 30)) ?? '';
+                if (SaIdNumber::parse($number) === null) {
+                    $errors['id_number'] = 'sa_id';
+                } else {
+                    $clean += ['id_type' => 'sa_id', 'id_document_path' => $scan['path']] + IdNumbers::protect('sa_id', $number);
+                }
+                $checks['id_read'] = false;
             } else {
                 $clean += ['id_type' => 'sa_id', 'id_document_path' => $scan['path']] + IdNumbers::protect('sa_id', $scan['id_number']);
                 $checks['id_read'] = true;
@@ -120,7 +130,17 @@ final class Applications
         }
         // U7-3a: a certified copy, if given, must be stamped within 6 months (3 to 6 months is flagged for the provider).
         $copy = $in['certified_copy'] ?? null;
-        if ($copy instanceof UploadedFile) {
+        if (filter_var($in['certified_same'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            // 20 Dec 2026: the ID file already uploaded is the certified copy (no second upload); only its stamp date.
+            $age = ApplyId::certifiedAge($text('certified_on', 10));
+            if (in_array($age, ['ok', 'warn'], true)) {
+                $checks['certified'] = $age;
+                $clean['certified_on'] = $text('certified_on', 10);
+                $clean['certified_same'] = true;
+            } else {
+                $errors['certified_on'] = $age;
+            }
+        } elseif ($copy instanceof UploadedFile) {
             $age = ApplyId::mime($copy) === null ? 'certified_type' : ApplyId::certifiedAge($text('certified_on', 10));
             if (in_array($age, ['ok', 'warn'], true)) {
                 $checks['certified'] = $age;
@@ -162,9 +182,12 @@ final class Applications
         if (($clean['id_type'] ?? null) === 'passport' && ($in['id_photo'] ?? null) instanceof UploadedFile) {
             $clean['id_document_path'] = $this->ids->store($in['id_photo'], 'ids');
         }
-        if (isset($clean['certified_on']) && ($in['certified_copy'] ?? null) instanceof UploadedFile) {
+        if (! empty($clean['certified_same']) && isset($clean['certified_on'], $clean['id_document_path'])) {
+            $clean['certified_copy_path'] = $clean['id_document_path'];
+        } elseif (isset($clean['certified_on']) && ($in['certified_copy'] ?? null) instanceof UploadedFile) {
             $clean['certified_copy_path'] = $this->ids->store($in['certified_copy'], 'certified');
         }
+        unset($clean['certified_same']);
         $clean['checks'] = ($clean['checks'] ?? []) + ['existing_learner' => Learner::query()->withoutGlobalScope('centre')->where('id_number_hash', $clean['id_number_hash'])->exists()];
         $clean['submitted_ip'] = $ip;
         // The same person applying twice for the same programme updates their open application instead of adding one.

@@ -113,6 +113,10 @@ final class SiteController extends Controller
             return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => ['id_photo' => $result], 'step' => 'id']), 422);
         }
         $read = $result['read'];
+        if ($read === null) { // 20 Dec 2026: not readable: carry on and type the ID number (the photo is kept)
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => [], 'step' => 'form',
+                'scan' => ['token' => $result['token'], 'manual' => true, 'problem' => $result['problem']]]), 200, private: true);
+        }
         $old += ['first_names' => $read['first_names'] !== null ? Str::title(Str::lower($read['first_names'])) : '', 'surname' => $read['surname'] !== null ? Str::title(Str::lower($read['surname'])) : ''];
 
         return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $old, 'errors' => [], 'step' => 'form',
@@ -123,7 +127,7 @@ final class SiteController extends Controller
     {
         [$tenant, $site] = $this->site();
         $locale = $this->locale($request, $site);
-        $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent', 'id_scan', 'certified_on'])
+        $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent', 'id_scan', 'certified_on', 'certified_same'])
             + ['id_photo' => $request->file('id_photo'), 'certified_copy' => $request->file('certified_copy')]; // U7-3a
         if ($this->looksLikeABot($request)) {
             return $this->thanks($tenant, $site, $locale, (string) ($in['first_names'] ?? ''), ''); // say thanks, keep nothing
@@ -142,7 +146,8 @@ final class SiteController extends Controller
             $errors = $step === 'id' ? ['id_photo' => 'id_scan'] : $errors; // an SA ID starts with its photo
 
             return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => $errors, 'step' => $step,
-                'scan' => $scan !== null ? ['token' => (string) $in['id_scan'], 'last4' => substr($scan['id_number'], -4), 'date_of_birth' => null] : null]), 422, private: true);
+                'scan' => $scan === null ? null : ($scan['id_number'] === null ? ['token' => (string) $in['id_scan'], 'manual' => true, 'problem' => null]
+                    : ['token' => (string) $in['id_scan'], 'last4' => substr($scan['id_number'], -4), 'date_of_birth' => null])]), 422, private: true);
         }
         $app = $this->applications->submit($tenant, $clean, $locale, $in, $request->ip());
 

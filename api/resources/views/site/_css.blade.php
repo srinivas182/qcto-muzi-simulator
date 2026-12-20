@@ -132,4 +132,42 @@ input:focus,select:focus{border-color:var(--p);outline:2px solid color-mix(in sr
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .pv{background:#FFF4CC;color:#6B4E00;text-align:center;padding:6px;font-size:14px}
 .back{display:inline-block;margin-bottom:20px;font-weight:600;text-decoration:none}
+/* apply (20 Dec 2026): branded panel, step bar, grouped form */
+.ap{background:var(--mist);padding:40px 0 72px}
+.ap-grid{display:grid;gap:24px;align-items:start}@media(min-width:960px){.ap-grid{grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:32px}}
+.ap-side{background:var(--n);color:#fff;border-radius:var(--rl);padding:28px;position:relative;overflow:hidden}
+@media(min-width:960px){.ap-side{position:sticky;top:88px;padding:36px}}
+.ap-side::after{content:"";position:absolute;right:-70px;bottom:-70px;width:180px;height:180px;border-radius:50%;background:var(--a);opacity:.14;pointer-events:none}.ap-side>*{position:relative;z-index:1}
+.ap-kicker{color:var(--a);font-weight:700;font-size:14px;letter-spacing:.02em}
+.ap-prog{font-size:clamp(26px,3.4vw,36px);margin-top:6px;color:#fff}
+.ap-sum{margin-top:12px;color:rgba(255,255,255,.8);font-size:16px}
+.ap-points{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:12px}
+.ap-points li{position:relative;padding-left:30px;color:rgba(255,255,255,.92);font-size:16px}
+.ap-points li::before{content:"";position:absolute;left:0;top:5px;width:16px;height:16px;border-radius:50%;border:4px solid var(--a)}
+.ap-contact{margin-top:24px;padding-top:18px;border-top:1px solid rgba(255,255,255,.16);display:grid;gap:4px;font-size:15px}
+.ap-contact a{color:#fff;text-decoration:none;opacity:.9}
+@media(max-width:959px){.ap-side{padding:22px}.ap-sum,.ap-points,.ap-contact{display:none}.ap-prog{font-size:24px}}
+.ap-card{background:#fff;border:1px solid var(--line);border-radius:var(--rl);padding:22px 18px;box-shadow:0 18px 40px -28px rgba(13,18,48,.35)}
+@media(min-width:640px){.ap-card{padding:36px 40px}}
+.ap-steps{list-style:none;margin:0 0 24px;padding:0;display:flex;gap:8px;flex-wrap:wrap}
+.ap-steps li{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink2);padding:6px 12px 6px 6px;border-radius:999px;background:var(--mist)}
+.ap-steps span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;border:1px solid var(--line);font-size:13px}
+.ap-steps .now{background:color-mix(in srgb,var(--p) 12%,#fff);color:var(--p)}.ap-steps .now span{background:var(--p);border-color:var(--p);color:#fff}
+.ap-steps .done span{background:#0B7A5C;border-color:#0B7A5C;color:#fff}
+.ap-title{font-size:clamp(26px,3vw,32px)}.ap-lead{color:var(--ink2);margin:8px 0 22px}
+.ap-group{border:0;padding:0;margin:0 0 8px}.ap-group+.ap-group{border-top:1px solid var(--line);padding-top:20px}
+.ap-group legend{font-family:var(--hd);font-weight:700;font-size:19px;margin-bottom:12px;padding:0}
+.ap-drop{display:flex;align-items:center;gap:12px;border:2px dashed #AEB8C4;border-radius:var(--rl);padding:16px;background:var(--mist);cursor:pointer;font-weight:600}
+.ap-drop:hover,.ap-drop:focus-within{border-color:var(--p);color:var(--p)}
+.ap-drop input{border:0;background:transparent;padding:0;min-height:0;flex:1;font-weight:400;color:var(--ink)}
+.ap-tips{color:var(--ink2);font-size:15px;margin:0 0 22px 18px;padding:0;display:grid;gap:4px}
+.ap-go{width:100%;justify-content:center;min-height:54px;font-size:17px}
+@media(min-width:640px){.ap-go{width:auto;min-width:260px}}
+.ap-alt{margin-top:16px;font-size:15px}
+.ap-ok{background:#E6F6F1;color:#0B5E47;border:1px solid #B9E5D6;padding:14px;border-radius:var(--r);margin-bottom:18px}
+.ap-note{background:#FFF8E6;color:#6B4E00;border:1px solid #F5D98B;padding:14px;border-radius:var(--r);margin-bottom:18px}
+.ap-cert{background:var(--mist);border-radius:var(--rl);padding:16px;margin-bottom:18px}.ap-cert .check{margin-bottom:12px}
+.ap-cert:has(input[name=certified_same]:checked) .ap-cert-file{display:none}
+.ap-hint{font-size:14px;color:var(--ink2);margin-top:-6px}
+.ap-secure{display:flex;align-items:center;gap:8px;margin-top:22px;font-size:14px;color:var(--ink2)}
 </style>
