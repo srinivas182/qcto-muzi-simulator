@@ -198,7 +198,7 @@ test('attendance: a facilitator opens a register and a learner checks in with th
   await learner.getByLabel(/I agree my selfie is kept privately/).check();
   await learner.getByRole('button', { name: 'Check in' }).click();
   await expect(learner.getByText(/^You're in!|^You're in — marked late$/)).toBeVisible();
-  await expect(learner.getByText(/classes in a row/)).toBeVisible();
+  await expect(learner.getByText(/Classes in a row/)).toBeVisible();
 
   const row = facilitator.getByText('Thandiwe Khumalo').locator('xpath=ancestor::li');
   await expect(row.getByText(/^(Present|Late)$/)).toBeVisible({ timeout: 10_000 });
