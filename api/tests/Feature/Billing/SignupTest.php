@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Billing;
 
+use App\Identity\OtpService;
 use App\Models\BillingSetting;
 use App\Models\Centre;
 use App\Models\Invoice;
@@ -24,6 +25,8 @@ use Tests\Feature\Access\AccessTestCase;
 /** CP-3: onboarding by HQ link or public sign-up, one invoice, and payment opening everything at once. */
 final class SignupTest extends AccessTestCase
 {
+    private const ADDRESS = ['line1' => '12 Vilakazi Street', 'city' => 'Soweto', 'province' => 'Gauteng', 'postal_code' => '1804'];
+
     private string $super;
 
     protected function setUp(): void
@@ -43,6 +46,18 @@ final class SignupTest extends AccessTestCase
         ], $this->bearer($this->super))->assertOk();
     }
 
+    /** OB-1: the email and phone codes, sent as the form does (test mode: 123456). @return array{email_code: string, phone_code: string} */
+    private function codes(?string $email): array
+    {
+        config(['identity.otp.test_code' => '123456', 'identity.otp.max_sends_per_window' => 100]);
+        app(TenantContext::class)->runAs(null, function () use ($email): void {
+            $email !== null && app(OtpService::class)->sendEmail($email, 'signup');
+            app(OtpService::class)->send('+27821234567', 'signup');
+        });
+
+        return ['email_code' => '123456', 'phone_code' => '123456'];
+    }
+
     protected function tearDown(): void
     {
         Carbon::setTestNow();
@@ -53,7 +68,8 @@ final class SignupTest extends AccessTestCase
     private function form(string $academy = 'Kasi Skills Academy', ?string $email = 'owner@kasi.test'): array
     {
         return [
-            'academy' => ['name' => $academy, 'registration_number' => '2019/123456/07'], 'name' => 'Thandi Mokoena', 'email' => $email, 'phone' => '0821234567',
+            'academy' => ['name' => $academy, 'registration_number' => '2019/123456/07', 'vat_number' => '4123456789', 'address' => self::ADDRESS], 'name' => 'Thandi Mokoena', 'email' => $email, 'phone' => '0821234567',
+            'password' => 'a-strong-pass-1', 'password_confirmation' => 'a-strong-pass-1', ...$this->codes($email),
             'centres' => [['ref' => 'c1', 'name' => 'Soweto', 'town' => 'Johannesburg'], ['ref' => 'c2', 'name' => 'Durban']],
             'cart' => [
                 ['type' => 'seats', 'centre' => 'c1', 'programme' => 'technical-support', 'seats' => 30],

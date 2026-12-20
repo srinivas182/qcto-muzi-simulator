@@ -13,7 +13,7 @@ type Bundle = { kind: string; label: string; size: number; cents: number };
 type ProgrammeRow = { code: string; title: string; prefix: string | null; min_seats: number | null; prices: Band[] };
 export type PriceListData = {
   centre_year_cents: number | null; centre_month_cents: number | null; bundles: Bundle[]; public_signup: boolean;
-  vat_rate: number; includes: string[]; programmes: ProgrammeRow[]; trial_days: number; trial_programmes: number; signup_approval: boolean;
+  vat_rate: number; includes: string[]; programmes: ProgrammeRow[]; trial_days: number; trial_programmes: number; signup_approval: boolean; signup_validate_numbers?: boolean;
 };
 
 const KEY = ['hq-price-list'] as const;
@@ -56,11 +56,12 @@ function PlanCard({ data }: { data: PriceListData }) {
   const [bundles, setBundles] = useState(data.bundles.map((b) => ({ kind: b.kind, size: b.size ? String(b.size) : '', price: toRand(b.cents) })));
   const [signup, setSignup] = useState(data.public_signup);
   const [approval, setApproval] = useState(data.signup_approval);
+  const [checkNumbers, setCheckNumbers] = useState(data.signup_validate_numbers ?? true);
   const [trialDays, setTrialDays] = useState(String(data.trial_days));
   const [trialProgrammes, setTrialProgrammes] = useState(String(data.trial_programmes));
   const save = useMutation({
     mutationFn: () => api<{ data: PriceListData }>('/platform/price-list', { method: 'PUT', body: {
-      centre_year_cents: toCents(year), centre_month_cents: toCents(month), public_signup: signup, signup_approval: approval,
+      centre_year_cents: toCents(year), centre_month_cents: toCents(month), public_signup: signup, signup_approval: approval, signup_validate_numbers: checkNumbers,
       trial_days: Number(trialDays) || 0, trial_programmes: Math.max(1, Number(trialProgrammes) || 1),
       bundles: bundles.map((b) => ({ kind: b.kind, size: Number(b.size) || 0, cents: toCents(b.price) ?? 0 })),
     } }),
@@ -101,6 +102,12 @@ function PlanCard({ data }: { data: PriceListData }) {
         <label className="mt-2 ml-6 flex items-start gap-2 text-[13px] text-ink">
           <input type="checkbox" className="mt-0.5 size-4" checked={approval} onChange={(e) => setApproval(e.target.checked)} />
           {t('pl.approval')}
+        </label>
+      )}
+      {signup && (
+        <label className="mt-2 ml-6 flex items-start gap-2 text-[13px] text-ink">
+          <input type="checkbox" className="mt-0.5 size-4" checked={checkNumbers} onChange={(e) => setCheckNumbers(e.target.checked)} />
+          {t('pl.checkNumbers')}
         </label>
       )}
       <h3 className="mt-6 text-[14px] font-bold text-ink">{t('pl.trial')}</h3>

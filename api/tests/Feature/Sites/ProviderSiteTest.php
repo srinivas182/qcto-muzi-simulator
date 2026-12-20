@@ -10,6 +10,7 @@ use App\Learning\ScenarioContent;
 use App\Models\Application;
 use App\Models\Centre;
 use App\Models\Cohort;
+use App\Models\DemoRequest;
 use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LicencePool;
@@ -17,6 +18,7 @@ use App\Models\Package;
 use App\Models\ProgrammeVersion;
 use App\Models\Tenant;
 use App\Notifications\ApplicationReceived;
+use App\Notifications\DemoRequested;
 use App\Notifications\NewApplication;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
@@ -386,6 +388,23 @@ final class ProviderSiteTest extends AccessTestCase
         // Once an academy publishes its site with the taster on, the landing page links to it.
         $this->publish();
         $this->fresh()->get('http://simuwork.test/')->assertOk();
+    }
+
+    public function test_ob1_book_a_demo_is_a_form_that_reaches_hq(): void
+    {
+        Notification::fake();
+        config(['tenancy.contact_email' => 'hello@simuwork.test']);
+        $html = (string) $this->fresh()->get('http://simuwork.test/')->assertOk()->getContent();
+        $this->assertStringContainsString('<form class="demo" method="post" action="/demo">', $html);
+        $this->assertStringContainsString('<!--email_off--><a href="mailto:hello@simuwork.test">', $html); // Cloudflare leaves it alone
+        $this->assertStringNotContainsString('href="mailto:hello@simuwork.test?subject', $html);
+        $form = ['name' => 'Lerato Dube', 'academy' => 'Bright Futures Academy', 'email' => 'lerato@bright.test', 'learners' => 120, 'message' => 'IT programmes', 'consent' => '1'];
+        $this->fresh()->post('http://simuwork.test/demo', $form + ['t' => Crypt::encryptString((string) time())])->assertOk()->assertSee('Thank you. We will be in touch.'); // too fast: a bot
+        $this->assertSame(0, DemoRequest::query()->count());
+        $this->fresh()->post('http://simuwork.test/demo', $form + ['t' => Crypt::encryptString((string) (time() - 20))])->assertOk()->assertSee('Thank you. We will be in touch.');
+        $this->assertSame(['Bright Futures Academy', 120], [DemoRequest::query()->value('academy'), DemoRequest::query()->value('learners')]);
+        Notification::assertSentOnDemand(DemoRequested::class);
+        $this->fresh()->post($this->site('/demo'), $form + ['t' => Crypt::encryptString((string) (time() - 20))])->assertNotFound(); // only on the platform's domain
     }
 
     public function test_the_academy_site_uses_its_brand_and_job_cards_and_never_shows_a_lone_number(): void

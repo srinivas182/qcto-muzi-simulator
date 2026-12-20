@@ -57,9 +57,46 @@ export default function Signups() {
           ))}
         </Card>
       )}
+      <DemoRequests />
       <InviteDrawer open={open === 'invite'} onClose={() => setOpen(null)} />
       {open !== null && open !== 'invite' && <Detail row={open} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+type Demo = { id: string; name: string; email: string; phone: string | null; academy: string; learners: number | null; message: string | null; status: 'new' | 'contacted' | 'closed'; created_at: string };
+
+/** OB-1: demo requests from the platform's landing page ("Book a demo"). */
+function DemoRequests() {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const onError = useErr();
+  const q = useQuery({ queryKey: ['demo-requests'], queryFn: async () => (await api<{ data: Demo[] }>('/platform/demo-requests')).data });
+  const set = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: Demo['status'] }) => api(`/platform/demo-requests/${id}`, { method: 'PATCH', body: { status } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['demo-requests'] }), onError,
+  });
+  const rows = q.data ?? [];
+  return (
+    <section className="mt-8" aria-label={t('su.demos')}>
+      <h2 className="mb-3 text-[16px] font-bold text-ink">{t('su.demos')} <span className="text-muted tabular-nums">{rows.filter((r) => r.status === 'new').length}</span></h2>
+      {rows.length === 0 ? <p className="text-[14px] text-muted">{t('su.noDemos')}</p> : (
+        <Card className="divide-y divide-line">
+          {rows.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+              <span className="min-w-0">
+                <span className="block text-[15px] font-semibold text-ink">{r.academy}</span>
+                <span className="block text-[13px] text-muted">{[r.name, r.email, r.phone, r.learners ? t('su.learners', { n: r.learners }) : null, new Date(r.created_at).toLocaleDateString('en-ZA')].filter(Boolean).join(' · ')}</span>
+                {r.message && <span className="mt-1 block text-[13px] text-ink">{r.message}</span>}
+              </span>
+              <select aria-label={t('su.demoStatus', { name: r.academy })} className="h-9 rounded-lg border border-line bg-surface px-2 text-[13px]" value={r.status} onChange={(e) => set.mutate({ id: r.id, status: e.target.value as Demo['status'] })}>
+                {(['new', 'contacted', 'closed'] as const).map((s) => <option key={s} value={s}>{t(`su.demo.${s}` as MessageKey)}</option>)}
+              </select>
+            </div>
+          ))}
+        </Card>
+      )}
+    </section>
   );
 }
 

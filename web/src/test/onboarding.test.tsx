@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SignupRow } from '../pages/hq/Signups';
 import { mockApi, nav, renderAt, session } from './harness';
+import { fillAcademyStep } from './onboardingSteps';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,6 +27,11 @@ describe('CP-3 set up an academy', () => {
     expect(await screen.findByDisplayValue('Kasi Skills Academy')).toBeInTheDocument();
     expect(await screen.findByLabelText('Email')).toHaveValue('owner@kasi.test');
     expect(screen.getByText('kasi-skills-academy.julocodesimulators.com')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled(); // OB-1: address, mobile, code and password first
+    await fillAcademyStep({ link: true });
+    fireEvent.change(screen.getByLabelText('Company registration number'), { target: { value: '12345' } });
+    expect(screen.getByText('Use the CIPC format, e.g. 2015/123456/07.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Company registration number'), { target: { value: '2015/123456/07' } });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.change(screen.getByLabelText('Centre 1'), { target: { value: 'Soweto' } });
     expect(screen.getByText('1 × R 12 000,00 a year')).toBeInTheDocument();
@@ -45,7 +51,9 @@ describe('CP-3 set up an academy', () => {
 
     expect(await screen.findByText('Your academy is ready')).toBeInTheDocument();
     const sent = body(calls, `/signup/link/${TOKEN}`);
-    expect(sent).toMatchObject({ academy: { name: 'Kasi Skills Academy', slug: 'kasi-skills-academy' }, name: 'Thandi Mokoena', email: null, consents: { terms: true, popia_processing: true } });
+    expect(sent).toMatchObject({ academy: { name: 'Kasi Skills Academy', slug: 'kasi-skills-academy', registration_number: '2015/123456/07', vat_number: null,
+      address: { line1: '12 Vilakazi Street', city: 'Soweto', province: 'Gauteng', postal_code: '1804', line2: null } },
+    name: 'Thandi Mokoena', email: null, phone: '082 123 4567', phone_code: '123456', email_code: null, password: 'a-strong-pass-1', consents: { terms: true, popia_processing: true } });
     expect(sent.cart).toEqual([{ type: 'seats', centre: sent.centres[0].ref, programme: 'technical-support', seats: 30 }, { type: 'bundle', kind: 'sms' }]);
   });
 

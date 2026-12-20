@@ -3,7 +3,7 @@
     $p1 = $brand['primary']; $acc = $brand['accent']; $nav = $brand['nav'];
     $t = fn (string $k, array $r = []) => __("site.{$k}", $r, 'en');
     $initials = mb_strtoupper(mb_substr($name, 0, 1).mb_substr(preg_replace('/^.*?(?=[A-Z][a-z]*$)/u', '', $name) ?: $name, 0, 1));
-    $demo = $email ? 'mailto:'.$email.'?subject='.rawurlencode('Demo of '.$name) : ($whatsapp ? 'https://wa.me/'.$whatsapp : $hq);
+    $demo = '#demo'; // OB-1: a form on this page (an email link is rewritten by Cloudflare's email protection)
     $title = $name.': workplace simulators for QCTO occupational programmes';
     $desc = 'Learners practise the real job in 3D on their phones, in their own language. Academies get attendance, assessment evidence and reports for QCTO and the SETAs.';
 @endphp
@@ -18,6 +18,16 @@
 <meta name="theme-color" content="{{ $nav }}">
 <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'SoftwareApplication', 'name' => $name, 'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Web, Android', 'description' => $desc], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
 @include('site._css', ['layout' => 'clean'])
+<style>
+  .band .w{align-items:start}
+  form.demo{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#fff;color:#14161f;border-radius:16px;padding:20px;max-width:560px;width:100%}
+  form.demo label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+  form.demo .full{grid-column:1/-1} form.demo .chk{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400}
+  form.demo input,form.demo textarea{font:inherit;font-weight:400;border:1px solid #cfd3e0;border-radius:10px;padding:10px 12px}
+  form.demo button{grid-column:1/-1;justify-self:start}
+  form.demo .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  @media (max-width:640px){form.demo{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <header class="top"><div class="w">
@@ -103,19 +113,29 @@
   </ul>
 </div></section>
 
-<section class="band"><div class="w">
-  <div><h2>See it with your own programme</h2><p>A 30-minute walk-through with your team, on your phones.</p></div>
-  <div class="cta" style="margin-top:0">
-    <a class="btn btn-a" href="{{ $demo }}">Book a demo</a>
-    @if ($whatsapp)<a class="btn btn-o" href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp us</a>@endif
+<section class="band" id="demo"><div class="w">
+  <div><h2>See it with your own programme</h2><p>A 30-minute walk-through with your team, on your phones. Tell us how to reach you and we will set a time.</p>
+    @if ($whatsapp)<p><a class="btn btn-o btn-sm" href="https://wa.me/{{ $whatsapp }}" rel="noopener">Or WhatsApp us</a></p>@endif
   </div>
+  <form class="demo" method="post" action="/demo">
+    <input type="hidden" name="t" value="{{ $form_t }}">
+    <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <label>Your name<input name="name" required minlength="2" maxlength="120" autocomplete="name"></label>
+    <label>Academy or company<input name="academy" required minlength="2" maxlength="160" autocomplete="organization"></label>
+    <label>Work email<input name="email" type="email" required maxlength="190" autocomplete="email"></label>
+    <label>Mobile (optional)<input name="phone" type="tel" maxlength="30" autocomplete="tel"></label>
+    <label>Learners a year (optional)<input name="learners" type="number" min="1" max="100000" inputmode="numeric"></label>
+    <label class="full">Anything we should know (optional)<textarea name="message" rows="3" maxlength="1000"></textarea></label>
+    <label class="full chk"><input type="checkbox" name="consent" value="1" required> We may use these details to contact you about a demo (POPIA).</label>
+    <button class="btn btn-a" type="submit">Book a demo</button>
+  </form>
 </div></section>
 </main>
 <footer class="foot"><div class="w">
   <div class="cols">
     <div><div class="brand"><span class="mono" aria-hidden="true">{{ $initials }}</span><span>{{ $name }}</span></div><p>Workplace simulators and short courses for QCTO occupational programmes.</p></div>
     <div><h3>Explore</h3><ul><li><a href="#programmes">Programmes</a></li><li><a href="#how">How it works</a></li><li><a href="#privacy">Privacy</a></li>@if ($try)<li><a href="{{ $try }}">Try a simulator</a></li>@endif</ul></div>
-    <div><h3>Contact</h3><ul>@if ($email)<li><a href="mailto:{{ $email }}">{{ $email }}</a></li>@endif @if ($whatsapp)<li><a href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp</a></li>@endif<li><a href="{{ $hq }}">Sign in</a></li></ul></div>
+    <div><h3>Contact</h3><ul><li><a href="#demo">Book a demo</a></li>@if ($email)<li><!--email_off--><a href="mailto:{{ $email }}">{{ $email }}</a><!--/email_off--></li>@endif @if ($whatsapp)<li><a href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp</a></li>@endif<li><a href="{{ $hq }}">Sign in</a></li></ul></div>
   </div>
   <div class="base">
     <span>© {{ date('Y') }} {{ $name }}</span>

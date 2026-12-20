@@ -8,6 +8,7 @@ use App\Models\Activity;
 use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,6 +26,20 @@ final class Readiness
     public const POOL = 6;
 
     public const BANK_PER_TOPIC = 30;
+
+    /**
+     * OB-1: programmes ready for learners (every topic ready, or HQ put it live as a pilot). Sign-up offers only
+     * these, so a new academy never buys a programme that shows "coming soon". Cached for five minutes.
+     *
+     * @return list<string> programme codes
+     */
+    public function liveCodes(): array
+    {
+        return Cache::remember('readiness:live-codes', 300, fn (): array => array_values(array_unique(array_merge(
+            array_column(array_filter($this->grid(), fn (array $p) => $p['status'] === 'live'), 'code'),
+            $this->context->runAs(null, fn () => Programme::query()->where('pilot_live', true)->where('status', 'active')->pluck('code')->all(), platform: true),
+        ))));
+    }
 
     /**
      * Per programme: its status and, per topic, what is live (lesson, video, guided/practice/real-job pools, quiz) and

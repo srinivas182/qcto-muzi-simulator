@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * CP-3: a new academy on its way in, from an HQ link (approved when submitted) or a public sign-up (HQ approves).
  * Platform-level: it has no academy until it is approved.
  *
+ * @property string|null $admin_password OB-1: hashed until the admin account exists
  * @property string $id
  * @property string $source
  * @property string|null $token_hash
@@ -51,9 +52,9 @@ class Signup extends Model
 
     public const REJECTED = 'rejected';
 
-    protected $fillable = ['source', 'token_hash', 'status', 'email', 'name', 'academy', 'centres', 'cart', 'quote', 'on_account', 'trial', 'reason', 'created_tenant_id', 'created_by', 'decided_by', 'submitted_at', 'decided_at', 'expires_at'];
+    protected $fillable = ['source', 'token_hash', 'status', 'email', 'name', 'academy', 'centres', 'cart', 'quote', 'on_account', 'trial', 'reason', 'created_tenant_id', 'created_by', 'decided_by', 'submitted_at', 'decided_at', 'expires_at', 'admin_password'];
 
-    protected $hidden = ['token_hash'];
+    protected $hidden = ['token_hash', 'admin_password'];
 
     protected $attributes = ['on_account' => false, 'trial' => false, 'academy' => '{}', 'centres' => '[]', 'cart' => '[]'];
 
