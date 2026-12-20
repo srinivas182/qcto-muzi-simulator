@@ -108,7 +108,7 @@ final class QctoRegister
     }
 
     /** +27825550101 → 0825550101 (QCTO: digits only). */
-    private static function localPhone(?string $p): string
+    public static function localPhone(?string $p): string
     {
         return $p === null ? '' : (str_starts_with($p, '+27') ? '0'.substr($p, 3) : preg_replace('/\D/', '', $p) ?? '');
     }
