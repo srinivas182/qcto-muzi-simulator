@@ -14,15 +14,15 @@ export function PhoneDecision({ id, name, replaces = false, active = false, inva
   const qc = useQueryClient();
   const decide = useMutation({
     mutationFn: (body: { approve: boolean; note?: string }) => api(`/attendance-devices/${id}/decide`, { method: 'POST', body }),
-    onSuccess: (_r, v) => { toast(t(v.approve ? 'at.phoneApproved' : 'at.phoneRemoved', { name })); for (const k of invalidate) void qc.invalidateQueries({ queryKey: [k] }); },
+    onSuccess: (_r, v) => { toast(t(v.approve ? 'atp.phoneApproved' : 'atp.phoneRemoved', { name })); for (const k of invalidate) void qc.invalidateQueries({ queryKey: [k] }); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
-  const no = () => { const note = window.prompt(t(active ? 'at.phoneRemoveWhy' : 'at.phoneDeclineWhy', { name })); if (note && note.trim().length >= 3) decide.mutate({ approve: false, note: note.trim() }); };
-  if (active) return <Button size="sm" variant="ghost" loading={decide.isPending} onClick={no}>{t('at.phoneRemove')}</Button>;
+  const no = () => { const note = window.prompt(t(active ? 'atp.phoneRemoveWhy' : 'atp.phoneDeclineWhy', { name })); if (note && note.trim().length >= 3) decide.mutate({ approve: false, note: note.trim() }); };
+  if (active) return <Button size="sm" variant="ghost" loading={decide.isPending} onClick={no}>{t('atp.phoneRemove')}</Button>;
   return (
     <span className="inline-flex items-center gap-1">
-      <Button size="sm" icon={<Smartphone className="size-4" />} loading={decide.isPending && decide.variables?.approve} onClick={() => decide.mutate({ approve: true })}>{t(replaces ? 'at.phoneApproveNew' : 'at.phoneApprove')}</Button>
-      <Button size="sm" variant="ghost" onClick={no}>{t('at.phoneDecline')}</Button>
+      <Button size="sm" icon={<Smartphone className="size-4" />} loading={decide.isPending && decide.variables?.approve} onClick={() => decide.mutate({ approve: true })}>{t(replaces ? 'atp.phoneApproveNew' : 'atp.phoneApprove')}</Button>
+      <Button size="sm" variant="ghost" onClick={no}>{t('atp.phoneDecline')}</Button>
     </span>
   );
 }
