@@ -10,6 +10,7 @@ use App\Models\Application;
 use App\Models\Company;
 use App\Models\CompanyAccess;
 use App\Models\Interview;
+use App\Models\InterviewNote;
 use App\Models\InterviewSlot;
 use App\Models\Project;
 use App\Models\Tenant;
@@ -43,7 +44,13 @@ final class InterviewController extends Controller
     /** The provider's view of a project's interviews and slots (all interviewers). */
     public function project(Project $project): JsonResponse
     {
-        return response()->json(['data' => $this->board($project, null)]);
+        return response()->json(['data' => $this->board($project, null, $this->viewer())]);
+    }
+
+    /** OB-5: the academy's own (admission) interviews and times, with no project or company. */
+    public function academy(): JsonResponse
+    {
+        return response()->json(['data' => $this->board(null, null, $this->viewer())]);
     }
 
     public function addSlot(Request $request): JsonResponse
@@ -68,11 +75,26 @@ final class InterviewController extends Controller
         return response()->json(['data' => ['id' => $interview->id, 'outcome' => $interview->outcome]]);
     }
 
+    public function addNote(Request $request, Interview $interview): JsonResponse
+    {
+        $d = $this->noteData($request);
+        $note = $this->interviews->addNote($interview, $d['body'] ?? null, $d['scores'] ?? null, $this->actor($request));
+
+        return response()->json(['data' => ['id' => $note->id]], 201);
+    }
+
+    public function shareNote(Request $request, InterviewNote $note): JsonResponse
+    {
+        $shared = (bool) $request->validate(['shared' => ['required', 'boolean']])['shared'];
+
+        return response()->json(['data' => ['id' => $note->id, 'shared' => $this->interviews->shareNote($note, $shared, $this->actor($request))->shared_with_company]]);
+    }
+
     // ---- The company contact's side (only its own company's slots and interviews on its project).
 
     public function companyBoard(Request $request, Project $project): JsonResponse
     {
-        return response()->json(['data' => $this->board($project, $this->access($request, $project))]);
+        return response()->json(['data' => $this->board($project, $this->access($request, $project), $this->viewer())]);
     }
 
     public function companyAddSlot(Request $request, Project $project): JsonResponse
@@ -98,18 +120,42 @@ final class InterviewController extends Controller
         return $this->outcome($request, $interview);
     }
 
-    /** @return array<string, mixed> */
-    private function board(Project $project, ?CompanyAccess $access): array
+    public function companyNote(Request $request, Project $project, Interview $interview): JsonResponse
     {
-        $interviews = Interview::query()->with(['application', 'slot', 'company'])->where('project_id', $project->id)->where('status', '!=', 'cancelled')
+        $access = $this->access($request, $project);
+        abort_unless($interview->company_id === $access->company_id && $interview->project_id === $project->id, 404);
+        $d = $this->noteData($request);
+        $note = $this->interviews->addNote($interview, $d['body'] ?? null, $d['scores'] ?? null, $this->actor($request), $access->company_id);
+
+        return response()->json(['data' => ['id' => $note->id]], 201);
+    }
+
+    /** @return array{body?: string|null, scores?: array<string, int>|null} */
+    private function noteData(Request $request): array
+    {
+        /** @var array{body?: string|null, scores?: array<string, int|null>|null} $d */
+        $d = $request->validate(['body' => ['nullable', 'string', 'max:2000'], 'scores' => ['nullable', 'array'],
+            ...array_combine(array_map(fn ($c) => "scores.{$c}", InterviewNote::CRITERIA), array_fill(0, count(InterviewNote::CRITERIA), ['nullable', 'integer', 'min:1', 'max:5']))]);
+        $scores = isset($d['scores']) ? array_map('intval', array_filter($d['scores'], fn ($v) => $v !== null)) : null;
+
+        return ['body' => $d['body'] ?? null, 'scores' => $scores];
+    }
+
+    /** @return array<string, mixed> */
+    private function board(?Project $project, ?CompanyAccess $access, ?string $viewer = null): array
+    {
+        $interviews = Interview::query()->with(['application', 'slot', 'company', 'notes.author', 'notes.company'])->where('project_id', $project?->id)->where('status', '!=', 'cancelled')
             ->when($access !== null, fn ($q) => $q->where('company_id', $access?->company_id))->latest()->get();
-        $slots = InterviewSlot::query()->where('project_id', $project->id)->where('starts_at', '>', now()->subDay())
+        $slots = InterviewSlot::query()->where('project_id', $project?->id)->where('starts_at', '>', now()->subDay())
             ->when($access !== null, fn ($q) => $q->where('company_id', $access?->company_id))->orderBy('starts_at')->get();
 
         return [
-            'interviews' => $interviews->map(fn (Interview $i) => ['id' => $i->id, 'name' => $i->application->first_names.' '.$i->application->surname, 'status' => $i->status,
+            'free' => $slots->filter(fn (InterviewSlot $s) => $s->starts_at->isFuture() && $s->company_id === null
+                && $interviews->where('slot_id', $s->id)->where('status', 'booked')->count() < $s->capacity)->count(),
+            'interviews' => $interviews->map(fn (Interview $i) => ['id' => $i->id, 'application_id' => $i->application_id, 'name' => $i->application->first_names.' '.$i->application->surname, 'status' => $i->status,
                 'outcome' => $i->outcome, 'company' => $i->company?->name, 'slot' => $i->slot !== null ? Interviews::slot($i->slot) : null,
-                'screening' => $i->screening !== null ? ['score' => $i->screening['score'], 'of' => $i->screening['of']] : null, 'opened' => $i->verified_at !== null])->values()->all(),
+                'screening' => $i->screening !== null ? ['score' => $i->screening['score'], 'of' => $i->screening['of']] : null, 'opened' => $i->verified_at !== null,
+                'notes' => $notes = Interviews::notes($i, $access?->company_id, $viewer), 'average' => Interviews::average($notes)])->values()->all(),
             'slots' => $slots->map(fn (InterviewSlot $s) => Interviews::slot($s) + ['capacity' => $s->capacity, 'booked' => $interviews->where('slot_id', $s->id)->where('status', '!=', 'cancelled')->count(),
                 'company_id' => $s->company_id])->values()->all(),
         ];
@@ -130,6 +176,13 @@ final class InterviewController extends Controller
     private function access(Request $request, Project $project): CompanyAccess
     {
         return $this->companies->accessFor($this->actor($request), $project);
+    }
+
+    private function viewer(): ?string
+    {
+        $id = auth()->id();
+
+        return is_string($id) ? $id : null;
     }
 
     private function actor(Request $request): User

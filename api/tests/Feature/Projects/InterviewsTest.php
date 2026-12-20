@@ -9,6 +9,7 @@ use App\Models\Application;
 use App\Models\Centre;
 use App\Models\CompanyAccess;
 use App\Models\Interview;
+use App\Notifications\PlatformMessage;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
@@ -125,5 +126,61 @@ final class InterviewsTest extends AccessTestCase
         [, $lebone] = $this->person($this->lebone, 'tp_admin');
         $this->fresh()->getJson($this->url("/interview/{$token}", 'lebone.simuwork.test'))->assertNotFound();
         $this->fresh()->getJson($this->url("/projects/{$this->project}/interviews", 'lebone.simuwork.test'), $this->h($lebone))->assertNotFound();
+    }
+
+    public function test_academy_interviews_have_their_own_times_online_links_after_booking_and_a_personal_email(): void
+    {
+        // OB-5: an admission interview (no project) sees only the academy's own times, never a project's.
+        $this->fresh()->postJson($this->url('/interview-slots'), ['project_id' => $this->project, 'starts_at' => '2027-03-11 10:00', 'place' => 'Project room'], $this->h($this->tp))->assertCreated();
+        $this->fresh()->getJson($this->url('/interviews'), $this->h($this->tp))->assertOk()->assertJsonPath('data.free', 0);
+        $this->fresh()->postJson($this->url('/interview-slots'), ['starts_at' => '2027-03-12 09:00', 'place' => 'http://meet'], $this->h($this->tp))->assertUnprocessable(); // a broken link
+        $online = $this->fresh()->postJson($this->url('/interview-slots'), ['starts_at' => '2027-03-12 09:00', 'minutes' => 20, 'place' => 'https://meet.google.com/abc-defg-hij'], $this->h($this->tp))
+            ->assertCreated()->assertJsonPath('data.online', true)->json('data.id');
+        $this->fresh()->getJson($this->url('/interviews'), $this->h($this->tp))->assertOk()->assertJsonPath('data.free', 1);
+
+        $url = $this->fresh()->postJson($this->url("/applications/{$this->application}/interview"), [], $this->h($this->tp))->assertCreated()->json('data.url');
+        Notification::assertSentOnDemand(PlatformMessage::class, fn (PlatformMessage $m) => $m->greeting === 'Hi Sipho,' && str_contains($m->subject, 'Sipho, choose your interview time') && $m->actionUrl === $url);
+        $token = (string) substr($url, strrpos($url, '/') + 1);
+        $this->fresh()->getJson($this->url("/interview/{$token}"))->assertOk()->assertJsonPath('data.first_name', 'Sipho')->assertJsonStructure(['data' => ['brand' => ['colour', 'initials']]]);
+        $this->fresh()->postJson($this->url("/interview/{$token}/code"))->assertOk();
+        $session = $this->fresh()->postJson($this->url("/interview/{$token}/verify"), ['code' => $this->lastCode(self::PHONE)])->json('data.session');
+        $h = ['X-Interview-Session' => $session, 'Accept' => 'application/json'];
+        $view = $this->fresh()->getJson($this->url("/interview/{$token}/view"), $h)->assertOk()->assertJsonPath('data.kind', 'academy')->json('data');
+        $this->assertSame([[$online, true, '']], array_map(fn ($s) => [$s['id'], $s['online'], $s['place']], $view['slots'])); // the link waits for the booking
+        $this->fresh()->postJson($this->url("/interview/{$token}/book"), ['slot_id' => $online], $h)->assertOk()->assertJsonPath('data.booked.place', 'https://meet.google.com/abc-defg-hij');
+
+        // The reminder carries the join button.
+        Carbon::setTestNow('2027-03-11 07:00:00');
+        $this->artisan('projects:remind')->assertSuccessful();
+        Notification::assertSentOnDemand(PlatformMessage::class, fn (PlatformMessage $m) => str_starts_with($m->subject, 'Reminder') && $m->actionText === 'Join the interview');
+    }
+
+    public function test_interview_notes_stay_with_the_academy_unless_shared_and_the_company_sees_its_own(): void
+    {
+        $slot = $this->fresh()->postJson($this->url("/company/projects/{$this->project}/slots"), ['starts_at' => '2027-03-10 10:00', 'place' => 'Vodacom World, Midrand'], $this->h($this->contact))->json('data.id');
+        $this->fresh()->postJson($this->url("/applications/{$this->application}/interview"), ['project_id' => $this->project, 'company_id' => $this->company], $this->h($this->tp))->assertCreated();
+        $id = $this->fresh()->getJson($this->url("/projects/{$this->project}/interviews"), $this->h($this->tp))->json('data.interviews.0.id');
+
+        $this->fresh()->postJson($this->url("/interviews/{$id}/notes"), [], $this->h($this->tp))->assertUnprocessable();
+        $this->fresh()->postJson($this->url("/interviews/{$id}/notes"), ['scores' => ['communication' => 6]], $this->h($this->tp))->assertUnprocessable();
+        $mine = $this->fresh()->postJson($this->url("/interviews/{$id}/notes"), ['body' => 'Quiet but sharp.', 'scores' => ['communication' => 3, 'attitude' => 5]], $this->h($this->tp))->assertCreated()->json('data.id');
+        $this->fresh()->postJson($this->url("/company/projects/{$this->project}/interviews/{$id}/notes"), ['body' => 'Good fit for the help desk.', 'scores' => ['computer' => 4]], $this->h($this->contact))->assertCreated();
+        $this->assertAudited('interview.note_added');
+
+        // The company sees only its own note until the academy shares one.
+        $notes = fn () => $this->fresh()->getJson($this->url("/company/projects/{$this->project}/interviews"), $this->h($this->contact))->json('data.interviews.0.notes');
+        $this->assertSame(['Good fit for the help desk.'], array_column($notes(), 'body'));
+        $this->fresh()->patchJson($this->url("/interview-notes/{$mine}"), ['shared' => true], $this->h($this->tp))->assertOk()->assertJsonPath('data.shared', true);
+        $this->assertSame(['Quiet but sharp.', 'Good fit for the help desk.'], array_column($notes(), 'body'));
+
+        // The academy sees both, with the average score, on the board and on the application.
+        $this->fresh()->getJson($this->url("/projects/{$this->project}/interviews"), $this->h($this->tp))->assertJsonPath('data.interviews.0.average', 4);
+        $app = collect($this->fresh()->getJson($this->url('/applications'), $this->h($this->tp))->json('data'))->firstWhere('id', $this->application);
+        $this->assertCount(2, $app['interview']['notes']);
+        $this->assertNotNull($slot);
+
+        // Another academy cannot reach the notes.
+        [, $lebone] = $this->person($this->lebone, 'tp_admin');
+        $this->fresh()->postJson($this->url("/interviews/{$id}/notes", 'lebone.simuwork.test'), ['body' => 'x'], $this->h($lebone))->assertNotFound();
     }
 }

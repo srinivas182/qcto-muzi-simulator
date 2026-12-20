@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Identity;
 
 use App\Models\Invitation;
+use App\Models\Role;
+use App\Models\User;
 use App\Notifications\InvitationLink;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
@@ -20,7 +22,11 @@ final class InvitationMail
     public static function send(Invitation $invitation, string $academy, string $url): void
     {
         try {
-            Notification::route('mail', mb_strtolower(trim((string) $invitation->email)))->notify(new InvitationLink($academy, $url, $invitation->id));
+            // OB-5: a personal invitation: the person's name, their role, and who invited them.
+            $role = $invitation->role === 'learner' ? 'learner' : Role::query()->where('key', $invitation->role)->value('name'); // a learner gets a welcome
+            $inviter = $invitation->invited_by !== null ? User::query()->whereKey($invitation->invited_by)->value('name') : null;
+            Notification::route('mail', mb_strtolower(trim((string) $invitation->email)))->notify(new InvitationLink($academy, $url, $invitation->id,
+                $invitation->name !== '' ? $invitation->name : null, is_string($role) ? $role : null, is_string($inviter) ? $inviter : null));
             $invitation->forceFill(['email_sent_at' => now(), 'email_failed_at' => null, 'email_error' => null])->save();
         } catch (Throwable $e) {
             report($e);

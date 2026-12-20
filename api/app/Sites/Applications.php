@@ -7,6 +7,7 @@ namespace App\Sites;
 use App\Apply\ApplyId;
 use App\Apply\Contracts;
 use App\Apply\IdReader;
+use App\Apply\Interviews;
 use App\Audit\AuditLogger;
 use App\Cohorts\Enrolments;
 use App\Identity\PhoneNumber;
@@ -354,9 +355,10 @@ final class Applications
             'checks' => $a->checks ?? [], 'has_id_document' => $a->id_document_path !== null, 'has_certified_copy' => $a->certified_copy_path !== null,
             'certified_same' => $a->certified_copy_path !== null && $a->certified_copy_path === $a->id_document_path, 'has_cv' => $a->cv_path !== null, // 20 Dec 2026
             'certified_on' => $a->certified_on?->toDateString(),
-            'interview' => ($i = Interview::query()->with(['slot', 'company'])->where('application_id', $a->id)->where('status', '!=', 'cancelled')->latest()->first()) === null ? null
+            'interview' => ($i = Interview::query()->with(['slot', 'company', 'notes.author', 'notes.company'])->where('application_id', $a->id)->where('status', '!=', 'cancelled')->latest()->first()) === null ? null
                 : ['status' => $i->status, 'outcome' => $i->outcome, 'company' => $i->company?->name, 'starts_at' => $i->slot?->starts_at->toIso8601String(),
-                    'screening' => $i->screening !== null ? $i->screening['score'].'/'.$i->screening['of'] : null], // U7-3b
+                    'screening' => $i->screening !== null ? $i->screening['score'].'/'.$i->screening['of'] : null, // U7-3b
+                    'id' => $i->id, 'notes' => $notes = Interviews::notes($i, null, is_string(auth()->id()) ? (string) auth()->id() : null), 'average' => Interviews::average($notes)], // OB-5
         ];
     }
 }

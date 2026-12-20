@@ -10,7 +10,7 @@ use Illuminate\Notifications\Notification;
 
 final class ResetPasswordLink extends Notification
 {
-    use Queueable;
+    use Greets, Queueable;
 
     public function __construct(public readonly string $url) {}
 
@@ -24,9 +24,9 @@ final class ResetPasswordLink extends Notification
     {
         return (new MailMessage)
             ->subject('Reset your password')
+            ->greeting($this->greet($notifiable))
             ->line('We received a request to reset your password.')
             ->action('Choose a new password', $this->url)
-            ->line('This link expires in 60 minutes. If you did not ask for it, you can ignore this email.')
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+            ->line('This link expires in 60 minutes. If you did not ask for it, you can ignore this email.');
     }
 }

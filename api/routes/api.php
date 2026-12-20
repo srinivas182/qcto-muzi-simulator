@@ -287,6 +287,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/projects/{project}/slots', [InterviewController::class, 'companyAddSlot'])->whereUuid('project')->middleware('throttle:60,1')->name('slots.store');
                 Route::delete('/projects/{project}/slots/{slot}', [InterviewController::class, 'companyRemoveSlot'])->whereUuid(['project', 'slot'])->name('slots.destroy');
                 Route::post('/projects/{project}/interviews/{interview}/outcome', [InterviewController::class, 'companyOutcome'])->whereUuid(['project', 'interview'])->name('interviews.outcome');
+                Route::post('/projects/{project}/interviews/{interview}/notes', [InterviewController::class, 'companyNote'])->whereUuid(['project', 'interview'])->middleware('throttle:60,1')->name('interviews.notes'); // OB-5
                 Route::put('/projects/{project}/learners/{enrolment}/placement', [CompanyPortalController::class, 'place'])->whereUuid(['project', 'enrolment'])->middleware('throttle:60,1')->name('place');
             });
             // U7-5b: exit by route, the exit verification application and the SETA query tracker.
@@ -387,9 +388,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/signature-requests/{signature}/in-person', [ContractController::class, 'inPerson'])->whereUuid('signature')->middleware('throttle:20,1')->name('signatures.in-person');
                 Route::post('/applications/{application}/interview', [InterviewController::class, 'invite'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.interview'); // U7-3b
                 Route::get('/projects/{project}/interviews', [InterviewController::class, 'project'])->whereUuid('project')->name('projects.interviews');
+                Route::get('/interviews', [InterviewController::class, 'academy'])->name('interviews.academy'); // OB-5: admission interviews
                 Route::post('/interview-slots', [InterviewController::class, 'addSlot'])->middleware('throttle:60,1')->name('interview-slots.store');
                 Route::delete('/interview-slots/{slot}', [InterviewController::class, 'removeSlot'])->whereUuid('slot')->name('interview-slots.destroy');
                 Route::post('/interviews/{interview}/outcome', [InterviewController::class, 'outcome'])->whereUuid('interview')->name('interviews.outcome');
+                Route::post('/interviews/{interview}/notes', [InterviewController::class, 'addNote'])->whereUuid('interview')->middleware('throttle:60,1')->name('interviews.notes'); // OB-5
+                Route::patch('/interview-notes/{note}', [InterviewController::class, 'shareNote'])->whereUuid('note')->name('interview-notes.share');
                 Route::get('/applications/{application}/documents/{which}', [ApplicationController::class, 'document'])->whereUuid('application')->whereIn('which', ['id', 'certified', 'cv'])->middleware(['permission:learners.reveal_id', 'throttle:30,1'])->name('applications.document'); // U7-3a
                 Route::post('/applications/{application}/accept', [ApplicationController::class, 'accept'])->whereUuid('application')->middleware('throttle:30,1')->name('applications.accept');
             });

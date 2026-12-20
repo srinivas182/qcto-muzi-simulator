@@ -15,7 +15,7 @@ use Illuminate\Notifications\Notification;
  */
 final class WeeklyDigest extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Greets, Queueable;
 
     /**
      * @param  array{active: int, runs: int, attendance: int|null, competent: int}  $week
@@ -32,6 +32,7 @@ final class WeeklyDigest extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $m = (new MailMessage)->subject("{$this->academy}: your week in numbers")
+            ->greeting($this->greet($notifiable))
             ->line("Learners active: {$this->week['active']} · Simulator runs: {$this->week['runs']} · Attendance: ".($this->week['attendance'] === null ? '–' : $this->week['attendance'].'%')." · Competent decisions: {$this->week['competent']}.");
         if ($this->people === []) {
             $m->line('Nobody needs extra help this week. Well done.');
@@ -42,6 +43,6 @@ final class WeeklyDigest extends Notification implements ShouldQueue
             }
         }
 
-        return $m->action('Open the reports', $this->url)->line('You can switch this email off in Academy settings.')->salutation('Developed and Maintained by Mayura Consultancy Services');
+        return $m->action('Open the reports', $this->url)->line('You can switch this email off in Academy settings.');
     }
 }

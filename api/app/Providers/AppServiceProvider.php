@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Authorization\PermissionRegistry;
 use App\Identity\Messaging\CodeDelivery;
 use App\Identity\Messaging\CodeSender;
+use App\Mail\MailBrand;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Notifications\InvitationLink;
@@ -17,6 +18,7 @@ use App\Tenancy\Dns\SystemDnsResolver;
 use App\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\SentMessage;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
@@ -27,6 +29,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
 use Symfony\Component\Mailer\Transport\Dsn;
+use Symfony\Component\Mime\Address;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -59,6 +62,18 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(NotificationSending::class, function (NotificationSending $e): void {
             if ($e->channel === 'mail') {
                 $this->app->make(MailSettings::class)->refresh();
+            }
+        });
+        // OB-5: an academy's email shows the academy as the sender's name ("Mayura Academy via Julo Code Simulators");
+        // the address stays the platform's authenticated one, so it is delivered.
+        Event::listen(MessageSending::class, function (MessageSending $e): void {
+            $brand = MailBrand::current();
+            $from = $e->message->getFrom()[0] ?? null;
+            if ($brand['academy'] && $from !== null) {
+                $e->message->from(new Address($from->getAddress(), $brand['name'].' via '.config('app.name')));
+                if ($brand['email'] !== null && $e->message->getReplyTo() === []) {
+                    $e->message->replyTo(new Address($brand['email'], $brand['name'])); // replies reach the academy, not no-reply
+                }
             }
         });
         $this->app->booted(function (): void {

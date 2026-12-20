@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notification;
 /** U7-2a: a SETA date on a project is 14 or 3 days away (or a tranche's evidence is not complete). */
 final class ProjectDeadlineReminder extends Notification
 {
-    use Queueable;
+    use Greets, Queueable;
 
     public function __construct(public readonly string $subject, public readonly string $body, public readonly string $url) {}
 
@@ -23,7 +23,6 @@ final class ProjectDeadlineReminder extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->subject($this->subject)->line($this->body)->action('Open the project', $this->url)
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+        return (new MailMessage)->subject($this->subject)->greeting($this->greet($notifiable))->line($this->body)->action('Open the project', $this->url);
     }
 }

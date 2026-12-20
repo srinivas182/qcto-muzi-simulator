@@ -1,17 +1,19 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Mail, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
+import { CalendarClock, Download, Mail, MessageCircle, Phone, Search, UserPlus } from 'lucide-react';
 import { Link } from 'react-router';
 import { APPLICATION_STATUSES, whatsappLink, type ApplicationsPage, type ApplicationStatus, type SiteApplication } from '@simuwork/core';
 import { useSignedIn } from '../../app/access';
 import { Badge, Button, Card, Drawer, EmptyState, inputClass, PageHeader, Skeleton, useToast, cx } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { PdfPreview } from '../../components/documents/PdfPreview';
+import { InterviewNotes } from '../../components/interviews/InterviewNotes';
 import { useI18n } from '../../lib/i18n';
 import { relativeTime } from '../../lib/time';
 
 const TONE: Record<ApplicationStatus, 'brand' | 'warning' | 'success' | 'neutral' | 'danger'> = { new: 'brand', contacted: 'warning', accepted: 'success', waitlist: 'neutral', declined: 'danger' };
 const DAY = 86_400_000;
+const InterviewBoard = lazy(() => import('./InterviewBoard'));
 
 /** Sprint 10.3: applications from the provider's website, worked through as a simple pipeline. */
 export default function Applications() {
@@ -19,6 +21,7 @@ export default function Applications() {
   const [status, setStatus] = useState<ApplicationStatus | ''>('');
   const [term, setTerm] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [times, setTimes] = useState(false); // OB-5: the academy's own interview times
   const params = new URLSearchParams({ ...(status ? { status } : {}), ...(term.trim() ? { q: term.trim() } : {}) }).toString();
   const q = useQuery({ queryKey: ['applications', params], queryFn: () => api<ApplicationsPage>(`/applications${params ? `?${params}` : ''}`), placeholderData: keepPreviousData });
   const total = useMemo(() => (q.data ? Object.values(q.data.counts).reduce((a, b) => a + b, 0) : 0), [q.data]);
@@ -27,7 +30,15 @@ export default function Applications() {
   return (
     <div className="sw-in">
       <PageHeader title={t('nav.admin.applications')} lead={t('apl.lead')}
-        actions={<Button variant="secondary" icon={<Download className="size-4" />} onClick={() => downloadFile(`/applications.csv${status ? `?status=${status}` : ''}`, 'applications.csv')}>{t('apl.csv')}</Button>} />
+        actions={<>
+          <Button variant="secondary" icon={<CalendarClock className="size-4" />} onClick={() => setTimes(true)}>{t('ivs.openTimes')}</Button>
+          <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => downloadFile(`/applications.csv${status ? `?status=${status}` : ''}`, 'applications.csv')}>{t('apl.csv')}</Button>
+        </>} />
+      {times && (
+        <Drawer open onClose={() => setTimes(false)} title={t('ivs.academyTitle')}>
+          <Suspense fallback={<Skeleton className="h-40 rounded-xl" />}><InterviewBoard company={false} bare /></Suspense>
+        </Drawer>
+      )}
       {(q.data?.counts.new ?? 0) > 0 && status !== 'new' && (
         <button type="button" onClick={() => setStatus('new')} className="mb-4 flex w-full items-center gap-3 rounded-xl border border-[#F04438]/30 bg-[#FEF3F2] px-4 py-3 text-left text-[14px] font-semibold text-[#B42318]">
           <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[#F04438] px-2 text-[12px] font-bold leading-6 text-white">{q.data!.counts.new}</span>
@@ -227,6 +238,9 @@ function InterviewInvite({ app }: { app: SiteApplication }) {
   const [company, setCompany] = useState('');
   const projects = useQuery({ queryKey: ['projects'], retry: false, queryFn: async () => (await api<{ data: { projects: { id: string; name: string; status: string }[] } }>('/projects')).data.projects });
   const companies = useQuery({ queryKey: ['project-companies', project], enabled: project !== '', queryFn: async () => (await api<{ data: { companies: { id: string; name: string }[] } }>(`/projects/${project}/companies`)).data.companies });
+  const board = useQuery({ queryKey: ['interviews', project ? `/projects/${project}` : ''], enabled: !company, retry: false,
+    queryFn: async () => (await api<{ data: { free: number } }>(`${project ? `/projects/${project}` : ''}/interviews`)).data });
+  const [times, setTimes] = useState(false);
   const invite = useMutation({
     mutationFn: () => api<{ data: { channel: string } }>(`/applications/${app.id}/interview`, { method: 'POST', body: { project_id: project || null, company_id: company || null } }),
     onSuccess: () => { toast(t('ivs.invited')); void qc.invalidateQueries({ queryKey: ['applications'] }); },
@@ -237,6 +251,7 @@ function InterviewInvite({ app }: { app: SiteApplication }) {
     <div className="space-y-2 rounded-xl border border-line p-3 text-[13px]" aria-label={t('ivs.interview')}>
       <p className="font-semibold text-ink">{t('ivs.interview')}</p>
       {iv && <p>{t(`ivs.s.${iv.status}` as 'ivs.s.invited')}{iv.company ? ` · ${iv.company}` : ''}{iv.starts_at ? ` · ${new Date(iv.starts_at).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}{iv.screening ? ` · ${t('ivs.screeningShort', { score: iv.screening })}` : ''}{iv.outcome ? ` · ${t(`ivs.o.${iv.outcome}` as 'ivs.o.appointed')}` : ''}</p>}
+      {iv?.id && <InterviewNotes notes={iv.notes ?? []} average={iv.average ?? null} post={`/interviews/${iv.id}/notes`} company={false} hasCompany={iv.company !== null} />}
       {(!iv || iv.status === 'invited') && (
         <div className="flex flex-wrap items-end gap-2">
           {(projects.data ?? []).length > 0 && (
@@ -252,6 +267,11 @@ function InterviewInvite({ app }: { app: SiteApplication }) {
           <Button size="sm" variant="secondary" loading={invite.isPending} onClick={() => invite.mutate()}>{t(iv ? 'ivs.reinvite' : 'ivs.invite')}</Button>
         </div>
       )}
+      {(!iv || iv.status === 'invited') && !company && board.data?.free === 0 && (
+        <p role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-[#FFF4E0] p-2 text-[#8A5A00]">{t('ivs.noFree')}
+          <button type="button" className="font-semibold underline" onClick={() => setTimes(true)}>{t('ivs.addTime')}</button></p>
+      )}
+      {times && <Suspense fallback={<Skeleton className="h-40 rounded-xl" />}><div className="border-t border-line pt-3"><InterviewBoard company={false} projectId={project || undefined} bare /></div></Suspense>}
     </div>
   );
 }

@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notification;
 /** Reminds the provider's admins that a cohort's QCTO enrolment upload is due or late. */
 final class QctoDeadlineReminder extends Notification
 {
-    use Queueable;
+    use Greets, Queueable;
 
     public function __construct(
         public readonly string $subject,
@@ -27,7 +27,6 @@ final class QctoDeadlineReminder extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->subject($this->subject)->line($this->body)->action('Open the cohort', $this->url)
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+        return (new MailMessage)->subject($this->subject)->greeting($this->greet($notifiable))->line($this->body)->action('Open the cohort', $this->url);
     }
 }

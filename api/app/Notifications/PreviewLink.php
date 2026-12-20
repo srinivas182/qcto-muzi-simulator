@@ -30,7 +30,6 @@ final class PreviewLink extends Notification implements ShouldQueue
         $t = fn (string $k): string => (string) __("site.{$k}", ['academy' => $this->academy, 'name' => $this->name, 'programme' => $this->programme], $this->lang);
 
         return (new MailMessage)->subject($t('preview_subject'))->greeting($t('mail_hello'))->line($t('preview_body'))
-            ->action($t('preview_action'), $this->url)->line($t('preview_note'))
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+            ->action($t('preview_action'), $this->url)->line($t('preview_note'));
     }
 }
