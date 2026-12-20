@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Application from 'expo-application';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Check, Languages, LogOut, Moon, WifiOff } from '../../src/ui/icons';
+import { BellRing, Check, FileText, Languages, LogOut, Moon, WifiOff } from '../../src/ui/icons';
 import { LOCALES, type LearnHomeData, type Locale } from '@simuwork/core';
 import { api } from '../../src/lib/api';
 import { useAcademy } from '../../src/lib/academy';
@@ -45,6 +45,11 @@ export default function Me() {
       <SectionLabel>{t('m.me.academy')}</SectionLabel>
       <Card style={{ paddingVertical: 0 }}>
         <Row icon={<AcademyMark name={academy?.branding.display_name ?? ''} logo={academy?.branding.logo_url} size={36} />} label={academy?.branding.display_name ?? ''} detail={t('m.academy.change')} onPress={() => void leave(true)} last />
+      </Card>
+
+      <SectionLabel>{t('wal.title')}</SectionLabel>
+      <Card style={{ paddingVertical: 0 }}>
+        <Row icon={icon(FileText)} label={t('wal.entry')} detail={t('wal.rowDetail')} onPress={() => router.push('/documents')} last />
       </Card>
 
       <SectionLabel>{t('m.me.appearance')}</SectionLabel>

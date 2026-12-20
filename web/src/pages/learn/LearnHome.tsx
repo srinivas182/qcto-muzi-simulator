@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Box, Check, MessageSquare, ClipboardCheck, ClipboardList, Lock, Monitor, Play, PlayCircle, QrCode, Radio, Sparkles, Target, Users, Wifi } from 'lucide-react';
+import { ArrowRight, Box, Check, MessageSquare, ClipboardCheck, ClipboardList, FileText, Lock, Monitor, Play, PlayCircle, QrCode, Radio, Sparkles, Target, Users, Wifi } from 'lucide-react';
 import type { CourseAssessmentStage, LearnEnrolment, LearnHomeData, LearnPath, LearnRewards, PathUnit, TopicStep } from '@simuwork/core';
 import { useMessages } from '../../components/shell/LearnerBar';
 import { ChallengeCard } from '../../components/course/ChallengeCard';
@@ -34,6 +34,8 @@ export default function LearnHome() {
     <div className="sw-in mx-auto max-w-[1180px]">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-[28px] font-bold tracking-tight text-ink">{t(greetingKey(now.getHours()), { name: first })}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+        <Link to="/learn/documents" className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-ink hover:border-brand/50"><FileText className="size-4 text-brand" aria-hidden />{t('wal.entry')}</Link>
         {data?.learner && data.learner.qcto_missing > 0 && (
           <Link to="/learn/details" className="flex items-center gap-2 rounded-full border border-[#F5C26B] bg-[#FFF7E6] px-3.5 py-1.5 text-[13px] text-[#7A4A00] hover:brightness-[0.98] dark:border-[#9A5B00] dark:bg-[#9A5B00]/20 dark:text-[#F5C26B]">
             <ClipboardList className="size-4 shrink-0" />
@@ -41,6 +43,7 @@ export default function LearnHome() {
             <ArrowRight className="size-3.5 shrink-0" />
           </Link>
         )}
+        </div>
       </div>
 
       <InductionPrompt />

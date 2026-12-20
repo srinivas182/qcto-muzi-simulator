@@ -11,6 +11,8 @@ export { default as Check } from 'lucide-react-native/icons/check';
 export { default as ChevronRight } from 'lucide-react-native/icons/chevron-right';
 export { default as CircleUserRound } from 'lucide-react-native/icons/circle-user-round';
 export { default as Download } from 'lucide-react-native/icons/download';
+export { default as FileText } from 'lucide-react-native/icons/file-text';
+export { default as PenLine } from 'lucide-react-native/icons/pen-line';
 export { default as GraduationCap } from 'lucide-react-native/icons/graduation-cap';
 export { default as House } from 'lucide-react-native/icons/house';
 export { default as Languages } from 'lucide-react-native/icons/languages';
