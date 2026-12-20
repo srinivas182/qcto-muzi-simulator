@@ -123,6 +123,10 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   // Workshop sounds (W2.1): what each move sounds like, from what it changed. A buzz on mistakes (Android).
   const [sound, setSound] = useState(savedSound);
   const last = useRef(s);
+  const wrongRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (s.feedback?.kind === 'wrong') wrongRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [s.feedback]);
   useEffect(() => {
     const prev = last.current;
     last.current = s;
@@ -374,6 +378,16 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     );
   }
 
+  // 20 Dec 2026 (Srini: "I need to scroll up to see Not quite"): in a conversation the feedback sits right under the
+  // chat, next to the reply box, and it scrolls into view whenever it appears.
+  const wrongBox = s.feedback?.kind === 'wrong' ? (
+    <div ref={wrongRef} role="alert" className="flex scroll-mt-24 items-start gap-3 rounded-xl border border-[#F5C2C3] bg-[#FDECEC] p-3 text-[14px] text-[#7F1D1D]">
+      <p className="flex-1"><b>{t('sim.wrong')} </b>{s.feedback.message}</p>
+      {mode === 'practice' && !guided && <Button size="sm" variant="secondary" onClick={() => { ask('why'); dispatch({ type: 'dismiss' }); }}>{t('sim.why')}</Button>}
+      <Button size="sm" variant="secondary" onClick={() => dispatch({ type: 'dismiss' })}>{t('sim.ok')}</Button>
+    </div>
+  ) : null;
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
@@ -428,16 +442,11 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           )}
         </div>
       )}
-      {s.feedback?.kind === 'wrong' && (
-        <div role="alert" className="flex items-start gap-3 rounded-xl border border-[#F5C2C3] bg-[#FDECEC] p-3 text-[14px] text-[#7F1D1D]">
-          <p className="flex-1"><b>{t('sim.wrong')} </b>{s.feedback.message}</p>
-          {mode === 'practice' && !guided && <Button size="sm" variant="secondary" onClick={() => { ask('why'); dispatch({ type: 'dismiss' }); }}>{t('sim.why')}</Button>}
-          <Button size="sm" variant="secondary" onClick={() => dispatch({ type: 'dismiss' })}>{t('sim.ok')}</Button>
-        </div>
-      )}
+      {!talk && wrongBox}
       {s.holding && <p className="flex items-center gap-2 rounded-xl bg-brand-soft px-3 py-2 text-[14px] text-ink"><Hand className="size-4 text-brand" />{t('sim.holding', { name: name(s.holding).toLowerCase() })}</p>}
 
       {talk && <Talk scene={content.scene} state={s} line={step.type === 'choose' ? step.line || null : null} />}
+      {talk && wrongBox}
       {canSay && step.type === 'choose' && (
         <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); say(); }}>
           <label htmlFor="sw-say" className="text-[14px] font-semibold text-ink">{t('sim.talk.say')}</label>

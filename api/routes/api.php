@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\Auth\InvitationController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
+use App\Http\Controllers\Api\V1\Auth\SignInMethodsController;
 use App\Http\Controllers\Api\V1\Auth\TwoFactorController;
 use App\Http\Controllers\Api\V1\Billing\BillingSettingsController;
 use App\Http\Controllers\Api\V1\Billing\GatewaySettingsController;
@@ -142,6 +143,10 @@ $authRoutes = function (bool $platform): void {
         Route::post('/auth/logout', [AccountController::class, 'logout'])->name('auth.logout');
         Route::post('/auth/consents', [AccountController::class, 'consent'])->name('auth.consents');
         Route::get('/auth/sessions', [AccountController::class, 'sessions'])->name('auth.sessions');
+        Route::get('/auth/sign-in-methods', [SignInMethodsController::class, 'show'])->name('auth.methods'); // OB-5c
+        Route::put('/auth/password', [SignInMethodsController::class, 'password'])->middleware('throttle:10,1')->name('auth.password.set');
+        Route::post('/auth/email/code', [SignInMethodsController::class, 'emailCode'])->middleware('throttle:6,1')->name('auth.email.code');
+        Route::put('/auth/email', [SignInMethodsController::class, 'email'])->middleware('throttle:10,1')->name('auth.email.set');
         Route::delete('/auth/sessions/{id}', [AccountController::class, 'revokeSession'])->name('auth.sessions.revoke');
         Route::post('/auth/two-factor', [TwoFactorController::class, 'enable'])->name('auth.two-factor.enable');
         Route::post('/auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('auth.two-factor.confirm');
@@ -454,6 +459,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/learners/import', [LearnerController::class, 'import'])->middleware('throttle:20,1')->name('learners.import');
                 Route::patch('/learners/{learner}', [LearnerController::class, 'update'])->whereUuid('learner')->name('learners.update');
                 Route::post('/learners/{learner}/invite', [LearnerController::class, 'invite'])->whereUuid('learner')->middleware('throttle:30,1')->name('learners.invite');
+                Route::post('/learners/{learner}/password-link', [LearnerController::class, 'passwordLink'])->whereUuid('learner')->middleware('throttle:10,1')->name('learners.password-link'); // OB-5c
                 Route::post('/learners/{learner}/status', [LearnerController::class, 'status'])->whereUuid('learner')->name('learners.status');
             });
             Route::middleware('permission:classes.view')->group(function (): void {

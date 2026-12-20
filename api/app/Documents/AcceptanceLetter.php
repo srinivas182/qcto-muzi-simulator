@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Documents;
 
+use App\Mail\MailBrand;
 use App\Models\Enrolment;
 use App\Models\IssuedDocument;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\AcceptanceLetterIssued;
+use App\Tenancy\DomainService;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
@@ -48,9 +50,9 @@ final class AcceptanceLetter
             $previous->update(['withdrawn_at' => now(), 'withdrawn_reason' => "Replaced by {$doc->number}"]);
         }
         if ($send && $e->learner->email !== null) {
-            Notification::route('mail', $e->learner->email)->notify(new AcceptanceLetterIssued(
-                $tenant->legal_name ?: $tenant->name, $e->learner->first_names, $e->programme->title, $doc->number, $pdf,
-            ));
+            MailBrand::as($tenant, fn () => Notification::route('mail', (string) $e->learner->email)->notify(new AcceptanceLetterIssued(
+                $tenant->name, $e->learner->first_names, $e->programme->title, $doc->number, $pdf, 'https://'.DomainService::primaryHost($tenant).'/learn',
+            )));
         }
 
         return $doc;

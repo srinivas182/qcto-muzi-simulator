@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { CheckCircle2, Copy, Eye, FileUp, MessageCircle, Plus, Search, Send, UserMinus, UserPlus, Users } from 'lucide-react';
+import { CheckCircle2, Copy, Eye, FileUp, MessageCircle, Plus, Search, Send, UserMinus, UserPlus, Users, KeyRound } from 'lucide-react';
 import { checkSaId, HOME_LANGUAGES, type ImportReport, type LearnerItem, type LearnerStatus, type QctoDetails, intlLocale } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, cx, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, Switch, useToast } from '../../components/ui';
@@ -176,6 +176,11 @@ function LearnerDrawer({ learner, manage, reveal, onClose }: { learner: LearnerI
     onSuccess: (r, id) => { setLink({ id, ...r.data }); toast(t(`lrn.sent.${r.data.channel}` as MessageKey)); },
     onError: (e) => toast(firstError(e, t('common.error')), 'error'),
   });
+  const pwLink = useMutation({ // OB-5c: a joined learner gets a link to choose a password
+    mutationFn: (id: string) => api<{ data: { sent_to: string } }>(`/learners/${id}/password-link`, { method: 'POST' }),
+    onSuccess: (r) => toast(t('acct.linkSent', { email: r.data.sent_to })),
+    onError: (e) => toast(firstError(e, t('common.error')), 'error'),
+  });
   const status = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => api(`/learners/${id}/status`, { method: 'POST', body: { active } }),
     onSuccess: done,
@@ -225,6 +230,9 @@ function LearnerDrawer({ learner, manage, reveal, onClose }: { learner: LearnerI
                 {learner.phone && <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-surface-2"><MessageCircle className="size-4" />WhatsApp</a>}
               </div>
             </div>
+          )}
+          {learner.status === 'active' && (
+            <Button variant="secondary" className="w-full" icon={<KeyRound className="size-4" />} loading={pwLink.isPending} onClick={() => pwLink.mutate(learner.id)}>{t('acct.sendLink')}</Button>
           )}
           {learner.status === 'inactive'
             ? <Button variant="secondary" className="w-full" loading={status.isPending} onClick={() => status.mutate({ id: learner.id, active: true })}>{t('lrn.activate')}</Button>

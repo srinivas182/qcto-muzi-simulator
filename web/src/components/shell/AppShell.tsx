@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AccessGuard } from '../../app/access';
 import { api } from '../../lib/api';
 import { activeItem, sections, intlLocale } from '@simuwork/core';
-import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
+import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, KeyRound, LogOut, Menu, Search, ShieldAlert } from 'lucide-react';
 import { AREA } from '../../lib/area';
 import { navIcon } from '../../lib/icons';
 import { LOCALES, sectionKey, useI18n, type Locale } from '../../lib/i18n';
@@ -342,6 +342,7 @@ export function AppShell({ session }: { session: Session }) {
                     <div className="truncate text-[12px] text-muted">{session.user.email ?? session.user.phone}</div>
                   </div>
                   <div className="pt-1">
+                    <MenuItem icon={<KeyRound className="size-4" />} onClick={() => navigate('/account')}>{t('acct.menu')}</MenuItem>
                     <MenuItem icon={<Compass className="size-4" />} onClick={() => window.dispatchEvent(new Event(TOUR_EVENT))}>{t('tour.replay')}</MenuItem>
                     <MenuItem icon={<LogOut className="size-4" />} onClick={doSignOut}>{t('common.signOut')}</MenuItem>
                   </div>

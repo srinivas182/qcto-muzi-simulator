@@ -37,4 +37,16 @@ final class PhoneNumberTest extends TestCase
     {
         $this->assertSame('+27 •• ••• 4567', PhoneNumber::mask('+27821234567'));
     }
+
+    public function test_known_countries_need_the_right_number_of_digits(): void
+    {
+        // OB-5c (Srini): an Indian number with 4 digits missing was saved and could never sign in.
+        $this->assertNull(PhoneNumber::normalise('+913511765'));
+        $this->assertNull(PhoneNumber::normalise('+91 5113511765')); // Indian mobiles start 6-9
+        $this->assertSame('+919113511765', PhoneNumber::normalise('+91 91135 11765'));
+        $this->assertSame('+263771234567', PhoneNumber::normalise('+263 77 123 4567'));
+        $this->assertNull(PhoneNumber::normalise('+26377123'));
+        $this->assertSame('+14155550100', PhoneNumber::normalise('+1 415 555 0100'));
+        $this->assertSame('+33612345678', PhoneNumber::normalise('+33 6 12 34 56 78')); // other countries: the general check
+    }
 }

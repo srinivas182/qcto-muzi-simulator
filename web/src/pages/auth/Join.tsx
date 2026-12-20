@@ -26,10 +26,11 @@ export default function Join() {
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(''); // OB-5c: optional for someone invited by phone
   const [agreed, setAgreed] = useState<Record<string, boolean>>({});
   const send = useMutation({ mutationFn: () => api(`/invitations/${token}/code`, { method: 'POST' }), onSuccess: () => setSent(true) });
   const accept = useMutation({
-    mutationFn: () => api(`/invitations/${token}/accept`, { method: 'POST', body: { code: code || null, password: password || null, consents: Object.fromEntries(PURPOSES.map((p) => [p, agreed[p] === true])), client: 'web' } }),
+    mutationFn: () => api(`/invitations/${token}/accept`, { method: 'POST', body: { code: code || null, password: password || null, ...(email.trim() ? { email: email.trim() } : {}), consents: Object.fromEntries(PURPOSES.map((p) => [p, agreed[p] === true])), client: 'web' } }),
     onSuccess: async () => {
       const s = (await api<{ data: Session }>(areaPrefix() + '/session')).data;
       await refresh();
@@ -57,6 +58,14 @@ export default function Join() {
                   <Field label={t('auth.code')} hint={t('auth.codeSent', { to: i.sent_to })} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="[&_input]:text-center [&_input]:text-[22px] [&_input]:font-semibold [&_input]:tracking-[0.5em]" />
                   <TestCodeHint onUse={setCode} />
+                  <details className="rounded-xl border border-line p-3 text-[14px]">
+                    <summary className="cursor-pointer font-semibold text-ink">{t('acct.joinOptional')}</summary>
+                    <div className="mt-3 space-y-3">
+                      <p className="text-[13px] text-muted">{t('acct.joinHint')}</p>
+                      <Field label={t('acct.joinEmail')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                      <Field label={t('acct.joinPassword')} hint={t('acct.newHint')} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                    </div>
+                  </details>
                 </>
               )
             ) : (
@@ -71,7 +80,7 @@ export default function Join() {
                   </label>
                 ))}
                 {(accept.isError || send.isError) && <p role="alert" className="rounded-xl bg-[#FDECEC] px-3.5 py-2.5 text-[14px] font-medium text-[#B42328]">{err(accept.error ?? send.error)}</p>}
-                <Button type="submit" size="lg" className="w-full" loading={accept.isPending} disabled={!allAgreed || (i.method === 'phone' ? code.length < 6 : password.length < 10)}>{t('auth.joinAccept')}</Button>
+                <Button type="submit" size="lg" className="w-full" loading={accept.isPending} disabled={!allAgreed || (i.method === 'phone' ? code.length < 6 || (password !== '' && password.length < 10) : password.length < 10)}>{t('auth.joinAccept')}</Button>
               </>
             )}
           </form>

@@ -87,13 +87,27 @@ final class InvitationService
     }
 
     /**
-     * @param  array{code?: string|null, password?: string|null, consents: array<string, bool>}  $input
+     * @param  array{code?: string|null, password?: string|null, email?: string|null, consents: array<string, bool>}  $input
      */
     public function accept(Invitation $invitation, array $input, Request $request): User
     {
         foreach (array_keys($this->consents->current()) as $purpose) {
             if (($input['consents'][$purpose] ?? false) !== true) {
                 throw ValidationException::withMessages(["consents.{$purpose}" => 'Please read and accept to continue.']);
+            }
+        }
+
+        // OB-5c (Srini): someone invited by phone may also choose a password (and add an email to reset it), so they
+        // can sign in without waiting for a code. Both are optional; the phone code keeps working.
+        $extraPassword = $invitation->phone !== null && ($input['password'] ?? '') !== '' ? (string) $input['password'] : null;
+        if ($extraPassword !== null && strlen($extraPassword) < 10) {
+            throw ValidationException::withMessages(['password' => 'Choose a password of at least 10 characters, or leave it empty.']);
+        }
+        $email = $invitation->email;
+        if ($invitation->phone !== null && ($input['email'] ?? '') !== '') {
+            $email = mb_strtolower(trim((string) $input['email']));
+            if (User::query()->whereRaw('lower(email) = ?', [$email])->exists()) {
+                throw ValidationException::withMessages(['email' => 'This email is already used by another account here. Use another, or leave it empty.']);
             }
         }
 
@@ -105,12 +119,12 @@ final class InvitationService
             throw ValidationException::withMessages(['password' => 'Choose a password of at least 10 characters.']);
         }
 
-        return DB::transaction(function () use ($invitation, $input, $request): User {
+        return DB::transaction(function () use ($invitation, $input, $request, $email, $extraPassword): User {
             $user = User::query()->create([
                 'name' => $invitation->name,
                 'phone' => $invitation->phone,
-                'email' => $invitation->email,
-                'password' => $invitation->phone === null ? $input['password'] : null,
+                'email' => $email,
+                'password' => $invitation->phone === null ? $input['password'] : $extraPassword,
                 'phone_verified_at' => $invitation->phone !== null ? now() : null,
                 'email_verified_at' => $invitation->phone === null ? now() : null,
             ]);

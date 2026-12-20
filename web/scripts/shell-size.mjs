@@ -23,7 +23,7 @@ const EDITOR_KB = 110;
 const EDITOR = /^assets\/editor-[\w-]+\.js$/;
 const MAP_KB = 50;
 const MAP = /^assets\/leaflet-[\w-]+\.js$/;
-const LANGUAGE = /^assets\/lang-(zu|af|xh)-(learner|play|staff|qa|flow|hq|hqcode|sims)-[\w-]+\.js$/;
+const LANGUAGE = /^assets\/lang-(zu|af|xh)-(learner|account|play|staff|qa|flow|hq|hqcode|sims)-[\w-]+\.js$/;
 
 const kb = (f) => gzipSync(readFileSync(join(dist, f))).length / 1024;
 const html = readFileSync(join(dist, 'index.html'), 'utf8');

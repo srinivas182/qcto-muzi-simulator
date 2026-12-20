@@ -11,6 +11,7 @@ describe('language parts', () => {
     it(`${lang}: the learner, staff and HQ parts together are the whole file, with no overlap`, () => {
       const src = readFileSync(`${core}/${lang}.ts`, 'utf8');
       const learner = splitLocale(src, 'learner');
+      const account = splitLocale(src, 'account'); // OB-5c: joining, consent and account settings
       const play = splitLocale(src, 'play');
       const staff = splitLocale(src, 'staff');
       const qa = splitLocale(src, 'qa');
@@ -18,13 +19,14 @@ describe('language parts', () => {
       const hq = splitLocale(src, 'hq');
       const hqcode = splitLocale(src, 'hqcode');
       const sims = splitLocale(src, 'sims'); // U2-4c: the Technical Support desks' words load with the desks
-      expect(Object.keys(learner).filter((k) => k in play || k in staff || k in qa || k in flow || k in hq || k in hqcode || k in sims)).toEqual([]);
+      expect(Object.keys(learner).filter((k) => k in account || k in play || k in staff || k in qa || k in flow || k in hq || k in hqcode || k in sims)).toEqual([]);
       expect(Object.keys(play).filter((k) => k in sims)).toEqual([]);
       expect(sims['tsd.win.scan']).toBeTruthy();
       expect(Object.keys(hq).filter((k) => k in hqcode)).toEqual([]);
       expect(hqcode['cj.check']).toBeTruthy();
       expect(play['sim.showMe']).toBeTruthy();
-      expect([...Object.keys(learner), ...Object.keys(play), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(flow), ...Object.keys(hq), ...Object.keys(hqcode), ...Object.keys(sims)].sort()).toEqual(Object.keys(en).sort());
+      expect(account['consent.terms']).toBeTruthy();
+      expect([...Object.keys(learner), ...Object.keys(account), ...Object.keys(play), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(flow), ...Object.keys(hq), ...Object.keys(hqcode), ...Object.keys(sims)].sort()).toEqual(Object.keys(en).sort());
       expect(qa['rv.signOff']).toBeTruthy();
       expect(flow['pj.title']).toBeTruthy();
       expect(Object.keys(qa).filter((k) => k in flow)).toEqual([]);
@@ -38,7 +40,7 @@ describe('language parts', () => {
     const files = [...readdirSync(`${dir}/pages/learn`, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx')).map((f) => `${dir}/pages/learn/${f}`), `${dir}/components/qcto/QctoDetailsDrawer.tsx`];
     const keys = files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\bt\('([a-z][\w.]+)'/g)].map((m) => m[1]!));
     expect(keys.length).toBeGreaterThan(20);
-    expect(keys.filter((k) => partOf(k) !== 'learner' && partOf(k) !== 'play')).toEqual([]); // both always load (the sims part loads with the desks)
+    expect(keys.filter((k) => partOf(k) !== 'learner' && partOf(k) !== 'account' && partOf(k) !== 'play')).toEqual([]); // both always load (the sims part loads with the desks)
   });
 
   it('provider screens never need the HQ part', () => {

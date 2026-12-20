@@ -7,6 +7,7 @@ namespace Tests\Feature\Learners;
 use App\Identity\ConsentService;
 use App\Models\Learner;
 use App\Models\User;
+use App\Notifications\PlatformMessage;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -129,6 +130,21 @@ final class LearnerTest extends AccessTestCase
         $this->assertSame('active', $learner->status);
         $this->assertNotNull($learner->user_id);
         $this->assertTrue(app(TenantContext::class)->runAs($this->ubuntu, fn () => User::query()->findOrFail($learner->user_id)->hasPermission('learning.use')));
+    }
+
+    public function test_staff_send_a_joined_learner_a_link_to_choose_a_password(): void
+    {
+        // OB-5c: not before they joined; with an email on file, a branded link goes out and is audited.
+        $id = $this->add(['email' => 'sipho@example.test'])->json('data.id');
+        $this->fresh()->postJson($this->url("/learners/{$id}/password-link"), [], $this->bearer($this->admin))->assertUnprocessable()->assertJsonValidationErrors('learner');
+        $token = basename((string) $this->fresh()->postJson($this->url("/learners/{$id}/invite"), [], $this->bearer($this->admin))->json('data.url'));
+        $this->fresh()->postJson($this->url("/invitations/{$token}/code"))->assertStatus(202);
+        $consents = array_fill_keys(array_keys(app(ConsentService::class)->current()), true);
+        $this->fresh()->postJson($this->url("/invitations/{$token}/accept"), ['code' => $this->lastCode('+27825550101'), 'consents' => $consents])->assertSuccessful();
+
+        $this->fresh()->postJson($this->url("/learners/{$id}/password-link"), [], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.sent_to', 'sipho@example.test');
+        Notification::assertSentOnDemand(PlatformMessage::class, fn (PlatformMessage $m, array $c, object $to) => $to->routes['mail'] === 'sipho@example.test' && str_contains((string) $m->actionUrl, '/reset-password?token='));
+        $this->assertAudited('learners.password_link');
     }
 
     public function test_deactivating_a_learner_signs_them_out_and_staff_without_rights_cannot_add(): void

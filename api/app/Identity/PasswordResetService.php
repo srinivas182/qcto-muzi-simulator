@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\HqWelcome;
 use App\Notifications\PlatformMessage;
 use App\Notifications\ResetPasswordLink;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -83,5 +84,21 @@ final class PasswordResetService
         $user->tokens()->delete();
         $reset->forceFill(['used_at' => now()])->save();
         app(AuditLogger::class)->record('auth.password_reset', $user, null, [], $user);
+    }
+
+    /**
+     * OB-5c: staff send a learner a link to choose a password (for a learner who signs in with a phone code and
+     * wants a password, or who is stuck). Valid for 3 days; uses the learner's email on the account or learner record.
+     */
+    public function setupLink(User $user, string $email, string $baseUrl, string $academy): void
+    {
+        $token = Str::random(48);
+        $reset = new PasswordReset(['user_id' => $user->id, 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(3)]);
+        $reset->tenant_id = $user->tenant_id;
+        $reset->save();
+        $first = trim((string) (preg_split('/\s+/', trim((string) $user->name))[0] ?? ''));
+        Notification::route('mail', $email)->notify(new PlatformMessage("Choose a password for {$academy}", $first !== '' ? "Hi {$first}," : 'Hello,',
+            ["**{$academy}** sent you a link to choose a password. With a password you can sign in with your email, without waiting for a code on your phone.", 'Your phone code keeps working too.'],
+            'Choose my password', rtrim($baseUrl, '/').'/reset-password?token='.$token, ['The link works for 3 days. If you did not expect it, you can ignore this email.']));
     }
 }

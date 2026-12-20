@@ -117,7 +117,7 @@ final class LoginController extends Controller
         $phone = PhoneNumber::normalise((string) $request->input('phone'));
 
         if ($phone === null) {
-            throw ValidationException::withMessages(['phone' => 'Enter a valid mobile number, e.g. 082 123 4567.']);
+            throw ValidationException::withMessages(['phone' => 'Enter a valid mobile number, e.g. 082 123 4567. For a number outside South Africa, start with its country code, e.g. +91 98765 43210.']);
         }
 
         return $phone;

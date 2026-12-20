@@ -10,6 +10,18 @@ namespace App\Identity;
  */
 final class PhoneNumber
 {
+    /**
+     * Digits after the country code for the countries our learners and staff come from (longest code first):
+     * [allowed lengths, pattern the national number must match or null].
+     *
+     * @var array<int, array{0: list<int>, 1: string|null}>
+     */
+    private const LENGTHS = [
+        263 => [[9], null], 267 => [[7, 8], null], 266 => [[8], null], 268 => [[8], null], 258 => [[8, 9], null],
+        264 => [[8, 9], null], 260 => [[9], null], 265 => [[7, 9], null], 254 => [[9], null], 234 => [[8, 10], null],
+        27 => [[9], null], 91 => [[10], '/^[6-9]/'], 44 => [[10], null], 1 => [[10], null],
+    ];
+
     public static function normalise(string $input, string $defaultCountryCode = '27'): ?string
     {
         $digits = preg_replace('/\D+/', '', $input) ?? '';
@@ -34,9 +46,16 @@ final class PhoneNumber
             return null;
         }
 
-        // South African mobile/landline numbers have 9 digits after the country code.
-        if (str_starts_with($digits, '27') && strlen($digits) !== 11) {
-            return null;
+        // OB-5c (Srini: "+913511765" was accepted for an Indian number missing 4 digits): known countries must have
+        // the right number of digits after the country code.
+        foreach (self::LENGTHS as $cc => $rule) {
+            if (str_starts_with($digits, (string) $cc)) {
+                $national = substr($digits, strlen((string) $cc));
+                if (! in_array(strlen($national), $rule[0], true) || ($rule[1] !== null && preg_match($rule[1], $national) !== 1)) {
+                    return null;
+                }
+                break;
+            }
         }
 
         return '+'.$digits;

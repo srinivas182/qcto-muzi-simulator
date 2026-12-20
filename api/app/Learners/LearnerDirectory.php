@@ -268,7 +268,7 @@ final class LearnerDirectory
         $phoneRaw = trim((string) ($in['phone'] ?? ''));
         $clean['phone'] = $phoneRaw === '' ? null : PhoneNumber::normalise($phoneRaw);
         if ($phoneRaw !== '' && $clean['phone'] === null) {
-            $errors['phone'] = 'Enter a valid mobile number, for example 082 123 4567.';
+            $errors['phone'] = 'Enter a valid mobile number, for example 082 123 4567, or with its country code, e.g. +91 98765 43210. Check that no digits are missing.';
         } elseif ($clean['phone'] !== null && Learner::query()->withoutGlobalScope('centre')->where('phone', $clean['phone'])->when($existing, fn ($q) => $q->whereKeyNot($existing->id))->exists()) {
             $errors['phone'] = 'Another learner already has this mobile number.';
         }

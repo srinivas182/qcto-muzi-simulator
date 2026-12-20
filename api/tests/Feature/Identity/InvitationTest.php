@@ -114,4 +114,24 @@ final class InvitationTest extends IdentityTestCase
 
         $this->getJson($this->url('/invitations/'.$invite['token']))->assertStatus(422);
     }
+
+    public function test_a_phone_invited_learner_may_add_an_email_and_password_and_then_sign_in_or_reset_by_email(): void
+    {
+        $invite = $this->invite();
+        $this->postJson($this->url('/invitations/'.$invite['token'].'/code'))->assertStatus(202);
+        $code = $this->lastCode('+27821234567');
+        $base = ['code' => $code, 'consents' => ['terms' => true, 'popia_processing' => true]];
+        $this->postJson($this->url('/invitations/'.$invite['token'].'/accept'), $base + ['password' => 'short'])->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->postJson($this->url('/invitations/'.$invite['token'].'/accept'), $base + ['email' => 'Thandi@Example.com', 'password' => 'a-long-passphrase'])->assertCreated();
+
+        $this->postJson($this->url('/auth/login'), ['email' => 'thandi@example.com', 'password' => 'a-long-passphrase'])->assertOk()->assertJsonStructure(['token']);
+        $this->postJson($this->url('/auth/otp/request'), ['phone' => '0821234567'])->assertStatus(202); // the phone code still works
+    }
+
+    public function test_joining_by_phone_without_email_or_password_still_works(): void
+    {
+        $invite = $this->invite();
+        $this->postJson($this->url('/invitations/'.$invite['token'].'/code'))->assertStatus(202);
+        $this->postJson($this->url('/invitations/'.$invite['token'].'/accept'), ['code' => $this->lastCode('+27821234567'), 'email' => '', 'password' => '', 'consents' => ['terms' => true, 'popia_processing' => true]])->assertCreated();
+    }
 }
