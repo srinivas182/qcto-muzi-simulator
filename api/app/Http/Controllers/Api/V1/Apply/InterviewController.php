@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Apply;
 
+use App\Apply\ApplyId;
 use App\Apply\Interviews;
+use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\Company;
@@ -16,9 +18,11 @@ use App\Models\Project;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Projects\Companies;
+use App\Sites\Openings;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 
 /**
@@ -130,6 +134,19 @@ final class InterviewController extends Controller
         return response()->json(['data' => ['id' => $note->id]], 201);
     }
 
+    /** OB-7: the applicant's CV for the host company, only when the applicant agreed to share it (audited). */
+    public function companyCv(Request $request, Project $project, Interview $interview): Response
+    {
+        $access = $this->access($request, $project);
+        abort_unless($interview->company_id === $access->company_id && $interview->project_id === $project->id, 404);
+        $app = $interview->application;
+        abort_unless(Openings::cvSharedWith($app, Company::query()->find($access->company_id)), 404);
+        app(AuditLogger::class)->record('applications.cv_viewed_by_company', $app, null, ['company' => $access->company_id], $this->actor($request));
+        $file = ApplyId::open((string) $app->cv_path);
+
+        return response($file['data'], 200, ['Content-Type' => $file['mime'], 'Content-Disposition' => 'inline; filename="cv-'.$app->id_last4.'"', 'Cache-Control' => 'private, no-store']);
+    }
+
     /** @return array{body?: string|null, scores?: array<string, int>|null} */
     private function noteData(Request $request): array
     {
@@ -155,7 +172,10 @@ final class InterviewController extends Controller
             'interviews' => $interviews->map(fn (Interview $i) => ['id' => $i->id, 'application_id' => $i->application_id, 'name' => $i->application->first_names.' '.$i->application->surname, 'status' => $i->status,
                 'outcome' => $i->outcome, 'company' => $i->company?->name, 'slot' => $i->slot !== null ? Interviews::slot($i->slot) : null,
                 'screening' => $i->screening !== null ? ['score' => $i->screening['score'], 'of' => $i->screening['of']] : null, 'opened' => $i->verified_at !== null,
-                'notes' => $notes = Interviews::notes($i, $access?->company_id, $viewer), 'average' => Interviews::average($notes)])->values()->all(),
+                'notes' => $notes = Interviews::notes($i, $access?->company_id, $viewer), 'average' => Interviews::average($notes),
+                // OB-7: a company sees a CV link only when the applicant agreed to share it with them.
+                'cv' => $access === null ? $i->application->cv_path !== null : Openings::cvSharedWith($i->application, $i->company),
+                'opening' => $i->application->opening_id !== null ? $i->application->opening?->title : null])->values()->all(),
             'slots' => $slots->map(fn (InterviewSlot $s) => Interviews::slot($s) + ['capacity' => $s->capacity, 'booked' => $interviews->where('slot_id', $s->id)->where('status', '!=', 'cancelled')->count(),
                 'company_id' => $s->company_id])->values()->all(),
         ];

@@ -14,7 +14,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       // Sprint 10: providers' public websites are rendered by the API server.
-      '^/($|\\?|programmes/|apply|terms$|privacy$|sitemap\\.xml|robots\\.txt)': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '^/($|\\?|programmes/|openings|apply|terms$|privacy$|sitemap\\.xml|robots\\.txt)': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       '/storage': { target: 'http://127.0.0.1:8000', changeOrigin: false },
     },
     allowedHosts: ['.localhost', '.simuwork.test'],

@@ -103,6 +103,7 @@ use App\Http\Controllers\Api\V1\Reports\MictSheetController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Sites\ApplicationController;
+use App\Http\Controllers\Api\V1\Sites\OpeningController;
 use App\Http\Controllers\Api\V1\Sites\PreviewSignupController;
 use App\Http\Controllers\Api\V1\Sites\SiteAdminController;
 use App\Http\Controllers\Api\V1\Sites\TasterController;
@@ -298,6 +299,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/projects/{project}/slots', [InterviewController::class, 'companyAddSlot'])->whereUuid('project')->middleware('throttle:60,1')->name('slots.store');
                 Route::delete('/projects/{project}/slots/{slot}', [InterviewController::class, 'companyRemoveSlot'])->whereUuid(['project', 'slot'])->name('slots.destroy');
                 Route::post('/projects/{project}/interviews/{interview}/outcome', [InterviewController::class, 'companyOutcome'])->whereUuid(['project', 'interview'])->name('interviews.outcome');
+                Route::get('/projects/{project}/interviews/{interview}/cv', [InterviewController::class, 'companyCv'])->whereUuid(['project', 'interview'])->middleware('throttle:30,1')->name('interviews.cv'); // OB-7: only with the applicant's consent
                 Route::post('/projects/{project}/interviews/{interview}/notes', [InterviewController::class, 'companyNote'])->whereUuid(['project', 'interview'])->middleware('throttle:60,1')->name('interviews.notes'); // OB-5
                 Route::put('/projects/{project}/learners/{enrolment}/placement', [CompanyPortalController::class, 'place'])->whereUuid(['project', 'enrolment'])->middleware('throttle:60,1')->name('place');
             });
@@ -388,6 +390,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::middleware('permission:learners.manage')->group(function (): void { // Sprint 10.3: applications from the website
                 Route::get('/applications', [ApplicationController::class, 'index'])->name('applications.index');
+                Route::get('/openings', [OpeningController::class, 'index'])->name('openings.index'); // OB-7: learnership openings
+                Route::post('/openings', [OpeningController::class, 'store'])->middleware('throttle:30,1')->name('openings.store');
+                Route::patch('/openings/{opening}', [OpeningController::class, 'update'])->whereUuid('opening')->middleware('throttle:60,1')->name('openings.update');
                 Route::get('/preview-signups', [PreviewSignupController::class, 'index'])->name('preview-signups.index'); // C6b: free sign-ups from the Try page
                 Route::get('/applications.csv', [ApplicationController::class, 'csv'])->middleware('throttle:20,1')->name('applications.csv');
                 Route::patch('/applications/{application}', [ApplicationController::class, 'update'])->whereUuid('application')->name('applications.update');

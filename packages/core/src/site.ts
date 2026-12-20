@@ -64,12 +64,26 @@ export interface SiteApplication {
   interview?: { status: 'invited' | 'booked' | 'done'; outcome: string | null; company: string | null; starts_at: string | null; screening: string | null;
     /** OB-5: interviewers' notes and the average 1-5 score */
     id?: string; notes?: { id: string; by: string | null; company: string | null; body: string | null; scores: Record<string, number> | null; shared: boolean; mine: boolean; at: string }[]; average?: number | null } | null;
+  /** OB-7: the learnership opening it came through, and whether the applicant agreed to share the CV with the host company. */
+  opening?: { id: string; title: string; project: string | null } | null;
+  cv_shared?: boolean;
 }
+
+/** OB-7: a learnership opening with its own page and apply link. */
+export interface Opening {
+  id: string; slug: string; title: string; summary: string | null; requirements: string | null; seats: number | null; closes_on: string | null;
+  status: 'draft' | 'open' | 'closed'; taking: boolean; programme: { code: string; title: string };
+  project: { id: string; name: string; seta: string; type: string } | null; company: { id: string; name: string } | null; centre: { id: string; name: string } | null;
+  applications: number; new: number; cv_shared: number; path: string; apply_path: string;
+}
+export interface OpeningProject { id: string; name: string; seta: string; type: string; programme_ids: string[]; allowance_cents: number | null; companies: { id: string; name: string }[] }
 
 export interface ApplicationsPage {
   data: SiteApplication[];
   counts: Record<ApplicationStatus, number>;
   classes: { id: string; name: string; programme: string; starts_on: string }[];
+  /** OB-7 */
+  openings?: { id: string; title: string; status: Opening['status'] }[];
 }
 
 /** wa.me wants the number in international form without "+" or spaces. */

@@ -147,6 +147,7 @@ input:focus,select:focus{border-color:var(--p);outline:2px solid color-mix(in sr
 .ap-contact{margin-top:24px;padding-top:18px;border-top:1px solid rgba(255,255,255,.16);display:grid;gap:4px;font-size:15px}
 .ap-contact a{color:#fff;text-decoration:none;opacity:.9}
 @media(max-width:959px){.ap-side{padding:22px}.ap-sum,.ap-points,.ap-contact{display:none}.ap-prog{font-size:24px}}
+.ap-opening{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--p);background:color-mix(in srgb,var(--p) 7%,#fff);border-radius:14px;padding:12px 14px;margin:0 0 16px}.ap-opening span{color:var(--ink2);font-size:14px}.ap-fixed{margin:4px 0 0;padding:11px 14px;border-radius:12px;background:#f3f4f6;font-weight:600}
 .ap-card{background:#fff;border:1px solid var(--line);border-radius:var(--rl);padding:22px 18px;box-shadow:0 18px 40px -28px rgba(13,18,48,.35)}
 @media(min-width:640px){.ap-card{padding:36px 40px}}
 .ap-steps{list-style:none;margin:0 0 24px;padding:0;display:flex;gap:8px;flex-wrap:wrap}

@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MapPin, Trash2, Video } from 'lucide-react';
+import { FileUser, MapPin, Trash2, Video } from 'lucide-react';
 import { Badge, Button, Card, cx, Field, useToast } from '../../components/ui';
-import { api, ApiError } from '../../lib/api';
+import { api, ApiError, apiBlobGet } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { intlLocale } from '@simuwork/core';
 import { InterviewNotes, type InterviewNote } from '../../components/interviews/InterviewNotes';
 
 type Slot = { id: string; starts_at: string; minutes: number; place: string; online: boolean; capacity: number; booked: number; company_id: string | null };
-type Row = { id: string; name: string; status: 'invited' | 'booked' | 'done'; outcome: string | null; company: string | null; slot: { starts_at: string; place: string } | null; screening: { score: number; of: number } | null; opened: boolean; notes: InterviewNote[]; average: number | null };
+type Row = { id: string; name: string; status: 'invited' | 'booked' | 'done'; outcome: string | null; company: string | null; slot: { starts_at: string; place: string } | null; screening: { score: number; of: number } | null; opened: boolean; notes: InterviewNote[]; average: number | null; cv?: boolean; opening?: string | null };
 type Board = { free: number; interviews: Row[]; slots: Slot[] };
 const OUTCOMES = ['appointed', 'reserve', 'declined', 'no_show'] as const;
 
@@ -46,6 +46,10 @@ export default function InterviewBoard({ projectId, company, bare = false }: { p
             <span>
               <span className="font-semibold text-ink">{i.name}</span>
               {i.company && !company && <span className="text-muted"> · {i.company}</span>}
+              {i.opening && <span className="text-muted"> · {i.opening}</span>}
+              {/* OB-7: a company opens a CV only when the applicant agreed to share it with them */}
+              {company && i.cv && <button type="button" onClick={() => void apiBlobGet(`${base}/interviews/${i.id}/cv`).then((b) => window.open(URL.createObjectURL(b), '_blank', 'noopener')).catch(() => toast(t('common.error'), 'error'))}
+                className="ml-2 inline-flex items-center gap-1 font-semibold text-brand hover:underline"><FileUser className="size-3.5" aria-hidden />{t('opn.viewCv')}</button>}
               <span className="block text-muted">{i.slot ? `${when(i.slot.starts_at)} · ${i.slot.place}` : t(i.opened ? 'ivs.openedNoTime' : 'ivs.notOpened')}{i.screening ? ` · ${t('ivs.screening', { score: i.screening.score, of: i.screening.of })}` : ''}</span>
             </span>
             {i.outcome ? <Badge tone={i.outcome === 'appointed' ? 'success' : i.outcome === 'reserve' ? 'warning' : 'neutral'}>{t(`ivs.o.${i.outcome}` as 'ivs.o.appointed')}</Badge> : (
