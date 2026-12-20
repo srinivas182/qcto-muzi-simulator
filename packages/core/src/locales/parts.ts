@@ -15,7 +15,7 @@ export const LEARNER_PREFIXES = ['common', 'nav', 'auth', 'm', 'home', 'lh', 'jo
 export const PLAY_PREFIXES = ['sim', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv2', 'iv', 'sg', 'wal'] as const; // 'wal' (SF-4e-2): the learner's documents (web and app) // 'iv' (U7-3b): an applicant's interview page (public) // 'rv2' (U5-4c): review mode // 'ca' (U2-2): the mid-course and final assessments // 'pc' (U1-2): the public phone check page
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
-export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'r2', 'pstat', 'ust'] as const;
+export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'r2', 'pstat', 'ust', 'adr'] as const;
 
 /** P2b-2: the coding job form in Scenario Studio (and V-1..3: classroom videos, 'cv'). Loaded with the HQ part, kept apart so neither file passes 15 KB. */
 export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt', 'pl', 'su'] as const; // 'su' (CP-3): HQ's sign-ups // 'pl' (CP-2): HQ's price list // 'rd' (U4-1): readiness; 'bq' (U6): build controls and the import plan

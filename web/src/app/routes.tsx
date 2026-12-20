@@ -5,7 +5,29 @@ import { RootLayout } from './RootLayout';
 import { RouteError, ShellSkeleton } from './states';
 
 type Module = { default: React.ComponentType };
-const page = (load: () => Promise<Module>) => async () => ({ Component: (await load()).default });
+/**
+ * After a deploy, a tab opened on the old version asks for page files that no longer exist. Reload once (not in a
+ * loop) to pick up the new version instead of showing the error page (20 Dec 2026, Srini's HQ Providers report).
+ */
+export function reloadForNewVersion(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem('sw-version-reload') ?? 0);
+    if (Date.now() - last < 60_000) return false;
+    sessionStorage.setItem('sw-version-reload', String(Date.now()));
+  } catch {
+    return false;
+  }
+  location.reload();
+  return true;
+}
+const page = (load: () => Promise<Module>) => async () => {
+  try {
+    return { Component: (await load()).default };
+  } catch (e) {
+    if (reloadForNewVersion()) return new Promise<never>(() => {}); // the page reloads
+    throw e;
+  }
+};
 
 /**
  * Every route is a child of RootLayout, which renders the locked MCS footer.

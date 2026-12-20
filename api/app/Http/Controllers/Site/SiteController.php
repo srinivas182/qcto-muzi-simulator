@@ -59,6 +59,14 @@ final class SiteController extends Controller
                 return $this->html(view('platform.home', $this->landing->data())->render());
             }
 
+            // An academy whose website is off (or not set up): its own branded page with Sign in, never a bare redirect.
+            if ($tenant !== null) {
+                $brand = $this->branding->present($tenant);
+                $locale = SitePages::locale(is_string($request->query('lang')) ? $request->query('lang') : null, $request->header('Accept-Language'), $brand['default_locale']);
+
+                return $this->html(view('site.unpublished', ['brand' => $brand, 'locale' => $locale])->render())->header('Cache-Control', 'no-store, private');
+            }
+
             return redirect('/sign-in');
         }
 

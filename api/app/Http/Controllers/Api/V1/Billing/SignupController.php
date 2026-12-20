@@ -15,6 +15,7 @@ use App\Models\BillingSetting;
 use App\Models\DemoRequest;
 use App\Models\Signup;
 use App\Models\User;
+use App\Platform\AddressLookup;
 use App\Programmes\Readiness;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
@@ -55,6 +56,14 @@ final class SignupController extends Controller
         return response()->json(['data' => $pricing->quote(null, array_values($cart))]);
     }
 
+    /** South African address suggestions while typing (OpenStreetMap / Geoapify / LocationIQ as HQ set them). */
+    public function address(Request $request, AddressLookup $lookup): JsonResponse
+    {
+        $data = $request->validate(['q' => ['required', 'string', 'min:3', 'max:120']]);
+
+        return response()->json(['data' => $lookup->search((string) $data['q'])]);
+    }
+
     /** OB-1: send the codes that confirm the admin's email and mobile number (test mode: 123456, nothing sent). */
     public function codes(Request $request, OtpService $otp): JsonResponse
     {
@@ -65,7 +74,7 @@ final class SignupController extends Controller
             $sent[] = 'email';
         }
         if (filled($data['phone'] ?? null)) {
-            $phone = PhoneNumber::normalise((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a South African mobile number, e.g. 082 123 4567.']);
+            $phone = self::saMobile((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a South African mobile number, e.g. 082 123 4567.']);
             $otp->send($phone, 'signup');
             $sent[] = 'phone';
         }
@@ -147,11 +156,14 @@ final class SignupController extends Controller
         ]);
         // OB-1: the codes prove the email and the mobile number belong to the person signing up.
         $otp = app(OtpService::class);
-        $phone = PhoneNumber::normalise((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a South African mobile number, e.g. 082 123 4567.']);
-        if (! $otp->verify($phone, 'signup', (string) $data['phone_code'])) {
+        $phone = self::saMobile((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a South African mobile number, e.g. 082 123 4567.']);
+        // Test mode: the fixed code works without pressing "Send codes" (nothing is sent anyway).
+        $test = OtpService::testCode();
+        $ok = fn (string $to, string $code) => ($test !== null && hash_equals($test, trim($code))) || $otp->verify($to, 'signup', $code);
+        if (! $ok($phone, (string) $data['phone_code'])) {
             throw ValidationException::withMessages(['phone_code' => 'That code is not valid or has expired. Ask for a new one.']);
         }
-        if ($link === null && ! $otp->verify(mb_strtolower(trim((string) $data['email'])), 'signup', (string) $data['email_code'])) {
+        if ($link === null && ! $ok(mb_strtolower(trim((string) $data['email'])), (string) $data['email_code'])) {
             throw ValidationException::withMessages(['email_code' => 'That email code is not valid or has expired. Ask for a new one.']);
         }
         $data['phone'] = $phone;
@@ -183,6 +195,7 @@ final class SignupController extends Controller
         $prices['checks'] = $checks;
         $prices['test_codes'] = OtpService::testCode() !== null;
         $prices['brand_name'] = (string) config('app.name');
+        $prices['address_lookup'] = app(AddressLookup::class)->enabled();
         $prices['home_url'] = 'https://'.config('tenancy.platform_domain');
 
         return $prices + ['open' => $link !== null || Signups::publicOpen(), 'renews_on' => PlanPricing::renewsOn(null)->toDateString(), 'platform_domain' => config('tenancy.platform_domain'),
@@ -198,6 +211,18 @@ final class SignupController extends Controller
             'cart.*.centre' => ['nullable', 'string', 'max:64'], 'cart.*.programme' => ['nullable', 'string', 'max:64'], 'cart.*.seats' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'cart.*.kind' => ['nullable', 'string', 'max:32'],
         ];
+    }
+
+    /** A South African mobile as +27…: "082 123 4567", "+27 82 123 4567" and "82 123 4567" (no leading 0) all work. */
+    public static function saMobile(string $input): ?string
+    {
+        $digits = preg_replace('/\D+/', '', $input) ?? '';
+        if (preg_match('/^[6-8]\d{8}$/', $digits) === 1) {
+            $digits = '0'.$digits;
+        }
+        $phone = PhoneNumber::normalise(str_starts_with(trim($input), '+') ? $input : $digits);
+
+        return $phone !== null && preg_match('/^\+27[6-8]\d{8}$/', $phone) === 1 ? $phone : null;
     }
 
     private function actor(Request $request): User

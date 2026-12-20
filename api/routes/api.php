@@ -59,6 +59,7 @@ use App\Http\Controllers\Api\V1\Learn\PathController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learn\WalletController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
+use App\Http\Controllers\Api\V1\Platform\AddressSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AvatarSettingsController;
 use App\Http\Controllers\Api\V1\Platform\HqTeamController;
@@ -185,6 +186,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
     Route::prefix('signup')->name('signup.')->group(function (): void {
         Route::get('/offer', [SignupController::class, 'offer'])->middleware('throttle:60,1')->name('offer');
         Route::post('/quote', [SignupController::class, 'quote'])->middleware('throttle:60,1')->name('quote');
+        Route::get('/address', [SignupController::class, 'address'])->middleware('throttle:40,1')->name('address'); // address suggestions while typing
         Route::post('/codes', [SignupController::class, 'codes'])->middleware('throttle:6,10')->name('codes'); // OB-1: confirm email and phone
         Route::post('/', [SignupController::class, 'store'])->middleware('throttle:10,10')->name('store');
         Route::get('/link/{token}', [SignupController::class, 'link'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:30,1')->name('link');
@@ -712,6 +714,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/presenter-trials/link', [PresenterTrialController::class, 'link'])->middleware('throttle:10,1')->name('presenter-trials.link');
                 Route::post('/presenter-trials/{trial}/upload', [PresenterTrialController::class, 'upload'])->whereUuid('trial')->middleware('throttle:20,1')->name('presenter-trials.upload');
                 Route::delete('/presenter-trials/{trial}', [PresenterTrialController::class, 'destroy'])->whereUuid('trial')->name('presenter-trials.destroy');
+                Route::get('/settings/address', [AddressSettingsController::class, 'show'])->name('settings.address.show'); // address lookup
+                Route::put('/settings/address', [AddressSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.address.update');
                 Route::get('/settings/pictures', [PictureSettingsController::class, 'show'])->name('settings.pictures.show'); // V-3
                 Route::put('/settings/pictures', [PictureSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.pictures.update');
                 Route::get('/settings/voices', [SpeechSettingsController::class, 'show'])->name('settings.voices.show');

@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace App\Programmes;
 
 use App\Audit\AuditLogger;
+use App\Models\DutyArea;
 use App\Models\Programme;
+use App\Models\ProgrammeVersion;
+use App\Models\QualificationRef;
 use App\Models\UnitStandard;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,7 +25,7 @@ final class UnitStandards
 
     public function __construct(private readonly AuditLogger $audit) {}
 
-    /** @return list<array{saqa_id: string, title: string, nqf_level: int, credits: int, kind: string}> */
+    /** @return list<array{saqa_id: string, title: string, nqf_level: int|null, credits: int|null, kind: string}> null: not in the curriculum, HQ completes it */
     public function for(Programme $programme): array
     {
         return UnitStandard::query()->where('programme_id', $programme->id)->orderBy('position')->get()
@@ -52,6 +56,61 @@ final class UnitStandards
         $this->audit->record('programmes.unit_standards_changed', $programme, ['before' => count($before), 'after' => count($after)], ['credits' => array_sum(array_column($after, 'credits'))], $actor);
 
         return $after;
+    }
+
+    /**
+     * Srini, 20 Dec 2026: the unit standards come from the imported curriculum (one module per unit standard, titled
+     * "US <id>: <title>", with its credits; the NQF level from the legacy qualification). Null fields need HQ.
+     *
+     * @return list<array{saqa_id: string, title: string, nqf_level: int|null, credits: int|null, kind: string}>
+     */
+    public static function fromCurriculum(Programme $programme): array
+    {
+        $version = $programme->published()->first();
+        if (! $version instanceof ProgrammeVersion) {
+            return [];
+        }
+        $level = QualificationRef::query()->where('programme_version_id', $version->id)->where('kind', 'legacy')->orderBy('position')->value('nqf_level')
+            ?? QualificationRef::query()->where('programme_version_id', $version->id)->whereNotNull('nqf_level')->orderBy('position')->value('nqf_level');
+        $rows = [];
+        foreach (DutyArea::query()->where('programme_version_id', $version->id)->orderBy('number')->get(['title', 'credits']) as $area) {
+            if (preg_match('/^\s*(?:US|Unit\s+standard)\s*:?\s*(\d{4,6})\s*[:\-–—]?\s*(.+)$/iu', (string) $area->title, $m) === 1 && ! isset($rows[$m[1]])) {
+                $rows[$m[1]] = ['saqa_id' => $m[1], 'title' => mb_substr(trim($m[2]), 0, 255), 'nqf_level' => is_numeric($level) ? (int) $level : null,
+                    'credits' => $area->credits !== null ? (int) $area->credits : null, 'kind' => 'core'];
+            }
+        }
+
+        return array_values($rows);
+    }
+
+    /** How many unit standards still miss a level or credits (shown to HQ and on the class's MICT card). */
+    public function gaps(Programme $programme): int
+    {
+        return UnitStandard::query()->where('programme_id', $programme->id)->where(fn ($q) => $q->whereNull('nqf_level')->orWhereNull('credits'))->count();
+    }
+
+    /**
+     * Fill the list from the curriculum when HQ has none yet; a missing level or credits stays empty and is flagged.
+     * HQ's own list is never replaced. Returns true when it filled the list.
+     */
+    public function autoFill(Programme $programme): bool
+    {
+        if (UnitStandard::query()->where('programme_id', $programme->id)->exists()) {
+            return false;
+        }
+        $rows = self::fromCurriculum($programme);
+        if ($rows === []) {
+            return false; // the curriculum names no unit standards (e.g. a QCTO occupational programme)
+        }
+        DB::transaction(function () use ($programme, $rows): void {
+            foreach ($rows as $i => $r) {
+                UnitStandard::query()->create(['programme_id' => $programme->id, 'position' => $i + 1] + $r);
+            }
+        });
+        app(TenantContext::class)->runAs(null, fn () => $this->audit->record('programmes.unit_standards_auto', $programme, null,
+            ['count' => count($rows), 'credits' => array_sum(array_column($rows, 'credits'))]), platform: true);
+
+        return true;
     }
 
     /**

@@ -15,8 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $position
  * @property string $saqa_id
  * @property string $title
- * @property int $nqf_level
- * @property int $credits
+ * @property int|null $nqf_level
+ * @property int|null $credits
  * @property string $kind fundamental · core · elective
  */
 final class UnitStandard extends Model

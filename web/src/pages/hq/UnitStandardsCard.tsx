@@ -6,19 +6,22 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 type Row = { saqa_id: string; title: string; nqf_level: number; credits: number; kind: 'fundamental' | 'core' | 'elective' };
+type CurriculumRow = Omit<Row, 'nqf_level' | 'credits'> & { nqf_level: number | null; credits: number | null };
+type Data = { data: Row[]; curriculum?: CurriculumRow[]; from_curriculum?: boolean };
 const KINDS = ['fundamental', 'core', 'elective'] as const;
 const input = 'h-9 w-full rounded-lg border border-line bg-surface px-2 text-[13px] text-ink focus:border-brand focus:outline-none';
 
 /**
  * SF-4a-2: a legacy programme's unit standards (SAQA ID, title, NQF level, credits). The SETA's Statement of Results and
- * transcript sheets list them for every learner. HQ pastes them from Excel or the SAQA site, checks them, then saves.
+ * transcript sheets list them for every learner. Filled from the imported curriculum when it has each level and credit
+ * (20 Dec 2026); otherwise HQ loads the curriculum's list, completes it and saves. Pasting stays for corrections.
  */
 export function UnitStandardsCard({ code, canSet }: { code: string; canSet: boolean }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const key = ['unit-standards', code];
-  const q = useQuery({ queryKey: key, queryFn: async () => (await api<{ data: Row[] }>(`/platform/programmes/${code}/unit-standards`)).data });
+  const q = useQuery({ queryKey: key, queryFn: async () => api<Data>(`/platform/programmes/${code}/unit-standards`) });
   const [rows, setRows] = useState<Row[] | null>(null);
   const [paste, setPaste] = useState('');
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -30,10 +33,12 @@ export function UnitStandardsCard({ code, canSet }: { code: string; canSet: bool
   });
   const save = useMutation({
     mutationFn: async () => (await api<{ data: Row[] }>(`/platform/programmes/${code}/unit-standards`, { method: 'PUT', body: { rows } })).data,
-    onSuccess: (d) => { qc.setQueryData(key, d); setRows(null); setSkipped([]); toast(t('ust.saved')); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: key }); setRows(null); setSkipped([]); toast(t('ust.saved')); },
     onError: err,
   });
-  const list = rows ?? q.data ?? [];
+  const list = rows ?? q.data?.data ?? [];
+  const curriculum = q.data?.curriculum ?? [];
+  const useCurriculum = () => setRows(curriculum.map((r) => ({ ...r, nqf_level: r.nqf_level ?? ('' as unknown as number), credits: r.credits ?? ('' as unknown as number) })));
   const credits = list.reduce((n, r) => n + (Number(r.credits) || 0), 0);
   const set = (i: number, patch: Partial<Row>) => setRows(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
@@ -45,6 +50,15 @@ export function UnitStandardsCard({ code, canSet }: { code: string; canSet: bool
         </div>
         <p className="text-[13px] font-semibold text-ink">{t('ust.count', { n: list.length, credits })}</p>
       </div>
+      {!rows && q.data?.from_curriculum && <p className="mt-2 text-[12px] text-muted">{t('ust.fromCurriculum')}</p>}
+      {(() => { const n = list.filter((r) => r.nqf_level == null || r.credits == null || (r.nqf_level as unknown) === '' || (r.credits as unknown) === '').length;
+        return n > 0 ? <p role="alert" className="mt-2 text-[13px] font-semibold text-[#8A5A00]">{t('ust.gaps', { n })}</p> : null; })()}
+      {!rows && list.length === 0 && curriculum.length > 0 && canSet && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
+          <p className="text-[13px] text-ink">{t('ust.curriculumHas', { n: curriculum.length })}</p>
+          <Button size="sm" onClick={useCurriculum}>{t('ust.useCurriculum')}</Button>
+        </div>
+      )}
       {list.length > 0 && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-[13px]">

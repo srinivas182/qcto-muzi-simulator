@@ -182,7 +182,7 @@ final class MictPack
         'no_learners' => 'no learners on the class', 'no_accreditation' => 'add the accreditation number', 'upload_on_verification_documents' => 'upload it on Verification documents',
         'no_assessor' => 'no assessor decisions yet', 'no_moderator' => 'no moderation decided yet', 'no_decisions' => 'no assessment decisions yet',
         'no_moderation' => 'no internal moderation yet', 'moderation_open' => 'moderation still open', 'sample_not_met' => 'the 25% sample is not met',
-        'no_unit_standards' => 'HQ has not listed the unit standards', 'no_sor_issued' => 'no Statement of Results issued yet', 'nlrd_missing' => 'learner details missing (see the class)',
+        'no_unit_standards' => 'HQ has not listed the unit standards', 'unit_standards_incomplete' => 'HQ completes a unit standard\'s level or credits', 'no_sor_issued' => 'no Statement of Results issued yet', 'nlrd_missing' => 'learner details missing (see the class)',
     ];
 
     /** @return list<string> the users who assessed or moderated on this class */

@@ -99,9 +99,10 @@ final class ProviderSiteTest extends AccessTestCase
         ]);
     }
 
-    public function test_without_a_published_site_the_root_goes_to_sign_in(): void
+    public function test_without_a_published_site_the_root_shows_the_academys_own_page(): void
     {
-        $this->get($this->site())->assertRedirect('/sign-in');
+        // 20 Dec 2026: the academy's address never drops to a bare sign-in page; it says the website is coming, with Sign in.
+        $this->get($this->site())->assertOk()->assertSee('website is not published yet.', false)->assertSee('href="/sign-in"', false)->assertHeader('Cache-Control', 'no-store, private');
         // The academy exists but has not published: its own page says so, with sign-in and the locked footer (not a bare "not found").
         $this->get($this->site('/apply'))->assertNotFound()->assertSee('website is not published yet.', false)->assertSee('href="/sign-in"', false)
             ->assertSee('Developed and Maintained by Mayura Consultancy Services')->assertSee('noindex')->assertHeader('Cache-Control', 'no-store, private'); // never cached: it changes the moment the academy publishes
@@ -134,7 +135,7 @@ final class ProviderSiteTest extends AccessTestCase
         $this->assertAudited('site.published');
 
         // Another provider's site is its own: nothing of Ubuntu's leaks onto Lebone's address.
-        $this->get($this->site('/', 'lebone.simuwork.test'))->assertRedirect('/sign-in');
+        $this->get($this->site('/', 'lebone.simuwork.test'))->assertOk()->assertSee('Lebone')->assertDontSee('Ubuntu');
     }
 
     public function test_the_site_speaks_the_visitors_language(): void

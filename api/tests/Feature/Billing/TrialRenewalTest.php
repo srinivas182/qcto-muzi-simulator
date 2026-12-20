@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Billing;
 
+use App\Http\Controllers\Api\V1\Billing\SignupController;
 use App\Identity\OtpService;
 use App\Models\BillingSetting;
 use App\Models\Centre;
@@ -125,6 +126,8 @@ final class TrialRenewalTest extends AccessTestCase
         unset($bad['academy']['address']['postal_code']);
         $this->fresh()->postJson($this->url('/signup', self::HQ), $bad)->assertUnprocessable()
             ->assertJsonValidationErrors(['academy.registration_number', 'academy.vat_number', 'academy.address.postal_code']);
+        $this->assertSame('+27722947896', SignupController::saMobile('72 294 7896')); // no leading 0, as Srini typed it
+        $this->assertNull(SignupController::saMobile('012 345 6789')); // a landline is not a mobile
         $this->assertSame(['sent' => ['email', 'phone'], 'test' => true], $this->fresh()->postJson($this->url('/signup/codes', self::HQ), ['email' => 'x@kasi.test', 'phone' => '0821234567'])->assertOk()->json('data'));
 
         // The academy exists at once with the admin's password, VAT number and billing address.
@@ -135,6 +138,9 @@ final class TrialRenewalTest extends AccessTestCase
         $this->assertSame(['4123456789', '1804'], [$tenant->vat_number, $tenant->address['postal_code'] ?? null]);
         $this->fresh()->postJson($this->url('/auth/login', 'kasi-skills-academy.simuwork.test'), ['email' => 'owner@kasi.test', 'password' => 'a-strong-pass-1'])->assertOk();
         $this->assertNull(DB::table('signups')->value('admin_password')); // the hash is not kept once the account exists
+        // Its address opens its own starter website at once, with its contact details (not the sign-in page).
+        $this->fresh()->get('http://kasi-skills-academy.simuwork.test/')->assertOk()->assertSee('Kasi Skills Academy')->assertSee('owner@kasi.test')
+            ->assertSee('Developed and Maintained by Mayura Consultancy Services');
     }
 
     public function test_after_the_trial_the_paid_plan_is_one_renewal_invoice_and_payment_keeps_the_same_seats(): void

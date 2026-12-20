@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Programmes;
 
+use App\Models\DutyArea;
 use App\Models\Programme;
 use App\Models\QualificationRef;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeRoute;
+use App\Programmes\UnitStandards;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -49,5 +51,25 @@ final class RouteAutoTest extends TestCase
         $this->assertSame('MICT SETA', ProgrammeRoute::setaFor(new Programme(['title' => 'End User Computing']), collect()));
         $this->assertSame('MICT SETA', ProgrammeRoute::setaFor(new Programme(['title' => 'Anything']), collect([new QualificationRef(['title' => 'FETC', 'source_text' => 'ETQA: MICT'])])));
         $this->assertNull(ProgrammeRoute::setaFor(new Programme(['title' => 'Drone piloting']), collect()));
+    }
+
+    public function test_unit_standards_fill_themselves_from_the_curriculum_and_gaps_are_flagged(): void
+    {
+        $p = Programme::query()->create(['code' => 'eu-computing', 'prefix' => 'EUC', 'title' => 'End User Computing', 'family' => 'IT', 'position' => 98, 'status' => 'active']);
+        $v = $p->versions()->create(['number' => 1, 'status' => 'draft', 'summary' => '', 'purpose' => '']);
+        QualificationRef::query()->create(['programme_version_id' => $v->id, 'position' => 1, 'kind' => 'legacy', 'saqa_id' => '61591', 'nqf_level' => 3,
+            'title' => 'National Certificate: End User Computing', 'source_text' => 'From the curriculum document']);
+        foreach ([['US 116932: Operate a personal computer system', 3], ['US 117924: Use a graphical user interface (GUI)-based spreadsheet application', 4], ['Workplace module', 10], ['US 116940: Use electronic mail', null]] as $n => [$title, $credits]) {
+            DutyArea::query()->create(['programme_version_id' => $v->id, 'number' => $n + 1, 'title' => $title, 'credits' => $credits]);
+        }
+        $v->update(['status' => 'published', 'published_at' => now()]);
+
+        $this->assertTrue(app(UnitStandards::class)->autoFill($p->refresh()));
+        $list = app(UnitStandards::class)->for($p);
+        $this->assertSame(['116932', '117924', '116940'], array_column($list, 'saqa_id')); // the workplace module is not a unit standard
+        $this->assertSame([3, 3, 3], array_column($list, 'nqf_level')); // from the qualification
+        $this->assertSame([3, 4, null], array_column($list, 'credits'));
+        $this->assertSame(1, app(UnitStandards::class)->gaps($p)); // HQ completes the one without credits
+        $this->assertFalse(app(UnitStandards::class)->autoFill($p)); // a list is never replaced
     }
 }

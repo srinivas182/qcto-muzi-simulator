@@ -19,7 +19,12 @@ final class UnitStandardController extends Controller
 
     public function show(Programme $programme): JsonResponse
     {
-        return response()->json(['data' => $this->unitStandards->for($programme)]);
+        $list = $this->unitStandards->for($programme);
+        $curriculum = UnitStandards::fromCurriculum($programme);
+
+        // From the curriculum: what it lists (HQ can load it when a level or credits were missing), and whether the list matches it.
+        return response()->json(['data' => $list, 'curriculum' => $curriculum,
+            'from_curriculum' => $list !== [] && array_column($list, 'saqa_id') === array_column($curriculum, 'saqa_id')]);
     }
 
     public function update(Request $request, Programme $programme): JsonResponse

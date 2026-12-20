@@ -19,14 +19,30 @@
 <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'SoftwareApplication', 'name' => $name, 'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Web, Android', 'description' => $desc], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
 @include('site._css', ['layout' => 'clean'])
 <style>
-  .band .w{align-items:start}
-  form.demo{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#fff;color:#14161f;border-radius:16px;padding:20px;max-width:560px;width:100%}
-  form.demo label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
-  form.demo .full{grid-column:1/-1} form.demo .chk{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400}
-  form.demo input,form.demo textarea{font:inherit;font-weight:400;border:1px solid #cfd3e0;border-radius:10px;padding:10px 12px}
-  form.demo button{grid-column:1/-1;justify-self:start}
+  .demo-s{background:var(--n);color:#fff;padding:72px 0;position:relative;overflow:hidden}
+  .demo-s::before{content:"";position:absolute;width:520px;height:520px;border-radius:50%;background:var(--p);opacity:.35;filter:blur(90px);top:-220px;right:-160px}
+  .demo-s .w{position:relative;display:grid;grid-template-columns:1fr minmax(0,560px);gap:56px;align-items:start}
+  .demo-head p{color:rgba(255,255,255,.8);margin-top:12px;font-size:18px}
+  .why{list-style:none;padding:0;margin:32px 0 0;display:grid;gap:22px}
+  .why li{display:flex;gap:16px;align-items:flex-start}
+  .why .ic{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.08);color:var(--a)}
+  .why b{display:block;font:700 19px/1.2 var(--hd);color:#fff}.why p{margin-top:6px;font-size:16px;color:rgba(255,255,255,.78)}
+  .demo-pts{list-style:none;padding:24px 0 0;margin:28px 0 0;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-wrap:wrap;gap:10px 24px;font-size:15px;color:rgba(255,255,255,.9)}
+  .demo-pts li{display:flex;align-items:center;gap:8px}.demo-pts svg{color:var(--a)}
+  form.demo{margin-top:0;display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;background:#fff;color:var(--ink);border-radius:18px;padding:32px;max-width:720px;width:100%;text-align:left;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+  form.demo label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+  form.demo .opt{font-weight:400;color:var(--ink2);font-size:13px;margin-left:4px}
+  form.demo .lt{display:block}
+  form.demo .full{grid-column:1/-1}
+  form.demo input:not([type=checkbox]),form.demo textarea{font:inherit;font-size:16px;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;width:100%}
+  form.demo input:not([type=checkbox]):focus,form.demo textarea:focus{outline:none;border-color:var(--p);box-shadow:0 0 0 3px color-mix(in srgb,var(--p) 22%,transparent)}
+  form.demo .chk{flex-direction:row;align-items:center;gap:10px;font-weight:400;font-size:14px;color:var(--ink2)}
+  form.demo .chk input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--p)}
+  form.demo button{justify-content:center;min-height:52px;font-size:17px}
+  form.demo .alt{text-align:center;font-size:14px;color:var(--ink2)}
   form.demo .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-  @media (max-width:640px){form.demo{grid-template-columns:1fr}}
+  @media (max-width:960px){.demo-s .w{grid-template-columns:1fr;gap:36px}}
+  @media (max-width:640px){form.demo{grid-template-columns:1fr;padding:22px}.demo-s{padding:52px 0}}
 </style>
 </head>
 <body>
@@ -113,9 +129,23 @@
   </ul>
 </div></section>
 
-<section class="band" id="demo"><div class="w">
-  <div><h2>See it with your own programme</h2><p>A 30-minute walk-through with your team, on your phones. Tell us how to reach you and we will set a time.</p>
-    @if ($whatsapp)<p><a class="btn btn-o btn-sm" href="https://wa.me/{{ $whatsapp }}" rel="noopener">Or WhatsApp us</a></p>@endif
+<section class="demo-s" id="demo"><div class="w">
+  <div class="demo-head">
+    <h2>See it with your own programme</h2>
+    <p>A 30-minute walk-through with your team, on your own phones. Here is what changes for each of you.</p>
+    <ul class="why">
+      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>
+        <div><b>Training providers</b><p>Every class runs apply to exit in one place: QCTO and SETA reports, the MICT exit pack and NLRD sheet built from your records, not retyped.</p></div></li>
+      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
+        <div><b>Training centres</b><p>Attendance with location check-in, assessor and moderator desks, and evidence filed as it happens, so the verifier's visit is a check, not a scramble.</p></div></li>
+      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+        <div><b>Learners</b><p>They practise the real job in 3D on their phones, in their own language, and arrive at the workplace already knowing what to do.</p></div></li>
+    </ul>
+    <ul class="demo-pts">
+      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg>30 minutes, online</li>
+      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg>Your programme and SETA</li>
+      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg>No obligation</li>
+    </ul>
   </div>
   <form class="demo" method="post" action="/demo">
     <input type="hidden" name="t" value="{{ $form_t }}">
@@ -123,11 +153,12 @@
     <label>Your name<input name="name" required minlength="2" maxlength="120" autocomplete="name"></label>
     <label>Academy or company<input name="academy" required minlength="2" maxlength="160" autocomplete="organization"></label>
     <label>Work email<input name="email" type="email" required maxlength="190" autocomplete="email"></label>
-    <label>Mobile (optional)<input name="phone" type="tel" maxlength="30" autocomplete="tel"></label>
-    <label>Learners a year (optional)<input name="learners" type="number" min="1" max="100000" inputmode="numeric"></label>
-    <label class="full">Anything we should know (optional)<textarea name="message" rows="3" maxlength="1000"></textarea></label>
-    <label class="full chk"><input type="checkbox" name="consent" value="1" required> We may use these details to contact you about a demo (POPIA).</label>
-    <button class="btn btn-a" type="submit">Book a demo</button>
+    <label><span class="lt">Mobile <span class="opt">optional</span></span><input name="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="082 123 4567"></label>
+    <label><span class="lt">Learners a year <span class="opt">optional</span></span><input name="learners" type="number" min="1" max="100000" inputmode="numeric" placeholder="e.g. 60"></label>
+    <label class="full"><span class="lt">Anything we should know <span class="opt">optional</span></span><textarea name="message" rows="3" maxlength="1000" placeholder="Programmes you run, your SETA, timing"></textarea></label>
+    <label class="full chk"><input type="checkbox" name="consent" value="1" required><span>We may use these details to contact you about a demo (POPIA). We never share them.</span></label>
+    <button class="btn btn-a full" type="submit">Book my demo</button>
+    @if ($whatsapp)<p class="full alt">Prefer WhatsApp? <a href="https://wa.me/{{ $whatsapp }}" rel="noopener">Message us</a></p>@endif
   </form>
 </div></section>
 </main>
