@@ -149,6 +149,11 @@ final class Applications
                 $errors['certified_on'] = $age;
             }
         }
+        // 20 Dec 2026: an optional CV (PDF or Word).
+        $cv = $in['cv'] ?? null;
+        if ($cv instanceof UploadedFile && ApplyId::cvMime($cv) === null) {
+            $errors['cv'] = 'cv';
+        }
         $clean['checks'] = $checks;
         $phone = PhoneNumber::normalise($text('phone', 20));
         if ($phone === null) {
@@ -162,6 +167,9 @@ final class Applications
         }
         $clean['email'] = $email === '' ? null : strtolower($email);
         $clean['start'] = $text('start', 40) ?: null;
+        if ($clean['start'] !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $clean['start']) === 1 && $clean['start'] < today()->toDateString()) {
+            $errors['start'] = 'start_past'; // 20 Dec 2026: the date picker offers today onwards
+        }
         $grade = $text('highest_grade', 20);
         $clean['highest_grade'] = in_array($grade, ProviderSite::GRADES, true) ? $grade : null;
         $heard = $text('heard_from', 20);
@@ -188,6 +196,9 @@ final class Applications
             $clean['certified_copy_path'] = $this->ids->store($in['certified_copy'], 'certified');
         }
         unset($clean['certified_same']);
+        if (($in['cv'] ?? null) instanceof UploadedFile && ($mime = ApplyId::cvMime($in['cv'])) !== null) {
+            $clean['cv_path'] = $this->ids->store($in['cv'], 'cv', $mime);
+        }
         $clean['checks'] = ($clean['checks'] ?? []) + ['existing_learner' => Learner::query()->withoutGlobalScope('centre')->where('id_number_hash', $clean['id_number_hash'])->exists()];
         $clean['submitted_ip'] = $ip;
         // The same person applying twice for the same programme updates their open application instead of adding one.
@@ -334,13 +345,14 @@ final class Applications
     public static function present(Application $a): array
     {
         return [
-            'id' => $a->id, 'status' => $a->status, 'first_names' => $a->first_names, 'surname' => $a->surname,
+            'id' => $a->id, 'ref' => strtoupper(substr(str_replace('-', '', $a->id), -6)), 'status' => $a->status, 'first_names' => $a->first_names, 'surname' => $a->surname, // ref (20 Dec 2026): as on the thank-you page
             'id_type' => $a->id_type, 'id_last4' => $a->id_last4, 'phone' => $a->phone, 'email' => $a->email,
             'programme' => ['code' => $a->programme->code, 'title' => $a->programme->title], 'centre' => $a->centre?->name,
             'start' => $a->start, 'highest_grade' => $a->highest_grade, 'heard_from' => $a->heard_from, 'locale' => $a->locale,
             'note' => $a->note, 'learner_id' => $a->learner_id, 'created_at' => $a->created_at->toIso8601String(),
             // U7-3a: what the provider can rely on.
             'checks' => $a->checks ?? [], 'has_id_document' => $a->id_document_path !== null, 'has_certified_copy' => $a->certified_copy_path !== null,
+            'certified_same' => $a->certified_copy_path !== null && $a->certified_copy_path === $a->id_document_path, 'has_cv' => $a->cv_path !== null, // 20 Dec 2026
             'certified_on' => $a->certified_on?->toDateString(),
             'interview' => ($i = Interview::query()->with(['slot', 'company'])->where('application_id', $a->id)->where('status', '!=', 'cancelled')->latest()->first()) === null ? null
                 : ['status' => $i->status, 'outcome' => $i->outcome, 'company' => $i->company?->name, 'starts_at' => $i->slot?->starts_at->toIso8601String(),

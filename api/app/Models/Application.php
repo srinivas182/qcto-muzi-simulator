@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $id
  * @property string|null $id_document_path U7-3a: the ID photo (encrypted)
  * @property string|null $certified_copy_path
+ * @property string|null $cv_path 20 Dec 2026: an optional CV (encrypted file)
  * @property Carbon|null $certified_on
  * @property array<string, mixed>|null $checks
  * @property string|null $submitted_ip
@@ -60,7 +61,7 @@ class Application extends Model
 
     protected $fillable = ['programme_id', 'centre_id', 'first_names', 'surname', 'id_type', 'id_number_encrypted', 'id_number_hash', 'id_last4', 'phone', 'email', 'start',
         'highest_grade', 'heard_from', 'locale', 'consent_version', 'status', 'note', 'learner_id', 'enrolment_id', 'decided_by', 'decided_at',
-        'id_document_path', 'certified_copy_path', 'certified_on', 'checks', 'submitted_ip'];
+        'id_document_path', 'certified_copy_path', 'certified_on', 'checks', 'submitted_ip', 'cv_path'];
 
     protected $hidden = ['id_number_encrypted', 'id_number_hash'];
 

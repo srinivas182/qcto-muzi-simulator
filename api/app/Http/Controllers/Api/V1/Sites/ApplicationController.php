@@ -56,7 +56,7 @@ final class ApplicationController extends Controller
     public function document(Request $request, Application $application, string $which): Response
     {
         $path = match ($which) {
-            'id' => $application->id_document_path, 'certified' => $application->certified_copy_path, default => null
+            'id' => $application->id_document_path, 'certified' => $application->certified_copy_path, 'cv' => $application->cv_path, default => null
         };
         abort_if($path === null, 404);
         /** @var User $actor */

@@ -102,4 +102,21 @@ describe('Provider website (Sprint 10)', () => {
     }
     expect(within(checks).getByRole('button', { name: 'View ID' })).toBeInTheDocument();
   });
+
+  it('20 Dec 2026: a typed SA ID, one file for ID and certified copy, a CV shown on the page, and new applications counted', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:cv', revokeObjectURL: () => undefined }));
+    const typed = { ...page, counts: { ...page.counts, new: 2 }, data: [{ ...page.data[0], checks: { id_read: false }, id_type: 'sa_id' as const, has_id_document: true, has_certified_copy: true, certified_same: true, has_cv: true, certified_on: '2026-12-01' }] };
+    mockApi({ '/applications': typed, '/applications/a1/documents/cv': { ok: true }, '/nav/counts': { data: { 'admin.applications': 2 } } }, session({ permissions: ['learners.manage'], navigation: nav('admin', 'admin.applications') }));
+    renderAt('/admin/applications');
+    expect(await screen.findByText(/2 new application\(s\) waiting for a call/)).toBeInTheDocument();
+    expect(await screen.findByLabelText('2 waiting for you')).toBeInTheDocument(); // on the menu
+    fireEvent.click(await screen.findByRole('button', { name: /Thando Mokoena/ }));
+    const checks = within(screen.getByRole('dialog')).getByLabelText('Identity checks');
+    expect(checks).toHaveTextContent('SA ID number typed: check it against the photo');
+    expect(within(checks).getByRole('button', { name: 'View ID (also the certified copy)' })).toBeInTheDocument();
+    expect(within(checks).queryByRole('button', { name: 'View certified copy' })).toBeNull();
+    fireEvent.click(within(checks).getByRole('button', { name: 'View CV' }));
+    expect(await screen.findByTitle('View CV')).toHaveAttribute('src', 'blob:cv');
+    vi.unstubAllGlobals();
+  });
 });

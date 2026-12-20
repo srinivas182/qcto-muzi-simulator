@@ -71,4 +71,14 @@ return [
     'id_retake' => 'Probeer \'n ander foto',
     'certified_same' => 'Die ID-lêer wat ek gelaai het, is reeds \'n gesertifiseerde afskrif (gestempel)',
     'f_id_file' => 'ID-lêer',
+    // 20 Dec 2026: CV, start date, and the thank-you page.
+    'f_cv' => 'Jou CV (opsioneel)',
+    'cv_hint' => 'PDF of Word, tot 5 MB. Dit help die akademie en werkgewers om jou te leer ken.',
+    'e_cv' => 'Laai jou CV op as \'n PDF- of Word-lêer, tot 5 MB.',
+    'e_start_past' => 'Kies vandag of \'n datum na vandag.',
+    'thanks_kicker' => 'Aansoek gestuur',
+    'thanks_ref' => 'Jou verwysing: :ref',
+    'thanks_next_title' => 'Wat gebeur nou',
+    'thanks_email' => 'Hou jou foon naby: die akademie sal jou kontak.',
+    'thanks_try' => 'Probeer intussen \'n werksimulator',
 ];
