@@ -34,6 +34,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $registration_number
  * @property array<string, string|null> $address
  * @property Carbon|null $accreditation_expires_at
+ * @property string|null $accreditation_scope SF-4a-1
+ * @property string|null $accreditation_letter_path SF-4a-1: the accreditation letter (encrypted file)
  * @property string|null $billing_email
  * @property array{mode: string, days: int} $payment_terms
  * @property string|null $status_reason

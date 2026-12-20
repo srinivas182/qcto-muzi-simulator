@@ -28,6 +28,7 @@ return [
         ['id' => 'assess', 'section' => 'Quality assurance', 'label' => 'To review', 'icon' => 'inbox', 'path' => '/assess', 'permission' => 'assessments.review'],
         ['id' => 'moderate', 'section' => 'Quality assurance', 'label' => 'Moderation', 'icon' => 'gavel', 'path' => '/moderate', 'permission' => 'moderation.perform'],
         ['id' => 'qa.eisa', 'section' => 'Quality assurance', 'label' => 'EISA readiness', 'icon' => 'clipboard-check', 'path' => '/qa/eisa', 'permission' => 'eisa.manage'],
+        ['id' => 'qa.verification', 'section' => 'Quality assurance', 'label' => 'Verification documents', 'icon' => 'folder-check', 'path' => '/qa/verification', 'permission' => 'academy.manage'], // SF-4a-1
         ['id' => 'mentor', 'section' => 'Quality assurance', 'label' => 'Workplace days', 'icon' => 'briefcase', 'path' => '/mentor', 'permission' => 'attendance.confirm_workplace'],
         ['id' => 'admin.academy', 'section' => 'Account', 'label' => 'Academy details', 'icon' => 'building-2', 'path' => '/admin/academy', 'permission' => 'academy.manage'],
         ['id' => 'admin.presenters', 'section' => 'Account', 'label' => 'Trainer presenters', 'icon' => 'presentation', 'path' => '/admin/presenters', 'permission' => 'academy.manage'], // A4

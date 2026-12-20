@@ -27,6 +27,7 @@ return [
     'teach.attendance' => 'Attendance: pick the class and date, mark each learner present, late or absent, and save. Learners can also check in with the class QR code.',
     'assess' => 'To review lists learners\' evidence waiting for an assessor. Open an item, check it against the criteria and record competent or not yet competent with feedback.',
     'moderate' => 'Moderation samples assessors\' decisions. Open a sample, check the decision and evidence, and confirm or refer it back.',
+    'qa.verification' => 'Verification documents keeps what a SETA verifier asks about the academy and its people: the accreditation letter, and each assessor\'s and moderator\'s registration, letter and signed SLA, with expiry warnings 60 days ahead.',
     'qa.eisa' => 'EISA readiness shows which learners meet the requirements to sit the external assessment, and what is missing for the rest.',
     'mentor' => 'Workplace days: confirm the days a learner worked with you and what they did.',
     // Provider: account
