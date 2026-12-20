@@ -33,6 +33,9 @@ final class LetterheadTest extends AccessTestCase
             ->assertOk()->assertJsonPath('data.settings.signature', true);
         $this->fresh()->post($this->url('/letterhead/images/logo'), ['file' => UploadedFile::fake()->create('logo.pdf', 10, 'application/pdf')], $h + ['Accept' => 'application/json'])
             ->assertUnprocessable();
+        // 20 Dec 2026: the page previews what was uploaded.
+        $this->fresh()->get($this->url('/letterhead/images/signature'), $h)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->fresh()->get($this->url('/letterhead/images/logo'), $h)->assertNotFound(); // none yet
 
         $centre = app(TenantContext::class)->runAs($this->ubuntu, fn () => Centre::query()->create(['name' => 'Soweto'])->id);
         $this->fresh()->putJson($this->url("/letterhead/centres/{$centre}"), ['address' => '12 Vilakazi St, Orlando West, Soweto', 'phone' => '011 555 0101', 'email' => 'soweto@ubuntu.test'], $h)

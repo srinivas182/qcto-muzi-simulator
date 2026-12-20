@@ -276,27 +276,27 @@ final class TemplateLibrary
                     continue;
                 }
                 $tmp = tempnam(sys_get_temp_dir(), 'starter');
-                DocxWriter::write((string) $tmp, StarterTemplates::blocks($kind));
+                StarterTemplates::write($kind, (string) $tmp);
                 $raw = (string) file_get_contents((string) $tmp);
                 @unlink((string) $tmp);
                 $template = DocumentTemplate::query()->create(['tenant_id' => null, 'kind' => $kind, 'title' => $d['title'], 'route' => $d['route'], 'status' => 'published']);
-                $rev = StarterTemplates::REVISIONS[$kind] ?? null;
-                $version = $this->storeVersion($template, $raw, 'docx', Str::slug($d['title']).'-starter.docx', null, ['note' => $rev !== null ? "Starter r{$rev}" : 'Starter', 'is_starter' => true]);
+                $version = $this->storeVersion($template, $raw, 'docx', Str::slug($d['title']).'-starter.docx', null, ['note' => StarterTemplates::note($kind), 'is_starter' => true]);
                 $version->update(['published_at' => now(), 'starts_on' => now()->toDateString(), 'fields_confirmed_at' => now()]);
                 $made++;
             }
-            // U7-5a: a revised starter replaces an older starter still in use (never an uploaded official form).
-            foreach (StarterTemplates::REVISIONS as $kind => $rev) {
+            // U7-5a / OB-3: a revised starter replaces an older starter still in use (never an uploaded official form).
+            foreach (array_keys(StarterTemplates::definitions()) as $kind) {
+                $note = StarterTemplates::note($kind);
                 $template = DocumentTemplate::query()->whereNull('tenant_id')->where('kind', $kind)->first();
                 $latest = $template?->versions()->orderByDesc('number')->first();
-                if ($template === null || $latest === null || ! $latest->is_starter || $latest->note === "Starter r{$rev}") {
+                if ($template === null || $latest === null || ! $latest->is_starter || $latest->note === $note) {
                     continue;
                 }
                 $tmp = tempnam(sys_get_temp_dir(), 'starter');
-                DocxWriter::write((string) $tmp, StarterTemplates::blocks($kind));
+                StarterTemplates::write($kind, (string) $tmp);
                 $raw = (string) file_get_contents((string) $tmp);
                 @unlink((string) $tmp);
-                $version = $this->storeVersion($template, $raw, 'docx', Str::slug($template->title)."-starter-r{$rev}.docx", null, ['note' => "Starter r{$rev}", 'is_starter' => true]);
+                $version = $this->storeVersion($template, $raw, 'docx', Str::slug($template->title).'-starter-'.strtolower(substr($note, 8)).'.docx', null, ['note' => $note, 'is_starter' => true]);
                 $version->update(['published_at' => now(), 'starts_on' => now()->toDateString(), 'fields_confirmed_at' => now()]);
             }
             // Starters made before fields existed (U7-1a): their {{placeholders}} are the fields, already right.

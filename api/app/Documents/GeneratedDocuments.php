@@ -63,7 +63,9 @@ final class GeneratedDocuments
         return DB::transaction(function () use ($template, $version, $fields, $values, $missing, $final, $enrolment, $actor, $tenant, $annex, $subject): GeneratedDocument {
             $number = $this->number();
             $rows = $fields->contains('kind', 'grid') ? FieldDictionary::rows($enrolment) : []; // SF-3d: the class, for registers
-            $pdf = $this->filler->fill($version, $fields, $values, $this->stampText($template, $version, $number), $final ? null : 'DRAFT', $annex, $rows);
+            // OB-3: a starter is printed on the academy's letterhead (the centre's contacts when it is for a centre).
+            $lh = $version->is_starter ? Letterhead::for($tenant, $enrolment?->cohort?->centre) : null;
+            $pdf = $this->filler->fill($version, $fields, $values, $this->stampText($template, $version, $number), $final ? null : 'DRAFT', $annex, $rows, $lh);
             $path = "documents/{$tenant->id}/{$number}.pdf";
             Storage::disk('local')->put($path, $pdf);
             $stored = [];
@@ -123,7 +125,9 @@ final class GeneratedDocuments
             }
         }
 
-        return $this->filler->fill($version, $fields, $values, $this->stampText($version->template, $version, 'SAMPLE'), 'SAMPLE', [], FieldDictionary::sampleRows());
+        $lh = $version->is_starter ? Letterhead::for($tenant) : null;
+
+        return $this->filler->fill($version, $fields, $values, $this->stampText($version->template, $version, 'SAMPLE'), 'SAMPLE', [], FieldDictionary::sampleRows(), $lh);
     }
 
     /**

@@ -13,6 +13,7 @@ export function ModerationRateCard() {
   const save = useMutation({
     mutationFn: (rate: number) => api('/academy/moderation', { method: 'PUT', body: { rate } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['assessment-settings'] }); toast(t('acad.cam.saved')); },
+    onError: () => toast(t('common.error'), 'error'),
   });
   const rate = q.data?.data.moderation_rate;
   if (rate === undefined) return null;

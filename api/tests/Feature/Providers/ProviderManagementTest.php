@@ -99,7 +99,7 @@ final class ProviderManagementTest extends AccessTestCase
         $this->getJson($this->url('/session'), $this->bearer($admin))->assertNotFound();
     }
 
-    public function test_the_provider_sees_its_details_and_changes_only_contact_and_billing(): void
+    public function test_the_provider_keeps_its_own_details_but_not_its_payment_terms(): void
     {
         [, $admin] = $this->person($this->ubuntu, 'tp_admin');
         $this->ubuntu->forceFill(['accreditation_number' => 'SDP-1', 'accreditation_expires_at' => now()->addDays(30)])->save();
@@ -108,10 +108,15 @@ final class ProviderManagementTest extends AccessTestCase
             ->assertJsonPath('data.accreditation.state', 'expiring')->assertJsonPath('data.accreditation.days_left', 30);
         $this->fresh()->patchJson($this->url('/academy'), [
             'billing_email' => 'accounts@ubuntu.test', 'address' => ['line1' => '12 Main Rd', 'city' => 'Durban', 'postal_code' => '4001'],
-            'accreditation_number' => 'FORGED', 'name' => 'Renamed',
+            'accreditation_number' => 'MICT/ACC/2023/0012', 'accreditation_expires_at' => '2028-06-30', 'vat_number' => '4123456789', 'legal_name' => 'Ubuntu Skills (Pty) Ltd',
+            'payment_terms' => ['mode' => 'on_account', 'days' => 90],
         ], $this->bearer($admin))->assertOk()
             ->assertJsonPath('data.billing_email', 'accounts@ubuntu.test')->assertJsonPath('data.address.city', 'Durban')
-            ->assertJsonPath('data.accreditation_number', 'SDP-1')->assertJsonPath('data.name', $this->ubuntu->name);
+            // 20 Dec 2026: the academy keeps its own accreditation, VAT and company name (audited); payment terms stay with HQ.
+            ->assertJsonPath('data.accreditation_number', 'MICT/ACC/2023/0012')->assertJsonPath('data.accreditation_expires_at', '2028-06-30')
+            ->assertJsonPath('data.vat_number', '4123456789')->assertJsonPath('data.payment_terms.mode', 'pay_first');
+        $this->fresh()->patchJson($this->url('/academy'), ['vat_number' => '1234', 'contact_email' => 'kaiwara-center@mayura-academy', 'registration_number' => '12345'], $this->bearer($admin))
+            ->assertUnprocessable()->assertJsonValidationErrors(['vat_number', 'contact_email', 'registration_number']);
 
         [, $facilitator] = $this->person($this->ubuntu, 'facilitator');
         $this->fresh()->getJson($this->url('/academy'), $this->bearer($facilitator))->assertForbidden();

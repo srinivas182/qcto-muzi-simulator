@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Mail, MapPin, Pencil, Phone, Plus } from 'lucide-react';
+import { Building2, LocateFixed, Mail, MapPin, Pencil, Phone, Plus } from 'lucide-react';
+import { AddressInput } from '../../components/AddressInput';
 import { Button, Card, Drawer, Field, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import type { MessageKey } from '@simuwork/core';
 
 type Centre = { id: string; name: string; code: string | null; address: string | null; phone: string | null; email: string | null; geofence_radius_m: number;
-  plan_until: string | null; staff: number; classes: number; learners: number; seats: number };
+  plan_until: string | null; latitude?: number | null; longitude?: number | null; staff: number; classes: number; learners: number; seats: number };
 export type CentresData = { centres: Centre[]; all_centre_staff: number };
 
 const KEY = ['academy-centres'] as const;
+const CentreMap = lazy(() => import('../../components/CentreMap')); // Leaflet loads only when a centre is edited
 
 /**
  * The academy's training centres: where each one is and how to reach it (printed on its letters and certificates),
@@ -61,8 +63,17 @@ function CentreDrawer({ centre, onClose }: { centre: Centre; onClose: () => void
   const toast = useToast();
   const qc = useQueryClient();
   const [f, setF] = useState({ name: centre.name, address: centre.address ?? '', phone: centre.phone ?? '', email: centre.email ?? '', geofence_radius_m: String(centre.geofence_radius_m) });
+  const [pt, setPt] = useState<{ lat: number | null; lng: number | null }>({ lat: centre.latitude ?? null, lng: centre.longitude ?? null });
+  const [locating, setLocating] = useState(false);
+  const here = () => {
+    if (!navigator.geolocation) { toast(t('cen.noGeo'), 'error'); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition((p) => { setPt({ lat: p.coords.latitude, lng: p.coords.longitude }); setLocating(false); },
+      () => { setLocating(false); toast(t('cen.noGeo'), 'error'); }, { enableHighAccuracy: true, timeout: 15000 });
+  };
   const save = useMutation({
-    mutationFn: async () => (await api<{ data: CentresData }>(`/centres/${centre.id}`, { method: 'PATCH', body: { ...f, geofence_radius_m: Number(f.geofence_radius_m) || null } })).data,
+    mutationFn: async () => (await api<{ data: CentresData }>(`/centres/${centre.id}`, { method: 'PATCH', body: { ...f, geofence_radius_m: Number(f.geofence_radius_m) || null,
+      ...(pt.lat !== null && pt.lng !== null ? { latitude: Number(pt.lat.toFixed(6)), longitude: Number(pt.lng.toFixed(6)) } : {}) } })).data,
     onSuccess: (d) => { qc.setQueryData(KEY, d); toast(t('cen.saved')); onClose(); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
@@ -71,7 +82,18 @@ function CentreDrawer({ centre, onClose }: { centre: Centre; onClose: () => void
       footer={<Button loading={save.isPending} disabled={f.name.trim().length < 2} onClick={() => save.mutate()}>{t('cen.save')}</Button>}>
       <div className="space-y-4">
         <Field label={t('cen.f.name')} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <Field label={t('cen.f.address')} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
+        <AddressInput label={t('cen.f.address')} lookup hint={t('cen.f.addressHint')} value={f.address} onChange={(v) => setF({ ...f, address: v })}
+          onPick={(a) => { setF({ ...f, address: a.label }); if (a.lat != null && a.lng != null) setPt({ lat: a.lat, lng: a.lng }); }} />
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-ink">{t('cen.f.map')}</span>
+            <Button size="sm" variant="ghost" icon={<LocateFixed className="size-4" />} loading={locating} onClick={here}>{t('cen.here')}</Button>
+          </div>
+          <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
+            <CentreMap lat={pt.lat} lng={pt.lng} radius={Number(f.geofence_radius_m) || 150} label={t('cen.f.map')} onMove={(lat, lng) => setPt({ lat, lng })} />
+          </Suspense>
+          <p className="mt-1.5 text-[12px] text-muted">{pt.lat !== null ? t('cen.f.mapSet', { lat: pt.lat.toFixed(5), lng: pt.lng!.toFixed(5) }) : t('cen.f.mapHint')}</p>
+        </div>
         <Field label={t('cen.f.phone')} type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         <Field label={t('cen.f.email')} type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         <Field label={t('cen.f.radius')} hint={t('cen.f.radiusHint')} inputMode="numeric" value={f.geofence_radius_m} onChange={(e) => setF({ ...f, geofence_radius_m: e.target.value.replace(/\D/g, '') })} />

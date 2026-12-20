@@ -60,9 +60,10 @@ final class DocumentFiller
      * @param  array<string, string|null>  $values  dictionary key => value, or "field:<id>" => typed value
      * @param  list<array{title: string, columns: list<string>, rows: list<list<string|int|null>>}>  $annex  U7-5a: tables after the form (repeating rows)
      * @param  list<array<string, string|null>>  $rows  SF-3d: one learner per register row (FieldDictionary::rows)
+     * @param  array<string, mixed>|null  $letterhead  OB-3: Letterhead::for(), printed at the top of every page (starters)
      * @return string the PDF's bytes
      */
-    public function fill(DocumentTemplateVersion $version, Collection $fields, array $values, string $stamp, ?string $watermark = null, array $annex = [], array $rows = []): string
+    public function fill(DocumentTemplateVersion $version, Collection $fields, array $values, string $stamp, ?string $watermark = null, array $annex = [], array $rows = [], ?array $letterhead = null): string
     {
         [$this->gridRows, $over] = self::assignRows($fields, $rows);
         if ($over !== null) {
@@ -86,10 +87,10 @@ final class DocumentFiller
             }
 
             if ($annex !== []) {
-                $filled = $this->withAnnex($filled, $annex, $dir);
+                $filled = $this->withAnnex($filled, $annex, $dir, $letterhead !== null);
             }
 
-            return $this->stamp($filled, $stamp, $watermark, $dir);
+            return $this->stamp($filled, $stamp, $watermark, $dir, $letterhead);
         } finally {
             File::deleteDirectory($dir);
         }
@@ -296,10 +297,11 @@ final class DocumentFiller
      *
      * @param  list<array{title: string, columns: list<string>, rows: list<list<string|int|null>>}>  $annex
      */
-    private function withAnnex(string $pdf, array $annex, string $dir): string
+    private function withAnnex(string $pdf, array $annex, string $dir, bool $letterhead = false): string
     {
         $esc = fn (mixed $s) => htmlspecialchars((string) $s, ENT_QUOTES);
-        $html = '<html><head><style>@page{margin:36px 28px 40px}body{font-family:DejaVu Sans,sans-serif;font-size:9px;color:#111}'
+        // OB-3: room for the letterhead at the top and the footer (with "Page n of N") at the bottom.
+        $html = '<html><head><style>@page{margin:'.($letterhead ? '42mm' : '14mm').' 18mm 24mm}body{font-family:DejaVu Sans,sans-serif;font-size:9px;color:#111}'
             .'h2{font-size:12px;margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:14px}'
             .'th,td{border:0.5px solid #888;padding:3px 4px;text-align:left;vertical-align:top}th{background:#eee}</style></head><body>';
         foreach ($annex as $i => $table) {
@@ -327,14 +329,18 @@ final class DocumentFiller
         return $out;
     }
 
-    private function stamp(string $pdf, string $stamp, ?string $watermark, string $dir): string
+    /**
+     * The footer on every page (what the document is, "Page n of N", the locked Mayura line), the watermark on a
+     * draft or sample, and (OB-3) the academy's letterhead at the top of each page of a starter.
+     *
+     * @param  array<string, mixed>|null  $letterhead
+     */
+    private function stamp(string $pdf, string $stamp, ?string $watermark, string $dir, ?array $letterhead = null): string
     {
-        $esc = fn (string $s) => htmlspecialchars($s, ENT_QUOTES);
-        $html = '<html><head><style>@page{margin:0}body{margin:0;font-family:DejaVu Sans,sans-serif}'
-            .'.f{position:fixed;left:28px;right:28px;bottom:10px;font-size:7px;color:#555;border-top:0.5px solid #999;padding-top:2px}'
-            .'.w{position:fixed;top:45%;left:0;right:0;text-align:center;font-size:90px;color:rgba(200,30,30,0.13);transform:rotate(-30deg)}</style></head><body>'
-            .($watermark !== null ? '<div class="w">'.$esc($watermark).'</div>' : '')
-            .'<div class="f">'.$esc($stamp).' · '.$esc(self::FOOTER).'</div></body></html>';
+        $info = Process::timeout(30)->run(['pdfinfo', $pdf]);
+        preg_match('/^Pages:\s+(\d+)/m', $info->output(), $m);
+        $pages = max(1, (int) ($m[1] ?? 1));
+        $html = view('documents.stamp', ['pages' => $pages, 'stamp' => $stamp, 'watermark' => $watermark, 'lh' => $letterhead, 'footer' => self::FOOTER])->render();
         $options = new Options;
         $options->set('isRemoteEnabled', false);
         $dompdf = new Dompdf($options);
@@ -343,7 +349,7 @@ final class DocumentFiller
         $dompdf->render();
         file_put_contents($dir.'/stamp.pdf', (string) $dompdf->output());
         $out = $dir.'/stamped.pdf';
-        $run = Process::timeout(60)->run(['pdftk', $pdf, 'stamp', $dir.'/stamp.pdf', 'output', $out]);
+        $run = Process::timeout(60)->run(['pdftk', $pdf, 'multistamp', $dir.'/stamp.pdf', 'output', $out]);
         if (! $run->successful() || ! is_file($out)) {
             throw new RuntimeException('The document could not be stamped.');
         }

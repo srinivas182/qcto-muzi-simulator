@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Download, FileText, Send, Upload } from 'lucide-react';
+import { Copy, Download, Eye, FileText, Send, Upload } from 'lucide-react';
+import { PdfPreview } from '../../components/documents/PdfPreview';
 import { Badge, Button, Card, Drawer, EmptyState, Field, PageHeader, Skeleton, inputClass, useToast } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -110,6 +111,7 @@ function Row({ x, base, kindName, act, scope }: { x: Template; base: string; kin
   const file = useRef<HTMLInputElement>(null);
   const [required, setRequired] = useState(false);
   const [fieldsOf, setFieldsOf] = useState<Version | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const upload = (f: File | undefined) => {
     if (!f) return;
     const form = new FormData();
@@ -136,9 +138,11 @@ function Row({ x, base, kindName, act, scope }: { x: Template; base: string; kin
             {x.mine && <Button size="sm" disabled={!x.draft.fields_confirmed} title={x.draft.fields_confirmed ? undefined : t('dt.checkFirst')} onClick={() => act({ path: `/${x.id}/versions/${x.draft!.id}/publish`, body: { required_change: required } })}>{t('dt.publish')}</Button>}
           </div>
         )}
+        {previewing && x.live && <PdfPreview path={`${base}/${x.id}/versions/${x.live.id}/preview`} title={x.title} filename={`sample-${x.kind}-v${x.live.number}.pdf`} onClose={() => setPreviewing(false)} />}
         {fieldsOf && <Suspense fallback={null}><TemplateFields base={base} templateId={x.id} versionId={fieldsOf.id} title={x.title} onClose={() => setFieldsOf(null)} /></Suspense>}
       </div>
       <div className="flex flex-wrap gap-1.5">
+        {x.live && <Button variant="secondary" size="sm" icon={<Eye className="size-4" />} onClick={() => setPreviewing(true)}>{t('lhd.preview')}</Button>}
         {x.live && <Button variant="ghost" size="sm" onClick={() => setFieldsOf(x.live)}>{t('dt.fields')}</Button>}
         {x.live && <Button variant="ghost" size="sm" icon={<Download className="size-4" />} onClick={() => void downloadFile(`${base}/${x.id}/versions/${x.live!.id}/file`, x.live!.file_name)}>{t('dt.download')}</Button>}
         {x.mine && x.status !== 'retired' && <>
