@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Mail, Smartphone } from 'lucide-react';
-import { Button, cx, Field } from '../../components/ui';
+import { Button, cx, Field, inputClass } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { AREA, areaPrefix } from '../../lib/area';
 import { useI18n } from '../../lib/i18n';
@@ -15,6 +15,9 @@ type Step = 'phone' | 'code' | 'email' | 'two-factor';
 /** Only same-site paths are followed after sign-in. */
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : null);
 
+/** 5c-3: the countries our learners and staff come from (South Africa first). */
+const COUNTRIES: [string, string][] = [['+27', '🇿🇦'], ['+263', '🇿🇼'], ['+267', '🇧🇼'], ['+266', '🇱🇸'], ['+268', '🇸🇿'], ['+258', '🇲🇿'], ['+264', '🇳🇦'], ['+260', '🇿🇲'], ['+265', '🇲🇼'], ['+91', '🇮🇳'], ['+44', '🇬🇧'], ['+1', '🇺🇸']];
+
 export default function SignIn() {
   const { t } = useI18n();
   const session = useSession();
@@ -26,6 +29,9 @@ export default function SignIn() {
 
   const [step, setStep] = useState<Step>(hq ? 'email' : 'phone');
   const [phone, setPhone] = useState('');
+  const [cc, setCc] = useState('+27');
+  // A number typed with its own + code wins; otherwise the chosen country's code is put in front (its leading 0 dropped).
+  const fullPhone = phone.trim().startsWith('+') || cc === '+27' ? phone : cc + phone.trim().replace(/^0+/, '');
   const [sentTo, setSentTo] = useState('');
   const [code, setCode] = useState('');
   const [email, setEmail] = useState('');
@@ -70,12 +76,12 @@ export default function SignIn() {
     e.preventDefault();
     if (step === 'phone')
       run(async () => {
-        const r = await api<{ sent_to: string }>('/auth/otp/request', { method: 'POST', body: { phone } });
+        const r = await api<{ sent_to: string }>('/auth/otp/request', { method: 'POST', body: { phone: fullPhone } });
         setSentTo(r.sent_to);
         setCode('');
         setStep('code');
       });
-    if (step === 'code') run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone, code } })));
+    if (step === 'code') run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone: fullPhone, code } })));
     if (step === 'email') run(async () => finish(await api(areaPrefix() + '/auth/login', { method: 'POST', body: { email, password } })));
     if (step === 'two-factor')
       run(async () =>
@@ -118,7 +124,13 @@ export default function SignIn() {
 
         <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
           {step === 'phone' && (
-            <Field label={t('auth.phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder="082 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} hint={t('auth.phoneHint')} error={error?.field('phone')} autoFocus required />
+            <div className="flex items-end gap-2">
+              {/* 5c-3: the country code, so a number from outside South Africa is read right (no guessing). */}
+              <select aria-label={t('auth.country')} value={cc} onChange={(e) => setCc(e.target.value)} className={cx(inputClass, 'mb-[26px] w-[92px] shrink-0 px-2')}>
+                {COUNTRIES.map(([code, flag]) => <option key={code} value={code}>{flag} {code}</option>)}
+              </select>
+              <Field className="min-w-0 flex-1" label={t('auth.phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder={cc === '+27' ? '082 123 4567' : '98765 43210'} value={phone} onChange={(e) => setPhone(e.target.value)} hint={t('auth.phoneHint')} error={error?.field('phone')} autoFocus required />
+            </div>
           )}
 
           {(step === 'code' || step === 'two-factor') && (

@@ -201,6 +201,7 @@ final class LearnerDirectory
             'first_names' => $l->first_names,
             'surname' => $l->surname,
             'name' => $l->fullName(),
+            'name_request' => NameRequests::latest($l), // 5c-3
             'phone' => $l->phone,
             'email' => $l->email,
             'id_type' => $l->id_type,

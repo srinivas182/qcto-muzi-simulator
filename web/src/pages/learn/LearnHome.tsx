@@ -6,10 +6,11 @@ import type { CourseAssessmentStage, LearnEnrolment, LearnHomeData, LearnPath, L
 import { useMessages } from '../../components/shell/LearnerBar';
 import { ChallengeCard } from '../../components/course/ChallengeCard';
 import { InductionPrompt } from '../../components/learn/InductionPrompt';
+import { TopicSummary } from '../../components/course/TopicSummary';
 import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
 import { useSignedIn } from '../../app/access';
 import { Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { greetingKey } from '../../lib/time';
 import { intlLocale } from '@simuwork/core';
@@ -97,6 +98,7 @@ function useUnits(eid: string) {
  */
 function Hero({ e }: { e: LearnEnrolment }) {
   const { t, locale } = useI18n();
+  const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
   const steps = useSteps(e.id);
@@ -105,7 +107,7 @@ function Hero({ e }: { e: LearnEnrolment }) {
   const start = useMutation({
     mutationFn: () => api(`/learn/enrolments/${e.id}/start`, { method: 'POST' }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['learn-home'] }); toast(t('lh.started')); },
-    onError: () => toast(t('common.error'), 'error'),
+    onError: (err) => (err instanceof ApiError && err.errors.induction ? navigate(`/learn/enrolments/${e.id}/induction`) : toast(t('common.error'), 'error')), // 5c-3
   });
   const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long', year: 'numeric' });
   const step = steps?.find((s) => !s.done && !s.locked) ?? null;
@@ -131,17 +133,7 @@ function Hero({ e }: { e: LearnEnrolment }) {
               {t('lh4.next')} <Icon className="size-4 text-brand" aria-hidden /><b className="font-semibold text-ink">{label(step)}</b>
               {step.minutes ? <span>· {t('lh4.about', { n: step.minutes })}</span> : null}
             </p>
-            {topic.length > 1 && (
-              <ol aria-label={t('lh4.steps')} className="mt-3 flex flex-wrap gap-1.5">
-                {topic.map((s) => (
-                  <li key={s.key} className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold',
-                    s.done ? 'bg-[#E7F6F0] text-[#0B7A5C]' : s.key === step.key ? 'bg-brand-soft text-brand' : 'bg-surface-2 text-muted')}>
-                    {s.done ? <Check className="size-3.5" aria-label={t('lh4.stepDone')} /> : s.key === step.key ? <span className="size-2 rounded-full bg-brand" aria-label={t('lh4.stepNow')} /> : null}
-                    {t(`lh4.kind.${s.kind}`)}
-                  </li>
-                ))}
-              </ol>
-            )}
+            {topic.length > 1 && <TopicSummary steps={topic} />}
             <div className="mt-4 flex flex-wrap gap-2.5">
               <Link to={stepHref(e.id, step)} className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-3 text-[16px] font-bold text-white hover:brightness-110"><Play className="size-4" />{t(e.progress > 0 ? 'pth.continue' : 'pth.start')}</Link>
               <Link to={`/learn/enrolments/${e.id}`} className="inline-flex items-center gap-2 rounded-xl border border-line px-5 py-3 text-[15px] font-semibold text-ink hover:border-brand">{t('lh4.outline')}</Link>

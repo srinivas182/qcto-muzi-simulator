@@ -40,6 +40,8 @@ export interface EnrolmentItem {
   at_risk?: boolean;
   /** SF-3c: the induction checklist — not signed, signed by the learner, or countersigned. */
   induction?: 'pending' | 'learner_signed' | 'complete';
+  /** 5c-3: staff let the learner start before signing */
+  induction_waived?: boolean;
 }
 
 export type OutcomeStatus = 'shown' | 'practised' | 'not_yet';

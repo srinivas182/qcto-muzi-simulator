@@ -32,6 +32,8 @@ export function checkSaId(raw: string, today: Date = new Date()): SaIdFacts | nu
 export type LearnerStatus = 'invited' | 'active' | 'inactive';
 
 export interface LearnerItem {
+  /** 5c-3: the learner's latest name-correction request */
+  name_request?: { id: string; first_names: string; surname: string; reason: string; status: 'pending' | 'done' | 'declined'; note: string | null; at: string } | null;
   id: string;
   first_names: string;
   surname: string;

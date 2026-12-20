@@ -30,7 +30,7 @@ final class InductionController extends Controller
     {
         $learner = $this->learner($request);
         $rows = $learner === null ? collect() : Enrolment::query()->with(['programme', 'cohort'])->where('learner_id', $learner->id)
-            ->whereIn('status', Enrolment::CURRENT)->whereNotIn('id', InductionRecord::query()->select('enrolment_id'))->get();
+            ->whereIn('status', Enrolment::CURRENT)->whereNull('induction_waived_at')->whereNotIn('id', InductionRecord::query()->select('enrolment_id'))->get();
 
         return response()->json(['data' => $rows->map(fn (Enrolment $e) => ['enrolment_id' => $e->id, 'programme' => $e->programme->title, 'class' => $e->cohort->name])->values()->all()]);
     }
@@ -58,6 +58,15 @@ final class InductionController extends Controller
             SigningEvidence::capture($request, $data, 'signed_in', SigningEvidence::who($this->user($request))));
 
         return $this->show($request, $enrolment);
+    }
+
+    /** 5c-3: let the learner start before signing (with a reason). */
+    public function waive(Request $request, Enrolment $enrolment): JsonResponse
+    {
+        $reason = (string) $request->validate(['reason' => ['required', 'string', 'min:5', 'max:300']])['reason'];
+        $this->induction->waive($enrolment, $reason, $this->user($request));
+
+        return response()->json(['data' => ['waived' => true]]);
     }
 
     public function countersign(Request $request, Enrolment $enrolment): JsonResponse

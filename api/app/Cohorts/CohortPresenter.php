@@ -61,6 +61,7 @@ final class CohortPresenter
             'started_at' => $e->started_at?->toIso8601String(),
             'ended_at' => $e->ended_at?->toIso8601String(),
             'reason' => $e->reason,
+            'induction_waived' => $e->induction_waived_at !== null, // 5c-3
             'induction' => Induction::status($e->relationLoaded('induction') ? $e->getRelation('induction') : InductionRecord::query()->where('enrolment_id', $e->id)->first()), // SF-3c
             'seat_returns_on' => $e->status === Enrolment::ENROLLED && $e->started_at === null ? $e->noShowDate($cohort)->toDateString() : null,
         ];

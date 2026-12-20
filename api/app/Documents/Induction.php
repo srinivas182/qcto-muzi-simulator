@@ -54,6 +54,19 @@ final class Induction
         $tenant->save();
     }
 
+    /** 5c-3 (Srini): a learner signs the induction before starting, unless staff let them start first. */
+    public static function blocks(Enrolment $e): bool
+    {
+        return $e->induction_waived_at === null && ! InductionRecord::query()->where('enrolment_id', $e->id)->exists();
+    }
+
+    /** 5c-3: staff let a learner start before signing (e.g. induction day is next week); the reason is audited. */
+    public function waive(Enrolment $e, string $reason, User $staff): void
+    {
+        $e->update(['induction_waived_at' => now(), 'induction_waived_by' => $staff->id, 'induction_waived_reason' => mb_substr(trim($reason), 0, 300)]);
+        $this->audit->record('induction.waived', $e, null, ['reason' => trim($reason)], $staff);
+    }
+
     /** pending · learner_signed · complete */
     public static function status(?InductionRecord $r): string
     {

@@ -8,6 +8,7 @@ import { ChevronDown, ChevronsLeft, ChevronsRight, Compass, KeyRound, LogOut, Me
 import { AREA } from '../../lib/area';
 import { navIcon } from '../../lib/icons';
 import { DetailsGate } from '../learn/DetailsGate';
+import { InductionFirst } from '../learn/InductionFirst';
 import { LOCALES, sectionKey, useI18n, type Locale } from '../../lib/i18n';
 import { homePath, useSignOut } from '../../lib/session';
 import { applyTheme, isDark } from '../../lib/theme';
@@ -380,6 +381,7 @@ export function AppShell({ session }: { session: Session }) {
       {AREA === 'tenant' && !session.support && session.user.consent_required.length > 0 && <ConsentGate purposes={session.user.consent_required} />}
       <HomeHint session={session} />
       {learnerOnly && AREA === 'tenant' && !session.support && <DetailsGate />}
+      {learnerOnly && AREA === 'tenant' && !session.support && <InductionFirst />}
     </div>
   );
 }

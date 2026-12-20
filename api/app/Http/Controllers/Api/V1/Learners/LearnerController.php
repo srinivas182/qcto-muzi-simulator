@@ -8,8 +8,10 @@ use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Identity\PasswordResetService;
 use App\Learners\LearnerDirectory;
+use App\Learners\NameRequests;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\NameRequest;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Staff\AttendanceRisk;
@@ -88,6 +90,15 @@ final class LearnerController extends Controller
     public function invite(Request $request, Learner $learner): JsonResponse
     {
         return response()->json(['data' => $this->directory->invite($this->tenant(), $learner, $this->actor($request))]);
+    }
+
+    /** 5c-3: approve (the learner's name changes everywhere) or decline a name correction. */
+    public function decideName(Request $request, NameRequest $nameRequest, NameRequests $names): JsonResponse
+    {
+        $data = $request->validate(['approve' => ['required', 'boolean'], 'note' => ['nullable', 'string', 'max:300']]);
+        $names->decide($nameRequest, (bool) $data['approve'], $data['note'] ?? null, $this->actor($request));
+
+        return response()->json(['data' => LearnerDirectory::present($nameRequest->learner->refresh())]);
     }
 
     /** OB-5c: email the learner a link to choose a password (they keep signing in with a phone code too). */

@@ -53,6 +53,10 @@ export default function CohortDetail() {
     onError: (e) => toast(firstError(e, t('common.error')), 'error'),
   });
 
+  const waive = useMutation({ // 5c-3: let a learner start before signing the induction (reason audited)
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api(`/enrolments/${id}/induction/waive`, { method: 'POST', body: { reason } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['cohort'] }),
+  });
   const countersign = useMutation({ // SF-3c
     mutationFn: async (e: string) => api(`/enrolments/${e}/induction/countersign`, { method: 'POST', body: await signingLocation() }), // 5c-S: the countersign's signing record
     onSuccess: () => { refresh(); toast(t('coh.indDone')); },
@@ -98,7 +102,10 @@ export default function CohortDetail() {
                   </div>
                   {e.at_risk && <Badge tone="warning"><Clock className="size-3" />{t('pg.quiet')}</Badge>}
                   <Badge tone={TONE[e.status]}>{t(`coh.status.${e.status}` as MessageKey)}</Badge>
-                  {e.induction === 'pending' && <Badge tone="neutral">{t('coh.ind.pending')}</Badge>}
+                  {e.induction === 'pending' && <Badge tone="neutral">{t(e.induction_waived ? 'ind.waived' : 'coh.ind.pending')}</Badge>}
+                  {e.induction === 'pending' && !e.induction_waived && enrolRight && (
+                    <Button size="sm" variant="ghost" loading={waive.isPending && waive.variables?.id === e.id} onClick={() => { const reason = window.prompt(t('ind.letReason')); if (reason && reason.trim().length >= 5) waive.mutate({ id: e.id, reason }); }}>{t('ind.letStart')}</Button>
+                  )}
                   {e.induction === 'learner_signed' && enrolRight && <Button size="sm" variant="secondary" loading={countersign.isPending && countersign.variables === e.id} onClick={() => countersign.mutate(e.id)}>{t('coh.ind.countersign')}</Button>}
                   {e.induction === 'complete' && <a href={`${API_BASE}/enrolments/${e.id}/induction.pdf`} className="text-[13px] font-semibold text-brand hover:underline">{t('coh.ind.complete')}</a>}
                   {enrolRight && (
