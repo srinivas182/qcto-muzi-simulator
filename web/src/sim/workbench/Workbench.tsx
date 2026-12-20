@@ -296,7 +296,7 @@ function Bench({ wb, step, mode, hintsUsed, mistakes = 0, timer, onHint, onType,
         <div className="flex flex-wrap items-center gap-3 border-b border-[#262b52] bg-[#13173a] px-4 py-3 text-[13.5px] text-[#c3c8e8]" role="status">
           {py === 'loading' ? <><Loader2 className="size-4 animate-spin" />{t('code.py.loading')}</> : (
             <>
-              <span className="min-w-0 flex-1">{py === 'error' ? <span className="text-[#ff8fa3]">{pyError}</span> : t('code.py.ask', { mb: PYODIDE_MB })}</span>
+              <span className="min-w-0 flex-[1_1_16rem]">{py === 'error' ? <span className="text-[#ff8fa3]">{pyError}</span> : t('code.py.ask', { mb: PYODIDE_MB })}</span>
               <Button size="sm" icon={<Download className="size-4" />} onClick={() => setPy('loading')}>{t(py === 'error' ? 'code.py.retry' : 'code.py.download')}</Button>
               {server && !nb && <Button size="sm" variant="secondary" onClick={() => { setOnServer(true); try { localStorage.setItem('sw.py.server', '1'); } catch { /* private mode */ } }}>{t('code.py.useServer')}</Button>}
             </>
@@ -321,12 +321,13 @@ function Bench({ wb, step, mode, hintsUsed, mistakes = 0, timer, onHint, onType,
     </div>
   );
 
+  // 20 Dec 2026: on a phone the buttons stay on one line each ("New data" and "Hint" shrink to their icons when tight).
   const actions = (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-1.5 [&>button]:whitespace-nowrap">
       {practice && !review && fresh.length > 0 && (
-        <Button variant="ghost" icon={<RefreshCw className="size-4" />} disabled={busy || asking} title={t('code.newDataLead')}
+        <Button variant="ghost" icon={<RefreshCw className="size-4" />} disabled={busy || asking} title={t('code.newDataLead')} aria-label={t('code.newData')}
           onClick={() => { setSet((i) => (i + 1) % fresh.length); setRun(null); setHidden(null); setTags([]); setPreviewGot(null); }}>
-          {t('code.newData')}{set >= 0 && <span className="hidden text-[12px] text-muted @md:inline"> {t('code.newDataN', { n: set + 1, total: fresh.length })}</span>}
+          <span className="hidden @sm:inline">{t('code.newData')}</span>{set >= 0 && <span className="hidden text-[12px] text-muted @md:inline"> {t('code.newDataN', { n: set + 1, total: fresh.length })}</span>}
         </Button>
       )}
       {practice && onAiJob && !review && !nb && (
@@ -390,7 +391,8 @@ function Bench({ wb, step, mode, hintsUsed, mistakes = 0, timer, onHint, onType,
         </section>
       </div>
 
-      <div className="sticky bottom-0 z-10 flex justify-end rounded-xl border border-line bg-surface p-2 @3xl:hidden">{actions}</div>
+      {/* Above the learner's bottom menu on a phone (--sw-dock, set by the shell). */}
+      <div className="sticky bottom-[calc(var(--sw-dock,0px)+0.5rem)] z-10 flex justify-end rounded-xl border border-line bg-surface p-2 @3xl:hidden">{actions}</div>
     </div>
   );
 }
