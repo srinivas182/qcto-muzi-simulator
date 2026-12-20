@@ -12,7 +12,7 @@ use Illuminate\Notifications\Notification;
 /** A new tax invoice, with its PDF attached, to the provider's billing email. */
 final class InvoiceIssued extends Notification
 {
-    use Queueable;
+    use Greets, Queueable;
 
     public function __construct(
         public readonly string $number,
@@ -31,9 +31,9 @@ final class InvoiceIssued extends Notification
     {
         return (new MailMessage)
             ->subject("Tax invoice {$this->number}")
+            ->greeting($this->greetTeam())
             ->line("Your tax invoice {$this->number} for ".InvoicePdf::money($this->totalCents)." is attached. It is due on {$this->dueDate}.")
-            ->line('You can pay by EFT using the invoice number as the reference, or online from Billing.')
-            ->attachData($this->pdf, "{$this->number}.pdf", ['mime' => 'application/pdf'])
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+            ->line('You can pay by EFT using the invoice number as the reference (then upload the proof on the invoice), or online from Billing.')
+            ->attachData($this->pdf, "{$this->number}.pdf", ['mime' => 'application/pdf']);
     }
 }

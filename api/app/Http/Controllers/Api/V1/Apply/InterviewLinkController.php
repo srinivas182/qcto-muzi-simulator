@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Apply;
 
 use App\Apply\Interviews;
 use App\Http\Controllers\Controller;
+use App\Mail\MailBrand;
 use App\Models\Interview;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -24,8 +25,15 @@ final class InterviewLinkController extends Controller
     {
         $i = $this->link($token);
 
-        return $this->noStore(['provider' => $this->context->tenant()?->name, 'programme' => $i->application->programme->title, 'first_name' => $i->application->first_names,
-            'phone_hint' => '••• '.substr($i->application->phone, -3)]);
+        $tenant = $this->context->tenant();
+        $brand = $tenant !== null ? MailBrand::forTenant($tenant) : MailBrand::platform();
+        $first = trim((string) (preg_split('/\s+/', trim($i->application->first_names))[0] ?? ''));
+
+        // OB-5: the page carries the academy's own logo and colour, and greets the applicant by first name.
+        return $this->noStore(['provider' => $tenant?->name, 'programme' => $i->application->programme->title, 'first_name' => $first,
+            'phone_hint' => '••• '.substr($i->application->phone, -3),
+            'brand' => ['logo' => $brand['logo'], 'colour' => $brand['colour'], 'initials' => $brand['initials'], 'phone' => $brand['phone'], 'email' => $brand['email']],
+            'with' => $i->company?->name]);
     }
 
     public function code(string $token): JsonResponse

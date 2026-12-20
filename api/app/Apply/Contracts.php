@@ -10,6 +10,7 @@ use App\Identity\Messaging\SmsChannel;
 use App\Identity\OtpService;
 use App\Identity\PhoneNumber;
 use App\Learners\LearnerDirectory;
+use App\Mail\MailBrand;
 use App\Models\Company;
 use App\Models\Contract;
 use App\Models\Enrolment;
@@ -19,11 +20,11 @@ use App\Models\Project;
 use App\Models\SignatureRequest;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Notifications\PlatformMessage;
 use App\Notifications\ProjectDeadlineReminder;
 use App\Tenancy\DomainService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -135,7 +136,12 @@ final class Contracts
             if ($this->sms->isConfigured()) {
                 $this->sms->sendText($r->phone, $text);
             } elseif ($r->email !== null) {
-                Mail::raw($text."\n\nDeveloped and Maintained by Mayura Consultancy Services", fn ($m) => $m->to((string) $r->email)->subject("{$tenant->name}: documents to sign"));
+                // OB-5: a branded, personal email instead of plain text.
+                $first = trim((string) (preg_split('/\s+/', trim((string) $r->name))[0] ?? ''));
+                MailBrand::as($tenant, fn () => Notification::route('mail', (string) $r->email)->notify(new PlatformMessage(
+                    "Documents to sign from {$tenant->name}", $first !== '' ? "Hi {$first}," : 'Hello,',
+                    ["**{$tenant->name}** has sent you learnership documents to read and sign.", 'Open the link, read each document, and sign on your phone or computer. We send a code to your phone first, so only you can sign.'],
+                    'Read and sign', $url, ['The link works for '.self::LINK_DAYS.' days. If you have questions, reply to this email or contact the academy.'])));
             }
         } catch (Throwable $e) {
             report($e);

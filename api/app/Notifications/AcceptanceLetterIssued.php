@@ -35,7 +35,6 @@ final class AcceptanceLetterIssued extends Notification
             ->line("{$this->academy} is pleased to confirm your registration and acceptance on {$this->programme}.")
             ->line("Your letter ({$this->number}) is attached. Keep it safe: you may need it for your SETA registration, your employer or a bursary.")
             ->line('Scan the QR code on the letter to check it is genuine.')
-            ->attachData($this->pdf, "{$this->number}.pdf", ['mime' => 'application/pdf'])
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+            ->attachData($this->pdf, "{$this->number}.pdf", ['mime' => 'application/pdf']);
     }
 }

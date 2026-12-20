@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notification;
 /** CP-3: HQ's link to set up a new academy (choose centres, programmes and seats, then pay). */
 final class SignupLink extends Notification
 {
-    use Queueable;
+    use Greets, Queueable;
 
     public function __construct(public readonly string $url, public readonly int $days) {}
 
@@ -25,9 +25,9 @@ final class SignupLink extends Notification
     {
         return (new MailMessage)
             ->subject('Set up your academy on Julo Code Simulators')
+            ->greeting($this->greet($notifiable))
             ->line('You are invited to set up your training academy: add your centres, choose programmes and seats, and see the full price before you pay.')
             ->action('Set up my academy', $this->url)
-            ->line("The link expires in {$this->days} days.")
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+            ->line("The link expires in {$this->days} days.");
     }
 }

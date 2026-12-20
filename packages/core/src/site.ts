@@ -61,7 +61,9 @@ export interface SiteApplication {
   has_cv?: boolean;
   certified_on?: string | null;
   /** U7-3b: the latest interview. */
-  interview?: { status: 'invited' | 'booked' | 'done'; outcome: string | null; company: string | null; starts_at: string | null; screening: string | null } | null;
+  interview?: { status: 'invited' | 'booked' | 'done'; outcome: string | null; company: string | null; starts_at: string | null; screening: string | null;
+    /** OB-5: interviewers' notes and the average 1-5 score */
+    id?: string; notes?: { id: string; by: string | null; company: string | null; body: string | null; scores: Record<string, number> | null; shared: boolean; mine: boolean; at: string }[]; average?: number | null } | null;
 }
 
 export interface ApplicationsPage {

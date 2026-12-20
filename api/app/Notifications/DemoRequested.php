@@ -12,7 +12,7 @@ use Illuminate\Notifications\Notification;
 /** OB-1: tells HQ about a demo request from the landing page. */
 final class DemoRequested extends Notification
 {
-    use Queueable;
+    use Greets, Queueable;
 
     public function __construct(public readonly DemoRequest $demo, public readonly string $hqUrl) {}
 
@@ -29,10 +29,10 @@ final class DemoRequested extends Notification
         return (new MailMessage)
             ->subject("Demo request: {$d->academy}")
             ->replyTo($d->email, $d->name)
+            ->greeting('Hello HQ team,')
             ->line("{$d->name} from {$d->academy} would like a demo.")
             ->line("Email: {$d->email}".($d->phone ? " · Phone: {$d->phone}" : '').($d->learners ? " · About {$d->learners} learners" : ''))
             ->line($d->message ?: 'No message.')
-            ->action('See demo requests in HQ', $this->hqUrl)
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+            ->action('See demo requests in HQ', $this->hqUrl);
     }
 }

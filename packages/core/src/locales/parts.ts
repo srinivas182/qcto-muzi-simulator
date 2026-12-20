@@ -25,14 +25,14 @@ export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt
  * website builder and applications inbox (Sprint 10). Loaded with the staff part (both are for provider staff);
  * kept apart so neither file grows past its 15 KB budget.
  */
-export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1', 'mb', 'pv', 'lr', 'rb', 'team', 'cen', 'pop'] as const; // 'team', 'cen' (20 Dec 2026): moved from the flow part, which reached 15 KB // 'mb' (U3-2): tries, assessment attempts and the marks book
+export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1', 'mb', 'pv', 'lr', 'rb', 'team', 'cen', 'pop', 'ivs'] as const; // 'ivs' (OB-5): moved from the flow part, which reached 14.7 KB // 'team', 'cen' (20 Dec 2026): moved from the flow part, which reached 15 KB // 'mb' (U3-2): tries, assessment attempts and the marks book
 
 /**
  * U7 (apply to exit): document templates ('dt'), SETA projects ('pj') and contracting companies ('cmp'), and the
  * steps that follow. Loaded with the staff part (provider staff, HQ and company contacts), kept apart so no file
  * passes its 15 KB budget.
  */
-export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ivs', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e', 'onb', 'plan', 'lhd', 'vfy', 'mst', 'vr', 'sgt', 'mict', 'vdoc', 'mpk', 'pdf'] as const; // 'onb' (CP-3): the public set-up wizard (it calls needStaff)
+export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e', 'onb', 'plan', 'lhd', 'vfy', 'mst', 'vr', 'sgt', 'mict', 'vdoc', 'mpk', 'pdf'] as const; // 'onb' (CP-3): the public set-up wizard (it calls needStaff)
 
 /** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
 export const SIMS_PREFIXES = ['tsd'] as const;

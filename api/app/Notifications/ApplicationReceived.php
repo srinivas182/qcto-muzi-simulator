@@ -26,7 +26,6 @@ final class ApplicationReceived extends Notification implements ShouldQueue
     {
         $t = fn (string $k): string => (string) __("site.{$k}", ['academy' => $this->academy, 'name' => $this->firstName, 'programme' => $this->programme], $this->lang);
 
-        return (new MailMessage)->subject($t('mail_subject'))->greeting($t('mail_hello'))->line($t('mail_body'))->line($t('mail_next'))
-            ->salutation('Developed and Maintained by Mayura Consultancy Services');
+        return (new MailMessage)->subject($t('mail_subject'))->greeting($t('mail_hello'))->line($t('mail_body'))->line($t('mail_next'));
     }
 }
