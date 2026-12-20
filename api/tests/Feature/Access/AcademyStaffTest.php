@@ -85,7 +85,9 @@ final class AcademyStaffTest extends AccessTestCase
 
         Notification::fake();
         $old = $list['invited'][0]['id'];
-        $list = $this->fresh()->postJson($this->url("/team/invitations/{$old}/resend"), [], $this->bearer($this->admin))->assertOk()->json('data');
+        $res = $this->fresh()->postJson($this->url("/team/invitations/{$old}/resend"), [], $this->bearer($this->admin))->assertOk();
+        $this->assertStringContainsString('/join/', (string) $res->json('invite.url')); // a link to copy and share
+        $list = $res->json('data');
         $this->assertCount(1, $list['invited']);
         $this->assertNotSame($old, $list['invited'][0]['id']); // a new link; the old one stops working
         $this->assertNotNull($list['invited'][0]['mail']['sent_at']);

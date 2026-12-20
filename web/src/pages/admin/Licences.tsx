@@ -8,6 +8,8 @@ import type { MessageKey } from '@simuwork/core/locales/en';
 import { PackageCard, QuoteLines } from '../../components/billing/PackageParts';
 import { Badge, Button, Card, cx, Drawer, EmptyState, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
+import { payNow, usePayNow } from '../../lib/payNow';
+import { InvoiceDrawer } from '../../components/billing/InvoiceDrawer';
 import { useI18n } from '../../lib/i18n';
 
 type Shop = { data: PackageItem[]; vat_rate: number };
@@ -18,6 +20,8 @@ type Tab = 'plan' | 'licences' | 'shop';
 export default function Licences() {
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>('plan'); // CP-4: Plan & seats first
+  const [payId, setPayId] = useState<string | null>(null); // OB-4: the invoice just made, open to pay
+  usePayNow(setPayId);
   const licences = useQuery({ queryKey: ['licences'], queryFn: () => api<Licences>('/licences') });
   const account = licences.data?.account;
 
@@ -39,6 +43,7 @@ export default function Licences() {
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx('h-9 rounded-lg px-4 text-[13px] font-semibold transition', tab === k ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{t(`lic.tab.${k}` as MessageKey)}</button>
         ))}
       </div>
+      <InvoiceDrawer id={payId} prefix="" onClose={() => setPayId(null)} />
       {tab === 'plan' ? <PlanSeats blocked={account?.blocked ?? false} /> : tab === 'licences' ? <Pools data={licences.data} onShop={() => setTab('shop')} /> : <ShopTab blocked={account?.blocked ?? false} onBought={() => setTab('licences')} />}
     </div>
   );
@@ -134,7 +139,7 @@ function TopUp({ pool, onClose }: { pool: LicencePoolItem | null; onClose: () =>
   const [seats, setSeats] = useState('5');
   const order = useMutation({
     mutationFn: () => api<{ invoice: InvoiceRow }>('/orders', { method: 'POST', body: { pool: pool!.id, seats: Number(seats) } }),
-    onSuccess: (res) => { void qc.invalidateQueries({ queryKey: ['licences'] }); void qc.invalidateQueries({ queryKey: ['invoices'] }); toast(t('lic.ordered', { number: res.invoice.number, amount: formatZar(res.invoice.total_cents) })); onClose(); },
+    onSuccess: (res) => { void qc.invalidateQueries({ queryKey: ['licences'] }); void qc.invalidateQueries({ queryKey: ['invoices'] }); toast(t('lic.ordered', { number: res.invoice.number, amount: formatZar(res.invoice.total_cents) })); onClose(); payNow(res.invoice.id); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
   return (
@@ -196,6 +201,7 @@ function Calculator({ pkg, vatRate, blocked, onClose, onBought }: { pkg: Package
       toast(t('lic.ordered', { number: res.invoice.number, amount: formatZar(res.invoice.total_cents) }));
       close();
       onBought();
+      payNow(res.invoice.id);
     },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });

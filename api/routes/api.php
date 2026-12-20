@@ -414,6 +414,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])->whereUuid('invoice')->name('invoices.pdf');
                 Route::get('/invoices/{invoice}/credit-note.pdf', [InvoiceController::class, 'creditNotePdf'])->whereUuid('invoice')->name('invoices.credit-note');
                 Route::get('/payment-options', [OnlinePaymentController::class, 'options'])->name('payment-options');
+                Route::post('/invoices/{invoice}/proof', [InvoiceController::class, 'proof'])->whereUuid('invoice')->middleware('throttle:10,1')->name('invoices.proof'); // OB-4
+                Route::get('/invoices/{invoice}/proof', [InvoiceController::class, 'showProof'])->whereUuid('invoice')->middleware('throttle:60,1')->name('invoices.proof.show');
                 Route::post('/invoices/{invoice}/pay', [OnlinePaymentController::class, 'pay'])->whereUuid('invoice')->middleware('throttle:20,1')->name('invoices.pay');
                 Route::get('/payment-attempts/{attempt}', [OnlinePaymentController::class, 'attempt'])->whereUuid('attempt')->middleware('throttle:60,1')->name('payment-attempts.show');
             });
@@ -851,10 +853,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/invoices/{invoice}', [PlatformBillingController::class, 'show'])->whereUuid('invoice')->name('invoices.show');
                 Route::get('/invoices/{invoice}/pdf', [PlatformBillingController::class, 'pdf'])->whereUuid('invoice')->name('invoices.pdf');
                 Route::get('/invoices/{invoice}/credit-note.pdf', [PlatformBillingController::class, 'creditNotePdf'])->whereUuid('invoice')->name('invoices.credit-note');
+                Route::get('/invoices/{invoice}/proof', [PlatformBillingController::class, 'proof'])->whereUuid('invoice')->name('invoices.proof'); // OB-4
             });
             Route::middleware('permission:billing.manage')->prefix('/billing')->name('billing.')->group(function (): void {
                 Route::post('/invoices/{invoice}/payments', [PlatformBillingController::class, 'recordPayment'])->whereUuid('invoice')->name('invoices.payments');
                 Route::post('/invoices/{invoice}/credit', [PlatformBillingController::class, 'credit'])->whereUuid('invoice')->name('invoices.credit');
+                Route::post('/invoices/{invoice}/proof/confirm', [PlatformBillingController::class, 'confirmProof'])->whereUuid('invoice')->name('invoices.proof.confirm'); // OB-4
+                Route::post('/invoices/{invoice}/proof/reject', [PlatformBillingController::class, 'rejectProof'])->whereUuid('invoice')->name('invoices.proof.reject');
             });
             Route::middleware('permission:billing.settings')->group(function (): void {
                 Route::get('/billing/gateways', [GatewaySettingsController::class, 'index'])->name('billing.gateways');

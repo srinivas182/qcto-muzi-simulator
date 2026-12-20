@@ -14,9 +14,11 @@ use App\Notifications\BillingReminder;
 use App\Notifications\InvoiceIssued;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
 
@@ -110,6 +112,37 @@ final class BillingTest extends AccessTestCase
         $invoice = $this->in($this->ubuntu, fn () => Invoice::query()->firstOrFail());
         $this->assertSame('Muzi Skills Tech (Pty) Ltd', $invoice->seller['name']);
         $this->assertSame('Ubuntu Skills Academy', $invoice->buyer['trading_name']);
+    }
+
+    /** OB-4 (Srini, 20 Dec 2026): pay by EFT, upload the proof, seats start at once; HQ confirms or rejects it. */
+    public function test_an_eft_proof_starts_the_seats_and_hq_confirms_or_rejects_it(): void
+    {
+        Storage::fake('local');
+        $id = (string) $this->order(['package' => 'ts-12', 'seats' => 20])->assertCreated()->json('invoice.id');
+        $proof = fn () => UploadedFile::fake()->createWithContent('pop.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+        $url = $this->url("/invoices/{$id}/proof");
+
+        $this->fresh()->post($url, ['file' => UploadedFile::fake()->createWithContent('pop.txt', 'hello'), 'paid_on' => '2027-01-01'], $this->bearer($this->admin) + ['Accept' => 'application/json'])->assertUnprocessable();
+        $this->fresh()->post($url, ['file' => $proof(), 'paid_on' => '2027-01-01', 'reference' => 'INV-000001'], $this->bearer($this->admin) + ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.status', 'issued')->assertJsonPath('data.proof.status', 'pending');
+        $this->fresh()->getJson($this->url('/licences'), $this->bearer($this->admin))->assertJsonPath('data.0.status', 'active')->assertJsonPath('data.0.seats', 20); // at once
+        $this->fresh()->get($url, $this->bearer($this->admin))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        // HQ sees it to check, and rejects it: the academy is told and cannot buy more until it is settled.
+        $this->fresh()->getJson($this->url('/platform/billing/invoices?status=proof', self::HQ), $this->bearer($this->super))->assertJsonCount(1, 'data');
+        $this->fresh()->getJson($this->url('/platform/billing/summary', self::HQ), $this->bearer($this->super))->assertJsonPath('data.proofs_to_check', 1);
+        $this->fresh()->postJson($this->url("/platform/billing/invoices/{$id}/proof/reject", self::HQ), ['reason' => 'No payment with this reference reached our account.'], $this->bearer($this->super))
+            ->assertOk()->assertJsonPath('data.proof.status', 'rejected')->assertJsonPath('data.proof.note', 'No payment with this reference reached our account.');
+        Notification::assertSentOnDemand(BillingReminder::class);
+        $this->order(['package' => 'ts-12', 'seats' => 10])->assertStatus(423);
+
+        // The right proof, then HQ confirms: the EFT is recorded and the invoice is paid.
+        $this->fresh()->post($url, ['file' => $proof(), 'paid_on' => '2027-01-01'], $this->bearer($this->admin) + ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.proof.status', 'pending');
+        $this->fresh()->postJson($this->url("/platform/billing/invoices/{$id}/proof/confirm", self::HQ), [], $this->bearer($this->super))
+            ->assertOk()->assertJsonPath('data.status', 'paid')->assertJsonPath('data.proof.status', 'confirmed')->assertJsonPath('data.payments.0.reference', 'INV-000001');
+        $this->fresh()->postJson($this->url("/platform/billing/invoices/{$id}/proof/confirm", self::HQ), [], $this->bearer($this->super))->assertUnprocessable();
+        $this->fresh()->getJson($this->url('/licences'), $this->bearer($this->admin))->assertJsonPath('data.0.seats', 20); // not added twice
+        $this->assertAudited('billing.proof_confirmed');
     }
 
     public function test_on_account_providers_get_seats_at_once_with_their_payment_days(): void

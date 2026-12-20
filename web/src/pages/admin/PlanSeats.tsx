@@ -5,6 +5,7 @@ import { ArrowRightLeft, Building2, CalendarClock, Pencil, Plus, RefreshCw } fro
 import { formatZar } from '@simuwork/core';
 import { Button, Card, Drawer, Field, inputClass, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
+import { payNow } from '../../lib/payNow';
 import { useI18n } from '../../lib/i18n';
 
 type ProgrammeSeats = { code: string; title: string; seats: number; used: number; free: number; ends_on: string | null };
@@ -134,8 +135,8 @@ function BuyDrawer({ buy, plan, onClose }: { buy: Buy; plan: Plan; onClose: () =
     queryFn: async () => (await api<{ data: Quote }>('/plan/quote', { method: 'POST', body: { cart } })).data,
   });
   const order = useMutation({
-    mutationFn: async () => (await api<{ data: { opened: boolean; invoice: { number: string } } }>('/plan/orders', { method: 'POST', body: { cart } })).data,
-    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: KEY }); toast(t(r.opened ? 'plan.opened' : 'plan.invoiced', { number: r.invoice.number })); onClose(); },
+    mutationFn: async () => (await api<{ data: { opened: boolean; invoice: { id: string; number: string } } }>('/plan/orders', { method: 'POST', body: { cart } })).data,
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: KEY }); toast(t(r.opened ? 'plan.opened' : 'plan.invoiced', { number: r.invoice.number })); onClose(); if (!r.opened) payNow(r.invoice.id); },
     onError: err,
   });
   const title = t(buy.kind === 'centre' ? 'plan.addCentre' : buy.kind === 'bundle' ? 'plan.addBundle' : buy.programme ? 'plan.addSeats' : 'plan.addProgramme');
@@ -242,8 +243,8 @@ function RenewDrawer({ plan, onClose }: { plan: Plan; onClose: () => void }) {
     queryFn: async () => (await api<{ data: Renewal }>('/plan/renewal/quote', { method: 'POST', body })).data,
   });
   const renew = useMutation({
-    mutationFn: async () => (await api<{ data: { opened: boolean; invoice: { number: string } } }>('/plan/renewal', { method: 'POST', body })).data,
-    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: KEY }); toast(t(r.opened ? 'plan.opened' : 'plan.renewInvoiced', { number: r.invoice.number })); onClose(); },
+    mutationFn: async () => (await api<{ data: { opened: boolean; invoice: { id: string; number: string } } }>('/plan/renewal', { method: 'POST', body })).data,
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: KEY }); toast(t(r.opened ? 'plan.opened' : 'plan.renewInvoiced', { number: r.invoice.number })); onClose(); if (!r.opened) payNow(r.invoice.id); },
     onError: err,
   });
   const name = (id: string) => plan.centres.find((c) => c.id === id)?.name ?? '';

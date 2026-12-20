@@ -29,12 +29,15 @@ const bodyOf = (calls: ReturnType<typeof mockApi>, suffix: string) => {
   return JSON.parse(String((c?.[1] as RequestInit | undefined)?.body ?? 'null')) as unknown;
 };
 
+const hq = (permissions: string[]) => session({ area: 'platform', tenant: null, permissions, navigation: nav('hq', 'hq.billing') });
+
 describe('Provider licences and invoices', () => {
   it('buys seats from the shop at the shown price', async () => {
     const calls = mockApi({
       '/shop': { data: [pkg], vat_rate: 15 },
       '/licences': { data: [], past: [], account },
       '/orders': { invoice: { ...invoice }, pool: pool({ status: 'pending', seats: 0, seats_next_month: null }) },
+      '/invoices/i1': { data: invoice }, '/invoices/i1/proof': { data: { ...invoice, proof: { status: 'pending', paid_on: '2027-01-01', reference: 'INV-000001', note: null, uploaded_at: '2027-01-01T10:00:00Z' } } }, '/payment-options': { data: [] },
     }, session({ permissions: ['licences.manage'], navigation: nav('admin', 'admin.licences') }));
     renderAt('/admin/licences');
 
@@ -45,6 +48,34 @@ describe('Provider licences and invoices', () => {
 
     await waitFor(() => expect(bodyOf(calls, '/orders')).toEqual({ package: 'ts-12', seats: 60, centre_id: null }));
     expect(await screen.findByText(/^Invoice INV-000001 for R\s144\s900,00 created$/)).toBeInTheDocument();
+    // OB-4 (Srini, 20 Dec 2026): the invoice opens at once to pay: EFT details, then upload the proof (seats start at once).
+    const proof = await screen.findByRole('region', { name: 'Paid by EFT? Upload your proof of payment' });
+    expect(screen.getByText('62812345678')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Proof of payment (PDF or photo, up to 8 MB)'), { target: { files: [new File(['%PDF'], 'pop.pdf', { type: 'application/pdf' })] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload proof' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/invoices/i1/proof') && (i as RequestInit | undefined)?.method === 'POST')).toBe(true));
+    expect(await screen.findByText(/Your seats are active; HQ will confirm the payment/)).toBeInTheDocument();
+    expect(proof).toBeInTheDocument();
+  });
+
+  it('OB-4: HQ confirms or rejects a proof of payment', async () => {
+    const withProof: InvoiceDetail = { ...invoice, proof: { status: 'pending', paid_on: '2027-01-01', reference: 'INV-000001', note: null, uploaded_at: '2027-01-01T10:00:00Z' } };
+    const calls = mockApi({
+      '/platform/billing/summary': { data: { paid_this_month_cents: 0, invoiced_this_month_cents: 0, outstanding_cents: 0, overdue_cents: 0, monthly_recurring_cents: 0, active_seats: 0, seats_by_programme: [], blocked_providers: [], proofs_to_check: 1 } },
+      '/platform/billing/invoices': { data: [withProof] },
+      '/platform/billing/invoices/i1': { data: withProof },
+      '/platform/billing/invoices/i1/proof/reject': { data: { ...withProof, proof: { ...withProof.proof!, status: 'rejected', note: 'Not in our account.' } } },
+    }, hq(['billing.view', 'billing.manage']));
+    renderAt('/hq/billing');
+    fireEvent.click(await screen.findByRole('button', { name: 'Check them' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'INV-000001' }));
+    const check = await screen.findByRole('region', { name: 'Proof of payment to check' });
+    expect(check).toHaveTextContent('Paid on 2027-01-01, reference INV-000001');
+    fireEvent.click(screen.getByRole('button', { name: 'Not received' }));
+    fireEvent.change(screen.getByLabelText('Reason (kept in the audit log)'), { target: { value: 'Not in our account.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tell the academy' }));
+    await waitFor(() => expect(bodyOf(calls, '/proof/reject')).toEqual({ reason: 'Not in our account.' }));
+    expect(calls.mock.calls.some(([u]) => String(u).includes('status=proof'))).toBe(true);
   });
 
   it('CP-1: with more than one centre, seats are bought for the centre picked', async () => {
@@ -90,7 +121,6 @@ describe('Provider licences and invoices', () => {
 });
 
 describe('HQ billing', () => {
-  const hq = (permissions: string[]) => session({ area: 'platform', tenant: null, permissions, navigation: nav('hq', 'hq.billing') });
 
   it('records an EFT payment against an invoice', async () => {
     const calls = mockApi({

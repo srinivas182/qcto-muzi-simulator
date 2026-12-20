@@ -39,7 +39,7 @@ final class Enrolments
     public function enrol(Tenant $tenant, Cohort $cohort, array $learnerIds, User $actor): array
     {
         if (LicenceOrders::isBlocked($tenant)) {
-            throw new HttpException(423, 'An invoice is more than 30 days overdue. Pay it to enrol new learners; learners already enrolled keep learning.');
+            throw new HttpException(423, 'An invoice is more than 30 days overdue, or its proof of payment was not accepted. Settle it to enrol new learners; learners already enrolled keep learning.');
         }
         if ($cohort->archived_at !== null) {
             throw ValidationException::withMessages(['cohort' => 'This cohort is archived.']);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, MailCheck, MailX, Pencil, Send, UserPlus } from 'lucide-react';
+import { Building2, Copy, MailCheck, MailX, Pencil, Send, UserPlus } from 'lucide-react';
 import { Badge, Button, Card, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -23,9 +23,10 @@ export default function Team() {
   const qc = useQueryClient();
   const toast = useToast();
   // 20 Dec 2026 (Srini): each invitation says whether its email went, or why not, and can be sent again.
+  const [links, setLinks] = useState<Record<string, string>>({}); // invitation id → link, to copy and share on WhatsApp
   const resend = useMutation({
-    mutationFn: async (i: Invited) => (await api<{ data: TeamData }>(`/team/invitations/${i.id}/resend`, { method: 'POST' })).data,
-    onSuccess: (d, i) => { qc.setQueryData(KEY, d); toast(t('team.sent', { email: i.email ?? '' })); },
+    mutationFn: async (i: Invited) => api<{ data: TeamData; invite?: { id: string; url: string | null } }>(`/team/invitations/${i.id}/resend`, { method: 'POST' }),
+    onSuccess: (r, i) => { qc.setQueryData(KEY, r.data); if (r.invite?.url) setLinks((l) => ({ ...l, [r.invite!.id]: r.invite!.url! })); toast(t('team.sent', { email: i.email ?? '' })); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
   const [edit, setEdit] = useState<Person | 'new' | null>(null);
@@ -47,10 +48,11 @@ export default function Team() {
                     <span className="min-w-0">
                       <span className="font-semibold text-ink">{i.name}</span> <span className="text-muted">{i.email}</span>
                       {i.mail?.failed_at ? <span className="mt-0.5 flex items-start gap-1.5 text-[12.5px] text-[#B42318]"><MailX className="mt-0.5 size-3.5 shrink-0" aria-hidden />{t('team.mailFailed', { reason: i.mail.error ?? '' })}</span>
-                        : i.mail?.sent_at ? <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted"><MailCheck className="size-3.5 text-[#0B7A5C]" aria-hidden />{t('team.mailSent', { time: new Date(i.mail.sent_at).toLocaleString() })}</span> : null}
+                        : i.mail?.sent_at ? <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted"><MailCheck className="size-3.5 text-[#0B7A5C]" aria-hidden />{t('team.mailSent', { time: new Date(i.mail.sent_at).toLocaleString() })}{i.mail.message_id && <span className="font-mono text-[11.5px]" title={i.mail.message_id}> ID {i.mail.message_id.replace(/[<>]/g, '').slice(0, 24)}</span>}</span> : null}
                     </span>
                     <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted">{roleName(i.role)} · {where(i.centres)} <Badge tone="warning">{t('team.notJoined')}</Badge>
                       <Button size="sm" variant="ghost" icon={<Send className="size-3.5" />} loading={resend.isPending && resend.variables?.id === i.id} onClick={() => resend.mutate(i)}>{t('team.resend')}</Button>
+                      {links[i.id] && <Button size="sm" variant="ghost" icon={<Copy className="size-3.5" />} onClick={() => void navigator.clipboard?.writeText(links[i.id]!).then(() => toast(t('team.linkCopied')))}>{t('team.copyLink')}</Button>}
                     </span>
                   </li>
                 ))}
@@ -77,12 +79,12 @@ export default function Team() {
           )}
         </div>
       )}
-      {edit && d && <PersonDrawer person={edit === 'new' ? null : edit} data={d} onClose={() => setEdit(null)} />}
+      {edit && d && <PersonDrawer person={edit === 'new' ? null : edit} data={d} onClose={() => setEdit(null)} onLink={(id, url) => setLinks((l) => ({ ...l, [id]: url }))} />}
     </div>
   );
 }
 
-function PersonDrawer({ person, data, onClose }: { person: Person | null; data: TeamData; onClose: () => void }) {
+function PersonDrawer({ person, data, onClose, onLink }: { person: Person | null; data: TeamData; onClose: () => void; onLink: (id: string, url: string) => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -92,10 +94,10 @@ function PersonDrawer({ person, data, onClose }: { person: Person | null; data: 
   const [all, setAll] = useState(person ? person.centres === null : data.centres.length <= 1);
   const [picked, setPicked] = useState<string[]>(person?.centres?.map((c) => c.id) ?? []);
   const save = useMutation({
-    mutationFn: async () => (await api<{ data: TeamData }>(person ? `/team/${person.id}` : '/team', { method: person ? 'PUT' : 'POST', body: {
+    mutationFn: async () => api<{ data: TeamData; invite?: { id: string; url: string | null } }>(person ? `/team/${person.id}` : '/team', { method: person ? 'PUT' : 'POST', body: {
       ...(person ? {} : { name, email }), role, centres: all ? null : picked,
-    } })).data,
-    onSuccess: (d) => { qc.setQueryData(KEY, d); toast(t(person ? 'team.saved' : 'team.sent', { email })); onClose(); },
+    } }),
+    onSuccess: (r) => { qc.setQueryData(KEY, r.data); if (r.invite?.url) onLink(r.invite.id, r.invite.url); toast(t(person ? 'team.saved' : 'team.sent', { email })); onClose(); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
   const ok = role !== '' && (all || picked.length > 0) && (person !== null || (name.trim().length >= 2 && /\S+@\S+\.\S+/.test(email)));

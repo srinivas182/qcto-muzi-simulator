@@ -48,20 +48,25 @@ final class MailSettingsController extends Controller
         return response()->json(['data' => $this->mail->present()]);
     }
 
-    /** Sends one short email to the HQ user who asked, through the chosen provider. */
+    /**
+     * Sends one short email through the chosen provider: to the address typed (20 Dec 2026: HQ's own sign-in may be a
+     * demo address that has no inbox), else to the HQ user who asked. Returns the provider's message id, to look the
+     * email up in the provider's logs (Brevo: Transactional, Logs).
+     */
     public function test(Request $request): JsonResponse
     {
         /** @var User $actor */
         $actor = $request->user();
+        $to = (string) ($request->validate(['to' => ['nullable', 'email:rfc', 'max:190']])['to'] ?? $actor->email);
         $this->mail->refresh();
         try {
-            Mail::raw('This is a test email from '.config('app.name').". If you can read it, email is set up correctly.\n\nDeveloped and Maintained by Mayura Consultancy Services — https://www.mayuraconsultancy.com", function ($m) use ($actor): void {
-                $m->to($actor->email)->subject('Test email from '.config('app.name'));
+            $sent = Mail::raw('This is a test email from '.config('app.name').". If you can read it, email is set up correctly.\n\nDeveloped and Maintained by Mayura Consultancy Services — https://www.mayuraconsultancy.com", function ($m) use ($to): void {
+                $m->to($to)->subject('Test email from '.config('app.name'));
             });
         } catch (Throwable $e) {
-            return response()->json(['data' => ['ok' => false, 'message' => mb_substr($e->getMessage(), 0, 300), 'to' => $actor->email]]);
+            return response()->json(['data' => ['ok' => false, 'message' => mb_substr($e->getMessage(), 0, 300), 'to' => $to]]);
         }
 
-        return response()->json(['data' => ['ok' => true, 'message' => config('mail.default') === 'log' ? 'Logged only (no email leaves the server in "log" mode).' : null, 'to' => $actor->email]]);
+        return response()->json(['data' => ['ok' => true, 'message' => config('mail.default') === 'log' ? 'Logged only (no email leaves the server in "log" mode).' : null, 'to' => $to, 'message_id' => $sent?->getMessageId()]]);
     }
 }

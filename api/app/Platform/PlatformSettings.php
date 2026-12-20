@@ -28,8 +28,9 @@ final class PlatformSettings
             return $this->memo[$key];
         }
         $value = null;
-        if (Schema::hasTable('platform_settings')) {
-            $raw = DB::table('platform_settings')->where('key', $key)->value('value');
+        // No database yet (an artisan command at build time): treat as not set.
+        $raw = rescue(fn () => Schema::hasTable('platform_settings') ? DB::table('platform_settings')->where('key', $key)->value('value') : null, null, report: false);
+        if ($raw !== null) {
             try {
                 $value = is_string($raw) ? Crypt::decryptString($raw) : null;
             } catch (DecryptException) {
@@ -38,6 +39,12 @@ final class PlatformSettings
         }
 
         return $this->memo[$key] = $value;
+    }
+
+    /** Forget what was read, so the next read sees the database (settings saved by another request). */
+    public function forget(): void
+    {
+        $this->memo = [];
     }
 
     /** Save (or with null, remove) a setting. Only the setting's name is audited, never its value. */

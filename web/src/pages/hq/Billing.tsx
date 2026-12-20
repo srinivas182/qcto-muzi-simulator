@@ -15,7 +15,7 @@ import { can } from '../../lib/session';
 const ApplyExitPrices = lazy(() => import('./ApplyExitPrices')); // U7-6
 
 type Tab = 'overview' | 'invoices' | 'settings';
-type Status = 'all' | 'issued' | 'overdue' | 'paid' | 'credited';
+type Status = 'all' | 'proof' | 'issued' | 'overdue' | 'paid' | 'credited';
 
 /** HQ billing: money in and owed, every invoice, and (Super Admin) the seller and payment settings. */
 export default function Billing() {
@@ -23,6 +23,7 @@ export default function Billing() {
   const session = useSignedIn();
   const { hash } = useLocation();
   const [tab, setTab] = useState<Tab>(hash === '#settings' && can(session, 'billing.settings') ? 'settings' : 'overview'); // #settings: from Integrations → Payments
+  const [start, setStart] = useState<Status>('all');
   const tabs: Tab[] = can(session, 'billing.settings') ? ['overview', 'invoices', 'settings'] : ['overview', 'invoices'];
   return (
     <div className="sw-in">
@@ -30,14 +31,14 @@ export default function Billing() {
       <div role="tablist" className="mb-5 inline-flex rounded-xl bg-surface-2 p-1">
         {tabs.map((k) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx('h-9 rounded-lg px-4 text-[13px] font-semibold transition', tab === k ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{t(`bill.tab.${k}` as MessageKey)}</button>)}
       </div>
-      {tab === 'overview' && <Overview onInvoices={() => setTab('invoices')} />}
-      {tab === 'invoices' && <Invoices manage={can(session, 'billing.manage')} />}
+      {tab === 'overview' && <Overview onInvoices={(s) => { setStart(s ?? 'all'); setTab('invoices'); }} />}
+      {tab === 'invoices' && <Invoices manage={can(session, 'billing.manage')} start={start} />}
       {tab === 'settings' && <div className="space-y-10"><Settings /><Suspense fallback={null}><ApplyExitPrices /></Suspense><p className="text-[14px] text-muted">{t('bill.gwMoved')} <Link to="/hq/settings#payments" className="font-semibold text-brand underline">{t('gw.title')}</Link></p></div>}
     </div>
   );
 }
 
-function Overview({ onInvoices }: { onInvoices: () => void }) {
+function Overview({ onInvoices }: { onInvoices: (s?: Status) => void }) {
   const { t } = useI18n();
   const s = useQuery({ queryKey: ['hq-billing-summary'], queryFn: async () => (await api<{ data: BillingSummary }>('/platform/billing/summary')).data });
   if (!s.data) return <Skeleton className="h-64" />;
@@ -54,11 +55,17 @@ function Overview({ onInvoices }: { onInvoices: () => void }) {
         {tile(t('bill.overdue'), formatZar(d.overdue_cents), d.overdue_cents > 0 ? 'text-[#B42328] dark:text-[#FF9A9E]' : 'text-ink')}
         {tile(t('bill.seats'), String(d.active_seats))}
       </div>
+      {(d.proofs_to_check ?? 0) > 0 && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-brand/40 p-4">
+          <p className="text-[14px] font-semibold text-ink">{t('pop.toCheck', { n: d.proofs_to_check ?? 0 })}</p>
+          <Button size="sm" onClick={() => onInvoices('proof')}>{t('pop.openList')}</Button>
+        </Card>
+      )}
       {d.blocked_providers.length > 0 && (
         <Card className="border-[#B42328]/30 p-4">
           <div className="mb-2 flex items-center gap-2 text-[14px] font-bold text-[#B42328] dark:text-[#FF9A9E]"><AlertTriangle className="size-4" />{t('bill.blocked')}</div>
           <ul className="flex flex-wrap gap-2">{d.blocked_providers.map((p) => <li key={p.id}><Link to={`/hq/providers/${p.id}`} className="rounded-full bg-surface-2 px-3 py-1 text-[13px] font-semibold text-ink hover:text-brand">{p.name}</Link></li>)}</ul>
-          <Button size="sm" variant="ghost" className="mt-2" onClick={onInvoices}>{t('bill.seeOverdue')}</Button>
+          <Button size="sm" variant="ghost" className="mt-2" onClick={() => onInvoices('overdue')}>{t('bill.seeOverdue')}</Button>
         </Card>
       )}
       <Card className="p-5">
@@ -79,9 +86,9 @@ function Overview({ onInvoices }: { onInvoices: () => void }) {
   );
 }
 
-function Invoices({ manage }: { manage: boolean }) {
+function Invoices({ manage, start = 'all' }: { manage: boolean; start?: Status }) {
   const { t, locale } = useI18n();
-  const [status, setStatus] = useState<Status>('all');
+  const [status, setStatus] = useState<Status>(start);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const params = new URLSearchParams({ ...(status !== 'all' ? { status } : {}), ...(q ? { q } : {}) }).toString();
@@ -95,7 +102,7 @@ function Invoices({ manage }: { manage: boolean }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('bill.searchNumber')} aria-label={t('bill.searchNumber')} className={cx(inputClass, 'h-10 pl-9 text-[14px]')} />
         </div>
         <div role="radiogroup" aria-label={t('prov.col.status')} className="inline-flex flex-wrap rounded-xl bg-surface-2 p-1">
-          {(['all', 'issued', 'overdue', 'paid', 'credited'] as Status[]).map((s) => <button key={s} role="radio" aria-checked={status === s} onClick={() => setStatus(s)} className={cx('h-8 rounded-lg px-3 text-[13px] font-semibold transition', status === s ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{t(`bill.filter.${s}` as MessageKey)}</button>)}
+          {(['all', 'proof', 'issued', 'overdue', 'paid', 'credited'] as Status[]).map((s) => <button key={s} role="radio" aria-checked={status === s} onClick={() => setStatus(s)} className={cx('h-8 rounded-lg px-3 text-[13px] font-semibold transition', status === s ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{t(`bill.filter.${s}` as MessageKey)}</button>)}
         </div>
       </div>
       <InvoiceTable rows={list.data} loading={list.isPending} date={date} onOpen={setOpen} showProvider />
