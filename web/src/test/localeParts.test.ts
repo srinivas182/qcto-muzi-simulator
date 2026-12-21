@@ -15,21 +15,23 @@ describe('language parts', () => {
       const play = splitLocale(src, 'play');
       const staff = splitLocale(src, 'staff');
       const qa = splitLocale(src, 'qa');
+      const site = splitLocale(src, 'site'); // WT-1: website builder, applications, openings, legal pages
       const flow = splitLocale(src, 'flow'); // U7: apply to exit
       const hq = splitLocale(src, 'hq');
       const hqcode = splitLocale(src, 'hqcode');
       const sims = splitLocale(src, 'sims'); // U2-4c: the Technical Support desks' words load with the desks
-      expect(Object.keys(learner).filter((k) => k in account || k in play || k in staff || k in qa || k in flow || k in hq || k in hqcode || k in sims)).toEqual([]);
+      expect(Object.keys(learner).filter((k) => k in account || k in play || k in staff || k in qa || k in site || k in flow || k in hq || k in hqcode || k in sims)).toEqual([]);
       expect(Object.keys(play).filter((k) => k in sims)).toEqual([]);
       expect(sims['tsd.win.scan']).toBeTruthy();
       expect(Object.keys(hq).filter((k) => k in hqcode)).toEqual([]);
       expect(hqcode['cj.check']).toBeTruthy();
       expect(play['sim.showMe']).toBeTruthy();
       expect(account['consent.terms']).toBeTruthy();
-      expect([...Object.keys(learner), ...Object.keys(account), ...Object.keys(play), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(flow), ...Object.keys(hq), ...Object.keys(hqcode), ...Object.keys(sims)].sort()).toEqual(Object.keys(en).sort());
+      expect([...Object.keys(learner), ...Object.keys(account), ...Object.keys(play), ...Object.keys(staff), ...Object.keys(qa), ...Object.keys(site), ...Object.keys(flow), ...Object.keys(hq), ...Object.keys(hqcode), ...Object.keys(sims)].sort()).toEqual(Object.keys(en).sort());
       expect(qa['rv.signOff']).toBeTruthy();
       expect(flow['pj.title']).toBeTruthy();
-      expect(Object.keys(qa).filter((k) => k in flow)).toEqual([]);
+      expect(Object.keys(qa).filter((k) => k in flow || k in site)).toEqual([]);
+      expect(site['wb.trust']).toBeTruthy();
       expect(hq['ss.preview']).toBeTruthy();
       expect(learner['common.cancel']).toBeTruthy();
     });
