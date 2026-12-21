@@ -5923,6 +5923,10 @@ const xh: Messages = {
   'wb.trust.accreditation': "Inombolo yogunyaziso ye-QCTO",
   'wb.trust.setas': "Ii-SETA oqhuba nazo ii-learnership",
   'wb.trust.bbbee': "Inqanaba le-B-BBEE",
+  'wb.layout.editorial': "Eyobuntatheli",
+  'wb.layout.vivid': "Eqaqambileyo",
+  'wb.layout.corporate': "Yeshishini",
+  'wb.layout.night': "Ebusuku",
 };
 
 export default xh;

@@ -45,6 +45,27 @@ async function openOnPath(page: Page, kind: 'lessons' | 'simulators', name: RegE
   await contents.locator(`a[href*="/${kind}/"]`).filter({ hasText: name }).first().click();
 }
 
+/**
+ * Start the open simulator as a real job. OB-6: a real job opens once the learner has passed a practice in its family,
+ * and which scenario is the family's job differs per install, so when it is still locked the learner practises it
+ * first with the same moves, then starts the real job.
+ */
+async function startRealJob(page: Page, play: () => Promise<void>) {
+  const card = (heading: string) => page.locator('div').filter({ has: page.getByRole('heading', { name: heading, exact: true }) }).filter({ has: page.getByRole('button', { name: 'Start' }) }).last();
+  const job = card('Real job').getByRole('button', { name: 'Start' });
+  await expect(job).toBeVisible();
+  await page.waitForTimeout(1500); // the path (and with it the lock) arrives after the page
+  if (await job.isDisabled()) {
+    const url = page.url();
+    await card('Practice').getByRole('button', { name: 'Start' }).click();
+    await play();
+    await expect(page.getByText('How it went')).toBeVisible();
+    await page.goto(url.replace(/[?&]run=[^&]*/, ''));
+    await expect(job).toBeEnabled({ timeout: 15_000 });
+  }
+  await job.click();
+}
+
 async function signIn(page: Page, base: string, email: string) {
   await page.addInitScript(() => { try { localStorage.setItem('sw.tour.off', '1'); } catch { /* ignore */ } }); // the first-run tour has its own test
   await page.goto(`${base}/sign-in`);
@@ -88,14 +109,13 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   // Thandiwe is in two classes: open the one by its programme name.
   await openProgramme(learner, 'Technical Support');
   await openOnPath(learner, 'simulators', /A caller can’t print/);
-  const start = learner.getByRole('button', { name: 'Start' });
-  const job = learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last();
-  await job.getByRole('button', { name: 'Start' }).click();
   // C5: the phone rings at the agent's desk; the learner answers before the customer speaks.
-  await learner.getByRole('button', { name: 'Put on your headset and answer' }).click();
-  for (const answer of EXPERT_CALL) {
-    await learner.getByRole('button', { name: answer }).click();
-  }
+  const call = async () => {
+    await learner.getByRole('button', { name: 'Put on your headset and answer' }).click();
+    for (const answer of EXPERT_CALL) await learner.getByRole('button', { name: answer }).click();
+  };
+  await startRealJob(learner, call);
+  await call();
   await expect(learner.getByText('How it went')).toBeVisible();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
 
@@ -103,14 +123,17 @@ test('the whole journey: HQ, the provider, a learner in the simulators, and the 
   await learner.goto(`${provider}/learn`);
   await openProgramme(learner, 'Cellphone Repair');
   await openOnPath(learner, 'simulators', /Replacing a cracked screen/);
-  await learner.locator('div').filter({ has: learner.getByRole('heading', { name: 'Real job' }) }).filter({ has: start }).last().getByRole('button', { name: 'Start' }).click();
   const list = learner.getByRole('button', { name: 'List of parts' }); // W10: in 3D the parts list is folded away
   // 18 Dec 2026: Chrome 159 names each part button with its state too ("Phone power button On"), so a part is found by
   // its name shown on the button; and the 3D scene can take a moment, so wait for the list or the parts first.
   const part = (name: string) => learner.getByRole('button').filter({ has: learner.getByText(name, { exact: true }) }).first();
-  await expect(list.or(part(SCREEN_REPAIR[0]!))).toBeVisible({ timeout: 30_000 });
-  if (await list.isVisible()) await list.click();
-  for (const name of SCREEN_REPAIR) await part(name).click();
+  const repair = async () => {
+    await expect(list.or(part(SCREEN_REPAIR[0]!))).toBeVisible({ timeout: 30_000 });
+    if (await list.isVisible()) await list.click();
+    for (const name of SCREEN_REPAIR) await part(name).click();
+  };
+  await startRealJob(learner, repair);
+  await repair();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
   // W3: an expert run earns three stars and XP, and the progress page shows the level and badges.
   await expect(learner.getByRole('img', { name: '3 of 3 stars' })).toBeVisible();

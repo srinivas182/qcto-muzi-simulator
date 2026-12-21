@@ -5923,6 +5923,10 @@ const zu: Messages = {
   'wb.trust.accreditation': "Inombolo yokugunyazwa ye-QCTO",
   'wb.trust.setas': "Ama-SETA owenza nawo ama-learnership",
   'wb.trust.bbbee': "Izinga le-B-BBEE",
+  'wb.layout.editorial': "Eyobuntatheli",
+  'wb.layout.vivid': "Ekhanyayo",
+  'wb.layout.corporate': "Yebhizinisi",
+  'wb.layout.night': "Ebusuku",
 };
 
 export default zu;

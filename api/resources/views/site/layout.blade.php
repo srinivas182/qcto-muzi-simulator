@@ -29,9 +29,9 @@
 @foreach ($langs as $code => $name)<link rel="alternate" hreflang="{{ $code }}" href="{{ $base }}{{ $langHref($code) }}">@endforeach
 @yield('jsonld')
 @include('site._css', ['layout' => $layout, 'lean' => $themed && ($bodyClass ?? '') === 'is-home'])
-@if ($themed)@include('site.themes.'.$layout.'._css')@endif
+@if ($themed)@include('site.themes._base')@include('site.themes.'.$layout.'._css')@endif
 </head>
-<body class="t-{{ $layout }} {{ $bodyClass ?? '' }}">
+<body class="t-{{ $layout }}{{ $themed ? ' themed' : '' }}{{ ($bodyClass ?? '') !== '' ? ' '.$bodyClass : '' }}">
 @if ($preview)<div class="pv">Preview: only you can see this until you publish.</div>@endif
 <header class="top"><div class="w">
   <a class="brand" href="{{ $u('/') }}">@if ($b['logo_url'])<img src="{{ $b['logo_url'] }}" alt="">@else<span class="mono" aria-hidden="true">{{ $initials }}</span>@endif<span>{{ $b['display_name'] }}</span></a>

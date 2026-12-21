@@ -5921,6 +5921,10 @@ const en = {
   'wb.trust.accreditation': "QCTO accreditation number",
   'wb.trust.setas': "SETAs you run learnerships with",
   'wb.trust.bbbee': "B-BBEE level",
+  'wb.layout.editorial': "Editorial",
+  'wb.layout.vivid': "Vivid",
+  'wb.layout.corporate': "Corporate",
+  'wb.layout.night': "Night",
 } as const;
 
 export type MessageKey = keyof typeof en;
