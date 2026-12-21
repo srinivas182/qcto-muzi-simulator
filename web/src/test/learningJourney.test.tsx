@@ -53,4 +53,19 @@ describe('OB-6 the learning journey', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Course contents' });
     expect(within(drawer).getByRole('link', { name: /Working safely inside a PC/ })).toBeInTheDocument();
   });
+
+  it('SC-1: a learner reports a problem with the step they are on, and it reaches HQ with the step and the simulator', async () => {
+    const fetch = mockApi({ '/learn/enrolments/e1/scenarios/s1': { data: scenario }, '/learn/enrolments/e1/path': path, '/learn/enrolments/e1/rewards': { data: null },
+      '/learn/enrolments/e1/feedback': { data: { id: 'f1' } } }, learner());
+    renderAt('/learn/enrolments/e1/simulators/s1');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Start' }))[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Report a problem with this step' }));
+    const send = screen.getByRole('button', { name: 'Send report' });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'What went wrong on this step?' }), { target: { value: 'The option I need is missing.' } });
+    fireEvent.click(send);
+    expect(await screen.findByText('Thanks. HQ has your report and will fix it.')).toBeInTheDocument();
+    const post = fetch.mock.calls.find(([u, i]) => String(u).endsWith('/feedback') && (i as RequestInit | undefined)?.method === 'POST')!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ step: 'cause', verdict: 'wrong', activity_id: 's1', body: 'Learner report: The option I need is missing.' });
+  });
 });

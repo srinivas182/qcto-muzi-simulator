@@ -115,6 +115,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/review', lazy: page(() => import('../pages/hq/ReviewQueue')) },
           { path: 'hq/templates', lazy: page(() => import('../pages/hq/Templates')) }, // U7-1
           { path: 'hq/feedback', lazy: page(() => import('../pages/hq/FeedbackInbox')) }, // U2-3b
+          { path: 'hq/simulators/health', lazy: page(() => import('../pages/hq/SimulatorHealth')) }, // SC-1
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },
           { path: 'hq/packages', lazy: page(() => import('../pages/hq/Packages')) },

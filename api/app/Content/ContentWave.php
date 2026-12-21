@@ -136,10 +136,11 @@ final class ContentWave
             // Simulators first, so lessons can link to them with a "Try it" block.
             foreach (method_exists($pack, 'scenarios') ? $pack::scenarios() : $pack::SCENARIOS as $s) {
                 if ($exists($s['code'])) {
-                    // P2a-2: a coding job proven by the checking engine is refreshed from its file, but only while no
-                    // person has edited it in HQ (no updated_by, no draft); its content version goes up, so reviews and
-                    // attempts stay tied to what they saw.
-                    $count[$this->refreshWorkbench($version, $s) ? 'refreshed' : 'skipped']++;
+                    // SC-1 (Srini, 21 Dec 2026: "we use simulators as developed"): every simulator is refreshed from its
+                    // file while no person has edited it in HQ (no updated_by). Before, only coding jobs were (P2a-2), so
+                    // fixes to desk and 3D simulators never reached a live site. Its content version goes up, so reviews
+                    // and attempts stay tied to what they saw.
+                    $count[$this->refresh($version, $s) ? 'refreshed' : 'skipped']++;
 
                     continue;
                 }
@@ -208,29 +209,70 @@ final class ContentWave
         return $hash !== null ? ['checked' => $hash] : [];
     }
 
-    /** @param array<string, mixed> $s */
-    private function refreshWorkbench(ProgrammeVersion $version, array $s): bool
+    /**
+     * SC-1: bring a live simulator up to its file. Skipped when a person saved it in HQ (their copy wins) or the file
+     * has problems. Translations of steps that still exist are kept; the review copy of a pilot-live simulator follows.
+     *
+     * @param  array<string, mixed>  $s
+     */
+    private function refresh(ProgrammeVersion $version, array $s): bool
     {
-        if (($s['content']['scene'] ?? null) !== 'code-workbench') {
+        $a = Activity::query()->where('programme_version_id', $version->id)->where('code', $s['code'])->where('kind', Activity::SCENARIO)->first();
+        if ($a === null || $a->updated_by !== null) {
             return false;
         }
-        $a = Activity::query()->where('programme_version_id', $version->id)->where('code', $s['code'])->first();
-        if ($a === null || $a->updated_by !== null || $a->draft !== null) {
-            return false;
+        $old = (array) $a->content;
+        // Steps written without a valid id get a random one when cleaned: keep the live step's id at the same place, so
+        // the same job compares equal and translations and learners' progress stay tied to their steps.
+        $file = $s['content'];
+        $liveIds = array_column((array) ($old['steps'] ?? []), 'id');
+        foreach ((array) ($file['steps'] ?? []) as $i => $st) {
+            if (is_array($st) && preg_match('/^[a-z0-9]{4,12}$/', (string) ($st['id'] ?? '')) !== 1 && isset($liveIds[$i])) {
+                $file['steps'][$i]['id'] = $liveIds[$i];
+            }
         }
-        [$content, $problems] = ScenarioContent::clean($s['content']);
+        [$content, $problems] = ScenarioContent::clean($file);
         if ($problems !== []) {
             return false;
         }
-        if ($content['workbench'] == ($a->content['workbench'] ?? null)) {
+        [$live] = ScenarioContent::clean($old);
+        if (self::canonical($content) === self::canonical($live)) {
             // Same job: only add the checked stamp if it predates P2a-3 (no new version for learners).
-            ! isset($a->content['checked']) && $a->forceFill(['content' => (array) $a->content + self::proven($content)])->save();
+            ! isset($old['checked']) && self::proven($content) !== [] && $a->forceFill(['content' => $old + self::proven($content)])->save();
 
             return false;
         }
-        $a->forceFill(['content' => $content + ['i18n' => $a->content['i18n'] ?? [], 'review' => $a->content['review'] ?? []] + self::proven($content),
-            'title' => $s['title'], 'summary' => $s['summary'], 'content_version' => $a->content_version + 1, 'published_at' => now()])->save();
+        // A translation stays only for a step whose English words did not change; the rest is translated again.
+        $same = [];
+        $was = array_column((array) ($live['steps'] ?? []), null, 'id');
+        foreach ($content['steps'] as $st) {
+            $before = $was[$st['id']] ?? null;
+            $words = fn (array $x) => self::canonical([$x['prompt'] ?? '', $x['why'] ?? '', $x['hints'] ?? [], $x['options'] ?? null, $x['line'] ?? null, array_column((array) ($x['wrong'] ?? []), 'message')]);
+            $before !== null && $words($before) === $words($st) && $same[$st['id']] = true;
+        }
+        $i18n = (array) ($old['i18n'] ?? []);
+        foreach ($i18n as $loc => $tr) {
+            if (is_array($tr)) {
+                $i18n[$loc]['steps'] = array_intersect_key((array) ($tr['steps'] ?? []), $same);
+            }
+        }
+        $new = $content + ['i18n' => ScenarioStudio::cleanI18n($i18n, $content), 'review' => []] + self::proven($content);
+        $draft = $a->draft === null ? null : $new + ['live' => true];
+        $a->forceFill(['content' => $new, 'draft' => $draft, 'draft_updated_at' => $draft === null ? $a->draft_updated_at : now(), 'title' => $s['title'], 'summary' => $s['summary'],
+            'content_version' => $a->content_version + 1, 'published_at' => now()])->save();
 
         return true;
+    }
+
+    /** Keys in a fixed order (a step's "sets" may be stored in another order) and text trimmed, so the same job compares equal. */
+    private static function canonical(mixed $v): mixed
+    {
+        if (! is_array($v)) {
+            return is_string($v) ? trim($v) : $v;
+        }
+        $v = array_map(self::canonical(...), $v);
+        array_is_list($v) || ksort($v);
+
+        return $v;
     }
 }

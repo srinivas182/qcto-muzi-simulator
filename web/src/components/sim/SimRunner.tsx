@@ -8,6 +8,7 @@ import { canWebGL, canWebGL2 } from '../../lib/webgl';
 import { buzz, play, playClip, stopClip } from '../../sim/audio';
 import { buzzFor, soundsFor } from '../../sim/sounds';
 import { isSlow, onWifi, parseChoice, startQuality, stepDown, type Quality, type QualityChoice } from '../../sim/quality';
+import { ReportStep } from './ReportStep';
 import { LookPicker, name as lookName, type Look } from './LookPicker';
 import { SpeakReply } from './SpeakReply';
 import { Talk } from './Talk';
@@ -60,7 +61,7 @@ function speak(text: string, locale: string) {
  * One run of a scenario. Every move goes through the shared reducer and is reported to `onMove`, so the
  * attempt is saved on the device as the learner goes; `onDone` fires once the last step is done.
  */
-export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, clockless = false, guided = false, onMove, onDone, onQuit, onStuck }: {
+export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, clockless = false, guided = false, onMove, onDone, onQuit, onStuck, onReport }: {
   content: ScenarioContent; mode: SimMode; customer: string | null;
   /** Natural voice clips per step (W2.3); without them the read-aloud uses the device voice. */
   audio?: ScenarioAudio | [];
@@ -72,6 +73,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   variant?: string | null;
   /** A step could not be done on screen and the learner moved on: report it to HQ. */
   onStuck?: (stepId: string, problem: string) => void;
+  /** SC-1: the learner reports a problem with the step they are on (sent to HQ's feedback inbox). */
+  onReport?: (stepId: string, text: string) => Promise<void>;
   /** Rush hour (W5.3) shows one shared clock instead of each job's own. */
   clockless?: boolean;
   /** Guided ("Show me how", W8): every step points at what to use, the right answer is marked, and each step says why. */
@@ -472,6 +475,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           <Button size="sm" onClick={skipStuck}>{t('ob6.stuckSkip')}</Button>
         </div>
       )}
+      {onReport && step && <ReportStep key={step.id} stepId={step.id} onReport={onReport} />}
 
       {talk && <Talk scene={content.scene} state={s} line={step.type === 'choose' ? step.line || null : null} />}
       {talk && wrongBox}

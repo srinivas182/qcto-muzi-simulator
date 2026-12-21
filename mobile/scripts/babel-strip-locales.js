@@ -7,7 +7,7 @@
 const WEB_ONLY = new Set([
   'acad', 'action', 'hold', 'palette', 'qd', 'rep', 'rp', 'shell', 'ap', 'audit', 'bill', 'branding', 'cat', 'cm', 'coh', 'cov', 'cs', 'gal', 'guide', 'gw', 'inv', 'lic', 'lrn', 'ls',
   'cr', 'hr', 'mo', 'pr', 'pay', 'pb', 'pc', 'pg', 'pkg', 'prog', 'prov', 'qc', 'roles', 'rq', 'rv', 'set', 'shop', 'sr', 'ss', 'wp', 'wb', 'apl', 'rush', 'try', 'tour', 'tad', 'bd', 'hs', 'pt', 'ptr', 'tpa', 'tph', 'cpth', 'mc', 'svr', 'hqt', 'cw', 'pilot', 'launch', 'st', 'lsec', 'lh2', 'cp', 'r1', 'r2', 'pstat', 'code', 'cj',
-  'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt', 'dt', 'pj', 'cmp', 'iv', 'ivs', 'sg', 'ctr', 'mcv', 'stp', 'ad', 'prp', 'ext', 'a2e', 'pl', 'onb', 'su', 'plan', 'team', 'lhd', 'vfy', 'ind', 'mst', 'vr', 'sgt', 'cen', 'mict', 'ust', 'vdoc', 'mpk', 'adr', 'pdf', 'pop', 'lgl', 'acct', 'ph', 'cls', 'atp', 'ob6', 'opn', 'chk', 'acs', // U4–U7 and CP-2/3 (price list, onboarding): HQ readiness, build controls, programme routes and document templates (web only)
+  'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt', 'dt', 'pj', 'cmp', 'iv', 'ivs', 'sg', 'ctr', 'mcv', 'stp', 'ad', 'prp', 'ext', 'a2e', 'pl', 'onb', 'su', 'plan', 'team', 'lhd', 'vfy', 'ind', 'mst', 'vr', 'sgt', 'cen', 'mict', 'ust', 'vdoc', 'mpk', 'adr', 'pdf', 'pop', 'lgl', 'acct', 'ph', 'cls', 'atp', 'ob6', 'opn', 'chk', 'acs', 'shl', // U4–U7 and CP-2/3 (price list, onboarding): HQ readiness, build controls, programme routes and document templates (web only)
 ]);
 /** Web-only keys inside shared prefixes: speaking replies and AR are in the browser for now (W5). */
 const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.explore.', 'sim.talk.ring', 'sim.talk.answer', 'sim.talk.liveAlt', 'rw.rushTop', 'rw.improved',
@@ -26,7 +26,9 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.explore.', 'sim.talk.ring', '
   'sim.loading3d', 'sim.no3d', 'sim.backToBench', 'as.sr.', 'as.lb.open', 'as.lb.photoSize', 'as.lb.saved', 'as.lb.statement', 'lh.detailsPage', 'lh.detailsLead', 'lh.notRegistered',
   'auth.forgot', 'auth.useRecovery', 'auth.recovery', 'auth.sendLink', 'auth.backToSignIn', 'auth.linkSent',
   // P2b-3: the web Rewards page (league, strengths, badges, weekly goal); the app shows level, streak and stars.
-  'rw.league', 'rw.badge', 'rw.st.', 'rw.strengths', 'rw.week', 'rw.xp'];
+  'rw.league', 'rw.badge', 'rw.st.', 'rw.strengths', 'rw.week', 'rw.xp',
+  // SC-1: HQ's Simulator health menu item (HQ is on the web only).
+  'nav.hq.simulators.health'];
 /**
  * C5: single web-only keys inside shared prefixes, matched exactly (a prefix like 'sim.at' would also catch a
  * future 'sim.atRisk'): the 3D tip and parts toggles, Explore the bench, and the web runner's extra lines; and (M1)

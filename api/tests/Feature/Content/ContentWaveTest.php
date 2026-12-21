@@ -8,6 +8,7 @@ use App\Learning\ScenarioContent;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
 use App\Models\Programme;
+use App\Models\User;
 use App\Programmes\CoverageMap;
 use App\Programmes\ProductionBoard;
 use App\Tenancy\TenantContext;
@@ -73,7 +74,35 @@ final class ContentWaveTest extends TestCase
             $this->assertTrue($tests->every(fn (AssessmentTask $t) => $t->status !== 'published' && count($t->draft['questions']) >= 9 && $t->draft['review'] === []));
         }, platform: true);
 
-        // Running it again changes nothing (HQ may have edited what it loaded).
-        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 75 already there')->assertSuccessful();
+        // Running it again changes nothing: every live simulator already matches its file.
+        $this->artisan('content:wave1')->expectsOutputToContain('technical-support: 0 lessons, 0 simulators, 0 question banks (drafts) added; 75 already there')->doesntExpectOutputToContain('brought up to date with their files')->assertSuccessful();
+
+        // SC-1: a live copy older than its file (a fix made after it was loaded) is brought up to date on the next
+        // deploy, with a new content version; translations stay only on steps whose English did not change. A
+        // simulator a person saved in HQ is left as they made it.
+        $ids = app(TenantContext::class)->runAs(null, function (): array {
+            $a = Activity::query()->where('code', 'TS-S05')->firstOrFail();
+            $c = (array) $a->content;
+            $first = $c['steps'][0]['id'];
+            $last = $c['steps'][count($c['steps']) - 1]['id'];
+            $c['steps'][0]['prompt'] = 'An old wording of the first step.';
+            $c['i18n'] = ['zu' => ['steps' => [$first => ['prompt' => 'Igama elidala.'], $last => ['prompt' => 'Isinyathelo sokugcina.']]]];
+            $a->forceFill(['content' => $c])->save();
+            $b = Activity::query()->where('code', 'TS-S08')->firstOrFail();
+            $cb = (array) $b->content;
+            $cb['steps'][0]['prompt'] = 'HQ wrote this.';
+            $b->forceFill(['content' => $cb, 'updated_by' => User::query()->value('id')])->save();
+
+            return [$first, $last, $a->content_version];
+        }, platform: true);
+        $this->artisan('content:wave1')->expectsOutputToContain('1 simulators brought up to date with their files')->assertSuccessful();
+        app(TenantContext::class)->runAs(null, function () use ($ids): void {
+            $a = Activity::query()->where('code', 'TS-S05')->firstOrFail();
+            $this->assertNotSame('An old wording of the first step.', $a->content['steps'][0]['prompt']);
+            $this->assertSame([$ids[0], $ids[1]], [$a->content['steps'][0]['id'], $a->content['steps'][count($a->content['steps']) - 1]['id']]);
+            $this->assertSame($ids[2] + 1, $a->content_version);
+            $this->assertSame([$ids[1] => ['prompt' => 'Isinyathelo sokugcina.']], $a->content['i18n']['zu']['steps']);
+            $this->assertSame('HQ wrote this.', Activity::query()->where('code', 'TS-S08')->firstOrFail()->content['steps'][0]['prompt']);
+        }, platform: true);
     }
 }

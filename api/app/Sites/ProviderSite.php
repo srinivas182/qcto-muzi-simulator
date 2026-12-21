@@ -228,6 +228,12 @@ final class ProviderSite
         }
         $offered = $this->offered();
         $shown = array_values(array_filter((array) ($site['programmes'] ?? []), fn ($p) => is_array($p) && in_array($p['code'] ?? '', $offered, true)));
+        // Srini, 21 Dec 2026: an academy whose site was made before its seats (a free trial started later, a programme
+        // bought later) showed "0 programmes" and an empty Apply list. Every programme it holds seats in is on its site,
+        // after the ones it has written up.
+        foreach ($offered as $code) {
+            in_array($code, array_column($shown, 'code'), true) || $shown[] = ['code' => $code, 'pitch' => '', 'cost' => '', 'intake' => '', 'requirements' => ''];
+        }
         $codes = array_column($shown, 'code');
         $programmes = Programme::query()->whereIn('code', $codes)->get()->keyBy('code');
         $versions = ProgrammeVersion::query()->where('status', 'published')->whereIn('programme_id', $programmes->pluck('id'))->get()->keyBy('programme_id');
