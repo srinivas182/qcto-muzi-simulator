@@ -21,14 +21,15 @@ export async function playOne(page, url, sim) {
   try {
     await page.goto(url);
     const root = page.locator('[data-sim-step]');
-    const opened = await Promise.race([
+    // An engine kit never marks steps, so it is not waited for.
+    const opened = ENGINE.has(sim.kit) ? (await page.locator('[data-sim-root], main').first().waitFor({ timeout: 20_000 }).catch(() => undefined), null) : await Promise.race([
       root.first().waitFor({ timeout: sim.kit ? 20_000 : 10_000 }).then(() => 'runner'),
       page.locator('[data-sim-done]').waitFor({ timeout: sim.kit ? 20_000 : 10_000 }).then(() => 'done'),
     ]).catch(() => null);
     // An engine kit draws its own screen (no step markers); a kit that is not known here is treated the same way.
     if (ENGINE.has(sim.kit) || (opened === null && !sim.kit)) {
       // An engine kit draws its own screen: it must open with no errors and show something to do.
-      await page.waitForTimeout(800);
+      await page.waitForTimeout(1500);
       if (errors.length) return { ok: false, step: null, problem: `page error: ${errors[0]}` };
       const scope = (await page.locator('[data-sim-root]').count()) ? '[data-sim-root]' : 'main';
       const visible = await page.locator(`${scope} button:visible, ${scope} input:visible, ${scope} textarea:visible, ${scope} canvas:visible, ${scope} [role="textbox"]:visible`).count();
@@ -117,7 +118,7 @@ if (process.argv[1] && process.argv[1].endsWith('simplay.mjs')) {
       if (u.endsWith('/platform/simulator-health')) return r.fulfill({ json: { data: health } });
       return r.fulfill({ status: 404, json: { message: 'Not found' } });
     });
-    const page = await ctx.newPage();
+    let page = await ctx.newPage();
     for (const p of health.programmes) {
       for (const s of p.simulators) {
         if (only && !only.test(s.code)) continue;
@@ -127,7 +128,12 @@ if (process.argv[1] && process.argv[1].endsWith('simplay.mjs')) {
         const variants = (s.content.variants ?? []).length > 1 ? s.content.variants.map((v) => v.id) : [null];
         for (const v of variants) {
           const url = `${base}/hq/simulators/health/${s.id}?mode=guided${v ? `&variant=${v}` : ''}`;
-          const r = await playOne(page, url, { kit, variant: v, steps: s.content.steps.length });
+          let r;
+          try { r = await playOne(page, url, { kit, variant: v, steps: s.content.steps.length }); } catch (e) {
+            // The browser tab itself died (not the simulator): note it and carry on in a new tab.
+            r = { ok: false, step: null, problem: `tab crashed: ${String(e.message).split('\n')[0]}` };
+            page = await ctx.newPage();
+          }
           if (!r.ok) await page.screenshot({ path: `${out}/${s.code}-${v ?? 'main'}-${size}.png` }).catch(() => undefined);
           results.push({ size, code: s.code, scene: s.content.scene, variant: v, ...r });
           process.stdout.write(r.ok ? '.' : 'F');

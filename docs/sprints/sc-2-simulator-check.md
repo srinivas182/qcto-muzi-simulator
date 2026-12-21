@@ -32,9 +32,9 @@ the web. SC-2 checks the simulators the way a learner meets them: in a real brow
 
 ## Results
 
-- Full run on the current simulators: **138 of 138** step-by-step simulators finish on a computer and a phone after the
-  text-box fix. The engine simulators (code, Git, logs, numbers, networks, Windows, shift, safety) open cleanly; a
-  single timing failure (TSN-02) passed on re-run.
+- Full run on the current simulators, computer and phone: **138 of 138** step-by-step simulators finish after the
+  text-box fix (TSN-02 failed once on timing and passed on re-run), and **468 of 468** engine runs (code, Git, logs,
+  numbers, networks, Windows, shift, safety; every cause, both sizes) open cleanly with something to do.
 
 ## Gaps we fill and best recommendations
 
