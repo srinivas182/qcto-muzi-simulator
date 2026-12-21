@@ -71,7 +71,7 @@ export default function SimulatorPlay() {
         <Button size="sm" variant="ghost" icon={<RotateCcw className="size-4" />} onClick={restart}>{t('shl.restart')}</Button>
       </div>
       {done && <p role="status" data-sim-done="1" className="mb-3 flex items-center gap-2 rounded-xl bg-[#E8F7EF] px-3 py-2 text-[14px] font-semibold text-[#0E7C66]"><CircleCheck className="size-4" />{t('shl.finished')}</p>}
-      <Card className="p-4">
+      <Card className="p-4" data-sim-root="1">
         <ServerRunContext value={content.workbench ? draftServerRun(content.workbench) : null}>
           <SimRunner key={`${sim.id}-${mode}-${cause}-${run}-${locale}`} content={content} mode={mode === 'guided' ? 'practice' : mode} guided={mode === 'guided'} variant={cause}
             customer={content.job?.customer ?? null} onMove={noop} onDone={() => setDone({ n: run })} onQuit={restart} />

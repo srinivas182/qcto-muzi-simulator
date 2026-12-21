@@ -30,7 +30,8 @@ export async function playOne(page, url, sim) {
       // An engine kit draws its own screen: it must open with no errors and show something to do.
       await page.waitForTimeout(800);
       if (errors.length) return { ok: false, step: null, problem: `page error: ${errors[0]}` };
-      const visible = await page.locator('main button:visible, main input:visible, main textarea:visible').count();
+      const scope = (await page.locator('[data-sim-root]').count()) ? '[data-sim-root]' : 'main';
+      const visible = await page.locator(`${scope} button:visible, ${scope} input:visible, ${scope} textarea:visible, ${scope} canvas:visible, ${scope} [role="textbox"]:visible`).count();
       return visible > 0 ? { ok: true, step: null, problem: null } : { ok: false, step: null, problem: 'the simulator opened with nothing to tap or type' };
     }
     if (opened === null) return { ok: false, step: null, problem: errors[0] ? `page error: ${errors[0]}` : 'the simulator did not open' };
