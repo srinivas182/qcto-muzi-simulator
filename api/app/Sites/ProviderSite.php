@@ -10,6 +10,7 @@ use App\Learning\SimulatorGallery;
 use App\Models\Activity;
 use App\Models\Centre;
 use App\Models\DailyStat;
+use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Programme;
@@ -28,7 +29,17 @@ use Illuminate\Validation\ValidationException;
  */
 final class ProviderSite
 {
-    public const LAYOUTS = ['bold', 'clean', 'warm'];
+    public const LAYOUTS = ['bold', 'clean', 'warm', 'jacaranda'];
+
+    /** WT-1: the photo-led website designs (Srini, 21 Dec 2026). The older three stay for academies that chose them. */
+    public const THEMES = ['jacaranda'];
+
+    /** WT-1: a default photo for each kind of programme, until the academy uploads its own (Pexels licence, see CREDITS.md). */
+    private const PHOTOS = [
+        'repair' => 'phone-repair-bench', 'drone' => 'technician-at-bench', 'robot' => 'technician-at-bench', 'cyber' => 'developer-at-desk',
+        'javascript' => 'learner-at-laptop', 'python' => 'facilitator-helping-learner', 'development' => 'learner-at-laptop', 'data' => 'facilitator-at-laptop',
+        'preneur' => 'business-women', 'outsourcing' => 'team-meeting-tablet', 'computing' => 'facilitator-at-whiteboard', 'support' => 'learners-in-library',
+    ];
 
     public const MAX_PROGRAMMES = 13;
 
@@ -53,13 +64,17 @@ final class ProviderSite
     {
         return [
             'enabled' => true,
-            'layout' => 'bold',
-            'hero' => ['headline' => 'Learn the job on real-work simulators', 'subline' => "{$tenant->name}: accredited occupational programmes with practice that feels like the workplace.", 'image_url' => null],
+            // WT-1: a new academy starts on the Jacaranda design, written as the academy (not as the software).
+            'layout' => 'jacaranda',
+            'hero' => ['headline' => 'We train the people businesses hire.', 'subline' => "{$tenant->name}: accredited occupational programmes with workplace experience built in, for learners and for employers.", 'image_url' => null],
             'why' => [
-                ['title' => 'Practise before the workplace', 'text' => 'Every module has 3D simulators of real tasks, on your phone or a computer.'],
-                ['title' => 'Coaching that never sleeps', 'text' => 'Short lessons, daily reviews and instant feedback on every step.'],
-                ['title' => 'Facilitators who know you', 'text' => 'Small classes, attendance and progress followed every week.'],
+                ['title' => 'Online lessons in your language', 'text' => 'Short lessons on your phone, in English, isiZulu, isiXhosa or Afrikaans.'],
+                ['title' => 'Workplace simulators', 'text' => 'Practise every real task until it is easy, before you do it for real.'],
+                ['title' => 'Quizzes and live progress', 'text' => 'You and your facilitator see exactly where you are, every week.'],
+                ['title' => 'A coach, day and night', 'text' => 'Stuck late at night? Ask and get an answer in plain words.'],
             ],
+            // WT-1: facts only the academy knows; each one stays hidden until it is filled in (never invented).
+            'trust' => ['accreditation' => '', 'setas' => '', 'bbbee' => ''],
             'programmes' => array_map(fn (string $code) => ['code' => $code, 'pitch' => '', 'cost' => '', 'intake' => '', 'requirements' => ''], $this->offered()),
             'faqs' => [
                 ['q' => 'Do I need my own computer?', 'a' => 'No. The lessons and simulators work on a smartphone. Our centre has computers too.'],
@@ -238,6 +253,9 @@ final class ProviderSite
         $programmes = Programme::query()->whereIn('code', $codes)->get()->keyBy('code');
         $versions = ProgrammeVersion::query()->where('status', 'published')->whereIn('programme_id', $programmes->pluck('id'))->get()->keyBy('programme_id');
         $sims = collect($this->gallery->index())->keyBy('code');
+        // WT-1: real learner numbers per programme for the results chart (never sample figures).
+        $learners = ($site['show_stats'] ?? true) ? Enrolment::query()->whereIn('status', ['enrolled', 'active', 'completed'])->whereIn('programme_id', $programmes->pluck('id'))
+            ->selectRaw('programme_id, count(*) as n')->groupBy('programme_id')->pluck('n', 'programme_id') : collect();
         $list = [];
         foreach ($shown as $p) {
             $prog = $programmes->get($p['code']);
@@ -255,6 +273,8 @@ final class ProviderSite
                     // The site names three kinds of task: coding, Git, log and business desks are computer tasks.
                     'kit' => in_array($s['kit'], ['bench', 'desk', 'talk'], true) ? $s['kit'] : 'desk'], (array) ($sims->get($p['code'])['simulators'] ?? [])), 0, 6),
                 'sim_count' => count((array) ($sims->get($p['code'])['simulators'] ?? [])),
+                'photo' => self::photo($p['code']),
+                'learners' => (int) ($learners->get($prog->id) ?? 0),
             ];
         }
 
@@ -266,6 +286,18 @@ final class ProviderSite
 
         return $site + ['list' => $list, 'try' => $draft ? (bool) ($site['taster']['enabled'] ?? true) : $taster !== null, 'brand' => $this->branding->present($tenant), 'stats' => ($site['show_stats'] ?? true) ? $this->stats() : null,
             'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray()];
+    }
+
+    /** WT-1: the default photo for a programme (by the words in its code). */
+    public static function photo(string $code): string
+    {
+        foreach (self::PHOTOS as $word => $file) {
+            if (str_contains($code, $word)) {
+                return "/site-defaults/photos/{$file}.jpg";
+            }
+        }
+
+        return '/site-defaults/photos/learners-with-facilitator.jpg';
     }
 
     /**
@@ -344,9 +376,12 @@ final class ProviderSite
         }
         $digits = fn (mixed $v): string => mb_substr(preg_replace('/[^0-9+ ]/', '', is_scalar($v) ? (string) $v : '') ?? '', 0, 20);
 
+        $trust = (array) ($in['trust'] ?? []);
+
         return [
             'enabled' => (bool) ($in['enabled'] ?? true),
             'layout' => $layout,
+            'trust' => ['accreditation' => $s($trust['accreditation'] ?? '', 60), 'setas' => $s($trust['setas'] ?? '', 120), 'bbbee' => $s($trust['bbbee'] ?? '', 60)],
             'hero' => ['headline' => $headline, 'subline' => $s($hero['subline'] ?? '', 200), 'image_url' => $image === '' ? null : $image],
             'why' => $pairs($in['why'] ?? [], 'title', 'text', self::MAX_WHY, 60, 200),
             'programmes' => $programmes,

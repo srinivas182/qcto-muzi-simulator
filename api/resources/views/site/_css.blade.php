@@ -1,5 +1,5 @@
 {{-- W7: shared styles for academy sites and the platform landing page. System fonts only; no downloads. --}}
-@php $layout = $layout ?? 'bold'; @endphp
+@php $layout = $layout ?? 'bold'; @endphp {{-- WT-1: $lean leaves out the older designs' home-page styles on a themed home page, so it stays light --}}
 <style>
 :root{--p:{{ $p1 }};--a:{{ $acc }};--n:{{ $nav }};--ink:#1A2532;--ink2:#4A5868;--paper:#fff;--mist:#EEF2F6;--line:#D6DDE5;--r:6px;--rl:10px;
 --hd:Bahnschrift,"DIN Alternate","DIN Next","sans-serif-condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;--bd:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
@@ -29,6 +29,7 @@ p{margin:0}.w{max-width:1120px;margin:0 auto;padding:0 24px}
 .nav .btn{color:#fff}
 @media(max-width:820px){.nav .hide-s{display:none}.nav{gap:14px}}
 @media(max-width:420px){.brand{font-size:17px;gap:10px}.brand img{height:32px}.mono{width:32px;height:32px;font-size:14px}.top .w{gap:10px}}
+@unless ($lean ?? false)
 /* hero */
 .hero{padding:72px 0 80px;position:relative;overflow:hidden}
 .hero .w{display:grid;gap:48px;align-items:center}
@@ -69,6 +70,7 @@ p{margin:0}.w{max-width:1120px;margin:0 auto;padding:0 24px}
 .fact b{display:block;font:700 32px/1 var(--hd);color:var(--ink)}.fact span{display:block;margin-top:6px;font-size:14.5px;color:var(--ink2)}
 @media(max-width:640px){.facts .w{grid-template-columns:1fr 1fr}.fact,.fact+.fact{padding:20px 12px 20px 0;border-left:0}.fact:nth-child(even){padding-left:16px;border-left:1px solid var(--line)}.fact:nth-child(n+3){border-top:1px solid var(--line)}.fact b{font-size:28px}}
 @media(max-width:560px){.stage{min-height:0;padding:20px}.hero{padding:48px 0 56px}.sec{padding:64px 0}}
+@endunless
 /* sections */
 .sec{padding:88px 0}.sec-mist{background:var(--mist)}
 .head{max-width:660px;margin-bottom:40px}.head .lead{margin-top:12px;font-size:18px}
@@ -80,18 +82,21 @@ p{margin:0}.w{max-width:1120px;margin:0 auto;padding:0 24px}
 .row h3{font-size:24px}.row p{margin-top:8px;color:var(--ink2)}
 dl.meta{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:15px}
 dl.meta dt{color:var(--ink2)}dl.meta dd{margin:0;font-weight:600}
+@unless ($lean ?? false)
 /* steps */
 .steps{display:grid;gap:32px;counter-reset:s;list-style:none;margin:0;padding:0}
 @media(min-width:800px){.steps{grid-template-columns:repeat(3,1fr)}.steps.four{grid-template-columns:repeat(4,1fr)}}
 .steps li{border-top:3px solid var(--p);padding-top:20px}
 .steps li:before{counter-increment:s;content:counter(s);display:block;font:700 44px/1 var(--hd);color:var(--p);margin-bottom:14px}
 .steps h3{margin-bottom:8px}.steps p{color:var(--ink2)}
+@endunless
 /* grids */
 .jobs{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
 .split{display:grid;gap:40px 64px}@media(min-width:900px){.split{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
 .ticks{list-style:none;margin:0;padding:0;display:grid;gap:22px}
 .ticks li{display:grid;grid-template-columns:28px 1fr;gap:14px}
 .ticks svg{color:var(--p);margin-top:2px}.ticks b{display:block;font:700 19px/1.3 var(--hd)}.ticks p{color:var(--ink2);margin-top:4px}
+@unless ($lean ?? false)
 /* platform programme list */
 .plist{display:grid;gap:0 48px;border-top:1px solid var(--line)}@media(min-width:800px){.plist{grid-template-columns:1fr 1fr}}
 .pitem{display:flex;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid var(--line);font-weight:600}
@@ -109,6 +114,7 @@ details p{padding:0 0 22px;color:var(--ink2);max-width:62ch}
 .band{background:var(--p);color:#fff;padding:56px 0}
 .band .w{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px}
 .band p{color:rgba(255,255,255,.86);margin-top:8px}
+@endunless
 /* footer */
 .foot{background:var(--n);color:rgba(255,255,255,.78);padding:64px 0 28px;font-size:15px}
 .foot a{color:#fff;text-decoration:none}.foot a:hover{text-decoration:underline}
@@ -120,6 +126,7 @@ details p{padding:0 0 22px;color:var(--ink2);max-width:62ch}
 .mcs{font-weight:600}
 .wa{position:fixed;right:18px;bottom:18px;z-index:30;display:inline-flex;align-items:center;gap:8px;background:#1F9D55;color:#fff;border-radius:999px;padding:12px 18px;font-weight:600;text-decoration:none;box-shadow:0 8px 20px -8px rgba(0,0,0,.45)}
 @media(max-width:560px){.wa span{display:none}.wa{padding:14px}}
+@unless ($lean ?? false)
 /* forms */
 .form{max-width:680px}.f{display:grid;gap:6px;margin-bottom:18px}
 label{font-weight:600;font-size:15px}
@@ -181,4 +188,5 @@ input:focus,select:focus{border-color:var(--p);outline:2px solid color-mix(in sr
 .ty-line span{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--p);color:#fff;font-weight:700;font-size:15px;flex:none}
 .ty-line p{margin-top:4px}
 .ty-actions{display:flex;flex-wrap:wrap;gap:12px}
+@endunless
 </style>

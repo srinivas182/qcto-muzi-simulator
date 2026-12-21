@@ -283,7 +283,7 @@ final class SiteController extends Controller
         return response($html, $status, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => $status === 200 && ! $private ? 'public, max-age=300' : 'no-store',
-            'Content-Security-Policy' => "default-src 'none'; img-src 'self' data: https:; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self' data: https:; font-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
             'Vary' => 'Accept-Language',
         ]);
     }

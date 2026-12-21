@@ -60,6 +60,12 @@
 		handle /storage/* {
 			file_server
 		}
+		# WT-1 (21 Dec 2026): the academy websites' own fonts and default photos, served from the API's public folder.
+		@siteAssets path /site-fonts/* /site-defaults/photos/*
+		handle @siteAssets {
+			header Cache-Control "public, max-age=2592000"
+			file_server
+		}
 		handle {
 			root * /app/web
 			@hashed path /assets/*

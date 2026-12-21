@@ -8,7 +8,7 @@ import { api, apiText, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { relativeTime } from '../../lib/time';
 
-const LAYOUTS: SiteLayout[] = ['bold', 'clean', 'warm'];
+const LAYOUTS: SiteLayout[] = ['jacaranda', 'bold', 'clean', 'warm'];
 type Page = 'home' | 'programme' | 'apply';
 
 /**
@@ -185,6 +185,16 @@ export default function Website() {
             onChange={(rows) => change((d) => ({ ...d, faqs: rows.map(([q2, a]) => ({ q: q2, a })) }))} />
 
           <Card className="space-y-4 p-5">
+            <div><h2 className="text-[15px] font-semibold">{t('wb.trust')}</h2><p className="text-[13px] text-muted">{t('wb.trustHint')}</p></div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {(['accreditation', 'setas', 'bbbee'] as const).map((k) => (
+                <Field key={k} label={t(`wb.trust.${k}`)} value={draft.trust?.[k] ?? ''} maxLength={k === 'setas' ? 120 : 60} error={err?.field(`trust.${k}`)}
+                  onChange={(e) => change((d) => ({ ...d, trust: { accreditation: '', setas: '', bbbee: '', ...d.trust, [k]: e.target.value } }))} />
+              ))}
+            </div>
+          </Card>
+
+          <Card className="space-y-4 p-5">
             <h2 className="text-[15px] font-semibold">{t('wb.contact')}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {(['phone', 'whatsapp', 'email', 'hours'] as const).map((k) => (
@@ -221,8 +231,8 @@ export default function Website() {
 }
 
 function LayoutThumb({ layout, primary, accent }: { layout: SiteLayout; primary: string; accent: string }) {
-  const bg = layout === 'bold' ? primary : layout === 'warm' ? '#F3E6D3' : '#FFFFFF';
-  const ink = layout === 'bold' ? '#FFFFFF' : '#14181F';
+  const bg = layout === 'bold' || layout === 'jacaranda' ? primary : layout === 'warm' ? '#F3E6D3' : '#FFFFFF';
+  const ink = layout === 'bold' || layout === 'jacaranda' ? '#FFFFFF' : '#14181F';
   return (
     <svg viewBox="0 0 120 72" className="w-full rounded-md border border-line" aria-hidden="true">
       <rect width="120" height="72" fill={layout === 'warm' ? '#FBF6EF' : '#FFFFFF'} />

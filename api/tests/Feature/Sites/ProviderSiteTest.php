@@ -479,6 +479,45 @@ final class ProviderSiteTest extends AccessTestCase
         $this->assertLessThan(60_000, strlen($html));
     }
 
+    public function test_wt1_a_new_academy_gets_the_jacaranda_design_with_only_real_facts_and_the_locked_footer(): void
+    {
+        // WT-1 (Srini, 21 Dec 2026): a photo-led design written as the academy, for learners and employers.
+        $this->publish(['contact' => ['email' => 'hello@ubuntu.test']]);
+        $home = $this->get($this->site())->assertOk();
+        $html = (string) $home->getContent();
+        $this->assertStringContainsString('class="t-jacaranda is-home"', $html);
+        $this->assertStringContainsString('We train the people businesses hire.', $html);
+        foreach (['id="programmes"', 'id="employers"', 'id="funding"', 'class="j-pick"', 'name="programme" value="technical-support"', '/site-defaults/photos/', '/site-fonts/dm-sans-400.woff2', 'href="mailto:hello@ubuntu.test"'] as $part) {
+            $this->assertStringContainsString($part, $html);
+        }
+        // Nothing invented: no learners yet, so no results section, and no accreditation number until the academy gives one.
+        $this->assertStringNotContainsString('class="j-sec j-out"', $html);
+        $this->assertStringNotContainsString('Accreditation no.', $html);
+        $this->assertStringNotContainsString('<script src', $html);
+        $this->assertLessThan(40_000, strlen($html), 'The home page stays light for cheap phones');
+        $this->assertStringContainsString("font-src 'self'", (string) $home->headers->get('Content-Security-Policy'));
+        if (is_string(getenv('WT_DUMP')) && getenv('WT_DUMP') !== '') {
+            file_put_contents(getenv('WT_DUMP').'/home.html', $html);
+        }
+
+        // The academy's own facts appear once it fills them in; every page keeps the theme and the locked footer.
+        $this->publish(['trust' => ['accreditation' => 'SDP1234/56', 'setas' => 'MICT SETA', 'bbbee' => 'Level 2 contributor']]);
+        $this->get($this->site())->assertSee('Accreditation no. SDP1234/56')->assertSee('MICT SETA')->assertSee('Level 2 contributor');
+        preg_match('#/programmes/([a-z0-9-]+)#', $html, $m);
+        foreach (['/programmes/'.$m[1], '/apply', '/apply?programme=technical-support'] as $path) {
+            $page = $this->get($this->site($path))->assertOk()->assertSee('class="t-jacaranda', false)
+                ->assertSee('<a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', false);
+            if (is_string(getenv('WT_DUMP')) && getenv('WT_DUMP') !== '') {
+                file_put_contents(getenv('WT_DUMP').'/'.trim(str_replace(['/', '?', '='], '-', $path), '-').'.html', (string) $page->getContent());
+            }
+        }
+        $this->get($this->site('/?lang=zu'))->assertSee('Abaqashi')->assertSee('Faka isicelo ngemizuzu emibili');
+
+        // The older designs still work for academies that chose them.
+        $this->publish(['layout' => 'bold']);
+        $this->get($this->site())->assertSee('class="hero hero-bold"', false);
+    }
+
     public function test_ob7_a_learnership_opening_has_its_own_page_and_apply_link_tags_applicants_and_shares_a_cv_only_with_consent(): void
     {
         Storage::fake('local');
