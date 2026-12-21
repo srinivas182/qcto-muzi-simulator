@@ -235,9 +235,11 @@ test('website: a visitor applies on the academy site and the admin accepts them 
   const visitor = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await visitor.goto(`${provider}/`);
   await expect(visitor.getByRole('heading', { name: 'Become job-ready in IT, on real-work simulators' })).toBeVisible();
-  await expect(visitor.getByRole('heading', { name: 'Practise on real-job simulators' })).toBeVisible();
+  // WT-1: the demo academy is on the Jacaranda design: learners and employers first, programmes leading to work.
+  await expect(visitor.getByRole('heading', { name: 'Programmes that lead to work.' })).toBeVisible();
+  await expect(visitor.getByRole('heading', { name: 'For employers: we run the whole learnership.' })).toBeVisible();
   await expect(visitor.getByRole('link', { name: FOOTER })).toHaveAttribute('href', 'https://www.mayuraconsultancy.com');
-  await visitor.getByRole('link', { name: 'See the programme' }).first().click();
+  await visitor.locator('#programmes').getByRole('link', { name: 'Technical Support', exact: true }).click();
   await expect(visitor.getByRole('heading', { name: 'What you will be able to do' })).toBeVisible();
   await visitor.getByRole('link', { name: 'Apply now' }).first().click();
   // U7-3a: the ID photo is read on the server and fills the form; the number is sealed.
