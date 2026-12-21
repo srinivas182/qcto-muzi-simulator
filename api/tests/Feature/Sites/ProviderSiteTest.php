@@ -485,7 +485,7 @@ final class ProviderSiteTest extends AccessTestCase
         $this->publish(['contact' => ['email' => 'hello@ubuntu.test']]);
         $home = $this->get($this->site())->assertOk();
         $html = (string) $home->getContent();
-        $this->assertStringContainsString('class="t-jacaranda is-home"', $html);
+        $this->assertStringContainsString('class="t-jacaranda themed is-home"', $html);
         $this->assertStringContainsString('We train the people businesses hire.', $html);
         foreach (['id="programmes"', 'id="employers"', 'id="funding"', 'class="j-pick"', 'name="programme" value="technical-support"', '/site-defaults/photos/', '/site-fonts/dm-sans-400.woff2', 'href="mailto:hello@ubuntu.test"'] as $part) {
             $this->assertStringContainsString($part, $html);
@@ -512,6 +512,21 @@ final class ProviderSiteTest extends AccessTestCase
             }
         }
         $this->get($this->site('/?lang=zu'))->assertSee('Abaqashi')->assertSee('Faka isicelo ngemizuzu emibili');
+
+        // WT-1b: four more designs on the same page structure, each with its own fonts, and the locked footer.
+        foreach (['editorial' => 'gelasio-600', 'vivid' => 'poppins-700', 'corporate' => 'montserrat-800', 'night' => 'bitter-700'] as $design => $font) {
+            $this->publish(['layout' => $design]);
+            $page = (string) $this->get($this->site())->assertOk()->getContent();
+            $this->assertStringContainsString('class="t-'.$design.' themed is-home"', $page);
+            $this->assertStringContainsString('/site-fonts/'.$font.'.woff2', $page);
+            $this->assertStringContainsString('<a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', $page);
+            $this->assertStringNotContainsString('<script src', $page);
+            $this->assertLessThan(40_000, strlen($page));
+            if (is_string(getenv('WT_DUMP')) && getenv('WT_DUMP') !== '') {
+                file_put_contents(getenv('WT_DUMP').'/'.$design.'.html', $page);
+            }
+            $this->get($this->site('/apply'))->assertOk()->assertSee('class="t-'.$design.' themed"', false);
+        }
 
         // The older designs still work for academies that chose them.
         $this->publish(['layout' => 'bold']);

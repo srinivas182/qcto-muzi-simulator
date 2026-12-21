@@ -29,10 +29,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class ProviderSite
 {
-    public const LAYOUTS = ['bold', 'clean', 'warm', 'jacaranda'];
+    public const LAYOUTS = ['bold', 'clean', 'warm', 'jacaranda', 'editorial', 'vivid', 'corporate', 'night'];
 
     /** WT-1: the photo-led website designs (Srini, 21 Dec 2026). The older three stay for academies that chose them. */
-    public const THEMES = ['jacaranda'];
+    public const THEMES = ['jacaranda', 'editorial', 'vivid', 'corporate', 'night'];
 
     /** WT-1: a default photo for each kind of programme, until the academy uploads its own (Pexels licence, see CREDITS.md). */
     private const PHOTOS = [

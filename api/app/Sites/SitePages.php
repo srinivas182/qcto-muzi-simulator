@@ -29,7 +29,11 @@ final class SitePages
 
         // WT-1: a photo-led design has its own home page; its other pages share the standard ones in its styles.
         $layout = (string) ($site['layout'] ?? 'bold');
-        $view = in_array($layout, ProviderSite::THEMES, true) && view()->exists("site.themes.{$layout}.{$page}") ? "site.themes.{$layout}.{$page}" : "site.{$page}";
+        $view = "site.{$page}";
+        if (in_array($layout, ProviderSite::THEMES, true)) {
+            // A design may have its own page; otherwise the designs share one (themes/<page>), else the standard page.
+            $view = collect(["site.themes.{$layout}.{$page}", "site.themes.{$page}"])->first(fn (string $v) => view()->exists($v)) ?? $view;
+        }
 
         return view($view, $extra + [
             'site' => $site,
