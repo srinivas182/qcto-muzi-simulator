@@ -195,6 +195,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
     Route::prefix('signup')->name('signup.')->group(function (): void {
         Route::get('/offer', [SignupController::class, 'offer'])->middleware('throttle:60,1')->name('offer');
         Route::post('/quote', [SignupController::class, 'quote'])->middleware('throttle:60,1')->name('quote');
+        Route::post('/website-preview', [SignupController::class, 'websitePreview'])->middleware('throttle:60,1')->name('website-preview'); // WT-2
         Route::get('/address', [SignupController::class, 'address'])->middleware('throttle:40,1')->name('address'); // address suggestions while typing
         Route::post('/codes', [SignupController::class, 'codes'])->middleware('throttle:6,10')->name('codes'); // OB-1: confirm email and phone
         Route::post('/', [SignupController::class, 'store'])->middleware('throttle:10,10')->name('store');

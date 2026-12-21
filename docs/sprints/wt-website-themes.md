@@ -117,3 +117,24 @@ tests cover each design's class, its own font, the locked footer, no JavaScript 
 |---|---|---|
 | Designs differ in style but share one section order (Corporate excepted) | Section order per academy in the section editor | WT-3 |
 | Default photos are shared by all designs | Each design gets its own default photo set; academies upload their own | WT-3 |
+
+## WT-2 report (21 Dec 2026)
+
+Built:
+- **Sign-up step 4 of 5 "Your website"**, between programmes and the price. Five design cards with a picture of each
+  design, one pre-selected as **"Recommended for you"** from the programmes chosen (coding and security: Night; business:
+  Corporate; repair, drones and robotics: Vivid; otherwise Jacaranda). Choosing is one tap; the price step follows.
+- **Colours:** six main colours (all keep white text readable, as Branding requires) and six highlight colours.
+- **Preview:** "Preview" opens the real page full screen: the academy's own name, colours and chosen programmes in the
+  design, on a computer or phone width, home or programme page, with "Next design" and "Use this design". It is rendered
+  by the same server pages as the live site (`POST /api/v1/signup/website-preview`); nothing is saved.
+- **On day one:** the academy's starter site is published in the chosen design and its colours become the academy's
+  branding.
+- Phone first: one card per row on phones, tap targets of at least 44 px, the preview fills the screen with the two
+  buttons full width at the bottom. Checked at 390 and 1440 px with no sideways scrolling.
+- New texts use their own prefix (`wd`) in the website language part, in four languages; web-only for the app.
+
+| Gap | Recommendation | When |
+|---|---|---|
+| The design cards are pictures of a sample academy | Fine for choosing; the preview shows the academy's own | Done |
+| A logo uploaded at sign-up could set the colours automatically | Add a logo upload to step 1 and suggest colours from it | Proposed later |

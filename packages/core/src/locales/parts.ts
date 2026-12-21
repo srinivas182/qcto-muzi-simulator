@@ -44,7 +44,7 @@ export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ctr', 'mcv', 'stp', 'prp', 'ex
  * WT-1 (21 Dec 2026): the academy website builder ('wb'), applications ('apl'), learnership openings ('opn') and the
  * academy's legal pages ('lgl'). Loaded with the staff part; moved out of the QA part, which reached its 15 KB budget.
  */
-export const SITE_PREFIXES = ['wb', 'apl', 'opn', 'lgl'] as const;
+export const SITE_PREFIXES = ['wb', 'wd', 'apl', 'opn', 'lgl'] as const; // 'wd' (WT-2): choosing the website design at sign-up
 
 /** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
 export const SIMS_PREFIXES = ['tsd'] as const;

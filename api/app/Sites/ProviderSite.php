@@ -249,12 +249,33 @@ final class ProviderSite
         foreach ($offered as $code) {
             in_array($code, array_column($shown, 'code'), true) || $shown[] = ['code' => $code, 'pitch' => '', 'cost' => '', 'intake' => '', 'requirements' => ''];
         }
+        $list = $this->listFor($shown, (bool) ($site['show_stats'] ?? true));
+
+        $taster = $draft ? null : $this->taster($tenant);
+        // W8: every programme with a simulator gets its own guided taster.
+        foreach ($list as $i => $p) {
+            $list[$i]['try'] = $p['simulators'] !== [] && ($draft ? (bool) ($site['taster']['enabled'] ?? true) : $this->tasterCode($site, $p['code']) !== null);
+        }
+
+        return $site + ['list' => $list, 'try' => $draft ? (bool) ($site['taster']['enabled'] ?? true) : $taster !== null, 'brand' => $this->branding->present($tenant), 'stats' => ($site['show_stats'] ?? true) ? $this->stats() : null,
+            'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray()];
+    }
+
+    /**
+     * The programme rows a site shows: facts from the platform (title, summary, occupations, simulators, photo) on top of
+     * what the academy wrote. $counts adds real learner numbers (needs a tenant).
+     *
+     * @param  list<array<string, mixed>>  $shown
+     * @return list<array<string, mixed>>
+     */
+    private function listFor(array $shown, bool $counts): array
+    {
         $codes = array_column($shown, 'code');
         $programmes = Programme::query()->whereIn('code', $codes)->get()->keyBy('code');
         $versions = ProgrammeVersion::query()->where('status', 'published')->whereIn('programme_id', $programmes->pluck('id'))->get()->keyBy('programme_id');
         $sims = collect($this->gallery->index())->keyBy('code');
         // WT-1: real learner numbers per programme for the results chart (never sample figures).
-        $learners = ($site['show_stats'] ?? true) ? Enrolment::query()->whereIn('status', ['enrolled', 'active', 'completed'])->whereIn('programme_id', $programmes->pluck('id'))
+        $learners = $counts ? Enrolment::query()->whereIn('status', ['enrolled', 'active', 'completed'])->whereIn('programme_id', $programmes->pluck('id'))
             ->selectRaw('programme_id, count(*) as n')->groupBy('programme_id')->pluck('n', 'programme_id') : collect();
         $list = [];
         foreach ($shown as $p) {
@@ -278,14 +299,27 @@ final class ProviderSite
             ];
         }
 
-        $taster = $draft ? null : $this->taster($tenant);
-        // W8: every programme with a simulator gets its own guided taster.
-        foreach ($list as $i => $p) {
-            $list[$i]['try'] = $p['simulators'] !== [] && ($draft ? (bool) ($site['taster']['enabled'] ?? true) : $this->tasterCode($site, $p['code']) !== null);
-        }
+        return $list;
+    }
 
-        return $site + ['list' => $list, 'try' => $draft ? (bool) ($site['taster']['enabled'] ?? true) : $taster !== null, 'brand' => $this->branding->present($tenant), 'stats' => ($site['show_stats'] ?? true) ? $this->stats() : null,
-            'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray()];
+    /**
+     * WT-2: the website a new academy will get, before it exists: the chosen design, its name, colours and programmes,
+     * with the starter text. Nothing is saved and no tenant is touched.
+     *
+     * @param  list<string>  $codes
+     * @return array{tenant: Tenant, site: array<string, mixed>}
+     */
+    public function preview(string $name, string $layout, array $codes, string $primary, string $accent): array
+    {
+        $tenant = new Tenant(['name' => $name, 'slug' => Str::slug($name) ?: 'academy']);
+        $layout = in_array($layout, self::THEMES, true) ? $layout : 'jacaranda';
+        $codes = Programme::query()->whereIn('code', $codes)->where('status', 'active')->orderBy('position')->limit(self::MAX_PROGRAMMES)->pluck('code')->all();
+        $shown = array_map(fn (string $code) => ['code' => $code, 'pitch' => '', 'cost' => '', 'intake' => '', 'requirements' => ''], $codes);
+        $site = ['layout' => $layout, 'programmes' => $shown] + $this->defaults($tenant);
+        $list = array_map(fn (array $p) => $p + ['try' => false], $this->listFor($shown, false));
+
+        return ['tenant' => $tenant, 'site' => $site + ['list' => $list, 'try' => false, 'stats' => null, 'centres' => [],
+            'brand' => ['display_name' => $name, 'logo_url' => null, 'primary' => $primary, 'accent' => $accent, 'nav' => $primary, 'default_locale' => 'en']]];
     }
 
     /** WT-1: the default photo for a programme (by the words in its code). */

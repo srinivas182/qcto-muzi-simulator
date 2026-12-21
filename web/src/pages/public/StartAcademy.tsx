@@ -9,6 +9,7 @@ import { AddressInput } from '../../components/AddressInput';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { PhoneInput, phoneOk } from '../../components/PhoneInput';
+import { defaultChoice, WebsiteDesignStep, type WebsiteChoice } from './WebsiteDesignStep';
 
 type Band = { from_seats: number; unit_price_cents: number };
 type Offer = {
@@ -23,7 +24,7 @@ type Quote = { lines: Line[]; subtotal_cents: number; vat_cents: number; total_c
 type Centre = { ref: string; name: string; town: string };
 type Done = { status: 'approved' | 'pending'; academy_url: string | null; email: string; trial: boolean; trial_ends_on: string | null };
 
-const STEPS = ['academy', 'centres', 'seats', 'review'] as const;
+const STEPS = ['academy', 'centres', 'seats', 'website', 'review'] as const; // WT-2: choose the website design before the price
 type Step = (typeof STEPS)[number];
 const PROVINCES = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape'];
 const CIPC = /^\d{4}\/\d{6}\/\d{2}$/;
@@ -57,6 +58,7 @@ export default function StartAcademy() {
   const [consents, setConsents] = useState({ terms: false, popia_processing: false });
   const [payment, setPayment] = useState<'trial' | 'pay' | null>(null); // CP-5: free trial by default when HQ offers one
   const [done, setDone] = useState<Done | null>(null);
+  const [website, setWebsite] = useState<WebsiteChoice | null>(null); // WT-2: null until the academy picks; the recommended design otherwise
 
   useEffect(() => {
     const l = offer.data?.link;
@@ -84,7 +86,7 @@ export default function StartAcademy() {
   const submit = useMutation({
     mutationFn: async () => (await api<{ data: Done }>(token ? `/signup/link/${token}` : '/signup', { method: 'POST', body: {
       ...body, academy: { ...academy, slug: academy.slug || slugify(academy.name), vat_number: academy.vat_number || null, address: { ...address, line2: address.line2 || null } },
-      name: person.name, email: token ? null : person.email, phone: person.phone, ...codes, email_code: token ? null : codes.email_code, consents, payment: pay,
+      name: person.name, email: token ? null : person.email, phone: person.phone, ...codes, email_code: token ? null : codes.email_code, consents, payment: pay, website: site,
     } })).data,
     onSuccess: (d) => setDone(d),
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
@@ -121,8 +123,10 @@ export default function StartAcademy() {
   const okSeats = cart.some((i) => i.type === 'seats');
   const trialProgrammes = new Set(cart.filter((i) => i.type === 'seats').map((i) => (i as { programme: string }).programme)).size;
   const tooMany = pay === 'trial' && trialProgrammes > o.trial_programmes;
-  const can: Record<Step, boolean> = { academy: true, centres: okAcademy, seats: okAcademy && okCentres, review: okAcademy && okCentres && okSeats && !belowMin && !tooMany };
+  const ready = okAcademy && okCentres && okSeats && !belowMin && !tooMany;
+  const can: Record<Step, boolean> = { academy: true, centres: okAcademy, seats: okAcademy && okCentres, website: ready, review: ready };
   const chosen = new Set(cart.filter((i) => i.type === 'seats').map((i) => (i as { programme: string }).programme));
+  const site = website ?? defaultChoice([...chosen]);
   const at = STEPS.indexOf(step);
   const next = STEPS[at + 1];
 
@@ -270,6 +274,8 @@ export default function StartAcademy() {
             ))}
           </div>
         )}
+
+        {step === 'website' && <WebsiteDesignStep name={academy.name} programmes={[...chosen]} value={site} onChange={setWebsite} />}
 
         {step === 'review' && (
           <div className="grid gap-6 rounded-2xl border border-line bg-surface p-5 sm:p-6 xl:grid-cols-[1fr_1.3fr]">
