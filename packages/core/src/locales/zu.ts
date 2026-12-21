@@ -5917,6 +5917,12 @@ const zu: Messages = {
   'shl.allPass': "Zonke ziphumelele",
   'shl.badN': "Ezingu-{n} zidinga ukulungiswa",
   'nav.hq.simulators.health': "Impilo yezilingisi",
+  'wb.layout.jacaranda': "Jacaranda",
+  'wb.trust': "Ukugunyazwa nozakwethu",
+  'wb.trustHint': "Ngayinye ibonakala kuwebhusayithi yakho kuphela uma uyigcwalisile.",
+  'wb.trust.accreditation': "Inombolo yokugunyazwa ye-QCTO",
+  'wb.trust.setas': "Ama-SETA owenza nawo ama-learnership",
+  'wb.trust.bbbee': "Izinga le-B-BBEE",
 };
 
 export default zu;

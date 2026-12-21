@@ -27,7 +27,11 @@ final class SitePages
         $base = 'https://'.DomainService::primaryHost($tenant);
         $q = $locale === $default ? '' : "?lang={$locale}";
 
-        return view("site.{$page}", $extra + [
+        // WT-1: a photo-led design has its own home page; its other pages share the standard ones in its styles.
+        $layout = (string) ($site['layout'] ?? 'bold');
+        $view = in_array($layout, ProviderSite::THEMES, true) && view()->exists("site.themes.{$layout}.{$page}") ? "site.themes.{$layout}.{$page}" : "site.{$page}";
+
+        return view($view, $extra + [
             'site' => $site,
             'b' => $site['brand'],
             'L' => $locale,

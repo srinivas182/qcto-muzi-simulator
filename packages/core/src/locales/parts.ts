@@ -31,7 +31,7 @@ export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt
  * website builder and applications inbox (Sprint 10). Loaded with the staff part (both are for provider staff);
  * kept apart so neither file grows past its 15 KB budget.
  */
-export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb', 'apl', 'ptr', 'tpa', 'cpth', 'mc', 'r1', 'mb', 'pv', 'lr', 'rb', 'team', 'cen', 'pop', 'ivs', 'lgl', 'cls', 'opn', 'chk', 'acs', 'shl'] as const; // 'opn' (OB-7): learnership openings // 'cls' (5c-4): the class page's sections // 'lgl' (OB-5b): the academy's terms and POPIA notice // 'ivs' (OB-5): moved from the flow part, which reached 14.7 KB // 'team', 'cen' (20 Dec 2026): moved from the flow part, which reached 15 KB // 'mb' (U3-2): tries, assessment attempts and the marks book
+export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'ptr', 'tpa', 'cpth', 'mc', 'r1', 'mb', 'pv', 'lr', 'rb', 'team', 'cen', 'pop', 'ivs', 'cls', 'chk', 'acs', 'shl'] as const; // 'opn' (OB-7): learnership openings // 'cls' (5c-4): the class page's sections // 'lgl' (OB-5b): the academy's terms and POPIA notice // 'ivs' (OB-5): moved from the flow part, which reached 14.7 KB // 'team', 'cen' (20 Dec 2026): moved from the flow part, which reached 15 KB // 'mb' (U3-2): tries, assessment attempts and the marks book
 
 /**
  * U7 (apply to exit): document templates ('dt'), SETA projects ('pj') and contracting companies ('cmp'), and the
@@ -40,11 +40,17 @@ export const QA_PREFIXES = ['rv', 'ad', 'wp', 'mo', 'sr', 'sa', 'cr', 'pr', 'wb'
  */
 export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e', 'onb', 'plan', 'lhd', 'vfy', 'mst', 'vr', 'sgt', 'mict', 'vdoc', 'mpk', 'pdf'] as const; // 'onb' (CP-3): the public set-up wizard (it calls needStaff)
 
+/**
+ * WT-1 (21 Dec 2026): the academy website builder ('wb'), applications ('apl'), learnership openings ('opn') and the
+ * academy's legal pages ('lgl'). Loaded with the staff part; moved out of the QA part, which reached its 15 KB budget.
+ */
+export const SITE_PREFIXES = ['wb', 'apl', 'opn', 'lgl'] as const;
+
 /** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
 export const SIMS_PREFIXES = ['tsd'] as const;
 
-export type LocalePart = 'learner' | 'account' | 'play' | 'staff' | 'qa' | 'flow' | 'hq' | 'hqcode' | 'sims';
-export const LOCALE_PARTS: LocalePart[] = ['learner', 'account', 'play', 'staff', 'qa', 'flow', 'hq', 'hqcode', 'sims'];
+export type LocalePart = 'learner' | 'account' | 'play' | 'staff' | 'qa' | 'site' | 'flow' | 'hq' | 'hqcode' | 'sims';
+export const LOCALE_PARTS: LocalePart[] = ['learner', 'account', 'play', 'staff', 'qa', 'site', 'flow', 'hq', 'hqcode', 'sims'];
 
 export const partOf = (key: string): LocalePart => {
   const head = key.split('.')[0] ?? '';
@@ -53,6 +59,7 @@ export const partOf = (key: string): LocalePart => {
   if ((PLAY_PREFIXES as readonly string[]).includes(head)) return 'play';
   if ((SIMS_PREFIXES as readonly string[]).includes(head)) return 'sims';
   if ((QA_PREFIXES as readonly string[]).includes(head)) return 'qa';
+  if ((SITE_PREFIXES as readonly string[]).includes(head)) return 'site';
   if ((FLOW_PREFIXES as readonly string[]).includes(head)) return 'flow';
   if ((HQ_CODE_PREFIXES as readonly string[]).includes(head)) return 'hqcode';
   return (HQ_PREFIXES as readonly string[]).includes(head) ? 'hq' : 'staff';

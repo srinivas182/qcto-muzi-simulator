@@ -1,0 +1,98 @@
+# WT: academy website themes (21 Dec 2026)
+
+Srini, 21 Dec 2026: "templates each academy gets by purchasing package … very very poor … box design … can we have
+unique designs that TP can choose for their landing page … wow website template … prefilled content … easy to use
+… preview while purchasing … we need to make sure we don't alter anything". Later: "landing pages and other pages
+should reflect why TP, their brand as leader in training, why employer should choose them. It should grab both
+learner and employer … cannot be box design, modern, images, graphs". Approved: five generic designs (Jacaranda,
+Editorial, Vivid, Corporate, Night), the seven recommendations below, and a design step in sign-up with a preview.
+Sector designs (construction, health, hospitality …) come after the generic five.
+
+## What market leaders do
+
+| Leader | What they do well | Weakness for our academies |
+|---|---|---|
+| Squarespace, Wix | Polished templates, section editors | Not built for training providers: no programmes, intakes, learnerships, SETA or B-BBEE; drag-anywhere editors break on phones |
+| Kajabi, Thinkific, Teachable | Course-selling templates, section builder | Built for online course creators, not accredited occupational training; no employer story; US-centric |
+| WeThinkCode_, Le Wagon | Strong brand, learner photos, outcomes, partner videos | Hand-built by agencies; nothing an ordinary SA training provider can afford |
+| Typical SA training-provider sites | Accreditation info, contact forms | Mostly dated WordPress themes; no employer story, no outcomes, slow on phones |
+
+## What we build
+
+1. **Each academy's own site.** Name, logo and two brand colours repaint whichever design it picks.
+2. **Section-based, not drag-anywhere.** Staff reorder, hide and show sections and edit text in place. Public
+   pages stay server-rendered, light and fast on cheap phones, and the Mayura footer stays locked.
+3. **Real pictures.** Each design ships with default photos (free Pexels licence: free for commercial use, no
+   attribution required; credits kept in `api/public/site-defaults/CREDITS.md`). The academy can upload its own.
+4. **Centre pages.** Every centre gets a page; centre staff with permission edit only their own centre's page.
+5. **Choose while buying.** Sign-up step 4 "Your website": the five designs with the academy's own name and
+   programmes, a recommended one pre-selected, a full preview on computer and phone, change any time later.
+6. **No made-up proof.** Results show only the academy's real numbers (learners, practice runs, attendance) and
+   hide when there are none. Learner stories and employer logos stay hidden until the academy adds real ones.
+7. **Who edits.** Academy admins and staff with website access edit the whole site; centre staff edit their centre
+   page; HQ can see and fix any academy's site.
+
+Every page answers two audiences: **learners** (a career, funding, how you learn) and **employers** (learnerships,
+SETA grants and reports, B-BBEE evidence, live progress). The learning platform (LMS, simulators, quizzes, progress,
+AI coach) is one "Why us" section, not the whole site.
+
+## Sub-sprints
+
+| Sub-sprint | Scope |
+|---|---|
+| **WT-1a** | Theme engine and the **Jacaranda** design for the home page: self-hosted fonts (OFL), default photos, programme photos by family, trust strip, learner and employer doors, real results (hidden when empty), programmes with "leads to", why us, employers, funding, path, questions, apply band. Programme, apply and legal pages take the theme's colours, type and header/footer. Existing designs (bold, clean, warm) keep working unchanged. |
+| WT-1b | Editorial, Vivid, Corporate and Night designs on the same engine. |
+| WT-2 | Sign-up step 4 "Your website" with preview (computer and phone, home/programme/employers), recommendation from the chosen programmes; colours from the logo. |
+| WT-3 | Admin → Website: the same picker, section editor (order, hide, edit text, photos), employer page, about page. |
+| WT-4 | Centre pages, editable by centre staff; HQ view of every academy's site. |
+
+## Non-negotiables kept
+
+- **Phone first** (Srini, 21 Dec 2026: "all designs should be mobile friendly"): every design and the sign-up step are
+  checked at 360 px and 390 px wide before each PR; nothing scrolls sideways (tested); tap targets at least 44 px;
+  on phones the sign-up stepper becomes one line "Step 4 of 5" with a progress bar, designs stack one per row and the
+  bottom bar puts the button full width under the chosen design.
+
+- Locked footer "Developed and Maintained by Mayura Consultancy Services" on every page of every design (tested).
+- No JavaScript on the public site; HTML of the home page stays under 40 KB; fonts and photos self-hosted (CSP).
+- Four languages: every new text has English, Afrikaans, isiZulu and isiXhosa.
+- Nothing invented: facts only the academy knows show as their own fields; empty ones hide.
+
+## Gaps we fill and best recommendations
+
+| Gap | Recommendation | When |
+|---|---|---|
+| Academy sites looked like a boxed template | Five photo-led designs with their own type and colour | WT-1a/1b |
+| Employers, the main income for SA providers, had no story | Employer door and section on every design; employer page | WT-1a, WT-3 |
+| Results were absent or invented elsewhere | Only real numbers, hidden when empty | WT-1a |
+| Choosing a look was not part of buying | Sign-up step with full preview | WT-2 |
+| Editing meant one long form | Section editor with live preview | WT-3 |
+| Multi-centre academies had one generic page | Centre pages | WT-4 |
+| Graduate employment is not tracked yet | Add "working within 6 months" tracking, then show it | Proposed later |
+| Sector looks for specialist academies | Construction, health, hospitality, engineering designs | Proposed later |
+
+## WT-1a report (21 Dec 2026)
+
+Built:
+- **Theme engine.** `ProviderSite::THEMES`; `SitePages` uses `site/themes/<design>/<page>` when it exists, else the
+  standard page in the design's styles. The design's CSS loads after the shared CSS; on a themed home page the older
+  designs' home styles are left out (`$lean`), so the page stays under 40 KB (26 KB with one programme, 10 KB gzip).
+- **Jacaranda home page.** Full-photo hero with the academy's headline, "Apply in two minutes" (a plain form to
+  `/apply?programme=`, no JavaScript), a trust strip, learner and employer doors, live results (learners, practice runs,
+  attendance, and a learners-by-programme bar chart, all hidden until there are real learners), programmes with a
+  photo, "leads to" (the programme's occupations) and their guided taster, openings, why us (the academy's own points),
+  employers, funding, a graduation band, the five steps from application to certificate, and questions.
+- **Academy facts** (`trust`: accreditation number, SETAs, B-BBEE level) in Admin → Website; each shows only once filled.
+- **New academies start on Jacaranda** with academy-voice starter text; older sites keep their design.
+- **Self-hosted fonts** (`/site-fonts`, SIL OFL, licences in `LICENSES.txt`) and **default photos**
+  (`/site-defaults/photos`, Pexels licence, `CREDITS.md`); Caddy serves both with a 30-day cache; CSP gains `font-src 'self'`.
+- Four languages for every new text (37 site strings, 6 admin strings).
+
+Checked: desktop 1440, phone 390 and 360: no sideways scrolling on home, programme and apply pages. Tests: Jacaranda
+by default, real facts only, locked footer on every page, under 40 KB, no `<script src`, isiZulu text, older design still works.
+
+| Gap | Recommendation | When |
+|---|---|---|
+| The programme finder needs JavaScript to match answers | Kept a no-JS "Apply in two minutes" form; a matching quiz can come as a small optional script later | Proposed later |
+| Default photos are the same for every academy on a design | Academies upload their own in WT-3 (hero, doors, why, employers) | WT-3 |
+| Results show platform numbers only | Graduate employment tracking, then "working within 6 months" | Proposed later |

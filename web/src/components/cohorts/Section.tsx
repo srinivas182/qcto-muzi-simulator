@@ -16,7 +16,7 @@ export function useSections() {
   return {
     isOpen: (id: string, byDefault: boolean) => state[id] ?? byDefault,
     toggle: (id: string, byDefault: boolean) => set(id, !(state[id] ?? byDefault)),
-    open: (id: string) => { set(id, true); window.setTimeout(() => document.getElementById(`sec-${id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50); },
+    open: (id: string) => { set(id, true); window.setTimeout(() => typeof document !== 'undefined' && document.getElementById(`sec-${id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50); },
   };
 }
 

@@ -5917,6 +5917,12 @@ const xh: Messages = {
   'shl.allPass': "Zonke ziphumelele",
   'shl.badN': "Ezi-{n} zifuna ukulungiswa",
   'nav.hq.simulators.health': "Impilo yezilinganisi",
+  'wb.layout.jacaranda': "Jacaranda",
+  'wb.trust': "Ugunyaziso namaqabane",
+  'wb.trustHint': "Nganye ibonakala kwiwebhusayithi yakho kuphela xa uyizalisile.",
+  'wb.trust.accreditation': "Inombolo yogunyaziso ye-QCTO",
+  'wb.trust.setas': "Ii-SETA oqhuba nazo ii-learnership",
+  'wb.trust.bbbee': "Inqanaba le-B-BBEE",
 };
 
 export default xh;

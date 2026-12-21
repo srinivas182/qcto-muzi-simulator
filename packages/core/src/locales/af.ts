@@ -5917,6 +5917,12 @@ const af: Messages = {
   'shl.allPass': "Almal slaag",
   'shl.badN': "{n} moet reggemaak word",
   'nav.hq.simulators.health': "Simulatorgesondheid",
+  'wb.layout.jacaranda': "Jacaranda",
+  'wb.trust': "Akkreditasie en vennote",
+  'wb.trustHint': "Elkeen wys eers op jou webwerf wanneer jy dit invul.",
+  'wb.trust.accreditation': "QCTO-akkreditasienommer",
+  'wb.trust.setas': "SETA’s waarmee jy leerlingskappe doen",
+  'wb.trust.bbbee': "B-BBEE-vlak",
 };
 
 export default af;

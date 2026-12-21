@@ -14,14 +14,14 @@ export { format, isLocale, LOCALES, sectionKey, type Locale } from '@simuwork/co
 type Part = () => Promise<{ default: Record<string, string> }>;
 
 /** Each language loads in two parts (see packages/core/src/locales/parts.ts): learners never download staff text. */
-const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; account: Part; play: Part; staff: Part; qa: Part; flow: Part; hq: Part; hqcode: Part; sims: Part }> = {
-  zu: { learner: () => import('virtual:locale/zu/learner'), account: () => import('virtual:locale/zu/account'), play: () => import('virtual:locale/zu/play'), staff: () => import('virtual:locale/zu/staff'), qa: () => import('virtual:locale/zu/qa'), flow: () => import('virtual:locale/zu/flow'), hq: () => import('virtual:locale/zu/hq'), hqcode: () => import('virtual:locale/zu/hqcode'), sims: () => import('virtual:locale/zu/sims') },
-  af: { learner: () => import('virtual:locale/af/learner'), account: () => import('virtual:locale/af/account'), play: () => import('virtual:locale/af/play'), staff: () => import('virtual:locale/af/staff'), qa: () => import('virtual:locale/af/qa'), flow: () => import('virtual:locale/af/flow'), hq: () => import('virtual:locale/af/hq'), hqcode: () => import('virtual:locale/af/hqcode'), sims: () => import('virtual:locale/af/sims') },
-  xh: { learner: () => import('virtual:locale/xh/learner'), account: () => import('virtual:locale/xh/account'), play: () => import('virtual:locale/xh/play'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), flow: () => import('virtual:locale/xh/flow'), hq: () => import('virtual:locale/xh/hq'), hqcode: () => import('virtual:locale/xh/hqcode'), sims: () => import('virtual:locale/xh/sims') },
+const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; account: Part; play: Part; staff: Part; qa: Part; site: Part; flow: Part; hq: Part; hqcode: Part; sims: Part }> = {
+  zu: { learner: () => import('virtual:locale/zu/learner'), account: () => import('virtual:locale/zu/account'), play: () => import('virtual:locale/zu/play'), staff: () => import('virtual:locale/zu/staff'), qa: () => import('virtual:locale/zu/qa'), site: () => import('virtual:locale/zu/site'), flow: () => import('virtual:locale/zu/flow'), hq: () => import('virtual:locale/zu/hq'), hqcode: () => import('virtual:locale/zu/hqcode'), sims: () => import('virtual:locale/zu/sims') },
+  af: { learner: () => import('virtual:locale/af/learner'), account: () => import('virtual:locale/af/account'), play: () => import('virtual:locale/af/play'), staff: () => import('virtual:locale/af/staff'), qa: () => import('virtual:locale/af/qa'), site: () => import('virtual:locale/af/site'), flow: () => import('virtual:locale/af/flow'), hq: () => import('virtual:locale/af/hq'), hqcode: () => import('virtual:locale/af/hqcode'), sims: () => import('virtual:locale/af/sims') },
+  xh: { learner: () => import('virtual:locale/xh/learner'), account: () => import('virtual:locale/xh/account'), play: () => import('virtual:locale/xh/play'), staff: () => import('virtual:locale/xh/staff'), qa: () => import('virtual:locale/xh/qa'), site: () => import('virtual:locale/xh/site'), flow: () => import('virtual:locale/xh/flow'), hq: () => import('virtual:locale/xh/hq'), hqcode: () => import('virtual:locale/xh/hqcode'), sims: () => import('virtual:locale/xh/sims') },
 };
 
 const loadEnSims: Part = () => import('virtual:locale/en/sims');
-const loadEnStaff: Part = () => Promise.all([import('virtual:locale/en/staff'), import('virtual:locale/en/qa'), import('virtual:locale/en/flow')]).then(([a, b, c]) => ({ default: { ...a.default, ...b.default, ...c.default } }));
+const loadEnStaff: Part = () => Promise.all([import('virtual:locale/en/staff'), import('virtual:locale/en/qa'), import('virtual:locale/en/site'), import('virtual:locale/en/flow')]).then(([a, b, d, c]) => ({ default: { ...a.default, ...b.default, ...d.default, ...c.default } }));
 const loadEnHq: Part = () => Promise.all([import('virtual:locale/en/hq'), import('virtual:locale/en/hqcode')]).then(([a, b]) => ({ default: { ...a.default, ...b.default } }));
 
 /**
@@ -76,7 +76,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   const [enSims, setEnSims] = useState<Record<string, string>>({});
   // Until a part has loaded, English shows (no blank labels).
   const messages = useMemo(
-    () => (locale === 'en' ? ({ ...enBase, ...enStaff, ...enHq, ...enSims } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/flow`], ...loaded[`${locale}/hq`], ...loaded[`${locale}/hqcode`], ...loaded[`${locale}/sims`] }) as Messages,
+    () => (locale === 'en' ? ({ ...enBase, ...enStaff, ...enHq, ...enSims } as Messages) : { ...loaded[`${locale}/learner`], ...loaded[`${locale}/account`], ...loaded[`${locale}/play`], ...loaded[`${locale}/staff`], ...loaded[`${locale}/qa`], ...loaded[`${locale}/site`], ...loaded[`${locale}/flow`], ...loaded[`${locale}/hq`], ...loaded[`${locale}/hqcode`], ...loaded[`${locale}/sims`] }) as Messages,
     [locale, loaded, enHq, enStaff, enSims],
   );
 
@@ -107,7 +107,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     document.documentElement.lang = locale;
     if (locale === 'en') return;
     let live = true;
-    const wanted: ('learner' | 'account' | 'play' | 'staff' | 'qa' | 'flow' | 'hq' | 'hqcode' | 'sims')[] = ['learner', 'account', 'play', ...(staff ? ['staff' as const, 'qa' as const, 'flow' as const] : []), ...(hq ? ['hq' as const, 'hqcode' as const] : []), ...(sims ? ['sims' as const] : [])];
+    const wanted: ('learner' | 'account' | 'play' | 'staff' | 'qa' | 'site' | 'flow' | 'hq' | 'hqcode' | 'sims')[] = ['learner', 'account', 'play', ...(staff ? ['staff' as const, 'qa' as const, 'site' as const, 'flow' as const] : []), ...(hq ? ['hq' as const, 'hqcode' as const] : []), ...(sims ? ['sims' as const] : [])];
     for (const part of wanted) {
       const key = `${locale}/${part}`;
       if (loaded[key]) continue;

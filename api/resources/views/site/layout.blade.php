@@ -1,6 +1,7 @@
 {{-- W7: the academy website's frame. Inline CSS, no JavaScript. The MCS footer is locked: no setting changes it. --}}
 @php
     $layout = $site['layout'] ?? 'bold';
+    $themed = in_array($layout, \App\Sites\ProviderSite::THEMES, true); // WT-1: a photo-led design with its own type and styles
     $p1 = $b['primary']; $acc = $b['accent']; $nav = $b['nav'];
     $c = $site['contact'] ?? [];
     $wa = preg_replace('/\D/', '', (string) ($c['whatsapp'] ?? ''));
@@ -27,15 +28,21 @@
 @if ($preview)<meta name="robots" content="noindex">@endif
 @foreach ($langs as $code => $name)<link rel="alternate" hreflang="{{ $code }}" href="{{ $base }}{{ $langHref($code) }}">@endforeach
 @yield('jsonld')
-@include('site._css', ['layout' => $layout])
+@include('site._css', ['layout' => $layout, 'lean' => $themed && ($bodyClass ?? '') === 'is-home'])
+@if ($themed)@include('site.themes.'.$layout.'._css')@endif
 </head>
-<body>
+<body class="t-{{ $layout }} {{ $bodyClass ?? '' }}">
 @if ($preview)<div class="pv">Preview: only you can see this until you publish.</div>@endif
 <header class="top"><div class="w">
   <a class="brand" href="{{ $u('/') }}">@if ($b['logo_url'])<img src="{{ $b['logo_url'] }}" alt="">@else<span class="mono" aria-hidden="true">{{ $initials }}</span>@endif<span>{{ $b['display_name'] }}</span></a>
   <nav class="nav" aria-label="Main">
     <a class="hide-s" href="{{ $u('/#programmes') }}">{{ $t('nav_programmes') }}</a>
+    @if ($themed)
+    <a class="hide-s" href="{{ $u('/#employers') }}">{{ $t('th_nav_employers') }}</a>
+    <a class="hide-s" href="{{ $u('/#funding') }}">{{ $t('th_nav_funding') }}</a>
+    @else
     <a class="hide-s" href="{{ $u('/#how') }}">{{ $t('nav_how') }}</a>
+    @endif
     <a class="hide-s" href="{{ $u('/#questions') }}">{{ $t('nav_faq') }}</a>
     <a href="/sign-in">{{ $t('nav_sign_in') }}</a>
     <a class="btn btn-a btn-sm" href="{{ $u('/apply') }}">{{ $t('nav_apply') }}</a>

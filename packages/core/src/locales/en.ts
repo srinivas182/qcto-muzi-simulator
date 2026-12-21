@@ -5915,6 +5915,12 @@ const en = {
   'shl.allPass': "All pass",
   'shl.badN': "{n} need a fix",
   'nav.hq.simulators.health': "Simulator health",
+  'wb.layout.jacaranda': "Jacaranda",
+  'wb.trust': "Accreditation and partners",
+  'wb.trustHint': "Each one shows on your website only once you fill it in.",
+  'wb.trust.accreditation': "QCTO accreditation number",
+  'wb.trust.setas': "SETAs you run learnerships with",
+  'wb.trust.bbbee': "B-BBEE level",
 } as const;
 
 export type MessageKey = keyof typeof en;
