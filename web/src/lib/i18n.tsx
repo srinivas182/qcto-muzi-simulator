@@ -21,7 +21,7 @@ const loaders: Record<Exclude<Locale, 'en'>, { learner: Part; account: Part; pla
 };
 
 const loadEnSims: Part = () => import('virtual:locale/en/sims');
-const loadEnStaff: Part = () => Promise.all([import('virtual:locale/en/staff'), import('virtual:locale/en/qa'), import('virtual:locale/en/flow')]).then(([a, b, c]) => ({ default: { ...a.default, ...b.default, ...c.default } }));
+const loadEnStaff: Part = () => Promise.all([import('virtual:locale/en/staff'), import('virtual:locale/en/qa'), import('virtual:locale/en/site'), import('virtual:locale/en/flow')]).then(([a, b, d, c]) => ({ default: { ...a.default, ...b.default, ...d.default, ...c.default } }));
 const loadEnHq: Part = () => Promise.all([import('virtual:locale/en/hq'), import('virtual:locale/en/hqcode')]).then(([a, b]) => ({ default: { ...a.default, ...b.default } }));
 
 /**
