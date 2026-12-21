@@ -96,3 +96,24 @@ by default, real facts only, locked footer on every page, under 40 KB, no `<scri
 | The programme finder needs JavaScript to match answers | Kept a no-JS "Apply in two minutes" form; a matching quiz can come as a small optional script later | Proposed later |
 | Default photos are the same for every academy on a design | Academies upload their own in WT-3 (hero, doors, why, employers) | WT-3 |
 | Results show platform numbers only | Graduate employment tracking, then "working within 6 months" | Proposed later |
+
+## WT-1b report (21 Dec 2026)
+
+Built:
+- **Shared design structure.** The Jacaranda home page became the shared themed home (`site/themes/home.blade.php`) with a
+  shared base style (`themes/_base`); each design adds only its type and look (`themes/<design>/_css`, about 2–4 KB).
+- **Editorial:** white pages, Gelasio serif headings and Source Sans 3, the photo beside the words, hairline rules.
+- **Vivid:** the academy's colour as the hero, Poppins, rounded cards and a tilted photo frame.
+- **Corporate:** Montserrat, white header, square corners; the employer section comes straight after the two doors
+  (CSS order, no extra markup).
+- **Night:** dark from top to bottom, Bitter and Fira Sans, the academy's colour as a glow. Its programme, apply and legal
+  pages keep light content so forms stay easy to read.
+- Admin → Website lists all eight designs (the five photo-led ones first); four languages for the names.
+
+Checked: every design at 1440, 390 and 360 px with no sideways scrolling; each home page 28–29 KB with one programme;
+tests cover each design's class, its own font, the locked footer, no JavaScript and the 40 KB limit.
+
+| Gap | Recommendation | When |
+|---|---|---|
+| Designs differ in style but share one section order (Corporate excepted) | Section order per academy in the section editor | WT-3 |
+| Default photos are shared by all designs | Each design gets its own default photo set; academies upload their own | WT-3 |

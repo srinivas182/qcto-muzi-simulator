@@ -8,7 +8,7 @@ import { api, apiText, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { relativeTime } from '../../lib/time';
 
-const LAYOUTS: SiteLayout[] = ['jacaranda', 'bold', 'clean', 'warm'];
+const LAYOUTS: SiteLayout[] = ['jacaranda', 'editorial', 'vivid', 'corporate', 'night', 'bold', 'clean', 'warm'];
 type Page = 'home' | 'programme' | 'apply';
 
 /**
@@ -231,8 +231,8 @@ export default function Website() {
 }
 
 function LayoutThumb({ layout, primary, accent }: { layout: SiteLayout; primary: string; accent: string }) {
-  const bg = layout === 'bold' || layout === 'jacaranda' ? primary : layout === 'warm' ? '#F3E6D3' : '#FFFFFF';
-  const ink = layout === 'bold' || layout === 'jacaranda' ? '#FFFFFF' : '#14181F';
+  const bg = layout === 'night' ? '#121417' : layout === 'bold' || layout === 'jacaranda' || layout === 'vivid' ? primary : layout === 'warm' ? '#F3E6D3' : '#FFFFFF';
+  const ink = layout === 'bold' || layout === 'jacaranda' || layout === 'vivid' || layout === 'night' ? '#FFFFFF' : '#14181F';
   return (
     <svg viewBox="0 0 120 72" className="w-full rounded-md border border-line" aria-hidden="true">
       <rect width="120" height="72" fill={layout === 'warm' ? '#FBF6EF' : '#FFFFFF'} />

@@ -515,6 +515,7 @@ final class ProviderSiteTest extends AccessTestCase
 
         // WT-1b: four more designs on the same page structure, each with its own fonts, and the locked footer.
         foreach (['editorial' => 'gelasio-600', 'vivid' => 'poppins-700', 'corporate' => 'montserrat-800', 'night' => 'bitter-700'] as $design => $font) {
+            Carbon::setTestNow(now()->addMinutes(2)); // publishing is rate-limited
             $this->publish(['layout' => $design]);
             $page = (string) $this->get($this->site())->assertOk()->getContent();
             $this->assertStringContainsString('class="t-'.$design.' themed is-home"', $page);
@@ -529,6 +530,7 @@ final class ProviderSiteTest extends AccessTestCase
         }
 
         // The older designs still work for academies that chose them.
+        Carbon::setTestNow(now()->addMinutes(2));
         $this->publish(['layout' => 'bold']);
         $this->get($this->site())->assertSee('class="hero hero-bold"', false);
     }

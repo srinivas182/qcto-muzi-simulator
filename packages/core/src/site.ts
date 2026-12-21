@@ -1,6 +1,6 @@
 /** Sprint 10: a provider's public website (the builder's draft) and the applications it collects. */
-/** WT-1: 'jacaranda' is the first photo-led design; the older three stay for academies that chose them. */
-export type SiteLayout = 'bold' | 'clean' | 'warm' | 'jacaranda';
+/** WT-1: the photo-led designs (jacaranda, editorial, vivid, corporate, night); the older three stay for academies that chose them. */
+export type SiteLayout = 'bold' | 'clean' | 'warm' | 'jacaranda' | 'editorial' | 'vivid' | 'corporate' | 'night';
 
 export interface SiteProgramme { code: string; pitch: string; cost: string; intake: string; requirements: string }
 

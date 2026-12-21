@@ -5923,6 +5923,10 @@ const af: Messages = {
   'wb.trust.accreditation': "QCTO-akkreditasienommer",
   'wb.trust.setas': "SETA’s waarmee jy leerlingskappe doen",
   'wb.trust.bbbee': "B-BBEE-vlak",
+  'wb.layout.editorial': "Redaksioneel",
+  'wb.layout.vivid': "Lewendig",
+  'wb.layout.corporate': "Korporatief",
+  'wb.layout.night': "Nag",
 };
 
 export default af;
