@@ -149,4 +149,14 @@ return [
     'th_grad_h' => 'Elke inname stap ’n nuwe klas uit, gereed om te werk.',
     'th_path_h' => 'Van aansoek tot sertifikaat.',
     'th_path' => [['Doen aansoek', 'Twee minute, met ’n foto van jou ID.'], ['Ontmoet ons', '’n Kort onderhoud en assessering.'], ['Leer', 'Klasse, aanlyn lesse en oefening.'], ['Werkplek', 'Ure by ’n gasheerwerkgewer.'], ['Kwalifiseer', 'Eksterne assessering en jou sertifikaat.']],
+    // WT-3: the employers and about pages.
+    'nav_about' => 'Oor ons',
+    'emp_what' => 'Wat ons vir jou doen',
+    'emp_what_sub' => 'Opleiding wat mense word wat die werk kan doen, met die papierwerk wat :academy vir jou hanteer.',
+    'emp_how' => 'Hoe ’n leerlingskap by ons werk',
+    'emp_steps' => [['Sê vir ons wat jy nodig het', 'Die rolle, die getal leerders en wanneer jy hulle wil hê.'], ['Ons werf en kontrakteer', 'Ons vind leerders of lei jou personeel op, en hanteer die SETA-registrasie en kontrakte.'], ['Hulle leer en oefen', 'Klasse, aanlyn lesse en werkplek-simulators, met lewendige vordering wat jy kan sien.'], ['Hulle werk by jou', 'Werkplekure met jou mentors, op hul foon geteken, en verslae vir jou SETA- en B-BBEE-lêer.']],
+    'emp_progs' => 'Programme waarvoor jy kan oplei',
+    'emp_progs_sub' => 'Elkeen lei tot ’n QCTO-beroepsertifikaat.',
+    'about_title' => 'Oor :academy',
+    'about_where' => 'Waar ons oplei',
 ];

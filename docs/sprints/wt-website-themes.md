@@ -138,3 +138,28 @@ Built:
 |---|---|---|
 | The design cards are pictures of a sample academy | Fine for choosing; the preview shows the academy's own | Done |
 | A logo uploaded at sign-up could set the colours automatically | Add a logo upload to step 1 and suggest colours from it | Proposed later |
+
+## WT-3 report (21 Dec 2026)
+
+Built:
+- **Admin → Website, design picker:** the five photo-led designs shown with their pictures (as at sign-up), then the three
+  older designs; two per row on phones.
+- **Home page sections:** reorder with up and down buttons and hide any of ten sections (the top banner always leads);
+  "Back to the design's order" undoes it. Stored as `sections`; the page uses CSS order, so no extra markup or script.
+- **Your photos:** six slots (learner door, employer door, why us, employers, graduates, about), uploaded like the hero
+  picture (300 KB, checked type, stored per academy); an empty slot keeps the design's default photo.
+- **For employers:** the academy's own heading, short text and up to six points, used on the home page and on a new
+  **/employers** page (what we do, four steps of a learnership, programmes and the jobs they lead to, accreditation facts,
+  contact buttons).
+- **About us:** the academy's story on a new **/about** page with its centres, programmes and address from the platform.
+- Navigation and footer link both pages; the sitemap lists them; the builder's preview can open them; Caddy and the dev
+  server route them to the website.
+- Four languages for every new text (site and admin).
+
+Checked: home, employers, about and programme pages at 1440, 390 and 360 px with no sideways scrolling. Tests: order and
+hiding on the live page, the academy's words on both pages, isiZulu, the locked footer, and pictures from outside refused.
+
+| Gap | Recommendation | When |
+|---|---|---|
+| Sections move with buttons, not drag | Buttons work on phones and with keyboards; drag can be added for computers | Proposed later |
+| Pictures of people need permission | The photo card says so; a consent tick on upload would record it | Proposed later |

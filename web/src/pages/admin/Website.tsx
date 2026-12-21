@@ -7,9 +7,10 @@ import { Badge, Button, Card, Field, inputClass, PageHeader, Skeleton, Switch, u
 import { api, apiText, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { relativeTime } from '../../lib/time';
+import { PhotosCard, SectionsCard, THEMED, WordsCards } from './WebsiteSections';
 
 const LAYOUTS: SiteLayout[] = ['jacaranda', 'editorial', 'vivid', 'corporate', 'night', 'bold', 'clean', 'warm'];
-type Page = 'home' | 'programme' | 'apply';
+type Page = 'home' | 'programme' | 'apply' | 'employers' | 'about';
 
 /**
  * Sprint 10.2: the website builder. Every change is saved as a draft after a short pause and shown in the live
@@ -96,11 +97,12 @@ export default function Website() {
             <Switch checked={draft.enabled} onChange={(v) => change((d) => ({ ...d, enabled: v }))} label={t('wb.on')} />
             <fieldset>
               <legend className="mb-2 text-[13px] font-semibold text-ink">{t('wb.layout')}</legend>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {LAYOUTS.map((l) => (
                   <button key={l} type="button" aria-pressed={draft.layout === l} onClick={() => change((d) => ({ ...d, layout: l }))}
                     className={cx('rounded-xl border-2 p-2 text-left transition', draft.layout === l ? 'border-[var(--brand-primary)]' : 'border-line hover:border-[var(--sw-muted)]')}>
-                    <LayoutThumb layout={l} primary={session.tenant!.branding.primary} accent={session.tenant!.branding.accent} />
+                    {THEMED.includes(l) ? <img src={`/site-designs/${l}.jpg`} alt="" width={560} height={428} loading="lazy" className="aspect-[120/72] w-full rounded-md border border-line object-cover object-top" />
+                      : <LayoutThumb layout={l} primary={session.tenant!.branding.primary} accent={session.tenant!.branding.accent} />}
                     <span className="mt-1.5 block text-[13px] font-semibold">{t(`wb.layout.${l}` as 'wb.layout.bold')}</span>
                   </button>
                 ))}
@@ -179,6 +181,9 @@ export default function Website() {
             )}
           </Card>
 
+          {THEMED.includes(draft.layout) && <><SectionsCard draft={draft} change={change} /><PhotosCard draft={draft} change={change} /></>}
+          <WordsCards draft={draft} change={change} />
+
           <Pairs title={t('wb.why')} rows={draft.why.map((w) => [w.title, w.text])} max={4} labels={[t('wb.whyTitle'), t('wb.whyText')]} limits={[60, 200]}
             onChange={(rows) => change((d) => ({ ...d, why: rows.map(([title, text]) => ({ title, text })) }))} />
           <Pairs title={t('wb.faqs')} rows={draft.faqs.map((f) => [f.q, f.a])} max={10} labels={[t('wb.q'), t('wb.a')]} limits={[160, 600]}
@@ -211,8 +216,8 @@ export default function Website() {
           <Card className="overflow-hidden">
             <div className="flex items-center gap-2 border-b border-line p-2">
               <span className="px-2 text-[13px] font-semibold">{t('wb.preview')}</span>
-              <div className="ml-auto flex gap-1" role="group" aria-label={t('wb.preview')}>
-                {(['home', 'programme', 'apply'] as Page[]).map((p) => (
+              <div className="ml-auto flex flex-wrap gap-1" role="group" aria-label={t('wb.preview')}>
+                {(['home', 'programme', 'employers', 'about', 'apply'] as Page[]).map((p) => (
                   <Button key={p} size="sm" variant={page === p ? 'secondary' : 'ghost'} aria-pressed={page === p} onClick={() => setPage(p)} disabled={p === 'programme' && draft.programmes.length === 0}>{t(`wb.page.${p}`)}</Button>
                 ))}
                 <Button size="sm" variant="ghost" aria-label={device === 'phone' ? t('wb.device.desktop') : t('wb.device.phone')} onClick={() => setDevice((d) => (d === 'phone' ? 'desktop' : 'phone'))}>

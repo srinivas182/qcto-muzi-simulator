@@ -149,4 +149,14 @@ return [
     'th_grad_h' => 'Njalo ngokwamukelwa, iklasi elisha liphuma selilungele ukusebenza.',
     'th_path_h' => 'Kusukela esicelweni kuya esitifiketini.',
     'th_path' => [['Faka isicelo', 'Imizuzu emibili, nesithombe se-ID yakho.'], ['Hlangana nathi', 'Inhlolokhono emfushane nokuhlolwa.'], ['Funda', 'Amakilasi, izifundo eziku-inthanethi nokuzijwayeza.'], ['Emsebenzini', 'Amahora nomqashi okusingathayo.'], ['Phumelela', 'Ukuhlolwa kwangaphandle nesitifiketi sakho.']],
+    // WT-3: the employers and about pages.
+    'nav_about' => 'Mayelana nathi',
+    'emp_what' => 'Esikwenzela khona',
+    'emp_what_sub' => 'Ukuqeqeshwa okuba ngabantu abakwazi ukwenza umsebenzi, namaphepha i-:academy ekunakekelayo.',
+    'emp_how' => 'Isebenza kanjani i-learnership nathi',
+    'emp_steps' => [['Sitshele okudingayo', 'Imisebenzi, inani labafundi nokuthi ubafuna nini.'], ['Siqasha futhi senze izinkontileka', 'Sithola abafundi noma siqeqeshe abasebenzi bakho, futhi sinakekele ukubhaliswa kwe-SETA nezinkontileka.'], ['Bayafunda futhi bayazijwayeza', 'Amakilasi, izifundo eziku-inthanethi nama-simulator omsebenzi, nenqubekela phambili oyibonayo.'], ['Basebenza nawe', 'Amahora omsebenzi nabeluleki bakho, asayinwa efonini, nemibiko ye-SETA ne-B-BBEE yakho.']],
+    'emp_progs' => 'Izinhlelo ongaziqeqeshela',
+    'emp_progs_sub' => 'Ngayinye iholela esitifiketini somsebenzi se-QCTO.',
+    'about_title' => 'Mayelana ne-:academy',
+    'about_where' => 'Lapho siqeqesha khona',
 ];

@@ -149,4 +149,14 @@ return [
     'th_grad_h' => 'Ngalo lonke ulwamkelo, iklasi entsha iphuma ilungele ukusebenza.',
     'th_path_h' => 'Ukususela kwisicelo ukuya kwisatifikethi.',
     'th_path' => [['Faka isicelo', 'Imizuzu emibini, nefoto ye-ID yakho.'], ['Dibana nathi', 'Udliwano-ndlebe olufutshane novavanyo.'], ['Funda', 'Iiklasi, izifundo kwi-intanethi nokuziqhelisa.'], ['Emsebenzini', 'Amaxesha nomqeshi obambeleyo.'], ['Phumelela', 'Uvavanyo lwangaphandle nesatifikethi sakho.']],
+    // WT-3: the employers and about pages.
+    'nav_about' => 'Malunga nathi',
+    'emp_what' => 'Esikwenzela kona',
+    'emp_what_sub' => 'Uqeqesho oluba ngabantu abanokwenza umsebenzi, namaphepha i-:academy ekuphathela wona.',
+    'emp_how' => 'Isebenza njani i-learnership nathi',
+    'emp_steps' => [['Sixelele into oyifunayo', 'Imisebenzi, inani labafundi nokuba ubafuna nini.'], ['Siqesha size senze izivumelwano', 'Sifumana abafundi okanye siqeqeshe abasebenzi bakho, kwaye siphathe ubhaliso lwe-SETA nezivumelwano.'], ['Bayafunda kwaye bayaziqhelisa', 'Iiklasi, izifundo kwi-intanethi nee-simulator zomsebenzi, nenkqubela oyibonayo.'], ['Basebenza nawe', 'Amaxesha omsebenzi nabacebisi bakho, atyikitywa efowunini, neengxelo ze-SETA ne-B-BBEE yakho.']],
+    'emp_progs' => 'Iinkqubo onokuziqeqeshela',
+    'emp_progs_sub' => 'Nganye ikhokelela kwisatifikethi somsebenzi se-QCTO.',
+    'about_title' => 'Malunga ne-:academy',
+    'about_where' => 'Apho siqeqesha khona',
 ];

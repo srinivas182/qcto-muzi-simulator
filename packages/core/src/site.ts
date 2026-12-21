@@ -2,6 +2,12 @@
 /** WT-1: the photo-led designs (jacaranda, editorial, vivid, corporate, night); the older three stay for academies that chose them. */
 export type SiteLayout = 'bold' | 'clean' | 'warm' | 'jacaranda' | 'editorial' | 'vivid' | 'corporate' | 'night';
 
+/** WT-3: the home page sections of the photo-led designs, in their starting order, and the photos an academy can replace. */
+export const SITE_SECTIONS = ['doors', 'results', 'programmes', 'openings', 'why', 'employers', 'funding', 'graduates', 'path', 'questions'] as const;
+export type SiteSectionKey = (typeof SITE_SECTIONS)[number];
+export const SITE_PHOTO_SLOTS = ['door_learners', 'door_employers', 'why', 'employers', 'graduates', 'about'] as const;
+export type SitePhotoSlot = (typeof SITE_PHOTO_SLOTS)[number];
+
 export interface SiteProgramme { code: string; pitch: string; cost: string; intake: string; requirements: string }
 
 export interface SiteDraft {
@@ -9,6 +15,11 @@ export interface SiteDraft {
   layout: SiteLayout;
   /** WT-1: facts only the academy knows, shown once filled in. */
   trust?: { accreditation: string; setas: string; bbbee: string };
+  /** WT-3: empty means the design's starting order with every section shown. */
+  sections?: { key: SiteSectionKey; on: boolean }[];
+  photos?: Partial<Record<SitePhotoSlot, string>>;
+  employers?: { headline: string; text: string; points: string[] };
+  about?: { headline: string; text: string };
   hero: { headline: string; subline: string; image_url: string | null };
   why: { title: string; text: string }[];
   programmes: SiteProgramme[];

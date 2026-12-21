@@ -47,7 +47,7 @@ final class SiteAdminController extends Controller
     /** The draft as visitors would see it, for the builder's preview frame. */
     public function preview(Request $request): Response
     {
-        $data = $request->validate(['page' => ['sometimes', Rule::in(['home', 'programme', 'apply'])], 'lang' => ['sometimes', Rule::in(SitePages::LOCALES)]]);
+        $data = $request->validate(['page' => ['sometimes', Rule::in(['home', 'programme', 'apply', 'employers', 'about'])], 'lang' => ['sometimes', Rule::in(SitePages::LOCALES)]]);
         $tenant = $this->tenant();
         $site = $this->sites->live($tenant, true);
         abort_if($site === null, 404);

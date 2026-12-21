@@ -36,6 +36,7 @@ p{margin:0}.w{max-width:1120px;margin:0 auto;padding:0 24px}
 @media(min-width:900px){.hero .w{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}}
 .hero h1{max-width:16ch}.hero .lead{margin-top:20px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.hero-page{background:color-mix(in srgb,var(--p) 8%,#fff)}
 .hero-bold{background:var(--n);color:#fff}.hero-bold .lead{color:rgba(255,255,255,.82)}
 .hero-clean{background:var(--paper)}.hero-clean .stage{background:var(--mist)}
 .hero-warm{background:color-mix(in srgb,var(--p) 9%,#fff)}
