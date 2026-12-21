@@ -94,6 +94,7 @@ export default function SimulatorHealth() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="min-w-0 flex-1 text-[15px] font-bold text-ink">{p.title}</h2>
                   <span className="text-[13px] text-muted">{t('shl.simsN', { n: p.simulators.length })}</span>
+                  {p.simulators[0] && <Link to={`/hq/simulators/health/${p.simulators[0].id}`} className="text-[13px] font-semibold text-brand hover:underline">{t('shl.playAll')}</Link>}
                   {out && (pBad === 0 ? <Badge tone="success"><CircleCheck className="size-3" />{t('shl.allPass')}</Badge> : <Badge tone="danger"><TriangleAlert className="size-3" />{t('shl.badN', { n: pBad })}</Badge>)}
                 </div>
                 {rows.length > 0 && (
@@ -103,6 +104,7 @@ export default function SimulatorHealth() {
                         <div className="flex flex-wrap items-center gap-2">
                           <Link to={`/hq/programmes/${p.code}/scenarios/${s.id}`} className="min-w-0 flex-1 font-semibold text-brand hover:underline">{s.code} · {s.title}</Link>
                           <span className="text-[12px] text-muted">v{s.version}</span>
+                          <Link to={`/hq/simulators/health/${s.id}`} className="text-[13px] font-semibold text-brand hover:underline">{t('shl.play')}</Link>
                           {s.reports > 0 && <Link to="/hq/feedback"><Badge tone="danger"><Flag className="size-3" />{t('shl.reportsN', { n: s.reports })}</Badge></Link>}
                           {s.edited && <Badge tone="warning"><PencilLine className="size-3" />{t('shl.edited')}</Badge>}
                         </div>
