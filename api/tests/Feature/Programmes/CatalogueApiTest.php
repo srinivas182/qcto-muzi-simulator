@@ -8,6 +8,8 @@ use App\Models\Programme;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeVersions;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Access\AccessTestCase;
 
 final class CatalogueApiTest extends AccessTestCase
@@ -17,6 +19,9 @@ final class CatalogueApiTest extends AccessTestCase
         parent::setUp();
         app(GuideImporter::class)->import(publish: true);
         app(TenantContext::class)->clear();
+        // 21 Dec 2026: an academy's catalogue lists programmes ready for learners (or held); here all are live.
+        DB::table('programmes')->update(['pilot_live' => true]);
+        Cache::forget('readiness:live-codes');
     }
 
     public function test_providers_see_the_published_catalogue(): void

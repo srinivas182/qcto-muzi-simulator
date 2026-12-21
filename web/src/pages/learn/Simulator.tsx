@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Lock, MousePointerClick, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Trophy, Wifi, WifiOff, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, ListTree, Briefcase, Check, CircleAlert, Dumbbell, Lightbulb, Lock, MousePointerClick, Play as PlayIcon, Radio, RotateCcw, ShieldAlert, Trophy, Wifi, WifiOff, X } from 'lucide-react';
 import { NextLink, NextStep, StepBar } from '../../components/course/StepNav';
+import { ContentsDrawer } from '../../components/course/ContentsDrawer';
 import { STEP_MEANS, stepFor, useSteps } from '../../lib/steps';
 import { stepNeighbours } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
@@ -136,6 +137,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const here = stepKey && steps ? stepNeighbours(steps, stepKey).at : null;
   const topicSize = here && steps ? steps.filter((x) => x.unit === here.unit).length : 0;
   const jobLocked = !!steps?.find((x) => x.key === `job:${sc.id}`)?.locked;
+  const [contents, setContents] = useState(false);
   const back = stepKey ? <StepBar eid={eid} stepKey={stepKey} />
     : <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>;
 
@@ -150,9 +152,13 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   if (show && !show.done) {
     return (
       <div className={cx('sw-in mx-auto', wide)}>
-        <h1 className="mb-3 text-[20px] font-bold text-ink">{sc.title}<span className="ml-2 inline-block rounded-md bg-[#FFF8E6] px-2 py-0.5 align-middle text-[12px] font-semibold text-[#8A5A00]">{t('sim.guidedTag')}</span></h1>
+        <div className="mb-3 flex items-center gap-3">
+          <h1 className="min-w-0 flex-1 text-[20px] font-bold text-ink">{sc.title}<span className="ml-2 inline-block rounded-md bg-[#FFF8E6] px-2 py-0.5 align-middle text-[12px] font-semibold text-[#8A5A00]">{t('sim.guidedTag')}</span></h1>
+          <Button size="sm" variant="secondary" icon={<ListTree className="size-4" />} onClick={() => setContents(true)}>{t('ob6.contents')}</Button>
+        </div>
+        <ContentsDrawer eid={eid} at={stepKey} open={contents} onClose={() => setContents(false)} />
         <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}>
-          <SimRunner key={`g${show.n}`} content={sc.content} mode="practice" guided customer={null} audio={sc.audio} onMove={noop} onDone={onGuidedDone} onQuit={() => setShow(null)} />
+          <SimRunner onStuck={(step, problem) => void api(`/learn/enrolments/${eid}/feedback`, { method: 'POST', body: { step, verdict: 'wrong', activity_id: sc.id, body: `Stuck on screen: ${problem}` } }).catch(() => undefined)} key={`g${show.n}`} content={sc.content} mode="practice" guided customer={null} audio={sc.audio} onMove={noop} onDone={onGuidedDone} onQuit={() => setShow(null)} />
         </ServerRunContext>
       </div>
     );
@@ -201,11 +207,15 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
               <h1 className="truncate text-[18px] font-bold text-ink">{sc.title}</h1>
             </div>
             <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold', run.mode === 'job' ? 'bg-[#F3E8FF] text-[#7C3AED]' : 'bg-[#E6F7F1] text-[#0B7A5C]')}>{t(run.mode === 'job' ? 'cp.step.job' : 'cp.step.practice')}</span>
+            {/* Srini, 21 Dec 2026: go to any topic from inside a run (a real job asks first, as it would be lost). */}
+            <Button size="sm" variant="secondary" icon={<ListTree className="size-4" />} onClick={() => setContents(true)}>{t('ob6.contents')}</Button>
           </div>
           <p className="mt-1 text-[13px] text-muted">{t(STEP_MEANS[run.mode] as MessageKey)}</p>
           {sc.summary && <p className="mt-1 text-[13px] text-ink"><b>{t('ob6.goal')}: </b>{sc.summary}</p>}
           {sc.content.source && <FromClass source={sc.content.source} compact />}
         </div>
+        <ContentsDrawer eid={eid} at={stepKey} open={contents} onClose={() => setContents(false)}
+          onGo={run.mode === 'job' ? () => window.confirm(t('sim.leaveJobBody')) : undefined} />
         {leaving && (
           <div role="alertdialog" aria-label={t('sim.leaveJob')} className="mb-3 rounded-2xl border-[1.5px] border-[#F59E0B] bg-[#FFF8E6] p-4">
             <p className="font-bold text-ink">{t('sim.leaveJob')}</p>
@@ -217,7 +227,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
           </div>
         )}
         <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}><FinalCodeContext value={finalCode}><AiJobContext value={sc.ai_practice && run.mode === 'practice' && navigator.onLine ? aiJob : null}><AiAutoContext value={aiAuto && run.n === 1 && run.mode === 'practice' ? aiAuto : null}>
-          <SimRunner key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={quit} />
+          <SimRunner onStuck={(step, problem) => void api(`/learn/enrolments/${eid}/feedback`, { method: 'POST', body: { step, verdict: 'wrong', activity_id: sc.id, body: `Stuck on screen: ${problem}` } }).catch(() => undefined)} key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={quit} />
         </AiAutoContext></AiJobContext></FinalCodeContext></ServerRunContext>
       </div>
       </div>

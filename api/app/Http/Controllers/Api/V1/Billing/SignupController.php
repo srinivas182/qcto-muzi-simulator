@@ -74,7 +74,7 @@ final class SignupController extends Controller
             $sent[] = 'email';
         }
         if (filled($data['phone'] ?? null)) {
-            $phone = self::saMobile((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a South African mobile number, e.g. 082 123 4567.']);
+            $phone = self::mobile((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a mobile number: pick the country and type the number, e.g. 082 123 4567.']);
             $otp->send($phone, 'signup');
             $sent[] = 'phone';
         }
@@ -156,7 +156,7 @@ final class SignupController extends Controller
         ]);
         // OB-1: the codes prove the email and the mobile number belong to the person signing up.
         $otp = app(OtpService::class);
-        $phone = self::saMobile((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a South African mobile number, e.g. 082 123 4567.']);
+        $phone = self::mobile((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a mobile number: pick the country and type the number, e.g. 082 123 4567.']);
         // Test mode: the fixed code works without pressing "Send codes" (nothing is sent anyway).
         $test = OtpService::testCode();
         $ok = fn (string $to, string $code) => ($test !== null && hash_equals($test, trim($code))) || $otp->verify($to, 'signup', $code);
@@ -211,6 +211,20 @@ final class SignupController extends Controller
             'cart.*.centre' => ['nullable', 'string', 'max:64'], 'cart.*.programme' => ['nullable', 'string', 'max:64'], 'cart.*.seats' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'cart.*.kind' => ['nullable', 'string', 'max:32'],
         ];
+    }
+
+    /**
+     * Srini, 21 Dec 2026: sign-up takes the country code like sign-in does. A number from another country (sent with
+     * its + code) is checked for that country's length; a South African one must be a mobile.
+     */
+    public static function mobile(string $input): ?string
+    {
+        $digits = preg_replace('/\D+/', '', $input) ?? '';
+        if (str_starts_with(trim($input), '+') && ! str_starts_with($digits, '27')) {
+            return PhoneNumber::normalise($input);
+        }
+
+        return self::saMobile($input);
     }
 
     /** A South African mobile as +27…: "082 123 4567", "+27 82 123 4567" and "82 123 4567" (no leading 0) all work. */

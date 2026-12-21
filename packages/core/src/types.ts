@@ -115,6 +115,8 @@ export interface SupportSessionRow {
 
 export interface ProgrammeSummary {
   code: string;
+  /** 21 Dec 2026: for an academy, whether it holds seats for this programme (otherwise it is one it could add). */
+  held?: boolean;
   prefix: string;
   title: string;
   family: string;
@@ -288,6 +290,10 @@ export interface ProviderForHq extends ProviderDetails {
   centres: number;
   people: { id: string; name: string; email: string | null; phone: string | null; status: string; roles: string[]; last_login_at: string | null }[];
   domains: { host: string; type: string; primary: boolean; verified: boolean }[];
+  /** 21 Dec 2026: the academy's seats per programme (none = no programmes to teach), and its free trial. */
+  seats?: { programme: string; code: string; centre: string | null; seats: number; status: string; ends_on: string | null }[];
+  on_trial?: boolean;
+  renews_on?: string | null;
 }
 
 export interface ReferencePageSummary {

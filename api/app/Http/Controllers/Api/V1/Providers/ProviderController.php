@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Providers;
 
+use App\Billing\PlanCheckout;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
@@ -64,6 +65,17 @@ final class ProviderController extends Controller
             'reason' => ['required', 'string', 'min:5', 'max:500'],
         ]);
         $this->admin->changeStatus($provider, (string) $data['status'], (string) $data['reason'], $this->actor($request));
+
+        return $this->show($provider->refresh());
+    }
+
+    /** Srini, 21 Dec 2026: start the free trial for an academy that has no seats (e.g. one HQ added by hand). */
+    public function trial(Request $request, Tenant $provider, PlanCheckout $checkout): JsonResponse
+    {
+        $data = $request->validate(['programmes' => ['required', 'array', 'min:1', 'max:10'], 'programmes.*' => ['string', 'max:40'], 'seats' => ['required', 'integer', 'min:1', 'max:500']]);
+        /** @var list<string> $codes */
+        $codes = array_values($data['programmes']);
+        $checkout->grantTrial($provider, $codes, (int) $data['seats'], $this->actor($request));
 
         return $this->show($provider->refresh());
     }

@@ -46,6 +46,8 @@ export default function ForgotPassword() {
               <Field label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={error?.field('email') ?? (error && !Object.keys(error.errors).length ? error.message : undefined)} autoFocus required />
               <Button type="submit" size="lg" className="w-full" loading={busy}>{t('auth.sendLink')}</Button>
             </form>
+            {/* Srini, 21 Dec 2026: no email on the account means no link can be sent; the phone code always works. */}
+            <p className="mt-4 rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] text-muted">{t('auth.noEmailHint')} <Link to="/sign-in" className="font-semibold text-brand hover:underline">{t('auth.usePhone')}</Link></p>
           </>
         )}
       </div>

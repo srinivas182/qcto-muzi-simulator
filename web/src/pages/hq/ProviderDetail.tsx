@@ -13,6 +13,7 @@ import { useI18n } from '../../lib/i18n';
 import { can } from '../../lib/session';
 import { relativeTime } from '../../lib/time';
 import { PROVIDERS_KEY, STATUS_TONE } from './providerShared';
+import { AcademySeats } from './AcademySeats';
 
 type Tab = 'details' | 'people' | 'activity';
 const NEXT: Record<ProviderStatus, ProviderStatus[]> = { trial: ['active', 'suspended', 'archived'], active: ['suspended', 'archived'], suspended: ['active', 'archived'], archived: [] };
@@ -103,6 +104,8 @@ export default function ProviderDetail() {
           <Switch checked={p.apply_exit === true} disabled={!manage || applyExit.isPending} label={t('a2e.packageFor', { name: p.name })} onChange={(v) => applyExit.mutate(v)} />
         </Card>
       </div>
+
+      <AcademySeats p={p} manage={manage} queryKey={key} />
 
       <div role="tablist" className="mb-5 inline-flex rounded-xl bg-surface-2 p-1">
         {(['details', 'people', 'activity'] as Tab[]).map((k) => (

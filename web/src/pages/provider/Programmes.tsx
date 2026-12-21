@@ -14,6 +14,9 @@ export default function Programmes() {
   const list = useQuery({ queryKey: ['programmes'], queryFn: async () => (await api<{ data: ProgrammeSummary[] }>('/programmes')).data });
   const shown = useMemo(() => (list.data ?? []).filter((p) => !q || `${p.title} ${p.prefix} ${p.summary}`.toLowerCase().includes(q.toLowerCase())), [list.data, q]);
   const families = useMemo(() => [...new Set(shown.map((p) => p.family))], [shown]);
+  // 21 Dec 2026: programmes the academy holds seats for first; the others are ready programmes it could add.
+  const held = (list.data ?? []).filter((p) => p.held !== false);
+  const flagged = (list.data ?? []).some((p) => p.held !== undefined);
 
   return (
     <div className="sw-in">
@@ -23,6 +26,12 @@ export default function Programmes() {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('prog.search')} aria-label={t('prog.search')} className={cx(inputClass, 'h-10 pl-9 text-[14px]')} />
       </div>
 
+      {flagged && held.length === 0 && (
+        <Card className="mb-6 flex flex-wrap items-center gap-3 border-[#F5C26B] bg-[#FFF8EB] p-4">
+          <p className="min-w-0 flex-1 text-[14px] text-[#7A4B00]">{t('cat.noSeats')}</p>
+          <Link to="/admin/licences" className="text-[14px] font-semibold text-brand hover:underline">{t('cat.getSeats')}</Link>
+        </Card>
+      )}
       {list.isPending ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-44 rounded-2xl" />)}</div>
       ) : shown.length === 0 ? (
@@ -36,7 +45,11 @@ export default function Programmes() {
                 {shown.filter((p) => p.family === family).map((p) => (
                   <Link key={p.code} to={`/admin/programmes/${p.code}`} className="group">
                     <Card className="flex h-full flex-col p-5 transition group-hover:-translate-y-0.5 group-hover:border-brand/40 group-hover:shadow-lg">
-                      <span className="w-fit rounded-lg bg-brand-soft px-2 py-1 font-mono text-[12px] font-bold text-brand">{p.prefix}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="w-fit rounded-lg bg-brand-soft px-2 py-1 font-mono text-[12px] font-bold text-brand">{p.prefix}</span>
+                        {p.held === true && <span className="rounded-full bg-[#E8F7EF] px-2 py-0.5 text-[12px] font-semibold text-[#0E7C66]">{t('cat.inPlan')}</span>}
+                        {p.held === false && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[12px] font-semibold text-muted">{t('cat.canAdd')}</span>}
+                      </span>
                       <h3 className="mt-3 text-[16px] font-bold leading-snug text-ink">{p.title}</h3>
                       <p className="mt-1 line-clamp-2 text-[14px] text-muted">{p.summary}</p>
                       {p.counts && <p className="mt-auto pt-5 text-[13px] font-medium text-ink">{t('prog.counts', { areas: p.counts.duty_areas, outcomes: p.counts.outcomes, evidence: p.counts.evidence })}</p>}

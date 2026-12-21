@@ -53,6 +53,20 @@ final class LessonStudioController extends Controller
         ]]);
     }
 
+    /**
+     * Srini, 21 Dec 2026: every live simulator of a programme with its content (published, and any draft being
+     * edited), so HQ's "Check every simulator" can play each guided path and list a step a learner could not do.
+     */
+    public function simulatorCheck(Programme $programme): JsonResponse
+    {
+        $version = $this->publishedVersion($programme);
+        $activities = Activity::query()->where('programme_version_id', $version->id)->where('kind', Activity::SCENARIO)->where('status', '<>', 'retired')->orderBy('position')->get();
+
+        return response()->json(['data' => $activities->map(fn (Activity $a) => [
+            'id' => $a->id, 'code' => $a->code, 'title' => $a->title, 'content' => $a->content, 'draft' => $a->draft,
+        ])->values()->all()])->header('Cache-Control', 'no-store');
+    }
+
     /** Scenario Studio and Course Studio home: every lesson or scenario of every published programme. */
     public function all(Request $request): JsonResponse
     {

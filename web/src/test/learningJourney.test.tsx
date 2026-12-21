@@ -44,4 +44,13 @@ describe('OB-6 the learning journey', () => {
     // Opened from a list, it still finds its place in the course.
     expect(await screen.findByRole('navigation', { name: 'Steps in this topic' })).toBeInTheDocument();
   });
+
+  it('from inside a running simulator, the course contents open to go to another topic', async () => {
+    mockApi({ '/learn/enrolments/e1/scenarios/s1': { data: scenario }, '/learn/enrolments/e1/path': path, '/learn/enrolments/e1/rewards': { data: null } }, learner());
+    renderAt('/learn/enrolments/e1/simulators/s1');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Start' }))[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Course contents' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Course contents' });
+    expect(within(drawer).getByRole('link', { name: /Working safely inside a PC/ })).toBeInTheDocument();
+  });
 });

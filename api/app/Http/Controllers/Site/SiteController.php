@@ -152,7 +152,7 @@ final class SiteController extends Controller
     {
         [$tenant, $site] = $this->site();
         $locale = $this->locale($request, $site);
-        $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent', 'id_scan', 'certified_on', 'certified_same', 'opening', 'cv_share'])
+        $in = $request->only(['programme', 'first_names', 'surname', 'id_type', 'id_number', 'phone', 'email', 'centre_id', 'start', 'highest_grade', 'heard_from', 'consent', 'id_scan', 'certified_on', 'certified_same', 'opening', 'cv_share', 'phone_cc'])
             + ['id_photo' => $request->file('id_photo'), 'certified_copy' => $request->file('certified_copy'), 'cv' => $request->file('cv')]; // U7-3a; CV 20 Dec 2026
         if ($this->looksLikeABot($request)) {
             return $this->thanks($tenant, $site, $locale, (string) ($in['first_names'] ?? ''), ''); // say thanks, keep nothing

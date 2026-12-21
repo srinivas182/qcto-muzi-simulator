@@ -781,6 +781,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // Course Studio (Sprint 4.2).
             Route::middleware('permission:content.author|content.review|content.publish')->group(function (): void {
                 Route::get('/programmes/{programme}/activities', [LessonStudioController::class, 'index'])->name('programmes.activities');
+                Route::get('/programmes/{programme}/simulator-check', [LessonStudioController::class, 'simulatorCheck'])->middleware('throttle:20,1')->name('programmes.simulator-check');
                 Route::get('/activities', [LessonStudioController::class, 'all'])->name('activities.index');
                 Route::get('/programmes/{programme}/production', [ProductionController::class, 'show'])->name('programmes.production');
                 // SME review queue and comments (Sprint 6.4c).
@@ -937,6 +938,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::patch('/providers/{provider}', [ProviderController::class, 'update'])->whereUuid('provider')->name('providers.update');
                 Route::post('/providers/{provider}/status', [ProviderController::class, 'status'])->whereUuid('provider')->name('providers.status');
                 Route::post('/providers/{provider}/invitations', [ProviderController::class, 'invite'])->whereUuid('provider')->name('providers.invite');
+                Route::post('/providers/{provider}/trial', [ProviderController::class, 'trial'])->whereUuid('provider')->middleware('throttle:20,1')->name('providers.trial'); // HQ starts a free trial
             });
             Route::patch('/providers/{provider}/programme-additions', [ProviderController::class, 'programmeAdditions'])
                 ->whereUuid('provider')->middleware('permission:providers.manage')->name('providers.programme-additions');

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tenancy;
 
+use App\Billing\PlanCheckout;
 use App\Models\Centre;
+use App\Models\LicencePool;
 use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Models\User;
@@ -67,10 +69,15 @@ final class ProviderPresenter
                 'last_login_at' => $u->last_login_at?->toIso8601String(),
             ])->all();
 
-            return ['people' => $people, 'centres' => Centre::query()->count()];
+            // Srini, 21 Dec 2026: HQ sees the academy's seats per programme (an academy with none has no programmes).
+            $seats = LicencePool::query()->with(['programme:id,code,title', 'centre:id,name'])->whereIn('status', [LicencePool::ACTIVE, LicencePool::PENDING])->orderBy('created_at')->get()
+                ->map(fn (LicencePool $p) => ['programme' => $p->programme->title, 'code' => $p->programme->code, 'centre' => $p->centre?->name, 'seats' => $p->seats,
+                    'status' => $p->status, 'ends_on' => $p->ends_on?->toDateString()])->values()->all();
+
+            return ['people' => $people, 'centres' => Centre::query()->count(), 'seats' => $seats];
         });
 
-        return $this->details($tenant) + $extra + [
+        return $this->details($tenant) + $extra + ['on_trial' => PlanCheckout::onTrial($tenant), 'renews_on' => $tenant->renews_on?->toDateString()] + [
             'domains' => $tenant->domains()->orderByDesc('is_primary')->get()
                 ->map(fn (TenantDomain $d) => ['host' => $d->host, 'type' => $d->type, 'primary' => $d->is_primary, 'verified' => $d->isVerified()])->all(),
         ];

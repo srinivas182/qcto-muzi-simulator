@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Mail, Smartphone } from 'lucide-react';
-import { Button, cx, Field, inputClass } from '../../components/ui';
+import { Button, cx, Field } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { AREA, areaPrefix } from '../../lib/area';
 import { useI18n } from '../../lib/i18n';
+import { PhoneInput } from '../../components/PhoneInput';
 import { homePath, useRefreshSession, useSession, usePublicTenant, type SignInResult } from '../../lib/session';
 import type { Session } from '@simuwork/core';
 import { AuthLayout } from './AuthLayout';
@@ -16,7 +17,6 @@ type Step = 'phone' | 'code' | 'email' | 'two-factor';
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : null);
 
 /** 5c-3: the countries our learners and staff come from (South Africa first). */
-const COUNTRIES: [string, string][] = [['+27', '🇿🇦'], ['+263', '🇿🇼'], ['+267', '🇧🇼'], ['+266', '🇱🇸'], ['+268', '🇸🇿'], ['+258', '🇲🇿'], ['+264', '🇳🇦'], ['+260', '🇿🇲'], ['+265', '🇲🇼'], ['+91', '🇮🇳'], ['+44', '🇬🇧'], ['+1', '🇺🇸']];
 
 export default function SignIn() {
   const { t } = useI18n();
@@ -28,10 +28,8 @@ export default function SignIn() {
   const hq = AREA === 'hq';
 
   const [step, setStep] = useState<Step>(hq ? 'email' : 'phone');
-  const [phone, setPhone] = useState('');
-  const [cc, setCc] = useState('+27');
-  // A number typed with its own + code wins; otherwise the chosen country's code is put in front (its leading 0 dropped).
-  const fullPhone = phone.trim().startsWith('+') || cc === '+27' ? phone : cc + phone.trim().replace(/^0+/, '');
+  // The full number (+country…) from the shared phone field, read the same way as at sign-up.
+  const [fullPhone, setPhone] = useState('');
   const [sentTo, setSentTo] = useState('');
   const [code, setCode] = useState('');
   const [email, setEmail] = useState('');
@@ -124,13 +122,7 @@ export default function SignIn() {
 
         <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
           {step === 'phone' && (
-            <div className="flex items-end gap-2">
-              {/* 5c-3: the country code, so a number from outside South Africa is read right (no guessing). */}
-              <select aria-label={t('auth.country')} value={cc} onChange={(e) => setCc(e.target.value)} className={cx(inputClass, 'mb-[26px] w-[92px] shrink-0 px-2')}>
-                {COUNTRIES.map(([code, flag]) => <option key={code} value={code}>{flag} {code}</option>)}
-              </select>
-              <Field className="min-w-0 flex-1" label={t('auth.phone')} type="tel" inputMode="tel" autoComplete="tel" placeholder={cc === '+27' ? '082 123 4567' : '98765 43210'} value={phone} onChange={(e) => setPhone(e.target.value)} hint={t('auth.phoneHint')} error={error?.field('phone')} autoFocus required />
-            </div>
+            <PhoneInput id="phone" label={t('auth.phone')} countryLabel={t('auth.country')} value={fullPhone} onChange={(full) => setPhone(full)} hint={t('auth.phoneHint')} error={error?.field('phone')} autoFocus />
           )}
 
           {(step === 'code' || step === 'two-factor') && (

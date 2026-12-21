@@ -128,6 +128,10 @@ final class TrialRenewalTest extends AccessTestCase
             ->assertJsonValidationErrors(['academy.registration_number', 'academy.vat_number', 'academy.address.postal_code']);
         $this->assertSame('+27722947896', SignupController::saMobile('72 294 7896')); // no leading 0, as Srini typed it
         $this->assertNull(SignupController::saMobile('012 345 6789')); // a landline is not a mobile
+        // 21 Dec 2026: sign-up takes the country code like sign-in (an Indian number, and one missing digits).
+        $this->assertSame('+919876543210', SignupController::mobile('+91 98765 43210'));
+        $this->assertNull(SignupController::mobile('+913511765'));
+        $this->assertSame('+27722947896', SignupController::mobile('+27 72 294 7896'));
         $this->assertSame(['sent' => ['email', 'phone'], 'test' => true], $this->fresh()->postJson($this->url('/signup/codes', self::HQ), ['email' => 'x@kasi.test', 'phone' => '0821234567'])->assertOk()->json('data'));
 
         // The academy exists at once with the admin's password, VAT number and billing address.
@@ -199,5 +203,36 @@ final class TrialRenewalTest extends AccessTestCase
         Carbon::setTestNow('2028-03-10 09:00:00');
         $quote = $this->fresh()->getJson($this->url('/plan/renewal/quote', 'kasi-skills-academy.simuwork.test'), $this->bearer($this->admin($tenant)))->assertOk()->json('data.quote');
         $this->assertSame(['2028-04-01', '2029-04-01', 12], [$quote['starts_on'], $quote['renews_on'], $quote['months']]);
+    }
+
+    public function test_hq_starts_the_free_trial_for_an_academy_with_no_seats_and_the_academy_then_sees_its_programmes(): void
+    {
+        // 21 Dec 2026 (Srini: an academy on "trial" had no programmes): one HQ added by hand starts with no seats.
+        DB::table('programmes')->whereIn('code', ['technical-support', 'systems-support'])->update(['pilot_live' => true]);
+        Cache::forget('readiness:live-codes');
+        $r = $this->fresh()->postJson($this->url('/platform/providers', self::HQ), ['name' => 'Muzi Academy', 'admin_name' => 'Muzi', 'admin_email' => 'muzi@academy.test'], $this->bearer($this->super))->assertCreated();
+        $id = (string) $r->json('data.id');
+        $this->fresh()->getJson($this->url("/platform/providers/{$id}", self::HQ), $this->bearer($this->super))->assertOk()->assertJsonPath('data.seats', []);
+        $tenant = Tenant::query()->findOrFail($id);
+        $admin = $this->admin($tenant);
+        // Its catalogue shows only programmes ready for learners, none in its plan yet.
+        $list = collect($this->fresh()->getJson($this->url('/programmes', $tenant->slug.'.simuwork.test'), $this->bearer($admin))->assertOk()->json('data'));
+        $this->assertSame(['systems-support', 'technical-support'], $list->pluck('code')->sort()->values()->all());
+        $this->assertSame([false], $list->pluck('held')->unique()->values()->all());
+
+        // Up to the trial's number of ready programmes.
+        $this->fresh()->postJson($this->url("/platform/providers/{$id}/trial", self::HQ), ['programmes' => ['technical-support', 'systems-support', 'data-analytics'], 'seats' => 20], $this->bearer($this->super))
+            ->assertUnprocessable()->assertJsonValidationErrors('programmes');
+        $this->fresh()->postJson($this->url("/platform/providers/{$id}/trial", self::HQ), ['programmes' => ['data-analytics'], 'seats' => 20], $this->bearer($this->super))
+            ->assertUnprocessable()->assertJsonPath('errors.programmes.0', 'data-analytics is not ready for learners yet.');
+        $this->fresh()->postJson($this->url("/platform/providers/{$id}/trial", self::HQ), ['programmes' => ['technical-support', 'systems-support'], 'seats' => 15], $this->bearer($this->super))
+            ->assertOk()->assertJsonPath('data.on_trial', true)->assertJsonPath('data.renews_on', '2027-05-01')->assertJsonCount(2, 'data.seats')->assertJsonPath('data.seats.0.seats', 15);
+        $this->fresh()->postJson($this->url("/platform/providers/{$id}/trial", self::HQ), ['programmes' => ['technical-support'], 'seats' => 15], $this->bearer($this->super))->assertUnprocessable();
+
+        // Now it can make a class for them, and they are "in its plan".
+        $options = $this->fresh()->getJson($this->url('/cohorts/options', $tenant->slug.'.simuwork.test'), $this->bearer($admin))->assertOk()->json('data.programmes');
+        $this->assertSame(['systems-support', 'technical-support'], collect($options)->pluck('code')->sort()->values()->all());
+        $this->assertSame([true], collect($this->fresh()->getJson($this->url('/programmes', $tenant->slug.'.simuwork.test'), $this->bearer($admin))->json('data'))->pluck('held')->unique()->values()->all());
+        $this->assertSame(1, $this->in($tenant, fn () => Centre::query()->count())); // a "Main centre" was made for the seats
     }
 }

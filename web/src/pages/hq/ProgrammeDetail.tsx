@@ -15,6 +15,7 @@ import { AssessmentTab } from './AssessmentTab';
 import { ClassroomVideosTab } from './ClassroomVideosTab';
 import { ContentTab } from './ContentTab';
 import { TopicsTab } from './TopicsTab';
+import { SimulatorCheck } from './SimulatorCheck';
 import { CoverageTab } from './CoverageTab';
 import { ProductionTab } from './ProductionTab';
 import { programmeKey, useStudioMutation } from './programmeApi';
@@ -146,6 +147,7 @@ export default function ProgrammeDetail() {
         )}
       </div>
 
+      {tab === 'topics' && publishedNumber && <SimulatorCheck code={code} />}
       {tab === 'topics' && <TopicsTab code={code} canAuthor={can(session, 'content.author')} />}
       {tab === 'outcomes' && <OutcomesTab content={shown} editable={editable} run={run} />}
       {tab === 'content' && <ContentTab code={code} published={!!publishedNumber} />}

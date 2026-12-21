@@ -13,6 +13,7 @@ use App\Models\PlanOrder;
 use App\Models\Programme;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Programmes\Readiness;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -169,6 +170,58 @@ final class PlanCheckout
         return $this->context->runAs($tenant, function () use ($cart, $lines, $ends, $actor): PlanOrder {
             $order = PlanOrder::query()->create(['kind' => PlanOrder::TRIAL, 'cart' => array_values(array_filter($cart, fn ($i) => ($i['type'] ?? null) !== 'bundle')), 'lines' => $lines, 'renews_on' => $ends, 'ordered_by' => $actor?->id]);
             $this->audit->record('billing.trial_started', $order, null, ['ends_on' => $ends->toDateString()], $actor);
+            $this->open($order);
+
+            return $order->refresh();
+        });
+    }
+
+    /**
+     * Srini, 21 Dec 2026: HQ starts the free trial for an academy that has no seats (for example one HQ added by
+     * hand, which starts with no programmes). Same rules as the public trial: up to the trial's number of programmes,
+     * only programmes ready for learners, nothing to pay; the seats go to the academy's first centre (one is made if
+     * it has none).
+     *
+     * @param  list<string>  $codes
+     */
+    public function grantTrial(Tenant $tenant, array $codes, int $seats, User $actor): PlanOrder
+    {
+        $settings = BillingSetting::current();
+        $codes = array_values(array_unique($codes));
+        if ($settings->trial_days < 1) {
+            throw ValidationException::withMessages(['programmes' => 'Free trials are switched off in the price list (trial days is 0).']);
+        }
+        if ($codes === [] || count($codes) > $settings->trial_programmes) {
+            throw ValidationException::withMessages(['programmes' => "Choose 1 to {$settings->trial_programmes} programmes for the free trial."]);
+        }
+        if (! in_array($tenant->status, [Tenant::STATUS_TRIAL, Tenant::STATUS_ACTIVE], true)) {
+            throw ValidationException::withMessages(['programmes' => 'This academy is not active.']);
+        }
+        $live = app(Readiness::class)->liveCodes();
+        $ends = today()->addDays($settings->trial_days);
+
+        return $this->context->runAs($tenant, function () use ($codes, $seats, $live, $ends, $actor): PlanOrder {
+            if (LicencePool::query()->whereIn('status', [LicencePool::ACTIVE, LicencePool::PENDING])->exists()) {
+                throw ValidationException::withMessages(['programmes' => 'This academy already has seats. Add programmes from its Plan & seats instead.']);
+            }
+            $centre = Centre::query()->orderBy('created_at')->first();
+            $ref = $centre->id ?? 'c1';
+            $cart = $centre === null ? [['type' => 'centre', 'ref' => 'c1', 'name' => 'Main centre', 'town' => null]] : [];
+            $lines = $centre === null ? [['type' => 'centre', 'description' => 'Free trial: centre plan for Main centre to '.$ends->format('j M Y'), 'centre' => 'c1', 'programme' => null,
+                'quantity' => 1, 'unit_cents' => 0, 'months' => 1, 'amount_cents' => 0]] : [];
+            foreach ($codes as $code) {
+                $programme = Programme::query()->where('code', $code)->where('status', 'active')->first();
+                if ($programme === null || ! in_array($code, $live, true)) {
+                    throw ValidationException::withMessages(['programmes' => "{$code} is not ready for learners yet."]);
+                }
+                $package = PlanPricing::seatPackage($programme) ?? throw ValidationException::withMessages(['programmes' => "{$programme->title} has no seat price yet (HQ → Price list)."]);
+                $band = $package->prices->sortBy('from_seats')->first();
+                $cart[] = ['type' => 'seats', 'centre' => $ref, 'programme' => $code, 'seats' => $seats];
+                $lines[] = ['type' => 'seats', 'description' => "Free trial: {$programme->title}, {$seats} seats", 'centre' => $ref, 'programme' => $code,
+                    'quantity' => $seats, 'unit_cents' => 0, 'months' => 1, 'amount_cents' => 0, 'year_cents' => (int) ($band->unit_price_cents ?? 0), 'package' => $package->id];
+            }
+            $order = PlanOrder::query()->create(['kind' => PlanOrder::TRIAL, 'cart' => $cart, 'lines' => $lines, 'renews_on' => $ends, 'ordered_by' => $actor->id]);
+            $this->audit->record('billing.trial_started', $order, null, ['ends_on' => $ends->toDateString(), 'by_hq' => true, 'programmes' => $codes], $actor);
             $this->open($order);
 
             return $order->refresh();
