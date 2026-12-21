@@ -8,6 +8,7 @@ import { Button, Card, cx, Field, inputClass, Skeleton, useToast } from '../../c
 import { AddressInput } from '../../components/AddressInput';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { PhoneInput, phoneOk } from '../../components/PhoneInput';
 
 type Band = { from_seats: number; unit_price_cents: number };
 type Offer = {
@@ -28,7 +29,6 @@ const PROVINCES = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Li
 const CIPC = /^\d{4}\/\d{6}\/\d{2}$/;
 const ACC = /^[A-Za-z0-9][A-Za-z0-9 /.-]{3,39}$/;
 const VAT = /^4\d{9}$/;
-const MOBILE = /^(?:\+?27|0)?[6-8]\d{8}$/; // 082…, +27 82… or 82… (no leading 0)
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 let refs = 0;
 const newCentre = (): Centre => ({ ref: `c${++refs}`, name: '', town: '' });
@@ -100,7 +100,7 @@ export default function StartAcademy() {
   const accBad = checks && academy.accreditation_number !== '' && !ACC.test(academy.accreditation_number.trim());
   const vatBad = academy.vat_number !== '' && !VAT.test(academy.vat_number.trim());
   const postalBad = address.postal_code !== '' && !/^\d{4}$/.test(address.postal_code);
-  const mobileOk = MOBILE.test(person.phone.replace(/[\s-]/g, ''));
+  const mobileOk = phoneOk(person.phone);
   const emailOk = token ? true : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(person.email.trim());
   const pwMismatch = codes.password_confirmation !== '' && codes.password !== codes.password_confirmation;
   const mobileBad = person.phone.trim() !== '' && !mobileOk;
@@ -197,7 +197,8 @@ export default function StartAcademy() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t('onb.adminName')} autoComplete="name" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} />
                 <Field label={t('onb.email')} type="email" autoComplete="email" readOnly={!!token} error={emailBad ? t('onb.badEmail') : undefined} value={person.email} onChange={(e) => setPerson({ ...person, email: e.target.value })} />
-                <Field label={t('onb.mobile')} type="tel" autoComplete="tel" placeholder={t('onb.mobileHint')} error={mobileBad ? t('onb.badMobile') : undefined} value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} />
+                {/* Srini, 21 Dec 2026: the same country-code field as sign-in, so this number is the one that signs in. */}
+                <PhoneInput id="onb-mobile" label={t('onb.mobile')} countryLabel={t('auth.country')} error={mobileBad ? t('onb.badMobile') : undefined} value={person.phone} onChange={(full) => setPerson({ ...person, phone: full })} />
                 <div className="flex items-end">
                   <Button variant="secondary" icon={<Mail className="size-4" />} loading={sendCodes.isPending} disabled={!emailOk || !mobileOk} onClick={() => sendCodes.mutate()}>{t(sendCodes.isSuccess ? 'onb.resend' : 'onb.sendCodes')}</Button>
                 </div>

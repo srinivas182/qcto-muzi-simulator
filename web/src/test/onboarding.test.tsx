@@ -53,7 +53,7 @@ describe('CP-3 set up an academy', () => {
     const sent = body(calls, `/signup/link/${TOKEN}`);
     expect(sent).toMatchObject({ academy: { name: 'Kasi Skills Academy', slug: 'kasi-skills-academy', registration_number: '2015/123456/07', vat_number: null,
       address: { line1: '12 Vilakazi Street', city: 'Soweto', province: 'Gauteng', postal_code: '1804', line2: null } },
-    name: 'Thandi Mokoena', email: null, phone: '082 123 4567', phone_code: '123456', email_code: null, password: 'a-strong-pass-1', consents: { terms: true, popia_processing: true } });
+    name: 'Thandi Mokoena', email: null, phone: '+27821234567', phone_code: '123456', email_code: null, password: 'a-strong-pass-1', consents: { terms: true, popia_processing: true } });
     expect(sent.cart).toEqual([{ type: 'seats', centre: sent.centres[0].ref, programme: 'technical-support', seats: 30 }, { type: 'bundle', kind: 'sms' }]);
   });
 

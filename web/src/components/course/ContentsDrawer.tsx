@@ -9,7 +9,7 @@ import { STEP_ICON, STEP_TONE, stepHref, useSteps, useTopicTitles } from '../../
  * OB-6 (Srini: "learners are lost when a simulator opens on its own page"): the whole course, one tap away from any
  * lesson, simulator or quiz. Topics in order, each step with what it is and whether it is done; "you are here" marked.
  */
-export function ContentsDrawer({ eid, at, open, onClose }: { eid: string; at: string | null; open: boolean; onClose: () => void }) {
+export function ContentsDrawer({ eid, at, open, onClose, onGo }: { eid: string; at: string | null; open: boolean; onClose: () => void; /** May stop the move (a real job asks first). */ onGo?: () => boolean }) {
   const { t } = useI18n();
   const steps = useSteps(eid) ?? [];
   const titles = useTopicTitles(eid);
@@ -26,7 +26,7 @@ export function ContentsDrawer({ eid, at, open, onClose }: { eid: string; at: st
               <p className={cx('mb-1 text-[13px] font-bold', here ? 'text-brand' : 'text-ink')}>{u > 0 ? `${u}. ${titles.get(u) ?? t('pth.unit', { n: u })}` : t('pth.more')}
                 <span className="ml-2 font-normal text-muted">{t('cp.step.count', { done: list.filter((s) => s.done).length, n: list.length })}</span></p>
               <ol className="overflow-hidden rounded-xl border border-line">
-                {list.map((s) => <Row key={s.key} eid={eid} s={s} current={s.key === at} onGo={onClose} />)}
+                {list.map((s) => <Row key={s.key} eid={eid} s={s} current={s.key === at} onGo={(e) => { if (onGo && !onGo()) { e.preventDefault(); return; } onClose(); }} />)}
               </ol>
             </li>
           );
@@ -36,7 +36,7 @@ export function ContentsDrawer({ eid, at, open, onClose }: { eid: string; at: st
   );
 }
 
-function Row({ eid, s, current, onGo }: { eid: string; s: TopicStep; current: boolean; onGo: () => void }) {
+function Row({ eid, s, current, onGo }: { eid: string; s: TopicStep; current: boolean; onGo: (e: { preventDefault: () => void }) => void }) {
   const { t } = useI18n();
   const Icon = s.locked ? Lock : STEP_ICON[s.kind];
   return (

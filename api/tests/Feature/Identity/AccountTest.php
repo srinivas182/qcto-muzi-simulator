@@ -115,14 +115,15 @@ final class AccountTest extends IdentityTestCase
         Notification::assertNothingSent();
     }
 
-    public function test_forgot_password_for_a_phone_sign_in_learner_explains_how_to_sign_in(): void
+    public function test_forgot_password_for_a_phone_sign_in_learner_sends_the_link_to_choose_a_password(): void
     {
+        // Srini, 21 Dec 2026: a learner who added an email gets a reset link (not "use your phone code").
         Notification::fake();
         $learner = $this->userIn($this->ubuntu, ['email' => 'thabo@example.com', 'phone' => '+27825550199', 'password' => null]);
 
         $this->postJson($this->url('/auth/password/forgot'), ['email' => 'thabo@example.com'])->assertStatus(202);
 
-        Notification::assertNotSentTo($learner, ResetPasswordLink::class);
-        Notification::assertSentTo($learner, PlatformMessage::class, fn (PlatformMessage $m) => $m->subject === 'How you sign in' && str_contains($m->lines[0], '••• 199'));
+        Notification::assertSentTo($learner, ResetPasswordLink::class);
+        Notification::assertNotSentTo($learner, PlatformMessage::class);
     }
 }

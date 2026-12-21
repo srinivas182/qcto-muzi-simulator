@@ -111,7 +111,9 @@
 
       <fieldset class="ap-group"><legend>{{ $t('sec_contact') }}</legend>
         <div class="row2">
-          <div class="f {{ $e('phone') ? 'bad' : '' }}"><label for="phone">{{ $t('f_phone') }}</label><input id="phone" name="phone" type="tel" value="{{ $o('phone') }}" autocomplete="tel" required maxlength="20">@if ($e('phone'))<span class="err">{{ $e('phone') }}</span>@endif</div>
+          <div class="f {{ $e('phone') ? 'bad' : '' }}"><label for="phone">{{ $t('f_phone') }}</label><div style="display:flex;gap:8px">{{-- 21 Dec 2026: the same country code as sign-in, so this number signs in later --}}
+            <select name="phone_cc" aria-label="Country code" style="width:110px;flex:none">@foreach (['+27' => '🇿🇦', '+263' => '🇿🇼', '+267' => '🇧🇼', '+266' => '🇱🇸', '+268' => '🇸🇿', '+258' => '🇲🇿', '+264' => '🇳🇦', '+260' => '🇿🇲', '+265' => '🇲🇼', '+254' => '🇰🇪', '+234' => '🇳🇬', '+91' => '🇮🇳', '+44' => '🇬🇧', '+1' => '🇺🇸'] as $cc => $flag)<option value="{{ $cc }}" @selected(($old['phone_cc'] ?? '+27') === $cc)>{{ $flag }} {{ $cc }}</option>@endforeach</select>
+            <input id="phone" name="phone" type="tel" value="{{ $o('phone') }}" autocomplete="tel-national" required maxlength="20" style="flex:1;min-width:0"></div>@if ($e('phone'))<span class="err">{{ $e('phone') }}</span>@endif</div>
           <div class="f {{ $e('email') ? 'bad' : '' }}"><label for="email">{{ $t('f_email') }}</label><input id="email" name="email" type="email" value="{{ $o('email') }}" autocomplete="email" maxlength="190">@if ($e('email'))<span class="err">{{ $e('email') }}</span>@endif</div>
         </div>
         @if (count($site['centres']) > 1)

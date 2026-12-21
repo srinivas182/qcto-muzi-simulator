@@ -170,7 +170,10 @@ final class Applications
             $errors['cv'] = 'cv';
         }
         $clean['checks'] = $checks;
-        $phone = PhoneNumber::normalise($text('phone', 20));
+        // 21 Dec 2026: the form's country code (as at sign-in); a number typed with its own + keeps it.
+        $cc = preg_replace('/\D/', '', $text('phone_cc', 5)) ?: '27';
+        $typed = $text('phone', 20);
+        $phone = PhoneNumber::normalise(str_starts_with($typed, '+') || $cc === '27' ? $typed : '+'.$cc.ltrim(preg_replace('/\D/', '', $typed) ?? '', '0'));
         if ($phone === null) {
             $errors['phone'] = 'phone';
         } else {

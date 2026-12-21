@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { Bell, BellOff, Box, CheckCircle2, Headset, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, UserRound, Volume2, X } from 'lucide-react';
+import { Bell, BellOff, Box, CheckCircle2, Headset, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, TriangleAlert, UserRound, Volume2, X } from 'lucide-react';
 import { shuffledOrder, simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
@@ -60,7 +60,7 @@ function speak(text: string, locale: string) {
  * One run of a scenario. Every move goes through the shared reducer and is reported to `onMove`, so the
  * attempt is saved on the device as the learner goes; `onDone` fires once the last step is done.
  */
-export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, clockless = false, guided = false, onMove, onDone, onQuit }: {
+export function SimRunner({ content, mode, customer, variant, coach, roleplay, audio = {}, clockless = false, guided = false, onMove, onDone, onQuit, onStuck }: {
   content: ScenarioContent; mode: SimMode; customer: string | null;
   /** Natural voice clips per step (W2.3); without them the read-aloud uses the device voice. */
   audio?: ScenarioAudio | [];
@@ -70,6 +70,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   roleplay?: (stepId: string, said: string, variant: string | null) => Promise<RoleplayTurn>;
   /** Force a cause (Scenario Studio preview); otherwise one is picked at random. */
   variant?: string | null;
+  /** A step could not be done on screen and the learner moved on: report it to HQ. */
+  onStuck?: (stepId: string, problem: string) => void;
   /** Rush hour (W5.3) shows one shared clock instead of each job's own. */
   clockless?: boolean;
   /** Guided ("Show me how", W8): every step points at what to use, the right answer is marked, and each step says why. */
@@ -209,6 +211,23 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     const next = simReducer(s, a);
     if (next.feedback?.kind === 'wrong') setEffect({ kind: next.feedback.effect, key: now() });
     dispatch(a);
+  };
+  // A step that can't be done on this screen (its target is missing or hidden): offer to move on.
+  // (Loaded on demand: the check knows every desk screen, which most runs never need.)
+  const [stuck, setStuck] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import('../../sim/audit').then((m) => { if (live) setStuck(m.stepProblem(content, s)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [content, s]);
+  const skipStuck = () => {
+    if (!step) return;
+    if (stuck) onStuck?.(step.id, stuck);
+    const t0 = secondsSince(started.current);
+    if (step.type === 'tap') dispatch({ type: 'tap', object: step.target, t: t0 });
+    else if (step.type === 'type') dispatch({ type: 'type', object: step.target, text: step.answers.includes('*') ? 'Skipped: this step could not be done on screen.' : step.answers[0] ?? '', t: t0 });
+    else if (step.type === 'place') { dispatch({ type: 'tap', object: step.target, t: t0 }); dispatch({ type: 'tap', object: step.slot, t: t0 }); }
+    dispatch({ type: 'dismiss' });
   };
   const desk = SCENE_INFO[content.scene]?.kit === 'desk';
   const talk = SCENE_INFO[content.scene]?.kit === 'talk';
@@ -444,6 +463,15 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       )}
       {!talk && wrongBox}
       {s.holding && <p className="flex items-center gap-2 rounded-xl bg-brand-soft px-3 py-2 text-[14px] text-ink"><Hand className="size-4 text-brand" />{t('sim.holding', { name: name(s.holding).toLowerCase() })}</p>}
+      {/* Srini, 21 Dec 2026: a step whose button is missing from the screen must never trap a learner. Say so plainly and
+          let them move on (the step counts as done); HQ's "Check every simulator" lists the same problem to fix. */}
+      {stuck && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#F5C26B] bg-[#FFF8EB] px-3 py-2.5 text-[14px] text-[#7A4B00]">
+          <TriangleAlert className="size-5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">{t('ob6.stuck')}</span>
+          <Button size="sm" onClick={skipStuck}>{t('ob6.stuckSkip')}</Button>
+        </div>
+      )}
 
       {talk && <Talk scene={content.scene} state={s} line={step.type === 'choose' ? step.line || null : null} />}
       {talk && wrongBox}
