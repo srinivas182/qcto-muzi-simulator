@@ -32,4 +32,19 @@ describe('SC-1 simulator health', () => {
     expect(await screen.findByText('Simulator editing is on')).toBeInTheDocument();
     expect(fetch.mock.calls.some(([u, i]) => String(u).endsWith('/simulator-health/editing') && (i as RequestInit | undefined)?.method === 'PUT')).toBe(true);
   });
+
+  it('SC-2: HQ plays a live simulator as a learner gets it; guided mode marks the step for the browser check', async () => {
+    mockApi({ '/platform/simulator-health': () => health(true) },
+      session({ area: 'platform', permissions: ['content.review'], navigation: nav('hq.simulators.health'), tenant: null }));
+    renderAt('/hq/simulators/health/s1?mode=guided');
+    expect(await screen.findByRole('heading', { name: /TS-S01 · A PC won’t boot/ })).toBeInTheDocument();
+    expect(screen.getByText(/Simulator 1 of 2/)).toBeInTheDocument();
+    const step = document.querySelector('[data-sim-step]');
+    expect(step?.getAttribute('data-sim-step')).toBe('cause');
+    expect(step?.getAttribute('data-sim-type')).toBe('choose');
+    fireEvent.click(document.querySelector('[data-sim-right]') as HTMLElement);
+    expect(await screen.findByText('Finished: every step worked.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next simulator/ }));
+    expect(await screen.findByRole('heading', { name: /TS-S33/ })).toBeInTheDocument();
+  });
 });
