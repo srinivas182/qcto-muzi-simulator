@@ -28,8 +28,8 @@ export default function Programmes() {
 
       {flagged && held.length === 0 && (
         <Card className="mb-6 flex flex-wrap items-center gap-3 border-[#F5C26B] bg-[#FFF8EB] p-4">
-          <p className="min-w-0 flex-1 text-[14px] text-[#7A4B00]">{t('cat.noSeats')}</p>
-          <Link to="/admin/licences" className="text-[14px] font-semibold text-brand hover:underline">{t('cat.getSeats')}</Link>
+          <p className="min-w-0 flex-1 text-[14px] text-[#7A4B00]">{t('acs.noSeats')}</p>
+          <Link to="/admin/licences" className="text-[14px] font-semibold text-brand hover:underline">{t('acs.getSeats')}</Link>
         </Card>
       )}
       {list.isPending ? (
@@ -47,8 +47,8 @@ export default function Programmes() {
                     <Card className="flex h-full flex-col p-5 transition group-hover:-translate-y-0.5 group-hover:border-brand/40 group-hover:shadow-lg">
                       <span className="flex items-center gap-2">
                         <span className="w-fit rounded-lg bg-brand-soft px-2 py-1 font-mono text-[12px] font-bold text-brand">{p.prefix}</span>
-                        {p.held === true && <span className="rounded-full bg-[#E8F7EF] px-2 py-0.5 text-[12px] font-semibold text-[#0E7C66]">{t('cat.inPlan')}</span>}
-                        {p.held === false && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[12px] font-semibold text-muted">{t('cat.canAdd')}</span>}
+                        {p.held === true && <span className="rounded-full bg-[#E8F7EF] px-2 py-0.5 text-[12px] font-semibold text-[#0E7C66]">{t('acs.inPlan')}</span>}
+                        {p.held === false && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[12px] font-semibold text-muted">{t('acs.canAdd')}</span>}
                       </span>
                       <h3 className="mt-3 text-[16px] font-bold leading-snug text-ink">{p.title}</h3>
                       <p className="mt-1 line-clamp-2 text-[14px] text-muted">{p.summary}</p>

@@ -468,8 +468,8 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       {stuck && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#F5C26B] bg-[#FFF8EB] px-3 py-2.5 text-[14px] text-[#7A4B00]">
           <TriangleAlert className="size-5 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1">{t('sim.stuck')}</span>
-          <Button size="sm" onClick={skipStuck}>{t('sim.stuckSkip')}</Button>
+          <span className="min-w-0 flex-1">{t('ob6.stuck')}</span>
+          <Button size="sm" onClick={skipStuck}>{t('ob6.stuckSkip')}</Button>
         </div>
       )}
 
