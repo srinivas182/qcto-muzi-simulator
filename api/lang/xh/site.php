@@ -159,4 +159,13 @@ return [
     'emp_progs_sub' => 'Nganye ikhokelela kwisatifikethi somsebenzi se-QCTO.',
     'about_title' => 'Malunga ne-:academy',
     'about_where' => 'Apho siqeqesha khona',
+    // WT-4: a centre's own page.
+    'centre_lead' => 'I-:centre liziko loqeqesho le-:academy.',
+    'centre_apply' => 'Faka isicelo sokufunda apha',
+    'centre_visit' => 'Sityelele',
+    'centre_address' => 'Idilesi',
+    'centre_hours' => 'Kuvulwa',
+    'centre_phone' => 'Umnxeba',
+    'centre_programmes' => 'Iinkqubo kweli ziko',
+    'centre_none' => 'Sibuze ukuba zeziphi iinkqubo eziqala apha ngokulandelayo.',
 ];

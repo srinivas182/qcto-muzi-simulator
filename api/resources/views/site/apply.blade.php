@@ -51,6 +51,7 @@
         @if ($opening)<input type="hidden" name="programme" value="{{ $opening->programme->code }}"><p class="ap-fixed">{{ $opening->programme->title }}</p>@else{!! $sel !!}@endif</div>
       <input type="hidden" name="heard_from" value="{{ $o('heard_from') }}">
       <input type="hidden" name="opening" value="{{ $o('opening') }}">
+      <input type="hidden" name="centre_id" value="{{ $o('centre_id') }}">
       <div class="f {{ $e('id_photo') ? 'bad' : '' }}"><label for="id_photo">{{ $t('f_id_photo') }}</label>
         <label class="ap-drop" for="id_photo">
           <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M14 10h4M14 13h3M6.5 16h5"/></svg>

@@ -268,7 +268,7 @@ final class ProviderSite
         }
 
         return $site + ['list' => $list, 'try' => $draft ? (bool) ($site['taster']['enabled'] ?? true) : $taster !== null, 'brand' => $this->branding->present($tenant), 'stats' => ($site['show_stats'] ?? true) ? $this->stats() : null,
-            'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray()];
+            'centres' => Centre::query()->orderBy('name')->get(['id', 'name'])->toArray(), 'centre_pages' => CentrePages::listed()]; // WT-4: centres with their own page
     }
 
     /**

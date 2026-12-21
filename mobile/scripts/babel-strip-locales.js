@@ -28,7 +28,7 @@ const WEB_ONLY_KEYS = ['sim.mic.', 'sim.ar.', 'sim.explore.', 'sim.talk.ring', '
   // P2b-3: the web Rewards page (league, strengths, badges, weekly goal); the app shows level, streak and stars.
   'rw.league', 'rw.badge', 'rw.st.', 'rw.strengths', 'rw.week', 'rw.xp',
   // SC-1: HQ's Simulator health menu item (HQ is on the web only).
-  'nav.hq.simulators.health'];
+  'nav.hq.simulators.health', 'nav.hq.websites', 'nav.admin.centresite'];
 /**
  * C5: single web-only keys inside shared prefixes, matched exactly (a prefix like 'sim.at' would also catch a
  * future 'sim.atRisk'): the 3D tip and parts toggles, Explore the bench, and the web runner's extra lines; and (M1)

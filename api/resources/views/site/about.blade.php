@@ -24,7 +24,7 @@
 <section class="sec sec-mist"><div class="w split">
   <div>
     <h2>{{ $t('about_where') }}</h2>
-    @if (($site['centres'] ?? []) !== [])<ul class="ticks" style="margin-top:22px">@foreach ($site['centres'] as $centre)<li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><div><b>{{ $centre['name'] }}</b></div></li>@endforeach</ul>@endif
+    @if (($site['centre_pages'] ?? []) !== [])<ul class="ticks" style="margin-top:22px">@foreach ($site['centre_pages'] as $centre)<li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><div><b><a href="{{ $u('/centres/'.$centre['slug']) }}" style="color:inherit">{{ $centre['name'] }}</a></b>@if ($centre['page']['hours'] !== '')<p>{{ $centre['page']['hours'] }}</p>@endif</div></li>@endforeach</ul>@endif
     @if ($c['address'])<p class="lead" style="margin-top:18px">{{ $c['address'] }}</p>@endif
   </div>
   <div>

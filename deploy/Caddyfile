@@ -53,7 +53,7 @@
 			php_server
 		}
 		# Sprint 10: each provider's public website (server-rendered); without one, / goes on to sign-in.
-		@site path / /programmes/* /openings /openings/* /employers /about /apply /apply/* /terms /privacy /sitemap.xml /robots.txt
+		@site path / /programmes/* /openings /openings/* /employers /about /centres/* /apply /apply/* /terms /privacy /sitemap.xml /robots.txt
 		handle @site {
 			php_server
 		}

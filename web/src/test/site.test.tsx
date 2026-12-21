@@ -25,6 +25,22 @@ const page: ApplicationsPage = {
 };
 
 describe('Provider website (Sprint 10)', () => {
+  it('WT-4: a centre manager writes their centre page', async () => {
+    const puts: unknown[] = [];
+    mockApi({
+      '/centre-pages': { data: [{ id: 'c2', name: 'Pinetown', url: 'https://ubuntu.julocodesimulators.com/centres/pinetown', page: { show: true, about: '', hours: '', whatsapp: '', photo: null } }] },
+      '/centre-pages/c2': (init?: RequestInit) => { puts.push(JSON.parse(String(init?.body))); return { data: { show: true, about: 'Next to the taxi rank.', hours: 'Mon–Fri', whatsapp: '', photo: null } }; },
+    }, session({ permissions: ['centres.page'], navigation: nav('admin', 'admin.centresite') }));
+    renderAt('/admin/centresite');
+    expect(await screen.findByRole('heading', { name: 'Pinetown' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View page' })).toHaveAttribute('href', 'https://ubuntu.julocodesimulators.com/centres/pinetown');
+    fireEvent.change(screen.getByLabelText('About this centre (leave an empty line between paragraphs)'), { target: { value: 'Next to the taxi rank.' } });
+    fireEvent.change(screen.getByLabelText('Opening hours, e.g. Mon–Fri 08:00–17:00'), { target: { value: 'Mon–Fri' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(puts).toEqual([{ show: true, about: 'Next to the taxi rank.', hours: 'Mon–Fri', whatsapp: '', photo: null }]));
+    expect(await screen.findByText('Saved. It’s live on your website.')).toBeInTheDocument();
+  });
+
   it('WT-3: reorders and hides home page sections, and writes for employers and the about page', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const puts: { draft: Record<string, unknown> }[] = [];

@@ -160,4 +160,13 @@ return [
     'emp_progs_sub' => 'Each leads to a QCTO occupational certificate.',
     'about_title' => 'About :academy',
     'about_where' => 'Where we train',
+    // WT-4: a centre's own page.
+    'centre_lead' => ':centre is a training centre of :academy.',
+    'centre_apply' => 'Apply to study here',
+    'centre_visit' => 'Visit us',
+    'centre_address' => 'Address',
+    'centre_hours' => 'Open',
+    'centre_phone' => 'Phone',
+    'centre_programmes' => 'Programmes at this centre',
+    'centre_none' => 'Ask us which programmes start here next.',
 ];
