@@ -9,6 +9,10 @@ return [
     // 13 Dec 2026: importing a curriculum launches the programme by itself (ProgrammeLaunch). Off only in tests
     // that check the import on its own.
     'auto_launch' => (bool) env('CONTENT_AUTO_LAUNCH', true),
+
+    // SC-1: simulators can be edited in HQ only when HQ unlocks editing (SimulatorLock); this is the default before
+    // HQ chooses. Off on live sites; tests switch it on.
+    'simulator_editing' => (bool) env('SIMULATOR_EDITING', false),
     'limits' => [
         // kind => [max KB, allowed MIME types]
         'image' => [400, ['image/jpeg', 'image/png', 'image/webp']],

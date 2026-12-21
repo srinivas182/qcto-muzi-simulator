@@ -8,6 +8,7 @@ use App\Learning\ScenarioContent;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
@@ -99,6 +100,36 @@ final class ScenarioStudioTest extends AccessTestCase
         $reworded = self::SCENARIO;
         $reworded['steps'][0]['prompt'] = 'Switch it off safely.';
         $this->hq('PATCH', "/activities/{$id}", ['scenario' => $reworded])->assertJsonPath('data.review', [])->assertJsonPath('data.has_draft', true);
+    }
+
+    public function test_simulators_are_locked_on_a_live_site_until_hq_unlocks_editing_and_hq_sees_every_simulator_with_its_reports(): void
+    {
+        $id = $this->scenario();
+        $this->hq('PATCH', "/activities/{$id}", ['scenario' => self::SCENARIO])->assertOk()->assertJsonPath('data.locked', false);
+
+        // A live site: editing is off until HQ turns it on (SC-1).
+        config(['content.simulator_editing' => false]);
+        $this->hq('GET', "/activities/{$id}")->assertOk()->assertJsonPath('data.locked', true);
+        $this->hq('PATCH', "/activities/{$id}", ['title' => 'Renamed'])->assertUnprocessable()->assertJsonValidationErrors('locked');
+        $this->hq('POST', "/activities/{$id}/publish", [], $this->publisher)->assertUnprocessable()->assertJsonValidationErrors('locked');
+        $this->hq('POST', '/programmes/technical-support/activities', ['kind' => 'scenario', 'title' => 'New', 'outcomes' => ['TS-2.2']])->assertUnprocessable();
+        // Lessons are not simulators: still editable.
+        $this->hq('POST', '/programmes/technical-support/activities', ['kind' => 'lesson', 'title' => 'Safety', 'outcomes' => ['TS-2.2']])->assertCreated();
+
+        // Only someone who manages settings can unlock it; it is audited.
+        $this->hq('PUT', '/simulator-health/editing', ['editing' => true])->assertForbidden();
+        [, $admin] = $this->person(null, 'super_admin');
+        $this->hq('PUT', '/simulator-health/editing', ['editing' => true], $admin)->assertOk()->assertJsonPath('data.locked', false);
+        $this->hq('PATCH', "/activities/{$id}", ['title' => 'Renamed'])->assertOk();
+        $this->assertTrue(app(TenantContext::class)->runAs(null, fn () => DB::table('audit_logs')->where('action', 'platform.setting_saved')->exists(), platform: true));
+
+        // Simulator health lists every simulator of every live programme, with open reports and whether HQ changed it.
+        $health = $this->hq('GET', '/simulator-health')->assertOk()->assertJsonPath('data.locked', false);
+        $ts = collect($health->json('data.programmes'))->firstWhere('code', 'technical-support');
+        $this->assertNotNull($ts);
+        $sim = collect($ts['simulators'])->firstWhere('id', $id);
+        $this->assertSame([true, 0], [$sim['edited'], $sim['reports']]);
+        $this->hq('PUT', '/simulator-health/editing', ['editing' => false], $admin)->assertOk()->assertJsonPath('data.locked', true);
     }
 
     public function test_ai_translates_only_the_scenario_text(): void

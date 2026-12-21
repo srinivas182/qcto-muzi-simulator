@@ -114,6 +114,7 @@ use App\Http\Controllers\Api\V1\Studio\FeedbackController;
 use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Studio\ProgrammeBuildController;
 use App\Http\Controllers\Api\V1\Studio\ReadinessController;
+use App\Http\Controllers\Api\V1\Studio\SimulatorHealthController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
 use App\Http\Controllers\Api\V1\Workplace\MentorController;
 use App\Models\ContentComment;
@@ -732,6 +733,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // HQ settings: the AI provider key, stored encrypted (Sprint 6.5a).
             Route::middleware('permission:settings.manage')->group(function (): void {
                 Route::get('/settings/ai', [AiSettingsController::class, 'show'])->name('settings.ai.show');
+                Route::put('/simulator-health/editing', [SimulatorHealthController::class, 'editing'])->middleware('throttle:10,1')->name('simulator-health.editing'); // SC-1
                 Route::put('/settings/ai', [AiSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.ai.update');
                 Route::post('/settings/ai/test', [AiSettingsController::class, 'test'])->middleware('throttle:5,1')->name('settings.ai.test');
                 Route::get('/settings/email', [MailSettingsController::class, 'show'])->name('settings.email.show'); // W11
@@ -782,6 +784,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:content.author|content.review|content.publish')->group(function (): void {
                 Route::get('/programmes/{programme}/activities', [LessonStudioController::class, 'index'])->name('programmes.activities');
                 Route::get('/programmes/{programme}/simulator-check', [LessonStudioController::class, 'simulatorCheck'])->middleware('throttle:20,1')->name('programmes.simulator-check');
+                Route::get('/simulator-health', [SimulatorHealthController::class, 'show'])->middleware('throttle:20,1')->name('simulator-health'); // SC-1
                 Route::get('/activities', [LessonStudioController::class, 'all'])->name('activities.index');
                 Route::get('/programmes/{programme}/production', [ProductionController::class, 'show'])->name('programmes.production');
                 // SME review queue and comments (Sprint 6.4c).

@@ -457,6 +457,8 @@ export type ScenarioI18n = Partial<Record<'zu' | 'xh' | 'af', {
 /** HQ Scenario Studio: a scenario's draft with everything the editor needs. */
 export interface StudioScenarioDetail extends StudioActivity {
   steps: number;
+  /** SC-1: simulators run as MCS built them; changing one needs HQ to unlock editing. */
+  locked?: boolean;
   draft: { scenario: ScenarioContent; i18n: ScenarioI18n; review: Partial<Record<ContentLocale, { by?: string; at?: string; ai?: boolean }>>; /** P2a-3: a coding job's checked stamp. */ checked?: string | null };
   problems: string[];
   outcome_details: { code: string; statement: string }[];

@@ -57,6 +57,7 @@ return [
         ['id' => 'hq.build', 'section' => 'Content', 'label' => 'Build a programme', 'icon' => 'wand-sparkles', 'path' => '/hq/build', 'permission' => 'content.author'], // B1
         ['id' => 'hq.templates', 'section' => 'Content', 'label' => 'Document templates', 'icon' => 'folder-check', 'path' => '/hq/templates', 'permission' => 'templates.manage'], // U7-1
         ['id' => 'hq.feedback', 'section' => 'Content', 'label' => 'Tester feedback', 'icon' => 'inbox', 'path' => '/hq/feedback', 'permission' => 'content.review'],
+        ['id' => 'hq.simulators.health', 'section' => 'Content', 'label' => 'Simulator health', 'icon' => 'list-checks', 'path' => '/hq/simulators/health', 'permission' => 'content.review'], // SC-1
         // 16 Dec 2026 ("HQ too hard"): the everyday menu is Programmes, Readiness, Build, Tester feedback; the specialist
         // studios sit under Tools, folded until opened (each is also one click from a programme's topic editor).
         ['id' => 'hq.trial', 'section' => 'Tools', 'label' => 'Presenter trial', 'icon' => 'clapperboard', 'path' => '/hq/trial', 'permission' => 'settings.manage'], // A3

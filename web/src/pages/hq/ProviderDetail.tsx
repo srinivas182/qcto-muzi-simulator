@@ -71,7 +71,7 @@ export default function ProviderDetail() {
             <h1 className="text-[26px] font-bold tracking-tight text-ink">{p.name}</h1>
             <Badge tone={STATUS_TONE[p.status]}>{t(`prov.status.${p.status}` as MessageKey)}</Badge>
           </div>
-          {host && <p className="mt-1 inline-flex items-center gap-1.5 text-[14px] text-muted"><Globe className="size-4" />{host}</p>}
+          {host && <a href={`https://${host}`} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1.5 text-[14px] font-semibold text-brand hover:underline"><Globe className="size-4" />{host}</a>}
           {p.status_reason && <p className="mt-1 text-[13px] text-muted">{t('prov.lastChange', { reason: p.status_reason, when: p.status_changed_at ? relativeTime(p.status_changed_at, locale) : '' })}</p>}
         </div>
         {manage && (

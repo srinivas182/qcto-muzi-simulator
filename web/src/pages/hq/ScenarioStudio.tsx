@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GitBranch, Languages, Plus, RotateCcw, Save, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, GitBranch, Languages, Lock, Plus, RotateCcw, Save, Sparkles, Trash2, Upload } from 'lucide-react';
 import {
   localiseScenario, type ContentLocale, type ScenarioContent, type ScenarioI18n, type ScenarioStep, type SimEffect, type SimMode, type StudioScenarioDetail, objectLabel, SCENE_INFO, TALK_MOMENTS } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
@@ -67,9 +67,10 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
   const isGit = SCENE_INFO[sc.scene]?.kit === 'git';
   // A passing check of exactly this job is recorded with the save (publishing needs it).
   const passed = isCode && check !== null && check.print === fingerprint(sc) && check.lines.every((l) => l.ok);
-  const author = can(session, 'content.author');
+  // SC-1: while simulators are locked the Studio is for testing and reviewing only.
+  const author = can(session, 'content.author') && !a.locked;
   const reviewer = can(session, 'content.review');
-  const publisher = can(session, 'content.publish');
+  const publisher = can(session, 'content.publish') && !a.locked;
   const objects = a.scenes[sc.scene] ?? [];
   const obj = (id: string) => objectLabel(sc.scene, id, 'en');
 
@@ -116,6 +117,13 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
         </div>
       </div>
 
+      {a.locked && (
+        <p role="note" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[14px] text-ink">
+          <Lock className="size-4 shrink-0 text-muted" aria-hidden />
+          <span className="min-w-0 flex-1">{t('shl.lockedStudio')}</span>
+          <Link to="/hq/simulators/health" className="font-semibold text-brand hover:underline">{t('shl.title')}</Link>
+        </p>
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label={t('ls.language')} className="inline-flex rounded-xl bg-surface-2 p-1">
           {LOCALES.map((l) => (

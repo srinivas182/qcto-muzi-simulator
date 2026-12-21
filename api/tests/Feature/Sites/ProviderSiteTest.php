@@ -140,6 +140,19 @@ final class ProviderSiteTest extends AccessTestCase
         $this->get($this->site('/', 'lebone.simuwork.test'))->assertOk()->assertSee('Lebone')->assertDontSee('Ubuntu');
     }
 
+    public function test_a_site_published_before_its_seats_still_shows_every_programme_the_academy_holds(): void
+    {
+        // Srini, 21 Dec 2026: Muzi Academy's site was made before its free-trial seats, so it said "0 programmes" and Apply
+        // had nothing to choose. Every programme with seats is on the site and in Apply, whatever the saved list says.
+        $this->publish();
+        app(TenantContext::class)->runAs(null, function (): void {
+            $t = Tenant::query()->findOrFail($this->ubuntu->id);
+            $t->forceFill(['site' => ['programmes' => []] + (array) $t->site])->save();
+        }, platform: true);
+        $this->get($this->site())->assertOk()->assertSee('Technical Support', false);
+        $this->get($this->site('/apply'))->assertOk()->assertSee('value="technical-support"', false);
+    }
+
     public function test_the_site_speaks_the_visitors_language(): void
     {
         $this->publish();

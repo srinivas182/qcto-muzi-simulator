@@ -138,6 +138,10 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
   const topicSize = here && steps ? steps.filter((x) => x.unit === here.unit).length : 0;
   const jobLocked = !!steps?.find((x) => x.key === `job:${sc.id}`)?.locked;
   const [contents, setContents] = useState(false);
+  // SC-1: "Report a problem" on any step of a run goes to HQ's feedback inbox with the step and the simulator.
+  const report = useCallback(async (step: string, text: string) => {
+    await api(`/learn/enrolments/${eid}/feedback`, { method: 'POST', body: { step, verdict: 'wrong', activity_id: sc.id, body: `Learner report: ${text}` } });
+  }, [eid, sc.id]);
   const back = stepKey ? <StepBar eid={eid} stepKey={stepKey} />
     : <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>;
 
@@ -158,7 +162,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
         </div>
         <ContentsDrawer eid={eid} at={stepKey} open={contents} onClose={() => setContents(false)} />
         <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}>
-          <SimRunner onStuck={(step, problem) => void api(`/learn/enrolments/${eid}/feedback`, { method: 'POST', body: { step, verdict: 'wrong', activity_id: sc.id, body: `Stuck on screen: ${problem}` } }).catch(() => undefined)} key={`g${show.n}`} content={sc.content} mode="practice" guided customer={null} audio={sc.audio} onMove={noop} onDone={onGuidedDone} onQuit={() => setShow(null)} />
+          <SimRunner onStuck={(step, problem) => void api(`/learn/enrolments/${eid}/feedback`, { method: 'POST', body: { step, verdict: 'wrong', activity_id: sc.id, body: `Stuck on screen: ${problem}` } }).catch(() => undefined)} onReport={report} key={`g${show.n}`} content={sc.content} mode="practice" guided customer={null} audio={sc.audio} onMove={noop} onDone={onGuidedDone} onQuit={() => setShow(null)} />
         </ServerRunContext>
       </div>
     );
@@ -227,7 +231,7 @@ function Play({ eid, sc }: { eid: string; sc: LearnScenario }) {
           </div>
         )}
         <ServerRunContext value={serverRunVia(`/learn/enrolments/${eid}/scenarios/${sc.id}/run`, api)}><FinalCodeContext value={finalCode}><AiJobContext value={sc.ai_practice && run.mode === 'practice' && navigator.onLine ? aiJob : null}><AiAutoContext value={aiAuto && run.n === 1 && run.mode === 'practice' ? aiAuto : null}>
-          <SimRunner onStuck={(step, problem) => void api(`/learn/enrolments/${eid}/feedback`, { method: 'POST', body: { step, verdict: 'wrong', activity_id: sc.id, body: `Stuck on screen: ${problem}` } }).catch(() => undefined)} key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={quit} />
+          <SimRunner onStuck={(step, problem) => void api(`/learn/enrolments/${eid}/feedback`, { method: 'POST', body: { step, verdict: 'wrong', activity_id: sc.id, body: `Stuck on screen: ${problem}` } }).catch(() => undefined)} onReport={report} key={run.n} content={sc.content} mode={run.mode} coach={coach} roleplay={sc.roleplay && navigator.onLine ? roleplay : undefined} customer={sc.content.job?.customer ?? null} audio={sc.audio} onMove={onMove} onDone={onDone} onQuit={quit} />
         </AiAutoContext></AiJobContext></FinalCodeContext></ServerRunContext>
       </div>
       </div>

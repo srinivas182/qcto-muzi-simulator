@@ -16,6 +16,7 @@ use App\Learning\LessonContent;
 use App\Learning\LessonStudio;
 use App\Learning\ScenarioContent;
 use App\Learning\ScenarioStudio;
+use App\Learning\SimulatorLock;
 use App\Models\Activity;
 use App\Models\ContentAsset;
 use App\Models\Programme;
@@ -119,6 +120,7 @@ final class LessonStudioController extends Controller
             'minutes' => ['sometimes', 'integer', 'min:1', 'max:120'], 'weight' => ['sometimes', 'integer', 'min:1', 'max:10'], 'required' => ['sometimes', 'boolean'],
             'outcomes' => ['required', 'array', 'min:1', 'max:12'], 'outcomes.*' => ['string', 'max:20'],
         ]);
+        $data['kind'] === Activity::SCENARIO && app(SimulatorLock::class)->assertOpen();
         $letter = $data['kind'] === Activity::SCENARIO ? 'S' : 'L';
         $n = Activity::query()->where('programme_version_id', $version->id)->where('kind', $data['kind'])->count() + 1;
         do {
@@ -149,6 +151,7 @@ final class LessonStudioController extends Controller
 
     public function update(Request $request, Activity $activity): JsonResponse
     {
+        $this->simulatorsOpen($activity);
         $input = $request->validate([
             'title' => ['sometimes', 'string', 'max:200'], 'summary' => ['sometimes', 'nullable', 'string', 'max:500'],
             'minutes' => ['sometimes', 'integer', 'min:1', 'max:120'], 'weight' => ['sometimes', 'integer', 'min:1', 'max:10'], 'required' => ['sometimes', 'boolean'],
@@ -288,6 +291,7 @@ final class LessonStudioController extends Controller
     /** W11: a whole simulator from one description; created as an AI draft for preview, review and publishing. */
     public function describe(Request $request, Programme $programme): JsonResponse
     {
+        app(SimulatorLock::class)->assertOpen();
         $data = $request->validate(['description' => ['required', 'string', 'min:20', 'max:1500']]);
 
         return response()->json(['data' => $this->detail($this->scenarios->fromDescription($programme, $data['description'], $this->actor($request)))], 201);
@@ -296,6 +300,7 @@ final class LessonStudioController extends Controller
     /** W11: improve a simulator's draft with feedback, instead of starting again. */
     public function improve(Request $request, Activity $activity): JsonResponse
     {
+        $this->simulatorsOpen($activity);
         abort_unless($activity->kind === Activity::SCENARIO, 422, 'Only simulators can be improved this way.');
         $data = $request->validate(['feedback' => ['required', 'string', 'min:10', 'max:1500']]);
 
@@ -304,6 +309,7 @@ final class LessonStudioController extends Controller
 
     public function translate(Request $request, Activity $activity): JsonResponse
     {
+        $this->simulatorsOpen($activity);
         $data = $request->validate(['locales' => ['required', 'array', 'min:1'], 'locales.*' => [Rule::in(LessonContent::LOCALES)]]);
         /** @var list<string> $locales */
         $locales = array_values($data['locales']);
@@ -326,6 +332,7 @@ final class LessonStudioController extends Controller
 
     public function publish(Request $request, Activity $activity): JsonResponse
     {
+        $this->simulatorsOpen($activity);
         $done = $activity->kind === Activity::SCENARIO ? $this->scenarios->publish($activity, $this->actor($request)) : $this->studio->publish($activity, $this->actor($request));
 
         return response()->json(['data' => $this->detail($done)]);
@@ -357,6 +364,12 @@ final class LessonStudioController extends Controller
         ];
     }
 
+    /** SC-1: a simulator is changed only while HQ has editing unlocked. */
+    private function simulatorsOpen(Activity $a): void
+    {
+        $a->kind === Activity::SCENARIO && app(SimulatorLock::class)->assertOpen();
+    }
+
     /** @return array<string, mixed> */
     private function detail(Activity $a): array
     {
@@ -371,6 +384,7 @@ final class LessonStudioController extends Controller
                 'lessons' => Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::LESSON)->orderBy('position')->get(['code', 'title'])->all(),
                 'scenes' => ScenarioContent::scenes(),
                 'ai_ready' => app(Claude::class)->configured(),
+                'locked' => app(SimulatorLock::class)->locked(), // SC-1
                 // W11: the description it was made from, and the feedback applied since.
                 'prompt' => ((array) ($a->draft ?? $a->content ?? []))['prompt'] ?? null,
                 'feedback' => array_values((array) (((array) ($a->draft ?? $a->content ?? []))['feedback'] ?? [])),
