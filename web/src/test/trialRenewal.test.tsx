@@ -41,6 +41,7 @@ describe('CP-5 free trial and renewal', () => {
     expect(within(screen.getByRole('region', { name: 'Soweto' })).getAllByLabelText('Seats')[2]).toBeDisabled();
     expect(screen.getByText('Available after the trial')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' })); // WT-2: keep the recommended website design
     fireEvent.click(await screen.findByLabelText('I accept the terms of service.'));
     fireEvent.click(screen.getByLabelText(/I agree that my academy/));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Start my free trial' })).toBeEnabled());
@@ -51,6 +52,7 @@ describe('CP-5 free trial and renewal', () => {
     const sent = post(calls, '/signup');
     expect(sent.payment).toBe('trial');
     expect(sent.cart).toHaveLength(2);
+    expect(sent.website.layout).toBeTruthy();
   });
 
   it('turns a trial into the paid plan from Plan & seats with changed seats', async () => {

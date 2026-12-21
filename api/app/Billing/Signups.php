@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Billing;
 
 use App\Audit\AuditLogger;
+use App\Branding\BrandingService;
 use App\Identity\InvitationService;
 use App\Models\BillingSetting;
 use App\Models\Invitation;
@@ -13,6 +14,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\SignupDecided;
 use App\Notifications\SignupLink;
+use App\Sites\ProviderSite;
 use App\Tenancy\ProviderAdmin;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantResolver;
@@ -80,7 +82,7 @@ final class Signups
     /**
      * Price the form and save it. An HQ link creates the academy at once; a public sign-up waits for HQ.
      *
-     * @param  array{academy: array<string, mixed>, name: string, email: string, phone?: string|null, password?: string|null, payment?: string, centres: list<array{ref: string, name: string, town?: string|null}>, cart: list<array<string, mixed>>}  $data
+     * @param  array{academy: array<string, mixed>, name: string, email: string, phone?: string|null, password?: string|null, payment?: string, website?: array<string, mixed>, centres: list<array{ref: string, name: string, town?: string|null}>, cart: list<array<string, mixed>>}  $data
      */
     public function submit(?Signup $link, array $data): Signup
     {
@@ -110,7 +112,7 @@ final class Signups
             $signup = $link ?? new Signup(['source' => Signup::PUBLIC]);
             $signup->fill([
                 'status' => Signup::PENDING, 'email' => $email, 'name' => $data['name'],
-                'academy' => ['name' => trim((string) $data['academy']['name']), 'slug' => $slug] + array_filter(array_intersect_key($data['academy'], array_flip(['registration_number', 'accreditation_number', 'vat_number', 'address'])) + ['phone' => $data['phone'] ?? null]),
+                'academy' => ['name' => trim((string) $data['academy']['name']), 'slug' => $slug] + array_filter(array_intersect_key($data['academy'], array_flip(['registration_number', 'accreditation_number', 'vat_number', 'address'])) + ['phone' => $data['phone'] ?? null, 'website' => $data['website'] ?? null]),
                 // OB-1: the admin's chosen password, hashed, until the academy (and the admin account) exists
                 'admin_password' => isset($data['password']) && $data['password'] !== '' ? Hash::make((string) $data['password']) : $signup->admin_password,
                 'centres' => $data['centres'], 'cart' => $cart, 'quote' => $quote, 'trial' => $trial, 'submitted_at' => now(),
@@ -148,6 +150,8 @@ final class Signups
                 'contact_phone' => $academy['phone'] ?? null, 'payment_terms' => $onAccount ? ['mode' => 'on_account', 'days' => 30] : ['mode' => 'pay_first', 'days' => 0],
             ], (string) ($signup->name ?? $academy['name']), $signup->email, $actor, mainCampus: false);
             $tenant = $created['tenant'];
+            // WT-2: the website design and colours chosen at sign-up; the starter site was published with the tenant.
+            $this->applyWebsite($tenant, (array) ($academy['website'] ?? []));
             // OB-1: the admin chose a password and proved the email with a code at sign-up, so the account is ready now.
             if ($signup->admin_password !== null) {
                 $this->context->runAs($tenant, function () use ($signup): void {
@@ -167,6 +171,22 @@ final class Signups
             $this->platformAudit('signups.approved', $signup, ['tenant' => $tenant->slug, 'on_account' => $onAccount], $actor);
 
             return $signup;
+        });
+    }
+
+    /** @param array<string, mixed> $website */
+    private function applyWebsite(Tenant $tenant, array $website): void
+    {
+        $layout = $website['layout'] ?? null;
+        $colours = array_filter(['primary' => $website['primary'] ?? null, 'accent' => $website['accent'] ?? null], 'is_string');
+        $this->context->runAs($tenant, function () use ($tenant, $layout, $colours): void {
+            if ($colours !== []) {
+                app(BrandingService::class)->update($tenant, $colours + (isset($colours['primary']) ? ['nav' => $colours['primary']] : []));
+            }
+            if (is_string($layout) && in_array($layout, ProviderSite::THEMES, true) && is_array($tenant->site)) {
+                $tenant->site = ['layout' => $layout] + $tenant->site;
+                $tenant->save();
+            }
         });
     }
 

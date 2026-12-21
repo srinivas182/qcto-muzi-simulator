@@ -8,6 +8,7 @@ use App\Audit\AuditLogger;
 use App\Billing\PlanPricing;
 use App\Billing\PriceList;
 use App\Billing\Signups;
+use App\Branding\BrandingService;
 use App\Http\Controllers\Controller;
 use App\Identity\OtpService;
 use App\Identity\PhoneNumber;
@@ -17,6 +18,8 @@ use App\Models\Signup;
 use App\Models\User;
 use App\Platform\AddressLookup;
 use App\Programmes\Readiness;
+use App\Sites\ProviderSite;
+use App\Sites\SitePages;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -57,6 +60,44 @@ final class SignupController extends Controller
     }
 
     /** South African address suggestions while typing (OpenStreetMap / Geoapify / LocationIQ as HQ set them). */
+    /**
+     * WT-2: the website the academy will get, in the design it is looking at, before it signs up: its name, colours and
+     * chosen programmes with the starter text. Rendered by the same pages as the live site; nothing is saved.
+     */
+    public function websitePreview(Request $request, ProviderSite $sites, SitePages $pages): JsonResponse
+    {
+        $data = $request->validate(self::websiteRules() + [
+            'name' => ['required', 'string', 'min:2', 'max:120'], 'page' => ['sometimes', 'in:home,programme'],
+            'programmes' => ['sometimes', 'array', 'max:'.ProviderSite::MAX_PROGRAMMES], 'programmes.*' => ['string', 'max:40'],
+        ]);
+        $w = (array) ($data['website'] ?? []);
+        ['tenant' => $tenant, 'site' => $site] = $sites->preview((string) $data['name'], (string) ($w['layout'] ?? 'jacaranda'), array_values((array) ($data['programmes'] ?? [])),
+            (string) ($w['primary'] ?? '#4B45D6'), (string) ($w['accent'] ?? '#C9A24B'));
+        $page = ($data['page'] ?? 'home') === 'programme' && $site['list'] !== [] ? 'programme' : 'home';
+        $html = $pages->render($tenant, $site, $page, 'en', $page === 'programme' ? ['p' => $site['list'][0]] : ['openings' => collect()], preview: true);
+
+        return response()->json(['data' => ['html' => $html, 'page' => $page]]);
+    }
+
+    /**
+     * WT-2: the website design and colours chosen at sign-up. The main colour must keep white text readable (as in
+     * Branding).
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function websiteRules(): array
+    {
+        return [
+            'website' => ['sometimes', 'array'], 'website.layout' => ['sometimes', 'in:'.implode(',', ProviderSite::THEMES)],
+            'website.primary' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/', function (string $attr, mixed $v, \Closure $fail): void {
+                if (is_string($v) && BrandingService::contrastWithWhite($v) < 4.5) {
+                    $fail('This colour is too light for white text. Choose a darker shade.');
+                }
+            }],
+            'website.accent' => ['sometimes', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ];
+    }
+
     public function address(Request $request, AddressLookup $lookup): JsonResponse
     {
         $data = $request->validate(['q' => ['required', 'string', 'min:3', 'max:120']]);
@@ -153,7 +194,7 @@ final class SignupController extends Controller
             'phone' => ['required', 'string', 'max:30'], 'email_code' => [$link === null ? 'required' : 'nullable', 'string', 'max:10'], 'phone_code' => ['required', 'string', 'max:10'],
             'password' => ['required', 'string', 'min:10', 'max:200', 'confirmed'], 'payment' => ['sometimes', 'in:trial,pay'],
             'consents' => ['required', 'array'], 'consents.terms' => ['accepted'], 'consents.popia_processing' => ['accepted'],
-        ]);
+        ] + self::websiteRules());
         // OB-1: the codes prove the email and the mobile number belong to the person signing up.
         $otp = app(OtpService::class);
         $phone = self::mobile((string) $data['phone']) ?? throw ValidationException::withMessages(['phone' => 'Enter a mobile number: pick the country and type the number, e.g. 082 123 4567.']);

@@ -146,6 +146,30 @@ final class SignupTest extends AccessTestCase
         $this->assertSame(PlanOrder::PAID, $this->in($tenant, fn () => PlanOrder::query()->sole()->status));
     }
 
+    public function test_wt2_the_academy_previews_its_website_designs_and_the_chosen_one_is_live_on_day_one(): void
+    {
+        // The preview is the real page in the chosen design, with the academy's name, colours and programmes. Nothing is saved.
+        $preview = $this->fresh()->postJson($this->url('/signup/website-preview', self::HQ), ['name' => 'Kasi Skills Academy', 'programmes' => ['technical-support'],
+            'website' => ['layout' => 'vivid', 'primary' => '#0B5D4B', 'accent' => '#F2B33D']])->assertOk()->assertJsonPath('data.page', 'home')->json('data.html');
+        foreach (['class="t-vivid themed is-home"', 'Kasi Skills Academy', 'Technical Support', '--p:#0B5D4B', 'noindex', 'Developed and Maintained by Mayura Consultancy Services'] as $part) {
+            $this->assertStringContainsString($part, (string) $preview);
+        }
+        $this->fresh()->postJson($this->url('/signup/website-preview', self::HQ), ['name' => 'Kasi Skills Academy', 'programmes' => ['technical-support'], 'page' => 'programme'])
+            ->assertOk()->assertJsonPath('data.page', 'programme')->assertSee('What you will be able to do');
+        $this->fresh()->postJson($this->url('/signup/website-preview', self::HQ), ['name' => 'Kasi', 'website' => ['layout' => 'bold']])->assertUnprocessable()->assertJsonValidationErrors('website.layout');
+        $this->fresh()->postJson($this->url('/signup/website-preview', self::HQ), ['name' => 'Kasi', 'website' => ['primary' => '#F5F5F5']])->assertUnprocessable()->assertJsonValidationErrors('website.primary');
+        $this->assertFalse(Tenant::query()->where('slug', 'kasi-skills-academy')->exists());
+
+        // Signing up with a design: the academy's site opens in it, in its colours, on day one.
+        $token = $this->token();
+        $this->fresh()->postJson($this->url("/signup/link/{$token}", self::HQ), $this->form(email: null) + ['website' => ['layout' => 'corporate', 'primary' => '#0B5D4B', 'accent' => '#F2B33D']])->assertCreated();
+        $tenant = $this->tenant('kasi-skills-academy');
+        $this->assertSame('corporate', $tenant->site['layout'] ?? null);
+        $this->assertNotNull($tenant->site_published_at);
+        $this->assertSame('#0B5D4B', $tenant->branding['primary'] ?? null);
+        $this->assertSame('#F2B33D', $tenant->branding['accent'] ?? null);
+    }
+
     public function test_public_sign_up_waits_for_hq_and_on_account_opens_at_once(): void
     {
         $this->fresh()->postJson($this->url('/signup', self::HQ), $this->form())->assertNotFound(); // closed by default
