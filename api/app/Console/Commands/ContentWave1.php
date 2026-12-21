@@ -24,7 +24,7 @@ final class ContentWave1 extends Command
     {
         foreach ($wave->load($this->argument('programme') ? (string) $this->argument('programme') : null) as $code => $c) {
             $this->info(sprintf('%s: %d lessons, %d simulators, %d question banks (drafts) added; %d already there', $code, $c['lessons'], $c['scenarios'], $c['tests'], $c['skipped'])
-                .($c['refreshed'] > 0 ? sprintf('; %d simulators brought up to date with their files', $c['refreshed']) : ''));
+                .($c['refreshed'] > 0 ? sprintf('; %d simulators and lessons brought up to date with their files', $c['refreshed']) : ''));
         }
         // 16 Dec 2026: link the content to the published curriculum's unit standards from the MCS map on every deploy,
         // so a curriculum imported before the map (or content loaded after the launch) shows in its topics.

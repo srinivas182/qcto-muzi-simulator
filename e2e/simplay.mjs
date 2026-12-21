@@ -11,7 +11,7 @@ export const ENGINE = new Set(['code', 'git', 'logs', 'biz', 'cli', 'build', 'wi
 /**
  * @param {import('playwright').Page} page
  * @param {string} url the simulator's play page
- * @param {{ kit: string, variant: string | null, steps: number }} sim
+ * @param {{ kit?: string, variant: string | null, steps?: number }} sim  (no kit: found out on the page)
  * @returns {Promise<{ ok: boolean, step: string | null, problem: string | null }>}
  */
 export async function playOne(page, url, sim) {
@@ -22,10 +22,11 @@ export async function playOne(page, url, sim) {
     await page.goto(url);
     const root = page.locator('[data-sim-step]');
     const opened = await Promise.race([
-      root.first().waitFor({ timeout: 20_000 }).then(() => 'runner'),
-      page.locator('[data-sim-done]').waitFor({ timeout: 20_000 }).then(() => 'done'),
+      root.first().waitFor({ timeout: sim.kit ? 20_000 : 10_000 }).then(() => 'runner'),
+      page.locator('[data-sim-done]').waitFor({ timeout: sim.kit ? 20_000 : 10_000 }).then(() => 'done'),
     ]).catch(() => null);
-    if (ENGINE.has(sim.kit)) {
+    // An engine kit draws its own screen (no step markers); a kit that is not known here is treated the same way.
+    if (ENGINE.has(sim.kit) || (opened === null && !sim.kit)) {
       // An engine kit draws its own screen: it must open with no errors and show something to do.
       await page.waitForTimeout(800);
       if (errors.length) return { ok: false, step: null, problem: `page error: ${errors[0]}` };

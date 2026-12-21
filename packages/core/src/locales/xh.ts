@@ -6029,6 +6029,11 @@ const xh: Messages = {
   'wd.hq.waiting': "Iinguqu zilindile",
   'wd.hq.published': "Ipapashiwe",
   'wd.hq.open': "Vula",
+  'sim.report': "Xela ingxaki",
+  'sim.reportWhat': "Yintoni engahambanga kakuhle kweli nyathelo?",
+  'sim.reportSend': "Thumela ingxelo",
+  'sim.reportSent': "Enkosi. I-HQ inayo ingxelo yakho kwaye iya kuyilungisa.",
+  'sim.reportFailed': "Ayikwazanga ukuthumela. Jonga uqhagamshelo lwakho uzame kwakhona.",
 };
 
 export default xh;

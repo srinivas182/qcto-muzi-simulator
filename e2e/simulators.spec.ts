@@ -1,0 +1,43 @@
+// SC-2 (Srini, 21 Dec 2026: "make sure we fix simulators before they login as student and test"): HQ plays a sample of
+// the live simulators in a real browser against the stack under test, on a computer and on a phone, the way a learner
+// does: every step is done by tapping or typing what is on the screen (guided mode marks the step on the page). The
+// full run over every simulator and every cause is `node e2e/simplay.mjs` (see the file).
+import { expect, test, type Page } from '@playwright/test';
+import { hq } from './playwright.config';
+// @ts-expect-error a plain JavaScript helper, shared with the standalone run
+import { playOne } from './simplay.mjs';
+
+const PASSWORD = process.env.E2E_PASSWORD || 'demo-password-2026';
+
+async function signInHq(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      for (const [k, v] of [['sw.tour.off', '1'], ['sw.sim.view3d', '2d'], ['sw.sound', '0'], ['sw.voice', '0']]) localStorage.setItem(k, v);
+    } catch { /* ignore */ }
+  });
+  await page.goto(`${hq}/sign-in`);
+  await page.getByLabel('Email').fill('srini@hq.demo');
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).not.toHaveURL(/sign-in/);
+}
+
+for (const [size, viewport, every] of [['computer', { width: 1280, height: 860 }, 6], ['phone', { width: 390, height: 844 }, 11]] as const) {
+  test(`simulators play from start to finish on a ${size}`, async ({ browser }) => {
+    test.setTimeout(600_000);
+    const page = await (await browser.newContext({ viewport, reducedMotion: 'reduce' })).newPage();
+    await signInHq(page);
+    await page.goto(`${hq}/hq/simulators/health`);
+    const links = page.locator('a[href*="/hq/simulators/health/"]');
+    await expect(links.first()).toBeVisible({ timeout: 30_000 });
+    const hrefs = [...new Set(await links.evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute('href') ?? '')))].filter((h) => /\/health\/[0-9a-f-]{36}$/.test(h));
+    expect(hrefs.length).toBeGreaterThan(20);
+    const sample = hrefs.filter((_, i) => i % every === 0);
+    const failed: string[] = [];
+    for (const href of sample) {
+      const r = await playOne(page, `${hq}${href}?mode=guided`, { variant: null }) as { ok: boolean; step: string | null; problem: string | null };
+      if (!r.ok) failed.push(`${await page.locator('h1').first().textContent().catch(() => href)} step ${r.step ?? '-'}: ${r.problem}`);
+    }
+    expect(failed, `${failed.length} of ${sample.length} simulators could not be finished on a ${size}`).toEqual([]);
+  });
+}

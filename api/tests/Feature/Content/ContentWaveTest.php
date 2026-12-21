@@ -95,7 +95,36 @@ final class ContentWaveTest extends TestCase
 
             return [$first, $last, $a->content_version];
         }, platform: true);
-        $this->artisan('content:wave1')->expectsOutputToContain('1 simulators brought up to date with their files')->assertSuccessful();
+        $lesson = app(TenantContext::class)->runAs(null, function (): array {
+            // SC-2: lessons too. An older wording of the first block, with a translation of the first and the last block.
+            $code = \Database\Seeders\Content\TechnicalSupport::LESSONS[0]['code']; // a lesson that came from a wave file
+            $l = Activity::query()->where('kind', Activity::LESSON)->where('code', $code)->firstOrFail();
+            $c = (array) $l->content;
+            $first = $c['blocks'][0]['id'];
+            $last = $c['blocks'][count($c['blocks']) - 1]['id'];
+            $field = array_key_first(array_diff_key($c['blocks'][0], ['id' => 1, 'type' => 1]));
+            $c['blocks'][0][$field] = 'An old wording.';
+            foreach ($c['blocks'] as $k => $blk) { // a presenter video made for the live lesson
+                if (array_key_exists('video_asset_id', $blk)) {
+                    $c['blocks'][$k]['video_asset_id'] = 'made-in-hq';
+                }
+            }
+            $c['i18n'] = ['zu' => [$first => [$field => 'Igama elidala.'], $last => $c['i18n']['zu'][$last] ?? []]];
+            $l->forceFill(['content' => $c])->save();
+
+            return [$l->id, $first, $field, $l->content_version];
+        }, platform: true);
+        $this->artisan('content:wave1')->expectsOutputToContain('2 simulators and lessons brought up to date with their files')->assertSuccessful();
+        app(TenantContext::class)->runAs(null, function () use ($lesson): void {
+            [$id, $first, $field, $version] = $lesson;
+            $l = Activity::query()->findOrFail($id);
+            $this->assertNotSame('An old wording.', $l->content['blocks'][0][$field]);
+            $this->assertSame($version + 1, $l->content_version);
+            $this->assertArrayNotHasKey($first, $l->content['i18n']['zu'] ?? [], 'A changed block loses its old translation');
+            foreach ($l->content['blocks'] as $blk) {
+                array_key_exists('video_asset_id', $blk) && $this->assertSame('made-in-hq', $blk['video_asset_id'], 'Media made for the live lesson stays');
+            }
+        }, platform: true);
         app(TenantContext::class)->runAs(null, function () use ($ids): void {
             $a = Activity::query()->where('code', 'TS-S05')->firstOrFail();
             $this->assertNotSame('An old wording of the first step.', $a->content['steps'][0]['prompt']);

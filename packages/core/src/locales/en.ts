@@ -6027,6 +6027,11 @@ const en = {
   'wd.hq.waiting': "Changes waiting",
   'wd.hq.published': "Published",
   'wd.hq.open': "Open",
+  'sim.report': "Report a problem",
+  'sim.reportWhat': "What went wrong on this step?",
+  'sim.reportSend': "Send report",
+  'sim.reportSent': "Thanks. HQ has your report and will fix it.",
+  'sim.reportFailed': "Could not send. Check your connection and try again.",
 } as const;
 
 export type MessageKey = keyof typeof en;

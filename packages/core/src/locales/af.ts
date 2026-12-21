@@ -6029,6 +6029,11 @@ const af: Messages = {
   'wd.hq.waiting': "Veranderinge wag",
   'wd.hq.published': "Gepubliseer",
   'wd.hq.open': "Maak oop",
+  'sim.report': "Rapporteer ’n probleem",
+  'sim.reportWhat': "Wat het by hierdie stap verkeerd geloop?",
+  'sim.reportSend': "Stuur verslag",
+  'sim.reportSent': "Dankie. HK het jou verslag en sal dit regmaak.",
+  'sim.reportFailed': "Kon nie stuur nie. Kontroleer jou verbinding en probeer weer.",
 };
 
 export default af;

@@ -6029,6 +6029,11 @@ const zu: Messages = {
   'wd.hq.waiting': "Izinguquko zilindile",
   'wd.hq.published': "Ishicilelwe",
   'wd.hq.open': "Vula",
+  'sim.report': "Bika inkinga",
+  'sim.reportWhat': "Yini engahambanga kahle kulesi sinyathelo?",
+  'sim.reportSend': "Thumela umbiko",
+  'sim.reportSent': "Siyabonga. I-HQ inombiko wakho futhi izowulungisa.",
+  'sim.reportFailed': "Akukwazanga ukuthumela. Hlola uxhumano lwakho bese uzama futhi.",
 };
 
 export default zu;

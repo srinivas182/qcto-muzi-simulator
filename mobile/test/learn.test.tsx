@@ -189,6 +189,26 @@ describe('simulator', () => {
     const sent = JSON.parse(String(calls.find((c) => c.path === '/learn/attempts/sync')!.init.body)).attempts[0];
     expect(sent).toMatchObject({ activity_id: 's1', mode: 'practice', completed: true, score: 88, device: 'mobile' });
   });
+
+  it('SC-2: a learner reports a problem with a step; HQ gets it with the step', async () => {
+    await seed({ signedIn: true });
+    const calls = mockApi({
+      '/session': { data: session() },
+      '/learn/enrolments/e1/scenarios/s1?locale=en': { data: scenario },
+      '/learn/enrolments/e1/feedback': { data: { id: 'f1' } },
+    });
+    await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s1' });
+    await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    expect(await screen.findByText('Make the PC safe.')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByText('Report a problem')));
+    await act(async () => fireEvent.changeText(screen.getByLabelText('What went wrong on this step?'), 'The switch is not on the screen'));
+    expect(screen.getByDisplayValue('The switch is not on the screen')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByText('Send report')));
+    await settle();
+    expect(await screen.findByText('Thanks. HQ has your report and will fix it.')).toBeOnTheScreen();
+    const sent = JSON.parse(String(calls.find((c) => c.path === '/learn/enrolments/e1/feedback')!.init.body));
+    expect(sent).toEqual({ step: 'unplug', verdict: 'wrong', activity_id: 's1', body: 'Learner report: The switch is not on the screen' });
+  });
 });
 
 describe('job-ready checklist', () => {
