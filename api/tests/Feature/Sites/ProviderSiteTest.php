@@ -535,6 +535,35 @@ final class ProviderSiteTest extends AccessTestCase
         $this->get($this->site())->assertSee('class="hero hero-bold"', false);
     }
 
+    public function test_wt3_sections_can_be_reordered_and_hidden_and_employers_and_about_pages_use_the_academys_words(): void
+    {
+        $this->publish(['sections' => [['key' => 'employers', 'on' => true], ['key' => 'funding', 'on' => false], ['key' => 'nonsense', 'on' => true]],
+            'employers' => ['headline' => 'Hire job-ready technicians', 'text' => 'We train for Durban IT firms.', 'points' => ['Learnerships for your staff', '', 'SETA paperwork handled']],
+            'about' => ['headline' => 'Twenty years in Durban', 'text' => "Started in a garage.\n\nNow three centres."], 'contact' => ['email' => 'hi@ubuntu.test']]);
+        $home = (string) $this->get($this->site())->assertOk()->getContent();
+        $this->assertStringContainsString('id="employers" style="order:1"', $home);
+        $this->assertStringNotContainsString('id="funding"', $home, 'A hidden section is left out');
+        $this->assertStringContainsString('Hire job-ready technicians', $home);
+        $this->assertStringContainsString('href="/employers"', $home);
+
+        $this->get($this->site('/employers'))->assertOk()->assertSee('Hire job-ready technicians')->assertSee('SETA paperwork handled')->assertSee('href="mailto:hi@ubuntu.test"', false)
+            ->assertSee('<a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', false);
+        $this->get($this->site('/about'))->assertOk()->assertSee('Twenty years in Durban')->assertSee('Started in a garage.')->assertSee('Now three centres.')->assertSee('Main campus')
+            ->assertSee('<a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', false);
+        $this->get($this->site('/about?lang=zu'))->assertOk()->assertSee('Lapho siqeqesha khona');
+        if (is_string(getenv('WT_DUMP')) && getenv('WT_DUMP') !== '') {
+            foreach (['/employers' => 'employers', '/about' => 'about', '/programmes/technical-support' => 'programme-themed'] as $path => $name) {
+                file_put_contents(getenv('WT_DUMP').'/'.$name.'.html', (string) $this->get($this->site($path))->getContent());
+            }
+        }
+        $this->get($this->site('/sitemap.xml'))->assertSee('https://ubuntu.simuwork.test/employers', false);
+
+        // Only pictures uploaded here are accepted.
+        $draft = $this->fresh()->getJson($this->url('/site'), $this->bearer($this->admin))->json('data.draft');
+        $this->fresh()->putJson($this->url('/site'), ['draft' => ['photos' => ['why' => 'https://evil.example/x.jpg']] + $draft], $this->bearer($this->admin))
+            ->assertUnprocessable()->assertJsonValidationErrors('photos.why');
+    }
+
     public function test_ob7_a_learnership_opening_has_its_own_page_and_apply_link_tags_applicants_and_shares_a_cv_only_with_consent(): void
     {
         Storage::fake('local');

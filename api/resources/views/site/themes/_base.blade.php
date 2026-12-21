@@ -105,4 +105,9 @@
 .j-bar{grid-template-columns:minmax(0,120px) minmax(0,1fr) 40px;font-size:14px}
 }
 @media(prefers-reduced-motion:no-preference){.j-pr img,.j-door img{transition:transform .5s ease}.j-pr:hover img{transform:scale(1.04)}}
+.themed main{display:flex;flex-direction:column}.j-qs{padding-top:0}
+/* WT-3: inner pages (programme, employers, about) open on the design's deep colour */
+.themed .hero:not(.j-hero){background:var(--deep);color:#fff}.themed .hero:not(.j-hero) .lead{color:rgba(255,255,255,.86)}.themed .hero:not(.j-hero) .btn-o{color:#fff}
+.themed .hero:not(.j-hero) .stage{background:color-mix(in srgb,var(--p) 30%,var(--deep))}.themed .hero:not(.j-hero) .back{color:#fff}
+.t-editorial .hero:not(.j-hero){background:var(--sand);color:var(--ink)}.t-editorial .hero:not(.j-hero) .lead{color:var(--ink2)}.t-editorial .hero:not(.j-hero) .btn-o{color:var(--ink)}.t-editorial .hero:not(.j-hero) .stage{background:#fff}
 </style>

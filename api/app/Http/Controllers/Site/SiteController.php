@@ -84,6 +84,14 @@ final class SiteController extends Controller
         return $this->html($this->pages->render($tenant, $site, 'openings', $this->locale($request, $site), ['openings' => Openings::taking()]));
     }
 
+    /** WT-3: the academy's page for employers (/employers) and its about page (/about). */
+    public function page(Request $request): Response
+    {
+        [$tenant, $site] = $this->site();
+
+        return $this->html($this->pages->render($tenant, $site, $request->routeIs('site.employers') ? 'employers' : 'about', $this->locale($request, $site)));
+    }
+
     /** OB-7: one opening's page (a closed one still shows, and says it has closed). Drafts are not public. */
     public function opening(Request $request, string $slug): Response
     {
@@ -185,7 +193,7 @@ final class SiteController extends Controller
     {
         [$tenant, $site] = $this->site();
         $base = 'https://'.DomainService::primaryHost($tenant);
-        $urls = ['/', '/apply', ...array_map(fn ($p) => '/programmes/'.$p['slug'], $site['list']), ...Openings::taking()->map(fn ($o) => '/openings/'.$o->slug)->all()];
+        $urls = ['/', '/apply', '/employers', '/about', ...array_map(fn ($p) => '/programmes/'.$p['slug'], $site['list']), ...Openings::taking()->map(fn ($o) => '/openings/'.$o->slug)->all()];
         $xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
         foreach ($urls as $u) {
             $xml .= '<url><loc>'.e($base.$u).'</loc></url>';

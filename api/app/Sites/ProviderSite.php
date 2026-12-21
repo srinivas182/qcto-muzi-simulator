@@ -41,6 +41,14 @@ final class ProviderSite
         'preneur' => 'business-women', 'outsourcing' => 'team-meeting-tablet', 'computing' => 'facilitator-at-whiteboard', 'support' => 'learners-in-library',
     ];
 
+    /** WT-3: the home page sections of the photo-led designs an academy can reorder or hide (the hero always leads). */
+    public const SECTIONS = ['doors', 'results', 'programmes', 'openings', 'why', 'employers', 'funding', 'graduates', 'path', 'questions'];
+
+    /** WT-3: the photos an academy can replace on its website (each falls back to a default picture). */
+    public const PHOTO_SLOTS = ['door_learners', 'door_employers', 'why', 'employers', 'graduates', 'about'];
+
+    public const MAX_POINTS = 6;
+
     public const MAX_PROGRAMMES = 13;
 
     public const MAX_FAQS = 10;
@@ -75,6 +83,8 @@ final class ProviderSite
             ],
             // WT-1: facts only the academy knows; each one stays hidden until it is filled in (never invented).
             'trust' => ['accreditation' => '', 'setas' => '', 'bbbee' => ''],
+            // WT-3: empty means the design's own starter words (in the visitor's language) and its default photos.
+            'sections' => [], 'photos' => [], 'employers' => ['headline' => '', 'text' => '', 'points' => []], 'about' => ['headline' => '', 'text' => ''],
             'programmes' => array_map(fn (string $code) => ['code' => $code, 'pitch' => '', 'cost' => '', 'intake' => '', 'requirements' => ''], $this->offered()),
             'faqs' => [
                 ['q' => 'Do I need my own computer?', 'a' => 'No. The lessons and simulators work on a smartphone. Our centre has computers too.'],
@@ -411,11 +421,45 @@ final class ProviderSite
         $digits = fn (mixed $v): string => mb_substr(preg_replace('/[^0-9+ ]/', '', is_scalar($v) ? (string) $v : '') ?? '', 0, 20);
 
         $trust = (array) ($in['trust'] ?? []);
+        $photo = function (mixed $url, string $field): ?string {
+            $url = is_string($url) ? trim($url) : '';
+            if ($url === '') {
+                return null;
+            }
+            if (preg_match('#^/storage/sites/[0-9a-f-]{36}/[0-9a-f]{24}\.(jpg|jpeg|png|webp)$#', $url) !== 1) {
+                throw ValidationException::withMessages([$field => 'Upload the picture here first.']);
+            }
+
+            return $url;
+        };
+        $sections = [];
+        foreach ((array) ($in['sections'] ?? []) as $row) {
+            $key = is_array($row) ? ($row['key'] ?? null) : null;
+            if (in_array($key, self::SECTIONS, true) && ! in_array($key, array_column($sections, 'key'), true)) {
+                $sections[] = ['key' => $key, 'on' => (bool) ($row['on'] ?? true)];
+            }
+        }
+        if ($sections !== []) { // a section missing from the list keeps its place at the end, shown
+            foreach (self::SECTIONS as $key) {
+                in_array($key, array_column($sections, 'key'), true) || $sections[] = ['key' => $key, 'on' => true];
+            }
+        }
+        $photos = [];
+        foreach (self::PHOTO_SLOTS as $slot) {
+            ($url = $photo($in['photos'][$slot] ?? null, "photos.{$slot}")) !== null && $photos[$slot] = $url;
+        }
+        $emp = (array) ($in['employers'] ?? []);
+        $about = (array) ($in['about'] ?? []);
 
         return [
             'enabled' => (bool) ($in['enabled'] ?? true),
             'layout' => $layout,
             'trust' => ['accreditation' => $s($trust['accreditation'] ?? '', 60), 'setas' => $s($trust['setas'] ?? '', 120), 'bbbee' => $s($trust['bbbee'] ?? '', 60)],
+            'sections' => $sections,
+            'photos' => $photos,
+            'employers' => ['headline' => $s($emp['headline'] ?? '', 90), 'text' => $s($emp['text'] ?? '', 300),
+                'points' => array_values(array_filter(array_map(fn ($p) => $s($p, 120), array_slice((array) ($emp['points'] ?? []), 0, self::MAX_POINTS)), fn ($p) => $p !== ''))],
+            'about' => ['headline' => $s($about['headline'] ?? '', 90), 'text' => mb_substr(trim(is_scalar($about['text'] ?? null) ? (string) $about['text'] : ''), 0, 2000)],
             'hero' => ['headline' => $headline, 'subline' => $s($hero['subline'] ?? '', 200), 'image_url' => $image === '' ? null : $image],
             'why' => $pairs($in['why'] ?? [], 'title', 'text', self::MAX_WHY, 60, 200),
             'programmes' => $programmes,

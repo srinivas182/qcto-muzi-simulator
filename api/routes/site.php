@@ -11,6 +11,8 @@ Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): voi
     Route::get('/', [SiteController::class, 'home'])->name('site.home');
     Route::get('/programmes/{slug}', [SiteController::class, 'programme'])->where('slug', '[a-z0-9-]+')->name('site.programme');
     Route::get('/openings', [SiteController::class, 'openings'])->name('site.openings'); // OB-7
+    Route::get('/employers', [SiteController::class, 'page'])->name('site.employers'); // WT-3
+    Route::get('/about', [SiteController::class, 'page'])->name('site.about');
     Route::get('/openings/{slug}', [SiteController::class, 'opening'])->where('slug', '[a-z0-9-]+')->name('site.opening');
     Route::get('/apply', [SiteController::class, 'apply'])->name('site.apply');
     Route::get('/apply/{slug}', [SiteController::class, 'apply'])->where('slug', '[a-z0-9-]+')->name('site.apply.programme');

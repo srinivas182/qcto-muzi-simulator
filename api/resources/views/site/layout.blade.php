@@ -38,8 +38,9 @@
   <nav class="nav" aria-label="Main">
     <a class="hide-s" href="{{ $u('/#programmes') }}">{{ $t('nav_programmes') }}</a>
     @if ($themed)
-    <a class="hide-s" href="{{ $u('/#employers') }}">{{ $t('th_nav_employers') }}</a>
+    <a class="hide-s" href="{{ $u('/employers') }}">{{ $t('th_nav_employers') }}</a>
     <a class="hide-s" href="{{ $u('/#funding') }}">{{ $t('th_nav_funding') }}</a>
+    <a class="hide-s" href="{{ $u('/about') }}">{{ $t('nav_about') }}</a>
     @else
     <a class="hide-s" href="{{ $u('/#how') }}">{{ $t('nav_how') }}</a>
     @endif
@@ -62,6 +63,8 @@
       <li><a href="{{ $u('/#programmes') }}">{{ $t('nav_programmes') }}</a></li>
       @if ($site['try'] ?? false)<li><a href="/try{{ $L === $default ? '' : '?lang='.$L }}">{{ $t('try_short') }}</a></li>@endif
       <li><a href="{{ $u('/apply') }}">{{ $t('nav_apply') }}</a></li>
+      <li><a href="{{ $u('/employers') }}">{{ $t('th_nav_employers') }}</a></li>
+      <li><a href="{{ $u('/about') }}">{{ $t('nav_about') }}</a></li>
       <li><a href="/sign-in">{{ $t('nav_sign_in') }}</a></li>
     </ul></div>
     @if (($c['phone'] ?? '') || ($c['email'] ?? '') || $wa !== '')

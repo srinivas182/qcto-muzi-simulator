@@ -25,6 +25,30 @@ const page: ApplicationsPage = {
 };
 
 describe('Provider website (Sprint 10)', () => {
+  it('WT-3: reorders and hides home page sections, and writes for employers and the about page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const puts: { draft: Record<string, unknown> }[] = [];
+    mockApi({
+      '/site': (init?: RequestInit) => {
+        if (init?.method === 'PUT') { puts.push(JSON.parse(String(init.body))); return { data: { ...editor, changed: true } }; }
+        return { data: { ...editor, draft: { ...editor.draft, layout: 'jacaranda' } } };
+      },
+      '/site/preview': '<html><body>preview</body></html>',
+    }, session({ permissions: ['branding.manage'], navigation: nav('admin', 'admin.website') }));
+    renderAt('/admin/website');
+    fireEvent.click(await screen.findByRole('button', { name: 'Move For employers up' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Show Ways to pay' }));
+    fireEvent.change(screen.getByLabelText('What you do for employers (one per line, up to 6)'), { target: { value: 'Learnerships\nSETA paperwork' } });
+    expect(screen.getByText('Your photos')).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(900); });
+    await waitFor(() => expect(puts.length).toBeGreaterThan(0));
+    const last = puts.at(-1)!.draft as { sections: { key: string; on: boolean }[]; employers: { points: string[] } };
+    expect(last.sections.map((r) => r.key).slice(3, 6)).toEqual(['openings', 'employers', 'why']);
+    expect(last.sections.find((r) => r.key === 'funding')?.on).toBe(false);
+    expect(last.employers.points).toEqual(['Learnerships', 'SETA paperwork']);
+    vi.useRealTimers();
+  });
+
   it('edits the draft, saves it after a pause, previews it and publishes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const puts: unknown[] = [];

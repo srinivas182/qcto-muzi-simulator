@@ -15,6 +15,12 @@
         $graph[] = ['@type' => 'FAQPage', 'mainEntity' => array_map(fn ($f) => ['@type' => 'Question', 'name' => $f['q'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f['a']]], $site['faqs'])];
     }
     $photo = fn (string $name): string => '/site-defaults/photos/'.$name.'.jpg';
+    // WT-3: the academy's own photos where it has uploaded them, its section order and the sections it hides.
+    $pic = fn (string $slot, string $default): string => (string) ($site['photos'][$slot] ?? $photo($default));
+    $secs = (array) ($site['sections'] ?? []);
+    $on = fn (string $key): bool => $secs === [] || (bool) (collect($secs)->firstWhere('key', $key)['on'] ?? true);
+    $ord = fn (string $key): string => $secs === [] ? '' : ' style="order:'.(array_search($key, array_column($secs, 'key'), true) + 1).'"';
+    $emp = (array) ($site['employers'] ?? []);
     $intake = collect($site['list'])->pluck('intake')->filter()->first();
     $stats = $site['stats'];
     $facts = [];
@@ -61,14 +67,16 @@
   </div></div>
 </section>
 
-<section class="j-doors">
-  <div class="j-door cover"><img src="{{ $photo('learner-at-laptop') }}" alt="" loading="lazy"><div class="t"><small>{{ $t('th_door_l_k') }}</small><h2>{{ $t('th_door_l_h') }}</h2><p>{{ $t('th_door_l_p') }}</p><a href="{{ $u('/#programmes') }}">{{ $t('th_find') }}</a></div></div>
-  <div class="j-door cover"><img src="{{ $photo('employer-meeting') }}" alt="" loading="lazy"><div class="t"><small>{{ $t('th_door_e_k') }}</small><h2>{{ $t('th_door_e_h') }}</h2><p>{{ $t('th_door_e_p') }}</p><a href="{{ $u('/#employers') }}">{{ $t('th_train') }}</a></div></div>
+@if ($on('doors'))
+<section class="j-doors"{!! $ord('doors') !!}>
+  <div class="j-door cover"><img src="{{ $pic('door_learners', 'learner-at-laptop') }}" alt="" loading="lazy"><div class="t"><small>{{ $t('th_door_l_k') }}</small><h2>{{ $t('th_door_l_h') }}</h2><p>{{ $t('th_door_l_p') }}</p><a href="{{ $u('/#programmes') }}">{{ $t('th_find') }}</a></div></div>
+  <div class="j-door cover"><img src="{{ $pic('door_employers', 'employer-meeting') }}" alt="" loading="lazy"><div class="t"><small>{{ $t('th_door_e_k') }}</small><h2>{{ $t('th_door_e_h') }}</h2><p>{{ $t('th_door_e_p') }}</p><a href="{{ $u('/employers') }}">{{ $t('th_train') }}</a></div></div>
 </section>
+@endif
 
-@if ($facts !== [])
+@if ($facts !== [] && $on('results'))
 {{-- Live numbers only; the whole section stays hidden until the academy has learners. --}}
-<section class="j-sec j-out" aria-label="{{ $t('facts_label') }}"><div class="w">
+<section class="j-sec j-out"{!! $ord('results') !!} aria-label="{{ $t('facts_label') }}"><div class="w">
   <h2 class="j-h2">{{ $t('th_res_h') }}</h2>
   <div class="og">
     <div><p class="j-lead" style="margin:0">{{ $t('th_res_p') }}</p>
@@ -82,7 +90,7 @@
 </div></section>
 @endif
 
-<section class="j-sec j-progs" id="programmes"><div class="w">
+<section class="j-sec j-progs" id="programmes"{!! $ord('programmes') !!}@unless ($on('programmes')) hidden @endunless><div class="w">
   <h2 class="j-h2">{{ $t('th_prog_h') }}</h2><p class="j-lead">{{ $t('th_prog_p') }}</p>
   <div class="j-plist">
     @foreach ($site['list'] as $p)
@@ -97,17 +105,17 @@
   </div>
 </div></section>
 
-@if (($openings ?? collect())->isNotEmpty())
-<section class="j-sec" id="openings"><div class="w">
+@if (($openings ?? collect())->isNotEmpty() && $on('openings'))
+<section class="j-sec" id="openings"{!! $ord('openings') !!}><div class="w">
   <h2 class="j-h2">{{ $t('op_title') }}</h2><p class="j-lead">{{ $t('op_sub') }}</p>
   <div class="rows" style="margin-top:32px">@foreach ($openings->take(4) as $op)@include('site._opening', ['op' => $op])@endforeach</div>
   @if ($openings->count() > 4)<p style="margin-top:20px"><a class="btn btn-o btn-sm" href="{{ $u('/openings') }}">{{ $t('op_all') }}</a></p>@endif
 </div></section>
 @endif
 
-@if ($site['why'] !== [])
-<section class="j-sec j-why"><div class="w wg">
-  <div class="j-photo"><img src="{{ $photo('phone-repair-microscope') }}" alt="" loading="lazy" width="600" height="750"></div>
+@if ($site['why'] !== [] && $on('why'))
+<section class="j-sec j-why"{!! $ord('why') !!}><div class="w wg">
+  <div class="j-photo"><img src="{{ $pic('why', 'phone-repair-microscope') }}" alt=""" loading="lazy" width="600" height="750"></div>
   <div><h2 class="j-h2">{{ $t('th_why_h') }}</h2><p class="j-lead">{{ $t('why_sub', ['academy' => $b['display_name']]) }}</p>
     <ul class="j-feats">@foreach ($site['why'] as $i => $w)<li><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">{!! $icons[$i % 4] !!}</svg><span><b>{{ $w['title'] }}</b>{{ $w['text'] }}</span></li>@endforeach</ul>
     @if ($site['try'] ?? false)<p style="margin-top:26px"><a class="btn btn-p" href="/try{{ $L === $default ? '' : '?lang='.$L }}">{{ $t('try_now') }}</a></p>@endif
@@ -115,29 +123,37 @@
 </div></section>
 @endif
 
-<section class="j-emp" id="employers">
-  <div class="er"><h2 class="j-h2">{{ $t('th_emp_h') }}</h2><p class="j-lead">{{ $t('th_emp_p') }}</p>
-    <ul class="j-ticks">@foreach ($t('th_emp_ticks') as $line)<li>{!! $tick !!}<span>{{ $line }}</span></li>@endforeach</ul>
+@if ($on('employers'))
+<section class="j-emp" id="employers"{!! $ord('employers') !!}>
+  <div class="er"><h2 class="j-h2">{{ ($emp['headline'] ?? '') !== '' ? $emp['headline'] : $t('th_emp_h') }}</h2><p class="j-lead">{{ ($emp['text'] ?? '') !== '' ? $emp['text'] : $t('th_emp_p') }}</p>
+    <ul class="j-ticks">@foreach (($emp['points'] ?? []) !== [] ? $emp['points'] : $t('th_emp_ticks') as $line)<li>{!! $tick !!}<span>{{ $line }}</span></li>@endforeach</ul>
     <p style="margin-top:30px"><a class="btn btn-a" href="{{ $talk }}" @if (str_starts_with($talk, 'https:')) rel="noopener" @endif>{{ $t('th_emp_cta') }}</a></p></div>
-  <div class="cover"><img src="{{ $photo('employer-team-laptop') }}" alt="" loading="lazy"></div>
+  <div class="cover"><img src="{{ $pic('employers', 'employer-team-laptop') }}" alt="" loading="lazy"></div>
 </section>
+@endif
 
-<section class="j-sec" id="funding"><div class="w">
+@if ($on('funding'))
+<section class="j-sec" id="funding"{!! $ord('funding') !!}><div class="w">
   <h2 class="j-h2">{{ $t('th_fund_h') }}</h2><p class="j-lead">{{ $t('th_fund_p') }}</p>
   <div class="j-fg">@foreach ($t('th_fund') as [$k, $h, $txt])<div class="j-f"><small>{{ $k }}</small><h3>{{ $h }}</h3><p>{{ $txt }}</p></div>@endforeach</div>
 </div></section>
+@endif
 
-<section class="j-grad cover"><img src="{{ $photo('graduates-caps') }}" alt="" loading="lazy"><div class="w">
+@if ($on('graduates'))
+<section class="j-grad cover"{!! $ord('graduates') !!}><img src="{{ $pic('graduates', 'graduates-caps') }}" alt="" loading="lazy"><div class="w">
   <h2 class="j-h2">{{ $t('th_grad_h') }}</h2><a class="btn" href="{{ $u('/apply') }}">{{ $t('apply_now') }}</a>
 </div></section>
+@endif
 
-<section class="j-sec" id="how"><div class="w">
+@if ($on('path'))
+<section class="j-sec" id="how"{!! $ord('path') !!}><div class="w">
   <h2 class="j-h2">{{ $t('th_path_h') }}</h2>
   <ol class="j-steps">@foreach ($t('th_path') as $i => [$h, $txt])<li><b>{{ $i + 1 }}</b><h3>{{ $h }}</h3><p>{{ $txt }}</p></li>@endforeach</ol>
 </div></section>
+@endif
 
-@if ($site['faqs'] !== [])
-<section class="j-sec" id="questions" style="padding-top:0"><div class="w j-faq">
+@if ($site['faqs'] !== [] && $on('questions'))
+<section class="j-sec j-qs" id="questions"{!! $ord('questions') !!}><div class="w j-faq">
   <div><h2 class="j-h2">{{ $t('faq_title') }}</h2><p class="j-lead">{{ $t('faq_help') }}</p>
     <div class="j-help">
       @if ($wa !== '')<a class="btn btn-p btn-sm" href="https://wa.me/{{ $wa }}" rel="noopener">{{ $t('chat_whatsapp') }}</a>@endif

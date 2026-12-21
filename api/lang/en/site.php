@@ -150,4 +150,14 @@ return [
     'th_grad_h' => 'Every intake, a new class walks out ready to work.',
     'th_path_h' => 'From application to certificate.',
     'th_path' => [['Apply', 'Two minutes, with a photo of your ID.'], ['Meet us', 'A short interview and assessment.'], ['Learn', 'Classes, online lessons and practice.'], ['Workplace', 'Hours with a host employer.'], ['Qualify', 'External assessment and your certificate.']],
+    // WT-3: the employers and about pages.
+    'nav_about' => 'About us',
+    'emp_what' => 'What we do for you',
+    'emp_what_sub' => 'Training that becomes people who can do the job, with the paperwork :academy handles for you.',
+    'emp_how' => 'How a learnership with us works',
+    'emp_steps' => [['Tell us what you need', 'The roles, the number of learners and when you want them.'], ['We recruit and contract', 'We find learners or train your staff, and handle the SETA registration and contracts.'], ['They learn and practise', 'Classes, online lessons and workplace simulators, with live progress you can see.'], ['They work with you', 'Workplace hours with your mentors, signed on their phone, and reports for your SETA and B-BBEE file.']],
+    'emp_progs' => 'Programmes you can train for',
+    'emp_progs_sub' => 'Each leads to a QCTO occupational certificate.',
+    'about_title' => 'About :academy',
+    'about_where' => 'Where we train',
 ];
