@@ -58,6 +58,27 @@ describe('Scenario Studio', () => {
     expect(body.variants.map((v: { label: string }) => v.label)).toEqual(['Faulty RAM', 'Loose cable']);
   });
 
+  it('SC-3: saving plays every step; a step a learner cannot do is listed and the draft is not stamped for publishing', async () => {
+    const good = detail();
+    const calls = mockApi({ '/platform/activities/s1': { data: good } }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support/scenarios/s1');
+    // An unchanged draft without the stamp offers "Check every step and save".
+    fireEvent.click(await screen.findByRole('button', { name: 'Check every step and save' }));
+    await waitFor(() => expect(sent(calls, 'PATCH')?.played).toBe(true));
+  });
+
+  it('SC-3: a step a learner cannot do is listed and that save is not stamped', async () => {
+    const bad = detail();
+    bad.draft.scenario.steps[0] = { ...bad.draft.scenario.steps[0]!, target: 'two-factor-code' } as typeof bad.draft.scenario.steps[0];
+    const calls2 = mockApi({ '/platform/activities/s1': { data: bad } }, hq(['programmes.view', 'content.author']));
+    renderAt('/hq/programmes/technical-support/scenarios/s1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Check every step and save' }));
+    expect(await screen.findByText(/1 steps a learner can't do/)).toBeInTheDocument();
+    expect(screen.getByText(/Step unplug/)).toBeInTheDocument();
+    await waitFor(() => expect(sent(calls2, 'PATCH')).toBeDefined());
+    expect(sent(calls2, 'PATCH').played).toBeUndefined();
+  });
+
   it('translates side by side and previews the translation', async () => {
     mockApi({ '/platform/activities/s1': { data: detail() } }, hq(['programmes.view', 'content.author']));
     renderAt('/hq/programmes/technical-support/scenarios/s1');

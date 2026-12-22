@@ -12,6 +12,7 @@ import { useI18n } from '../../lib/i18n';
 import { ImprovePanel } from './ImprovePanel';
 import { can, useSession } from '../../lib/session';
 import { fingerprint, withAnswers } from './coding/check';
+import type { AuditProblem } from '../../sim/audit';
 import { draftServerRun } from './coding/authorRun';
 import { ServerRunContext } from '../../sim/workbench/serverRun';
 import type { CheckState } from './coding/CodingJobForm';
@@ -44,12 +45,15 @@ export default function ScenarioStudio() {
   const { id = '', code = '' } = useParams();
   const detail = useQuery({ queryKey: ['studio-activity', id], queryFn: () => api<{ data: StudioScenarioDetail }>(`/platform/activities/${id}`) });
   const [check, setCheck] = useState<CheckState | null>(null);
+  // SC-3: what the last save's play-through found, kept across the editor's reload after the save.
+  const [issues, setIssues] = useState<AuditProblem[] | null>(null);
   if (!detail.data) return <div className="space-y-4"><Skeleton className="h-10 w-80" /><Skeleton className="h-[480px] rounded-2xl" /></div>;
   // A coding job's last check outlives the editor's reload after a save, so its checklist stays on screen.
-  return <Editor key={detail.dataUpdatedAt} code={code} a={detail.data.data} check={check} setCheck={setCheck} />;
+  return <Editor key={detail.dataUpdatedAt} code={code} a={detail.data.data} check={check} setCheck={setCheck} issues={issues} setIssues={setIssues} />;
 }
 
-function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioDetail; check: CheckState | null; setCheck: (c: CheckState | null) => void }) {
+function Editor({ code, a, check, setCheck, issues, setIssues }: { code: string; a: StudioScenarioDetail; check: CheckState | null; setCheck: (c: CheckState | null) => void;
+  issues: AuditProblem[] | null; setIssues: (p: AuditProblem[] | null) => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -71,6 +75,21 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
   const author = can(session, 'content.author') && !a.locked;
   const reviewer = can(session, 'content.review');
   const publisher = can(session, 'content.publish') && !a.locked;
+  // SC-3: every save plays each step of every cause (as a learner would, with the right move); only a draft where every
+  // step can be done is stamped, and publishing needs the stamp for exactly this draft.
+  const playedOk = !isCode && !!a.draft.played && a.problems.length === 0;
+  const save = async () => {
+    let played = false;
+    if (!isCode) {
+      const { auditScenario } = await import('../../sim/audit');
+      let found: AuditProblem[];
+      try { found = auditScenario(sc); } catch (e) { found = [{ variant: null, step: '-', problem: `the simulator could not start (${(e as Error).message})` }]; }
+      setIssues(found);
+      played = found.length === 0;
+    }
+    call.mutate({ path: '', method: 'PATCH', body: { scenario: sc, i18n, ...(passed ? { checked: true } : {}), ...(played ? { played: true } : {}) },
+      msg: t(passed ? 'cj.savedChecked' : played ? 'sc3.savedPlayed' : 'ls.saved') });
+  };
   const objects = a.scenes[sc.scene] ?? [];
   const obj = (id: string) => objectLabel(sc.scene, id, 'en');
 
@@ -108,15 +127,22 @@ function Editor({ code, a, check, setCheck }: { code: string; a: StudioScenarioD
             {a.review.en === 'ai' && <Badge tone="brand"><Sparkles className="size-3" />{t('ss.ai.badge')}</Badge>}
             {sc.variants.length > 1 && <Badge tone="brand"><GitBranch className="size-3" />{t('ss.causesN', { n: sc.variants.length })}</Badge>}
             {isCode && !dirty && a.draft.checked && a.problems.length === 0 && <Badge tone="success"><CheckCircle2 className="size-3" />{t('cj.checkedBadge')}</Badge>}
+            {!dirty && playedOk && <Badge tone="success"><CheckCircle2 className="size-3" />{t('sc3.badge')}</Badge>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {author && a.ai_ready && locale !== 'en' && <Button variant="secondary" icon={<Languages className="size-4" />} loading={call.isPending && call.variables?.path === '/translate'} onClick={guard(() => call.mutate({ path: '/translate', body: { locales: [locale] }, msg: t('ls.translated') }))}>{t('ls.aiTranslate')}</Button>}
-          {author && <Button variant="secondary" icon={<Save className="size-4" />} disabled={!dirty} loading={call.isPending && call.variables?.method === 'PATCH'} onClick={() => call.mutate({ path: '', method: 'PATCH', body: { scenario: sc, i18n, ...(passed ? { checked: true } : {}) }, msg: t(passed ? 'cj.savedChecked' : 'ls.saved') })}>{t('common.save')}</Button>}
+          {author && <Button variant="secondary" icon={<Save className="size-4" />} disabled={!dirty && (isCode || playedOk)} loading={call.isPending && call.variables?.method === 'PATCH'} onClick={() => void save()}>{t(!dirty && !isCode && !playedOk ? 'sc3.checkSave' : 'common.save')}</Button>}
           {publisher && <Button icon={<Upload className="size-4" />} loading={call.isPending && call.variables?.path === '/publish'} onClick={guard(() => call.mutate({ path: '/publish', msg: t('ls.publishedMsg') }))}>{t('ls.publish')}</Button>}
         </div>
       </div>
 
+      {issues !== null && issues.length > 0 && (
+        <div role="alert" className="mb-4 rounded-xl border border-[#F3C7A4] bg-[#FDF3EA] px-4 py-3 text-[14px] text-ink">
+          <p className="font-semibold">{t('sc3.issues', { n: issues.length })}</p>
+          <ul className="mt-1 list-disc pl-5">{issues.slice(0, 8).map((p, i) => <li key={i}>{t('sc3.issue', { step: p.step, cause: p.variant ?? '—', problem: p.problem })}</li>)}</ul>
+        </div>
+      )}
       {a.locked && (
         <p role="note" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[14px] text-ink">
           <Lock className="size-4 shrink-0 text-muted" aria-hidden />

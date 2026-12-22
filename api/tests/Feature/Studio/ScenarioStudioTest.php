@@ -57,10 +57,25 @@ final class ScenarioStudioTest extends AccessTestCase
             ->assertJsonPath('data.scenes.pc-bench.9', 'psu-cable')->json('data.id');
     }
 
+    public function test_sc3_a_simulator_publishes_only_when_every_step_of_this_draft_was_played_through(): void
+    {
+        $id = $this->hq('POST', '/programmes/technical-support/activities', ['kind' => 'scenario', 'title' => 'Dead PC', 'outcomes' => ['TS-2.1']])->assertCreated()->json('data.id');
+        // Saved without the Studio's play-through (an old draft, or a step a learner could not do): not publishable.
+        $this->hq('PATCH', "/activities/{$id}", ['scenario' => self::SCENARIO])->assertOk()
+            ->assertJsonPath('data.problems.0', 'Every step must be playable: save again, and fix any step the check says a learner can\'t do.');
+        // Played through: stamped for exactly this draft.
+        $this->hq('PATCH', "/activities/{$id}", ['scenario' => self::SCENARIO, 'played' => true])->assertOk()->assertJsonPath('data.problems', [])
+            ->assertJsonPath('data.draft.played', fn ($v) => is_string($v) && strlen($v) === 64);
+        // Any change to the steps afterwards needs playing again.
+        $moved = self::SCENARIO;
+        $moved['pass_mark'] = 80;
+        $this->hq('PATCH', "/activities/{$id}", ['scenario' => $moved])->assertOk()->assertJsonPath('data.problems.0', fn ($v) => str_starts_with((string) $v, 'Every step must be playable'));
+    }
+
     public function test_a_branching_scenario_is_cleaned_and_its_problems_listed(): void
     {
         $id = $this->scenario();
-        $this->hq('PATCH', "/activities/{$id}", ['scenario' => self::SCENARIO])->assertOk()
+        $this->hq('PATCH', "/activities/{$id}", ['played' => true, 'scenario' => self::SCENARIO])->assertOk()
             ->assertJsonPath('data.steps', 3)
             ->assertJsonPath('data.draft.scenario.variants.1.start', ['psu-cable' => 'loose']) // unknown objects dropped
             ->assertJsonPath('data.draft.scenario.steps.1.only', ['ram'])                       // unknown causes dropped
@@ -77,7 +92,7 @@ final class ScenarioStudioTest extends AccessTestCase
     public function test_reviews_reset_when_the_scenario_changes_and_publishing_needs_an_expert_and_real_lessons(): void
     {
         $id = $this->scenario();
-        $this->hq('PATCH', "/activities/{$id}", ['scenario' => self::SCENARIO, 'i18n' => ['zu' => ['steps' => ['unplug' => ['prompt' => 'Yenza kuphephe.', 'hints' => ['Odongeni.', 'extra dropped']]], 'job' => ['customer' => 'UThandi udinga i-PC yakhe.']]]])->assertOk()
+        $this->hq('PATCH', "/activities/{$id}", ['played' => true, 'scenario' => self::SCENARIO, 'i18n' => ['zu' => ['steps' => ['unplug' => ['prompt' => 'Yenza kuphephe.', 'hints' => ['Odongeni.', 'extra dropped']]], 'job' => ['customer' => 'UThandi udinga i-PC yakhe.']]]])->assertOk()
             ->assertJsonPath('data.draft.i18n.zu.steps.unplug.hints', ['Odongeni.']);
         $this->hq('POST', "/activities/{$id}/review", ['locale' => 'en', 'reviewed' => true], $this->reviewer)->assertOk();
         $this->hq('POST', "/activities/{$id}/review", ['locale' => 'zu', 'reviewed' => true], $this->reviewer)->assertOk()->assertJsonPath('data.review', ['en' => 'reviewed', 'zu' => 'reviewed']);
@@ -90,22 +105,22 @@ final class ScenarioStudioTest extends AccessTestCase
         // Changing an answer (not the words) needs the English checked again; translations stay reviewed.
         $moved = self::SCENARIO;
         $moved['steps'][0]['target'] = 'pc-power';
-        $this->hq('PATCH', "/activities/{$id}", ['scenario' => $moved])->assertJsonPath('data.review', ['zu' => 'reviewed']);
+        $this->hq('PATCH', "/activities/{$id}", ['played' => true, 'scenario' => $moved])->assertJsonPath('data.review', ['zu' => 'reviewed']);
         $this->hq('POST', "/activities/{$id}/publish", [], $this->publisher)->assertUnprocessable();
-        $this->hq('PATCH', "/activities/{$id}", ['scenario' => self::SCENARIO])->assertOk();
+        $this->hq('PATCH', "/activities/{$id}", ['played' => true, 'scenario' => self::SCENARIO])->assertOk();
         $this->hq('POST', "/activities/{$id}/review", ['locale' => 'en', 'reviewed' => true], $this->reviewer)->assertOk();
         $this->hq('POST', "/activities/{$id}/publish", [], $this->publisher)->assertOk()->assertJsonPath('data.status', 'published')->assertJsonPath('data.has_draft', false);
 
         // Changing the English words clears every review.
         $reworded = self::SCENARIO;
         $reworded['steps'][0]['prompt'] = 'Switch it off safely.';
-        $this->hq('PATCH', "/activities/{$id}", ['scenario' => $reworded])->assertJsonPath('data.review', [])->assertJsonPath('data.has_draft', true);
+        $this->hq('PATCH', "/activities/{$id}", ['played' => true, 'scenario' => $reworded])->assertJsonPath('data.review', [])->assertJsonPath('data.has_draft', true);
     }
 
     public function test_simulators_are_locked_on_a_live_site_until_hq_unlocks_editing_and_hq_sees_every_simulator_with_its_reports(): void
     {
         $id = $this->scenario();
-        $this->hq('PATCH', "/activities/{$id}", ['scenario' => self::SCENARIO])->assertOk()->assertJsonPath('data.locked', false);
+        $this->hq('PATCH', "/activities/{$id}", ['played' => true, 'scenario' => self::SCENARIO])->assertOk()->assertJsonPath('data.locked', false);
 
         // A live site: editing is off until HQ turns it on (SC-1).
         config(['content.simulator_editing' => false]);
@@ -135,7 +150,7 @@ final class ScenarioStudioTest extends AccessTestCase
     public function test_ai_translates_only_the_scenario_text(): void
     {
         $id = $this->scenario();
-        $this->hq('PATCH', "/activities/{$id}", ['scenario' => self::SCENARIO])->assertOk();
+        $this->hq('PATCH', "/activities/{$id}", ['played' => true, 'scenario' => self::SCENARIO])->assertOk();
         Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['steps' => ['unplug' => ['prompt' => 'Maak dit veilig.', 'wrong' => ['Lewendige rekenaar!']]], 'job' => ['customer' => 'Thandi het haar rekenaar nodig.']])]]])]);
         $this->hq('POST', "/activities/{$id}/translate", ['locales' => ['af']])->assertOk()
             ->assertJsonPath('data.draft.i18n.af.steps.unplug.prompt', 'Maak dit veilig.')->assertJsonPath('data.review.af', 'ai');

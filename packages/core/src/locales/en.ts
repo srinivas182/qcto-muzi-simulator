@@ -6084,6 +6084,11 @@ const en = {
   'pck.em.sent': "Invitation sent to the new address",
   'pck.em.invited': "Invited, not yet joined",
   'pck.em.failed': "Email not delivered",
+  'sc3.checkSave': "Check every step and save",
+  'sc3.savedPlayed': "Saved: every step can be done, ready to publish",
+  'sc3.badge': "Every step checked",
+  'sc3.issues': "{n} steps a learner can't do: fix them, then save to publish",
+  'sc3.issue': "Step {step} (cause {cause}): {problem}",
 } as const;
 
 export type MessageKey = keyof typeof en;

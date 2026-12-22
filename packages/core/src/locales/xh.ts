@@ -6086,6 +6086,11 @@ const xh: Messages = {
   'pck.em.sent': "Isimemo sithunyelwe kwidilesi entsha",
   'pck.em.invited': "Bamenyiwe, abakangeni",
   'pck.em.failed': "I-imeyile ayifikanga",
+  'sc3.checkSave': "Hlola onke amanyathelo ugcine",
+  'sc3.savedPlayed': "Kugciniwe: onke amanyathelo angenziwa, kulungele ukupapashwa",
+  'sc3.badge': "Onke amanyathelo ahloliwe",
+  'sc3.issues': "Amanyathelo angama-{n} umfundi angakwaziyo ukuwenza: walungise, ugcine ukuze upapashe",
+  'sc3.issue': "Inyathelo {step} (unobangela {cause}): {problem}",
 };
 
 export default xh;
