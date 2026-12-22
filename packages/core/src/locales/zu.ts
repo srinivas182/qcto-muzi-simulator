@@ -6114,6 +6114,7 @@ const zu: Messages = {
   'sim.story.start': "Qala umsebenzi",
   'sim.wellDone': "Wenze kahle.",
   'sim.near.check': "Akukalungi. Hlola lokho okubhalile bese uzama futhi.",
+  'gl.what': "Yini “{word}”?",
 };
 
 export default zu;

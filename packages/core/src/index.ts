@@ -27,3 +27,4 @@ export * from './deskWords';
 export * from './spoken';
 export * from './assistant';
 export * from './simple';
+export * from './glossary';

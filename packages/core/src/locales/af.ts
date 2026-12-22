@@ -6114,6 +6114,7 @@ const af: Messages = {
   'sim.story.start': "Begin die werk",
   'sim.wellDone': "Mooi so.",
   'sim.near.check': "Nog nie reg nie. Kyk wat jy getik het en probeer weer.",
+  'gl.what': "Wat is “{word}”?",
 };
 
 export default af;

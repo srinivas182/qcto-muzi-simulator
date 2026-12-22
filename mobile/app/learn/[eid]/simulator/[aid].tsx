@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, View, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import NetInfo from '@react-native-community/netinfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { scoreRun, starsFor, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO, deskText, guideLine, guideTarget, typedAdvice, typedMoves } from '@simuwork/core';
+import { scoreRun, starsFor, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO, deskText, guideLine, guideTarget, typedAdvice, typedMoves, glossaryGroup } from '@simuwork/core';
+import { Glossed } from '../../../../src/sim/Glossed';
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
@@ -277,7 +278,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
 
       <View style={[styles.prompt, { backgroundColor: c.nav }]}>
         <View style={styles.row}>
-          <T tone="inverse" accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 18, fontWeight: '700', lineHeight: 24 }}>{step.prompt}</T>
+          <Glossed text={step.prompt} group={glossaryGroup(SCENE_INFO[content.scene]?.kit)} style={{ fontSize: 18, fontWeight: '700', lineHeight: 24 }} />
           <Pressable accessibilityRole="button" accessibilityLabel={t('sim.readAloud')} onPress={readAloud} style={styles.iconBtn}><Volume2 size={22} color="#FFFFFF" /></Pressable>
         </View>
         {step.hints.slice(0, s.hints[step.id] ?? 0).map((h, i) => <View key={i} style={[styles.row, { marginTop: space.sm }]}><Lightbulb size={16} color="#FCD34D" /><T tone="inverse" style={{ flex: 1, opacity: 0.9 }}>{h}</T></View>)}

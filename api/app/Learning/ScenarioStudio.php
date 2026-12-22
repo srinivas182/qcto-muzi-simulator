@@ -55,14 +55,14 @@ final class ScenarioStudio
             default => 'Step shapes: {"id":"unplug","type":"tap","target":"object","prompt":"...","why":"...","outcome":"code","critical":true}, {"id":"fitram","type":"place","target":"object to move","slot":"where it goes","prompt":"...","why":"...","outcome":"code"}, {"id":"cause","type":"choose","prompt":"...","options":["..."],"answer":0,"why":"...","outcome":"code"}. Mark safety steps as critical.',
         };
         $data = $this->ask(
-            'You design short, realistic workplace simulator scenarios for South African learners on QCTO occupational programmes. Plain words, short sentences, '
+            PlainWords::AI_RULES.'You design short, realistic workplace simulator scenarios for South African learners on QCTO occupational programmes. Plain words, short sentences, '
             .'real South African workplaces and customers. Every step has a "why" that explains why it matters on the job. Wrong moves have a realistic consequence. Never invent laws or standards.',
             "Programme: {$a->version->programme->title}\nScenario: {$a->title}\nAim: ".($a->summary ?? '')."\nScene: {$scene} ({$kit})\nObjects you may use (ids): ".implode(', ', $objects)
             ."\nOutcomes it must practise:\n".$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
             ."\n\nReturn {\"job\":{\"minutes\":10,\"customer\":\"one sentence about the customer\"},\"steps\":[...]} with 5 to 9 steps in order. Step ids: 4 to 12 lowercase letters or digits. "
             .$shapes,
         );
-        [$scenario, $problems] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => 70, 'job' => $data['job'] ?? null, 'variants' => [], 'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))]);
+        [$scenario, $problems] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => 70, 'job' => $data['job'] ?? null, 'variants' => [], 'steps' => PlainWords::fitScreen($scene, array_values(array_filter((array) ($data['steps'] ?? []), 'is_array')))]);
         if ($scenario['steps'] === []) {
             throw ValidationException::withMessages(['ai' => 'The AI draft had no usable steps. Try again.']);
         }
@@ -104,7 +104,7 @@ final class ScenarioStudio
         $example = $this->handsOnExample($version->id);
 
         $data = $this->ask(
-            'You design short, realistic workplace simulator scenarios for South African learners on QCTO occupational programmes. Plain words, short sentences, '
+            PlainWords::AI_RULES.'You design short, realistic workplace simulator scenarios for South African learners on QCTO occupational programmes. Plain words, short sentences, '
             .'real South African workplaces and customers. Every step has a "why" that explains why it matters on the job. Wrong moves have a realistic consequence. Never invent laws or standards.',
             "Programme: {$programme->title}\nWhat HQ wants learners to practise:\n".mb_substr(trim($description), 0, 1500)
             ."\n\nChoose ONE scene from this list (id, kit, and the object ids you may use):\n{$scenes}"
@@ -125,7 +125,7 @@ final class ScenarioStudio
         $source = $class === null ? null : ['file' => (string) ($class['task']['source']['file'] ?? ''), 'where' => (string) ($class['task']['source']['where'] ?? ''), 'task' => (string) ($class['task']['title'] ?? '')];
         [$scenario] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => 70, 'job' => $data['job'] ?? null,
             'variants' => $class === null ? [] : array_values(array_filter((array) ($data['variants'] ?? []), 'is_array')),
-            'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array')), 'source' => $source]);
+            'steps' => PlainWords::fitScreen($scene, array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))), 'source' => $source]);
         $scenario = $this->handsOnOrRetry($scenario, $data);
         if ($scenario['steps'] === []) {
             throw ValidationException::withMessages(['ai' => 'The AI draft had no usable steps. Try again with a little more detail.']);
@@ -185,7 +185,7 @@ final class ScenarioStudio
         $faults = $table[$engine];
         $catalogue = implode("\n", array_map(fn (string $f, array $a) => "- {$f}: {$a['fault']}", array_keys($faults), $faults));
         $data = $this->ask(
-            'You turn a South African QCTO class practical into a realistic IT support job for a simulator. Plain words. Never invent tasks the class did not practise.',
+            PlainWords::AI_RULES.'You turn a South African QCTO class practical into a realistic IT support job for a simulator. Plain words. Never invent tasks the class did not practise.',
             "Programme: {$programme->title}\nWhat the learners did in class: {$task['title']}. ".($task['what'] ?? '')
             ."\nSteps as taught:\n".implode("\n", array_map(fn ($x) => "- {$x}", (array) ($task['steps'] ?? [])))
             ."\nHow a real workplace makes it tougher: ".($task['tough'] ?? '')
@@ -298,7 +298,7 @@ final class ScenarioStudio
         $objects = ScenarioContent::scenes()[$scene] ?? [];
         $outcomes = DB::table('outcomes')->where('programme_version_id', $a->programme_version_id)->orderBy('position')->get(['code', 'statement']);
         $data = $this->ask(
-            'You improve workplace simulator scenarios for South African learners on QCTO occupational programmes, following the reviewer’s feedback exactly. '
+            PlainWords::AI_RULES.'You improve workplace simulator scenarios for South African learners on QCTO occupational programmes, following the reviewer’s feedback exactly. '
             .'Keep what the feedback doesn’t mention. Plain words, short sentences, a "why" on every step, realistic consequences for wrong moves. Never invent laws or standards.',
             "Programme: {$a->version->programme->title}\nSimulator: {$a->title}\nScene: {$scene} (".(ScenarioContent::sceneKits()[$scene] ?? 'bench').'). Objects you may use: '.implode(', ', $objects)
             ."\nOutcomes: ".$outcomes->map(fn ($o) => "{$o->code}: {$o->statement}")->implode('; ')
@@ -308,7 +308,7 @@ final class ScenarioStudio
             ."\n\nReturn the whole revised scenario: {\"job\":{...},\"variants\":[...],\"steps\":[...]} in the same shapes. ".self::SHAPES,
         );
         [$scenario] = ScenarioContent::clean(['scene' => $scene, 'pass_mark' => (int) ($data['pass_mark'] ?? $draft['scenario']['pass_mark'] ?? 70), 'job' => $data['job'] ?? $draft['scenario']['job'] ?? null,
-            'variants' => array_values(array_filter((array) ($data['variants'] ?? []), 'is_array')), 'steps' => array_values(array_filter((array) ($data['steps'] ?? []), 'is_array'))]);
+            'variants' => array_values(array_filter((array) ($data['variants'] ?? []), 'is_array')), 'steps' => PlainWords::fitScreen($scene, array_values(array_filter((array) ($data['steps'] ?? []), 'is_array')))]);
         $scenario = $this->handsOnOrRetry($scenario, $data);
         if ($scenario['steps'] === []) {
             throw ValidationException::withMessages(['ai' => 'The AI couldn’t apply that feedback. Try saying it a little differently.']);
@@ -371,7 +371,7 @@ final class ScenarioStudio
             return $scenario;
         }
         $fixed = $this->ask(
-            'You fix 3D workplace simulator scenarios so the learner does the job with their hands. Keep the same job, customer and scene.',
+            PlainWords::AI_RULES.'You fix 3D workplace simulator scenarios so the learner does the job with their hands. Keep the same job, customer and scene.',
             'This draft has too many question steps and too few actions. Rewrite it so at least two thirds of the steps are "tap" or "place" actions on these scene objects: '
             .implode(', ', $objects).". Keep at most 3 \"choose\" steps for real decisions or what to tell the customer.\n\nDraft:\n"
             .json_encode(['job' => $data['job'] ?? null, 'steps' => $scenario['steps']], JSON_UNESCAPED_UNICODE)
@@ -496,7 +496,8 @@ final class ScenarioStudio
             $problems[] = 'Every step must be playable: save again, and fix any step the check says a learner can\'t do.';
         }
 
-        return $problems;
+        // SL-2: and readable, with actions that fit the screen.
+        return [...$problems, ...PlainWords::problems($scenario)];
     }
 
     /**

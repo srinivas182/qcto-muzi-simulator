@@ -5,6 +5,7 @@
  * ("code" = pass, or fail with the mistakes the coach found). In a fix job the learner then says why it broke.
  * Practice shows hints and the coach; a real job (counts for mastery) shows neither.
  */
+import { Glossed } from '../../components/sim/Glossed';
 import { lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, CircleX, Code2, Download, GitPullRequest, Lightbulb, Lock, Loader2, Play, RefreshCw, Send, Sparkles, Ticket, Wrench, X } from 'lucide-react';
 import type { ScenarioStep, SimMode, Workbench as WorkbenchJob } from '@simuwork/core';
@@ -205,7 +206,9 @@ function Bench({ wb, step, mode, hintsUsed, mistakes = 0, timer, onHint, onType,
         <p className={cx('text-[11.5px] font-bold tracking-wide', fix ? 'text-[#ff8fa3]' : review ? 'text-[#d8b4fe]' : 'text-[#a9a5ff]')}>{t(fix ? 'code.taskFix' : review ? 'code.taskReview' : 'code.taskBuild')}</p>
         <p className="mt-0.5 text-[15px] font-bold leading-snug text-white">{wb.task.title}</p>
         <p className="mt-1 text-[13px] leading-relaxed text-[#aab0d6]">
-          {[wb.task.detail, wb.task.lines && t('code.lines', { lines: wb.task.lines }), wb.topic && t('code.topic', { topic: wb.topic })].filter(Boolean).join(' · ')}
+          {/* SL-2: coding words in the task (function, array, test…) have ⓘ with a one-line meaning. */}
+          <Glossed text={wb.task.detail} group="code" tone="dark" />
+          {[wb.task.lines && t('code.lines', { lines: wb.task.lines }), wb.topic && t('code.topic', { topic: wb.topic })].filter(Boolean).map((x) => ` · ${x}`).join('')}
         </p>
       </div>
     </div>

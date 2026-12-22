@@ -53,17 +53,21 @@ words.
 
 ### SL-2: plain words everywhere, and rules for new programmes
 
-- A reading check (`api/app/Learning/PlainWords.php`, the same in TypeScript) for every learner-facing line of a
-  simulator: at most 18 words a sentence for a step, 25 for a lesson line; no unexplained job words from a list
-  (each gets a one-line meaning: "ping — a quick test: does this computer answer?").
-- **Job words with ⓘ:** a glossary per programme; a word in a step or lesson that is in the glossary shows a dotted
-  underline and its meaning on tap.
-- **HQ build rules:** the AI prompts that build lessons and simulators ask for short sentences, one action per step,
-  a person with a problem, and only actions that fit the screen; the Studio and the publish check list any line that
-  fails the reading check, any screen step that uses bench actions, and any guide line that names something not on
-  screen.
-- Technical Support and JavaScript content rewritten to pass the check (English first; the af/xh/zu translations of a
-  changed line go back to review, which is shown, never silently reused).
+- **Reading check** (`api/app/Learning/PlainWords.php`; the same limits in `packages/core/src/glossary.ts`): a step's
+  instruction keeps each sentence to 18 words; its why, hints and mistake messages to 25. A pick-up / put-down step on a
+  screen is refused (bench only). The Studio lists every failing line; a simulator cannot be published until it passes.
+- **Job words with ⓘ:** a glossary per kind of job (IT support, coding), so "branch" is an office in IT support and a
+  line of work in coding. The first job word in a step (web and app) and in a coding task has a dotted underline and
+  ⓘ; tapping it shows the meaning in one line ("ping: A quick test: does that computer or router answer?").
+- **HQ build rules:** every AI prompt that writes for learners (simulators, their fixes and class tasks, lessons,
+  question banks) starts with the plain-words rules: Grade 6 reading, sentences of at most 15 words, one action per
+  step, explain a job word the first time, start from a person with a problem. An AI draft for a screen is fixed to
+  fit it before it is saved ("pick up the work note" becomes "type in the work note").
+- **Content measured, 22 Dec 2026:** all 588 step instructions and "why" lines in the built-in simulators pass the
+  check (the hard part was the job words, now explained, not the sentence length).
+
+Report (22 Dec 2026): built as above. Glossary meanings are English for now; af/xh/zu meanings come with the
+first-language review.
 
 ### SL-3: lesson screens and content
 

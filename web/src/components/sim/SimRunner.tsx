@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bell, BellOff, Box, CheckCircle2, Headset, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, TriangleAlert, UserRound, Volume2, X } from 'lucide-react';
-import { shuffledOrder, simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText, guideLine, guideTarget, typedMoves, typedAdvice } from '@simuwork/core';
+import { shuffledOrder, simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText, guideLine, guideTarget, typedMoves, typedAdvice, glossaryGroup } from '@simuwork/core';
+import { Glossed } from './Glossed';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
@@ -477,7 +478,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
       ) : (<>
       <div className="rounded-2xl bg-nav p-4 text-white">
         <div className="flex items-start gap-3">
-          <p className="flex-1 text-[17px] font-semibold leading-snug" aria-live="polite">{step.prompt}</p>
+          <p className="flex-1 text-[17px] font-semibold leading-snug" aria-live="polite"><Glossed text={step.prompt} group={glossaryGroup(SCENE_INFO[content.scene]?.kit)} tone="dark" /></p>
           <button type="button" aria-label={t('sim.readAloud')} title={t('sim.readAloud')} onClick={readAloud} className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><Volume2 className="size-5" /></button>
         </div>
         {hintsShown.map((h, i) => <p key={i} className="mt-2 flex gap-2 text-[14px] text-white/85"><Lightbulb className="mt-0.5 size-4 shrink-0 text-[#FCD34D]" />{h}</p>)}

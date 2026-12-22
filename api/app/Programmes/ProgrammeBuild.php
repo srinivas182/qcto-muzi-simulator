@@ -14,6 +14,7 @@ use App\Jobs\MakeAvatarVideo;
 use App\Jobs\RunProgrammeBuild;
 use App\Learning\ActivityCatalogue;
 use App\Learning\LessonStudio;
+use App\Learning\PlainWords;
 use App\Learning\ScenarioStudio;
 use App\Models\Activity;
 use App\Models\AssessmentTask;
@@ -587,7 +588,7 @@ final class ProgrammeBuild
         for ($call = 0; $call < 3 && $need > 0; $call++) { // up to three calls of 12 per item; Build all again tops up the rest
             $n = min(self::BANK_BATCH, $need);
             $data = $this->ai->json(
-                'You write multiple-choice check questions for South African learners on QCTO occupational programmes. Plain words, short sentences, real South African workplace examples. Never invent facts about laws or standards.',
+                PlainWords::AI_RULES.'You write multiple-choice check questions for South African learners on QCTO occupational programmes. Plain words, short sentences, real South African workplace examples. Never invent facts about laws or standards.',
                 "Programme: {$programme->title}\nLesson: {$lesson->title}\nOutcomes:\n".$outcomes->map(fn ($x) => "- {$x->code}: {$x->statement}")->implode("\n")
                 ."\n\nReturn {\"questions\": [...]}: {$n} questions spread across the outcomes and across easy, medium and hard, each about a different point. "
                 .($asked !== [] ? "Do not repeat or reword these questions already asked:\n- ".implode("\n- ", array_map(fn (string $q) => Str::limit($q, 120, ''), array_slice($asked, -40)))."\n" : '')
