@@ -73,7 +73,12 @@ jobs:
           expect admin.simuwork.test / 302 ''   # Sprint 10: no public website on the HQ address, so / goes on to sign-in
           expect admin.simuwork.test /sign-in 200 'id="root"'
           expect ubuntu.simuwork.test /robots.txt 200 'User-agent'   # providers' websites are rendered by the API server
-          expect www.simuwork.test / 200 'Workplace practice for QCTO'   # W7: the platform's own landing page
+          expect www.simuwork.test / 200 'Run your whole training business on one platform.'   # W7, LP-1a: the platform's own website
+          for page in /training-providers /quality-bodies /learners /pricing /sitemap.xml; do expect simuwork.test "$page" 200 ''; done
+          expect admin.simuwork.test /pricing 404 ''   # LP-1a: the platform's pages are only on the bare domain
+          # LP-1a: "Book a Demo" posts to the API (it used to fall through to the web app).
+          code=$(curl -sS -k -o /tmp/body -w '%{http_code}' --resolve simuwork.test:443:127.0.0.1 -X POST -d 'name=CI' https://simuwork.test/demo); echo "POST /demo -> $code"
+          grep -q 'Thank you' /tmp/body || { echo 'the demo form did not reach the API'; head -c 600 /tmp/body; exit 1; }
           # V-2a: <domain>/admin opens the HQ sign-in.
           loc=$(curl -sS -k -o /dev/null -w '%{http_code} %{redirect_url}' --resolve www.simuwork.test:443:127.0.0.1 https://www.simuwork.test/admin); echo "/admin -> $loc"
           [ "$loc" = "302 https://admin.simuwork.test/sign-in" ] || exit 1

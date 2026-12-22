@@ -1,177 +1,163 @@
-{{-- W7: the platform's landing page for training providers (bare domain and www.). Server-rendered, no JavaScript. --}}
-@php
-    $p1 = $brand['primary']; $acc = $brand['accent']; $nav = $brand['nav'];
-    $t = fn (string $k, array $r = []) => __("site.{$k}", $r, 'en');
-    $initials = mb_strtoupper(mb_substr($name, 0, 1).mb_substr(preg_replace('/^.*?(?=[A-Z][a-z]*$)/u', '', $name) ?: $name, 0, 1));
-    $demo = '#demo'; // OB-1: a form on this page (an email link is rewritten by Cloudflare's email protection)
-    $title = $name.': workplace simulators for QCTO occupational programmes';
-    $desc = 'Learners practise the real job in 3D on their phones, in their own language. Academies get attendance, assessment evidence and reports for QCTO and the SETAs.';
-@endphp
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ $title }}</title>
-<meta name="description" content="{{ $desc }}">
-<meta property="og:type" content="website"><meta property="og:title" content="{{ $title }}"><meta property="og:description" content="{{ $desc }}">
-<meta name="theme-color" content="{{ $nav }}">
-<script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'SoftwareApplication', 'name' => $name, 'applicationCategory' => 'EducationalApplication', 'operatingSystem' => 'Web, Android', 'description' => $desc], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
-@include('site._css', ['layout' => 'clean'])
-<style>
-  .demo-s{background:var(--n);color:#fff;padding:72px 0;position:relative;overflow:hidden}
-  .demo-s::before{content:"";position:absolute;width:520px;height:520px;border-radius:50%;background:var(--p);opacity:.35;filter:blur(90px);top:-220px;right:-160px}
-  .demo-s .w{position:relative;display:grid;grid-template-columns:1fr minmax(0,560px);gap:56px;align-items:start}
-  .demo-head p{color:rgba(255,255,255,.8);margin-top:12px;font-size:18px}
-  .why{list-style:none;padding:0;margin:32px 0 0;display:grid;gap:22px}
-  .why li{display:flex;gap:16px;align-items:flex-start}
-  .why .ic{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.08);color:var(--a)}
-  .why b{display:block;font:700 19px/1.2 var(--hd);color:#fff}.why p{margin-top:6px;font-size:16px;color:rgba(255,255,255,.78)}
-  .demo-pts{list-style:none;padding:24px 0 0;margin:28px 0 0;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-wrap:wrap;gap:10px 24px;font-size:15px;color:rgba(255,255,255,.9)}
-  .demo-pts li{display:flex;align-items:center;gap:8px}.demo-pts svg{color:var(--a)}
-  form.demo{margin-top:0;display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;background:#fff;color:var(--ink);border-radius:18px;padding:32px;max-width:720px;width:100%;text-align:left;box-shadow:0 24px 60px rgba(0,0,0,.28)}
-  form.demo label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
-  form.demo .opt{font-weight:400;color:var(--ink2);font-size:13px;margin-left:4px}
-  form.demo .lt{display:block}
-  form.demo .full{grid-column:1/-1}
-  form.demo input:not([type=checkbox]),form.demo textarea{font:inherit;font-size:16px;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;width:100%}
-  form.demo input:not([type=checkbox]):focus,form.demo textarea:focus{outline:none;border-color:var(--p);box-shadow:0 0 0 3px color-mix(in srgb,var(--p) 22%,transparent)}
-  form.demo .chk{flex-direction:row;align-items:center;gap:10px;font-weight:400;font-size:14px;color:var(--ink2)}
-  form.demo .chk input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--p)}
-  form.demo button{justify-content:center;min-height:52px;font-size:17px}
-  form.demo .alt{text-align:center;font-size:14px;color:var(--ink2)}
-  form.demo .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-  @media (max-width:960px){.demo-s .w{grid-template-columns:1fr;gap:36px}}
-  @media (max-width:640px){form.demo{grid-template-columns:1fr;padding:22px}.demo-s{padding:52px 0}}
-</style>
-</head>
-<body>
-<header class="top"><div class="w">
-  <a class="brand" href="/"><span class="mono" aria-hidden="true">{{ $initials }}</span><span>{{ $name }}</span></a>
-  <nav class="nav" aria-label="Main">
-    <a class="hide-s" href="#programmes">Programmes</a>
-    <a class="hide-s" href="#how">How it works</a>
-    <a class="hide-s" href="#privacy">Privacy</a>
-    <a href="{{ $hq }}">Sign in</a>
-    @if ($start)<a class="btn btn-o btn-sm hide-s" href="{{ $start }}">{{ $trial_days > 0 ? 'Start free trial' : 'Get started' }}</a>@endif
-    <a class="btn btn-a btn-sm" href="{{ $demo }}">Book a demo</a>
-  </nav>
-</div></header>
-<main>
-<section class="hero hero-bold"><div class="w">
-  <div>
-    <h1>Workplace practice for QCTO occupational programmes</h1>
-    <p class="lead">Learners do the real job in 3D simulators on their phones, in their own language, before they reach the workplace. Your academy gets the attendance, assessment evidence and reports that QCTO and your SETA ask for.</p>
-    <div class="cta">
-      @if ($start)<a class="btn btn-a" href="{{ $start }}">{{ $trial_days > 0 ? "Start a free {$trial_days}-day trial" : 'Set up your academy' }}</a>@endif
-      @if ($try)<a class="btn {{ $start ? 'btn-o' : 'btn-a' }}" href="{{ $try }}">Try a simulator now</a>@endif
-      <a class="btn btn-o" href="{{ $demo }}">Book a demo</a>
-    </div>
-  </div>
-  @if ($stack !== [])
-  <div class="stage">@include('site._carousel', ['slides' => $stack, 'label' => 'Programmes'])</div>
-  @endif
+{{-- LP-1a: generated from the approved v4 preview, then edited by hand. --}}
+@extends('platform.layout')
+@section('title', 'Run your whole training business on one platform | Julo Code Simulators')
+@section('page', 'home')
+@section('css')
+.hero{background:var(--night);color:#fff;padding:76px 0 0;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 420px at 50% 100%,rgba(75,69,214,.55),transparent 70%)}
+.hero .w{position:relative;text-align:center}.hero h1{font-size:clamp(40px,6vw,84px);max-width:16ch;margin:0 auto;letter-spacing:-.03em;line-height:1.02}
+.hero .lead{color:#C9C8E6;margin:24px auto 0}.hero .cta{justify-content:center}.small{font-size:14.5px;color:#A9A8CC;margin-top:16px}
+.cc{margin:60px auto 0;max-width:1120px;border-radius:18px 18px 0 0;box-shadow:0 -10px 80px rgba(75,69,214,.35)}
+.app{display:grid;grid-template-columns:200px 1fr}
+.side{background:var(--ink);color:#C9C8E6;padding:18px 14px;font-size:13.5px;display:grid;gap:4px;align-content:start}.side b{color:#fff;font-size:14px;margin-bottom:10px;display:flex;gap:8px;align-items:center}.side b i{width:24px;height:24px;border-radius:7px;background:var(--gold)}
+.side span{padding:7px 10px;border-radius:8px}.side span.on{background:rgba(255,255,255,.1);color:#fff}.side small{margin-top:10px;font-size:11px;color:#7F7EA6}
+.main{padding:20px;display:grid;gap:14px;grid-template-columns:repeat(4,1fr);align-content:start;background:#F7F7FB}
+.wide{grid-column:span 2}.tall{grid-row:span 2}.up{color:var(--ok)}
+.funnel{display:grid;gap:7px;margin-top:10px}.funnel div{display:grid;grid-template-columns:96px 1fr 34px;gap:8px;align-items:center;font-size:12.5px}.funnel i{height:16px;border-radius:0 5px 5px 0;background:var(--brand);transform-origin:left;animation:grow 1s ease-out both}.funnel b{text-align:right}
+@@keyframes grow{from{transform:scaleX(0)}}
+@@media (prefers-reduced-motion:reduce){.funnel i,.spark i{animation:none}}
+.tr div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:8px 0;border-top:1px solid var(--line)}
+.alerts{display:grid;gap:8px;margin-top:10px}.alerts div{display:grid;grid-template-columns:8px 1fr;gap:10px;font-size:12.5px}.alerts i{width:8px;height:8px;border-radius:50%;margin-top:6px}
+.spark{display:flex;align-items:flex-end;gap:4px;height:46px;margin-top:10px}.spark i{flex:1;background:#D9D7FF;border-radius:3px 3px 0 0;transform-origin:bottom;animation:rise .9s ease-out both}.spark i:last-child{background:var(--brand)}
+@@keyframes rise{from{transform:scaleY(0)}}
+.note{font-size:12px;color:var(--ink2);text-align:right;padding:8px 16px;border-top:1px solid var(--line);background:#fff}
+.live{border-bottom:1px solid var(--line)}.live .w{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:40px;align-items:center;padding-top:40px;padding-bottom:40px}
+.live h3{font-size:26px;max-width:9ch}.lv{display:grid;grid-template-columns:44px 1fr;gap:14px}.lv b{width:44px;height:44px;border-radius:12px;background:#ECEBFF;color:var(--brand);display:grid;place-items:center;font:700 18px Bricolage}.lv strong{display:block;font-size:17px}.lv span{color:var(--ink2);font-size:15px}
+.tabs{margin-top:50px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs span{padding:12px 18px;font-weight:600;color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-1px;display:flex;gap:10px;align-items:center}.tabs span em{font-style:normal;font:700 12px Bricolage;color:var(--brand2)}
+.tabs span.on{color:var(--ink);border-color:var(--brand)}
+.tour{margin-top:40px;display:grid;grid-template-columns:.8fr 1.2fr;gap:56px;align-items:center}
+.tour h3{font-size:32px}.tour .q{margin-top:16px;font-style:italic;color:var(--ink2);border-left:3px solid var(--gold);padding-left:14px}
+.minis{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap}.minis span{background:var(--mist);border-radius:10px;padding:8px 12px;font-size:14px}
+.ptable{margin-top:50px;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.pr{display:grid;grid-template-columns:1fr 1.2fr 1.2fr;border-top:1px solid var(--line)}.pr:first-child{border-top:0;background:var(--mist);font-weight:600;font-size:14px;color:var(--ink2)}
+.pr>div{padding:20px 24px}.pr>div:first-child{font:700 18px Bricolage}.pr:first-child>div:first-child{font:600 14px Instrument}
+.pr .was{color:var(--ink2)}.pr .now{color:var(--ink);display:grid;grid-template-columns:22px 1fr}.pr .now::before{content:"✓";color:var(--ok);font-weight:700}
+.eco{display:grid;grid-template-columns:.85fr 1.15fr;gap:60px;align-items:center}.map{width:100%;height:auto}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:50px}
+.card3{border-radius:20px;overflow:hidden;background:#fff;border:1px solid var(--line);display:flex;flex-direction:column}.card3 img{height:200px;object-fit:cover;width:100%}
+.card3 .t{padding:26px;display:flex;flex-direction:column;flex:1}.card3 h3{font-size:24px}.card3 p{color:var(--ink2);margin-top:8px}.card3 a{margin-top:auto;padding-top:18px;font-weight:600;color:var(--brand)}
+.pdf{display:grid;grid-template-columns:64px 1fr;gap:16px;align-items:center;background:var(--night2);border-radius:14px;padding:16px;color:#fff;margin-top:auto}.pdf b{width:64px;height:78px;border-radius:8px;background:#fff;color:var(--bad);display:grid;place-items:center;font:700 14px Bricolage}.pdf span{font-size:13px;color:#C9C8E6}
+.proof{border:2px dashed var(--line);border-radius:20px;padding:30px;display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;margin-top:60px}
+.proof b{font:700 15px Bricolage;color:var(--brand)}
+@@media(max-width:980px){.app{grid-template-columns:1fr}.side{display:none}.main{grid-template-columns:1fr 1fr;padding:12px;gap:10px}.tall{grid-row:auto}
+.live .w,.tour,.eco,.three{grid-template-columns:1fr;gap:24px}.tabs{overflow-x:auto;flex-wrap:nowrap}.tabs span{white-space:nowrap}
+.pr{grid-template-columns:1fr}.pr:first-child{display:none}.pr>div{padding:6px 20px}.pr>div:first-child{padding-top:18px}.pr>div:last-child{padding-bottom:18px}.proof{grid-template-columns:1fr}}
+
+.who{margin-top:-1px;background:#fff;border-bottom:1px solid var(--line)}.who .w{display:grid;grid-template-columns:auto repeat(4,1fr);gap:14px;align-items:stretch;padding-top:26px;padding-bottom:26px}
+.who h3{font-size:19px;align-self:center}.who a{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:2px}.who a b{font-size:16px}.who a span{font-size:13.5px;color:var(--ink2)}.who a:first-of-type{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.quiz{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.qbox{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 30px 60px -40px rgba(15,19,48,.4)}.qbox h4{font-size:18px}
+.qq{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:15px}.qq span.yn{display:flex;gap:6px}.qq span.yn i{font-style:normal;border:1px solid var(--line);border-radius:8px;padding:4px 12px;font-size:13px}.qq span.yn i.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.score{display:flex;align-items:center;gap:16px;margin-top:16px;background:var(--mist);border-radius:14px;padding:14px}.score b{font:700 32px Bricolage;color:var(--warn)}
+.calc{background:var(--night);color:#fff;border-radius:22px;padding:30px}.calc label{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:12px 0;border-top:1px solid rgba(255,255,255,.14);font-size:15px;color:#C9C8E6}
+.calc .inp{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:8px 12px;text-align:right;color:#fff;font-weight:600}
+.calc .out{margin-top:18px;display:flex;justify-content:space-between;align-items:end}.calc .out b{font:700 36px Bricolage;color:var(--gold)}
+.emp{display:grid;grid-template-columns:1fr 1fr;gap:0;border-radius:24px;overflow:hidden;background:var(--night);color:#fff}.emp img{width:100%;height:100%;object-fit:cover;min-height:420px}.emp .t{padding:56px}
+.news{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}.news div{border:1px solid var(--line);border-radius:18px;padding:24px}.news time{font-size:13px;color:var(--brand);font-weight:600}.news h3{font-size:20px;margin:8px 0 6px}.news p{color:var(--ink2);font-size:15px}
+.guides{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}.g{border-radius:18px;overflow:hidden;background:#fff;border:1px solid var(--line)}.g .c{height:130px;display:grid;place-items:center;font:700 44px Bricolage;color:#fff}.g .t{padding:20px}.g h3{font-size:19px}.g p{color:var(--ink2);font-size:14.5px;margin-top:6px}
+.sec-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:40px}.sec-strip div{padding:22px;border-left:1px solid var(--line)}.sec-strip div:first-child{border-left:0}.sec-strip b{display:block}.sec-strip span{color:var(--ink2);font-size:14.5px}
+.faq details{border-top:1px solid var(--line);padding:18px 0}.faq summary{font-weight:600;font-size:18px;cursor:pointer}.faq p{color:var(--ink2);margin-top:8px}
+.bot{position:fixed;right:24px;bottom:24px;z-index:30;display:flex;align-items:center;gap:10px;background:var(--brand);color:#fff;border-radius:999px;padding:14px 20px;font-weight:600;box-shadow:0 14px 30px -10px rgba(75,69,214,.6)}
+@@media(max-width:980px){.who .w{grid-template-columns:1fr 1fr}.who h3{grid-column:span 2}.quiz,.emp{grid-template-columns:1fr}.emp .t{padding:32px 22px}.emp img{min-height:240px}.news,.guides{grid-template-columns:1fr}.sec-strip{grid-template-columns:1fr 1fr}.sec-strip div:nth-child(3){border-left:0}.sec-strip div{border-top:1px solid var(--line)}.bot{right:14px;bottom:14px;padding:12px 16px}}
+
+.ch{padding:96px 0;border-top:1px solid var(--line)}.ch:nth-of-type(even){background:var(--mist)}
+.ch .w{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}.ch .w>*,.split>*{min-width:0}.win .body{overflow-x:auto}.ch.flip .w>:first-child{order:2}
+.ch .num{font:700 14px Bricolage;color:var(--brand)}.ch h2{font-size:clamp(28px,3.2vw,42px);margin-top:8px;max-width:18ch}
+.scene{margin-top:20px;font:500 19px/1.5 Bricolage,sans-serif;color:var(--ink);border-left:4px solid var(--gold);padding:4px 0 4px 18px;letter-spacing:-.005em}
+.cost{margin-top:18px;display:flex;gap:10px;align-items:flex-start;color:var(--bad);font-size:15.5px}.cost b{flex:none;font-size:13px;background:#FBE5E5;padding:2px 10px;border-radius:999px;margin-top:2px}
+.how{margin:26px 0 0;padding:0;list-style:none;counter-reset:h;display:grid;gap:12px}.how li{display:grid;grid-template-columns:32px 1fr;gap:12px;font-size:16px;color:var(--ink2)}
+.how li::before{counter-increment:h;content:counter(h);width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 13px Bricolage}
+.result{margin-top:22px;background:#E3F5EC;border-radius:14px;padding:14px 18px;color:#0E5E41;font-size:16px}.result b{display:block;font-size:13px;color:var(--ok)}
+.show{display:inline-block;margin-top:18px;font-weight:600;color:var(--brand)}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:14px}.ba>div{border-radius:16px;padding:20px;font-size:14.5px}.ba .b{background:#FFF4F2;border:1px solid #F5D3CC}.ba .a{background:#EEFAF4;border:1px solid #C7EBD9}
+.ba h4{font-size:15px;margin-bottom:10px}.ba ul{list-style:none;padding:0;display:grid;gap:8px}.ba .b li::before{content:"✗ ";color:var(--bad);font-weight:700}.ba .a li::before{content:"✓ ";color:var(--ok);font-weight:700}
+.tl2{list-style:none;padding:0;display:grid;gap:0;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}.tl2 li{display:grid;grid-template-columns:70px 1fr auto;gap:12px;padding:13px 16px;border-top:1px solid var(--line);font-size:14px;align-items:center}.tl2 li:first-child{border-top:0}.tl2 time{color:var(--ink2);font-size:13px}
+.phonev{width:270px;margin:0 auto;border-radius:34px;border:9px solid var(--ink);background:#F5F5FA;padding:18px 14px;min-height:480px;display:grid;gap:10px;align-content:start;font-size:13px;box-shadow:0 30px 60px -30px rgba(15,19,48,.5)}
+.phonev .top{font-size:12px;color:var(--ink2);display:flex;justify-content:space-between}.bub{background:#fff;border-radius:14px;padding:11px 13px}.bub.me{background:var(--brand);color:#fff;margin-left:30px}.bub small{display:block;color:var(--brand);font-weight:600;font-size:11px}
+.bub.dk{background:var(--ink);color:#fff}.bub.dk small{color:var(--gold)}
+.chk{display:grid;gap:8px}.chk div{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-size:14px}.chk i{width:20px;height:20px;border-radius:6px;border:2px solid var(--ok);display:grid;place-items:center;font-style:normal;color:var(--ok);font-size:12px;font-weight:700}
+.dayl{display:grid;grid-template-columns:90px 1fr 1fr;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:44px;background:#fff}
+.dayl>div{padding:14px 18px;border-top:1px solid var(--line);font-size:15px}.dayl .h{background:var(--mist);font-weight:600;font-size:14px;color:var(--ink2);border-top:0}.dayl time{font:700 15px Bricolage}.dayl .p{color:var(--ink2)}.dayl .n{color:var(--ink)}
+.roles{display:flex;gap:8px;flex-wrap:wrap;margin-top:40px}.roles span{padding:10px 18px;border-radius:999px;border:1px solid var(--line);font-weight:600;font-size:15px}.roles span.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.rolebox{margin-top:26px;display:grid;grid-template-columns:.9fr 1.1fr;gap:50px;align-items:center}
+.sw{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}.sw div{background:var(--night2);border-radius:18px;padding:26px;color:#C9C8E6}.sw b{font:700 36px Bricolage;color:var(--gold)}.sw h3{color:#fff;font-size:21px;margin:10px 0 6px}
+@@media(max-width:980px){.ch{padding:64px 0}.ch .w,.rolebox{grid-template-columns:1fr;gap:30px}.ch.flip .w>:first-child{order:0}.ba{grid-template-columns:1fr}.sw{grid-template-columns:1fr}
+.dayl{grid-template-columns:64px 1fr}.dayl .p{grid-column:2;padding-top:0;border-top:0;color:var(--bad)}.dayl .n{grid-column:2;padding-top:0;border-top:0}.dayl .h:nth-child(2),.dayl .h:nth-child(3){display:none}.phonev{width:240px}}
+.progs{list-style:none;padding:0;margin-top:40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.progs li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;gap:4px}.progs b{font:600 17px/1.3 Bricolage,sans-serif}.progs span{font-size:14px;color:var(--ink2)}.progs a{font-weight:600;color:var(--brand);font-size:14.5px}
+
+.five-r{position:absolute;opacity:0;pointer-events:none}.tabs label{padding:12px 18px;font-weight:600;color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-1px;display:flex;gap:10px;align-items:center;cursor:pointer;white-space:nowrap}
+.tabs label em{font-style:normal;font:700 12px Bricolage;color:var(--brand2)}.fp{display:none}
+#five-grow:checked~.tabs label[for=five-grow]{color:var(--ink);border-color:var(--brand)}#five-grow:checked~.five .fp-grow{display:block}#five-deliver:checked~.tabs label[for=five-deliver]{color:var(--ink);border-color:var(--brand)}#five-deliver:checked~.five .fp-deliver{display:block}#five-prove:checked~.tabs label[for=five-prove]{color:var(--ink);border-color:var(--brand)}#five-prove:checked~.five .fp-prove{display:block}#five-paid:checked~.tabs label[for=five-paid]{color:var(--ink);border-color:var(--brand)}#five-paid:checked~.five .fp-paid{display:block}#five-comply:checked~.tabs label[for=five-comply]{color:var(--ink);border-color:var(--brand)}#five-comply:checked~.five .fp-comply{display:block}
+#five-grow:focus-visible~.tabs label[for=five-grow],#five-deliver:focus-visible~.tabs label[for=five-deliver],#five-prove:focus-visible~.tabs label[for=five-prove],#five-paid:focus-visible~.tabs label[for=five-paid],#five-comply:focus-visible~.tabs label[for=five-comply]{outline:3px solid var(--gold);outline-offset:-3px}
+@endsection
+@section('main')
+<section class="hero"><div class="w"><h1>Run your whole training business on one platform.</h1>
+<p class="lead">Recruitment, delivery, evidence, SETA projects and compliance for QCTO occupational programmes, in one system your centres, learners, employers and verifiers all trust.</p>
+<div class="cta"><a class="btn b-gold" href="#demo">Book a Demo</a>@if ($start)<a class="btn b-line" href="{{ $start }}">{{ $trial_cta }}</a>@endif</div><p class="small">Live the same day: your academy, your programmes, your own website.</p><div class="win cc"><div class="bar"><i></i><i></i><i></i><span>Academy command centre</span></div><div class="app">
+<div class="side"><b><i></i>Your Academy</b><span class="on">Dashboard</span><span>Applications</span><span>Classes</span><span>Attendance</span><small>QUALITY</small><span>Evidence and EISA</span><span>Moderation</span><small>BUSINESS</small><span>SETA Projects</span><span>Companies</span><span>Website</span></div>
+<div class="main">
+<div class="tile"><h4>Active learners</h4><div class="n">312</div><div class="s2"><span class="up">+48</span> this intake</div></div>
+<div class="tile"><h4>Attendance today</h4><div class="n">94%</div><div class="s2">6 centres · device check-in</div></div>
+<div class="tile"><h4>Ready for EISA</h4><div class="n">71 of 88</div><div class="s2">March sitting</div></div>
+<div class="tile"><h4>On track to complete</h4><div class="n">89%</div><div class="spark"><i style="height:50%"></i><i style="height:58%"></i><i style="height:62%"></i><i style="height:70%"></i><i style="height:74%"></i><i style="height:82%"></i><i style="height:89%"></i></div></div>
+<div class="tile wide"><h4>Intake pipeline: March 2027</h4><div class="funnel"><div><span>Applied</span><i style="width:100%"></i><b>420</b></div><div><span>Interviewed</span><i style="width:58%"></i><b>244</b></div><div><span>Contract signed</span><i style="width:34%"></i><b>142</b></div><div><span>Enrolled</span><i style="width:29%"></i><b>121</b></div></div></div>
+<div class="tile wide tall"><h4>SETA projects</h4><div class="tr"><div><span>MICT · Technical Support learnership</span><span class="pill p-ok">Tranche 2 paid</span></div><div><span>Services · Cellphone Repair</span><span class="pill p-w">Tranche 3 due 15 Jan</span></div><div><span>MICT · Cybersecurity Defender</span><span class="pill p-n">Evidence 92% ready</span></div><div><span>Stipends: December</span><span class="pill p-ok">118 of 121 proofs in</span></div></div>
+<h4 style="margin-top:14px">Needs you today</h4><div class="alerts"><div><i style="background:var(--bad)"></i>4 learners absent 3 days in a row, Durban</div><div><i style="background:var(--warn)"></i>9 workplace logbooks not signed by mentors</div><div><i style="background:var(--brand)"></i>Moderation sample ready for Cellphone Repair</div></div></div>
+<div class="tile wide"><h4>Host employers</h4><div class="n">23</div><div class="s2">17 with learners placed · 4 contracts awaiting signature</div></div>
+</div></div><div class="note">Sample academy data</div></div></div></section>
+
+<section class="who"><div class="w"><h3>I am a…</h3><a href="/training-providers"><b>Training provider</b><span>Run your academy and centres</span></a><a href="/quality-bodies"><b>Quality body</b><span>QCTO, SETA, SAQA, verifier</span></a><a href="#employers"><b>Host employer</b><span>Place learners, sign logbooks</span></a><a href="/learners"><b>Learner</b><span>Learn and practise on your phone</span></a></div></section><section class="live"><div class="w"><h3>Live in a day.</h3>
+<div class="lv"><b>1</b><div><strong>Choose programmes and seats</strong><span>Pick the QCTO programmes you are accredited for.</span></div></div>
+<div class="lv"><b>2</b><div><strong>Add centres and staff</strong><span>Facilitators, assessors and admins, each with their own access.</span></div></div>
+<div class="lv"><b>3</b><div><strong>Invite your learners</strong><span>Import a spreadsheet or share a link. Your website goes live too.</span></div></div></div></section>
+
+<section class="sec mist" id="programmes"><div class="w"><span class="kick">Programmes on the platform</span><h2 class="h2">Ready for your next intake.</h2>
+<p class="lead" style="margin-top:16px">QCTO occupational programmes with lessons, workplace simulators and quizzes, ready to assign to a class.</p>
+<ul class="progs">@foreach ($programmes as $p)<li><b>{{ $p['title'] }}</b>@if ($p['sims'] > 0)<span>{{ $p['sims'] }} workplace {{ $p['sims'] === 1 ? 'simulator' : 'simulators' }}</span>@endif @if ($p['try'])<a href="{{ $p['try'] }}">Try it</a>@endif</li>@endforeach</ul></div></section>
+<section class="sec"><div class="w"><span class="kick">The platform</span><h2 class="h2">Five things every training provider has to get right.</h2>
+<input type="radio" name="five" id="five-grow" class="five-r" checked><input type="radio" name="five" id="five-deliver" class="five-r"><input type="radio" name="five" id="five-prove" class="five-r"><input type="radio" name="five" id="five-paid" class="five-r"><input type="radio" name="five" id="five-comply" class="five-r"><div class="tabs"><label for="five-grow"><em>01</em>Grow</label><label for="five-deliver"><em>02</em>Deliver</label><label for="five-prove"><em>03</em>Prove</label><label for="five-paid"><em>04</em>Get Paid</label><label for="five-comply"><em>05</em>Stay Compliant</label></div><div class="five"><div class="fp fp-grow"><div class="tour"><div><h3>Grow: fill every intake.</h3><p class="q">“Applications come in on WhatsApp, paper and email, and half have the ID typed wrong.”</p>
+<ul class="ticks"><li>Your own academy website with every programme you hold</li><li>Online applications that read the SA ID photo</li><li>Interview slots, notes and outcome emails</li><li>Learnership openings with their own apply link</li></ul></div><div class="win"><div class="bar"><i></i><i></i><i></i><span>Applications · March 2027 intake</span></div><div class="body">
+<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><span class="pill p-n">New 38</span><span class="pill p-w">Interview booked 22</span><span class="pill p-ok">Accepted 61</span></div>
+<table class="tbl"><tr><th>Applicant</th><th>Programme</th><th>ID check</th><th>Status</th></tr>
+<tr><td>Lindiwe K.</td><td>Technical Support</td><td><span class="pill p-ok">Read · matches</span></td><td><span class="pill p-n">Interview Tue 10:00</span></td></tr>
+<tr><td>Sipho M.</td><td>Cellphone Repair</td><td><span class="pill p-ok">Read · matches</span></td><td><span class="pill p-ok">Accepted</span></td></tr>
+<tr><td>Ayanda N.</td><td>Cybersecurity Defender</td><td><span class="pill p-w">Typed by hand</span></td><td><span class="pill p-n">New</span></td></tr>
+<tr><td>Thabo D.</td><td>JavaScript Programmer</td><td><span class="pill p-ok">Read · matches</span></td><td><span class="pill p-w">Contract sent</span></td></tr>
+<tr><td>Zanele P.</td><td>Technical Support</td><td><span class="pill p-ok">Passport</span></td><td><span class="pill p-n">New</span></td></tr></table>
+<p class="sample" style="margin-top:10px">Sample data</p></div></div></div></div><div class="fp fp-deliver"><div class="tour"><div><h3>Deliver: every class, every centre.</h3><p class="q">“We have six centres and no idea who taught what yesterday.”</p><ul class="ticks"><li>Classes and timetables across all your centres</li><li>Attendance on each learner’s own device, lateness flagged</li><li>Lessons, simulators and quizzes in four languages</li><li>Absences and stuck learners flagged every day</li></ul></div><div class="win"><div class="bar"><i></i><i></i><i></i><span>Register · Technical Support, Durban · today</span></div><div class="body"><table class="tbl"><tr><th>Learner</th><th>Marked by</th><th>When</th></tr><tr><td>Thandiwe K.</td><td>Own device</td><td>07:52</td></tr><tr><td>Sipho M.</td><td>Own device</td><td><span class="pill p-w">08:21 late</span></td></tr><tr><td>Ayanda N.</td><td>—</td><td><span class="pill p-b">Absent 3 days</span></td></tr><tr><td>Lerato D.</td><td>Facilitator, with reason</td><td>09:10</td></tr></table><p class="sample" style="margin-top:10px">Sample data</p></div></div></div></div><div class="fp fp-prove"><div class="tour"><div><h3>Prove: evidence that files itself.</h3><p class="q">“The verifier comes on Monday and the evidence is in ten folders.”</p><ul class="ticks"><li>Evidence on each learner’s record, by module</li><li>Assessor and moderator sign-offs with person and date</li><li>Mentors sign workplace logbooks on their phone</li><li>EISA readiness for every learner</li></ul></div><div class="win"><div class="bar"><i></i><i></i><i></i><span>Learner record · Sipho M.</span></div><div class="body"><table class="tbl"><tr><th>Step</th><th>Who and when</th><th>Status</th></tr><tr><td>Knowledge modules</td><td>Facilitator · Jul</td><td><span class="pill p-ok">Done</span></td></tr><tr><td>Simulators 41 of 44</td><td>Recorded · Jun</td><td><span class="pill p-ok">Done</span></td></tr><tr><td>Workplace logbook</td><td>Mentor signs weekly</td><td><span class="pill p-n">In progress</span></td></tr><tr><td>Assessor sign-off</td><td>Then moderation</td><td><span class="pill p-w">Next</span></td></tr></table><p class="sample" style="margin-top:10px">Sample data</p></div></div></div></div><div class="fp fp-paid"><div class="tour"><div><h3>Get paid: tranches without the chase.</h3><p class="q">“Tranche 3 is waiting on documents nobody can find.”</p><ul class="ticks"><li>SETA projects with their companies and learners</li><li>What each tranche still needs, learner by learner</li><li>Stipend proofs collected each month</li><li>Reports ready to send</li></ul></div><div class="win"><div class="bar"><i></i><i></i><i></i><span>SETA project · MICT Technical Support</span></div><div class="body"><table class="tbl"><tr><th>Tranche</th><th>Needs</th><th>Status</th></tr><tr><td>1 · Registration</td><td>—</td><td><span class="pill p-ok">Paid</span></td></tr><tr><td>2 · Attendance</td><td>—</td><td><span class="pill p-ok">Paid</span></td></tr><tr><td>3 · Workplace</td><td>9 logbooks unsigned</td><td><span class="pill p-w">Due 15 Jan</span></td></tr><tr><td>4 · Completion</td><td>EISA results</td><td><span class="pill p-n">Later</span></td></tr></table><p class="sample" style="margin-top:10px">Sample data</p></div></div></div></div><div class="fp fp-comply"><div class="tour"><div><h3>Stay compliant: POPIA built in.</h3><p class="q">“Learner IDs and bank details sit in shared folders.”</p><ul class="ticks"><li>Each academy’s data kept apart by the database</li><li>ID numbers encrypted; only the last four digits shown</li><li>Consent recorded for every learner</li><li>An audit log of every sensitive action</li></ul></div><div class="win"><div class="bar"><i></i><i></i><i></i><span>Audit log · sensitive actions</span></div><div class="body"><table class="tbl"><tr><th>What</th><th>Who</th><th>When</th></tr><tr><td>ID copy opened</td><td>Admin, Soweto</td><td>09:14</td></tr><tr><td>Consent recorded</td><td>Learner, own phone</td><td>09:20</td></tr><tr><td>Bank details changed</td><td>Learner, own phone</td><td>11:02</td></tr><tr><td>Report exported</td><td>Centre manager</td><td>15:40</td></tr></table><p class="sample" style="margin-top:10px">Sample data</p></div></div></div></div></div></div></section>
+
+<section class="sec mist"><div class="w"><span class="kick">For the owner</span><h2 class="h2">What changes on day one.</h2><div class="ptable"><div class="pr"><div>Daily task</div><div>How most providers do it</div><div>On the platform</div></div><div class="pr"><div>Applications</div><div class="was">On WhatsApp, paper and email; IDs retyped</div><div class="now">One inbox; the ID photo is read and checked</div></div><div class="pr"><div>Attendance</div><div class="was">Paper registers signed by whoever was there</div><div class="now">Check-in on the learner’s own device, lateness flagged</div></div><div class="pr"><div>Verifier visit</div><div class="was">Ten folders and a week of chasing</div><div class="now">Open the class: evidence is already filed per learner</div></div><div class="pr"><div>Tranche claims</div><div class="was">A payment waits on one missing document</div><div class="now">The evidence pack builds as the programme runs</div></div><div class="pr"><div>Workplace hours</div><div class="was">Logbooks lost between learner and mentor</div><div class="now">Mentors sign logbooks on their phone</div></div><div class="pr"><div>Drop-outs</div><div class="was">Noticed when the learner has already gone</div><div class="now">Absences and stuck learners flagged every day</div></div></div></div></section>
+
+<section class="sec dark"><div class="w eco"><div><span class="kick">One record</span><h2 class="h2">Everyone in a programme, on one record.</h2><p class="lead" style="margin-top:18px">Each person sees only their part, and every step they take is dated and kept with the learner’s record.</p>
+<ul class="ticks"><li>Learners learn, practise and sign on their own phone</li><li>Facilitators, assessors and moderators teach, mark and sign off</li><li>Host employers and mentors place learners and sign logbooks</li><li>SETAs and the QCTO receive reports and evidence they can check</li></ul></div><svg class="map" viewBox="0 0 600 520" role="img" aria-label="The training provider at the centre, connected to learners, centres, employers and mentors, the SETA, the QCTO, and assessors and moderators">
+<defs><radialGradient id="g"><stop offset="0" stop-color="#4B45D6" stop-opacity=".55"/><stop offset="1" stop-color="#4B45D6" stop-opacity="0"/></radialGradient></defs>
+<circle cx="300" cy="260" r="230" fill="url(#g)"/><circle cx="300" cy="260" r="200" fill="none" stroke="rgba(255,255,255,.14)" stroke-dasharray="4 6"/>
+<g stroke="rgba(142,137,255,.6)" stroke-width="1.5"><line x1="300" y1="260" x2="300" y2="60"/><line x1="300" y1="260" x2="473" y2="160"/><line x1="300" y1="260" x2="473" y2="360"/><line x1="300" y1="260" x2="300" y2="460"/><line x1="300" y1="260" x2="127" y2="360"/><line x1="300" y1="260" x2="127" y2="160"/></g>
+<g font-family="Instrument, sans-serif" font-size="15" fill="#fff" text-anchor="middle" font-weight="600">
+<circle cx="300" cy="60" r="44" fill="#1A1840" stroke="#8E89FF" stroke-width="2"/><text x="300" y="56">Learners</text><text x="300" y="74" font-size="11.5" font-weight="400" fill="#C9C8E6">phone + web</text><circle cx="473" cy="160" r="44" fill="#1A1840" stroke="#8E89FF" stroke-width="2"/><text x="473" y="156">Centres</text><text x="473" y="174" font-size="11.5" font-weight="400" fill="#C9C8E6">facilitators</text><circle cx="473" cy="360" r="44" fill="#1A1840" stroke="#F2B33D" stroke-width="2"/><text x="473" y="356">Employers</text><text x="473" y="374" font-size="11.5" font-weight="400" fill="#C9C8E6">+ mentors</text><circle cx="300" cy="460" r="44" fill="#1A1840" stroke="#F2B33D" stroke-width="2"/><text x="300" y="456">SETA</text><text x="300" y="474" font-size="11.5" font-weight="400" fill="#C9C8E6">projects</text><circle cx="127" cy="360" r="44" fill="#1A1840" stroke="#F2B33D" stroke-width="2"/><text x="127" y="356">QCTO</text><text x="127" y="374" font-size="11.5" font-weight="400" fill="#C9C8E6">EISA</text><circle cx="127" cy="160" r="44" fill="#1A1840" stroke="#8E89FF" stroke-width="2"/><text x="127" y="156">Assessors</text><text x="127" y="174" font-size="11.5" font-weight="400" fill="#C9C8E6">moderators</text>
+<circle cx="300" cy="260" r="74" fill="#4B45D6"/><text x="300" y="254" font-family="Bricolage, sans-serif" font-size="19">Training</text><text x="300" y="277" font-family="Bricolage, sans-serif" font-size="19">provider</text></g></svg></div></section>
+
+<section class="sec"><div class="w"><h2 class="h2">Built for each person in the programme.</h2>
+<div class="three">
+<div class="card3"><img src="/site-defaults/photos/employer-meeting.jpg" loading="lazy" decoding="async" alt=""><div class="t"><h3>For Training Providers</h3><p>The whole journey from accreditation to SETA claims, and ten daily struggles the platform takes away.</p><a href="/training-providers">See the provider journey</a></div></div>
+<div class="card3"><img src="/site-defaults/photos/team-meeting-tablet.jpg" loading="lazy" decoding="async" alt=""><div class="t"><h3>For Quality Bodies</h3><p>How evidence is traced, how each academy’s data is kept apart, and what POPIA measures are in place.</p>
+<a href="/quality-bodies">See how evidence is traced</a></div></div>
+<div class="card3"><img src="/site-defaults/photos/learner-at-laptop.jpg" loading="lazy" decoding="async" alt=""><div class="t"><h3>For Learners</h3><p>Lessons in four languages, workplace simulators, quizzes and a coach at any hour, on their own phone.</p><a href="/learners">See the learner experience</a></div></div></div>
 </div></section>
 
-<section class="facts" aria-label="The platform in numbers"><div class="w">
-  <div class="fact"><b>{{ count($programmes) }}</b><span>Services SETA occupational programmes</span></div>
-  <div class="fact"><b>{{ $sims }}</b><span>job simulators to practise on</span></div>
-  <div class="fact"><b>3</b><span>kinds of practice: workbench, computer and customer conversation</span></div>
-  <div class="fact"><b>4</b><span>languages: English, isiZulu, isiXhosa, Afrikaans</span></div>
-</div></section>
-
-<section class="sec" id="programmes"><div class="w">
-  <div class="head"><h2>Programmes</h2><p class="lead">Each programme follows the QCTO curriculum, with simulators for the tasks learners meet in the workplace module.</p></div>
-  <div class="plist">
-    @foreach ($programmes as $p)
-    <div class="pitem"><span>{{ $p['title'] }}</span><span class="pc">{{ $p['sims'] > 0 ? trans_choice(':n simulator|:n simulators', $p['sims'], ['n' => $p['sims']]) : 'Simulators in production' }}@if (($p['open'] ?? 0) > 0) · {{ trans_choice(':n more job free to try|:n more jobs free to try', $p['open'], ['n' => $p['open']]) }} @endif @if ($p['try'])<a class="ptry" href="{{ $p['try'] }}">Try it, guided</a>@endif</span></div>
-    @endforeach
-  </div>
-</div></section>
-
-<section class="sec sec-mist" id="how"><div class="w">
-  <div class="head"><h2>How an academy starts</h2></div>
-  <ol class="steps four">
-    <li><h3>Choose programmes</h3><p>Pick the programmes you are accredited for and the number of learner seats.</p></li>
-    <li><h3>Add classes and learners</h3><p>Import a spreadsheet or share a join link. Learners set up their own accounts.</p></li>
-    <li><h3>Learn and practise</h3><p>Short lessons, daily review and 3D simulators. Facilitators run registers with a QR code.</p></li>
-    <li><h3>Assess and report</h3><p>Assessors and moderators sign off evidence. Reports are ready for QCTO and your SETA.</p></li>
-  </ol>
-</div></section>
-
-<section class="sec"><div class="w split">
-  <div><h2>Everything an academy runs on</h2><p class="lead" style="margin-top:14px">One platform for learners, facilitators, assessors, moderators and admins, on the web and in an Android app that works on budget phones.</p></div>
-  <ul class="ticks">
-    @foreach ([
-      ['3D job simulators', 'Fix a PC, take a customer call, plan a drone flight, write code that passes tests. Mistakes are safe, and every step gets feedback.'],
-      ['Short courses that stick', 'Lessons with a presenter and animated explainers, then a daily review built from each learner’s own mistakes.'],
-      ['Attendance without paper', 'A rotating QR code per class, with lateness and location flags. Registers export to CSV and PDF.'],
-      ['Assessment and moderation', 'Assessors review simulator runs and workplace evidence; moderators sample and sign off.'],
-      ['Reports and a Monday email', 'Progress, hardest steps and attendance per class and learner, emailed to your team every week.'],
-      ['Your own website', 'A branded academy site with programmes, a free simulator taster and online applications.'],
-    ] as [$h, $txt])
-    <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg><div><b>{{ $h }}</b><p>{{ $txt }}</p></div></li>
-    @endforeach
-  </ul>
-</div></section>
-
-<section class="sec sec-mist" id="privacy"><div class="w split">
-  <div><h2>Built for POPIA</h2><p class="lead" style="margin-top:14px">Learner data belongs to the academy, and it is treated that way.</p></div>
-  <ul class="ticks">
-    @foreach ([
-      ['Each academy’s data stays separate', 'Database row-level security keeps every academy apart, and it is tested on every change.'],
-      ['ID numbers are encrypted', 'Only the last four digits are ever shown, and they never appear in exports or emails.'],
-      ['Consent and an audit log', 'Consent is recorded per learner, and sensitive actions are logged.'],
-      ['No face recognition', 'Attendance selfies are optional, kept only with consent and deleted on a timer.'],
-    ] as [$h, $txt])
-    <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/></svg><div><b>{{ $h }}</b><p>{{ $txt }}</p></div></li>
-    @endforeach
-  </ul>
-</div></section>
-
-<section class="demo-s" id="demo"><div class="w">
-  <div class="demo-head">
-    <h2>See it with your own programme</h2>
-    <p>A 30-minute walk-through with your team, on your own phones. Here is what changes for each of you.</p>
-    <ul class="why">
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg></span>
-        <div><b>Training providers</b><p>Every class runs apply to exit in one place: QCTO and SETA reports, the MICT exit pack and NLRD sheet built from your records, not retyped.</p></div></li>
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
-        <div><b>Training centres</b><p>Attendance with location check-in, assessor and moderator desks, and evidence filed as it happens, so the verifier's visit is a check, not a scramble.</p></div></li>
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
-        <div><b>Learners</b><p>They practise the real job in 3D on their phones, in their own language, and arrive at the workplace already knowing what to do.</p></div></li>
-    </ul>
-    <ul class="demo-pts">
-      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg>30 minutes, online</li>
-      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg>Your programme and SETA</li>
-      <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg>No obligation</li>
-    </ul>
-  </div>
-  <form class="demo" method="post" action="/demo">
-    <input type="hidden" name="t" value="{{ $form_t }}">
-    <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-    <label>Your name<input name="name" required minlength="2" maxlength="120" autocomplete="name"></label>
-    <label>Academy or company<input name="academy" required minlength="2" maxlength="160" autocomplete="organization"></label>
-    <label>Work email<input name="email" type="email" required maxlength="190" autocomplete="email"></label>
-    <label><span class="lt">Mobile <span class="opt">optional</span></span><input name="phone" type="tel" maxlength="30" autocomplete="tel" placeholder="082 123 4567"></label>
-    <label><span class="lt">Learners a year <span class="opt">optional</span></span><input name="learners" type="number" min="1" max="100000" inputmode="numeric" placeholder="e.g. 60"></label>
-    <label class="full"><span class="lt">Anything we should know <span class="opt">optional</span></span><textarea name="message" rows="3" maxlength="1000" placeholder="Programmes you run, your SETA, timing"></textarea></label>
-    <label class="full chk"><input type="checkbox" name="consent" value="1" required><span>We may use these details to contact you about a demo (POPIA). We never share them.</span></label>
-    <button class="btn btn-a full" type="submit">Book my demo</button>
-    @if ($whatsapp)<p class="full alt">Prefer WhatsApp? <a href="https://wa.me/{{ $whatsapp }}" rel="noopener">Message us</a></p>@endif
-  </form>
-</div></section>
-</main>
-<footer class="foot"><div class="w">
-  <div class="cols">
-    <div><div class="brand"><span class="mono" aria-hidden="true">{{ $initials }}</span><span>{{ $name }}</span></div><p>Workplace simulators and short courses for QCTO occupational programmes.</p></div>
-    <div><h3>Explore</h3><ul><li><a href="#programmes">Programmes</a></li><li><a href="#how">How it works</a></li><li><a href="#privacy">Privacy</a></li>@if ($try)<li><a href="{{ $try }}">Try a simulator</a></li>@endif</ul></div>
-    <div><h3>Contact</h3><ul><li><a href="#demo">Book a demo</a></li>@if ($email)<li><!--email_off--><a href="mailto:{{ $email }}">{{ $email }}</a><!--/email_off--></li>@endif @if ($whatsapp)<li><a href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp</a></li>@endif<li><a href="{{ $hq }}">Sign in</a></li></ul></div>
-  </div>
-  <div class="base">
-    <span>© {{ date('Y') }} {{ $name }}</span>
-    <a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a>
-  </div>
-</div></footer>
-</body>
-</html>
+<section class="sec"><div class="w"><span class="kick">A day in the life</span><h2 class="h2">A centre manager’s Tuesday, before and after.</h2><div class="dayl"><div class="h"></div><div class="h">Before</div><div class="h">On the platform</div><div><time>07:30</time></div><div class="p">Phoning facilitators to ask who is in</div><div class="n">✓ Attendance by centre already on the dashboard</div><div><time>09:00</time></div><div class="p">Typing WhatsApp applications into a spreadsheet</div><div class="n">✓ Applications in one inbox, IDs read</div><div><time>11:00</time></div><div class="p">Searching email for a logbook</div><div class="n">✓ Unsigned logbooks listed, reminder sent</div><div><time>14:00</time></div><div class="p">Building a tranche pack from five folders</div><div class="n">✓ The tranche shows what is ready and missing</div><div><time>16:30</time></div><div class="p">Writing the weekly report</div><div class="n">✓ The report is ready to send</div></div></div></section>
+<section class="w" id="employers"><div class="emp"><img src="/site-defaults/photos/employer-team-laptop.jpg" loading="lazy" decoding="async" alt=""><div class="t"><span class="kick">For host employers</span><h2 class="h2">Host learners without the paperwork.</h2>
+<ul class="ticks"><li>Sign learners’ logbooks on your phone</li><li>See your learners’ attendance and progress</li><li>Learnership records for your skills development reporting</li><li>Contracts signed online</li></ul></div></div></section>
+<section class="sec"><div class="w"><span class="kick">What’s new</span><h2 class="h2">Built and improved every week.</h2><div class="news">
+<div><time>21 Dec 2026</time><h3>Simulator health for HQ</h3><p>Every simulator checked before learners see it, and learners can report a problem at the step it happens.</p></div>
+<div><time>20 Dec 2026</time><h3>Learnership openings</h3><p>Each SETA learnership gets its own page and apply link, and applicants are tagged to it.</p></div>
+<div><time>Dec 2026</time><h3>Attendance on the learner’s device</h3><p>Check-in tied to the learner’s own phone, with lateness flagged.</p></div></div></div></section>
+<section class="sec"><div class="w"><span class="kick">Security and POPIA</span><h2 class="h2">Built to protect learners’ data.</h2><div class="sec-strip">
+<div><b>Data kept per academy</b><span>Separated by the database itself</span></div><div><b>Encrypted ID numbers</b><span>Only the last four digits shown</span></div><div><b>Consent per learner</b><span>Recorded and kept</span></div><div><b>Audit log</b><span>Of every sensitive action</span></div></div></div></section>
+<section class="sec mist"><div class="w split" style="align-items:start"><h2 class="h2">Questions providers ask.</h2><div class="faq">
+<details open><summary>We already use spreadsheets and WhatsApp. How hard is it to switch?</summary><p>Import learners, centres and staff from a spreadsheet; the academy and its website are live the same day.</p></details>
+<details><summary>Does it work for learners without laptops?</summary><p>Yes. Lessons and simulators work on a smartphone, and the Android app works offline.</p></details>
+<details><summary>Which programmes are ready?</summary><p>{{ count($programmes) }} QCTO occupational programmes today, with more being added. See them in <a href="#programmes">Programmes on the platform</a>.</p></details>
+<details><summary>Who owns the learner data?</summary><p>The academy. Each academy’s data is kept apart, and learners give consent.</p></details></div></div></section>
+@endsection

@@ -32,4 +32,12 @@ Copyright 2011 The Bitter Project Authors (https://github.com/solmatas/BitterPro
 Google Inc.
 
 
+== bricolage-grotesque (platform website, LP-1)
+Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+
+
+== instrument-sans (platform website, LP-1)
+Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
+
+
 Full licence text: https://openfontlicense.org

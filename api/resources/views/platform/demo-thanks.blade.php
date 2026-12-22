@@ -1,22 +1,15 @@
-{{-- OB-1: after "Book a demo" on the platform's landing page. --}}
-@php
-    $p1 = $brand['primary']; $acc = $brand['accent']; $nav = $brand['nav'];
-@endphp
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Thank you: {{ $name }}</title>
-@include('site._css', ['layout' => 'clean'])
-</head>
-<body>
-<main><section class="hero"><div class="w">
-  <div>
-    <h1>Thank you. We will be in touch.</h1>
-    <p class="lead">We have your request for a demo and will contact you within one working day to set a time that suits your team.</p>
-    <div class="cta"><a class="btn btn-a" href="/">Back to {{ $name }}</a>@if ($start)<a class="btn btn-o" href="{{ $start }}">{{ $trial_days > 0 ? "Start a free {$trial_days}-day trial" : 'Set up your academy' }}</a>@endif</div>
-  </div>
-</div></section></main>
-<footer class="foot"><div class="w"><div class="base"><span>© {{ date('Y') }} {{ $name }}</span><a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a></div></div></footer>
-</body>
-</html>
+{{-- OB-1, LP-1a: after "Book a Demo" on the platform website. --}}
+@extends('platform.layout')
+@section('title', 'Thank you | '.$name)
+@section('page', 'thanks')
+@section('nodemo', '1')
+@section('css')
+.thanks{background:var(--night);color:#fff;padding:110px 0 120px}.thanks h1{font-size:clamp(38px,5vw,64px);max-width:16ch}.thanks .lead{color:#C9C8E6;margin-top:20px}
+@endsection
+@section('main')
+<section class="thanks"><div class="w">
+  <h1>Thank you. We will be in touch.</h1>
+  <p class="lead">We have your request for a demo and will contact you within one working day to set a time that suits your team.</p>
+  <div class="cta"><a class="btn b-gold" href="/">Back to {{ $name }}</a>@if ($start)<a class="btn b-line" href="{{ $start }}">{{ $trial_cta }}</a>@endif</div>
+</div></section>
+@endsection
