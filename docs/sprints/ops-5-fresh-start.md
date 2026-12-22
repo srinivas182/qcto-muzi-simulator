@@ -6,9 +6,9 @@ on HQ's lists; since everything is still test data, they are cleared too, and th
 
 ## What leaders do
 
-Moodle Workplace, TalentLMS and Docebo offer a sandbox reset or a new trial portal from support; LearnWorlds and
-Thinkific let a school delete itself. Weakness: none clears a multi-tenant platform's test academies while keeping the
-platform owner's catalogue, prices and settings; it is a support ticket or a database restore.
+Hosted LMS and simulation platforms usually handle a demo reset as a support request, a new trial site, or a
+database restore. Weakness: a restore also rolls back the owner's own recent work (catalogue, prices, settings), and a
+new site leaves the old test academies behind.
 
 ## What we built
 
