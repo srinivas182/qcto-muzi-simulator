@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $phone SF-3a: shown on documents for this centre
  * @property string|null $email SF-3a
  * @property Carbon|null $plan_until CP-2: the centre plan is paid up to this date
+ * @property array<string, mixed>|null $page WT-4: the centre's page on the academy website
  */
 class Centre extends Model
 {
@@ -42,6 +43,7 @@ class Centre extends Model
     protected function casts(): array
     {
         return [
+            'page' => 'array',
             'latitude' => 'float',
             'longitude' => 'float',
             'geofence_radius_m' => 'integer',

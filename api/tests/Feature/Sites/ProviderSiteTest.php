@@ -564,6 +564,48 @@ final class ProviderSiteTest extends AccessTestCase
             ->assertUnprocessable()->assertJsonValidationErrors('photos.why');
     }
 
+    public function test_wt4_centre_staff_write_their_own_centre_page_and_hq_sees_every_academy_website(): void
+    {
+        $this->publish();
+        [$main, $other] = $this->in($this->ubuntu, fn () => [Centre::query()->where('name', 'Main campus')->sole(), Centre::query()->create(['name' => 'Pinetown', 'address' => '1 Old Main Road, Pinetown'])]);
+        // A centre manager works at Pinetown only.
+        [$cm, $cmToken] = $this->person($this->ubuntu, 'centre_manager', ['email' => 'cm@ubuntu.test']);
+        $this->in($this->ubuntu, fn () => DB::table('role_user')->where('user_id', $cm->id)->update(['centre_id' => $other->id]));
+
+        $this->fresh()->getJson($this->url('/centre-pages'), $this->bearer($cmToken))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Pinetown')
+            ->assertJsonPath('data.0.url', 'https://ubuntu.simuwork.test/centres/pinetown');
+        $this->assertContains($this->fresh()->putJson($this->url("/centre-pages/{$main->id}"), ['about' => 'Not mine'], $this->bearer($cmToken))->status(), [403, 404]); // another centre is out of reach
+        $this->fresh()->putJson($this->url("/centre-pages/{$other->id}"), ['about' => "Next to the taxi rank.\n\nFree Wi-Fi for learners.", 'hours' => 'Mon–Fri 08:00–17:00',
+            'whatsapp' => '082 555 1234', 'photo' => 'https://evil.example/x.jpg'], $this->bearer($cmToken))->assertUnprocessable()->assertJsonValidationErrors('photo');
+        $this->fresh()->putJson($this->url("/centre-pages/{$other->id}"), ['about' => "Next to the taxi rank.\n\nFree Wi-Fi for learners.", 'hours' => 'Mon–Fri 08:00–17:00', 'whatsapp' => '082 555 1234'],
+            $this->bearer($cmToken))->assertOk()->assertJsonPath('data.hours', 'Mon–Fri 08:00–17:00');
+        $this->assertAudited('centre.page.updated');
+
+        $page = $this->fresh()->get($this->site('/centres/pinetown'))->assertOk()->assertSee('Pinetown')->assertSee('Next to the taxi rank.')->assertSee('Free Wi-Fi for learners.')
+            ->assertSee('Mon–Fri 08:00–17:00')->assertSee('https://wa.me/27825551234', false)->assertSee('1 Old Main Road, Pinetown')->assertSee('/apply?centre='.$other->id, false)
+            ->assertSee('<a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', false);
+        $this->assertStringNotContainsString('<script src', (string) $page->getContent());
+        if (is_string(getenv('WT_DUMP')) && getenv('WT_DUMP') !== '') {
+            file_put_contents(getenv('WT_DUMP').'/centre.html', (string) $page->getContent());
+        }
+        $this->fresh()->get($this->site('/about'))->assertSee('href="/centres/pinetown"', false);
+        $this->fresh()->get($this->site('/apply?centre='.$other->id))->assertOk()->assertSee('value="'.$other->id.'"', false);
+        $this->fresh()->get($this->site('/sitemap.xml'))->assertSee('https://ubuntu.simuwork.test/centres/main-campus', false);
+
+        // The academy admin can hide a centre's page; it then leaves the website.
+        $this->fresh()->putJson($this->url("/centre-pages/{$other->id}"), ['show' => false], $this->bearer($this->admin))->assertOk();
+        $this->fresh()->get($this->site('/centres/pinetown'))->assertNotFound();
+
+        // HQ sees every academy's website.
+        [, $hq] = $this->person(null, 'super_admin', ['email' => 'srini@hq.test']);
+        $rows = collect($this->fresh()->getJson('http://admin.simuwork.test/api/v1/platform/websites', $this->bearer($hq))->assertOk()->json('data'));
+        $ubuntu = $rows->firstWhere('name', $this->ubuntu->name);
+        $this->assertSame('https://ubuntu.simuwork.test', $ubuntu['url']);
+        $this->assertSame('jacaranda', $ubuntu['layout']);
+        $this->assertTrue($ubuntu['live']);
+        $this->assertContains($this->fresh()->getJson($this->url('/platform/websites'), $this->bearer($this->admin))->status(), [403, 404]); // HQ only
+    }
+
     public function test_ob7_a_learnership_opening_has_its_own_page_and_apply_link_tags_applicants_and_shares_a_cv_only_with_consent(): void
     {
         Storage::fake('local');

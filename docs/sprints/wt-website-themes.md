@@ -163,3 +163,24 @@ hiding on the live page, the academy's words on both pages, isiZulu, the locked 
 |---|---|---|
 | Sections move with buttons, not drag | Buttons work on phones and with keyboards; drag can be added for computers | Proposed later |
 | Pictures of people need permission | The photo card says so; a consent tick on upload would record it | Proposed later |
+
+## WT-4 report (21 Dec 2026)
+
+Built:
+- **Centre pages** at `/centres/<centre-name>`: the centre's own words, opening hours, WhatsApp and photo, with the
+  address (and a map link), phone and the programmes this centre has seats for added by the platform. "Apply to study
+  here" opens the application with the centre chosen. Linked from the about page and listed in the sitemap.
+- **Admin → Centre web pages** (new permission `centres.page`, given to academy admins and centre managers): a centre
+  manager sees and edits only the centres on their role; an admin edits every centre and can hide a centre's page.
+  Edits are audited (`centre.page.updated`); photos are checked and stored per academy.
+- **HQ → Academy websites:** every academy's address, design, whether it is live and whether changes are waiting, with
+  a link to open it.
+- Four languages for every new text; the app does not carry the web-only texts.
+
+Checked: the centre page at 1440, 390 and 360 px with no sideways scrolling; tests for the manager's scope, refused
+pictures, the public page, the chosen centre on Apply, hiding a page, and HQ's list (HQ only).
+
+| Gap | Recommendation | When |
+|---|---|---|
+| Centre pages show no learner numbers | Add real per-centre numbers (learners, attendance) once each centre has learners | Proposed later |
+| Facilitators can't add their own profile | Optional staff profiles on centre pages, with each person's consent | Proposed later |

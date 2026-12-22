@@ -159,4 +159,13 @@ return [
     'emp_progs_sub' => 'Elkeen lei tot ’n QCTO-beroepsertifikaat.',
     'about_title' => 'Oor :academy',
     'about_where' => 'Waar ons oplei',
+    // WT-4: a centre's own page.
+    'centre_lead' => ':centre is ’n opleidingsentrum van :academy.',
+    'centre_apply' => 'Doen aansoek om hier te studeer',
+    'centre_visit' => 'Besoek ons',
+    'centre_address' => 'Adres',
+    'centre_hours' => 'Oop',
+    'centre_phone' => 'Foon',
+    'centre_programmes' => 'Programme by hierdie sentrum',
+    'centre_none' => 'Vra ons watter programme volgende hier begin.',
 ];

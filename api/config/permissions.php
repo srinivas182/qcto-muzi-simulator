@@ -59,6 +59,7 @@ return [
             'staff.manage' => ['scope' => 'tenant', 'label' => 'Invite and manage staff'],
             'roles.manage_tenant' => ['scope' => 'tenant', 'label' => 'Create roles and assign them to people'],
             'centres.manage' => ['scope' => 'tenant', 'label' => 'Manage centres and campuses'],
+            'centres.page' => ['scope' => 'tenant', 'label' => 'Edit their centre’s page on the academy website (WT-4)'],
         ],
         'Teaching' => [
             'classes.view' => ['scope' => 'tenant', 'label' => 'See classes and their progress'],

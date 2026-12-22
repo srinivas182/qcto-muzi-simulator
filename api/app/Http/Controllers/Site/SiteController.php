@@ -9,6 +9,7 @@ use App\Branding\BrandingService;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Sites\Applications;
+use App\Sites\CentrePages;
 use App\Sites\LegalPages;
 use App\Sites\Openings;
 use App\Sites\PlatformLanding;
@@ -92,6 +93,18 @@ final class SiteController extends Controller
         return $this->html($this->pages->render($tenant, $site, $request->routeIs('site.employers') ? 'employers' : 'about', $this->locale($request, $site)));
     }
 
+    /** WT-4: a centre's own page: its story, hours and contacts, and the programmes it has seats for. */
+    public function centre(Request $request, string $slug): Response
+    {
+        [$tenant, $site] = $this->site();
+        $centre = CentrePages::bySlug($slug);
+        abort_if($centre === null, 404);
+        $codes = CentrePages::programmes($centre);
+        $list = array_values(array_filter((array) $site['list'], fn ($p) => is_array($p) && in_array($p['code'] ?? '', $codes, true)));
+
+        return $this->html($this->pages->render($tenant, $site, 'centre', $this->locale($request, $site), ['centre' => $centre, 'page' => CentrePages::page($centre), 'programmes' => $list]));
+    }
+
     /** OB-7: one opening's page (a closed one still shows, and says it has closed). Drafts are not public. */
     public function opening(Request $request, string $slug): Response
     {
@@ -122,7 +135,7 @@ final class SiteController extends Controller
         $opening = $opening !== null && $opening->taking() ? $opening : null;
 
         return $this->html($this->pages->render($tenant, $site, 'apply', $this->locale($request, $site), ['old' => ['programme' => $opening?->programme->code ?? $chosen, 'heard_from' => $request->query('from') === 'try' ? 'taster' : '',
-            'id_type' => $passport ? 'passport' : 'sa_id', 'opening' => $opening->slug ?? ''], 'errors' => [], 'step' => $passport ? 'form' : 'id', 'opening' => $opening]));
+            'id_type' => $passport ? 'passport' : 'sa_id', 'opening' => $opening->slug ?? '', 'centre_id' => is_string($request->query('centre')) && Str::isUuid($request->query('centre')) ? $request->query('centre') : ''], 'errors' => [], 'step' => $passport ? 'form' : 'id', 'opening' => $opening]));
     }
 
     /**
@@ -133,7 +146,8 @@ final class SiteController extends Controller
     {
         [$tenant, $site] = $this->site();
         $locale = $this->locale($request, $site);
-        $old = ['programme' => (string) $request->input('programme', ''), 'heard_from' => (string) $request->input('heard_from', ''), 'id_type' => 'sa_id', 'opening' => (string) $request->input('opening', '')];
+        $old = ['programme' => (string) $request->input('programme', ''), 'heard_from' => (string) $request->input('heard_from', ''), 'id_type' => 'sa_id', 'opening' => (string) $request->input('opening', ''),
+            'centre_id' => Str::isUuid((string) $request->input('centre_id', '')) ? (string) $request->input('centre_id') : '']; // WT-4: from a centre's page
         $opening = $old['opening'] !== '' ? Openings::bySlug($old['opening']) : null; // OB-7
         $key = 'apply-id:'.$tenant->id.':'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 10)) {
@@ -193,7 +207,7 @@ final class SiteController extends Controller
     {
         [$tenant, $site] = $this->site();
         $base = 'https://'.DomainService::primaryHost($tenant);
-        $urls = ['/', '/apply', '/employers', '/about', ...array_map(fn ($p) => '/programmes/'.$p['slug'], $site['list']), ...Openings::taking()->map(fn ($o) => '/openings/'.$o->slug)->all()];
+        $urls = ['/', '/apply', '/employers', '/about', ...array_map(fn ($c) => '/centres/'.$c['slug'], (array) ($site['centre_pages'] ?? [])), ...array_map(fn ($p) => '/programmes/'.$p['slug'], $site['list']), ...Openings::taking()->map(fn ($o) => '/openings/'.$o->slug)->all()];
         $xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
         foreach ($urls as $u) {
             $xml .= '<url><loc>'.e($base.$u).'</loc></url>';

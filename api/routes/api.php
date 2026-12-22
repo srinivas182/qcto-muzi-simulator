@@ -102,7 +102,9 @@ use App\Http\Controllers\Api\V1\Reports\EnrolmentReportController;
 use App\Http\Controllers\Api\V1\Reports\MictSheetController;
 use App\Http\Controllers\Api\V1\Reports\PerformanceController;
 use App\Http\Controllers\Api\V1\Reports\ReportsController;
+use App\Http\Controllers\Api\V1\Sites\AcademyWebsitesController;
 use App\Http\Controllers\Api\V1\Sites\ApplicationController;
+use App\Http\Controllers\Api\V1\Sites\CentrePageController;
 use App\Http\Controllers\Api\V1\Sites\OpeningController;
 use App\Http\Controllers\Api\V1\Sites\PreviewSignupController;
 use App\Http\Controllers\Api\V1\Sites\SiteAdminController;
@@ -643,6 +645,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/centres/directory', [CentreController::class, 'index'])->name('centres.directory');
                 Route::patch('/centres/{centre}', [CentreController::class, 'update'])->whereUuid('centre')->middleware('throttle:30,1')->name('centres.update');
             });
+            // WT-4: each centre's page on the academy website (a centre manager edits only their own).
+            Route::middleware('permission:centres.page')->group(function (): void {
+                Route::get('/centre-pages', [CentrePageController::class, 'index'])->name('centre-pages.index');
+                Route::put('/centre-pages/{centre}', [CentrePageController::class, 'update'])->whereUuid('centre')->middleware('throttle:30,1')->name('centre-pages.update');
+                Route::post('/centre-pages/{centre}/photo', [CentrePageController::class, 'photo'])->whereUuid('centre')->middleware('throttle:20,1')->name('centre-pages.photo');
+            });
             // SF-3a: the academy letterhead and its issued documents.
             Route::middleware('permission:academy.manage')->group(function (): void {
                 Route::get('/letterhead', [LetterheadController::class, 'show'])->name('letterhead.show');
@@ -936,6 +944,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/signups/{signup}/reject', [SignupController::class, 'reject'])->whereUuid('signup')->name('signups.reject');
             });
             Route::get('/providers', [ProviderController::class, 'index'])->middleware('permission:providers.view')->name('providers.index');
+            Route::get('/websites', [AcademyWebsitesController::class, 'index'])->middleware('permission:providers.view')->name('websites.index'); // WT-4
             Route::get('/providers/{provider}', [ProviderController::class, 'show'])->whereUuid('provider')->middleware('permission:providers.view')->name('providers.show');
             Route::middleware('permission:providers.manage')->group(function (): void {
                 Route::post('/providers', [ProviderController::class, 'store'])->name('providers.store');
