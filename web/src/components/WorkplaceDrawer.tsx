@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LogbookView } from '@simuwork/core';
 import { API_BASE, ApiError, api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { PhoneInput } from './PhoneInput';
 import { Button, cx, Drawer, inputClass, Skeleton, useToast } from './ui';
 
 type Form = { employer: string; site: string; mentor_name: string; mentor_phone: string; confirm_by: 'link' | 'account'; mentor_user_id: string; starts_on: string; ends_on: string };
@@ -45,7 +46,7 @@ export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId
           {field('employer', t('wp.employer'))}
           {field('site', t('wp.site'))}
           {field('mentor_name', t('wp.mentorName'))}
-          {field('mentor_phone', t('wp.mentorPhone'), 'tel')}
+          <PhoneInput id="wp-mentor-phone" label={t('wp.mentorPhone')} countryLabel={t('auth.country')} value={f.mentor_phone} onChange={(full) => set('mentor_phone', full)} error={errors.mentor_phone?.[0]} />
           <div className="grid grid-cols-2 gap-3">{field('starts_on', t('wp.starts'), 'date')}{field('ends_on', t('wp.ends'), 'date')}</div>
           <fieldset>
             <legend className="text-[13px] font-semibold text-ink">{t('wp.confirmBy')}</legend>

@@ -63,7 +63,7 @@ describe('Learners page', () => {
     expect(screen.getByText(/Valid · born 1980-01-01/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '082 555 0199' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Add learner' }).at(-1)!);
-    await waitFor(() => expect(bodyOf(calls, '/learners')).toMatchObject({ first_names: 'Thandi', surname: 'Mokoena', id_type: 'sa_id', id_number: '8001015009087', phone: '082 555 0199', invite: true }));
+    await waitFor(() => expect(bodyOf(calls, '/learners')).toMatchObject({ first_names: 'Thandi', surname: 'Mokoena', id_type: 'sa_id', id_number: '8001015009087', phone: '+27825550199', invite: true }));
   });
 
   it('reveals the full ID only for staff with the right, and offers the invite link by WhatsApp', async () => {

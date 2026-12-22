@@ -4,6 +4,7 @@ import { AlertTriangle, Briefcase } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Field, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { PhoneInput } from '../../components/PhoneInput';
 
 const InterviewBoard = lazy(() => import('../admin/InterviewBoard'));
 const StipendProofs = lazy(() => import('../admin/StipendProofs'));
@@ -77,7 +78,7 @@ function LearnerRow({ projectId, l }: { projectId: string; l: Learner }) {
         <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
           <Field label={t('cmp.site')} value={f.site} onChange={(e) => setF({ ...f, site: e.target.value })} />
           <Field label={t('cmp.mentor')} value={f.mentor_name} onChange={(e) => setF({ ...f, mentor_name: e.target.value })} required />
-          <Field label={t('cmp.mentorPhone')} value={f.mentor_phone} onChange={(e) => setF({ ...f, mentor_phone: e.target.value })} required />
+          <PhoneInput id={`cmp-mentor-phone-${l.enrolment_id}`} label={t('cmp.mentorPhone')} countryLabel={t('auth.country')} value={f.mentor_phone} onChange={(full) => setF({ ...f, mentor_phone: full })} />
           <Field label={t('cmp.starts')} type="date" value={f.starts_on} onChange={(e) => setF({ ...f, starts_on: e.target.value })} required />
           <div className="flex gap-2 sm:col-span-2"><Button type="submit" disabled={save.isPending}>{t('cmp.save')}</Button><Button variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</Button></div>
         </form>

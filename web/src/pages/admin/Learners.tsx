@@ -7,6 +7,7 @@ import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, cx, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, Switch, useToast } from '../../components/ui';
 import { readLearnerFile, TEMPLATE_CSV, type ImportRow } from '../../components/learners/importFile';
 import { QctoDetailsDrawer } from '../../components/qcto/QctoDetailsDrawer';
+import { PhoneInput } from '../../components/PhoneInput';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
@@ -146,7 +147,7 @@ function AddLearner({ open, onClose }: { open: boolean; onClose: () => void }) {
           {form.id_type === 'passport' && <Field className="mt-4" type="date" label={t('lrn.f.dob')} value={form.date_of_birth} onChange={(e) => set('date_of_birth')(e.target.value)} error={errors.date_of_birth} />}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('lrn.f.phone')} type="tel" inputMode="tel" placeholder="082 123 4567" value={form.phone} onChange={(e) => set('phone')(e.target.value)} error={errors.phone} />
+          <PhoneInput id="lrn-phone" label={t('lrn.f.phone')} countryLabel={t('auth.country')} value={form.phone} onChange={(full) => set('phone')(full)} error={errors.phone} required={false} />
           <Field label={t('lrn.f.email')} type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} error={errors.email} />
         </div>
         <div>
