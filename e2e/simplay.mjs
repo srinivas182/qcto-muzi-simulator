@@ -23,7 +23,10 @@ export async function playOne(page, url, sim) {
     await page.goto(url);
     const root = page.locator('[data-sim-step]');
     // Without a known kit, wait for the simulator itself to be on the page, then look briefly for step markers.
-    if (!sim.kit) await page.locator('[data-sim-root]').first().waitFor({ timeout: 30_000 }).catch(() => undefined);
+    if (!sim.kit) {
+      const shown = await page.locator('[data-sim-root]').first().waitFor({ timeout: 30_000 }).then(() => true).catch(() => false);
+      if (!shown) return { ok: false, step: null, problem: errors[0] ? `page error: ${errors[0]}` : 'the play page did not open (the simulator list did not load)' };
+    }
     // An engine kit never marks steps, so it is not waited for.
     const opened = ENGINE.has(sim.kit) ? (await page.locator('[data-sim-root], main').first().waitFor({ timeout: 20_000 }).catch(() => undefined), null) : await Promise.race([
       root.first().waitFor({ timeout: sim.kit ? 20_000 : 4_000 }).then(() => 'runner'),

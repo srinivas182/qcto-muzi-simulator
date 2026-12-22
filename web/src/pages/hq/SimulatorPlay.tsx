@@ -26,7 +26,8 @@ export default function SimulatorPlay() {
   const { id = '' } = useParams();
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const q = useQuery({ queryKey: ['simulator-health'], queryFn: () => api<{ data: Health }>('/platform/simulator-health') });
+  // Kept for a few minutes: Previous / Next moves through simulators without reading the whole list again.
+  const q = useQuery({ queryKey: ['simulator-health'], queryFn: () => api<{ data: Health }>('/platform/simulator-health'), staleTime: 5 * 60_000 });
   const params = new URLSearchParams(window.location.search);
   const [mode, setMode] = useState<SimMode | 'guided'>((params.get('mode') as SimMode | 'guided' | null) ?? 'guided');
   const [variant, setVariant] = useState<string | null>(params.get('variant'));
