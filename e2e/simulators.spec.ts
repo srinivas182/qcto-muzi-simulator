@@ -16,6 +16,7 @@ async function signInHq(page: Page) {
     } catch { /* ignore */ }
   });
   await page.goto(`${hq}/sign-in`);
+  await expect(page.getByRole('button', { name: /^(Sign in|Send code)$/ })).toBeVisible();
   await page.getByLabel('Email').fill('srini@hq.demo');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();

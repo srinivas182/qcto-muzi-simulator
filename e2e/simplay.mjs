@@ -21,10 +21,12 @@ export async function playOne(page, url, sim) {
   try {
     await page.goto(url);
     const root = page.locator('[data-sim-step]');
+    // Without a known kit, wait for the simulator itself to be on the page, then look briefly for step markers.
+    if (!sim.kit) await page.locator('[data-sim-root]').first().waitFor({ timeout: 30_000 }).catch(() => undefined);
     // An engine kit never marks steps, so it is not waited for.
     const opened = ENGINE.has(sim.kit) ? (await page.locator('[data-sim-root], main').first().waitFor({ timeout: 20_000 }).catch(() => undefined), null) : await Promise.race([
-      root.first().waitFor({ timeout: sim.kit ? 20_000 : 10_000 }).then(() => 'runner'),
-      page.locator('[data-sim-done]').waitFor({ timeout: sim.kit ? 20_000 : 10_000 }).then(() => 'done'),
+      root.first().waitFor({ timeout: sim.kit ? 20_000 : 4_000 }).then(() => 'runner'),
+      page.locator('[data-sim-done]').waitFor({ timeout: sim.kit ? 20_000 : 4_000 }).then(() => 'done'),
     ]).catch(() => null);
     // An engine kit draws its own screen (no step markers); a kit that is not known here is treated the same way.
     if (ENGINE.has(sim.kit) || (opened === null && !sim.kit)) {
@@ -122,9 +124,9 @@ if (process.argv[1] && process.argv[1].endsWith('simplay.mjs')) {
     for (const p of health.programmes) {
       for (const s of p.simulators) {
         if (only && !only.test(s.code)) continue;
-        const kit = kits[s.content.scene] ?? 'bench';
-        if (process.env.SKIP_ENGINE && ENGINE.has(kit)) continue;
-        if (process.env.ENGINE_ONLY && !ENGINE.has(kit)) continue;
+        const kit = process.env.NOKIT ? undefined : kits[s.content.scene] ?? 'bench';
+        if (process.env.SKIP_ENGINE && ENGINE.has(kit ?? '')) continue;
+        if (process.env.ENGINE_ONLY && !ENGINE.has(kit ?? '')) continue;
         const variants = (s.content.variants ?? []).length > 1 ? s.content.variants.map((v) => v.id) : [null];
         for (const v of variants) {
           const url = `${base}/hq/simulators/health/${s.id}?mode=guided${v ? `&variant=${v}` : ''}`;
