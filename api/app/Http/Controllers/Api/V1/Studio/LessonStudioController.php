@@ -155,7 +155,7 @@ final class LessonStudioController extends Controller
         $input = $request->validate([
             'title' => ['sometimes', 'string', 'max:200'], 'summary' => ['sometimes', 'nullable', 'string', 'max:500'],
             'minutes' => ['sometimes', 'integer', 'min:1', 'max:120'], 'weight' => ['sometimes', 'integer', 'min:1', 'max:10'], 'required' => ['sometimes', 'boolean'],
-            'blocks' => ['sometimes', 'array', 'max:'.LessonContent::MAX_BLOCKS], 'scenario' => ['sometimes', 'array'], 'i18n' => ['sometimes', 'array'], 'checked' => ['sometimes', 'boolean'],
+            'blocks' => ['sometimes', 'array', 'max:'.LessonContent::MAX_BLOCKS], 'scenario' => ['sometimes', 'array'], 'i18n' => ['sometimes', 'array'], 'checked' => ['sometimes', 'boolean'], 'played' => ['sometimes', 'boolean'], // SC-3
             'family' => ['sometimes', 'nullable', 'string', 'max:60'], 'difficulty' => ['sometimes', 'nullable', 'in:'.implode(',', Activity::DIFFICULTIES)],
         ]);
         $saved = $activity->kind === Activity::SCENARIO

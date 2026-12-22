@@ -6086,6 +6086,11 @@ const af: Messages = {
   'pck.em.sent': "Uitnodiging na die nuwe adres gestuur",
   'pck.em.invited': "Uitgenooi, nog nie aangesluit nie",
   'pck.em.failed': "E-pos nie afgelewer nie",
+  'sc3.checkSave': "Kontroleer elke stap en stoor",
+  'sc3.savedPlayed': "Gestoor: elke stap kan gedoen word, gereed om te publiseer",
+  'sc3.badge': "Elke stap gekontroleer",
+  'sc3.issues': "{n} stappe wat ’n leerder nie kan doen nie: maak reg en stoor om te publiseer",
+  'sc3.issue': "Stap {step} (oorsaak {cause}): {problem}",
 };
 
 export default af;

@@ -6086,6 +6086,11 @@ const zu: Messages = {
   'pck.em.sent': "Isimemo sithunyelwe ekhelini elisha",
   'pck.em.invited': "Bamenyiwe, abakajoyini",
   'pck.em.failed': "I-imeyili ayifikanga",
+  'sc3.checkSave': "Hlola zonke izinyathelo ulondoloze",
+  'sc3.savedPlayed': "Kulondoloziwe: zonke izinyathelo zingenziwa, sekulungele ukushicilelwa",
+  'sc3.badge': "Zonke izinyathelo zihloliwe",
+  'sc3.issues': "Izinyathelo ezingu-{n} umfundi angeke azenze: zilungise, ulondoloze ukuze ushicilele",
+  'sc3.issue': "Isinyathelo {step} (imbangela {cause}): {problem}",
 };
 
 export default zu;

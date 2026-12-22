@@ -416,7 +416,7 @@ final class ScenarioStudio
         .'Give every step "hints": one or two short nudges that help without giving the answer away. '
         .'Mark safety steps and identity checks as critical. Put the right option first (answer 0); the app shuffles them.';
 
-    /** @return array{scenario: array<string, mixed>, i18n: array<string, mixed>, review: array<string, mixed>, checked: string|null} */
+    /** @return array{scenario: array<string, mixed>, i18n: array<string, mixed>, review: array<string, mixed>, checked: string|null, played: string|null} */
     public static function draftOf(Activity $a): array
     {
         $d = $a->draft ?? $a->content ?? [];
@@ -427,7 +427,21 @@ final class ScenarioStudio
             'scenario' => $scenario + ['scene' => 'pc-bench', 'pass_mark' => 70, 'job' => null, 'variants' => [], 'steps' => []],
             'i18n' => (array) ($d['i18n'] ?? []), 'review' => (array) ($d['review'] ?? []),
             'checked' => is_string($d['checked'] ?? null) ? $d['checked'] : null,
+            // SC-3: every step of this exact draft was played through in the author's browser (all causes).
+            'played' => is_string($d['played'] ?? null) ? $d['played'] : null,
         ];
+    }
+
+    /**
+     * SC-3 (Srini, 22 Dec 2026): the fingerprint of a scenario's steps, causes and scene as cleaned. Saving after the
+     * Studio has played every step records it; publishing needs it to match, so any change means playing again.
+     * Coding jobs have their own check (checkHash).
+     *
+     * @param  array<string, mixed>  $scenario  a cleaned scenario
+     */
+    public static function playHash(array $scenario): ?string
+    {
+        return self::checkHash($scenario) === null ? hash('sha256', (string) json_encode(self::canonical($scenario), JSON_THROW_ON_ERROR)) : null;
     }
 
     /**
@@ -456,18 +470,18 @@ final class ScenarioStudio
     /**
      * The checked stamp, carried over when a draft is rewritten.
      *
-     * @param  array{checked: string|null}  $draft
-     * @return array{checked?: string}
+     * @param  array{checked: string|null, played?: string|null}  $draft
+     * @return array{checked?: string, played?: string}
      */
     private static function stamp(array $draft): array
     {
-        return $draft['checked'] !== null ? ['checked' => $draft['checked']] : [];
+        return ($draft['checked'] !== null ? ['checked' => $draft['checked']] : []) + (($draft['played'] ?? null) !== null ? ['played' => $draft['played']] : []);
     }
 
     /**
      * What stops a draft being published, as the author sees it.
      *
-     * @param  array{scenario: array<string, mixed>, checked: string|null}  $draft
+     * @param  array{scenario: array<string, mixed>, checked: string|null, played?: string|null}  $draft
      * @return list<string>
      */
     public static function problems(array $draft): array
@@ -476,6 +490,10 @@ final class ScenarioStudio
         $hash = self::checkHash($scenario);
         if ($hash !== null && $problems === [] && $draft['checked'] !== $hash) {
             $problems[] = 'Run "Check this job" after your last change, then save.';
+        }
+        $play = self::playHash($scenario);
+        if ($play !== null && $problems === [] && ($draft['played'] ?? null) !== $play) {
+            $problems[] = 'Every step must be playable: save again, and fix any step the check says a learner can\'t do.';
         }
 
         return $problems;
@@ -566,8 +584,12 @@ final class ScenarioStudio
             $meta['family'] = trim((string) $meta['family']) === '' ? null : mb_substr(trim((string) $meta['family']), 0, 60);
         }
         // W11: keep the description it was made from and the feedback history across edits.
-        $keep = array_intersect_key((array) ($a->draft ?? $a->content ?? []), array_flip(['prompt', 'feedback', 'checked']));
+        $keep = array_intersect_key((array) ($a->draft ?? $a->content ?? []), array_flip(['prompt', 'feedback', 'checked', 'played']));
         $checked !== null && $keep['checked'] = $checked;
+        // SC-3: the Studio played every step of this draft just before saving (stale stamps simply stop matching).
+        if (($input['played'] ?? false) === true && ($play = self::playHash(ScenarioContent::clean($draft['scenario'])[0])) !== null) {
+            $keep['played'] = $play;
+        }
         $a->fill($meta + ['draft' => $draft['scenario'] + ['i18n' => $draft['i18n'], 'review' => $draft['review']] + $keep, 'draft_updated_at' => now(), 'updated_by' => $actor->id])->save();
 
         return $a;
@@ -656,7 +678,7 @@ final class ScenarioStudio
         if ($problems !== []) {
             throw ValidationException::withMessages(['publish' => $problems]);
         }
-        $content = $scenario + ['i18n' => $draft['i18n'], 'review' => $draft['review']] + ($draft['checked'] !== null ? ['checked' => $draft['checked']] : []);
+        $content = $scenario + ['i18n' => $draft['i18n'], 'review' => $draft['review']] + ($draft['checked'] !== null ? ['checked' => $draft['checked']] : []) + ($draft['played'] !== null ? ['played' => $draft['played']] : []);
         $changed = $content !== $a->content;
         // Pilot go-live: an unreviewed scenario keeps its draft (marked live), so it stays in the experts' review queue.
         $a->fill(['content' => $content, 'draft' => $reviewed ? null : $a->draft + ['live' => true], 'content_version' => $a->status === Activity::PUBLISHED && $changed ? $a->content_version + 1 : $a->content_version])->save();
