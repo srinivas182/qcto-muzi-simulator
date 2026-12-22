@@ -6077,6 +6077,15 @@ const zu: Messages = {
   'pck.hq.invalid': "Azifinyeleleki",
   'pck.hq.fixable': "Zibhalwe ngenye indlela",
   'pck.hq.allGood': "Konke kulungile",
+  'pck.em.correct': "Lungisa i-imeyili",
+  'pck.em.new': "I-imeyili entsha ka-{name}",
+  'pck.em.save': "Londoloza i-imeyili",
+  'pck.em.resend': "Londoloza uthumele futhi",
+  'pck.em.cancel': "Khansela",
+  'pck.em.saved': "I-imeyili ilungisiwe",
+  'pck.em.sent': "Isimemo sithunyelwe ekhelini elisha",
+  'pck.em.invited': "Bamenyiwe, abakajoyini",
+  'pck.em.failed': "I-imeyili ayifikanga",
 };
 
 export default zu;

@@ -6077,6 +6077,15 @@ const xh: Messages = {
   'pck.hq.invalid': "Azifikeleleki",
   'pck.hq.fixable': "Zibhalwe ngenye indlela",
   'pck.hq.allGood': "Konke kulungile",
+  'pck.em.correct': "Lungisa i-imeyile",
+  'pck.em.new': "I-imeyile entsha ka-{name}",
+  'pck.em.save': "Gcina i-imeyile",
+  'pck.em.resend': "Gcina uthumele kwakhona",
+  'pck.em.cancel': "Rhoxisa",
+  'pck.em.saved': "I-imeyile ilungisiwe",
+  'pck.em.sent': "Isimemo sithunyelwe kwidilesi entsha",
+  'pck.em.invited': "Bamenyiwe, abakangeni",
+  'pck.em.failed': "I-imeyile ayifikanga",
 };
 
 export default xh;

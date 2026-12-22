@@ -4,6 +4,7 @@ import { cx, inputClass } from './ui';
 /**
  * Srini, 21 Dec 2026: one phone field everywhere (sign-in, academy sign-up): pick the country, type the number.
  * Sign-up and sign-in now read a number the same way, so a number saved at sign-up is the one that signs in.
+ * OPS-4: also adding a learner, and a workplace mentor (by the academy or the host company).
  */
 export const COUNTRIES: [string, string][] = [['+27', '🇿🇦'], ['+263', '🇿🇼'], ['+267', '🇧🇼'], ['+266', '🇱🇸'], ['+268', '🇸🇿'], ['+258', '🇲🇿'], ['+264', '🇳🇦'], ['+260', '🇿🇲'], ['+265', '🇲🇼'], ['+254', '🇰🇪'], ['+234', '🇳🇬'], ['+91', '🇮🇳'], ['+44', '🇬🇧'], ['+1', '🇺🇸']];
 
@@ -27,8 +28,9 @@ export function phoneOk(full: string): boolean {
   return /^\d+$/.test(national) && (LENGTHS[cc] ?? [8, 9, 10, 11, 12]).includes(national.length);
 }
 
-export function PhoneInput({ id, label, countryLabel, value, onChange, hint, error, autoFocus }: {
+export function PhoneInput({ id, label, countryLabel, value, onChange, hint, error, autoFocus, required = true, placeholder }: {
   id: string; label: string; countryLabel: string; value: string; onChange: (full: string, typed: string) => void; hint?: string; error?: string; autoFocus?: boolean;
+  /** OPS-4: optional where the number is (a learner added without a phone). */ required?: boolean; placeholder?: string;
 }) {
   const [cc, setCc] = useState(() => COUNTRIES.map(([c]) => c).sort((a, b) => b.length - a.length).find((c) => value.startsWith(c)) ?? '+27');
   const [typed, setTyped] = useState(() => (value.startsWith(cc) ? value.slice(cc.length) : value));
@@ -42,8 +44,8 @@ export function PhoneInput({ id, label, countryLabel, value, onChange, hint, err
           {COUNTRIES.map(([code, flag]) => <option key={code} value={code}>{flag} {code}</option>)}
         </select>
         <input id={id} className={cx(inputClass, 'min-w-0 flex-1', error && 'border-[#C92A2F]')} type="tel" inputMode="tel" autoComplete="tel-national"
-          placeholder={cc === '+27' ? '082 123 4567' : cc === '+91' ? '98765 43210' : ''} value={typed} onChange={(e) => { setTyped(e.target.value); send(cc, e.target.value); }}
-          aria-invalid={error ? true : undefined} aria-describedby={`${id}-help`} autoFocus={autoFocus} required />
+          placeholder={placeholder ?? (cc === '+27' ? '082 123 4567' : cc === '+91' ? '98765 43210' : '')} value={typed} onChange={(e) => { setTyped(e.target.value); send(cc, e.target.value); }}
+          aria-invalid={error ? true : undefined} aria-describedby={`${id}-help`} autoFocus={autoFocus} required={required} />
       </div>
       {error ? <p id={`${id}-help`} role="alert" className="mt-1.5 text-[13px] font-medium text-[#C92A2F]">{error}</p>
         : hint ? <p id={`${id}-help`} className="mt-1.5 text-[13px] text-muted">{hint}</p> : null}

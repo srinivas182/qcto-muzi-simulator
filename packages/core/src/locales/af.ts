@@ -6077,6 +6077,15 @@ const af: Messages = {
   'pck.hq.invalid': "Kan nie bereik word nie",
   'pck.hq.fixable': "Anders geskryf",
   'pck.hq.allGood': "Alles reg",
+  'pck.em.correct': "Korrigeer e-pos",
+  'pck.em.new': "Nuwe e-pos vir {name}",
+  'pck.em.save': "Stoor e-pos",
+  'pck.em.resend': "Stoor en stuur weer",
+  'pck.em.cancel': "Kanselleer",
+  'pck.em.saved': "E-pos gekorrigeer",
+  'pck.em.sent': "Uitnodiging na die nuwe adres gestuur",
+  'pck.em.invited': "Uitgenooi, nog nie aangesluit nie",
+  'pck.em.failed': "E-pos nie afgelewer nie",
 };
 
 export default af;

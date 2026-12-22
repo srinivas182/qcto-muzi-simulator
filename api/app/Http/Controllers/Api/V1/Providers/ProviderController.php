@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Providers;
 
 use App\Billing\PlanCheckout;
 use App\Http\Controllers\Controller;
+use App\Identity\StaffEmails;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\ProviderAdmin;
@@ -86,6 +87,24 @@ final class ProviderController extends Controller
         $url = $this->admin->inviteAdmin($provider, (string) $data['name'], (string) $data['email'], $this->actor($request));
 
         return response()->json(['invite_url' => $url], 201);
+    }
+
+    /** OPS-3: HQ corrects a staff member's email. */
+    public function correctPersonEmail(Request $request, Tenant $provider, string $user, StaffEmails $emails): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'string', 'max:190']]);
+        $emails->correctUser($provider, $user, (string) $data['email'], $this->actor($request));
+
+        return $this->show($provider->refresh());
+    }
+
+    /** OPS-3: HQ corrects the email on a staff invitation; it is sent again to the right address. */
+    public function correctInvitationEmail(Request $request, Tenant $provider, string $invitation, StaffEmails $emails): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'string', 'max:190']]);
+        $emails->correctInvitation($provider, $invitation, (string) $data['email'], $this->actor($request));
+
+        return $this->show($provider->refresh());
     }
 
     public function programmeAdditions(Request $request, Tenant $provider): JsonResponse

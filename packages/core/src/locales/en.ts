@@ -6075,6 +6075,15 @@ const en = {
   'pck.hq.invalid': "Can’t be reached",
   'pck.hq.fixable': "Written another way",
   'pck.hq.allGood': "All good",
+  'pck.em.correct': "Correct email",
+  'pck.em.new': "New email for {name}",
+  'pck.em.save': "Save email",
+  'pck.em.resend': "Save and send again",
+  'pck.em.cancel': "Cancel",
+  'pck.em.saved': "Email corrected",
+  'pck.em.sent': "Invitation sent to the new address",
+  'pck.em.invited': "Invited, not yet joined",
+  'pck.em.failed': "Email not delivered",
 } as const;
 
 export type MessageKey = keyof typeof en;
