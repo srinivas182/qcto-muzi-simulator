@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tenancy;
 
 use App\Billing\PlanCheckout;
+use App\Identity\StaffEmails;
 use App\Models\Centre;
 use App\Models\LicencePool;
 use App\Models\Tenant;
@@ -78,6 +79,8 @@ final class ProviderPresenter
         });
 
         return $this->details($tenant) + $extra + ['on_trial' => PlanCheckout::onTrial($tenant), 'renews_on' => $tenant->renews_on?->toDateString()] + [
+            // OPS-3: staff invitations not yet accepted, so HQ can correct a wrong address.
+            'invited' => app(StaffEmails::class)->invited($tenant),
             'domains' => $tenant->domains()->orderByDesc('is_primary')->get()
                 ->map(fn (TenantDomain $d) => ['host' => $d->host, 'type' => $d->type, 'primary' => $d->is_primary, 'verified' => $d->isVerified()])->all(),
         ];

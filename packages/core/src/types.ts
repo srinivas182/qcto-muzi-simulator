@@ -292,6 +292,8 @@ export interface ProviderForHq extends ProviderDetails {
   domains: { host: string; type: string; primary: boolean; verified: boolean }[];
   /** 21 Dec 2026: the academy's seats per programme (none = no programmes to teach), and its free trial. */
   seats?: { programme: string; code: string; centre: string | null; seats: number; status: string; ends_on: string | null }[];
+  /** OPS-3: staff invitations not yet accepted (HQ can correct the address). */
+  invited?: { id: string; name: string; email: string | null; role: string; expires_at: string; mail: { sent_at: string | null; failed_at: string | null; error: string | null } }[];
   on_trial?: boolean;
   renews_on?: string | null;
 }

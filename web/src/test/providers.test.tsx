@@ -56,6 +56,23 @@ describe('HQ providers', () => {
     expect(await screen.findByText('Suspended')).toBeInTheDocument();
   });
 
+  it('OPS-3: HQ corrects a staff email and resends an invitation to the right address', async () => {
+    const invited = [{ id: 'i1', name: 'Ayanda Nkosi', email: 'admin@mayura-acadmy.test', role: 'tp_admin', expires_at: '2027-01-30T00:00:00Z', mail: { sent_at: null, failed_at: '2026-12-21T08:00:00Z', error: 'bounced' } }];
+    const calls = mockApi({
+      '/platform/providers/p-1': { data: { ...forHq, invited } },
+      '/platform/providers/p-1/invitations/i1/email': { data: { ...forHq, invited: [{ ...invited[0]!, email: 'ayanda@mayura-academy.test', mail: { sent_at: '2026-12-22T08:00:00Z', failed_at: null, error: null } }] } },
+      '/platform/providers/p-1/people/u1/email': { data: forHq },
+    }, hq(['providers.view', 'providers.manage']));
+    renderAt('/hq/providers/p-1');
+    fireEvent.click(await screen.findByRole('tab', { name: /People/ }));
+    expect(await screen.findByText('Email not delivered')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Correct email' }).at(-1)!);
+    fireEvent.change(screen.getByLabelText('New email for Ayanda Nkosi'), { target: { value: 'ayanda@mayura-academy.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and send again' }));
+    await waitFor(() => expect(body(calls, '/invitations/i1/email')).toEqual({ email: 'ayanda@mayura-academy.test' }));
+    expect(await screen.findByText('ayanda@mayura-academy.test')).toBeInTheDocument();
+  });
+
   it('shows details read-only to people who can only view providers', async () => {
     mockApi({ '/platform/providers/p-1': { data: forHq } }, hq(['providers.view']));
     renderAt('/hq/providers/p-1');

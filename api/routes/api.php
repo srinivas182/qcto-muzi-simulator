@@ -961,6 +961,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::patch('/providers/{provider}', [ProviderController::class, 'update'])->whereUuid('provider')->name('providers.update');
                 Route::post('/providers/{provider}/status', [ProviderController::class, 'status'])->whereUuid('provider')->name('providers.status');
                 Route::post('/providers/{provider}/invitations', [ProviderController::class, 'invite'])->whereUuid('provider')->name('providers.invite');
+                Route::put('/providers/{provider}/people/{user}/email', [ProviderController::class, 'correctPersonEmail'])->whereUuid(['provider', 'user'])->middleware('throttle:20,1')->name('providers.people.email'); // OPS-3
+                Route::put('/providers/{provider}/invitations/{invitation}/email', [ProviderController::class, 'correctInvitationEmail'])->whereUuid(['provider', 'invitation'])->middleware('throttle:20,1')->name('providers.invitations.email');
                 Route::post('/providers/{provider}/trial', [ProviderController::class, 'trial'])->whereUuid('provider')->middleware('throttle:20,1')->name('providers.trial'); // HQ starts a free trial
             });
             Route::patch('/providers/{provider}/programme-additions', [ProviderController::class, 'programmeAdditions'])

@@ -126,13 +126,28 @@ export default function ProviderDetail() {
               {p.people.length === 0 && <tr><td colSpan={3} className="px-5 py-6 text-center text-muted">{t('prov.noPeople')}</td></tr>}
               {p.people.map((u) => (
                 <tr key={u.id}>
-                  <td className="px-5 py-3"><div className="font-semibold text-ink">{u.name}</div><div className="text-[12px] text-muted">{u.email ?? u.phone}</div></td>
+                  <td className="px-5 py-3"><div className="font-semibold text-ink">{u.name}</div><div className="text-[12px] text-muted">{u.email ?? u.phone}</div>
+                    {manage && <EmailFix name={u.name} path={`/platform/providers/${p.id}/people/${u.id}/email`} done={t('pck.em.saved')} onSaved={(d) => qc.setQueryData(key, d)} />}</td>
                   <td className="px-5 py-3"><div className="flex flex-wrap gap-1">{u.roles.map((r) => <Badge key={r} tone="neutral">{r}</Badge>)}</div></td>
                   <td className="hidden px-5 py-3 text-muted md:table-cell">{u.last_login_at ? relativeTime(u.last_login_at, locale) : t('prov.never')}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {(p.invited ?? []).length > 0 && (
+            <div className="border-t border-line p-5">
+              <h3 className="text-[14px] font-bold text-ink">{t('pck.em.invited')}</h3>
+              <ul className="mt-2 divide-y divide-line">
+                {(p.invited ?? []).map((i) => (
+                  <li key={i.id} className="py-3 text-[14px]">
+                    <span className="font-semibold text-ink">{i.name}</span> <span className="text-muted">{i.email}</span>{' '}
+                    {i.mail.failed_at && <Badge tone="danger">{t('pck.em.failed')}</Badge>}
+                    {manage && <EmailFix name={i.name} path={`/platform/providers/${p.id}/invitations/${i.id}/email`} resend done={t('pck.em.sent')} onSaved={(d) => qc.setQueryData(key, d)} />}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Card>
       )}
       {tab === 'activity' && <Activity tenantId={p.id} />}
@@ -216,5 +231,31 @@ function InviteDrawer({ providerId, open, onClose }: { providerId: string; open:
         <Field label={t('prov.f.adminEmail')} type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />
       </div>
     </Drawer>
+  );
+}
+
+/** OPS-3: HQ corrects a staff member's email, or an invitation's (which is then sent again). */
+function EmailFix({ name, path, resend, done, onSaved }: { name: string; path: string; resend?: boolean; done: string; onSaved: (d: ProviderForHq) => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: async () => (await api<{ data: ProviderForHq }>(path, { method: 'PUT', body: { email } })).data,
+    onSuccess: (d) => { onSaved(d); setOpen(false); setEmail(''); toast(done); },
+    onError: (e) => setError(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error')),
+  });
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="mt-1 block min-h-8 text-[12.5px] font-semibold text-brand hover:underline">{t('pck.em.correct')}</button>;
+  return (
+    <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <label className="grid gap-1 text-[12.5px] font-semibold text-ink">{t('pck.em.new', { name })}
+        <input type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} autoComplete="off"
+          aria-invalid={error ? true : undefined} className={cx(inputClass, 'h-10 w-64 max-w-full')} />
+      </label>
+      <Button size="sm" type="submit" loading={save.isPending}>{t(resend ? 'pck.em.resend' : 'pck.em.save')}</Button>
+      <Button size="sm" variant="ghost" type="button" onClick={() => { setOpen(false); setError(null); }}>{t('pck.em.cancel')}</Button>
+      {error && <p role="alert" className="w-full text-[12.5px] font-semibold text-[#B42318]">{error}</p>}
+    </form>
   );
 }
