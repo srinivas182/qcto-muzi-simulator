@@ -25,7 +25,7 @@ async function signInHq(page: Page) {
 
 for (const [size, viewport, pick] of [['computer', { width: 1280, height: 860 }, 0], ['phone', { width: 390, height: 844 }, 1]] as const) {
   test(`simulators play from start to finish on a ${size}`, async ({ browser }) => {
-    test.setTimeout(420_000);
+    test.setTimeout(900_000);
     const page = await (await browser.newContext({ viewport, reducedMotion: 'reduce' })).newPage();
     await signInHq(page);
     await page.goto(`${hq}/hq/simulators/health`);
@@ -42,8 +42,12 @@ for (const [size, viewport, pick] of [['computer', { width: 1280, height: 860 },
     const sample = programmes.map((ids) => ids[pick % ids.length]).filter((id): id is string => id !== undefined).map((id) => `/hq/simulators/health/${id}`);
     const failed: string[] = [];
     for (const href of sample) {
-      const r = await playOne(page, `${hq}${href}?mode=guided`, { variant: null }) as { ok: boolean; step: string | null; problem: string | null };
-      if (!r.ok) failed.push(`${await page.locator('h1').first().textContent().catch(() => href)} step ${r.step ?? '-'}: ${r.problem}`);
+      // One simulator may not hold up the rest: a minute each, then it is reported by name.
+      const r = await Promise.race([
+        playOne(page, `${hq}${href}?mode=guided`, { variant: null }) as Promise<{ ok: boolean; step: string | null; problem: string | null }>,
+        new Promise<{ ok: boolean; step: string | null; problem: string | null }>((done) => setTimeout(() => done({ ok: false, step: null, problem: 'took over a minute (stuck?)' }), 60_000)),
+      ]);
+      if (!r.ok) failed.push(`${await page.locator('h1').first().textContent({ timeout: 2000 }).catch(() => href)} step ${r.step ?? '-'}: ${r.problem}`);
     }
     expect(failed, `${failed.length} of ${sample.length} simulators could not be finished on a ${size}`).toEqual([]);
   });
