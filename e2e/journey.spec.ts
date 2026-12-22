@@ -1,6 +1,6 @@
 // Sprint 7.4: the journey Muzi will see, end to end in a real browser, against the stack under test.
 // Run locally: E2E_SCHEME=http E2E_PORT=5173 npx playwright test (API on :8000, Vite on :5173, freshly seeded demo).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { hq, provider } from './playwright.config';
 
 // A demo server has a private demo password (DEMO_PASSWORD); a laptop uses the public one.
@@ -43,6 +43,16 @@ async function openOnPath(page: Page, kind: 'lessons' | 'simulators', name: RegE
   const folded = contents.locator('button[aria-expanded="false"]');
   while ((await folded.count()) > 0) await folded.first().click();
   await contents.locator(`a[href*="/${kind}/"]`).filter({ hasText: name }).first().click();
+}
+
+/** SL-3: a lesson shows one part at a time; tap "Next: …" until `target` shows. */
+async function turnTo(page: Page, target: Locator) {
+  for (let i = 0; i < 20 && !(await target.isVisible()); i++) {
+    const next = page.getByRole('button', { name: /^Next: / });
+    if (!(await next.isVisible())) break;
+    await next.click();
+  }
+  await expect(target).toBeVisible();
 }
 
 /** SL-1: a simulator opens with the job story card; tap "Start the job" when it shows (conversations have none). */
@@ -245,11 +255,16 @@ test('courses: presenter intro, animated explainer, and the Daily review', async
   await openProgramme(learner, 'Technical Support');
   await openOnPath(learner, 'lessons', /Working safely inside a PC/);
   await expect(learner.getByText('Sipho says')).toBeVisible();
-  await expect(learner.getByLabel('Scene 1 of 5')).toBeVisible();
+  await expect(learner.getByRole('heading', { name: /^In this lesson/ })).toBeVisible(); // SL-3: the plan first
+  await turnTo(learner, learner.getByLabel('Scene 1 of 5'));
   await learner.getByRole('button', { name: 'Next scene' }).click();
   await expect(learner.getByLabel('Scene 2 of 5')).toBeVisible();
   // Answer the quick checks, then finish.
-  for (const answer of ['Shut down, switch off and unplug the PC', 'To bare metal on the case']) await learner.getByRole('button', { name: answer }).click();
+  for (const answer of ['Shut down, switch off and unplug the PC', 'To bare metal on the case']) {
+    const option = learner.getByRole('button', { name: answer });
+    await turnTo(learner, option);
+    await option.click();
+  }
   await learner.getByRole('button', { name: 'Finish lesson' }).click();
   await expect(learner.getByRole('heading', { name: 'Lesson done. Well done!' })).toBeVisible();
 
