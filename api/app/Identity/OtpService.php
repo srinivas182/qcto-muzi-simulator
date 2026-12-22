@@ -7,6 +7,7 @@ namespace App\Identity;
 use App\Billing\UsageMeter;
 use App\Identity\Messaging\CodeDelivery;
 use App\Notifications\EmailCode;
+use App\Platform\PlatformSettings;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Cache;
@@ -19,6 +20,9 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final class OtpService
 {
+    /** OPS-1: HQ turned test codes off (Settings → Sign-in codes), whatever OTP_TEST_CODE says. */
+    public const SETTING_OFF = 'identity.test_codes_off';
+
     public function __construct(
         private readonly CodeDelivery $delivery,
         private readonly TenantContext $context,
@@ -30,6 +34,10 @@ final class OtpService
      */
     public static function testCode(): ?string
     {
+        // OPS-1: HQ can turn test codes off from Settings (no server access needed) before real learners sign in.
+        if (app(PlatformSettings::class)->get(self::SETTING_OFF) === '1') {
+            return null;
+        }
         $code = trim((string) config('identity.otp.test_code'));
 
         return preg_match('/^\d{'.(int) config('identity.otp.length').'}$/', $code) === 1 ? $code : null;

@@ -6046,6 +6046,14 @@ const zu: Messages = {
   'wd.wq.notAnswered': "Akukho kuwebhusayithi",
   'wd.wq.empty': "Ayikabikho imibuzo.",
   'wd.wq.hint': "Umbuzo uJulo angakwazanga ukuwuphendula yigebe kuwebhusayithi: engeza impendulo ekhasini elifanele.",
+  'set.codes.title': "Amakhodi okungena",
+  'set.codes.lead': "Amakhodi esikhathi esisodwa okungena, ukufaka isicelo nokusayina amadokhumenti.",
+  'set.codes.onNow': "Amakhodi okuhlola avuliwe: wonke amakhodi ayafana futhi alikho elithunyelwayo. Wavale ngaphambi kokuba abafundi bangempela bangene.",
+  'set.codes.offNow': "Amakhodi angempela: ikhodi ngayinye ingahleliwe futhi ithunyelwa nge-SMS, WhatsApp noma i-imeyili.",
+  'set.codes.noServer': "Le seva ayinayo ikhodi yokuhlola, ngakho amakhodi ahlala engempela.",
+  'set.codes.use': "Sebenzisa amakhodi okuhlola (okokuhlola kuphela)",
+  'set.codes.check': "Ngaphambi kokuwavala, qinisekisa ukuthi i-SMS, i-WhatsApp ne-imeyili kusethiwe, uma kungenjalo abantu ngeke bangene.",
+  'set.codes.saved': "Amakhodi okungena alondoloziwe",
 };
 
 export default zu;

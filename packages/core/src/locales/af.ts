@@ -6046,6 +6046,14 @@ const af: Messages = {
   'wd.wq.notAnswered': "Nie op die webwerf nie",
   'wd.wq.empty': "Nog geen vrae nie.",
   'wd.wq.hint': "’n Vraag wat Julo nie kon beantwoord nie, is ’n gaping op die webwerf: voeg die antwoord by die regte bladsy.",
+  'set.codes.title': "Aanmeldkodes",
+  'set.codes.lead': "Eenmalige kodes om aan te meld, aansoek te doen en dokumente te teken.",
+  'set.codes.onNow': "Toetskodes is aan: elke kode is dieselfde en niks word gestuur nie. Skakel dit af voordat regte leerders aanmeld.",
+  'set.codes.offNow': "Regte kodes: elke kode is lukraak en word per SMS, WhatsApp of e-pos gestuur.",
+  'set.codes.noServer': "Hierdie bediener het geen toetskode nie, dus is kodes altyd eg.",
+  'set.codes.use': "Gebruik toetskodes (net vir toetse)",
+  'set.codes.check': "Maak seker SMS, WhatsApp en e-pos is opgestel voordat jy dit afskakel, anders kan mense nie aanmeld nie.",
+  'set.codes.saved': "Aanmeldkodes gestoor",
 };
 
 export default af;

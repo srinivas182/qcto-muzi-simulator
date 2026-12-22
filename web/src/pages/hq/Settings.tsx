@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AudioLines, Clapperboard, CreditCard, Image as ImageIcon, KeyRound, Landmark, Mail, MapPin, PlugZap, Search } from 'lucide-react';
+import { AudioLines, Clapperboard, CreditCard, Image as ImageIcon, KeyRound, Landmark, Mail, MapPin, PlugZap, Search, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router';
 import { Gateways } from '../../components/billing/Gateways';
 import { Badge, Button, Card, PageHeader, Skeleton, useToast, RevealInput, cx } from '../../components/ui';
@@ -13,6 +13,7 @@ import { AvatarCard } from './AvatarCard';
 import { EmailCard } from './EmailCard';
 import { PicturesCard } from './PicturesCard';
 import { AddressCard } from './AddressCard';
+import { TestCodesCard } from './TestCodesCard';
 import { ConnectSteps } from './ConnectSteps';
 import { intlLocale } from '@simuwork/core';
 
@@ -83,7 +84,7 @@ function AiCard() {
   );
 }
 
-type SectionId = 'ai' | 'email' | 'voices' | 'avatar' | 'pictures' | 'payments' | 'address';
+type SectionId = 'ai' | 'email' | 'voices' | 'avatar' | 'pictures' | 'payments' | 'address' | 'codes';
 const SECTIONS: { id: SectionId; group: 'set.g.content' | 'set.g.messages' | 'set.g.payments'; title: MessageKey; icon: typeof KeyRound; words: string }[] = [
   { id: 'ai', group: 'set.g.content', title: 'set.ai.title', icon: KeyRound, words: 'ai claude anthropic key model coach studio' },
   { id: 'voices', group: 'set.g.content', title: 'set.v.title', icon: AudioLines, words: 'voice azure readspeaker speech audio isizulu isixhosa' },
@@ -91,6 +92,8 @@ const SECTIONS: { id: SectionId; group: 'set.g.content' | 'set.g.messages' | 'se
   { id: 'pictures', group: 'set.g.content', title: 'cv.pic.title', icon: ImageIcon, words: 'pictures photos images pixabay pexels openai classroom video slides' },
   { id: 'email', group: 'set.g.messages', title: 'set.mail.title', icon: Mail, words: 'email smtp brevo mail sender' },
   { id: 'address', group: 'set.g.messages', title: 'adr.title', icon: MapPin, words: 'address lookup openstreetmap photon geoapify locationiq maps autocomplete' },
+  // OPS-1: test sign-in codes off before real learners.
+  { id: 'codes', group: 'set.g.messages', title: 'set.codes.title', icon: ShieldCheck, words: 'otp one-time code sign in test codes sms whatsapp' },
   // 19 Dec 2026: South African payment gateways and the EFT bank account, with the other connections.
   { id: 'payments', group: 'set.g.payments', title: 'gw.title', icon: CreditCard, words: 'payment gateway paystack payfast peach ozow yoco eft card bank instant' },
 ];
@@ -158,6 +161,7 @@ export default function Settings() {
           {active === 'avatar' && <AvatarCard />}
           {active === 'pictures' && <PicturesCard />}
           {active === 'address' && <AddressCard />}
+          {active === 'codes' && <TestCodesCard />}
         </div>
       </div>
     </div>

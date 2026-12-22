@@ -70,6 +70,7 @@ use App\Http\Controllers\Api\V1\Platform\PictureSettingsController;
 use App\Http\Controllers\Api\V1\Platform\PresenterTrialController;
 use App\Http\Controllers\Api\V1\Platform\SetupController;
 use App\Http\Controllers\Api\V1\Platform\SpeechSettingsController;
+use App\Http\Controllers\Api\V1\Platform\TestCodesController;
 use App\Http\Controllers\Api\V1\Platform\TrainerPresenterAdminController;
 use App\Http\Controllers\Api\V1\PresenterTrialReviewController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
@@ -765,6 +766,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/presenter-trials/link', [PresenterTrialController::class, 'link'])->middleware('throttle:10,1')->name('presenter-trials.link');
                 Route::post('/presenter-trials/{trial}/upload', [PresenterTrialController::class, 'upload'])->whereUuid('trial')->middleware('throttle:20,1')->name('presenter-trials.upload');
                 Route::delete('/presenter-trials/{trial}', [PresenterTrialController::class, 'destroy'])->whereUuid('trial')->name('presenter-trials.destroy');
+                Route::get('/settings/test-codes', [TestCodesController::class, 'show'])->name('settings.test-codes.show'); // OPS-1
+                Route::put('/settings/test-codes', [TestCodesController::class, 'update'])->middleware('throttle:10,1')->name('settings.test-codes.update');
                 Route::get('/settings/address', [AddressSettingsController::class, 'show'])->name('settings.address.show'); // address lookup
                 Route::put('/settings/address', [AddressSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.address.update');
                 Route::get('/settings/pictures', [PictureSettingsController::class, 'show'])->name('settings.pictures.show'); // V-3
