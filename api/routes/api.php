@@ -109,6 +109,7 @@ use App\Http\Controllers\Api\V1\Sites\OpeningController;
 use App\Http\Controllers\Api\V1\Sites\PreviewSignupController;
 use App\Http\Controllers\Api\V1\Sites\SiteAdminController;
 use App\Http\Controllers\Api\V1\Sites\TasterController;
+use App\Http\Controllers\Api\V1\Sites\WebsiteQuestionsController;
 use App\Http\Controllers\Api\V1\Staff\StaffController;
 use App\Http\Controllers\Api\V1\Studio\AssessmentPlanController;
 use App\Http\Controllers\Api\V1\Studio\CodeRunController;
@@ -945,6 +946,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::get('/providers', [ProviderController::class, 'index'])->middleware('permission:providers.view')->name('providers.index');
             Route::get('/websites', [AcademyWebsitesController::class, 'index'])->middleware('permission:providers.view')->name('websites.index'); // WT-4
+            Route::get('/website-questions', [WebsiteQuestionsController::class, 'index'])->middleware('permission:providers.view')->name('website-questions.index'); // LP-2
             Route::get('/providers/{provider}', [ProviderController::class, 'show'])->whereUuid('provider')->middleware('permission:providers.view')->name('providers.show');
             Route::middleware('permission:providers.manage')->group(function (): void {
                 Route::post('/providers', [ProviderController::class, 'store'])->name('providers.store');

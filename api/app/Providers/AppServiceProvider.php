@@ -88,6 +88,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Sign-in endpoints: generous for real people, hostile to scripted guessing.
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(30)->by((string) $request->ip()));
+        // LP-2: "Ask Julo" on the platform website: a few questions a minute per visitor (its own counter).
+        RateLimiter::for('ask', fn (Request $request) => Limit::perMinute(6)->by('ask|'.$request->ip()));
 
         // Catalogue permissions work with Gate/@can/$user->can() everywhere: can('learners.view').
         Gate::before(fn (User $user, string $ability) => PermissionRegistry::exists($ability) ? $user->hasPermission($ability) : null);

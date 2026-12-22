@@ -17,6 +17,7 @@ use App\Sites\PlatformLanding;
 use App\Sites\PlatformTools;
 use App\Sites\ProviderSite;
 use App\Sites\SitePages;
+use App\Sites\WebsiteAssistant;
 use App\Tenancy\DomainService;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantResolver;
@@ -276,6 +277,37 @@ final class SiteController extends Controller
         return $this->html(view($view, $this->landing->data() + $extra)->render(), private: $query !== []);
     }
 
+    /** LP-2: "Ask Julo": the question form, and (POST) the answer, from the website's own words only. */
+    public function ask(Request $request, WebsiteAssistant $julo): Response
+    {
+        $host = TenantResolver::normaliseHost($request->getHost());
+        $platform = TenantResolver::platformDomain();
+        abort_unless($this->context->tenant() === null && ($host === $platform || $host === 'www.'.$platform), 404);
+        $view = ['question' => '', 'result' => null, 'problem' => null, 'available' => $julo->available()];
+        if ($request->isMethod('post')) {
+            $q = trim((string) $request->input('question', ''));
+            $view['question'] = mb_substr($q, 0, WebsiteAssistant::MAX_LENGTH);
+            if (trim((string) $request->input('website', '')) !== '' || ! $this->freshToken($request)) {
+                $view['problem'] = 'Please ask your question again.';
+            } elseif (mb_strlen($q) < 3 || mb_strlen($q) > WebsiteAssistant::MAX_LENGTH) {
+                $view['problem'] = 'Ask a question of up to '.WebsiteAssistant::MAX_LENGTH.' characters.';
+            } elseif (WebsiteAssistant::personal($q)) {
+                // POPIA: never sent to the AI and never kept.
+                $view['problem'] = 'Please leave out personal details such as ID numbers, email addresses and phone numbers. To be contacted, use the demo form below.';
+                $view['question'] = '';
+            } elseif (! WebsiteAssistant::underCap()) {
+                $view['problem'] = 'Julo has answered all the questions it can today. Use the demo form below and our team will reply.';
+            } else {
+                $view['result'] = $julo->answer($q);
+                if ($view['result'] === null) {
+                    $view['available'] = false;
+                }
+            }
+        }
+
+        return $this->html(view('platform.ask', $this->landing->data() + $view)->render(), private: $request->isMethod('post'));
+    }
+
     /** LP-1c: one of the platform website's guides. */
     public function guide(Request $request, string $slug): Response
     {
@@ -304,6 +336,18 @@ final class SiteController extends Controller
     private function thanks(Tenant $tenant, array $site, string $locale, string $name, string $programme, string $ref = '', bool $email = false): Response
     {
         return $this->html($this->pages->render($tenant, $site, 'thanks', $locale, ['name' => $name, 'programme' => $programme, 'ref' => $ref, 'email' => $email]), 200, private: $ref !== '');
+    }
+
+    /** LP-2: the page's form token is ours and under six hours old (no minimum: a suggested question is one tap). */
+    private function freshToken(Request $request): bool
+    {
+        try {
+            $age = time() - (int) Crypt::decryptString((string) $request->input('t', ''));
+        } catch (DecryptException) {
+            return false;
+        }
+
+        return $age >= 0 && $age <= 6 * 3600;
     }
 
     private function looksLikeABot(Request $request): bool

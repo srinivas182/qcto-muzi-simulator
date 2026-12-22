@@ -6034,6 +6034,18 @@ const xh: Messages = {
   'sim.reportSend': "Thumela ingxelo",
   'sim.reportSent': "Enkosi. I-HQ inayo ingxelo yakho kwaye iya kuyilungisa.",
   'sim.reportFailed': "Ayikwazanga ukuthumela. Jonga uqhagamshelo lwakho uzame kwakhona.",
+  'nav.hq.websitequestions': "Imibuzo yewebhusayithi",
+  'wd.wq.title': "Imibuzo yewebhusayithi",
+  'wd.wq.lead': "Oko abatyeleli bakubuze u-Ask Julo kwiwebhusayithi yeqonga, kunye nempendulo abayifumeneyo. Akukho nto igcinwayo malunga nombuzi.",
+  'wd.wq.asked': "Imibuzo eyi-{n} kwiintsuku ezingama-30 ezidlulileyo",
+  'wd.wq.unanswered': "Eyi-{n} uJulo akakwazanga ukuyiphendula",
+  'wd.wq.off': "UJulo ucinyiwe: yongeza isitshixo se-AI ku-HQ → Integrations (okanye uhlahlo-lwabiwo lwe-AI lwenyanga lugqityiwe).",
+  'wd.wq.all': "Zonke",
+  'wd.wq.onlyUnanswered': "Ayiphendulwanga",
+  'wd.wq.answered': "Iphendulwe",
+  'wd.wq.notAnswered': "Ayikho kwiwebhusayithi",
+  'wd.wq.empty': "Akukabikho mibuzo.",
+  'wd.wq.hint': "Umbuzo uJulo angakwazanga ukuwuphendula sisikhewu kwiwebhusayithi: yongeza impendulo kwiphepha elifanelekileyo.",
 };
 
 export default xh;
