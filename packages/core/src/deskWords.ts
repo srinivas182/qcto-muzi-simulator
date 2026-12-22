@@ -4,6 +4,8 @@ export const DESK_WORDS = [
   'run', 'submit', 'reset', 'passing', 'timedOut', 'hidden', 'expected', 'got', 'output', 'keys',
   'mapHelp', 'height', 'remove', 'clear', 'submitPlan', 'battery', 'wind', 'home',
   'rule.targets', 'rule.nofly', 'rule.people', 'rule.vlos', 'rule.height', 'rule.battery',
+  // SL-1: the terminal says what to type instead of only "not recognised".
+  'didYouMean', 'notCommand',
 ] as const;
 export type DeskWord = (typeof DESK_WORDS)[number];
 export type DeskText = Record<DeskWord, string>;

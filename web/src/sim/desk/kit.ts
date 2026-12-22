@@ -4,6 +4,7 @@
  * list, detail, buttons, field, grid (spreadsheet) and console (terminal). Elements carry the scenario object id
  * they stand for; rules change them with the scenario state. Pure helpers here are tested without a browser.
  */
+import { commandAdvice } from '@simuwork/core';
 import type { CodeTest } from './code';
 import type { FlightMap } from './flight';
 
@@ -54,11 +55,18 @@ export function deskIds(scene: DeskScene): Set<string> {
   return ids;
 }
 
-/** What the terminal prints for a command (exact command after tidying spaces and case), or a "not recognised" line. */
-export function runCommand(commands: Record<string, string>, typed: string): string {
+/**
+ * What the terminal prints for a command (exact command after tidying spaces and case). SL-1: an unknown command
+ * says what to type instead: the right command when the command word is missing or mistyped, else how to start.
+ */
+export function runCommand(commands: Record<string, string>, typed: string, words?: { didYouMean: string; notCommand: string }): string {
   const key = typed.trim().replace(/\s+/g, ' ').toLowerCase();
   const hit = Object.entries(commands).find(([k]) => k.toLowerCase() === key);
-  return hit ? hit[1] : `'${typed.trim().split(' ')[0] ?? ''}' is not recognised here. Try another command.`;
+  if (hit) return hit[1];
+  const close = commandAdvice(Object.keys(commands), typed);
+  const word = typed.trim().split(' ')[0] ?? '';
+  if (close) return (words?.didYouMean ?? 'Not a command. Did you mean: {cmd}').replace('{cmd}', close);
+  return (words?.notCommand ?? "'{word}' is not a command here. Start with the command word from the step.").replace('{word}', word);
 }
 
 /**

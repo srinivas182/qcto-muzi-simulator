@@ -96,6 +96,7 @@ describe('simulator', () => {
     });
     await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s7' });
     await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    await act(async () => { const go = screen.queryByText('Start the job'); if (go) fireEvent.press(go); }); // SL-1: the job story card
     expect(await screen.findByText('Phone call')).toBeOnTheScreen();
     expect(screen.getByText('The customer feels calm.')).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByText('Yes?')));
@@ -126,6 +127,7 @@ describe('simulator', () => {
     });
     await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s8' });
     await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    await act(async () => { const go = screen.queryByText('Start the job'); if (go) fireEvent.press(go); }); // SL-1: the job story card
     expect(screen.queryByText('Yes?')).toBeNull();
     await act(async () => fireEvent.changeText(screen.getByLabelText('Say it your own way'), 'Morning, IT desk here!'));
     await act(async () => fireEvent.press(screen.getByText('Send')));
@@ -149,6 +151,7 @@ describe('simulator', () => {
     });
     await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s9' });
     await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    await act(async () => { const go = screen.queryByText('Start the job'); if (go) fireEvent.press(go); }); // SL-1: the job story card
     expect(await screen.findByText('Get the PC a new network address.')).toBeOnTheScreen();
     const box = screen.getByLabelText('Command prompt');
     await act(async () => fireEvent.changeText(box, 'ipconfig'));
@@ -172,6 +175,8 @@ describe('simulator', () => {
     });
     await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s1' });
     await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    expect(screen.getByText('Your job')).toBeOnTheScreen(); // SL-1: the job story card comes first
+    await act(async () => fireEvent.press(screen.getByText('Start the job')));
     expect(await screen.findByText('Make the PC safe.')).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByText('Side panel of the case')));
     expect(screen.getByText(/You opened a live PC\./)).toBeOnTheScreen();
@@ -199,6 +204,7 @@ describe('simulator', () => {
     });
     await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s1' });
     await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    await act(async () => { const go = screen.queryByText('Start the job'); if (go) fireEvent.press(go); }); // SL-1: the job story card
     expect(await screen.findByText('Make the PC safe.')).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByText('Report a problem')));
     await act(async () => fireEvent.changeText(screen.getByLabelText('What went wrong on this step?'), 'The switch is not on the screen'));
@@ -289,6 +295,7 @@ describe('offline packs', () => {
     await waitFor(() => expect(played).toEqual([expect.stringMatching(/^file:.*clip-abc111\.mp3$/)]));
     await renderRouter('./app', { initialUrl: '/learn/e1/simulator/s1' });
     await act(async () => fireEvent.press(await screen.findByText('Start: Practice')));
+    await act(async () => { const go = screen.queryByText('Start the job'); if (go) fireEvent.press(go); }); // SL-1: the job story card
     expect(await screen.findByTestId('webview')).toBeOnTheScreen();
     expect(screen.getByText('3D view')).toBeOnTheScreen();
   });
@@ -381,6 +388,7 @@ describe('class mode', () => {
     await renderRouter('./app', { initialUrl: '/home' });
     await act(async () => fireEvent.press(await screen.findByText('Your class is doing this now')));
     await act(async () => fireEvent.press(await screen.findByText('Join')));
+    await act(async () => fireEvent.press(await screen.findByText('Start the job')));
     await act(async () => fireEvent.press(await screen.findByText('Wall socket switch')));
     await settle();
     const sync = calls.find((c) => c.path === '/learn/attempts/sync');

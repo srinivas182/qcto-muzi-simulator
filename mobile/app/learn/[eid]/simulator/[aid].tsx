@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import NetInfo from '@react-native-community/netinfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { scoreRun, starsFor, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
+import { scoreRun, starsFor, simReducer, startRun, touchable, type LearnScenario, type SimAction, type SimMode, type SimScore, type SimState, type RoleplayTurn, objectLabel, SCENE_INFO, deskText, guideLine, guideTarget, typedAdvice, typedMoves } from '@simuwork/core';
 import { api } from '../../../../src/lib/api';
 import { attempts, syncAttempts } from '../../../../src/lib/attempts';
 import { deskFile, onlineOrPack, runtimeFile } from '../../../../src/lib/packs';
@@ -131,6 +131,15 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   const [has3d] = useState(() => !talk && viewFile.exists);
   const [view, setView] = useState<'3d' | '2d'>(has3d ? '3d' : '2d');
   const [typed, setTyped] = useState('');
+  // SL-1: typed text does the step it is meant for (a note box a step asks to "use" is done by writing in it), and
+  // what was typed is kept so a near miss can say exactly what to change.
+  const [lastTyped, setLastTyped] = useState<{ step: string; text: string } | null>(null);
+  const [briefed, setBriefed] = useState(false);
+  const typeIn = (object: string, text: string) => {
+    const cur = s.steps[s.step];
+    if (cur) setLastTyped({ step: cur.id, text });
+    for (const a of typedMoves(content.scene, cur, object, text, secondsSince(started.current))) dispatch(a);
+  };
   const deskWords = deskText(t);
   const web = useRef<WebView<object>>(null);
   const post = (msg: object) => web.current?.postMessage?.(JSON.stringify(msg));
@@ -141,7 +150,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
       const m = JSON.parse(e.nativeEvent.data) as { type: string; id?: string; text?: string };
       if (m.type === 'ready') post({ type: 'state', sceneId: content.scene, scene: s.scene, holding: s.holding, text: deskWords });
       if (m.type === 'tap' && m.id) dispatch({ type: 'tap', object: m.id, t: secondsSince(started.current) });
-      if (m.type === 'type' && m.id && typeof m.text === 'string') dispatch({ type: 'type', object: m.id, text: m.text, t: secondsSince(started.current) });
+      if (m.type === 'type' && m.id && typeof m.text === 'string') typeIn(m.id, m.text);
     } catch { /* not ours */ }
   };
   const step = s.steps[s.step];
@@ -153,7 +162,7 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   useEffect(() => { if (s.feedback?.kind === 'wrong' && step) setMisses((m) => ({ ...m, [step.id]: (m[step.id] ?? 0) + 1 })); }, [s.feedback]); // eslint-disable-line react-hooks/exhaustive-deps
   const missed = step ? misses[step.id] ?? 0 : 0;
   const help = !!step && step.type !== 'choose' && ((mode === 'practice' && (rescued[step.id] || missed >= 2)) || (mode === 'job' && missed >= 3));
-  const guideId = !help ? null : step.type === 'place' ? (s.holding === step.target ? step.slot : step.target) : step.target;
+  const guideId = !help || !step ? null : guideTarget(content.scene, step, s.holding);
   useEffect(() => { post({ type: 'guide', id: guideId, show: true }); }, [guideId, showMe]); // eslint-disable-line react-hooks/exhaustive-deps
   const rescue = () => {
     if (!step) return;
@@ -228,6 +237,22 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
     }
   };
 
+  // SL-1: before the first step, the job as a story: who needs help, how many steps, how help works.
+  if (!briefed && !talk && s.step === 0 && s.events.length === 0) {
+    return (
+      <Screen title={sc.title}>
+        {content.job?.customer ? <Card style={{ marginBottom: space.md }}><T tone="muted" style={{ fontWeight: '700' }}>{t('sim.story.who')}</T><T style={{ fontSize: 17, lineHeight: 24, marginTop: 4 }}>{content.job.customer}</T></Card> : null}
+        <Card style={{ marginBottom: space.md, borderWidth: 2, borderColor: c.brand }}>
+          <T style={{ fontWeight: '700', color: c.brand }}>{t('sim.story.job')}</T>
+          <T style={{ fontSize: 18, fontWeight: '700', marginTop: 4 }}>{sc.title}</T>
+          <T tone="muted" style={{ marginTop: 4 }}>{t('sim.story.steps', { n: s.steps.length, min: Math.max(1, content.job?.minutes ?? Math.ceil(s.steps.length * 1.2)) })}</T>
+        </Card>
+        <T style={{ marginBottom: space.lg, fontSize: 16, lineHeight: 22 }}>{t('sim.story.howPractice')}</T>
+        <Button title={t('sim.story.start')} onPress={() => setBriefed(true)} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen title={sc.title} subtitle={t('sim.step', { n: s.step + 1, total: s.steps.length })}>
       <View style={[styles.row, { justifyContent: 'space-between', marginBottom: space.sm }]}>
@@ -270,15 +295,24 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
         <View accessibilityLiveRegion="polite" style={[styles.note, { backgroundColor: '#FFF8E6', borderWidth: 2, borderColor: '#F59E0B' }]}>
           <Hand size={18} color="#B45309" />
           <T style={{ flex: 1, color: '#5C3B00' }}><T style={{ fontWeight: '700', color: '#5C3B00' }}>{`${t('sim.guide.do')} `}</T>
-            {step.type === 'tap' ? t('sim.guide.tap', { name: name(step.target).toLowerCase() })
-              : step.type === 'place' ? (s.holding === step.target ? t('sim.guide.put', { name: name(step.slot).toLowerCase() }) : t('sim.guide.pick', { name: name(step.target).toLowerCase() }))
-                : t('sim.guide.type', { text: step.answers[0] ?? '', name: name(step.target).toLowerCase() })}
+            {(() => { const g = guideLine(content.scene, step, s.holding, (id) => name(id).toLowerCase()); return t(g.key, g.values); })()}
           </T>
         </View>
       ) : null}
+      {help && step.type === 'type' && step.answers[0] && step.answers[0] !== '*' ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('sim.typeItFor', { text: step.answers[0] })} onPress={() => typeIn(step.target, step.answers[0]!)}
+          style={[styles.row, styles.note, { justifyContent: 'space-between', borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.brand, backgroundColor: c.brandSoft }]}>
+          <T style={{ fontFamily: 'monospace', fontWeight: '700', fontSize: 17 }}>{step.answers[0]}</T>
+          <T style={{ fontWeight: '700', color: c.brand }}>{t('sim.typeIt')}</T>
+        </Pressable>
+      ) : null}
       {s.feedback?.kind === 'wrong' ? (
         <View accessibilityRole="alert" style={[styles.note, { backgroundColor: '#FDECEC' }]}>
-          <T style={{ flex: 1, color: '#7F1D1D' }}><T style={{ fontWeight: '700', color: '#7F1D1D' }}>{`${t('sim.wrong')} `}</T>{s.feedback.message}</T>
+          <T style={{ flex: 1, color: '#7F1D1D' }}><T style={{ fontWeight: '700', color: '#7F1D1D' }}>{`${t('sim.almost')} `}</T>{s.feedback.message || (() => {
+            // SL-1: say what to change, never only "Not quite"; the answer itself only when help is on.
+            const near = step.type === 'type' && lastTyped?.step === step.id ? typedAdvice(lastTyped.text, step.answers) : null;
+            return near && help ? t(near.key, near.values) : t(step.type === 'type' ? 'sim.near.check' : 'sim.near.other');
+          })()}</T>
           {mode === 'practice' ? <Pressable accessibilityRole="button" onPress={() => { ask('why'); dispatch({ type: 'dismiss' }); }} style={styles.small}><T style={{ fontWeight: '700', color: '#7F1D1D' }}>{t('sim.why')}</T></Pressable> : null}
           <Pressable accessibilityRole="button" onPress={() => dispatch({ type: 'dismiss' })} style={styles.small}><T style={{ fontWeight: '700', color: '#7F1D1D' }}>{t('sim.ok')}</T></Pressable>
         </View>
@@ -320,8 +354,8 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
           <View style={{ gap: space.sm, marginBottom: space.md }}>
             <T style={{ fontWeight: '700' }}>{name(step.target)}</T>
             <TextInput accessibilityLabel={name(step.target)} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false}
-              style={[styles.typed, { borderColor: c.line, color: c.text, backgroundColor: c.surface }]} onSubmitEditing={() => { if (typed.trim()) { dispatch({ type: 'type', object: step.target, text: typed, t: at() }); setTyped(''); } }} />
-            <Pressable accessibilityRole="button" onPress={() => { if (typed.trim()) { dispatch({ type: 'type', object: step.target, text: typed, t: at() }); setTyped(''); } }} style={[styles.toggle, { borderColor: c.brand, alignSelf: 'flex-start' }]}>
+              style={[styles.typed, { borderColor: c.line, color: c.text, backgroundColor: c.surface }]} onSubmitEditing={() => { if (typed.trim()) { typeIn(step.target, typed); setTyped(''); } }} />
+            <Pressable accessibilityRole="button" onPress={() => { if (typed.trim()) { typeIn(step.target, typed); setTyped(''); } }} style={[styles.toggle, { borderColor: c.brand, alignSelf: 'flex-start' }]}>
               <T style={{ fontWeight: '700' }}>{t('sim.desk.enter')}</T>
             </Pressable>
           </View>

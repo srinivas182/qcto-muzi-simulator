@@ -20,7 +20,10 @@ describe('desktop kit: pure parts', () => {
 
   it('answers the terminal from the scene’s script, and says when a command is unknown', () => {
     expect(runCommand({ 'ipconfig /renew': 'IPv4 10.20.4.57' }, '  IPCONFIG   /renew ')).toBe('IPv4 10.20.4.57');
-    expect(runCommand({}, 'rm -rf /')).toMatch(/'rm' is not recognised/);
+    expect(runCommand({}, 'rm -rf /')).toMatch(/'rm' is not a command here/);
+    // SL-1: a missing command word or a typo is answered with the command to type.
+    expect(runCommand({ 'ping 10.20.4.1': 'Reply' }, '10.20.4.1')).toBe('Not a command. Did you mean: ping 10.20.4.1');
+    expect(runCommand({ 'ping 10.20.4.1': 'Reply' }, 'pign 10.20.4.1')).toBe('Not a command. Did you mean: ping 10.20.4.1');
   });
 
   it('typed answers match without case or extra spaces, on the device and the server', () => {
