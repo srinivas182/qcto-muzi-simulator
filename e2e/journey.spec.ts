@@ -345,6 +345,8 @@ test('website taster: a visitor plays a simulator without signing up', async ({ 
   await visitor.goto(`${provider}/`);
   await visitor.getByRole('link', { name: 'Try a simulator now (no sign-up)' }).first().click();
   await visitor.getByRole('button', { name: 'Show me how (guided)' }).click();
+  await expect(visitor.getByText('Your job')).toBeVisible(); // SL-1: the job story card first
+  await startJob(visitor);
   await expect(visitor.getByText(/^Step 1 of \d+$/)).toBeVisible();
   await expect(visitor.getByText('Do this:')).toBeVisible(); // guided: what to use next is spelled out and outlined
   await footerIsLocked(visitor);
