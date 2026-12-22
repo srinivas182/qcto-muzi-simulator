@@ -34,6 +34,27 @@ form.demo .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidde
 footer a:hover,.nav .l a:hover{text-decoration:underline}
 @@media(max-width:980px){.demo-s{padding:72px 0 0}.demo-s .w{grid-template-columns:1fr;gap:28px}form.demo{grid-template-columns:1fr;padding:22px}}
 @@media(min-width:981px){.nav .menu{display:none}}
+.qz ol{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:10px;counter-reset:q}
+.qz li{counter-increment:q}.qz fieldset{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:1fr auto auto;gap:8px 10px;align-items:center;background:#fff}
+.qz legend{float:left;font-weight:600;font-size:15.5px;line-height:1.4}.qz legend::before{content:counter(q) ". ";color:var(--brand2)}
+.qz label{position:relative}.qz label input{position:absolute;opacity:0;inset:0}.qz label span{display:inline-flex;min-width:64px;min-height:40px;justify-content:center;align-items:center;border:1.5px solid #CFD1E0;border-radius:10px;font-weight:600;font-size:14.5px;cursor:pointer}
+.qz input[value=yes]:checked+span{background:var(--ok);border-color:var(--ok);color:#fff}.qz input[value=no]:checked+span{background:var(--ink);border-color:var(--ink);color:#fff}
+.qz input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}.qz button{margin-top:22px;border:0;cursor:pointer;font:inherit;font-weight:600}.qz .sample{margin-top:10px}
+.nums{display:grid;gap:14px;margin-top:24px;max-width:560px}.nums label{display:grid;gap:6px;font-weight:600;font-size:15px}
+.nums input,.pcalc input{font:inherit;font-size:17px;border:1px solid #CFD1E0;border-radius:10px;padding:12px 14px;width:100%;background:#fff;color:var(--ink)}
+.nums button,.pcalc button{border:0;cursor:pointer;font:inherit;font-weight:600;justify-self:start}
+.score{display:grid;grid-template-columns:auto 1fr;gap:36px;align-items:center}
+.ring{width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--brand) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center}
+.ring b{width:118px;height:118px;border-radius:50%;background:#fff;display:grid;place-items:center;font:700 44px Bricolage,sans-serif}.ring small{font-size:18px;color:var(--ink2)}
+.ring b{grid-auto-flow:column;align-content:center}
+.gaps{margin-top:36px;padding:0;list-style:none;display:grid;gap:12px;counter-reset:g}.gaps li{counter-increment:g;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:16px 18px;display:grid;gap:6px}
+.gaps b::before{content:counter(g) ". ";color:var(--warn)}.gaps span{color:var(--ink2)}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.totals div{background:var(--mist);border-radius:16px;padding:22px}.totals b{display:block;font:700 clamp(32px,4vw,48px)/1.1 Bricolage,sans-serif;color:var(--brand)}.totals span{color:var(--ink2)}
+.pcalc{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start;margin-top:40px}
+.pcalc>*{min-width:0}.pcalc form{display:grid;gap:10px}.pcalc .row{display:grid;grid-template-columns:1fr 110px;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.pcalc .row span{font-size:15px}.pcalc .row small{display:block;color:var(--ink2);font-size:13px}
+.pcalc .bill{background:var(--night);color:#fff;border-radius:20px;padding:28px;overflow-wrap:anywhere}.pcalc .bill table{width:100%;border-collapse:collapse;font-size:14.5px}.pcalc .bill td{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.12);vertical-align:top}.pcalc .bill td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
+.pcalc .bill .tot td{font:700 22px Bricolage,sans-serif;border:0;padding-top:16px}.pcalc .bill p{color:#C9C8E6;font-size:14px;margin-top:10px}.pcalc .err{background:#FCEFDF;color:#7A4A12;border-radius:12px;padding:14px 16px;font-weight:600}
+@@media(max-width:980px){.pcalc .bill{padding:22px 18px}.pcalc .row{grid-template-columns:1fr 90px}.score{grid-template-columns:1fr;gap:20px}.totals{grid-template-columns:1fr}.pcalc{grid-template-columns:1fr}.qz fieldset{grid-template-columns:1fr 1fr}.qz legend{grid-column:1/-1;margin-bottom:4px}.qz label span{width:100%}}
 @@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @yield('css')
 </style>

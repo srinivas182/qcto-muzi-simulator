@@ -23,7 +23,9 @@ use Illuminate\Support\Str;
 final class PlatformLanding
 {
     /** LP-1a: the platform website's pages, by path, and the view each one renders. */
-    public const PAGES = ['/training-providers' => 'platform.providers', '/quality-bodies' => 'platform.quality', '/learners' => 'platform.learners', '/pricing' => 'platform.pricing'];
+    public const PAGES = ['/training-providers' => 'platform.providers', '/quality-bodies' => 'platform.quality', '/learners' => 'platform.learners', '/pricing' => 'platform.pricing',
+        // LP-1b: the visitor's tools.
+        '/site-visit-check' => 'platform.check', '/your-numbers' => 'platform.numbers'];
 
     public function __construct(private readonly SimulatorGallery $gallery, private readonly ProviderSite $sites, private readonly TenantContext $context, private readonly WebsitePreview $preview) {}
 

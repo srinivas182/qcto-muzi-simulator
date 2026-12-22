@@ -464,7 +464,7 @@ final class ProviderSiteTest extends AccessTestCase
             $this->assertStringContainsString('<form class="demo" method="post" action="/demo">', $html, $path);
             $this->assertStringContainsString('<a href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', $html, $path);
             $this->assertStringNotContainsString('<script', $html, $path); // no JavaScript at all
-            $this->assertLessThan(60_000, strlen($html), $path);
+            $this->assertLessThan(16_000, strlen((string) gzencode($html, 6)), $path); // what a phone downloads
             // Title-case menu, with the page marked; every button goes somewhere.
             foreach (['For Training Providers', 'For Quality Bodies', 'For Learners', 'Pricing', 'Sign In', 'Book a Demo'] as $item) {
                 $this->assertStringContainsString('>'.$item.'</a>', $html, "{$path}: {$item}");

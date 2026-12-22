@@ -147,6 +147,12 @@
 </div></section>
 
 <section class="sec"><div class="w"><span class="kick">A day in the life</span><h2 class="h2">A centre manager’s Tuesday, before and after.</h2><div class="dayl"><div class="h"></div><div class="h">Before</div><div class="h">On the platform</div><div><time>07:30</time></div><div class="p">Phoning facilitators to ask who is in</div><div class="n">✓ Attendance by centre already on the dashboard</div><div><time>09:00</time></div><div class="p">Typing WhatsApp applications into a spreadsheet</div><div class="n">✓ Applications in one inbox, IDs read</div><div><time>11:00</time></div><div class="p">Searching email for a logbook</div><div class="n">✓ Unsigned logbooks listed, reminder sent</div><div><time>14:00</time></div><div class="p">Building a tranche pack from five folders</div><div class="n">✓ The tranche shows what is ready and missing</div><div><time>16:30</time></div><div class="p">Writing the weekly report</div><div class="n">✓ The report is ready to send</div></div></div></section>
+<section class="sec mist" id="check"><div class="w split" style="align-items:start"><div><span class="kick">Self-check</span><h2 class="h2">Are you ready for your next site visit?</h2>
+<p class="lead" style="margin-top:16px">Ten quick questions. You get a score and a list of what to fix, whether or not you use the platform.</p></div>
+<div>@include('platform._check-form', ['answers' => []])</div></div></section>
+<section class="sec"><div class="w split" style="align-items:start"><div><span class="kick">Your own numbers</span><h2 class="h2">How much time does admin take?</h2>
+<p class="lead" style="margin-top:16px">Put in your own numbers and see the hours your team spends on registers, evidence and reports in a year. We never fill in numbers for you.</p></div>
+<div>@include('platform._numbers-form', ['result' => null])</div></div></section>
 <section class="w" id="employers"><div class="emp"><img src="/site-defaults/photos/employer-team-laptop.jpg" loading="lazy" decoding="async" alt=""><div class="t"><span class="kick">For host employers</span><h2 class="h2">Host learners without the paperwork.</h2>
 <ul class="ticks"><li>Sign learners’ logbooks on your phone</li><li>See your learners’ attendance and progress</li><li>Learnership records for your skills development reporting</li><li>Contracts signed online</li></ul></div></div></section>
 <section class="sec"><div class="w"><span class="kick">What’s new</span><h2 class="h2">Built and improved every week.</h2><div class="news">

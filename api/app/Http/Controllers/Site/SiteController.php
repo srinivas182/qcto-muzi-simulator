@@ -13,6 +13,7 @@ use App\Sites\CentrePages;
 use App\Sites\LegalPages;
 use App\Sites\Openings;
 use App\Sites\PlatformLanding;
+use App\Sites\PlatformTools;
 use App\Sites\ProviderSite;
 use App\Sites\SitePages;
 use App\Tenancy\DomainService;
@@ -261,8 +262,17 @@ final class SiteController extends Controller
         abort_unless($this->context->tenant() === null && ($host === $platform || $host === 'www.'.$platform), 404);
         $view = PlatformLanding::PAGES['/'.ltrim($request->path(), '/')] ?? null;
         abort_if($view === null, 404);
+        $tools = app(PlatformTools::class);
+        $query = $request->query();
+        $extra = match ($view) {
+            'platform.pricing' => ['priced' => $tools->priced(), 'published' => $tools->pricesPublished(), 'calc' => $tools->price($query)],
+            'platform.check' => ['result' => $tools->check($query)],
+            'platform.numbers' => ['result' => $tools->numbers($query)],
+            default => [],
+        };
 
-        return $this->html(view($view, $this->landing->data())->render());
+        // LP-1b: a visitor's own answers and numbers are never cached or kept.
+        return $this->html(view($view, $this->landing->data() + $extra)->render(), private: $query !== []);
     }
 
     /** OB-5b: the academy's Terms of Use (/terms) or POPIA notice (/privacy), shown even before its website is published. */

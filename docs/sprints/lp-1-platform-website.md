@@ -92,3 +92,22 @@ every page mobile responsive.
 | Pricing calculator, self-check, own numbers | LP-1b |
 | Guides and quality bodies PDF | LP-1c |
 | Website assistant | LP-2 |
+
+## LP-1b report (22 Dec 2026)
+
+- **Site-visit self-check** (home and `/site-visit-check`): ten yes/no questions, a score out of ten and a numbered list
+  of what to fix. The advice is good practice whatever system a provider uses. Plain form, worked out on the server;
+  answers are not saved or cached.
+- **Your own numbers** (home and `/your-numbers`): learners, centres and admin hours a week; shows hours a year,
+  working weeks and hours per learner, with the formula written out. No saving is claimed: how much time comes back is
+  for the demo, with the provider's own numbers.
+- **See my price** (`/pricing`): centres and seats per programme, priced by the same quote as sign-up (HQ's price list,
+  seat bands, VAT), with HQ's own message when a programme is below its minimum or not on sale. Shown only when HQ
+  has published prices.
+- Checked at 1440, 390 and 360 px with no sideways scrolling; still no JavaScript.
+
+| Gap | In this sprint |
+|---|---|
+| Self-service value before a sale | Done: self-check and own numbers |
+| "Contact us for pricing" | Done: exact price from HQ's list |
+| Emailing the checklist to the visitor | Proposed later (needs consent and a sender) |
