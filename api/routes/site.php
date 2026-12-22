@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Site\DemoController;
 use App\Http\Controllers\Site\SiteController;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 // Sprint 10: providers' public websites, on each provider's own address. No sessions or cookies: nothing to track.
+// LP-1a (fixed 22 Dec 2026): the forms have their own counters. Unnamed limits share one count per visitor with the
+// pages they browsed, so a visitor who read a few pages was told "Too many requests" when booking a demo or applying.
+RateLimiter::for('site-apply', fn (Request $request) => Limit::perMinute(20)->by('site-apply|'.$request->ip()));
+RateLimiter::for('site-demo', fn (Request $request) => Limit::perMinute(10)->by('site-demo|'.$request->ip()));
+
 Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): void {
     Route::get('/', [SiteController::class, 'home'])->name('site.home');
     Route::get('/programmes/{slug}', [SiteController::class, 'programme'])->where('slug', '[a-z0-9-]+')->name('site.programme');
@@ -17,9 +25,9 @@ Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): voi
     Route::get('/openings/{slug}', [SiteController::class, 'opening'])->where('slug', '[a-z0-9-]+')->name('site.opening');
     Route::get('/apply', [SiteController::class, 'apply'])->name('site.apply');
     Route::get('/apply/{slug}', [SiteController::class, 'apply'])->where('slug', '[a-z0-9-]+')->name('site.apply.programme');
-    Route::post('/apply/id', [SiteController::class, 'scan'])->middleware('throttle:20,1')->name('site.scan'); // U7-3a
-    Route::post('/apply', [SiteController::class, 'submit'])->middleware('throttle:20,1')->name('site.submit');
-    Route::post('/demo', [DemoController::class, 'store'])->middleware('throttle:10,1')->name('site.demo'); // OB-1: the platform's "Book a demo"
+    Route::post('/apply/id', [SiteController::class, 'scan'])->middleware('throttle:site-apply')->name('site.scan'); // U7-3a
+    Route::post('/apply', [SiteController::class, 'submit'])->middleware('throttle:site-apply')->name('site.submit');
+    Route::post('/demo', [DemoController::class, 'store'])->middleware('throttle:site-demo')->name('site.demo'); // OB-1: the platform's "Book a demo"
     // LP-1a: the platform website's pages (on the bare domain; 404 on an academy's site).
     Route::get('/training-providers', [SiteController::class, 'platform'])->name('site.platform.providers');
     Route::get('/quality-bodies', [SiteController::class, 'platform'])->name('site.platform.quality');

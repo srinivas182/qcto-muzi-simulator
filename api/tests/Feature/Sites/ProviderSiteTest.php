@@ -507,6 +507,10 @@ final class ProviderSiteTest extends AccessTestCase
         $form = ['name' => 'Lerato Dube', 'academy' => 'Bright Futures Academy', 'email' => 'lerato@bright.test', 'learners' => 120, 'message' => 'IT programmes', 'consent' => '1'];
         $this->fresh()->post('http://simuwork.test/demo', $form + ['t' => Crypt::encryptString((string) time())])->assertOk()->assertSee('Thank you. We will be in touch.'); // too fast: a bot
         $this->assertSame(0, DemoRequest::query()->count());
+        // LP-1a: a visitor who has read a few pages can still book (the form has its own counter).
+        foreach (range(1, 12) as $i) {
+            $this->fresh()->get('http://simuwork.test/'.(['', 'pricing', 'learners'][$i % 3]))->assertOk();
+        }
         $this->fresh()->post('http://simuwork.test/demo', $form + ['t' => Crypt::encryptString((string) (time() - 20))])->assertOk()->assertSee('Thank you. We will be in touch.');
         $this->assertSame(['Bright Futures Academy', 120], [DemoRequest::query()->value('academy'), DemoRequest::query()->value('learners')]);
         Notification::assertSentOnDemand(DemoRequested::class);
