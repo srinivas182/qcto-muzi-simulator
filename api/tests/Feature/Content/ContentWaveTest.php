@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Programmes\CoverageMap;
 use App\Programmes\ProductionBoard;
 use App\Tenancy\TenantContext;
+use Database\Seeders\Content\TechnicalSupport;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -97,7 +98,7 @@ final class ContentWaveTest extends TestCase
         }, platform: true);
         $lesson = app(TenantContext::class)->runAs(null, function (): array {
             // SC-2: lessons too. An older wording of the first block, with a translation of the first and the last block.
-            $code = \Database\Seeders\Content\TechnicalSupport::LESSONS[0]['code']; // a lesson that came from a wave file
+            $code = TechnicalSupport::LESSONS[0]['code']; // a lesson that came from a wave file
             $l = Activity::query()->where('kind', Activity::LESSON)->where('code', $code)->firstOrFail();
             $c = (array) $l->content;
             $first = $c['blocks'][0]['id'];
