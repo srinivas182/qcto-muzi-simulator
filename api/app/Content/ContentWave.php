@@ -155,12 +155,13 @@ final class ContentWave
                 $count['scenarios']++;
             }
             foreach ($pack::LESSONS as $l) {
+                $blocks = array_map(fn (array $b, int $i) => ['id' => strtolower(str_replace('-', '', $l['code'])).'b'.$i] + $b, $l['blocks'], array_keys($l['blocks']));
                 if ($exists($l['code'])) {
-                    $count['skipped']++;
+                    // SC-2: lessons follow their files like simulators do, unless a person edited them in HQ.
+                    $count[$this->refreshLesson($version, $l, $blocks) ? 'refreshed' : 'skipped']++;
 
                     continue;
                 }
-                $blocks = array_map(fn (array $b, int $i) => ['id' => strtolower(str_replace('-', '', $l['code'])).'b'.$i] + $b, $l['blocks'], array_keys($l['blocks']));
                 [$clean, $problems] = LessonContent::clean($blocks);
                 if ($problems !== []) {
                     throw new RuntimeException("{$l['code']}: ".implode(' ', $problems));
@@ -259,6 +260,54 @@ final class ContentWave
         $new = $content + ['i18n' => ScenarioStudio::cleanI18n($i18n, $content), 'review' => []] + self::proven($content);
         $draft = $a->draft === null ? null : $new + ['live' => true];
         $a->forceFill(['content' => $new, 'draft' => $draft, 'draft_updated_at' => $draft === null ? $a->draft_updated_at : now(), 'title' => $s['title'], 'summary' => $s['summary'],
+            'content_version' => $a->content_version + 1, 'published_at' => now()])->save();
+
+        return true;
+    }
+
+    /**
+     * SC-2 (Srini, 21 Dec 2026): bring a live lesson up to its file, as SC-1 does for simulators. Skipped when a person
+     * saved it in HQ or the file has problems. A translation stays only for a block whose English is unchanged, and an
+     * expert's review stays (it still holds for those blocks); changed blocks show in English until translated again.
+     *
+     * @param  array<string, mixed>  $l
+     * @param  list<array<string, mixed>>  $blocks
+     */
+    private function refreshLesson(ProgrammeVersion $version, array $l, array $blocks): bool
+    {
+        $a = Activity::query()->where('programme_version_id', $version->id)->where('code', $l['code'])->where('kind', Activity::LESSON)->first();
+        if ($a === null || $a->updated_by !== null) {
+            return false;
+        }
+        [$clean, $problems] = LessonContent::clean($blocks);
+        if ($problems !== []) {
+            return false;
+        }
+        $old = (array) $a->content;
+        [$live] = LessonContent::clean((array) ($old['blocks'] ?? []));
+        // Media made for the live lesson (a presenter video, narration audio, captions, a picture) stays: the file has none.
+        $liveById = array_column($live, null, 'id');
+        foreach ($clean as $i => $b) {
+            foreach ((array) ($liveById[$b['id']] ?? []) as $key => $value) {
+                if (str_ends_with((string) $key, 'asset_id') && array_key_exists($key, $b) && in_array($b[$key], [null, ''], true) && $value !== null && $value !== '') {
+                    $clean[$i][$key] = $value;
+                }
+            }
+        }
+        if (self::canonical($clean) === self::canonical($live) && $a->title === $l['title']) {
+            return false;
+        }
+        $was = array_column($live, null, 'id');
+        $same = [];
+        foreach ($clean as $b) {
+            isset($was[$b['id']]) && self::canonical($was[$b['id']]) === self::canonical($b) && $same[$b['id']] = true;
+        }
+        $i18n = [];
+        foreach ((array) ($old['i18n'] ?? []) as $loc => $tr) {
+            $i18n[$loc] = array_intersect_key((array) $tr, $same);
+        }
+        $new = ['blocks' => $clean, 'i18n' => LessonContent::cleanI18n($i18n, $clean), 'review' => (array) ($old['review'] ?? [])] + $old;
+        $a->forceFill(['content' => $new, 'draft' => $a->draft === null ? null : $new + ['live' => true], 'title' => $l['title'], 'summary' => $l['summary'], 'minutes' => $l['minutes'],
             'content_version' => $a->content_version + 1, 'published_at' => now()])->save();
 
         return true;

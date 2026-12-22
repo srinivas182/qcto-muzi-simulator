@@ -12,7 +12,7 @@ import { readParts, stopReading } from '../../../../src/lib/reader';
 import { SayIt } from '../../../../src/sim/SayIt';
 import { Talk } from '../../../../src/sim/Talk';
 import { useI18n } from '../../../../src/lib/i18n';
-import { BookOpen, Briefcase, Check, Clock, Dumbbell, Hand, Lightbulb, MessageCircleQuestion, Radio, ShieldAlert, UserRound, Volume2, Wifi, WifiOff, X, Star } from '../../../../src/ui/icons';
+import { BookOpen, Briefcase, Check, Clock, Dumbbell, Hand, Lightbulb, MessageCircleQuestion, Radio, ShieldAlert, UserRound, Volume2, Wifi, WifiOff, X, Star, Flag } from '../../../../src/ui/icons';
 import { Button, Card, haptics, radius, Screen, space, T, useTheme } from '../../../../src/ui';
 
 const now = () => Date.now();
@@ -112,6 +112,10 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   eid: string; sc: LearnScenario; mode: SimMode; onMove: (s: SimState, sec: number) => void; onDone: (s: SimState, sec: number) => void; onQuit: () => void;
 }) {
   const { t, tx, locale } = useI18n();
+  // SC-2: a learner reports a broken step from the app.
+  const [reporting, setReporting] = useState(false);
+  const [reportText, setReportText] = useState('');
+  const [reportState, setReportState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
   const { c } = useTheme();
   const content = sc.content;
   const started = useRef(now());
@@ -213,13 +217,37 @@ function Runner({ eid, sc, mode, onMove, onDone, onQuit }: {
   };
   const name = (id: string) => objectLabel(content.scene, id, locale);
   const at = () => secondsSince(started.current);
+  const sendReport = async () => {
+    setReportState('sending');
+    try {
+      await api(`/learn/enrolments/${eid}/feedback`, { method: 'POST', body: { step: step.id, verdict: 'wrong', activity_id: sc.id, body: `Learner report: ${reportText.trim()}` } });
+      setReportState('sent');
+      setReportText('');
+    } catch {
+      setReportState('failed');
+    }
+  };
 
   return (
     <Screen title={sc.title} subtitle={t('sim.step', { n: s.step + 1, total: s.steps.length })}>
       <View style={[styles.row, { justifyContent: 'space-between', marginBottom: space.sm }]}>
         {mode === 'job' ? <View style={styles.row}><Clock size={16} color={left < 0 ? c.danger : c.text} /><T style={{ fontWeight: '700', color: left < 0 ? c.danger : c.text }}>{left < 0 ? t('sim.overTime') : t('sim.timeLeft', { time: clock(left) })}</T></View> : <View />}
-        <Pressable accessibilityRole="button" onPress={onQuit} style={[styles.row, { minHeight: 44 }]}><X size={18} color={c.muted} /><T tone="muted">{t('sim.quit')}</T></Pressable>
+        <View style={styles.row}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: reporting }} onPress={() => { setReporting((v) => !v); setReportState('idle'); }} style={[styles.row, { minHeight: 44, marginRight: space.md }]}><Flag size={16} color={c.muted} /><T tone="muted">{t('sim.report')}</T></Pressable>
+          <Pressable accessibilityRole="button" onPress={onQuit} style={[styles.row, { minHeight: 44 }]}><X size={18} color={c.muted} /><T tone="muted">{t('sim.quit')}</T></Pressable>
+        </View>
       </View>
+      {reporting ? (
+        // SC-2 (Srini, 21 Dec 2026): learners report a broken step from the app too; HQ sees it in Simulator health.
+        <Card style={{ marginBottom: space.sm }}>
+          <T style={{ fontWeight: '700' }}>{t('sim.reportWhat')}</T>
+          <TextInput accessibilityLabel={t('sim.reportWhat')} value={reportText} onChangeText={setReportText} multiline maxLength={500}
+            style={[styles.input, { borderColor: c.line, color: c.text, minHeight: 72, marginTop: space.sm }]} />
+          {reportState === 'sent' ? <T tone="success" style={{ marginTop: space.sm }} accessibilityLiveRegion="polite">{t('sim.reportSent')}</T>
+            : reportState === 'failed' ? <T tone="danger" style={{ marginTop: space.sm }} accessibilityLiveRegion="polite">{t('sim.reportFailed')}</T> : null}
+          {reportState !== 'sent' ? <Button title={t('sim.reportSend')} disabled={reportText.trim().length < 3 || reportState === 'sending'} onPress={() => void sendReport()} style={{ marginTop: space.sm }} /> : null}
+        </Card>
+      ) : null}
       {mode === 'job' && content.job?.customer ? <View style={[styles.note, { backgroundColor: '#FFF4E5' }]}><UserRound size={16} color="#7A4B00" /><T style={{ flex: 1, color: '#7A4B00' }}>{content.job.customer}</T></View> : null}
 
       <View style={[styles.prompt, { backgroundColor: c.nav }]}>
@@ -423,6 +451,7 @@ function Rate({ eid, aid }: { eid: string; aid: string }) {
 
 const styles = StyleSheet.create({
   typed: { borderWidth: 1.5, borderRadius: radius.md, minHeight: 48, paddingHorizontal: space.md, fontFamily: 'monospace' },
+  input: { borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm, textAlignVertical: 'top' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   note: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, marginBottom: space.md },
   prompt: { padding: space.lg, borderRadius: radius.lg, marginBottom: space.md },

@@ -793,7 +793,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:content.author|content.review|content.publish')->group(function (): void {
                 Route::get('/programmes/{programme}/activities', [LessonStudioController::class, 'index'])->name('programmes.activities');
                 Route::get('/programmes/{programme}/simulator-check', [LessonStudioController::class, 'simulatorCheck'])->middleware('throttle:20,1')->name('programmes.simulator-check');
-                Route::get('/simulator-health', [SimulatorHealthController::class, 'show'])->middleware('throttle:20,1')->name('simulator-health'); // SC-1
+                Route::get('/simulator-health', [SimulatorHealthController::class, 'show'])->middleware('throttle:90,1')->name('simulator-health'); // SC-1; SC-2: 90 a minute, since walking through simulators one by one (and the CI check) reads it per simulator
                 Route::get('/activities', [LessonStudioController::class, 'all'])->name('activities.index');
                 Route::get('/programmes/{programme}/production', [ProductionController::class, 'show'])->name('programmes.production');
                 // SME review queue and comments (Sprint 6.4c).

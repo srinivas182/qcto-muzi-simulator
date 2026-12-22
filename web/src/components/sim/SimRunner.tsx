@@ -210,6 +210,9 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   };
   const choose = (index: number) => dispatch({ type: 'choose', index, t: secondsSince(started.current) });
   const typeIn = (object: string, text: string) => {
+    // SC-2: a step that asks to "tap" a box you type into (a work note, the command prompt) is done by writing in it
+    // and pressing Enter: tapping a text box does nothing, so learners were stuck on it.
+    if (step?.type === 'tap' && step.target === object && text.trim() !== '') { act(object); return; }
     const a: SimAction = { type: 'type', object, text, t: secondsSince(started.current) };
     const next = simReducer(s, a);
     if (next.feedback?.kind === 'wrong') setEffect({ kind: next.feedback.effect, key: now() });
@@ -410,8 +413,12 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     </div>
   ) : null;
 
+  // SC-2: in guided mode (which already shows the answer) the step is marked on the page, so HQ's browser check
+  // can play every simulator the way a learner would, by tapping what is on screen.
+  const marks = guided ? { 'data-sim-step': step.id, 'data-sim-type': step.type, 'data-sim-index': s.step, 'data-sim-target': target ?? undefined,
+    'data-sim-answer': step.type === 'type' ? (step.answers.includes('*') ? 'Fixed it and checked it with the user.' : step.answers[0] ?? '') : undefined } : {};
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" {...marks}>
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
         <span className="font-semibold text-ink">{t('sim.step', { n: s.step + 1, total: s.steps.length })}</span>
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full bg-brand transition-[width]" style={{ width: `${(100 * s.step) / s.steps.length}%` }} /></span>
@@ -501,7 +508,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
             const o = step.options[i]!;
             const mark = guided && i === step.answer;
             return (
-              <button key={i} type="button" onClick={() => choose(i)} className={cx('min-h-[52px] rounded-xl border-[1.5px] bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand', mark ? 'sw-guide border-[#F59E0B] ring-4 ring-[#F59E0B]/25' : 'border-line')}>
+              <button key={i} type="button" data-sim-right={mark || undefined} onClick={() => choose(i)} className={cx('min-h-[52px] rounded-xl border-[1.5px] bg-surface px-4 text-left text-[15px] font-medium text-ink hover:border-brand', mark ? 'sw-guide border-[#F59E0B] ring-4 ring-[#F59E0B]/25' : 'border-line')}>
                 {o}{mark && <span className="ml-2 inline-block rounded-md bg-[#F59E0B] px-1.5 py-0.5 align-middle text-[11px] font-bold text-[#1F1300]">{t('sim.guide.thisOne')}</span>}
               </button>
             );
@@ -552,7 +559,7 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
           {/* Every object as a big button: the 2D view, and in 3D (when opened) an alternative to precise tapping. */}
           {(view === '2d' || parts) && <div className={cx('grid gap-2', view === '3d' ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3')}>
             {touchable(content).map((id) => (
-              <button key={id} type="button" onClick={() => act(id)} aria-pressed={s.holding === id}
+              <button key={id} type="button" data-obj={id} onClick={() => act(id)} aria-pressed={s.holding === id}
                 className={cx('flex min-h-[52px] flex-col items-start justify-center rounded-xl border-[1.5px] px-3 py-2 text-left', s.holding === id ? 'border-brand bg-brand-soft' : target === id ? 'sw-guide border-[#F59E0B] bg-[#FFF8E6] ring-4 ring-[#F59E0B]/25' : 'border-line bg-surface hover:border-brand')}>
                 <span className={cx('font-semibold text-ink', view === '3d' ? 'text-[12px]' : 'text-[14px]')}>{name(id)}</span>
                 {view === '2d' && <span className="text-[12px] text-muted">{state(id)}</span>}

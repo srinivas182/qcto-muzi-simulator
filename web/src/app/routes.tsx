@@ -118,6 +118,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/feedback', lazy: page(() => import('../pages/hq/FeedbackInbox')) }, // U2-3b
           { path: 'hq/simulators/health', lazy: page(() => import('../pages/hq/SimulatorHealth')) }, // SC-1
           { path: 'hq/websites', lazy: page(() => import('../pages/hq/Websites')) }, // WT-4
+          { path: 'hq/simulators/health/:id', lazy: page(() => import('../pages/hq/SimulatorPlay')) }, // SC-2
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },
           { path: 'hq/packages', lazy: page(() => import('../pages/hq/Packages')) },
