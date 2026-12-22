@@ -55,11 +55,10 @@
 .calc .out{margin-top:18px;display:flex;justify-content:space-between;align-items:end}.calc .out b{font:700 36px Bricolage;color:var(--gold)}
 .emp{display:grid;grid-template-columns:1fr 1fr;gap:0;border-radius:24px;overflow:hidden;background:var(--night);color:#fff}.emp img{width:100%;height:100%;object-fit:cover;min-height:420px}.emp .t{padding:56px}
 .news{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}.news div{border:1px solid var(--line);border-radius:18px;padding:24px}.news time{font-size:13px;color:var(--brand);font-weight:600}.news h3{font-size:20px;margin:8px 0 6px}.news p{color:var(--ink2);font-size:15px}
-.guides{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}.g{border-radius:18px;overflow:hidden;background:#fff;border:1px solid var(--line)}.g .c{height:130px;display:grid;place-items:center;font:700 44px Bricolage;color:#fff}.g .t{padding:20px}.g h3{font-size:19px}.g p{color:var(--ink2);font-size:14.5px;margin-top:6px}
 .sec-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:40px}.sec-strip div{padding:22px;border-left:1px solid var(--line)}.sec-strip div:first-child{border-left:0}.sec-strip b{display:block}.sec-strip span{color:var(--ink2);font-size:14.5px}
 .faq details{border-top:1px solid var(--line);padding:18px 0}.faq summary{font-weight:600;font-size:18px;cursor:pointer}.faq p{color:var(--ink2);margin-top:8px}
 .bot{position:fixed;right:24px;bottom:24px;z-index:30;display:flex;align-items:center;gap:10px;background:var(--brand);color:#fff;border-radius:999px;padding:14px 20px;font-weight:600;box-shadow:0 14px 30px -10px rgba(75,69,214,.6)}
-@@media(max-width:980px){.who .w{grid-template-columns:1fr 1fr}.who h3{grid-column:span 2}.quiz,.emp{grid-template-columns:1fr}.emp .t{padding:32px 22px}.emp img{min-height:240px}.news,.guides{grid-template-columns:1fr}.sec-strip{grid-template-columns:1fr 1fr}.sec-strip div:nth-child(3){border-left:0}.sec-strip div{border-top:1px solid var(--line)}.bot{right:14px;bottom:14px;padding:12px 16px}}
+@@media(max-width:980px){.who .w{grid-template-columns:1fr 1fr}.who h3{grid-column:span 2}.quiz,.emp{grid-template-columns:1fr}.emp .t{padding:32px 22px}.emp img{min-height:240px}.news,.sec-strip{grid-template-columns:1fr 1fr}.sec-strip div:nth-child(3){border-left:0}.sec-strip div{border-top:1px solid var(--line)}.bot{right:14px;bottom:14px;padding:12px 16px}}
 
 .ch{padding:96px 0;border-top:1px solid var(--line)}.ch:nth-of-type(even){background:var(--mist)}
 .ch .w{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}.ch .w>*,.split>*{min-width:0}.win .body{overflow-x:auto}.ch.flip .w>:first-child{order:2}
@@ -159,6 +158,7 @@
 <div><time>21 Dec 2026</time><h3>Simulator health for HQ</h3><p>Every simulator checked before learners see it, and learners can report a problem at the step it happens.</p></div>
 <div><time>20 Dec 2026</time><h3>Learnership openings</h3><p>Each SETA learnership gets its own page and apply link, and applicants are tagged to it.</p></div>
 <div><time>Dec 2026</time><h3>Attendance on the learner’s device</h3><p>Check-in tied to the learner’s own phone, with lateness flagged.</p></div></div></div></section>
+<section class="sec mist"><div class="w"><span class="kick">Guides</span><h2 class="h2">Free guides for training providers.</h2>@include('platform._guides')</div></section>
 <section class="sec"><div class="w"><span class="kick">Security and POPIA</span><h2 class="h2">Built to protect learners’ data.</h2><div class="sec-strip">
 <div><b>Data kept per academy</b><span>Separated by the database itself</span></div><div><b>Encrypted ID numbers</b><span>Only the last four digits shown</span></div><div><b>Consent per learner</b><span>Recorded and kept</span></div><div><b>Audit log</b><span>Of every sensitive action</span></div></div></div></section>
 <section class="sec mist"><div class="w split" style="align-items:start"><h2 class="h2">Questions providers ask.</h2><div class="faq">

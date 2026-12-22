@@ -18,6 +18,7 @@
 .nav .menu{position:relative}.nav .menu summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.25)}.nav .menu summary::-webkit-details-marker{display:none}
 .nav .menu .panel{position:absolute;right:0;top:50px;width:min(300px,calc(100vw - 32px));background:#fff;color:var(--ink);border-radius:16px;padding:10px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);display:grid}
 .nav .menu .panel a{padding:12px 14px;border-radius:10px;font-size:16px;font-weight:600}.nav .menu .panel a[aria-current]{background:var(--mist);color:var(--brand)}
+.phero .kick{color:var(--gold)}
 a:focus-visible,summary:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .demo-s{padding:110px 0 0}.demo-s .w{display:grid;grid-template-columns:.9fr 1.1fr;gap:60px;align-items:start}
 .demo-s ul{list-style:none;padding:0;margin-top:24px;display:grid;gap:10px;color:var(--ink2)}.demo-s li::before{content:"✓";color:var(--ok);font-weight:700;margin-right:10px}
@@ -55,6 +56,9 @@ footer a:hover,.nav .l a:hover{text-decoration:underline}
 .pcalc .bill{background:var(--night);color:#fff;border-radius:20px;padding:28px;overflow-wrap:anywhere}.pcalc .bill table{width:100%;border-collapse:collapse;font-size:14.5px}.pcalc .bill td{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.12);vertical-align:top}.pcalc .bill td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
 .pcalc .bill .tot td{font:700 22px Bricolage,sans-serif;border:0;padding-top:16px}.pcalc .bill p{color:#C9C8E6;font-size:14px;margin-top:10px}.pcalc .err{background:#FCEFDF;color:#7A4A12;border-radius:12px;padding:14px 16px;font-weight:600}
 @@media(max-width:980px){.pcalc .bill{padding:22px 18px}.pcalc .row{grid-template-columns:1fr 90px}.score{grid-template-columns:1fr;gap:20px}.totals{grid-template-columns:1fr}.pcalc{grid-template-columns:1fr}.qz fieldset{grid-template-columns:1fr 1fr}.qz legend{grid-column:1/-1;margin-bottom:4px}.qz label span{width:100%}}
+.guides{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}.g{border-radius:18px;overflow:hidden;background:#fff;border:1px solid var(--line)}.g .c{height:130px;display:grid;place-items:center;font:700 44px Bricolage;color:#fff}.g .t{padding:20px}.g h3{font-size:19px}.g p{color:var(--ink2);font-size:14.5px;margin-top:6px}
+.g{display:block;color:inherit;transition:none}.g:hover h3{color:var(--brand)}
+@@media(max-width:980px){.guides{grid-template-columns:1fr}}
 @@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @yield('css')
 </style>
@@ -91,8 +95,8 @@ footer a:hover,.nav .l a:hover{text-decoration:underline}
 </main>
 <footer><div class="w"><div class="fc"><div><a class="logo" href="/" style="color:var(--ink)"><b>{{ $initials }}</b>{{ $name }}</a><p style="margin-top:14px;max-width:32ch">The platform for QCTO occupational training providers.</p></div>
 <div><h4>Who It's For</h4><p><a href="/training-providers">Training Providers</a></p><p><a href="/quality-bodies">Quality Bodies</a></p><p><a href="/learners">Learners</a></p></div>
-<div><h4>Platform</h4><p><a href="/pricing">Pricing</a></p><p><a href="/#programmes">Programmes</a></p><p><a href="#demo">Book a Demo</a></p><p><a href="{{ $hq }}">Sign In</a></p></div>
-<div><h4>Contact</h4>@if ($email)<p><!--email_off--><a href="mailto:{{ $email }}">{{ $email }}</a><!--/email_off--></p>@endif @if ($whatsapp)<p><a href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp</a></p>@endif<p><a href="/privacy">Privacy (POPIA)</a></p><p><a href="/terms">Terms</a></p></div></div>
+<div><h4>Platform</h4><p><a href="/pricing">Pricing</a></p><p><a href="/#programmes">Programmes</a></p><p><a href="/guides">Guides</a></p><p><a href="#demo">Book a Demo</a></p><p><a href="{{ $hq }}">Sign In</a></p></div>
+<div><h4>Contact</h4>@if ($email)<p><!--email_off--><a href="mailto:{{ $email }}">{{ $email }}</a><!--/email_off--></p>@endif @if ($whatsapp)<p><a href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp</a></p>@endif<p><a href="/privacy">Privacy (POPIA)</a></p><p><a href="/terms">Terms</a></p><p><a href="/quality-bodies/summary">Quality Bodies Summary</a></p></div></div>
 <div class="mcs"><span>© {{ date('Y') }} {{ $name }}</span><a href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a></div></div></footer>
 </body>
 </html>

@@ -54,7 +54,7 @@
 		}
 		# Sprint 10: each provider's public website (server-rendered); without one, / goes on to sign-in.
 		# LP-1a: /demo (the platform's Book a Demo form) and the platform website's pages on the bare domain.
-		@site path / /programmes/* /openings /openings/* /employers /about /centres/* /apply /apply/* /terms /privacy /sitemap.xml /robots.txt /demo /training-providers /quality-bodies /learners /pricing /site-visit-check /your-numbers
+		@site path / /programmes/* /openings /openings/* /employers /about /centres/* /apply /apply/* /terms /privacy /sitemap.xml /robots.txt /demo /training-providers /quality-bodies /learners /pricing /site-visit-check /your-numbers /guides /guides/* /quality-bodies/summary
 		handle @site {
 			php_server
 		}
@@ -62,7 +62,7 @@
 			file_server
 		}
 		# WT-1 (21 Dec 2026): the academy websites' own fonts and default photos, served from the API's public folder.
-		@siteAssets path /site-fonts/* /site-defaults/photos/*
+		@siteAssets path /site-fonts/* /site-defaults/photos/* /platform-files/*
 		handle @siteAssets {
 			header Cache-Control "public, max-age=2592000"
 			file_server

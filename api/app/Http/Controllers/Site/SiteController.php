@@ -12,6 +12,7 @@ use App\Sites\Applications;
 use App\Sites\CentrePages;
 use App\Sites\LegalPages;
 use App\Sites\Openings;
+use App\Sites\PlatformGuides;
 use App\Sites\PlatformLanding;
 use App\Sites\PlatformTools;
 use App\Sites\ProviderSite;
@@ -210,7 +211,7 @@ final class SiteController extends Controller
             // LP-1a: the platform website's own pages.
             $base = 'https://'.TenantResolver::platformDomain();
             $xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-            foreach (['/', ...array_keys(PlatformLanding::PAGES), '/privacy', '/terms'] as $u) {
+            foreach (['/', ...array_keys(PlatformLanding::PAGES), ...array_map(fn (string $g) => '/guides/'.$g, array_keys(PlatformGuides::GUIDES)), '/privacy', '/terms'] as $u) {
                 $xml .= '<url><loc>'.e($base.$u).'</loc></url>';
             }
 
@@ -273,6 +274,18 @@ final class SiteController extends Controller
 
         // LP-1b: a visitor's own answers and numbers are never cached or kept.
         return $this->html(view($view, $this->landing->data() + $extra)->render(), private: $query !== []);
+    }
+
+    /** LP-1c: one of the platform website's guides. */
+    public function guide(Request $request, string $slug): Response
+    {
+        $host = TenantResolver::normaliseHost($request->getHost());
+        $platform = TenantResolver::platformDomain();
+        abort_unless($this->context->tenant() === null && ($host === $platform || $host === 'www.'.$platform), 404);
+        $guide = PlatformGuides::GUIDES[$slug] ?? null;
+        abort_if($guide === null, 404);
+
+        return $this->html(view('platform.guide', $this->landing->data() + ['slug' => $slug, 'guide' => $guide])->render());
     }
 
     /** OB-5b: the academy's Terms of Use (/terms) or POPIA notice (/privacy), shown even before its website is published. */

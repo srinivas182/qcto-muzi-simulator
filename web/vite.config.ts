@@ -14,10 +14,10 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       // Sprint 10: providers' public websites are rendered by the API server.
-      '^/($|\\?|programmes/|openings|employers|about|centres/|apply|terms$|privacy$|sitemap\\.xml|robots\\.txt|demo$|training-providers|quality-bodies|learners$|pricing|site-visit-check|your-numbers)': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '^/($|\\?|programmes/|openings|employers|about|centres/|apply|terms$|privacy$|sitemap\\.xml|robots\\.txt|demo$|training-providers|quality-bodies|learners$|pricing|site-visit-check|your-numbers|guides)': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       '/storage': { target: 'http://127.0.0.1:8000', changeOrigin: false },
       // WT-1: the academy websites' fonts and default photos are served from the API's public folder.
-      '^/site-(fonts|defaults)/': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '^/(site-(fonts|defaults)|platform-files)/': { target: 'http://127.0.0.1:8000', changeOrigin: false },
     },
     allowedHosts: ['.localhost', '.simuwork.test'],
   },
