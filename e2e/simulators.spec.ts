@@ -23,22 +23,23 @@ async function signInHq(page: Page) {
   await expect(page).not.toHaveURL(/sign-in/);
 }
 
-for (const [size, viewport, every] of [['computer', { width: 1280, height: 860 }, 6], ['phone', { width: 390, height: 844 }, 11]] as const) {
+for (const [size, viewport, pick] of [['computer', { width: 1280, height: 860 }, 0], ['phone', { width: 390, height: 844 }, 1]] as const) {
   test(`simulators play from start to finish on a ${size}`, async ({ browser }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(420_000);
     const page = await (await browser.newContext({ viewport, reducedMotion: 'reduce' })).newPage();
     await signInHq(page);
     await page.goto(`${hq}/hq/simulators/health`);
     // Every live simulator, from the same list the health page shows (the page itself opens one programme at a time).
     await expect(page.getByRole('heading', { name: 'Simulator health' }).first()).toBeVisible({ timeout: 30_000 });
-    const ids = await page.evaluate(async () => {
+    const programmes = await page.evaluate(async () => {
       const r = await fetch('/api/v1/platform/simulator-health', { credentials: 'include', headers: { Accept: 'application/json' } });
       const body = (await r.json()) as { data: { programmes: { simulators: { id: string }[] }[] } };
-      return body.data.programmes.flatMap((p) => p.simulators.map((s) => s.id));
+      return body.data.programmes.map((p) => p.simulators.map((s) => s.id));
     });
-    expect(ids.length).toBeGreaterThan(20);
-    const hrefs = ids.map((id) => `/hq/simulators/health/${id}`);
-    const sample = hrefs.filter((_, i) => i % every === 0);
+    expect(programmes.flat().length).toBeGreaterThan(20);
+    // A sample that stays quick in CI: one simulator from every programme (a different one on the phone). The full run
+    // over every simulator and cause is simplay-run.mjs.
+    const sample = programmes.map((ids) => ids[pick % ids.length]).filter((id): id is string => id !== undefined).map((id) => `/hq/simulators/health/${id}`);
     const failed: string[] = [];
     for (const href of sample) {
       const r = await playOne(page, `${hq}${href}?mode=guided`, { variant: null }) as { ok: boolean; step: string | null; problem: string | null };
