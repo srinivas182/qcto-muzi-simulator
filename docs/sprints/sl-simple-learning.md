@@ -89,10 +89,16 @@ this spec were not needed (narration and mistakes already do it).
 
 ### SL-4: AI-built content on the server
 
-- HQ → Simulator health lists, per programme version, every step a person cannot do (as well as every step the robot
-  cannot do): bench actions on screens, guide lines naming things not on screen, lines that fail the reading check.
-- HQ fixes or regenerates them with the new rules and republishes; the SC-3 publish check refuses a version that
-  still has them.
+- HQ → Simulator health shows, for every live simulator, what a person would find hard to read or impossible to do
+  (the reading check and the screen-action check), next to the robot's step check and learners' reports, with a total
+  ("3 hard to read or do").
+- Learners are not blocked meanwhile: since SL-1, typing in a note box does an AI-built "pick up the work note" step.
+- To fix one: unlock editing, open it in the Scenario Studio, save (the Studio lists the same lines, and an AI rewrite
+  now follows the plain-words rules and fits the screen), and publish; the publish check refuses it while any line
+  remains.
+
+Report (22 Dec 2026): built as above. Published content is not rewritten in place: changing a live simulator's steps
+would change how attempts already in progress are scored.
 
 ## Gaps we fill and best recommendations
 

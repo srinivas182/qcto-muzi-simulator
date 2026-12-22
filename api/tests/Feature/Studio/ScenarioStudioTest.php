@@ -144,6 +144,7 @@ final class ScenarioStudioTest extends AccessTestCase
         $this->assertNotNull($ts);
         $sim = collect($ts['simulators'])->firstWhere('id', $id);
         $this->assertSame([true, 0], [$sim['edited'], $sim['reports']]);
+        $this->assertIsArray($sim['reading']); // SL-4: lines a person would find hard to read or do
         $this->hq('PUT', '/simulator-health/editing', ['editing' => false], $admin)->assertOk()->assertJsonPath('data.locked', true);
     }
 

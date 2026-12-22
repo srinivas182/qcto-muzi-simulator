@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Studio;
 
 use App\Http\Controllers\Controller;
+use App\Learning\PlainWords;
 use App\Learning\SimulatorLock;
 use App\Models\Activity;
 use App\Models\ProgrammeVersion;
@@ -40,6 +41,8 @@ final class SimulatorHealthController extends Controller
                     'id' => $a->id, 'code' => $a->code, 'title' => $a->title, 'content' => $a->content, 'version' => $a->content_version,
                     // Changed by a person in HQ: updates no longer bring it up to its file.
                     'edited' => $a->updated_by !== null, 'reports' => (int) ($reports[$a->id] ?? 0),
+                    // SL-4: what a person would find hard to read or impossible to do (the robot check can't see these).
+                    'reading' => PlainWords::problems((array) $a->content),
                 ])->all(),
             ])->filter(fn (array $p) => $p['simulators'] !== [])->values()->all(),
         ]])->header('Cache-Control', 'no-store');

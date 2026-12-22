@@ -6135,6 +6135,8 @@ const zu: Messages = {
   'sl.plan.try': "Kuzame emsebenzini",
   'sl.example': "Isibonelo sephuzu {n}",
   'sl.examplePh': "Okufanele ukusho noma ukwenze",
+  'shl.hardN': "{n} kunzima ukufunda noma ukwenza",
+  'shl.hard': "Kunzima kumfundi ukufunda noma ukwenza (lungisa ngaphambi kokushicilela futhi):",
 };
 
 export default zu;

@@ -6133,6 +6133,8 @@ const en = {
   'sl.plan.try': "Try it in a job",
   'sl.example': "Example for point {n}",
   'sl.examplePh': "What to say or do, e.g. “A small part inside was loose.”",
+  'shl.hardN': "{n} hard to read or do",
+  'shl.hard': "Hard for a learner to read or do (fix before publishing again):",
 } as const;
 
 export type MessageKey = keyof typeof en;
