@@ -29,10 +29,15 @@ for (const [size, viewport, every] of [['computer', { width: 1280, height: 860 }
     const page = await (await browser.newContext({ viewport, reducedMotion: 'reduce' })).newPage();
     await signInHq(page);
     await page.goto(`${hq}/hq/simulators/health`);
-    const links = page.locator('a[href*="/hq/simulators/health/"]');
-    await expect(links.first()).toBeVisible({ timeout: 30_000 });
-    const hrefs = [...new Set(await links.evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute('href') ?? '')))].filter((h) => /\/health\/[0-9a-f-]{36}$/.test(h));
-    expect(hrefs.length).toBeGreaterThan(20);
+    // Every live simulator, from the same list the health page shows (the page itself opens one programme at a time).
+    await expect(page.getByRole('heading', { name: 'Simulator health' }).first()).toBeVisible({ timeout: 30_000 });
+    const ids = await page.evaluate(async () => {
+      const r = await fetch('/api/v1/platform/simulator-health', { credentials: 'include', headers: { Accept: 'application/json' } });
+      const body = (await r.json()) as { data: { programmes: { simulators: { id: string }[] }[] } };
+      return body.data.programmes.flatMap((p) => p.simulators.map((s) => s.id));
+    });
+    expect(ids.length).toBeGreaterThan(20);
+    const hrefs = ids.map((id) => `/hq/simulators/health/${id}`);
     const sample = hrefs.filter((_, i) => i % every === 0);
     const failed: string[] = [];
     for (const href of sample) {
