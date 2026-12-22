@@ -14,7 +14,7 @@ import { useI18n } from '../../lib/i18n';
  * Renders a lesson's blocks. Used by Course Studio's live preview and by the learner's course player.
  * Built for small screens and little data: on data saver, video becomes its text and narration stays text.
  */
-export function LessonView({ blocks: given, assets, scenarios, dataSaver = false, onAnswer, onTry, audio, locale, readAloud = false }: {
+export function LessonView({ blocks: given, assets, scenarios, dataSaver = false, onAnswer, onTry, audio, locale, readAloud = false, paged = false, minutes }: {
   blocks: LessonBlock[];
   assets: Record<string, ContentAssetItem>;
   scenarios?: Record<string, string>;
@@ -26,6 +26,9 @@ export function LessonView({ blocks: given, assets, scenarios, dataSaver = false
   locale?: string;
   /** Show "Read to me" (the learner's player; not the studio preview). */
   readAloud?: boolean;
+  /** SL-3: the learner's player shows the plan first, then one part at a time with Back and Next. */
+  paged?: boolean;
+  minutes?: number;
 }) {
   const blocks = useMemo(() => withoutSpareIntro(given), [given]);
   const { t, locale: appLocale } = useI18n();
@@ -49,11 +52,31 @@ export function LessonView({ blocks: given, assets, scenarios, dataSaver = false
     });
   };
   const readable = new Set(parts.map((p) => p.blockId));
+  const shown = blocks.filter((b) => !(b.type === 'check' && b.bank));
+  const [page, setPage] = useState(0);
+  const at = Math.min(page, Math.max(0, shown.length - 1));
+  // Reading aloud turns the pages with it, so the learner sees what is being read.
+  const [followed, setFollowed] = useState<string | null>(null);
+  if (current !== followed) {
+    setFollowed(current);
+    const i = paged && current ? shown.findIndex((b) => b.id === current) : -1;
+    if (i >= 0) setPage(i);
+  }
+  const visible = paged ? shown.slice(at, at + 1) : shown;
+  const top = useRef<HTMLDivElement | null>(null);
+  const turn = (to: number) => { stop.current?.(); setPage(to); top.current?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); };
   // "You learned" (W4): the lesson's key points again at the end, so something stays behind.
   const learned = readAloud ? blocks.flatMap((b) => (b.type === 'keypoints' ? b.items : [])).slice(0, 6) : [];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" ref={top}>
+      {paged && at === 0 && <LessonPlan blocks={shown} minutes={minutes} />}
+      {paged && shown.length > 1 && (
+        <div className="flex items-center gap-3 text-[13px] text-muted">
+          <span className="font-semibold text-ink">{t('sl.part', { n: at + 1, total: shown.length })}</span>
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full bg-brand transition-[width]" style={{ width: `${(100 * (at + 1)) / shown.length}%` }} /></span>
+        </div>
+      )}
       {readAloud && parts.length > 0 && (
         <div className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-2.5">
           <Headphones className="size-5 shrink-0 text-brand" />
@@ -63,7 +86,7 @@ export function LessonView({ blocks: given, assets, scenarios, dataSaver = false
             : <button type="button" onClick={() => readFrom(parts[0]!.blockId)} className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-semibold text-white"><Volume2 className="size-4" />{t('lv.readToMe')}</button>}
         </div>
       )}
-      {blocks.filter((b) => !(b.type === 'check' && b.bank)).map((b) => (
+      {visible.map((b) => (
         <div key={b.id} ref={(el) => { refs.current[b.id] = el; }} data-reading={current === b.id || undefined}
           className={cx('relative rounded-2xl transition', current === b.id && 'bg-brand/5 ring-2 ring-brand/40 ring-offset-4 ring-offset-surface')}>
           {readAloud && readable.has(b.id) && current !== b.id && (
@@ -75,13 +98,68 @@ export function LessonView({ blocks: given, assets, scenarios, dataSaver = false
           <Block b={b} assets={assets} scenarios={scenarios ?? {}} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} clips={dataSaver && hasDeviceVoice(lang) ? [] : audio?.[b.id] ?? []} lang={lang} silent={!readAloud} />
         </div>
       ))}
-      {learned.length > 0 && (
+      {paged && shown.length > 1 && (
+        <div className="flex gap-2">
+          {at > 0 && <button type="button" onClick={() => turn(at - 1)} className="h-12 rounded-xl border border-line px-4 text-[15px] font-semibold text-ink hover:bg-surface-2">{t('sl.back')}</button>}
+          {at < shown.length - 1 && (
+            <button type="button" onClick={() => turn(at + 1)} className="h-12 flex-1 rounded-xl bg-brand px-4 text-[16px] font-bold text-white hover:brightness-110">
+              {t('sl.next', { what: t(partName(shown[at + 1]!)) })}
+            </button>
+          )}
+        </div>
+      )}
+      {learned.length > 0 && (!paged || at === shown.length - 1) && (
         <section aria-labelledby="you-learned" className="rounded-2xl bg-nav p-5 text-white">
           <h2 id="you-learned" className="flex items-center gap-2 text-[16px] font-bold"><Sparkles className="size-5 text-[#FFD45C]" />{t('lv.youLearned')}</h2>
           <ul className="mt-3 space-y-2">{learned.map((x, k) => <li key={k} className="flex gap-2 text-[15px] text-white/90"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#6FD49A]" />{x}</li>)}</ul>
         </section>
       )}
     </div>
+  );
+}
+
+/** SL-3: what kind of part comes next, for the Next button ("Next: a question"). */
+function partName(b: LessonBlock): 'sl.kind.watch' | 'sl.kind.question' | 'sl.kind.steps' | 'sl.kind.mistakes' | 'sl.kind.cards' | 'sl.kind.try' | 'sl.kind.read' {
+  switch (b.type) {
+    case 'video': case 'classroom': case 'avatar': case 'explainer': case 'narration': return 'sl.kind.watch';
+    case 'check': return 'sl.kind.question';
+    case 'keypoints': return 'sl.kind.steps';
+    case 'mistakes': return 'sl.kind.mistakes';
+    case 'cards': return 'sl.kind.cards';
+    case 'try': return 'sl.kind.try';
+    default: return 'sl.kind.read';
+  }
+}
+
+/**
+ * SL-3 (Srini, 22 Dec 2026: "not sure what should i do with this lesson"): the lesson's plan before it starts, so the
+ * learner knows what to do: watch or listen, learn the points, answer the questions, try it in a job.
+ */
+function LessonPlan({ blocks, minutes }: { blocks: LessonBlock[]; minutes?: number }) {
+  const { t } = useI18n();
+  const watch = blocks.some((b) => ['video', 'classroom', 'avatar', 'explainer', 'narration'].includes(b.type));
+  const points = blocks.reduce((n, b) => n + (b.type === 'keypoints' ? b.items.length : b.type === 'mistakes' ? b.wrongs.length : 0), 0);
+  const questions = blocks.filter((b) => b.type === 'check').length;
+  const tryIt = blocks.some((b) => b.type === 'try');
+  const rows = [
+    watch && t('sl.plan.watch'),
+    points > 0 && t('sl.plan.learn', { n: points }),
+    blocks.some((b) => b.type === 'text') && points === 0 && t('sl.plan.read'),
+    questions > 0 && t(questions === 1 ? 'sl.plan.question' : 'sl.plan.questions', { n: questions }),
+    tryIt && t('sl.plan.try'),
+  ].filter((x): x is string => !!x);
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="sl-plan" className="rounded-2xl border border-line bg-surface p-4">
+      <h2 id="sl-plan" className="text-[15px] font-bold text-ink">{minutes ? t('sl.plan.titleMin', { n: minutes }) : t('sl.plan.title')}</h2>
+      <ol className="mt-3 space-y-2">
+        {rows.map((r, i) => (
+          <li key={i} className="flex items-center gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-[15px] text-ink">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[13px] font-bold text-white">{i + 1}</span>{r}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -97,7 +175,9 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips = [], l
       return (
         <ul className="space-y-2">
           {b.items.map((item, i) => (
-            <li key={i} className="flex gap-3 rounded-xl bg-surface-2 px-4 py-3 text-[15px] text-ink"><Lightbulb className="mt-0.5 size-4 shrink-0 text-brand" />{item}</li>
+            <li key={i} className="flex gap-3 rounded-xl bg-surface-2 px-4 py-3 text-[15px] text-ink"><Lightbulb className="mt-0.5 size-4 shrink-0 text-brand" />
+              <span>{item}{b.examples?.[i] && <span className="mt-1 block font-semibold text-[#0B7A5C]">{b.examples[i]}</span>}</span>
+            </li>
           ))}
         </ul>
       );

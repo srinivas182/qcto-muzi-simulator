@@ -85,13 +85,13 @@ final class LessonStudio
             .$outcomes->map(fn ($o) => "- {$o->code}: {$o->statement}")->implode("\n")
             ."\nSimulators learners can try afterwards (code: title):\n".$codes->map(fn ($t, $c) => "- {$c}: {$t}")->implode("\n")
             // P3-1: a classroom lesson (explanation, demo, common mistakes, tips, recap) and a question bank for practice.
-            ."\n\nReturn {\"blocks\": [...]}: a classroom lesson, in this order: one avatar (the presenter's friendly 2-3 sentence intro); "
+            ."\n\nReturn {\"blocks\": [...]}: a classroom lesson, in this order: one avatar (the presenter's friendly 2-3 sentence intro that starts with a real person and their problem, for example \"Thandi's PC works again. Now you tell her what happened.\"); "
             .'one explainer, the demo (3 to 5 scenes that show the idea or the task step by step, each a short caption with an icon from: '.implode(', ', LessonContent::ICONS).'); '
             .'one or two text blocks that explain; one mistakes block (3 to 5 common mistakes learners make here, each with the right way and why); '
-            .'one keypoints block of practical tips; two check blocks (multiple choice, 3 or 4 options, answer = index of the correct option, explain = why); '
+            .'one keypoints block of practical tips, each with an example of exactly what to say or do (SL-3: no tip without an example); two check blocks (multiple choice, 3 or 4 options, answer = index of the correct option, explain = why); '
             .'one cards block as the recap (4 to 8 flashcards: a short question or term on the front, the answer on the back); if a listed simulator fits, a try block; '
             .'then a question bank: 10 more check blocks with "bank": true, spread across the outcomes and across easy, medium and hard, each about a different point. '
-            .'Block shapes: {"type":"text","body":"..."} {"type":"keypoints","items":["..."]} {"type":"narration","script":"..."} '
+            .'Block shapes: {"type":"text","body":"..."} {"type":"keypoints","items":["..."],"examples":["the example for each item, same order"]} {"type":"narration","script":"..."} '
             .'{"type":"check","prompt":"...","options":["..."],"answer":0,"explain":"...","outcome":"code","bank":false} {"type":"try","activity_code":"..."} '
             .'{"type":"avatar","script":"...","presenter":"thandi"} {"type":"explainer","icons":["..."],"captions":["..."],"highlights":["one key word per scene"]} {"type":"cards","fronts":["..."],"backs":["..."]} '
             .'{"type":"mistakes","wrongs":["what learners do wrong"],"rights":["the right way"],"whys":["why it matters"]}. Do not use image or video blocks.';

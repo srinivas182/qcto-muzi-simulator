@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { createQueryClient, Providers } from '../app/Providers';
@@ -53,4 +53,21 @@ export function renderAt(path: string) {
       <RouterProvider router={router} />
     </Providers>,
   );
+}
+
+/**
+ * SL-3: the learner's lesson shows one part at a time. Turn the pages (the "Next: …" button) until `find` shows
+ * something, and return it.
+ */
+export async function turnTo<T>(find: () => T | null): Promise<T> {
+  for (let i = 0; i < 40; i++) {
+    const hit = find();
+    if (hit) return hit;
+    const next = screen.queryByRole('button', { name: /^Next: / });
+    if (!next) break;
+    fireEvent.click(next);
+  }
+  const last = find();
+  if (!last) throw new Error('turnTo: not found on any page of the lesson');
+  return last;
 }

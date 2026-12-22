@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blockWords, lessonReading, plainWords, type LearnLesson } from '@simuwork/core';
-import { mockApi, nav, renderAt, session } from './harness';
+import { turnTo, mockApi, nav, renderAt, session } from './harness';
 
 /** Sprint W2.4: lessons read aloud in a natural voice, block by block, with the device voice where no clip exists. */
 const played: string[] = [];
@@ -59,7 +59,9 @@ describe('Read-aloud', () => {
     voices = [{ lang: 'zu-ZA' }];
     mockApi({ '/learn/enrolments/e1/lessons/a1': { data: lesson } }, session({ permissions: ['learning.use'], navigation: nav('learn') }));
     renderAt('/learn/enrolments/e1/lessons/a1');
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Read from here' }))[1]!);
+    await screen.findAllByRole('button', { name: 'Read from here' });
+    fireEvent.click(screen.getByRole('button', { name: /^Next: / })); // SL-3: one part at a time
+    fireEvent.click(await turnTo(() => screen.queryAllByRole('button', { name: 'Read from here' })[0] ?? null));
     await waitFor(() => expect(spoken).toHaveLength(1));
     expect(played).toEqual([]);
   });

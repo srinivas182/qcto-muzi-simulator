@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LearnHomeData, LearnLesson } from '@simuwork/core';
-import { mockApi, nav, renderAt, session } from './harness';
+import { turnTo, mockApi, nav, renderAt, session } from './harness';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
@@ -51,8 +51,9 @@ describe('Course player', () => {
     expect(finish).toBeDisabled();
     expect(screen.getByText('0 of 2 quick checks done')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Open the case/ })); // wrong first
-    fireEvent.click(screen.getByRole('button', { name: /Bare metal/ }));
+    expect(screen.getByRole('heading', { name: 'In this lesson (5 min)' })).toBeInTheDocument(); // SL-3: the plan first
+    fireEvent.click(await turnTo(() => screen.queryByRole('button', { name: /Open the case/ }))); // wrong first
+    fireEvent.click(await turnTo(() => screen.queryByRole('button', { name: /Bare metal/ })));
     expect(screen.getByText('2 of 2 quick checks done')).toBeInTheDocument();
     fireEvent.click(finish);
 

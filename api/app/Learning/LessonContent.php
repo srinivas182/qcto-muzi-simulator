@@ -49,7 +49,7 @@ final class LessonContent
 
     /** Translatable fields per block type. */
     public const TEXT_FIELDS = [
-        'text' => ['body'], 'keypoints' => ['items'], 'image' => ['alt'], 'narration' => ['script'],
+        'text' => ['body'], 'keypoints' => ['items', 'examples'], 'image' => ['alt'], 'narration' => ['script'],
         'video' => ['text'], 'check' => ['prompt', 'options', 'explain', 'hint'], 'try' => [],
         'explainer' => ['captions', 'highlights'], 'avatar' => ['script'], 'cards' => ['fronts', 'backs'],
         'mistakes' => ['wrongs', 'rights', 'whys'], 'classroom' => [],
@@ -122,6 +122,9 @@ final class LessonContent
                 case 'keypoints':
                     $block['items'] = array_values(array_filter(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 140), array_slice((array) ($b['items'] ?? []), 0, 6)), fn ($x) => $x !== ''));
                     $block['items'] === [] && $problems[] = "Block {$n}: add at least one key point.";
+                    // SL-3: an example per point (what to say or do), kept only when there is at least one.
+                    $examples = array_map(fn ($i) => mb_substr(trim((string) (((array) ($b['examples'] ?? []))[$i] ?? '')), 0, 200), array_keys($block['items']));
+                    array_filter($examples, fn ($x) => $x !== '') === [] || $block['examples'] = $examples;
                     break;
                 case 'image':
                     $block['asset_id'] = (string) ($b['asset_id'] ?? '');

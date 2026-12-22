@@ -350,7 +350,14 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
     );
     case 'keypoints': return (
       <div className="space-y-2">
-        {b.items.map((it, i) => <Text key={i} label={t('ls.f.point', { n: i + 1 })} value={it} readOnly={readOnly} onChange={(v) => onChange({ ...b, items: b.items.map((x, j) => (j === i ? v : x)) })} />)}
+        {b.items.map((it, i) => (
+          <div key={i} className="space-y-1.5">
+            <Text label={t('ls.f.point', { n: i + 1 })} value={it} readOnly={readOnly} onChange={(v) => onChange({ ...b, items: b.items.map((x, j) => (j === i ? v : x)) })} />
+            {/* SL-3: every point gets an example: the sentence to say, or the thing to do. */}
+            <Text label={t('sl.example', { n: i + 1 })} value={b.examples?.[i] ?? ''} readOnly={readOnly} placeholder={t('sl.examplePh')}
+              onChange={(v) => onChange({ ...b, examples: b.items.map((_, j) => (j === i ? v : b.examples?.[j] ?? '')) })} />
+          </div>
+        ))}
         {!readOnly && b.items.length < 6 && <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => onChange({ ...b, items: [...b.items, ''] })}>{t('ls.addPoint')}</Button>}
       </div>
     );
@@ -408,7 +415,7 @@ function BlockEditor({ b, onChange, readOnly, assets, onAsset, scenarios, outcom
 }
 
 const FIELDS: Record<LessonBlockType, string[]> = {
-  text: ['body'], keypoints: ['items'], image: ['alt'], narration: ['script'], video: ['text'], check: ['prompt', 'options', 'hint', 'explain'], try: [],
+  text: ['body'], keypoints: ['items', 'examples'], image: ['alt'], narration: ['script'], video: ['text'], check: ['prompt', 'options', 'hint', 'explain'], try: [],
   explainer: ['captions', 'highlights'], avatar: ['script'], cards: ['fronts', 'backs'], mistakes: ['wrongs', 'rights', 'whys'], classroom: [],
 };
 
