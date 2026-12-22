@@ -6044,6 +6044,14 @@ const en = {
   'wd.wq.notAnswered': "Not on the website",
   'wd.wq.empty': "No questions yet.",
   'wd.wq.hint': "A question Julo could not answer is a gap on the website: add the answer to the right page.",
+  'set.codes.title': "Sign-in codes",
+  'set.codes.lead': "One-time codes for signing in, applying and signing documents.",
+  'set.codes.onNow': "Test codes are on: every code is the same and none is sent. Turn them off before real learners sign in.",
+  'set.codes.offNow': "Real codes: each code is random and sent by SMS, WhatsApp or email.",
+  'set.codes.noServer': "This server has no test code, so codes are always real.",
+  'set.codes.use': "Use test codes (for testing only)",
+  'set.codes.check': "Before turning them off, check SMS, WhatsApp and email are set up, or people can't sign in.",
+  'set.codes.saved': "Sign-in codes saved",
 } as const;
 
 export type MessageKey = keyof typeof en;

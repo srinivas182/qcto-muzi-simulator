@@ -6046,6 +6046,14 @@ const xh: Messages = {
   'wd.wq.notAnswered': "Ayikho kwiwebhusayithi",
   'wd.wq.empty': "Akukabikho mibuzo.",
   'wd.wq.hint': "Umbuzo uJulo angakwazanga ukuwuphendula sisikhewu kwiwebhusayithi: yongeza impendulo kwiphepha elifanelekileyo.",
+  'set.codes.title': "Iikhowudi zokungena",
+  'set.codes.lead': "Iikhowudi zexesha elinye zokungena, ukufaka isicelo nokutyikitya amaxwebhu.",
+  'set.codes.onNow': "Iikhowudi zovavanyo zivuliwe: yonke ikhowudi iyafana kwaye akukho nanye ithunyelwayo. Zicime phambi kokuba abafundi bokwenyani bangene.",
+  'set.codes.offNow': "Iikhowudi zokwenyani: ikhowudi nganye ayicwangciswanga kwaye ithunyelwa nge-SMS, WhatsApp okanye i-imeyile.",
+  'set.codes.noServer': "Le seva ayinayo ikhowudi yovavanyo, ngoko iikhowudi zihlala zizezokwenyani.",
+  'set.codes.use': "Sebenzisa iikhowudi zovavanyo (zovavanyo kuphela)",
+  'set.codes.check': "Phambi kokuba uzicime, qinisekisa ukuba i-SMS, i-WhatsApp ne-imeyile zisetiwe, kungenjalo abantu abanakungena.",
+  'set.codes.saved': "Iikhowudi zokungena zigciniwe",
 };
 
 export default xh;
