@@ -78,7 +78,7 @@ final class LessonStudio
             ->orderBy('position')->get(['code', 'statement', 'plain_words']);
         $programme = $a->version->programme;
         $codes = Activity::query()->where('programme_version_id', $a->programme_version_id)->where('kind', Activity::SCENARIO)->pluck('title', 'code');
-        $system = 'You write short, practical lessons for South African learners on QCTO occupational programmes. Learners use cheap phones, '
+        $system = PlainWords::AI_RULES.'You write short, practical lessons for South African learners on QCTO occupational programmes. Learners use cheap phones, '
             .'often on little data, and many read English as a second language: use plain words, short sentences, and real workplace examples from South Africa. '
             .'Never invent facts about laws or standards. The lesson itself takes 6 to 10 minutes; its question bank is practised later.';
         $prompt = "Programme: {$programme->title}\nLesson title: {$a->title}\nLesson aim: ".($a->summary ?? '')."\nOutcomes it must teach:\n"

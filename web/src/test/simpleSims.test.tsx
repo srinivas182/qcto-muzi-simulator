@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
-import { DESK_INPUTS, guideLine, simReducer, startRun, typedAdvice, typedMoves, type LearnScenario, type ScenarioContent } from '@simuwork/core';
+import * as fs from 'node:fs';
+import { DESK_INPUTS, GLOSSARY, glossaryGroup, glossaryParts, sentenceTooLong, guideLine, simReducer, startRun, typedAdvice, typedMoves, type LearnScenario, type ScenarioContent } from '@simuwork/core';
 import { DESK_SCENES } from '../sim/desk/scenes';
 import type { Block } from '../sim/desk/kit';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -28,6 +29,23 @@ describe('SL-1 simple simulators: the shared rules', () => {
       if (ids.length) found[id] = ids;
     }
     expect(found).toEqual(DESK_INPUTS);
+    // The server's copy (it fixes AI drafts to fit the screen) is the same list.
+    const php = fs.readFileSync(`${process.cwd()}/../api/app/Learning/PlainWords.php`, 'utf8');
+    const server = Object.fromEntries([...php.matchAll(/'([a-z-]+-desk)' => \[([^\]]*)\]/g)].map((m) => [m[1], [...m[2]!.matchAll(/'([^']+)'/g)].map((x) => x[1])]));
+    expect(server).toEqual(DESK_INPUTS);
+  });
+
+  it('SL-2: marks job words once, with the meaning for that kind of job', () => {
+    expect(glossaryParts('Test whether the branch PC can ping its gateway. Then ping again.', 'it')).toEqual([
+      { text: 'Test whether the branch PC can ' }, { text: 'ping', meaning: GLOSSARY.it.ping }, { text: ' its ' },
+      { text: 'gateway', meaning: GLOSSARY.it.gateway }, { text: '. Then ping again.' },
+    ]);
+    expect(glossaryParts('Create a branch and commit.', 'code').filter((p) => p.meaning).map((p) => p.text)).toEqual(['branch', 'commit']);
+    expect(glossaryParts('Switch off the wall socket switch.', 'it').some((p) => p.meaning)).toBe(false); // not a network switch
+    expect(glossaryParts('The ram stick', 'it').some((p) => p.meaning)).toBe(false); // capitals only for RAM
+    expect(glossaryGroup('git')).toBe('code');
+    expect(sentenceTooLong('Open the ticket. Set the priority.', 18)).toBeNull();
+    expect(sentenceTooLong('a '.repeat(20).trim() + '.', 18)).toBe(20);
   });
 
   it('says what to change in a nearly right answer', () => {
@@ -70,6 +88,9 @@ describe('SL-1 simple simulators: a learner plays', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start the job' }));
 
     expect(await screen.findByText('Type this in the command prompt, then tap Enter:')).toBeInTheDocument();
+    // SL-2: job words in the step have ⓘ with a one-line meaning.
+    fireEvent.click(screen.getByRole('button', { name: 'What is “command prompt”?' }));
+    expect(screen.getByRole('note')).toHaveTextContent('command prompt: A black window where you type commands to the computer.');
     fireEvent.click(screen.getByRole('button', { name: 'Type “ping 10.20.4.1” for me' }));
     expect(await screen.findByText('Type in the ticket work note, then tap Enter.')).toBeInTheDocument();
     expect(screen.queryByText(/Pick up/)).toBeNull();

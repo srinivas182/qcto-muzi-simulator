@@ -6112,6 +6112,7 @@ const en = {
   'sim.story.start': "Start the job",
   'sim.wellDone': "Well done.",
   'sim.near.check': "Not right yet. Check what you typed and try again.",
+  'gl.what': "What is “{word}”?",
 } as const;
 
 export type MessageKey = keyof typeof en;

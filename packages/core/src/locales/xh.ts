@@ -6114,6 +6114,7 @@ const xh: Messages = {
   'sim.story.start': "Qala umsebenzi",
   'sim.wellDone': "Wenze kakuhle.",
   'sim.near.check': "Akukalungi. Jonga oko ukubhalileyo uzame kwakhona.",
+  'gl.what': "Yintoni “{word}”?",
 };
 
 export default xh;
