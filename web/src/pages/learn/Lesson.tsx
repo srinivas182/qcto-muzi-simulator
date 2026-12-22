@@ -94,7 +94,7 @@ function Player({ eid, l }: { eid: string; l: LearnLesson }) {
         <AskCoach eid={eid} lessonId={l.id} />
         <label className="flex items-center gap-2 font-medium text-ink">{t('lp.dataSaver')}<Switch checked={saver} onChange={(v) => { setSaver(v); dataSaver.set(v); }} label={t('lp.dataSaver')} /></label>
       </div>
-      <div className="mt-5"><LessonView blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={saver} onAnswer={answer} audio={l.audio} locale={l.locale} readAloud
+      <div className="mt-5"><LessonView paged minutes={l.minutes} blocks={l.blocks} assets={l.assets} scenarios={Object.fromEntries(Object.values(l.scenarios).map((x) => [x.code, x.title]))} dataSaver={saver} onAnswer={answer} audio={l.audio} locale={l.locale} readAloud
         onTry={(code) => { const sc = l.scenarios[code]; if (sc) void navigate(`/learn/enrolments/${eid}/simulators/${sc.id}`); }} /></div>
 
       {/* 13 Dec 2026: inside the course player, so the bar stays under the lesson (not across the contents). */}

@@ -30,6 +30,23 @@ export function LessonView({ blocks: given, assets, scenarios, dataSaver, onAnsw
   const readable = new Set(parts.map((p) => p.blockId));
   // "You learned" (W4): the key points again at the end.
   const learned = blocks.flatMap((b) => (b.type === 'keypoints' ? b.items : [])).slice(0, 6);
+  // SL-3: the plan first, then one part at a time with Back and Next; reading aloud turns the pages with it.
+  const shown = blocks.filter((b) => !(b.type === 'check' && b.bank));
+  const [page, setPage] = useState(0);
+  const at = Math.min(page, Math.max(0, shown.length - 1));
+  const [followed, setFollowed] = useState<string | null>(null);
+  if (current !== followed) {
+    setFollowed(current);
+    const i = current ? shown.findIndex((b) => b.id === current) : -1;
+    if (i >= 0) setPage(i);
+  }
+  const turn = (to: number) => { stop.current?.(); setPage(to); };
+  const plan = [
+    shown.some((b) => ['video', 'classroom', 'avatar', 'explainer', 'narration'].includes(b.type)) && t('sl.plan.watch'),
+    learned.length > 0 && t('sl.plan.learn', { n: learned.length }),
+    shown.some((b) => b.type === 'check') && t(shown.filter((b) => b.type === 'check').length === 1 ? 'sl.plan.question' : 'sl.plan.questions', { n: shown.filter((b) => b.type === 'check').length }),
+    shown.some((b) => b.type === 'try') && t('sl.plan.try'),
+  ].filter((x): x is string => !!x);
   const readFrom = (blockId: string) => {
     stop.current?.();
     const list = parts.slice(Math.max(0, parts.findIndex((p) => p.blockId === blockId)));
@@ -48,7 +65,14 @@ export function LessonView({ blocks: given, assets, scenarios, dataSaver, onAnsw
           </Pressable>
         </View>
       )}
-      {blocks.filter((b) => !(b.type === 'check' && b.bank)).map((b) => (
+      {at === 0 && plan.length > 0 ? (
+        <View style={[styles.readBar, { backgroundColor: c.surface, borderColor: c.line, flexDirection: 'column', alignItems: 'stretch' }]}>
+          <T style={{ fontWeight: '800', fontSize: 16 }}>{t('sl.plan.title')}</T>
+          {plan.map((x, i) => <T key={i} style={{ fontSize: 15 }}>{`${i + 1}. ${x}`}</T>)}
+        </View>
+      ) : null}
+      {shown.length > 1 ? <T variant="caption" tone="muted">{t('sl.part', { n: at + 1, total: shown.length })}</T> : null}
+      {shown.slice(at, at + 1).map((b) => (
         <View key={b.id} style={current === b.id ? [styles.reading, { borderColor: c.brand, backgroundColor: c.brandSoft }] : undefined}>
           {readable.has(b.id) && current !== b.id
             ? <Pressable accessibilityRole="button" accessibilityLabel={t('lv.readFromHere')} hitSlop={10} onPress={() => readFrom(b.id)} style={[styles.readHere, { backgroundColor: c.surface, borderColor: c.line }]}><Volume2 size={15} color={c.muted} /></Pressable>
@@ -56,7 +80,13 @@ export function LessonView({ blocks: given, assets, scenarios, dataSaver, onAnsw
           <Block b={b} assets={assets} scenarios={scenarios} dataSaver={dataSaver} onAnswer={onAnswer} onTry={onTry} clips={clipsFor(audio?.[b.id] ?? [], dataSaver, phoneVoice)} locale={locale} />
         </View>
       ))}
-      {learned.length > 0 ? (
+      {shown.length > 1 ? (
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          {at > 0 ? <Pressable accessibilityRole="button" onPress={() => turn(at - 1)} style={[styles.pageBtn, { borderColor: c.line }]}><T style={{ fontWeight: '700' }}>{t('sl.back')}</T></Pressable> : null}
+          {at < shown.length - 1 ? <Pressable accessibilityRole="button" onPress={() => turn(at + 1)} style={[styles.pageBtn, { flex: 1, backgroundColor: c.brand, borderColor: c.brand }]}><T tone="inverse" style={{ fontWeight: '800' }}>{t('sl.next', { what: t(partKey(shown[at + 1]!)) })}</T></Pressable> : null}
+        </View>
+      ) : null}
+      {learned.length > 0 && at === shown.length - 1 ? (
         <View style={[styles.learned, { backgroundColor: c.nav }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}><Sparkles size={18} color="#FFD45C" /><T tone="inverse" style={{ fontWeight: '800', fontSize: 16 }}>{t('lv.youLearned')}</T></View>
           {learned.map((x, k) => <View key={k} style={{ flexDirection: 'row', gap: space.sm }}><Check size={16} color="#6FD49A" /><T tone="inverse" style={{ flex: 1, opacity: 0.9 }}>{x}</T></View>)}
@@ -65,6 +95,10 @@ export function LessonView({ blocks: given, assets, scenarios, dataSaver, onAnsw
     </View>
   );
 }
+
+/** SL-3: what kind of part comes next, for the Next button. */
+const partKey = (b: LessonBlock) => (['video', 'classroom', 'avatar', 'explainer', 'narration'].includes(b.type) ? 'sl.kind.watch' : b.type === 'check' ? 'sl.kind.question'
+  : b.type === 'keypoints' ? 'sl.kind.steps' : b.type === 'mistakes' ? 'sl.kind.mistakes' : b.type === 'cards' ? 'sl.kind.cards' : b.type === 'try' ? 'sl.kind.try' : 'sl.kind.read') as 'sl.kind.read';
 
 /** Light Markdown: **bold** only, and line breaks. */
 function Rich({ text }: { text: string }) {
@@ -82,7 +116,7 @@ function Block({ b, assets, scenarios, dataSaver, onAnswer, onTry, clips, locale
     case 'text':
       return <Rich text={b.body} />;
     case 'keypoints':
-      return <View style={{ gap: space.sm }}>{b.items.map((it, i) => <View key={i} style={[styles.point, { backgroundColor: c.surface, borderColor: c.line }]}><Sparkles size={16} color={c.brand} /><T style={{ flex: 1 }}>{it}</T></View>)}</View>;
+      return <View style={{ gap: space.sm }}>{b.items.map((it, i) => <View key={i} style={[styles.point, { backgroundColor: c.surface, borderColor: c.line }]}><Sparkles size={16} color={c.brand} /><T style={{ flex: 1 }}>{it}{b.examples?.[i] ? <T style={{ fontWeight: '700', color: '#0B7A5C' }}>{`\n${b.examples[i]}`}</T> : null}</T></View>)}</View>;
     case 'narration': {
       const audio = b.audio_asset_id ? assets[b.audio_asset_id] : undefined;
       return (
@@ -191,6 +225,7 @@ function CheckBlock({ b, onAnswer }: { b: Extract<LessonBlock, { type: 'check' }
 }
 
 const styles = StyleSheet.create({
+  pageBtn: { minHeight: 48, borderRadius: radius.md, borderWidth: 1.5, paddingHorizontal: space.lg, alignItems: 'center', justifyContent: 'center' },
   learned: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },
   readBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, borderWidth: 1 },
   readBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },

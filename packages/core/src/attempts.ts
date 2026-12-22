@@ -251,7 +251,7 @@ function hash(s: string): number {
 /** Lesson content (Course Studio, 4.2). Same block shapes as the API's LessonContent. */
 export type LessonBlock =
   | { id: string; type: 'text'; body: string }
-  | { id: string; type: 'keypoints'; items: string[] }
+  | { id: string; type: 'keypoints'; items: string[]; /** SL-3: an example per point (the sentence to say, the thing to do). */ examples?: string[] }
   | { id: string; type: 'image'; asset_id: string; alt: string }
   | { id: string; type: 'narration'; script: string; audio_asset_id: string | null }
   | { id: string; type: 'video'; asset_id: string; low_asset_id: string | null; text: string }

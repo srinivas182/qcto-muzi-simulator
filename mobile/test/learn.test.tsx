@@ -2,6 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { mockApi, seed, session } from './helpers';
 
+/** SL-3: a lesson shows one part at a time; press "Next: …" until `find` shows something. */
+async function turnTo<T>(find: () => T | null): Promise<T> {
+  for (let i = 0; i < 30; i++) {
+    const hit = find();
+    if (hit) return hit;
+    const next = screen.queryByText(/^Next: /);
+    if (!next) break;
+    await act(async () => fireEvent.press(next));
+  }
+  return find() as T;
+}
+
+
 const settle = () => act(async () => { jest.advanceTimersByTime(1000); });
 afterEach(async () => { await settle(); cleanup(); });
 
@@ -60,7 +73,8 @@ describe('lesson player', () => {
     await settle();
     expect(await screen.findByText('Two habits keep you safe.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Finish lesson' })).toBeDisabled();
-    await act(async () => fireEvent.press(screen.getByText('Switch off and unplug')));
+    const option = await turnTo(() => screen.queryByText('Switch off and unplug'));
+    await act(async () => fireEvent.press(option));
     await settle();
     expect(screen.getByText(/Power first./)).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Finish lesson' })));
@@ -348,10 +362,11 @@ describe('courses (W4)', () => {
     mockApi({ '/session': { data: session() }, '/learn/enrolments/e1/lessons/l1?locale=en': { data: { id: 'l1', code: 'L1', title: 'Safety', minutes: 5, content_version: 1, locale: 'en', blocks, assets: {}, scenarios: {}, audio: {} } } });
     await renderRouter('./app', { initialUrl: '/learn/e1/lesson/l1' });
     expect(await screen.findByText('Sipho says')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Scene 1 of 2')).toBeOnTheScreen();
+    expect(await turnTo(() => screen.queryByLabelText('Scene 1 of 2'))).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByLabelText('Next scene')));
     expect(screen.getByLabelText('Scene 2 of 2')).toBeOnTheScreen();
-    await act(async () => fireEvent.press(screen.getByLabelText('Question: ESD. Tap to flip')));
+    const card = await turnTo(() => screen.queryByLabelText('Question: ESD. Tap to flip'));
+    await act(async () => fireEvent.press(card));
     expect(screen.getByLabelText('Answer: Electrostatic discharge')).toBeOnTheScreen();
     expect(screen.getByText('You learned')).toBeOnTheScreen();
   });

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { highlightParts, type FlashcardSession, type LessonBlock, type LearnRecap } from '@simuwork/core';
-import { mockApi, nav, renderAt, session } from './harness';
+import { turnTo, mockApi, nav, renderAt, session } from './harness';
 
 beforeEach(() => localStorage.clear());
 const learner = () => session({ permissions: ['learning.use'], navigation: nav('learn') });
@@ -25,12 +25,12 @@ describe('Course blocks (W4)', () => {
     expect(await screen.findByText('Thandi says')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Listen to Thandi' })).toBeInTheDocument();
     // Explainer: scene 1 with its highlight, then scene 2.
-    expect(screen.getByLabelText('Scene 1 of 2')).toBeInTheDocument();
+    expect(await turnTo(() => screen.queryByLabelText('Scene 1 of 2'))).toBeInTheDocument(); // SL-3: the next part
     expect(screen.getByText('Unplug', { selector: 'mark' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next scene' }));
     expect(screen.getByLabelText('Scene 2 of 2')).toBeInTheDocument();
-    // Cards: flip, then the next card.
-    const card = screen.getByRole('button', { name: /Question: ESD/ });
+    // Cards: flip, then the next card (SL-3: one part of the lesson at a time).
+    const card = await turnTo(() => screen.queryByRole('button', { name: /Question: ESD/ }));
     fireEvent.click(card);
     expect(screen.getByRole('button', { name: 'Answer: Electrostatic discharge' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('heading', { name: 'You learned' })).toBeInTheDocument();

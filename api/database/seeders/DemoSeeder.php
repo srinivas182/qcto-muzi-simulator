@@ -184,7 +184,8 @@ final class DemoSeeder extends Seeder
             ['type' => 'explainer', 'icons' => ['headset', 'person', 'ticket', 'clock', 'check'], 'highlights' => ['Answer', 'who', 'ticket', 'priority', 'close'],
                 'captions' => ['Answer the call and say who you are.', 'Ask who is calling and what stopped working.', 'Write it all in a ticket, in their own words.', 'Set the priority: who is stuck, and by when?', 'Fix it, check with the user, then close the ticket.']],
             ['type' => 'narration', 'script' => 'The phone rings: a user’s printer has stopped working. Before you fix anything, you log it. A good ticket saves everyone time.'],
-            ['type' => 'keypoints', 'items' => ['Who: name, department and contact number', 'What: the problem in the user’s own words', 'When: since when, and how often', 'Impact: how many people are stuck']],
+            ['type' => 'keypoints', 'items' => ['Who: name, department and contact number', 'What: the problem in the user’s own words', 'When: since when, and how often', 'Impact: how many people are stuck'],
+                'examples' => ['“Sipho Dlamini, Finance, 011 555 0123.”', '“The printer says offline.”', '“Since 9 this morning, every time.”', '“Five people cannot print payslips.”']],
             ['type' => 'text', 'body' => 'Then set the **priority**. A whole team that cannot work is more urgent than one slow screen. Your service level agreement (SLA) says how fast each priority must be handled.'],
             ['type' => 'check', 'prompt' => 'Five people in Finance cannot print payslips due today. One person’s mouse is sticky. Which ticket comes first?', 'options' => ['The sticky mouse, because it was logged first', 'Finance printing, because more people are stuck and there is a deadline', 'Whichever is quicker to fix'], 'answer' => 1, 'explain' => 'Impact and urgency set the priority, not the order calls came in.', 'outcome' => 'TS-1.2'],
             ['type' => 'cards', 'fronts' => ['SLA', 'Ticket', 'Priority', 'Impact'], 'backs' => ['Service level agreement: how fast each priority must be handled', 'The written record of a request, so anyone can pick it up', 'How urgent a ticket is: set by impact and urgency, not by who called first', 'How many people are stuck, and how badly']],
@@ -194,7 +195,8 @@ final class DemoSeeder extends Seeder
             ['type' => 'explainer', 'icons' => ['plug', 'bolt', 'glove', 'chip', 'check'], 'highlights' => ['unplug', 'five seconds', 'strap', 'edges', 'safe'],
                 'captions' => ['Shut down, switch off at the wall and unplug.', 'Hold the power button for five seconds to drain left-over power.', 'Clip the antistatic strap to bare metal on the case.', 'Hold memory by the edges, never the gold pins.', 'Now it is safe to work inside.']],
             ['type' => 'narration', 'script' => 'Inside a PC there is mains power, and parts that a tiny spark of static can kill. Two habits keep you and the PC safe.'],
-            ['type' => 'keypoints', 'items' => ['Shut down, switch off at the wall and unplug', 'Hold the power button for 5 seconds to drain left-over power', 'Wear an antistatic wrist strap clipped to the bare metal of the case', 'Hold memory modules by the edges, never the gold pins']],
+            ['type' => 'keypoints', 'items' => ['Shut down, switch off at the wall and unplug', 'Hold the power button for 5 seconds to drain left-over power', 'Wear an antistatic wrist strap clipped to the bare metal of the case', 'Hold memory modules by the edges, never the gold pins'],
+                'examples' => ['Pull the plug out of the wall: then you know it is off.', 'Count to five while you hold the button.', 'Clip it to the metal frame, not to the paint.', 'Hold it like a photo: by the sides.']],
             ['type' => 'text', 'body' => 'Static from your body can be thousands of volts. You will not feel it, but a memory module can be damaged and fail weeks later. That is why the strap matters even when nothing seems to happen.'],
             ['type' => 'check', 'prompt' => 'You must reseat a RAM module. What do you do first?', 'options' => ['Open the case and pull the module out', 'Shut down, switch off and unplug the PC', 'Put on the strap and start working with the PC on'], 'answer' => 1, 'explain' => 'Power off and unplugged comes first, every time. Then the strap.', 'outcome' => 'TS-2.2'],
             ['type' => 'check', 'prompt' => 'Where do you clip the antistatic strap?', 'options' => ['To a painted part of the case', 'To bare metal on the case', 'To the RAM module'], 'answer' => 1, 'explain' => 'Paint does not conduct. Bare metal lets the static drain safely.', 'outcome' => 'TS-2.2'],
@@ -202,9 +204,14 @@ final class DemoSeeder extends Seeder
             ['type' => 'try', 'activity_code' => 'TS-S01'],
         ],
         'TS-L03' => [
-            ['type' => 'narration', 'script' => 'The PC works again. Now tell the user what happened, in words they understand.'],
-            ['type' => 'keypoints', 'items' => ['Say what was wrong, without jargon', 'Say what you did', 'Ask them to try it while you are there', 'Close the ticket with the same words']],
-            ['type' => 'check', 'prompt' => 'Which explanation is best for a non-technical user?', 'options' => ['“The DIMM in slot A2 had a contact fault, so POST failed.”', '“One of the memory parts was loose, so the PC could not start. I put it back firmly and tested it. Can you log in for me?”', '“It is fixed now.”'], 'answer' => 1, 'explain' => 'Plain words, what you did, and a check that it works for them.', 'outcome' => 'TS-6.1'],
+            // SL-3 (Srini, 22 Dec 2026): a story, what to say and not to say, an example for every step, one question.
+            ['type' => 'narration', 'script' => 'Thandi’s PC would not start. You found a small memory part was loose and pushed it back in. The PC works again. Now you tell Thandi what happened, in words she understands.'],
+            ['type' => 'mistakes', 'wrongs' => ['“The DIMM in slot A2 had a contact fault, so POST failed.”', '“It’s fixed. Don’t worry about it.”'],
+                'rights' => ['“A small part inside was loose. I pushed it back in. Please switch it on while I’m here.”', '“A small part inside was loose. I fixed it. Can you log in for me, so we know it works?”'],
+                'whys' => ['Thandi doesn’t know these words. She feels lost.', 'She can’t tell if it really works, and you can’t either.']],
+            ['type' => 'keypoints', 'items' => ['Say what was wrong, in everyday words', 'Say what you did, in one short sentence', 'Let them try it while you are still there', 'Write the same words on the ticket'],
+                'examples' => ['“A small part inside was loose.”', '“I pushed it back in.”', '“Please switch it on now.”', '“Memory part loose. Pushed back in. User checked: works.”']],
+            ['type' => 'check', 'prompt' => 'Which one would Thandi understand best?', 'options' => ['“The DIMM in slot A2 had a contact fault, so POST failed.”', '“A small part inside was loose. I fixed it. Please try it now.”', '“It is fixed now.”'], 'answer' => 1, 'explain' => 'Simple words, what you did, and she can check it works.', 'outcome' => 'TS-6.1'],
         ],
     ];
 

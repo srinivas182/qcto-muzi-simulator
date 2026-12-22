@@ -71,11 +71,21 @@ first-language review.
 
 ### SL-3: lesson screens and content
 
-- Every lesson opens with its plan: "Watch or listen · Learn N steps · Answer 1 question", each with minutes.
-- New lesson blocks: **story** (a person and what happened), **say / don't say** (a bad and a good example, with why),
-  and **steps with an example** (each key point has the sentence or action that shows it).
-- One part on screen at a time, a big "Next" button, the question last with the reason for the right answer.
-- Technical Support's lessons get stories and examples; "Explaining the fix" is the model (preview).
+- Every lesson opens with its plan: "In this lesson (3 min): 1. Watch or listen · 2. Learn 4 points, each with an
+  example · 3. Answer 1 question · 4. Try it in a job", worked out from the lesson's own parts.
+- **One part on screen at a time** (web and app), "Part 2 of 4", a big "Next: the steps / a question / do and
+  don't…" button and Back. "Read to me" turns the pages as it reads.
+- **Every key point can carry an example** (the sentence to say, the thing to do), shown under the point in green,
+  editable in the Course Studio and translated like the points.
+- The existing "mistakes" block is the "say / don't say": the wrong way, the right way, and why.
+- **Content:** "Explaining the fix" rebuilt as the preview (Thandi's story, don't say / say, four steps each with what
+  to say, one question); "Logging a support request" and "Working safely inside a PC" and the seven Technical Support
+  lessons got an example for every key point.
+- **New programmes:** the AI that writes lessons now starts the intro from a real person with a problem and must give
+  an example for every tip.
+
+Report (22 Dec 2026): built as above; the separate "story" and "say / don't say" block types in the first draft of
+this spec were not needed (narration and mistakes already do it).
 
 ### SL-4: AI-built content on the server
 
