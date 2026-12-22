@@ -84,6 +84,8 @@ To reset automatically every night at 03:40 (Johannesburg time), set `DEMO_NIGHT
 
 A **production** server (answer **n** at install) has no demo data and refuses `demo:reset`. Create the first HQ account the same way.
 
+**A fresh start, HQ kept** (OPS-5). To remove every academy and HQ's test lists (sign-ups, demo requests, website questions) while keeping HQ's programmes, simulators, price list, settings and staff: `./deploy.sh backup`, then `./deploy.sh artisan providers:clean-start` (it lists), then `./deploy.sh artisan providers:clean-start --yes --providers=N`. Add `--demo` on a demo server to seed the sample academy again.
+
 ## 4. Everyday commands
 
 | Command | What it does |

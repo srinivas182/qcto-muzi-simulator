@@ -6,6 +6,7 @@ namespace Tests\Feature\Billing;
 
 use App\Billing\Invoicer;
 use App\Billing\PackageCatalogue;
+use App\Console\Commands\ProvidersCleanStart;
 use App\Models\BillingSetting;
 use App\Models\Package;
 use App\Models\Programme;
@@ -14,6 +15,7 @@ use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\Feature\Access\AccessTestCase;
 
 /**
@@ -78,7 +80,7 @@ final class ProvidersCleanStartTest extends AccessTestCase
         }, platform: true);
         $platform = fn (callable $f) => app(TenantContext::class)->runAs(null, $f, platform: true);
         $platform(function (): void {
-            DB::table('demo_requests')->insert(['id' => (string) \Illuminate\Support\Str::uuid(), 'name' => 'Test', 'email' => 't@example.test', 'academy' => 'Test Academy', 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('demo_requests')->insert(['id' => (string) Str::uuid(), 'name' => 'Test', 'email' => 't@example.test', 'academy' => 'Test Academy', 'created_at' => now(), 'updated_at' => now()]);
         });
         $this->assertSame(1, $platform(fn () => DB::table('demo_requests')->count()));
 
@@ -92,7 +94,7 @@ final class ProvidersCleanStartTest extends AccessTestCase
 
         $this->artisan('providers:clean-start', ['--yes' => true, '--providers' => '2'])->expectsOutputToContain('price list kept')->assertSuccessful();
         $this->assertSame(0, Tenant::withTrashed()->count());
-        foreach (array_keys(\App\Console\Commands\ProvidersCleanStart::TEST_LISTS) as $table) {
+        foreach (array_keys(ProvidersCleanStart::TEST_LISTS) as $table) {
             $this->assertSame(0, $platform(fn () => DB::table($table)->count()), $table);
         }
         $this->assertTrue(Package::query()->whereKey($kept->id)->exists()); // HQ's price list stays
