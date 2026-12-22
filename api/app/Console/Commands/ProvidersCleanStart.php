@@ -11,6 +11,7 @@ use App\Models\Programme;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -18,11 +19,16 @@ use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
- * CP-0 (Srini, 19 Dec 2026): a clean start before the centre plans. It removes every training provider (their people,
- * learners, classes, documents, invoices and uploaded files) and every package, then creates one fresh default
- * package per live programme. HQ's own work stays: programmes, courses, simulators, templates, HQ staff, the
- * price settings. Without --yes it only lists what would go.
+ * CP-0 (Srini, 19 Dec 2026): a clean start. It removes every training provider (their people, learners, classes,
+ * documents, invoices and uploaded files). HQ's own work stays: programmes, courses, simulators, templates, HQ staff,
+ * the price list (packages and seat prices), settings, integration keys and the audit log.
  *
+ * OPS-5 (Srini, 22 Dec 2026, "reset full demo data except HQ and do fresh demo"): it also clears HQ's lists that only
+ * hold test traffic: academy sign-ups, Book a Demo requests, Ask Julo questions and payment gateway events. The price
+ * list is now kept; --fresh-packages replaces it with one default package per live programme (CP-0's behaviour).
+ * --demo seeds the Ubuntu sample academy again afterwards (never in production). Without --yes it only lists.
+ *
+ *   ./deploy.sh backup                                    (first: an encrypted backup)
  *   ./deploy.sh artisan providers:clean-start             (list)
  *   ./deploy.sh artisan providers:clean-start --yes --providers=N   (N = the number listed, as a check)
  */
@@ -31,22 +37,40 @@ final class ProvidersCleanStart extends Command
     /** Default seat prices (rand per seat for a 12-month term), from HQ's Technical Support package of 19 Dec 2026. */
     public const BANDS = [10 => 250000, 50 => 210000, 200 => 180000];
 
-    protected $signature = 'providers:clean-start {--yes : Really delete} {--providers= : The number of providers listed, as a check}';
+    protected $signature = 'providers:clean-start {--yes : Really delete} {--providers= : The number of providers listed, as a check}
+        {--fresh-packages : Also replace the price list with one default package per live programme}
+        {--demo : Then seed the Ubuntu sample academy again (not in production)}';
 
-    protected $description = 'Delete every training provider and every package, then create fresh default packages';
+    protected $description = 'Delete every training provider and HQ\'s test lists (sign-ups, demo requests, website questions); HQ\'s work and price list stay';
+
+    /** OPS-5: HQ lists that hold only test traffic before launch; nothing in them belongs to HQ's own work. */
+    public const TEST_LISTS = ['signups' => 'academy sign-ups', 'demo_requests' => 'Book a Demo requests', 'website_questions' => 'Ask Julo questions', 'payment_events' => 'payment gateway events'];
 
     public function handle(TenantContext $context, PackageCatalogue $catalogue, AuditLogger $audit): int
     {
-        return $context->runAs(null, function () use ($catalogue, $audit): int {
+        $rc = $context->runAs(null, function () use ($catalogue, $audit): int {
             $tenants = Tenant::withTrashed()->orderBy('name')->get();
             $this->line('Training providers to delete: '.$tenants->count());
             foreach ($tenants as $t) {
                 $people = DB::table('users')->where('tenant_id', $t->id)->count();
                 $this->line("  - {$t->name} ({$t->slug}): {$people} people");
             }
-            $this->line('Packages to delete: '.Package::query()->count());
+            foreach (self::TEST_LISTS as $table => $label) {
+                $this->line(ucfirst($label).' to delete: '.DB::table($table)->count());
+            }
+            $freshPackages = (bool) $this->option('fresh-packages');
             $programmes = Programme::query()->where('status', 'active')->whereHas('versions', fn ($q) => $q->where('status', 'published'))->orderBy('title')->get();
-            $this->line('Fresh packages to create: '.$programmes->count().' ('.$programmes->pluck('title')->implode(', ').')');
+            if ($freshPackages) {
+                $this->line('Packages to delete: '.Package::query()->count());
+                $this->line('Fresh packages to create: '.$programmes->count().' ('.$programmes->pluck('title')->implode(', ').')');
+            } else {
+                $this->line('Price list kept: '.Package::query()->count().' packages');
+            }
+            if ($this->option('demo') && app()->isProduction()) {
+                $this->error('--demo never runs in production: the sample academy is for demo servers only. Leave out --demo.');
+
+                return self::FAILURE;
+            }
 
             if (! $this->option('yes')) {
                 $this->comment("Nothing deleted. To go ahead: providers:clean-start --yes --providers={$tenants->count()}");
@@ -77,14 +101,19 @@ final class ProvidersCleanStart extends Command
                 });
                 $this->line("  deleted {$t->name}");
             }
-            DB::transaction(function (): void {
-                DB::statement("SET LOCAL app.clean_start = 'on'");
-                DB::table('package_prices')->delete();
-                DB::table('packages')->delete();
-            });
-
+            $cleared = [];
+            foreach (array_keys(self::TEST_LISTS) as $table) {
+                $cleared[$table] = DB::table($table)->delete();
+            }
             $made = [];
-            foreach ($programmes as $p) {
+            if ($freshPackages) {
+                DB::transaction(function (): void {
+                    DB::statement("SET LOCAL app.clean_start = 'on'");
+                    DB::table('package_prices')->delete();
+                    DB::table('packages')->delete();
+                });
+            }
+            foreach ($freshPackages ? $programmes : [] as $p) {
                 $package = $catalogue->create([
                     'name' => "{$p->title}: simulators and courses, 12 months", 'programme' => $p->code,
                     'description' => 'Everything a class needs for a full year: every course, simulator, quiz and assessment.',
@@ -98,11 +127,17 @@ final class ProvidersCleanStart extends Command
                     $this->warn("  {$p->title}: left as a draft ({$e->getMessage()})");
                 }
             }
-            $audit->record('platform.clean_start', $actor, null, ['providers' => $tenants->count(), 'files' => $files, 'packages' => count($made)], $actor);
-            $this->info("Done: {$tenants->count()} providers and their {$files} files deleted; ".count($made).' fresh packages published.');
+            $audit->record('platform.clean_start', $actor, null, ['providers' => $tenants->count(), 'files' => $files, 'packages' => count($made), 'cleared' => $cleared], $actor);
+            $this->info("Done: {$tenants->count()} providers and their {$files} files deleted; ".array_sum($cleared).' test records cleared; '
+                .($freshPackages ? count($made).' fresh packages published.' : 'price list kept.'));
 
             return self::SUCCESS;
         }, platform: true);
+        if ($rc === self::SUCCESS && $this->option('yes') && $this->option('demo')) {
+            $this->call('db:seed', ['--class' => DemoSeeder::class, '--force' => true]); // the Ubuntu sample academy, fresh
+        }
+
+        return $rc;
     }
 
     /** Uploaded files that belong to the provider: every *_path column of its tables, and its own folders. */
