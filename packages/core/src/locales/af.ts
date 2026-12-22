@@ -6135,6 +6135,8 @@ const af: Messages = {
   'sl.plan.try': "Probeer dit in ’n werk",
   'sl.example': "Voorbeeld vir punt {n}",
   'sl.examplePh': "Wat om te sê of te doen, bv. “’n Klein deeltjie binne was los.”",
+  'shl.hardN': "{n} moeilik om te lees of te doen",
+  'shl.hard': "Moeilik vir ’n leerder om te lees of te doen (maak reg voor jy weer publiseer):",
 };
 
 export default af;

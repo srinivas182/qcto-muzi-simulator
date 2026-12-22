@@ -10,7 +10,8 @@ const good = { scene: 'pc-bench', pass_mark: 70, variants: [], job: null, steps:
 const broken = { scene: 'helpdesk-desk', pass_mark: 70, variants: [], job: null, steps: [{ ...base, id: 'tapit', type: 'tap', prompt: 'Tap the two-factor code.', target: 'mfa-enrol' }] };
 const health = (locked: boolean) => ({ data: { locked, programmes: [{ code: 'technical-support', title: 'Technical Support', simulators: [
   { id: 's1', code: 'TS-S01', title: 'A PC won’t boot', content: good, version: 1, edited: false, reports: 0 },
-  { id: 's2', code: 'TS-S33', title: 'Lost phone, new sign-in', content: broken, version: 3, edited: false, reports: 2 },
+  { id: 's2', code: 'TS-S33', title: 'Lost phone, new sign-in', content: broken, version: 3, edited: false, reports: 2,
+    reading: ['Step "note": picking up and putting down only works on the 3D bench. On a screen, use a tap, a typed answer or a choice.'] },
 ] }] } });
 
 describe('SC-1 simulator health', () => {
@@ -23,6 +24,9 @@ describe('SC-1 simulator health', () => {
     renderAt('/hq/simulators/health');
     expect(await screen.findByText('Simulators are locked')).toBeInTheDocument();
     expect(screen.getAllByText('2 open reports')).toHaveLength(2); // the total and the simulator's own badge
+    // SL-4: what a person would find hard to read or do, which the robot check can't see.
+    expect(screen.getByText('1 hard to read or do')).toBeInTheDocument();
+    expect(screen.getByText(/Step "note": picking up and putting down only works on the 3D bench/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Check all simulators' }));
     expect(await screen.findByText(/1 of 2 simulators have a step learners can't do/)).toBeInTheDocument();
     const ts = screen.getByRole('region', { name: 'Technical Support' });

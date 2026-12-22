@@ -6135,6 +6135,8 @@ const xh: Messages = {
   'sl.plan.try': "Zama emsebenzini",
   'sl.example': "Umzekelo wenqaku {n}",
   'sl.examplePh': "Into omawuyithethe okanye uyenze",
+  'shl.hardN': "{n} kunzima ukufunda okanye ukwenza",
+  'shl.hard': "Kunzima kumfundi ukufunda okanye ukwenza (lungisa ngaphambi kokupapasha kwakhona):",
 };
 
 export default xh;

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, Flag, Lock, LockOpen, PencilLine, PlayCircle, TriangleAlert } from 'lucide-react';
+import { BookOpenText, CircleCheck, Flag, Lock, LockOpen, PencilLine, PlayCircle, TriangleAlert } from 'lucide-react';
 import type { ScenarioContent } from '@simuwork/core';
 import { Badge, Button, Card, PageHeader, Skeleton, Switch, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
 
-type Sim = { id: string; code: string; title: string; content: ScenarioContent; version: number; edited: boolean; reports: number };
+type Sim = { id: string; code: string; title: string; content: ScenarioContent; version: number; edited: boolean; reports: number; /** SL-4 */ reading?: string[] };
 type Health = { locked: boolean; programmes: { code: string; title: string; simulators: Sim[] }[] };
 type Problem = { variant: string | null; step: string; problem: string };
 type Result = { checked: number; bad: Record<string, Problem[]> };
@@ -54,6 +54,7 @@ export default function SimulatorHealth() {
   const reports = all.reduce((n, s) => n + s.reports, 0);
   const edited = all.filter((s) => s.edited).length;
   const badCount = out ? Object.keys(out.bad).length : 0;
+  const hard = all.filter((s) => (s.reading?.length ?? 0) > 0).length;
 
   return (
     <div className="sw-in">
@@ -83,11 +84,13 @@ export default function SimulatorHealth() {
             <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
               <Link to="/hq/feedback"><Badge tone={reports > 0 ? 'danger' : 'neutral'}><Flag className="size-3" />{t('shl.reportsN', { n: reports })}</Badge></Link>
               {edited > 0 && <Badge tone="warning"><PencilLine className="size-3" />{t('shl.editedN', { n: edited })}</Badge>}
+              {/* SL-4: hard to read, or an action that does not fit its screen (picking up a note box). */}
+              <Badge tone={hard > 0 ? 'warning' : 'success'}><BookOpenText className="size-3" />{t('shl.hardN', { n: hard })}</Badge>
             </div>
           </Card>
 
           {data.programmes.map((p) => {
-            const rows = p.simulators.filter((s) => (out?.bad[s.id]?.length ?? 0) > 0 || s.reports > 0 || s.edited);
+            const rows = p.simulators.filter((s) => (out?.bad[s.id]?.length ?? 0) > 0 || s.reports > 0 || s.edited || (s.reading?.length ?? 0) > 0);
             const pBad = p.simulators.filter((s) => out?.bad[s.id]).length;
             return (
               <Card key={p.code} className="p-5" role="region" aria-label={p.title}>
@@ -108,6 +111,12 @@ export default function SimulatorHealth() {
                           {s.reports > 0 && <Link to="/hq/feedback"><Badge tone="danger"><Flag className="size-3" />{t('shl.reportsN', { n: s.reports })}</Badge></Link>}
                           {s.edited && <Badge tone="warning"><PencilLine className="size-3" />{t('shl.edited')}</Badge>}
                         </div>
+                        {(s.reading?.length ?? 0) > 0 && (
+                          <div className="mt-1 rounded-lg bg-[#FFF8EB] px-2.5 py-1.5 text-[13px] text-[#7A4B00]">
+                            <p className="font-semibold">{t('shl.hard')}</p>
+                            <ul className="mt-0.5 space-y-0.5">{s.reading!.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                          </div>
+                        )}
                         {out?.bad[s.id] && <ul className="mt-1 space-y-0.5 text-[13px] text-ink">{out.bad[s.id]!.map((x, i) => <li key={i}>{t('chk.step', { step: x.step, variant: x.variant ?? '-' })}: {x.problem}</li>)}</ul>}
                       </li>
                     ))}
