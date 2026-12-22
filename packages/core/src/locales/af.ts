@@ -6034,6 +6034,18 @@ const af: Messages = {
   'sim.reportSend': "Stuur verslag",
   'sim.reportSent': "Dankie. HK het jou verslag en sal dit regmaak.",
   'sim.reportFailed': "Kon nie stuur nie. Kontroleer jou verbinding en probeer weer.",
+  'nav.hq.websitequestions': "Webwerfvrae",
+  'wd.wq.title': "Webwerfvrae",
+  'wd.wq.lead': "Wat besoekers vir Ask Julo op die platform se webwerf gevra het, en die antwoord wat hulle gekry het. Niks oor wie gevra het, word gehou nie.",
+  'wd.wq.asked': "{n} vrae in die afgelope 30 dae",
+  'wd.wq.unanswered': "{n} kon Julo nie beantwoord nie",
+  'wd.wq.off': "Julo is af: voeg die KI-sleutel by in HK → Integrasies (of die maand se KI-begroting is opgebruik).",
+  'wd.wq.all': "Almal",
+  'wd.wq.onlyUnanswered': "Nie beantwoord nie",
+  'wd.wq.answered': "Beantwoord",
+  'wd.wq.notAnswered': "Nie op die webwerf nie",
+  'wd.wq.empty': "Nog geen vrae nie.",
+  'wd.wq.hint': "’n Vraag wat Julo nie kon beantwoord nie, is ’n gaping op die webwerf: voeg die antwoord by die regte bladsy.",
 };
 
 export default af;

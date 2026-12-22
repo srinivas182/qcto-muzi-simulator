@@ -69,6 +69,7 @@ return [
         ['id' => 'hq.review', 'section' => 'Tools', 'label' => 'Review queue', 'icon' => 'list-checks', 'path' => '/hq/review', 'permission' => 'content.review'],
         ['id' => 'hq.providers', 'section' => 'Business', 'label' => 'Training providers', 'icon' => 'building-2', 'path' => '/hq/providers', 'permission' => 'providers.view'],
         ['id' => 'hq.websites', 'section' => 'Business', 'label' => 'Academy websites', 'icon' => 'globe', 'path' => '/hq/websites', 'permission' => 'providers.view'], // WT-4
+        ['id' => 'hq.websitequestions', 'section' => 'Business', 'label' => 'Website questions', 'icon' => 'inbox', 'path' => '/hq/websitequestions', 'permission' => 'providers.view'], // LP-2
         ['id' => 'hq.signups', 'section' => 'Business', 'label' => 'Sign-ups', 'icon' => 'user-plus', 'path' => '/hq/signups', 'permission' => 'providers.manage'], // CP-3
         ['id' => 'hq.prices', 'section' => 'Business', 'label' => 'Price list', 'icon' => 'receipt', 'path' => '/hq/prices', 'permission' => 'packages.manage'], // CP-2
         // 19 Dec 2026: Packages left the menu: prices are set on the Price list (each seat price is kept as a package; history at /hq/packages).

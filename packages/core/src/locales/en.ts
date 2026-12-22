@@ -6032,6 +6032,18 @@ const en = {
   'sim.reportSend': "Send report",
   'sim.reportSent': "Thanks. HQ has your report and will fix it.",
   'sim.reportFailed': "Could not send. Check your connection and try again.",
+  'nav.hq.websitequestions': "Website questions",
+  'wd.wq.title': "Website questions",
+  'wd.wq.lead': "What visitors asked Ask Julo on the platform website, and the answer they got. Nothing about who asked is kept.",
+  'wd.wq.asked': "{n} questions in the last 30 days",
+  'wd.wq.unanswered': "{n} Julo could not answer",
+  'wd.wq.off': "Julo is off: add the AI key in HQ → Integrations (or the month's AI budget is used up).",
+  'wd.wq.all': "All",
+  'wd.wq.onlyUnanswered': "Not answered",
+  'wd.wq.answered': "Answered",
+  'wd.wq.notAnswered': "Not on the website",
+  'wd.wq.empty': "No questions yet.",
+  'wd.wq.hint': "A question Julo could not answer is a gap on the website: add the answer to the right page.",
 } as const;
 
 export type MessageKey = keyof typeof en;

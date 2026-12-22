@@ -59,6 +59,8 @@ footer a:hover,.nav .l a:hover{text-decoration:underline}
 .guides{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}.g{border-radius:18px;overflow:hidden;background:#fff;border:1px solid var(--line)}.g .c{height:130px;display:grid;place-items:center;font:700 44px Bricolage;color:#fff}.g .t{padding:20px}.g h3{font-size:19px}.g p{color:var(--ink2);font-size:14.5px;margin-top:6px}
 .g{display:block;color:inherit;transition:none}.g:hover h3{color:var(--brand)}
 @@media(max-width:980px){.guides{grid-template-columns:1fr}}
+.askb{position:fixed;right:20px;bottom:20px;z-index:20;display:inline-flex;gap:8px;align-items:center;background:var(--brand);color:#fff;font-weight:600;padding:12px 18px;border-radius:999px;box-shadow:0 14px 30px -10px rgba(75,69,214,.6)}
+@@media print{.askb{display:none}}
 @@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @yield('css')
 </style>
@@ -93,9 +95,10 @@ footer a:hover,.nav .l a:hover{text-decoration:underline}
 </div></section>
 @endunless
 </main>
+@if ($current !== 'ask' && ! $__env->hasSection('nodemo'))<a class="askb" href="/ask"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>Ask Julo</a>@endif
 <footer><div class="w"><div class="fc"><div><a class="logo" href="/" style="color:var(--ink)"><b>{{ $initials }}</b>{{ $name }}</a><p style="margin-top:14px;max-width:32ch">The platform for QCTO occupational training providers.</p></div>
 <div><h4>Who It's For</h4><p><a href="/training-providers">Training Providers</a></p><p><a href="/quality-bodies">Quality Bodies</a></p><p><a href="/learners">Learners</a></p></div>
-<div><h4>Platform</h4><p><a href="/pricing">Pricing</a></p><p><a href="/#programmes">Programmes</a></p><p><a href="/guides">Guides</a></p><p><a href="#demo">Book a Demo</a></p><p><a href="{{ $hq }}">Sign In</a></p></div>
+<div><h4>Platform</h4><p><a href="/pricing">Pricing</a></p><p><a href="/#programmes">Programmes</a></p><p><a href="/guides">Guides</a></p><p><a href="/ask">Ask Julo</a></p><p><a href="#demo">Book a Demo</a></p><p><a href="{{ $hq }}">Sign In</a></p></div>
 <div><h4>Contact</h4>@if ($email)<p><!--email_off--><a href="mailto:{{ $email }}">{{ $email }}</a><!--/email_off--></p>@endif @if ($whatsapp)<p><a href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp</a></p>@endif<p><a href="/privacy">Privacy (POPIA)</a></p><p><a href="/terms">Terms</a></p><p><a href="/quality-bodies/summary">Quality Bodies Summary</a></p></div></div>
 <div class="mcs"><span>© {{ date('Y') }} {{ $name }}</span><a href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a></div></div></footer>
 </body>

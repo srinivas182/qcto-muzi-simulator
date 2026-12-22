@@ -31,6 +31,8 @@ Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): voi
     Route::get('/guides', [SiteController::class, 'platform'])->name('site.platform.guides'); // LP-1c
     Route::get('/guides/{slug}', [SiteController::class, 'guide'])->where('slug', '[a-z0-9-]+')->name('site.platform.guide');
     Route::get('/quality-bodies/summary', [SiteController::class, 'platform'])->name('site.platform.summary');
+    Route::get('/ask', [SiteController::class, 'ask'])->name('site.platform.ask'); // LP-2
+    Route::post('/ask', [SiteController::class, 'ask'])->middleware('throttle:ask')->name('site.platform.ask.send');
     Route::get('/terms', [SiteController::class, 'legal'])->name('site.terms'); // OB-5b
     Route::get('/privacy', [SiteController::class, 'legal'])->name('site.privacy');
     Route::get('/sitemap.xml', [SiteController::class, 'sitemap'])->name('site.sitemap');

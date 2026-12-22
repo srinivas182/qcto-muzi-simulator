@@ -6034,6 +6034,18 @@ const zu: Messages = {
   'sim.reportSend': "Thumela umbiko",
   'sim.reportSent': "Siyabonga. I-HQ inombiko wakho futhi izowulungisa.",
   'sim.reportFailed': "Akukwazanga ukuthumela. Hlola uxhumano lwakho bese uzama futhi.",
+  'nav.hq.websitequestions': "Imibuzo yewebhusayithi",
+  'wd.wq.title': "Imibuzo yewebhusayithi",
+  'wd.wq.lead': "Lokho izivakashi ezikubuze u-Ask Julo kuwebhusayithi yenkundla, nempendulo abayitholile. Akukho lutho olugcinwayo mayelana nobuzile.",
+  'wd.wq.asked': "Imibuzo engu-{n} ezinsukwini ezingu-30 ezedlule",
+  'wd.wq.unanswered': "Engu-{n} uJulo akakwazanga ukuyiphendula",
+  'wd.wq.off': "UJulo uvaliwe: engeza ukhiye we-AI ku-HQ → Integrations (noma isabelomali se-AI senyanga siphelile).",
+  'wd.wq.all': "Konke",
+  'wd.wq.onlyUnanswered': "Akuphendulwanga",
+  'wd.wq.answered': "Kuphendulwe",
+  'wd.wq.notAnswered': "Akukho kuwebhusayithi",
+  'wd.wq.empty': "Ayikabikho imibuzo.",
+  'wd.wq.hint': "Umbuzo uJulo angakwazanga ukuwuphendula yigebe kuwebhusayithi: engeza impendulo ekhasini elifanele.",
 };
 
 export default zu;
