@@ -19,6 +19,7 @@ return [
         ['id' => 'admin.guide', 'section' => 'Curriculum', 'label' => 'Mentor guide', 'icon' => 'book-open', 'path' => '/admin/guide', 'permission' => 'catalogue.view'],
         ['id' => 'admin.learners', 'section' => 'People', 'label' => 'Learners', 'icon' => 'users', 'path' => '/admin/learners', 'permission' => 'learners.view'],
         ['id' => 'admin.applications', 'section' => 'People', 'label' => 'Applications', 'icon' => 'user-plus', 'path' => '/admin/applications', 'permission' => 'learners.manage'],
+        ['id' => 'admin.phonecheck', 'section' => 'People', 'label' => 'Phone numbers to fix', 'icon' => 'id-card', 'path' => '/admin/phonecheck', 'permission' => 'learners.manage'], // OPS-2
         ['id' => 'admin.cohorts', 'section' => 'People', 'label' => 'Classes', 'icon' => 'graduation-cap', 'path' => '/admin/cohorts', 'permission' => 'classes.view'],
         ['id' => 'admin.team', 'section' => 'People', 'label' => 'Staff', 'icon' => 'user-plus', 'path' => '/admin/team', 'permission' => 'staff.manage'], // CS-1
         ['id' => 'admin.roles', 'section' => 'People', 'label' => 'Roles', 'icon' => 'shield-check', 'path' => '/admin/roles', 'permission' => 'roles.manage_tenant'],
@@ -70,6 +71,7 @@ return [
         ['id' => 'hq.providers', 'section' => 'Business', 'label' => 'Training providers', 'icon' => 'building-2', 'path' => '/hq/providers', 'permission' => 'providers.view'],
         ['id' => 'hq.websites', 'section' => 'Business', 'label' => 'Academy websites', 'icon' => 'globe', 'path' => '/hq/websites', 'permission' => 'providers.view'], // WT-4
         ['id' => 'hq.websitequestions', 'section' => 'Business', 'label' => 'Website questions', 'icon' => 'inbox', 'path' => '/hq/websitequestions', 'permission' => 'providers.view'], // LP-2
+        ['id' => 'hq.phonecheck', 'section' => 'Business', 'label' => 'Phone number check', 'icon' => 'id-card', 'path' => '/hq/phonecheck', 'permission' => 'providers.view'], // OPS-2: counts only
         ['id' => 'hq.signups', 'section' => 'Business', 'label' => 'Sign-ups', 'icon' => 'user-plus', 'path' => '/hq/signups', 'permission' => 'providers.manage'], // CP-3
         ['id' => 'hq.prices', 'section' => 'Business', 'label' => 'Price list', 'icon' => 'receipt', 'path' => '/hq/prices', 'permission' => 'packages.manage'], // CP-2
         // 19 Dec 2026: Packages left the menu: prices are set on the Price list (each seat price is kept as a package; history at /hq/packages).

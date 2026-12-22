@@ -61,6 +61,7 @@ use App\Http\Controllers\Api\V1\Learn\PathController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learn\WalletController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
+use App\Http\Controllers\Api\V1\People\PhoneCheckController;
 use App\Http\Controllers\Api\V1\Platform\AddressSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AiSettingsController;
 use App\Http\Controllers\Api\V1\Platform\AvatarSettingsController;
@@ -396,6 +397,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::middleware('permission:learners.manage')->group(function (): void { // Sprint 10.3: applications from the website
                 Route::get('/applications', [ApplicationController::class, 'index'])->name('applications.index');
+                Route::get('/phone-check', [PhoneCheckController::class, 'index'])->name('phone-check.index'); // OPS-2
+                Route::post('/phone-check/fix-formats', [PhoneCheckController::class, 'fixFormats'])->middleware('throttle:10,1')->name('phone-check.fix-formats');
+                Route::put('/phone-check/{type}/{id}', [PhoneCheckController::class, 'update'])->where('type', 'learner|applicant|mentor')->whereUuid('id')->middleware('throttle:60,1')->name('phone-check.update');
                 Route::get('/openings', [OpeningController::class, 'index'])->name('openings.index'); // OB-7: learnership openings
                 Route::post('/openings', [OpeningController::class, 'store'])->middleware('throttle:30,1')->name('openings.store');
                 Route::patch('/openings/{opening}', [OpeningController::class, 'update'])->whereUuid('opening')->middleware('throttle:60,1')->name('openings.update');
@@ -950,6 +954,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/providers', [ProviderController::class, 'index'])->middleware('permission:providers.view')->name('providers.index');
             Route::get('/websites', [AcademyWebsitesController::class, 'index'])->middleware('permission:providers.view')->name('websites.index'); // WT-4
             Route::get('/website-questions', [WebsiteQuestionsController::class, 'index'])->middleware('permission:providers.view')->name('website-questions.index'); // LP-2
+            Route::get('/phone-check', [PhoneCheckController::class, 'summary'])->middleware('permission:providers.view')->name('phone-check.summary'); // OPS-2: counts only
             Route::get('/providers/{provider}', [ProviderController::class, 'show'])->whereUuid('provider')->middleware('permission:providers.view')->name('providers.show');
             Route::middleware('permission:providers.manage')->group(function (): void {
                 Route::post('/providers', [ProviderController::class, 'store'])->name('providers.store');
