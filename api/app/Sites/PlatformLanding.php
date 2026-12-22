@@ -25,7 +25,9 @@ final class PlatformLanding
     /** LP-1a: the platform website's pages, by path, and the view each one renders. */
     public const PAGES = ['/training-providers' => 'platform.providers', '/quality-bodies' => 'platform.quality', '/learners' => 'platform.learners', '/pricing' => 'platform.pricing',
         // LP-1b: the visitor's tools.
-        '/site-visit-check' => 'platform.check', '/your-numbers' => 'platform.numbers'];
+        '/site-visit-check' => 'platform.check', '/your-numbers' => 'platform.numbers',
+        // LP-1c: guides and the summary for quality bodies.
+        '/guides' => 'platform.guides', '/quality-bodies/summary' => 'platform.summary'];
 
     public function __construct(private readonly SimulatorGallery $gallery, private readonly ProviderSite $sites, private readonly TenantContext $context, private readonly WebsitePreview $preview) {}
 
@@ -56,6 +58,7 @@ final class PlatformLanding
 
         return [
             'name' => $name,
+            'domain' => (string) config('tenancy.platform_domain'),
             // LP-1a: the logo mark: the first letters of the first two words ("Julo Code Simulators" → "JC").
             'initials' => mb_strtoupper(implode('', array_map(fn (string $w) => mb_substr($w, 0, 1), array_slice(array_values(array_filter($words)), 0, 2)))) ?: 'S',
             'trial_cta' => $trialDays > 0 ? "Start a Free {$trialDays}-Day Trial" : 'Set Up Your Academy',

@@ -111,3 +111,22 @@ every page mobile responsive.
 | Self-service value before a sale | Done: self-check and own numbers |
 | "Contact us for pricing" | Done: exact price from HQ's list |
 | Emailing the checklist to the visitor | Proposed later (needs consent and a sender) |
+
+## LP-1c report (22 Dec 2026)
+
+- **Guides** at `/guides`: preparing for a QCTO site visit, running a learnership step by step, and POPIA for training
+  providers. Plain language, with the official sources linked (QCTO criteria and guides, a SETA grant policy, the
+  POPIA Act, the Information Regulator), and a note that it is general guidance, not legal advice. Shown on the home
+  page and in the footer.
+- **Summary for quality bodies** at `/quality-bodies/summary` and as a two-page A4 PDF
+  (`/platform-files/quality-bodies-summary.pdf`): who did what and when, attendance, identity, one evidence structure,
+  following one learner, data kept apart (row-level security), POPIA measures, and what the platform does not do.
+  Only what the product does today; no hosting or backup claims. The PDF is printed from the page with
+  `tools/platform-summary-pdf.mjs` (steps in the file).
+- Sitemap lists the guides; Caddy serves `/guides`, `/guides/*`, `/quality-bodies/summary` and `/platform-files/*`.
+
+| Gap | In this sprint |
+|---|---|
+| Quality bodies have nothing to file | Done: two-page summary, online and PDF |
+| Providers get no help before buying | Done: three guides with official sources |
+| More guides (EISA readiness, workplace logbooks, RPL) | Proposed later |

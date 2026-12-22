@@ -6,6 +6,7 @@ namespace Tests\Feature\Sites;
 
 use App\Models\BillingSetting;
 use App\Programmes\GuideImporter;
+use App\Sites\PlatformGuides;
 use App\Tenancy\TenantContext;
 use Tests\Feature\Access\AccessTestCase;
 
@@ -71,5 +72,30 @@ final class PlatformToolsTest extends AccessTestCase
         $this->fresh()->get(self::SITE.'/pricing?centres=1&seats[technical-support]=4')->assertOk()->assertSee('starts at 10 seats')->assertDontSee('Total for 12 months');
         // A made-up programme is not priced.
         $this->fresh()->get(self::SITE.'/pricing?centres=1&seats[nope]=4')->assertOk()->assertSee('not on sale')->assertDontSee('Total for 12 months');
+    }
+
+    public function test_lp1c_guides_and_the_quality_bodies_summary_with_its_pdf(): void
+    {
+        $this->fresh()->get(self::SITE.'/guides')->assertOk()->assertSee('Free guides for training providers.')
+            ->assertSee('href="/guides/qcto-site-visit"', false)->assertSee('href="/guides/running-a-learnership"', false)->assertSee('href="/guides/popia-for-providers"', false);
+        foreach (PlatformGuides::GUIDES as $slug => $g) {
+            $html = (string) $this->fresh()->get(self::SITE.'/guides/'.$slug)->assertOk()->assertSee($g['title'], false)
+                ->assertSee('Official sources')->assertSee('not legal advice')->assertSee('<form class="demo"', false)->getContent();
+            $this->assertMatchesRegularExpression('#<a href="https://[^"]+" rel="noopener">#', $html);
+            $this->assertStringNotContainsString('<script', $html);
+            $this->dump('lp-guide-'.$slug, $html);
+        }
+        $this->fresh()->get(self::SITE.'/guides/nope')->assertNotFound();
+        $this->fresh()->get('http://admin.simuwork.test/guides/qcto-site-visit')->assertNotFound();
+        $this->fresh()->get(self::SITE.'/sitemap.xml')->assertSee('https://simuwork.test/guides/popia-for-providers');
+        // The summary: online and as a PDF; the footer is locked on it too.
+        $this->fresh()->get(self::SITE.'/quality-bodies')->assertSee('href="/quality-bodies/summary"', false);
+        $this->fresh()->get(self::SITE.'/quality-bodies/summary')->assertOk()->assertSee('Traceable evidence for occupational programmes.')
+            ->assertSee('href="/platform-files/quality-bodies-summary.pdf"', false)
+            ->assertSee('<a href="https://www.mayuraconsultancy.com" rel="noopener">Developed and Maintained by Mayura Consultancy Services</a>', false);
+        // The PDF is printed from this page with the live name (see docs/sprints/lp-1-platform-website.md).
+        config(['app.name' => 'Julo Code Simulators']);
+        $this->dump('lp-summary-live', (string) $this->fresh()->get(self::SITE.'/quality-bodies/summary')->getContent());
+        $this->assertFileExists(public_path('platform-files/quality-bodies-summary.pdf'));
     }
 }
