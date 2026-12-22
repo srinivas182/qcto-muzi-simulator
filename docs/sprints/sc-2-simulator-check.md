@@ -16,7 +16,7 @@ the web. SC-2 checks the simulators the way a learner meets them: in a real brow
 
 - **HQ → Simulator health → Play:** any live simulator, exactly as learners get it (the live copy, every cause), in
   guided, practice or real-job mode, with Previous / Next to walk through all of them one by one.
-- **A browser player (`e2e/simplay.mjs`):** plays every simulator, every cause, at computer (1280 px) and phone (390 px)
+- **A browser player (`e2e/simplay.mjs`, full run `e2e/simplay-run.mjs`):** plays every simulator, every cause, at computer (1280 px) and phone (390 px)
   sizes, by tapping and typing what is on the screen. Guided mode marks the current step on the page (`data-sim-step`,
   target and answer), so the player follows the same path a learner does and reports any step whose button is missing,
   covered or does nothing, with a screenshot.

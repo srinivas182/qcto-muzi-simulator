@@ -1,7 +1,7 @@
 // SC-2 (Srini, 21 Dec 2026: "make sure we fix simulators before they login as student and test"): HQ plays a sample of
 // the live simulators in a real browser against the stack under test, on a computer and on a phone, the way a learner
 // does: every step is done by tapping or typing what is on the screen (guided mode marks the step on the page). The
-// full run over every simulator and every cause is `node e2e/simplay.mjs` (see the file).
+// full run over every simulator and every cause is `node e2e/simplay-run.mjs` (see the file).
 import { expect, test, type Page } from '@playwright/test';
 import { hq } from './playwright.config';
 // @ts-expect-error a plain JavaScript helper, shared with the standalone run
