@@ -4,17 +4,10 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Site\DemoController;
 use App\Http\Controllers\Site\SiteController;
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 // Sprint 10: providers' public websites, on each provider's own address. No sessions or cookies: nothing to track.
-// LP-1a (fixed 22 Dec 2026): the forms have their own counters. Unnamed limits share one count per visitor with the
-// pages they browsed, so a visitor who read a few pages was told "Too many requests" when booking a demo or applying.
-RateLimiter::for('site-apply', fn (Request $request) => Limit::perMinute(20)->by('site-apply|'.$request->ip()));
-RateLimiter::for('site-demo', fn (Request $request) => Limit::perMinute(10)->by('site-demo|'.$request->ip()));
-
+// LP-1a (fixed 22 Dec 2026): Apply and Book a Demo use their own limits (site-apply, site-demo: AppServiceProvider).
 Route::middleware(['tenant:optional', 'throttle:120,1'])->group(function (): void {
     Route::get('/', [SiteController::class, 'home'])->name('site.home');
     Route::get('/programmes/{slug}', [SiteController::class, 'programme'])->where('slug', '[a-z0-9-]+')->name('site.programme');
