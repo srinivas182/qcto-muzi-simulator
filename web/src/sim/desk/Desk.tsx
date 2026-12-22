@@ -210,7 +210,7 @@ function Console({ id, banner, prompt, commands, send }: { id: string; banner?: 
       <form className="mt-2 flex items-center gap-2" onSubmit={(e) => {
         e.preventDefault();
         if (v.trim() === '') return;
-        setLines((l) => [...l, `${prompt} ${v}`, runCommand(commands, v)].slice(-60));
+        setLines((l) => [...l, `${prompt} ${v}`, runCommand(commands, v, t)].slice(-60));
         send(id, v);
         setV('');
       }}>

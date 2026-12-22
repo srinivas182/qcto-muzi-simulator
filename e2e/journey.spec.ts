@@ -45,6 +45,11 @@ async function openOnPath(page: Page, kind: 'lessons' | 'simulators', name: RegE
   await contents.locator(`a[href*="/${kind}/"]`).filter({ hasText: name }).first().click();
 }
 
+/** SL-1: a simulator opens with the job story card; tap "Start the job" when it shows (conversations have none). */
+async function startJob(page: Page) {
+  await page.getByRole('button', { name: 'Start the job' }).click({ timeout: 6_000 }).catch(() => undefined);
+}
+
 /**
  * Start the open simulator as a real job. OB-6: a real job opens once the learner has passed a practice in its family,
  * and which scenario is the family's job differs per install, so when it is still locked the learner practises it
@@ -58,12 +63,14 @@ async function startRealJob(page: Page, play: () => Promise<void>) {
   if (await job.isDisabled()) {
     const url = page.url();
     await card('Practice').getByRole('button', { name: 'Start' }).click();
+    await startJob(page);
     await play();
     await expect(page.getByText('How it went')).toBeVisible();
     await page.goto(url.replace(/[?&]run=[^&]*/, ''));
     await expect(job).toBeEnabled({ timeout: 15_000 });
   }
   await job.click();
+  await startJob(page);
 }
 
 async function signIn(page: Page, base: string, email: string) {
@@ -191,6 +198,7 @@ test('the Simulator gallery: all 13 programmes have simulators that open and sta
     await admin.goto(`${provider}/admin/simulators`);
     await admin.getByRole('link', { name: new RegExp(title) }).click();
     await admin.getByRole('button', { name: 'Practice' }).click();
+  await startJob(admin);
     await expect(admin.getByText(/^Step 1 of \d+$/)).toBeVisible();
     await footerIsLocked(admin);
   }
@@ -302,6 +310,7 @@ test('desk apps: code until the tests pass, and plan a legal drone flight', asyn
   await admin.goto(`${provider}/admin/simulators`);
   await admin.getByRole('link', { name: /Write the VAT calculator/ }).click();
   await admin.getByRole('button', { name: 'Practice' }).click();
+  await startJob(admin);
   await admin.getByRole('button', { name: /TILL-41/ }).click();
   await admin.getByRole('button', { name: 'Run the tests and read which ones fail and why' }).click();
   await admin.getByRole('tab', { name: 'vat.js' }).click();
@@ -315,6 +324,7 @@ test('desk apps: code until the tests pass, and plan a legal drone flight', asyn
   await admin.goto(`${provider}/admin/simulators`);
   await admin.getByRole('link', { name: /Plan a roof inspection near an airfield/ }).click();
   await admin.getByRole('button', { name: 'Practice' }).click();
+  await startJob(admin);
   await admin.getByRole('button', { name: /JOB-88/ }).click();
   await admin.getByRole('button', { name: /Keep the whole route outside the zone/ }).click();
   await admin.getByRole('tab', { name: 'Flight plan' }).click();
@@ -335,6 +345,8 @@ test('website taster: a visitor plays a simulator without signing up', async ({ 
   await visitor.goto(`${provider}/`);
   await visitor.getByRole('link', { name: 'Try a simulator now (no sign-up)' }).first().click();
   await visitor.getByRole('button', { name: 'Show me how (guided)' }).click();
+  await expect(visitor.getByText('Your job')).toBeVisible(); // SL-1: the job story card first
+  await startJob(visitor);
   await expect(visitor.getByText(/^Step 1 of \d+$/)).toBeVisible();
   await expect(visitor.getByText('Do this:')).toBeVisible(); // guided: what to use next is spelled out and outlined
   await footerIsLocked(visitor);

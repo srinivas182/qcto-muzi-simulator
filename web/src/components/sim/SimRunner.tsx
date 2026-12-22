@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bell, BellOff, Box, CheckCircle2, Headset, Crosshair, MicOff, MousePointerClick, Speech, Clock, Hand, Lightbulb, MessageCircleQuestion, Rows3, Square, TriangleAlert, UserRound, Volume2, X } from 'lucide-react';
-import { shuffledOrder, simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText } from '@simuwork/core';
+import { shuffledOrder, simReducer, startRun, touchable, type RoleplayTurn, type ScenarioAudio, type ScenarioContent, type SimAction, type SimMode, type SimState, objectLabel, SCENE_INFO, deskText, guideLine, guideTarget, typedMoves, typedAdvice } from '@simuwork/core';
 import { Button, cx } from '../ui';
 import { dataSaver } from '../../lib/attempts';
 import { useI18n } from '../../lib/i18n';
@@ -209,14 +209,19 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
     dispatch({ type: 'tap', object, t: secondsSince(started.current) });
   };
   const choose = (index: number) => dispatch({ type: 'choose', index, t: secondsSince(started.current) });
+  // SL-1: what the learner last typed on this step, so a near miss can say exactly what to change.
+  const [lastTyped, setLastTyped] = useState<{ step: string; text: string } | null>(null);
+  // 'sw.brief.off' (like 'sw.tour.off') is for tests that start mid-job; the job story has its own tests.
+  const [briefed, setBriefed] = useState(() => { try { return localStorage.getItem('sw.brief.off') === '1'; } catch { return false; } });
   const typeIn = (object: string, text: string) => {
-    // SC-2: a step that asks to "tap" a box you type into (a work note, the command prompt) is done by writing in it
-    // and pressing Enter: tapping a text box does nothing, so learners were stuck on it.
-    if (step?.type === 'tap' && step.target === object && text.trim() !== '') { act(object); return; }
-    const a: SimAction = { type: 'type', object, text, t: secondsSince(started.current) };
-    const next = simReducer(s, a);
+    // SC-2 and SL-1: a step that asks to "tap" or "pick up" a box you type into (a work note, the command prompt) is
+    // done by writing in it and pressing Enter; the text becomes that move, scored as before.
+    const moves = typedMoves(content.scene, step, object, text, secondsSince(started.current));
+    if (step) setLastTyped({ step: step.id, text });
+    let next = s;
+    for (const a of moves) next = simReducer(next, a);
     if (next.feedback?.kind === 'wrong') setEffect({ kind: next.feedback.effect, key: now() });
-    dispatch(a);
+    for (const a of moves) dispatch(a);
   };
   // A step that can't be done on this screen (its target is missing or hidden): offer to move on.
   // (Loaded on demand: the check knows every desk screen, which most runs never need.)
@@ -275,14 +280,11 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
   }
   const missed = step ? misses[step.id] ?? 0 : 0;
   const help = guided || (!!step && step.type !== 'choose' && ((mode === 'practice' && (rescued[step.id] || missed >= 2)) || (mode === 'job' && missed >= 3)));
-  const target = !help || !step ? null
-    : step.type === 'place' ? (s.holding === step.target ? step.slot : step.target)
-      : step.type === 'choose' ? null : step.target;
-  const doThis = !help || !step ? null
-    : step.type === 'tap' ? t('sim.guide.tap', { name: named(step.target) })
-      : step.type === 'place' ? (s.holding === step.target ? t('sim.guide.put', { name: named(step.slot) }) : t('sim.guide.pick', { name: named(step.target) }))
-        : step.type === 'type' ? t('sim.guide.type', { text: step.answers[0] ?? '', name: named(step.target) })
-          : t('sim.guide.choose');
+  const target = !help || !step ? null : guideTarget(content.scene, step, s.holding);
+  const guide = !help || !step ? null : guideLine(content.scene, step, s.holding, named);
+  const doThis = guide ? t(guide.key, guide.values) : null;
+  // SL-1: the exact text to type is a button in guided help ("Type it"), so nobody copies it by hand.
+  const typeChip = help && step?.type === 'type' && step.answers[0] && step.answers[0] !== '*' ? step.answers[0] : null;
   const [showMe, setShowMe] = useState(0);
   const rescue = () => {
     if (!step) return;
@@ -405,13 +407,45 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
 
   // 20 Dec 2026 (Srini: "I need to scroll up to see Not quite"): in a conversation the feedback sits right under the
   // chat, next to the reply box, and it scrolls into view whenever it appears.
+  // SL-1: a mistake says what to change ("Put ping in front"), never only "Not quite". The step's own message comes
+  // first; for a typed answer that is nearly right, the advice says what is missing (with the answer only when help
+  // is on, so a real job is still a test).
+  const near = step.type === 'type' && lastTyped?.step === step.id ? typedAdvice(lastTyped.text, step.answers) : null;
+  const wrongText = s.feedback?.kind === 'wrong'
+    ? s.feedback.message || (near && help ? t(near.key, near.values) : step.type === 'type' ? t('sim.near.check') : t('sim.near.other'))
+    : '';
   const wrongBox = s.feedback?.kind === 'wrong' ? (
-    <div ref={wrongRef} role="alert" className="flex scroll-mt-24 items-start gap-3 rounded-xl border border-[#F5C2C3] bg-[#FDECEC] p-3 text-[14px] text-[#7F1D1D]">
-      <p className="flex-1"><b>{t('sim.wrong')} </b>{s.feedback.message}</p>
+    <div ref={wrongRef} role="alert" className="flex scroll-mt-24 flex-wrap items-start gap-3 rounded-xl border-2 border-[#F0C060] bg-[#FFF4DC] p-3 text-[15px] text-[#5C3B00]">
+      <p className="min-w-0 flex-1"><b className="text-[#9A5B00]">{t('sim.almost')} </b>{wrongText}</p>
+      {typeChip && step.type === 'type' && <Button size="sm" onClick={() => { dispatch({ type: 'dismiss' }); typeIn(step.target, typeChip); }}>{t('sim.typeIt')}</Button>}
       {mode === 'practice' && !guided && <Button size="sm" variant="secondary" onClick={() => { ask('why'); dispatch({ type: 'dismiss' }); }}>{t('sim.why')}</Button>}
       <Button size="sm" variant="secondary" onClick={() => dispatch({ type: 'dismiss' })}>{t('sim.ok')}</Button>
     </div>
   ) : null;
+
+  // SL-1: before the first step, the job as a story: who needs help, what the job is, the steps, how help works.
+  if (!briefed && !talk && !clockless && s.step === 0 && s.events.length === 0) {
+    const who = customer ?? content.job?.customer ?? null;
+    const first = (p: string) => (p.match(/^.*?[.!?](\s|$)/)?.[0] ?? p).trim();
+    return (
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-3" data-sim-brief>
+        {who && <div className="flex gap-3 rounded-2xl border border-line bg-surface p-4"><UserRound className="mt-0.5 size-6 shrink-0 text-brand" /><p className="text-[16px] leading-relaxed text-ink"><b className="block text-[13px] font-semibold text-muted">{t('sim.story.who')}</b>{who}</p></div>}
+        <div className="rounded-2xl border-2 border-brand bg-surface p-4">
+          <p className="text-[13px] font-bold uppercase text-brand">{t('sim.story.job')}</p>
+          <p className="mt-1 text-[14px] text-muted">{t('sim.story.steps', { n: s.steps.length, min: Math.max(1, content.job?.minutes ?? Math.ceil(s.steps.length * 1.2)) })}</p>
+          {guided && s.steps.length <= 10 && (<>
+            <p className="mt-3 text-[15px] font-semibold text-ink">{t('sim.story.youWill')}</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5 text-[15px] leading-relaxed text-ink">{s.steps.map((st) => <li key={st.id}>{first(st.prompt)}</li>)}</ol>
+          </>)}
+        </div>
+        <p className="rounded-xl bg-surface-2 px-3 py-2.5 text-[15px] text-ink">{t(guided ? 'sim.story.howGuided' : 'sim.story.howPractice')}</p>
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={() => setBriefed(true)}>{t('sim.story.start')}</Button>
+          <Button variant="ghost" icon={<X className="size-4" />} onClick={onQuit}>{t('sim.quit')}</Button>
+        </div>
+      </div>
+    );
+  }
 
   // SC-2: in guided mode (which already shows the answer) the step is marked on the page, so HQ's browser check
   // can play every simulator the way a learner would, by tapping what is on screen.
@@ -466,6 +500,12 @@ export function SimRunner({ content, mode, customer, variant, coach, roleplay, a
         <div className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-[#F59E0B] bg-[#FFF8E6] px-3 py-2.5 text-[15px] text-[#5C3B00]">
           <MousePointerClick aria-hidden className="size-5 shrink-0 text-[#B45309]" />
           <p className="min-w-0 flex-1" aria-live="polite"><b>{t('sim.guide.do')} </b>{doThis}</p>
+          {typeChip && step.type === 'type' && (
+            <button type="button" onClick={() => typeIn(step.target, typeChip)} aria-label={t('sim.typeItFor', { text: typeChip })}
+              className="inline-flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl border-[1.5px] border-dashed border-brand bg-brand-soft px-3 font-mono text-[16px] font-semibold text-ink sm:w-auto">
+              <span>{typeChip}</span><span className="rounded-lg bg-brand px-2.5 py-1 font-sans text-[13px] font-bold text-white">{t('sim.typeIt')}</span>
+            </button>
+          )}
           {target && view === '3d' && !desk && !talk && (
             <button type="button" onClick={() => setShowMe((n) => n + 1)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F59E0B] px-3 text-[13px] font-semibold text-[#1F1300] hover:bg-[#FBBF24]"><Crosshair className="size-4" />{t('sim.guide.showMe')}</button>
           )}

@@ -28,10 +28,18 @@ export async function playOne(page, url, sim) {
       if (!shown) return { ok: false, step: null, problem: errors[0] ? `page error: ${errors[0]}` : 'the play page did not open (the simulator list did not load)' };
     }
     // An engine kit never marks steps, so it is not waited for.
-    const opened = ENGINE.has(sim.kit) ? (await page.locator('[data-sim-root], main').first().waitFor({ timeout: 20_000 }).catch(() => undefined), null) : await Promise.race([
+    // SL-1: a simulator opens with the job story card; the learner taps "Start the job".
+    const brief = page.locator('[data-sim-brief]');
+    const race = () => Promise.race([
       root.first().waitFor({ timeout: sim.kit ? 20_000 : 4_000 }).then(() => 'runner'),
       page.locator('[data-sim-done]').waitFor({ timeout: sim.kit ? 20_000 : 4_000 }).then(() => 'done'),
+      brief.waitFor({ timeout: sim.kit ? 20_000 : 4_000 }).then(() => 'brief'),
     ]).catch(() => null);
+    let opened = ENGINE.has(sim.kit) ? (await page.locator('[data-sim-root], main').first().waitFor({ timeout: 20_000 }).catch(() => undefined), null) : await race();
+    if (opened === 'brief') {
+      await brief.getByRole('button', { name: 'Start the job' }).click();
+      opened = await race();
+    }
     // An engine kit draws its own screen (no step markers); a kit that is not known here is treated the same way.
     if (ENGINE.has(sim.kit) || (opened === null && !sim.kit)) {
       // An engine kit draws its own screen: it must open with no errors and show something to do.
