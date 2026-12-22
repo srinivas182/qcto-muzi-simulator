@@ -9,6 +9,7 @@ use App\Apply\IdReader;
 use App\Learning\ActivityCatalogue;
 use App\Learning\ScenarioContent;
 use App\Models\Application;
+use App\Models\BillingSetting;
 use App\Models\Centre;
 use App\Models\Cohort;
 use App\Models\CompanyAccess;
@@ -440,9 +441,9 @@ final class ProviderSiteTest extends AccessTestCase
     {
         config(['tenancy.contact_email' => 'hello@simuwork.test']);
         foreach (['http://simuwork.test/', 'http://www.simuwork.test/'] as $url) {
-            $page = $this->fresh()->get($url)->assertOk()->assertSee('Workplace practice for QCTO occupational programmes')
+            $page = $this->fresh()->get($url)->assertOk()->assertSee('Run your whole training business on one platform.')
                 ->assertSee('mailto:hello@simuwork.test', false)->assertSee('Technical Support')
-                ->assertSee('<a class="mcs" href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', false);
+                ->assertSee('<a href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', false);
             $this->assertStringNotContainsString('<script src', (string) $page->getContent());
         }
         $this->fresh()->get('http://admin.simuwork.test/')->assertRedirect('/sign-in');
@@ -450,6 +451,49 @@ final class ProviderSiteTest extends AccessTestCase
         // Once an academy publishes its site with the taster on, the landing page links to it.
         $this->publish();
         $this->fresh()->get('http://simuwork.test/')->assertOk();
+    }
+
+    public function test_lp1a_the_platform_website_has_its_five_pages_each_with_the_demo_form_and_the_locked_footer(): void
+    {
+        config(['tenancy.contact_email' => 'hello@simuwork.test']);
+        $pages = ['/' => 'Run your whole training business on one platform.', '/training-providers' => 'Ten stages. One record.',
+            '/quality-bodies' => 'Oversight is hard. Traceable evidence makes it easier.', '/learners' => 'From your application to your certificate.',
+            '/pricing' => 'Pay per programme, per learner seat.'];
+        foreach ($pages as $path => $headline) {
+            $html = (string) $this->fresh()->get('http://simuwork.test'.$path)->assertOk()->assertSee($headline, false)->getContent();
+            $this->assertStringContainsString('<form class="demo" method="post" action="/demo">', $html, $path);
+            $this->assertStringContainsString('<a href="https://www.mayuraconsultancy.com" rel="noopener">'.self::FOOTER.'</a>', $html, $path);
+            $this->assertStringNotContainsString('<script', $html, $path); // no JavaScript at all
+            $this->assertLessThan(60_000, strlen($html), $path);
+            // Title-case menu, with the page marked; every button goes somewhere.
+            foreach (['For Training Providers', 'For Quality Bodies', 'For Learners', 'Pricing', 'Sign In', 'Book a Demo'] as $item) {
+                $this->assertStringContainsString('>'.$item.'</a>', $html, "{$path}: {$item}");
+            }
+            $this->assertDoesNotMatchRegularExpression('/<a(?![^>]*href=)[^>]*>/', $html, "{$path}: a link that goes nowhere");
+            $this->assertStringNotContainsString('{{', $html, $path);
+            if (is_string(getenv('WT_DUMP')) && getenv('WT_DUMP') !== '') {
+                file_put_contents(getenv('WT_DUMP').'/lp'.str_replace('/', '-', $path === '/' ? '/home' : $path).'.html', $html);
+            }
+        }
+        // Real programmes and the live count; the sample academy figures say so.
+        $home = (string) $this->fresh()->get('http://simuwork.test/')->getContent();
+        $this->assertStringContainsString('id="programmes"', $home);
+        $this->assertStringContainsString('Sample academy data', $home);
+        // The trial button only when HQ allows academies to sign up themselves.
+        BillingSetting::current()->update(['public_signup' => false]);
+        $this->assertStringNotContainsString('-Day Trial', (string) $this->fresh()->get('http://simuwork.test/pricing')->getContent());
+        BillingSetting::current()->update(['public_signup' => true, 'trial_days' => 30]);
+        $this->fresh()->get('http://simuwork.test/pricing')->assertSee('Start a Free 30-Day Trial')->assertSee('href="https://admin.simuwork.test/start"', false);
+        // Only on the platform's own domain: an academy's site and HQ have none of these pages.
+        $this->publish();
+        foreach (array_keys($pages) as $path) {
+            if ($path !== '/') {
+                $this->fresh()->get($this->site($path))->assertNotFound();
+                $this->fresh()->get('http://admin.simuwork.test'.$path)->assertNotFound();
+            }
+        }
+        $this->fresh()->get('http://simuwork.test/sitemap.xml')->assertOk()->assertSee('https://simuwork.test/quality-bodies');
+        $this->fresh()->get('http://simuwork.test/robots.txt')->assertSee('Sitemap: https://simuwork.test/sitemap.xml');
     }
 
     public function test_ob1_book_a_demo_is_a_form_that_reaches_hq(): void
@@ -463,6 +507,10 @@ final class ProviderSiteTest extends AccessTestCase
         $form = ['name' => 'Lerato Dube', 'academy' => 'Bright Futures Academy', 'email' => 'lerato@bright.test', 'learners' => 120, 'message' => 'IT programmes', 'consent' => '1'];
         $this->fresh()->post('http://simuwork.test/demo', $form + ['t' => Crypt::encryptString((string) time())])->assertOk()->assertSee('Thank you. We will be in touch.'); // too fast: a bot
         $this->assertSame(0, DemoRequest::query()->count());
+        // LP-1a: a visitor who has read a few pages can still book (the form has its own counter).
+        foreach (range(1, 12) as $i) {
+            $this->fresh()->get('http://simuwork.test/'.(['', 'pricing', 'learners'][$i % 3]))->assertOk();
+        }
         $this->fresh()->post('http://simuwork.test/demo', $form + ['t' => Crypt::encryptString((string) (time() - 20))])->assertOk()->assertSee('Thank you. We will be in touch.');
         $this->assertSame(['Bright Futures Academy', 120], [DemoRequest::query()->value('academy'), DemoRequest::query()->value('learners')]);
         Notification::assertSentOnDemand(DemoRequested::class);

@@ -205,6 +205,16 @@ final class SiteController extends Controller
 
     public function sitemap(): Response
     {
+        if ($this->context->tenant() === null && in_array(TenantResolver::normaliseHost(request()->getHost()), [TenantResolver::platformDomain(), 'www.'.TenantResolver::platformDomain()], true)) {
+            // LP-1a: the platform website's own pages.
+            $base = 'https://'.TenantResolver::platformDomain();
+            $xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+            foreach (['/', ...array_keys(PlatformLanding::PAGES), '/privacy', '/terms'] as $u) {
+                $xml .= '<url><loc>'.e($base.$u).'</loc></url>';
+            }
+
+            return response($xml.'</urlset>', 200, ['Content-Type' => 'application/xml', 'Cache-Control' => 'public, max-age=3600']);
+        }
         [$tenant, $site] = $this->site();
         $base = 'https://'.DomainService::primaryHost($tenant);
         $urls = ['/', '/apply', '/employers', '/about', ...array_map(fn ($c) => '/centres/'.$c['slug'], (array) ($site['centre_pages'] ?? [])), ...array_map(fn ($p) => '/programmes/'.$p['slug'], $site['list']), ...Openings::taking()->map(fn ($o) => '/openings/'.$o->slug)->all()];
@@ -222,7 +232,7 @@ final class SiteController extends Controller
         $published = $tenant !== null ? $this->sites->live($tenant) !== null
             : in_array(TenantResolver::normaliseHost(request()->getHost()), [TenantResolver::platformDomain(), 'www.'.TenantResolver::platformDomain()], true);
         $body = $published
-            ? "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /learn\nDisallow: /hq\n".($tenant !== null ? 'Sitemap: https://'.DomainService::primaryHost($tenant)."/sitemap.xml\n" : '')
+            ? "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /learn\nDisallow: /hq\n".'Sitemap: https://'.($tenant !== null ? DomainService::primaryHost($tenant) : TenantResolver::platformDomain())."/sitemap.xml\n"
             : "User-agent: *\nDisallow: /\n";
 
         return response($body, 200, ['Content-Type' => 'text/plain']);
@@ -241,6 +251,18 @@ final class SiteController extends Controller
         }
 
         return null;
+    }
+
+    /** LP-1a: the platform website's other pages (bare domain and www. only; an academy's own site has none of them). */
+    public function platform(Request $request): Response
+    {
+        $host = TenantResolver::normaliseHost($request->getHost());
+        $platform = TenantResolver::platformDomain();
+        abort_unless($this->context->tenant() === null && ($host === $platform || $host === 'www.'.$platform), 404);
+        $view = PlatformLanding::PAGES['/'.ltrim($request->path(), '/')] ?? null;
+        abort_if($view === null, 404);
+
+        return $this->html(view($view, $this->landing->data())->render());
     }
 
     /** OB-5b: the academy's Terms of Use (/terms) or POPIA notice (/privacy), shown even before its website is published. */

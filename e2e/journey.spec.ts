@@ -352,7 +352,19 @@ test('every programme on the academy site has its own guided taster', async ({ b
 test('platform landing page: the bare domain tells providers what the platform does', async ({ browser }) => {
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(provider.replace('ubuntu.', 'www.'));
-  await expect(visitor.getByRole('heading', { name: 'Workplace practice for QCTO occupational programmes' })).toBeVisible();
-  await expect(visitor.getByRole('link', { name: 'Try a simulator now' }).first()).toHaveAttribute('href', /\/try$/);
+  await expect(visitor.getByRole('heading', { name: 'Run your whole training business on one platform.' })).toBeVisible();
   await expect(visitor.getByRole('link', { name: FOOTER })).toHaveAttribute('href', 'https://www.mayuraconsultancy.com');
+  // LP-1a: the five things a provider must get right are tabs that work without JavaScript.
+  await visitor.locator('label[for="five-paid"]').click();
+  await expect(visitor.getByRole('heading', { name: 'Get paid: tranches without the chase.' })).toBeVisible();
+  await visitor.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'For Learners' }).click();
+  await expect(visitor).toHaveURL(/\/learners$/);
+  await expect(visitor.getByRole('link', { name: 'Try a Simulator Now' }).first()).toHaveAttribute('href', /\/try$/);
+  // On a phone the menu opens and goes to every page.
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await phone.goto(provider.replace('ubuntu.', 'www.'));
+  await phone.getByLabel('Menu').click();
+  await phone.locator('.menu .panel').getByRole('link', { name: 'Pricing' }).click();
+  await expect(phone).toHaveURL(/\/pricing$/);
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

@@ -18,9 +18,13 @@ use Illuminate\Support\Str;
 /**
  * W7: the platform's own landing page on the bare domain (and www.): what the platform does for training
  * providers, the live programme list, and a link to a showcase academy's simulator taster.
+ * LP-1a: the platform website's pages (home, For Training Providers, For Quality Bodies, For Learners, Pricing).
  */
 final class PlatformLanding
 {
+    /** LP-1a: the platform website's pages, by path, and the view each one renders. */
+    public const PAGES = ['/training-providers' => 'platform.providers', '/quality-bodies' => 'platform.quality', '/learners' => 'platform.learners', '/pricing' => 'platform.pricing'];
+
     public function __construct(private readonly SimulatorGallery $gallery, private readonly ProviderSite $sites, private readonly TenantContext $context, private readonly WebsitePreview $preview) {}
 
     /** @return array<string, mixed> */
@@ -44,8 +48,15 @@ final class PlatformLanding
             }
         }
 
+        $name = (string) config('app.name');
+        $trialDays = BillingSetting::current()->trial_days;
+        $words = preg_split('/\s+/', trim($name)) ?: [];
+
         return [
-            'name' => (string) config('app.name'),
+            'name' => $name,
+            // LP-1a: the logo mark: the first letters of the first two words ("Julo Code Simulators" → "JC").
+            'initials' => mb_strtoupper(implode('', array_map(fn (string $w) => mb_substr($w, 0, 1), array_slice(array_values(array_filter($words)), 0, 2)))) ?: 'S',
+            'trial_cta' => $trialDays > 0 ? "Start a Free {$trialDays}-Day Trial" : 'Set Up Your Academy',
             'brand' => BrandingService::DEFAULTS,
             'programmes' => $programmes,
             'sims' => array_sum(array_column($programmes, 'sims')),
@@ -56,7 +67,7 @@ final class PlatformLanding
             'hq' => 'https://admin.'.config('tenancy.platform_domain').'/sign-in',
             // CP-5: "Start free trial" / "Get started" when HQ allows academies to sign up themselves.
             'start' => BillingSetting::current()->public_signup ? 'https://admin.'.config('tenancy.platform_domain').'/start' : null,
-            'trial_days' => BillingSetting::current()->trial_days,
+            'trial_days' => $trialDays,
             // OB-1: the demo form's timing token (a form sent in under 3 seconds is a bot)
             'form_t' => Crypt::encryptString((string) time()),
         ];

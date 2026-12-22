@@ -23,3 +23,5 @@ Photos are not used to suggest that the people shown endorse any academy.
 | business-women.jpg | https://www.pexels.com/photo/30690402/ | Ninthgrid |
 | team-meeting-tablet.jpg | https://www.pexels.com/photo/3869649/ | PICHA Stock |
 | platform-workbench.jpg | Screenshot of the Julo Code Simulators learning platform (our own) | Mayura Consultancy Services |
+
+`simulator-workbench.jpg` is a screenshot of our own 3D PC workbench simulator (not a stock photo), used on the platform website (LP-1).

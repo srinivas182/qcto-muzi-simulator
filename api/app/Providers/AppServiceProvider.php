@@ -45,6 +45,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // LP-1a: the website forms have their own counters (unnamed limits share one count per visitor with the pages
+        // they browsed). Defined here, not in routes/site.php: cached routes never run that file.
+        RateLimiter::for('site-apply', fn (Request $request) => Limit::perMinute(20)->by('site-apply|'.$request->ip()));
+        RateLimiter::for('site-demo', fn (Request $request) => Limit::perMinute(10)->by('site-demo|'.$request->ip()));
         // Brevo's email API (MAIL_MAILER=brevo, BREVO_API_KEY): for servers that send through Brevo without SMTP.
         Mail::extend('brevo', fn (array $config) => (new BrevoTransportFactory)->create(new Dsn('brevo+api', 'default', (string) ($config['key'] ?? ''))));
         // 20 Dec 2026: the email service's message id goes on the invitation, to find the email in Brevo's logs.
