@@ -45,10 +45,15 @@ export function Tour({ session }: { session: Session }) {
   const step = i === null ? null : steps[i] ?? null;
   useLayoutEffect(() => {
     if (!step) return;
-    const place = () => { const el = target(step); setRect(el ? el.getBoundingClientRect() : null); el?.scrollIntoView({ block: 'nearest' }); };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    // OB-8: scroll the menu item into view first, then measure it (measuring first left the spotlight where the
+    // item had been: "Attendance" lit nothing, "Reports" lit the academy name). Re-measure when anything scrolls.
+    const measure = () => { const el = target(step); setRect(el ? el.getBoundingClientRect() : null); };
+    target(step)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    measure();
+    const frame = requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
   }, [step]);
 
   const finish = useCallback(() => { setI(null); try { localStorage.setItem(key(session.user.id), 'done'); } catch { /* ignore */ } }, [session.user.id]);

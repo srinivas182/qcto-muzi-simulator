@@ -47,6 +47,7 @@ export default function StartAcademy() {
   const offer = useQuery({ queryKey: ['signup-offer', token ?? ''], retry: false, queryFn: async () => (await api<{ data: Offer }>(token ? `/signup/link/${token}` : '/signup/offer')).data });
 
   const [step, setStep] = useState<Step>('academy');
+  const [fieldErrors, setFieldErrors] = useState<ApiError | null>(null);
   const [academy, setAcademy] = useState({ name: '', slug: '', registration_number: '', accreditation_number: '', vat_number: '' });
   const [address, setAddress] = useState({ line1: '', line2: '', city: '', province: '', postal_code: '' });
   const [codes, setCodes] = useState({ email_code: '', phone_code: '', password: '', password_confirmation: '' });
@@ -89,7 +90,15 @@ export default function StartAcademy() {
       name: person.name, email: token ? null : person.email, phone: person.phone, ...codes, email_code: token ? null : codes.email_code, consents, payment: pay, website: site,
     } })).data,
     onSuccess: (d) => setDone(d),
-    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+    onError: (e) => {
+      toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
+      // OB-8: a wrong or expired code (or a detail from the first step) takes the person back to that step, with the
+      // message under the exact field, so it is clear which code it was.
+      if (e instanceof ApiError && Object.keys(e.errors).some((k) => ['email_code', 'phone_code', 'email', 'phone', 'name', 'password'].includes(k) || k.startsWith('academy.'))) {
+        setFieldErrors(e);
+        setStep('academy');
+      }
+    },
   });
 
   if (offer.isError || offer.data?.open === false) return <Shell><Card className="p-8 text-center text-[15px] text-muted">{t(offer.isError ? 'onb.gone' : 'onb.closed')}</Card></Shell>;
@@ -206,8 +215,8 @@ export default function StartAcademy() {
                 <div className="flex items-end">
                   <Button variant="secondary" icon={<Mail className="size-4" />} loading={sendCodes.isPending} disabled={!emailOk || !mobileOk} onClick={() => sendCodes.mutate()}>{t(sendCodes.isSuccess ? 'onb.resend' : 'onb.sendCodes')}</Button>
                 </div>
-                {!token && <Field label={t('onb.emailCode')} inputMode="numeric" autoComplete="one-time-code" placeholder={o.test_codes ? '123456' : undefined} value={codes.email_code} onChange={(e) => setCodes({ ...codes, email_code: e.target.value.replace(/\D/g, '').slice(0, 8) })} />}
-                <Field label={t('onb.phoneCode')} inputMode="numeric" autoComplete="one-time-code" placeholder={o.test_codes ? '123456' : undefined} value={codes.phone_code} onChange={(e) => setCodes({ ...codes, phone_code: e.target.value.replace(/\D/g, '').slice(0, 8) })} />
+                {!token && <Field label={t('onb.emailCode')} inputMode="numeric" autoComplete="one-time-code" placeholder={o.test_codes ? '123456' : undefined} value={codes.email_code} error={fieldErrors?.field('email_code')} onChange={(e) => { setFieldErrors(null); setCodes({ ...codes, email_code: e.target.value.replace(/\D/g, '').slice(0, 8) }); }} />}
+                <Field label={t('onb.phoneCode')} inputMode="numeric" autoComplete="one-time-code" placeholder={o.test_codes ? '123456' : undefined} value={codes.phone_code} error={fieldErrors?.field('phone_code')} onChange={(e) => { setFieldErrors(null); setCodes({ ...codes, phone_code: e.target.value.replace(/\D/g, '').slice(0, 8) }); }} />
                 {o.test_codes && <p className="text-[12px] text-muted sm:col-span-2">{t('onb.testCodes')}</p>}
                 <Field label={t('onb.password')} type="password" autoComplete="new-password" value={codes.password} onChange={(e) => setCodes({ ...codes, password: e.target.value })} />
                 <Field label={t('onb.password2')} type="password" autoComplete="new-password" error={pwMismatch ? t('onb.passwordMismatch') : undefined} value={codes.password_confirmation} onChange={(e) => setCodes({ ...codes, password_confirmation: e.target.value })} />

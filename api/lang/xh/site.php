@@ -168,4 +168,9 @@ return [
     'centre_phone' => 'Umnxeba',
     'centre_programmes' => 'Iinkqubo kweli ziko',
     'centre_none' => 'Sibuze ukuba zeziphi iinkqubo eziqala apha ngokulandelayo.',
+    // OB-8: the starter words of a new site (ProviderSite::defaults), in this language, until the academy writes its own.
+    'starter' => ['hero_headline' => 'Siqeqesha abantu abaqeshwa ngamashishini.', 'hero_subline' => ':name: iinkqubo zemisebenzi ezivunyiweyo ezinamava omsebenzi, kubafundi nakubaqeshi.',
+        'why' => [['Izifundo kwi-intanethi ngolwimi lwakho', 'Izifundo ezimfutshane kwifowuni yakho, ngesiNgesi, isiZulu, isiXhosa okanye isiBhulu.'], ['Ii-simulator zomsebenzi', 'Ziqhelise yonke imisebenzi yokwenyani ide ibe lula, phambi kokuba uyenze ngokwenyani.'], ['Imibuzo nenkqubela ephilayo', 'Wena nomqeqeshi wakho nibona kakuhle apho ukhoyo, veki nganye.'], ['Umqeqeshi, imini nobusuku', 'Ubambekile ebusuku? Buza ufumane impendulo ngamagama alula.']],
+        'faqs' => [['Ndiyayidinga ikhompyutha yam?', 'Hayi. Izifundo nee-simulator zisebenza kwi-smartphone. Iziko lethu linazo neekhompyutha.'], ['Ingaba inkqubo ivunyiwe?', 'Ewe. Iinkqubo zilandela ikharityhulam yemisebenzi ye-QCTO kwaye zikhokelela kuvavanyo lwangaphandle.']]],
+    'builder_note' => 'Amaqhosha neefomu (njengo-“Funda isazisi sam”) zisebenza kwiwebhusayithi yakho ephilayo, hayi apha.',
 ];

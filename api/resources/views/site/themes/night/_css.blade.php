@@ -25,7 +25,7 @@
 .t-night .j-faq summary::after{color:var(--glow)}
 .t-night .foot{background:#0C0E10;border-top:1px solid var(--line)}
 .t-night .row,.t-night .rows{border-color:var(--line)}
-.t-night input,.t-night select,.t-night textarea{background:#1A1E23;color:var(--ink);border-color:var(--line)}
+.t-night input,.t-night select,.t-night textarea{background:#1A1E23;color:var(--ink);border-color:var(--line)}.t-night:not(.is-home) input,.t-night:not(.is-home) select,.t-night:not(.is-home) textarea{background:#fff;color:var(--ink)}
 .t-night:not(.is-home){--paper:#fff;--ink:#1A2532;--ink2:#4A5868;--line:#D6DDE5;--mist:#EEF2F6;color-scheme:light}
-.t-night:not(.is-home) a{color:var(--p)}.t-night:not(.is-home) .top a,.t-night:not(.is-home) .foot a{color:#fff}
+.t-night:not(.is-home) a{color:var(--p)}.t-night:not(.is-home) .top a:not(.btn),.t-night:not(.is-home) .foot a{color:#fff}
 </style>

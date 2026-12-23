@@ -6135,6 +6135,8 @@ const en = {
   'sl.examplePh': "What to say or do, e.g. “A small part inside was loose.”",
   'shl.hardN': "{n} hard to read or do",
   'shl.hard': "Hard for a learner to read or do (fix before publishing again):",
+  'ob8.noLink': "No email after 5 minutes? Check your spam folder. If it still doesn’t come, this email may not be on an account: sign in with your mobile number, or ask your academy which email they have for you.",
+  'ob8.noLinkHq': "No email after 5 minutes? Check your spam folder. If it still doesn’t come, this email may not be on an HQ account: ask your Super Admin which email your account uses. Academies sign up at /start.",
 } as const;
 
 export type MessageKey = keyof typeof en;

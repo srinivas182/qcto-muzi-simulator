@@ -6137,6 +6137,8 @@ const xh: Messages = {
   'sl.examplePh': "Into omawuyithethe okanye uyenze",
   'shl.hardN': "{n} kunzima ukufunda okanye ukwenza",
   'shl.hard': "Kunzima kumfundi ukufunda okanye ukwenza (lungisa ngaphambi kokupapasha kwakhona):",
+  'ob8.noLink': "Akukho imeyile emva kwemizuzu emi-5? Jonga kwifolda yogaxekile. Ukuba ayifiki, le imeyile isenokungabikho kwi-akhawunti: ngena ngenombolo yakho yeselula, okanye ubuze i-akhademi yakho ukuba yeyiphi imeyile abanayo.",
+  'ob8.noLinkHq': "Akukho imeyile emva kwemizuzu emi-5? Jonga kwifolda yogaxekile. Ukuba ayifiki, le imeyile isenokungabikho kwi-akhawunti ye-HQ: buza uMlawuli oPhezulu ukuba yeyiphi imeyile esetyenziswa yi-akhawunti yakho. Ii-akhademi zibhalisa ku-/start.",
 };
 
 export default xh;
