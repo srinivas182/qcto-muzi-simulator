@@ -32,7 +32,7 @@
 @if ($themed)@include('site.themes._base')@include('site.themes.'.$layout.'._css')@endif
 </head>
 <body class="t-{{ $layout }}{{ $themed ? ' themed' : '' }}{{ ($bodyClass ?? '') !== '' ? ' '.$bodyClass : '' }}">
-@if ($preview)<div class="pv">Preview: only you can see this until you publish.</div>@endif
+@if ($preview)<div class="pv" role="note">Preview: only you can see this until you publish. {{-- OB-8 --}}{{ $t('builder_note') }}</div>@endif
 <header class="top"><div class="w">
   <a class="brand" href="{{ $u('/') }}">@if ($b['logo_url'])<img src="{{ $b['logo_url'] }}" alt="">@else<span class="mono" aria-hidden="true">{{ $initials }}</span>@endif<span>{{ $b['display_name'] }}</span></a>
   <nav class="nav" aria-label="Main">

@@ -202,10 +202,10 @@ final class SignupController extends Controller
         $test = OtpService::testCode();
         $ok = fn (string $to, string $code) => ($test !== null && hash_equals($test, trim($code))) || $otp->verify($to, 'signup', $code);
         if (! $ok($phone, (string) $data['phone_code'])) {
-            throw ValidationException::withMessages(['phone_code' => 'That code is not valid or has expired. Ask for a new one.']);
+            throw ValidationException::withMessages(['phone_code' => 'The code sent to your mobile number is not valid or has expired. Check the SMS, or tap Send codes again for a new one.']);
         }
         if ($link === null && ! $ok(mb_strtolower(trim((string) $data['email'])), (string) $data['email_code'])) {
-            throw ValidationException::withMessages(['email_code' => 'That email code is not valid or has expired. Ask for a new one.']);
+            throw ValidationException::withMessages(['email_code' => 'The code sent to your email is not valid or has expired. Check your inbox, or tap Send codes again for a new one.']);
         }
         $data['phone'] = $phone;
         $data['centres'] ??= [];

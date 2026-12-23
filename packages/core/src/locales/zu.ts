@@ -6137,6 +6137,8 @@ const zu: Messages = {
   'sl.examplePh': "Okufanele ukusho noma ukwenze",
   'shl.hardN': "{n} kunzima ukufunda noma ukwenza",
   'shl.hard': "Kunzima kumfundi ukufunda noma ukwenza (lungisa ngaphambi kokushicilela futhi):",
+  'ob8.noLink': "Ayikho i-imeyili ngemuva kwemizuzu emi-5? Bheka kufolda ye-spam. Uma ingafiki, le imeyili ingahle ingabi ku-akhawunti: ngena ngenombolo yakho yeselula, noma ubuze i-akhademi yakho ukuthi iyiphi i-imeyili abanayo.",
+  'ob8.noLinkHq': "Ayikho i-imeyili ngemuva kwemizuzu emi-5? Bheka kufolda ye-spam. Uma ingafiki, le imeyili ingahle ingabi ku-akhawunti ye-HQ: buza uMphathi Omkhulu ukuthi iyiphi i-imeyili esetshenziswa i-akhawunti yakho. Ama-akhademi abhalisa ku-/start.",
 };
 
 export default zu;

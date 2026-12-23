@@ -55,6 +55,34 @@ describe('CP-5 free trial and renewal', () => {
     expect(sent.website.layout).toBeTruthy();
   });
 
+  it('OB-8: a wrong or expired mobile code says which code, and goes back to the step with that field', async () => {
+    const message = 'The code sent to your mobile number is not valid or has expired. Check the SMS, or tap Send codes again for a new one.';
+    mockApi({
+      '/signup/offer': { data: offer },
+      '/signup/quote': { data: { lines: [], subtotal_cents: 0, vat_cents: 0, total_cents: 0, vat_rate: 15, months: 12, renews_on: '2028-04-01' } },
+      '/signup': () => new Response(JSON.stringify({ message, errors: { phone_code: [message] } }), { status: 422, headers: { 'Content-Type': 'application/json' } }),
+    });
+    renderAt('/start');
+    fireEvent.change(await screen.findByLabelText('Academy name'), { target: { value: 'Kasi' } });
+    fireEvent.change(await screen.findByLabelText('Your name (academy admin)'), { target: { value: 'Thandi Mokoena' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'owner@kasi.test' } });
+    await fillAcademyStep();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.change(screen.getByLabelText('Centre 1'), { target: { value: 'Soweto' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    const boxes = within(screen.getByRole('region', { name: 'Soweto' })).getAllByLabelText('Seats');
+    fireEvent.change(boxes[0]!, { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(await screen.findByLabelText('I accept the terms of service.'));
+    fireEvent.click(screen.getByLabelText(/I agree that my academy/));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start my free trial' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Start my free trial' }));
+    // Back on the first step, with the message under the mobile code (and in the toast).
+    expect(await screen.findByLabelText('Academy name')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText(message).length).toBeGreaterThanOrEqual(2));
+  });
+
   it('turns a trial into the paid plan from Plan & seats with changed seats', async () => {
     const plan: Plan = {
       renews_on: '2027-05-01', months_left: 1, trial: true, centre_year_cents: 1200000, bundle_credits: {}, pending: [],

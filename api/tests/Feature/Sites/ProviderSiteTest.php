@@ -160,6 +160,10 @@ final class ProviderSiteTest extends AccessTestCase
         $this->get($this->site('/?lang=zu'))->assertOk()->assertSee('Faka isicelo manje')->assertSee('lang="zu"', false)->assertSee(self::FOOTER);
         $this->fresh()->get($this->site('/apply'), ['Accept-Language' => 'af-ZA,af;q=0.9'])->assertSee('Lees my ID');
         $this->get($this->site('/?lang=xh'))->assertSee('Faka isicelo ngoku');
+        // OB-8: words the academy wrote itself are shown as written, in every language.
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->fresh()->publish(['hero' => ['headline' => 'Become an IT technician']]);
+        $this->get($this->site('/?lang=zu'))->assertSee('Become an IT technician');
     }
 
     public function test_drafts_stay_private_until_published_and_text_is_never_html(): void
@@ -171,7 +175,8 @@ final class ProviderSiteTest extends AccessTestCase
 
         $this->get($this->site())->assertSee('Live headline')->assertDontSee('New headline');
         $preview = $this->fresh()->get($this->url('/site/preview'), $this->bearer($this->admin))->assertOk();
-        $preview->assertSee('&lt;script&gt;alert(1)&lt;/script&gt; New headline', false)->assertDontSee('<script>alert(1)', false)->assertSee('noindex', false);
+        $preview->assertSee('&lt;script&gt;alert(1)&lt;/script&gt; New headline', false)->assertDontSee('<script>alert(1)', false)->assertSee('noindex', false)
+            ->assertSee('Buttons and forms (like “Read my ID”) work on your live site, not here.'); // OB-8
 
         // Only programmes the provider holds seats for; only uploaded pictures.
         $draft['programmes'][] = ['code' => 'drone-piloting-repairs'];
@@ -559,7 +564,11 @@ final class ProviderSiteTest extends AccessTestCase
                 file_put_contents(getenv('WT_DUMP').'/'.trim(str_replace(['/', '?', '='], '-', $path), '-').'.html', (string) $page->getContent());
             }
         }
-        $this->get($this->site('/?lang=zu'))->assertSee('Abaqashi')->assertSee('Faka isicelo ngemizuzu emibili');
+        $this->get($this->site('/?lang=zu'))->assertSee('Abaqashi')->assertSee('Faka isicelo ngemizuzu emibili')
+            // OB-8: the starter hero, why-us cards and questions in the visitor's language too.
+            ->assertSee('Siqeqesha abantu amabhizinisi abaqashayo.')->assertDontSee('We train the people businesses hire.')
+            ->assertSee('Ama-simulator omsebenzi')->assertSee('Ngidinga ikhompyutha yami?');
+        $this->get($this->site('/?lang=af'))->assertSee('Ons lei die mense op wat besighede aanstel.');
 
         // WT-1b: four more designs on the same page structure, each with its own fonts, and the locked footer.
         foreach (['editorial' => 'gelasio-600', 'vivid' => 'poppins-700', 'corporate' => 'montserrat-800', 'night' => 'bitter-700'] as $design => $font) {
@@ -574,7 +583,15 @@ final class ProviderSiteTest extends AccessTestCase
             if (is_string(getenv('WT_DUMP')) && getenv('WT_DUMP') !== '') {
                 file_put_contents(getenv('WT_DUMP').'/'.$design.'.html', $page);
             }
-            $this->get($this->site('/apply'))->assertOk()->assertSee('class="t-'.$design.' themed"', false);
+            $apply = (string) $this->get($this->site('/apply'))->assertOk()->assertSee('class="t-'.$design.' themed"', false)->getContent();
+            if ($design === 'night') {
+                // OB-8: on Night's light inner pages the header button keeps its own colours and the fields are light.
+                $this->assertStringContainsString('.t-night:not(.is-home) .top a:not(.btn)', $apply);
+                $this->assertStringContainsString('.t-night:not(.is-home) select', $apply);
+            }
+            if (is_string(getenv('WT_DUMP')) && getenv('WT_DUMP') !== '') {
+                file_put_contents(getenv('WT_DUMP').'/'.$design.'-apply.html', $apply);
+            }
         }
 
         // The older designs still work for academies that chose them.

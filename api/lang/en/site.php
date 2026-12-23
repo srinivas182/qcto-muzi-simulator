@@ -169,4 +169,9 @@ return [
     'centre_phone' => 'Phone',
     'centre_programmes' => 'Programmes at this centre',
     'centre_none' => 'Ask us which programmes start here next.',
+    // OB-8: the starter words of a new site (ProviderSite::defaults); other languages show theirs until the academy writes its own.
+    'starter' => ['hero_headline' => 'We train the people businesses hire.', 'hero_subline' => ':name: accredited occupational programmes with workplace experience built in, for learners and for employers.',
+        'why' => [['Online lessons in your language', 'Short lessons on your phone, in English, isiZulu, isiXhosa or Afrikaans.'], ['Workplace simulators', 'Practise every real task until it is easy, before you do it for real.'], ['Quizzes and live progress', 'You and your facilitator see exactly where you are, every week.'], ['A coach, day and night', 'Stuck late at night? Ask and get an answer in plain words.']],
+        'faqs' => [['Do I need my own computer?', 'No. The lessons and simulators work on a smartphone. Our centre has computers too.'], ['Is the programme accredited?', 'Yes. The programmes follow the QCTO occupational curriculum and lead to the external assessment.']]],
+    'builder_note' => 'Buttons and forms (like “Read my ID”) work on your live site, not here.',
 ];

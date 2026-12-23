@@ -168,4 +168,9 @@ return [
     'centre_phone' => 'Foon',
     'centre_programmes' => 'Programme by hierdie sentrum',
     'centre_none' => 'Vra ons watter programme volgende hier begin.',
+    // OB-8: the starter words of a new site (ProviderSite::defaults), in this language, until the academy writes its own.
+    'starter' => ['hero_headline' => 'Ons lei die mense op wat besighede aanstel.', 'hero_subline' => ':name: geakkrediteerde beroepsprogramme met werkplekervaring ingebou, vir leerders en vir werkgewers.',
+        'why' => [['Aanlyn lesse in jou taal', 'Kort lesse op jou foon, in Engels, isiZulu, isiXhosa of Afrikaans.'], ['Werkplek-simulators', 'Oefen elke regte taak totdat dit maklik is, voordat jy dit regtig doen.'], ['Vasvrae en lewendige vordering', 'Jy en jou fasiliteerder sien elke week presies waar jy is.'], ['’n Afrigter, dag en nag', 'Laat in die nag vas? Vra en kry ’n antwoord in eenvoudige woorde.']],
+        'faqs' => [['Het ek my eie rekenaar nodig?', 'Nee. Die lesse en simulators werk op ’n slimfoon. Ons sentrum het ook rekenaars.'], ['Is die program geakkrediteer?', 'Ja. Die programme volg die QCTO-beroepskurrikulum en lei na die eksterne assessering.']]],
+    'builder_note' => 'Knoppies en vorms (soos “Lees my ID”) werk op jou regstreekse webwerf, nie hier nie.',
 ];

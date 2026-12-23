@@ -27,7 +27,8 @@ export default function SignIn() {
   const [params] = useSearchParams();
   const hq = AREA === 'hq';
 
-  const [step, setStep] = useState<Step>(hq ? 'email' : 'phone');
+  // OB-8: "?with=email" opens the email tab (the phone tab is the default on academies; HQ signs in with email only).
+  const [step, setStep] = useState<Step>(hq || params.get('with') === 'email' ? 'email' : 'phone');
   // The full number (+country…) from the shared phone field, read the same way as at sign-up.
   const [fullPhone, setPhone] = useState('');
   const [sentTo, setSentTo] = useState('');

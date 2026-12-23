@@ -6,7 +6,7 @@
  * English ships whole with the app. The source stays one file per language (translators and the mobile app
  * see no change); the split happens when the web app is built.
  */
-export const LEARNER_PREFIXES = ['common', 'sl', 'nav', 'auth', 'm', 'home', 'lh', 'shell', 'palette', 'section', 'hold', 'lv', 'lp', 'jr', 'off', 'as', 'rw', 'ck', 'rep', 'ex', 'av', 'fc', 'rc', 'rush', 'tour', 'ask', 'lsec', 'lh2', 'cp', 'lh3', 'lq', 'lh4', 'ind'] as const;
+export const LEARNER_PREFIXES = ['common', 'sl', 'ob8', 'nav', 'auth', 'm', 'home', 'lh', 'shell', 'palette', 'section', 'hold', 'lv', 'lp', 'jr', 'off', 'as', 'rw', 'ck', 'rep', 'ex', 'av', 'fc', 'rc', 'rush', 'tour', 'ask', 'lsec', 'lh2', 'cp', 'lh3', 'lq', 'lh4', 'ind'] as const;
 
 /**
  * OB-5c (20 Dec 2026): joining, consent and the person's own account and sign-in settings ("account"). Loaded for
