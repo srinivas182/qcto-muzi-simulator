@@ -46,13 +46,24 @@ final class IdReader
                 $pages = glob($dir.'/page*.png') ?: [];
                 sort($pages);
             }
+            // OB-10 (Srini, 23 Dec 2026: real smart ID cards were not read): the back of a smart ID card carries the
+            // details in barcodes (PDF417: surname|names|sex|nationality|ID number|…; Code 39: the ID number). A barcode
+            // is read exactly, in about a second, so it is tried first on every page.
+            $numberOnly = null;
+            foreach ($pages as $page) {
+                $bar = $this->fromBarcodes($page);
+                if ($bar !== null && $bar['surname'] !== null) {
+                    return $bar;
+                }
+                $numberOnly ??= $bar;
+            }
             $digits = ['--psm', '11', '-c', 'tessedit_char_whitelist=0123456789 '];
             foreach ($pages as $n => $page) {
                 foreach ($this->variants($page, $dir.'/p'.$n) as $k => $image) {
                     // The page as it is gets the full passes (names too); the cleaned and turned copies look for the number.
                     foreach ($k === 0 ? [['--psm', '3'], ['--psm', '6'], ['--psm', '11']] : ($k === 1 ? [['--psm', '6'], $digits] : [$digits]) as $args) {
                         if (microtime(true) - $started > self::BUDGET) {
-                            return null;
+                            return $numberOnly;
                         }
                         $run = Process::timeout(30)->run(['tesseract', $image, 'stdout', ...$args, '-l', 'eng']);
                         if ($run->successful() && ($found = $this->found($run->output())) !== null) {
@@ -70,10 +81,53 @@ final class IdReader
                 }
             }
 
-            return null;
+            return $numberOnly;
         } finally {
             File::deleteDirectory($dir);
         }
+    }
+
+    /**
+     * OB-10: the details from an ID's barcodes, or null. A PDF417 from a smart ID card gives the surname, names and
+     * ID number; a Code 39 (smart card or green ID book) gives the number only. The number must pass its check digit.
+     *
+     * @return array{id_number: string, surname: string|null, first_names: string|null, date_of_birth: string, gender: string, citizenship: string}|null
+     */
+    private function fromBarcodes(string $image): ?array
+    {
+        $run = Process::timeout(20)->run(['python3', '-I', resource_path('bin/id_barcodes.py'), $image]);
+        $texts = $run->successful() ? json_decode($run->output(), true) : null;
+
+        return is_array($texts) && array_is_list($texts) ? self::barcodes(array_map('strval', $texts)) : null;
+    }
+
+    /**
+     * @param  list<string>  $texts  what the barcodes on one picture hold
+     * @return array{id_number: string, surname: string|null, first_names: string|null, date_of_birth: string, gender: string, citizenship: string}|null
+     */
+    public static function barcodes(array $texts): ?array
+    {
+        $best = null;
+        foreach ($texts as $text) {
+            $fields = array_map('trim', explode('|', $text));
+            foreach ($fields as $i => $field) {
+                $digits = preg_replace('/\s+/', '', $field) ?? '';
+                if (preg_match('/^\d{13}$/', $digits) !== 1 || ($parsed = SaIdNumber::parse($digits)) === null) {
+                    continue;
+                }
+                $parsed = (array) $parsed;
+                $named = count($fields) > 4 && $i >= 2; // PDF417: surname|names|… before the number
+                $read = ['id_number' => $digits, 'surname' => $named ? self::name(mb_strtoupper($fields[0])) : null,
+                    'first_names' => $named ? self::name(mb_strtoupper($fields[1])) : null,
+                    'date_of_birth' => (string) $parsed['date_of_birth'], 'gender' => (string) $parsed['gender'], 'citizenship' => (string) $parsed['citizenship']];
+                if ($read['surname'] !== null) {
+                    return $read;
+                }
+                $best ??= $read;
+            }
+        }
+
+        return $best;
     }
 
     /** @return array{id_number: string, surname: string|null, first_names: string|null, date_of_birth: string, gender: string, citizenship: string}|null */

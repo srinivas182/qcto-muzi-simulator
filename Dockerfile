@@ -26,7 +26,7 @@ FROM dunglas/frankenphp:1-php8.3-bookworm
 # OB-8 (23 Dec 2026): phpredis pinned. The newest release stopped building ("Cannot find php_phpser_api.h"),
 # which broke every image build; 6.2.0 is the last release that built here. Raise it deliberately, not by accident.
 RUN install-php-extensions pdo_pgsql pgsql redis-6.2.0 intl zip gd bcmath opcache pcntl \
- && apt-get update && apt-get install -y --no-install-recommends postgresql-client curl libcap2-bin poppler-utils antiword catdoc tesseract-ocr tesseract-ocr-eng ffmpeg \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-client curl libcap2-bin poppler-utils antiword catdoc tesseract-ocr tesseract-ocr-eng python3-zxing-cpp python3-pil ffmpeg \
     libreoffice-writer-nogui libreoffice-calc-nogui pdftk-java fonts-liberation fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/* \
  && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"

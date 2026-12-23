@@ -35,8 +35,8 @@ return [
     'fact_sims_label' => 'ama-simulator omsebenzi okuzijwayeza kuwo',
     // U7-3a: applying with a photo of the ID, and certified copies.
     'id_step_sub' => 'Qala ngesithombe se-ID yakho. Siyayifunda wena, ukuze ubhale kancane futhi kungabikho okubhalwe kabi.',
-    'f_id_photo' => 'Isithombe se-SA ID yakho (ingaphambili lekhadi noma ikhasi lesithombe lencwadi eluhlaza)',
-    'id_tips' => ['Beka i-ID iyisicaba etafuleni elimnyama, ekukhanyeni okuhle.', 'Khombisa wonke amakhona amane, kungabi nokucwebezela noma iminwe phezu kombhalo.', 'I-JPEG, PNG noma PDF, kuze kube ngu-8 MB.'],
+    'f_id_photo' => 'Isithombe se-SA ID yakho (ingemuva noma ingaphambili lekhadi, noma ikhasi lesithombe lencwadi eluhlaza)',
+    'id_tips' => ['Ikhadi likamazisi elihlakaniphile: isithombe sangemuva (uhlangothi olunamakhodi emigqa) sifundeka kangcono.', 'Beka i-ID iyisicaba etafuleni elimnyama, ekukhanyeni okuhle.', 'Khombisa wonke amakhona amane, kungabi nokucwebezela noma iminwe phezu kombhalo.', 'I-JPEG, PNG noma PDF, kuze kube ngu-8 MB.'],
     'id_read_btn' => 'Funda i-ID yami',
     'passport_instead' => 'Nginephasiphothi, hhayi i-SA ID',
     'sa_id_instead' => 'Nginayo i-SA ID',
