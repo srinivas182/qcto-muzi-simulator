@@ -237,6 +237,11 @@ final class ProviderSiteTest extends AccessTestCase
         $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => UploadedFile::fake()->createWithContent('id.txt', 'not a photo')])
             ->assertStatus(422)->assertSee('Upload a photo (JPEG or PNG) or a PDF of your ID');
 
+        // OB-10: the back of a smart ID card is read from its barcodes (an invented specimen card, not a real person).
+        $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => $photo('id-card-back.jpg')])
+            ->assertOk()->assertSee('number ending 9089')->assertSee('value="Thando James"', false)->assertSee('value="Specimen"', false);
+        Carbon::setTestNow(now()->addMinutes(11)); // the ID photo limit is 10 a visitor every 10 minutes
+
         $page = $this->fresh()->post($this->site('/apply/id'), ['programme' => 'technical-support', 'id_photo' => $photo('id-card.jpg')])
             ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('number ending 9087')->assertSee('value="Sipho John"', false)->assertSee('value="Ndlovu"', false)->getContent();
         $this->assertStringNotContainsString('8001015009087', (string) $page);

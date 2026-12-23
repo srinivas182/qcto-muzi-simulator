@@ -35,8 +35,8 @@ return [
     'fact_sims_label' => 'werksimulators om op te oefen',
     // U7-3a: applying with a photo of the ID, and certified copies.
     'id_step_sub' => 'Begin met \'n foto van jou ID. Ons lees dit vir jou, sodat jy minder tik en niks verkeerd gespel word nie.',
-    'f_id_photo' => 'Foto van jou SA ID (slimkaart voorkant of groen ID-boek se fotobladsy)',
-    'id_tips' => ['Sit die ID plat op \'n donker tafel, in goeie lig.', 'Wys al vier hoeke, sonder glans of vingers oor die teks.', 'JPEG, PNG of PDF, tot 8 MB.'],
+    'f_id_photo' => 'Foto van jou SA ID (slimkaart agter- of voorkant, of groen ID-boek se fotobladsy)',
+    'id_tips' => ['Slim ID-kaart: ’n foto van die agterkant (die kant met die strepieskodes) lees die beste.', 'Sit die ID plat op \'n donker tafel, in goeie lig.', 'Wys al vier hoeke, sonder glans of vingers oor die teks.', 'JPEG, PNG of PDF, tot 8 MB.'],
     'id_read_btn' => 'Lees my ID',
     'passport_instead' => 'Ek het \'n paspoort, nie \'n SA ID nie',
     'sa_id_instead' => 'Ek het \'n SA ID',

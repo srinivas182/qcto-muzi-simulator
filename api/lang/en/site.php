@@ -36,8 +36,8 @@ return [
     'fact_sims_label' => 'job simulators to practise on',
     // U7-3a: applying with a photo of the ID, and certified copies.
     'id_step_sub' => 'Start with a photo of your ID. We read it for you, so you type less and nothing is spelt wrong.',
-    'f_id_photo' => 'Photo of your SA ID (smart card front or green ID book photo page)',
-    'id_tips' => ['Put the ID flat on a dark table, in good light.', 'Show all four corners, with no glare or fingers over the text.', 'JPEG, PNG or PDF, up to 8 MB.'],
+    'f_id_photo' => 'Photo of your SA ID (smart card back or front, or green ID book photo page)',
+    'id_tips' => ['Smart ID card: a photo of the back (the side with the barcodes) reads best.', 'Put the ID flat on a dark table, in good light.', 'Show all four corners, with no glare or fingers over the text.', 'JPEG, PNG or PDF, up to 8 MB.'],
     'id_read_btn' => 'Read my ID',
     'passport_instead' => 'I have a passport, not an SA ID',
     'sa_id_instead' => 'I have an SA ID',
