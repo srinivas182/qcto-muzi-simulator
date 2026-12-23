@@ -23,7 +23,9 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-scr
 
 # --- 3. Runtime ---------------------------------------------------------------------------------------------
 FROM dunglas/frankenphp:1-php8.3-bookworm
-RUN install-php-extensions pdo_pgsql pgsql redis intl zip gd bcmath opcache pcntl \
+# OB-8 (23 Dec 2026): phpredis pinned. The newest release stopped building ("Cannot find php_phpser_api.h"),
+# which broke every image build; 6.2.0 is the last release that built here. Raise it deliberately, not by accident.
+RUN install-php-extensions pdo_pgsql pgsql redis-6.2.0 intl zip gd bcmath opcache pcntl \
  && apt-get update && apt-get install -y --no-install-recommends postgresql-client curl libcap2-bin poppler-utils antiword catdoc tesseract-ocr tesseract-ocr-eng ffmpeg \
     libreoffice-writer-nogui libreoffice-calc-nogui pdftk-java fonts-liberation fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/* \
