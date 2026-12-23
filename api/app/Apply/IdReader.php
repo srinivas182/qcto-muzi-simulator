@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 final class IdReader
 {
     /** Seconds spent trying before giving up (the applicant is waiting). */
-    private const BUDGET = 15;
+    private const BUDGET = 25; // OB-9: real phone photos (12 MP, glare) needed more than 15 s on the 2-core server
 
     /** 20 Dec 2026: why the last read failed: a 13-digit number was found but its check digit is wrong (a sample ID). */
     public ?string $problem = null;
@@ -94,19 +94,34 @@ final class IdReader
      */
     private function variants(string $image, string $base): \Generator
     {
-        yield $image;
         $raw = @file_get_contents($image);
         $img = $raw !== false ? @imagecreatefromstring($raw) : false;
         if ($img === false) {
+            yield $image;
+
             return;
         }
-        $w = imagesx($img);
-        if ($w < 1600) { // small photos: enlarge so the digits are big enough to read
-            $scaled = imagescale($img, 1800, (int) round(imagesy($img) * 1800 / max(1, $w)), IMG_BICUBIC);
-            if ($scaled !== false) {
-                $img = $scaled;
-            }
+        // OB-9 (Srini, 23 Dec 2026: real IDs from friends were not read): a phone photo is turned the way the camera
+        // held it, and a 12-megapixel photo is brought down to about 2400 pixels first: tesseract reads ID print best
+        // at that size and is several times faster, so every pass fits in the time.
+        $upright = self::upright($img, $image);
+        $w = imagesx($upright);
+        $h = imagesy($upright);
+        $long = max($w, $h);
+        if ($upright === $img && $long <= 2600) {
+            yield $image; // already a good size and the right way up: read it as it is first
         }
+        $img = $upright;
+        if ($long > 2600) {
+            $scaled = imagescale($img, (int) round($w * 2400 / $long), (int) round($h * 2400 / $long), IMG_BICUBIC);
+            $img = $scaled !== false ? $scaled : $img;
+        } elseif ($w < 1600) { // small photos (a WhatsApp copy): enlarge so the digits are big enough to read
+            $scaled = imagescale($img, 1800, (int) round($h * 1800 / max(1, $w)), IMG_BICUBIC);
+            $img = $scaled !== false ? $scaled : $img;
+        }
+        $first = "{$base}-as-is.png";
+        imagepng($img, $first, 1);
+        yield $first;
         imagefilter($img, IMG_FILTER_GRAYSCALE);
         imagefilter($img, IMG_FILTER_CONTRAST, -35);
         foreach ([0, 90, 270, 180] as $deg) {
@@ -118,6 +133,24 @@ final class IdReader
             imagepng($turned, $file, 1);
             yield $file;
         }
+        // OB-9: glare and a pale background: much stronger contrast and a sharpen, then the digits pass again.
+        imagefilter($img, IMG_FILTER_CONTRAST, -60);
+        imageconvolution($img, [[-1, -1, -1], [-1, 16, -1], [-1, -1, -1]], 8, 0);
+        $file = "{$base}-strong.png";
+        imagepng($img, $file, 1);
+        yield $file;
+    }
+
+    /** The photo the way the camera held it (EXIF orientation), when the photo says so. */
+    private static function upright(\GdImage $img, string $path): \GdImage
+    {
+        $exif = function_exists('exif_read_data') ? @exif_read_data($path) : false;
+        $turn = match (is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1) {
+            3 => 180, 6 => 270, 8 => 90, default => 0
+        };
+        $turned = $turn === 0 ? $img : imagerotate($img, $turn, 0);
+
+        return $turned !== false ? $turned : $img;
     }
 
     /** Whether the text holds 13 digits in a row that are not a valid SA ID number (a specimen or a mistyped sample). */
