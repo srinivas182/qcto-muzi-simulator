@@ -92,7 +92,7 @@ describe('app shell', () => {
       if (path === '/tenant') return new Response(JSON.stringify({ data: { branding: s.tenant!.branding } }), { status: 200 });
       if (path === '/session') return signedIn ? new Response(JSON.stringify({ data: s })) : new Response('{}', { status: 401 });
       if (path === '/auth/login') {
-        expect(JSON.parse(String(init?.body))).toEqual({ email: 'nomsa@ubuntuskills.co.za', password: 'correct-horse' });
+        expect(JSON.parse(String(init?.body))).toEqual({ email: 'nomsa@ubuntuskills.co.za', password: 'correct-horse', device_id: expect.any(String) });
         expect(((init?.headers ?? {}) as Record<string, string>)['X-Requested-With']).toBe('XMLHttpRequest');
         signedIn = true;
         return new Response(JSON.stringify({ token_type: 'cookie', user: s.user }));

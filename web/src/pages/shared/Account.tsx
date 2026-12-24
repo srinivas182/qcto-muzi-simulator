@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Mail, Smartphone } from 'lucide-react';
+import { KeyRound, Laptop, Mail, Smartphone } from 'lucide-react';
 import { Badge, Button, Card, Field, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -29,6 +29,7 @@ export default function Account() {
           )}
           <EmailCard current={m.email} />
           <PasswordCard has={m.has_password} />
+          <DevicesCard />
         </div>
       )}
     </div>
@@ -91,6 +92,50 @@ function PasswordCard({ has }: { has: boolean }) {
         {has && <Field label={t('acct.current')} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
         <Field label={t('acct.new')} hint={t('acct.newHint')} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
         <Button loading={save.isPending} disabled={next.length < 10 || (has && current === '')} onClick={() => save.mutate()}>{t('acct.savePassword')}</Button>
+      </div>
+    </Card>
+  );
+}
+
+type Device = { id: number | string; device: string; last_used_at: string | null; created_at: string | null; current: boolean };
+
+/** SEC-1a: where this account is signed in, with "sign out" per device and "sign out everywhere else". */
+function DevicesCard() {
+  const { t, locale } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['auth-sessions'], queryFn: async () => (await api<{ data: Device[] }>('/auth/sessions')).data });
+  const done = () => void qc.invalidateQueries({ queryKey: ['auth-sessions'] });
+  const one = useMutation({ mutationFn: (id: Device['id']) => api(`/auth/sessions/${id}`, { method: 'DELETE' }), onSuccess: () => { toast(t('acct.deviceOut')); done(); }, onError: (e) => toast(err(e, t('common.error')), 'error') });
+  const others = useMutation({
+    mutationFn: () => api<{ data: { signed_out: number } }>('/auth/sessions/sign-out-others', { method: 'POST' }),
+    onSuccess: (r) => { toast(t('acct.othersOut', { n: r.data.signed_out })); done(); },
+    onError: (e) => toast(err(e, t('common.error')), 'error'),
+  });
+  const list = q.data ?? [];
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+  return (
+    <Card className="flex items-start gap-3 p-5" data-devices>
+      <Laptop className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+      <div className="min-w-0 flex-1 space-y-3">
+        <p className="font-semibold text-ink">{t('acct.devices')}</p>
+        <p className="text-[13px] text-muted">{t('acct.devicesHint')}</p>
+        {q.isPending ? <Skeleton className="h-16" /> : (
+          <ul className="divide-y divide-line rounded-xl border border-line">
+            {list.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-medium text-ink">{d.device}{d.current && <Badge tone="success" className="ml-2">{t('acct.thisDevice')}</Badge>}</p>
+                  <p className="text-[12px] text-muted">{t('acct.lastUsed', { when: when(d.last_used_at ?? d.created_at) })}</p>
+                </div>
+                {!d.current && <Button size="sm" variant="secondary" loading={one.isPending && one.variables === d.id} onClick={() => one.mutate(d.id)}>{t('acct.signOutDevice')}</Button>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {list.some((d) => !d.current) && (
+          <Button variant="danger" loading={others.isPending} onClick={() => others.mutate()}>{t('acct.signOutOthers')}</Button>
+        )}
       </div>
     </Card>
   );

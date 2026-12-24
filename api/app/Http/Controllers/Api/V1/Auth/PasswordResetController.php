@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Identity\PasswordResetService;
+use App\Identity\PasswordRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,7 +26,7 @@ final class PasswordResetController extends Controller
     {
         $data = $request->validate([
             'token' => ['required', 'string', 'max:100'],
-            'password' => ['required', 'string', 'min:10', 'max:200', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', PasswordRules::rule()],
         ]);
         $this->resets->reset($data['token'], $data['password']);
 

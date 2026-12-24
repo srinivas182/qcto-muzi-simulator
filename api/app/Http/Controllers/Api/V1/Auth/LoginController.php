@@ -89,6 +89,11 @@ final class LoginController extends Controller
             throw ValidationException::withMessages(['email' => 'The email or password is incorrect.']);
         }
 
+        // SEC-1a: after "This wasn't me", the password works again only once a new one is chosen.
+        if ($user->password_locked_at !== null) {
+            throw ValidationException::withMessages(['email' => 'For your safety, this password was locked after an unknown sign-in. Choose a new password with "Forgot password".']);
+        }
+
         RateLimiter::clear($limiterKey);
 
         return response()->json($this->auth->complete($user, ...$this->device($request)));
@@ -124,12 +129,13 @@ final class LoginController extends Controller
         return $phone;
     }
 
-    /** @return array{0: string, 1: string} device name and client type */
+    /** @return array{0: string, 1: string, 2: string|null} device name, client type and the device's own id (SEC-1a) */
     private function device(Request $request): array
     {
         $client = $request->input('client') === 'mobile' ? 'mobile' : 'web';
         $device = (string) ($request->input('device_name') ?: Str::limit((string) $request->userAgent(), 90, '') ?: 'Unknown device');
+        $id = $request->input('device_id');
 
-        return [$device, $client];
+        return [$device, $client, is_string($id) ? mb_substr($id, 0, 64) : null];
     }
 }

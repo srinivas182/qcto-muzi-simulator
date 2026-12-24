@@ -22,8 +22,23 @@ export interface TokenResponse {
 
 const Ctx = createContext<AuthState | null>(null);
 
+// SEC-1a: this phone's own random id, so a sign-in on a new device can be spotted (not a secret, not a fingerprint).
+const DEVICE_KEY = 'sw.device';
+let deviceId: string | undefined;
+async function loadDeviceId(): Promise<void> {
+  try {
+    deviceId = (await secure.get(DEVICE_KEY)) ?? undefined;
+    if (!deviceId) {
+      deviceId = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      await secure.set(DEVICE_KEY, deviceId);
+    }
+  } catch {
+    deviceId = undefined;
+  }
+}
+
 /** Extra fields every mobile sign-in request sends (long-lived device token). */
-export const mobileClient = () => ({ client: 'mobile', device_name: deviceName() });
+export const mobileClient = () => ({ client: 'mobile', device_name: deviceName(), ...(deviceId ? { device_id: deviceId } : {}) });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
@@ -32,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    void loadDeviceId();
     secure.get(TOKEN_KEY).then((saved) => {
       setRequestContext({ token: saved });
       setToken(saved);

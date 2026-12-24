@@ -30,6 +30,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $two_factor_secret
  * @property list<string>|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
+ * @property Carbon|null $password_locked_at
  * @property Carbon|null $phone_verified_at
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $last_login_at
@@ -60,6 +61,7 @@ class User extends Authenticatable
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
+            'password_locked_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
     }

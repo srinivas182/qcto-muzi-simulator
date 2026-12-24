@@ -22,10 +22,11 @@ final class Authenticator
         private readonly ConsentService $consents,
         private readonly TenantContext $context,
         private readonly AuditLogger $audit,
+        private readonly KnownDevices $devices,
     ) {}
 
     /** @return array<string, mixed> */
-    public function complete(User $user, string $device, string $client): array
+    public function complete(User $user, string $device, string $client, ?string $deviceId = null): array
     {
         if (! $user->isActive()) {
             throw ValidationException::withMessages(['account' => 'This account is disabled. Contact your training provider.']);
@@ -34,20 +35,20 @@ final class Authenticator
         if ($user->hasTwoFactorEnabled()) {
             $challenge = Str::random(48);
             Cache::put($this->challengeKey($challenge), [
-                'user_id' => $user->id, 'device' => $device, 'client' => $client,
+                'user_id' => $user->id, 'device' => $device, 'client' => $client, 'device_id' => $deviceId,
             ], now()->addMinutes((int) config('identity.two_factor.challenge_ttl_minutes')));
 
             return ['two_factor_required' => true, 'challenge_token' => $challenge];
         }
 
-        return $this->issueToken($user, $device, $client);
+        return $this->issueToken($user, $device, $client, $deviceId);
     }
 
     /** @return array<string, mixed> */
     public function completeChallenge(string $challenge, ?string $code, ?string $recoveryCode): array
     {
         $key = $this->challengeKey($challenge);
-        /** @var array{user_id: string, device: string, client: string}|null $pending */
+        /** @var array{user_id: string, device: string, client: string, device_id?: string|null}|null $pending */
         $pending = Cache::get($key);
 
         $fail = fn () => ValidationException::withMessages(['code' => 'That code is not valid. Try again.']);
@@ -82,12 +83,15 @@ final class Authenticator
 
         Cache::forget($key);
 
-        return $this->issueToken($user, $pending['device'], $pending['client']);
+        return $this->issueToken($user, $pending['device'], $pending['client'], $pending['device_id'] ?? null);
     }
 
     /** @return array<string, mixed> */
-    public function issueToken(User $user, string $device, string $client): array
+    public function issueToken(User $user, string $device, string $client, ?string $deviceId = null): array
     {
+        // SEC-1a: a sign-in on a device not seen before sends an alert with a "This wasn't me" link.
+        $request = request();
+        $this->devices->signedIn($user, $device, $client, $deviceId, $request->ip(), $request->getSchemeAndHttpHost());
         $days = $client === 'mobile' ? (int) config('identity.tokens.mobile_days') : (int) config('identity.tokens.web_days');
         $token = $user->createToken(mb_substr($device, 0, 100), ['*'], now()->addDays($days));
         $this->audit->record('auth.login', $user, null, ['device' => mb_substr($device, 0, 100), 'client' => $client], $user);

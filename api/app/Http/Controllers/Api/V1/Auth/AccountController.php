@@ -64,6 +64,16 @@ final class AccountController extends Controller
         return response()->json(['data' => $sessions]);
     }
 
+    /** SEC-1a: sign out every other device; this one stays signed in. */
+    public function signOutOthers(Request $request): JsonResponse
+    {
+        $user = $this->user($request);
+        $count = $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+        $this->audit->record('auth.signed_out_others', $user, null, ['devices' => $count]);
+
+        return response()->json(['data' => ['signed_out' => $count]]);
+    }
+
     public function revokeSession(Request $request, string $id): JsonResponse
     {
         $deleted = $this->user($request)->tokens()->whereKey($id)->delete();

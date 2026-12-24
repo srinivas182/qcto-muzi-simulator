@@ -4,6 +4,7 @@ import { ArrowLeft, Mail, Smartphone } from 'lucide-react';
 import { Button, cx, Field } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { AREA, areaPrefix } from '../../lib/area';
+import { deviceId } from '../../lib/device';
 import { useI18n } from '../../lib/i18n';
 import { PhoneInput } from '../../components/PhoneInput';
 import { homePath, useRefreshSession, useSession, usePublicTenant, type SignInResult } from '../../lib/session';
@@ -80,8 +81,8 @@ export default function SignIn() {
         setCode('');
         setStep('code');
       });
-    if (step === 'code') run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone: fullPhone, code } })));
-    if (step === 'email') run(async () => finish(await api(areaPrefix() + '/auth/login', { method: 'POST', body: { email, password } })));
+    if (step === 'code') run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone: fullPhone, code, device_id: deviceId() } })));
+    if (step === 'email') run(async () => finish(await api(areaPrefix() + '/auth/login', { method: 'POST', body: { email, password, device_id: deviceId() } })));
     if (step === 'two-factor')
       run(async () =>
         finish(

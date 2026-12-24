@@ -70,7 +70,7 @@ final class PasswordResetService
         }
 
         $user = User::query()->findOrFail($reset->user_id);
-        $user->forceFill(['password' => $password])->save();
+        $user->forceFill(['password' => $password, 'password_locked_at' => null])->save();
         $user->tokens()->delete();
         $reset->forceFill(['used_at' => now()])->save();
         app(AuditLogger::class)->record('auth.password_reset', $user, null, [], $user);

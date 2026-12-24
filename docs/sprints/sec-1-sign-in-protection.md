@@ -1,4 +1,4 @@
-# SEC-1: Sign-in protection (spec for approval, 25 Dec 2026)
+# SEC-1: Sign-in protection (approved by Srini, 25 Dec 2026, with option A for learners)
 
 First of seven security sprints (SEC-1 to SEC-7) agreed with Srini on 24 Dec 2026 to take SimuWork from 7/10 to
 9/10. This sprint protects accounts: people are told when their account is used somewhere new, can shut out
@@ -50,8 +50,8 @@ everyone else in one tap, and from go-live everyone uses two-step sign-in.
 
 ### 1. New-device alert and "This wasn't me" (SEC-1a)
 
-- A sign-in on a device the account has not used in the last 90 days sends one alert: device name, approximate
-  place (city from the IP address, nothing stored beyond the audit record), time, and two links:
+- A sign-in on a device the account has not used in the last 90 days sends one alert: device name, time,
+  IP address and two links:
   "Yes, it was me" (nothing happens) and **"This wasn't me, secure my account"**.
 - Sent by email; when the person has no email, by SMS (WhatsApp when set up). Never more than one alert per device.
 - "This wasn't me" (a signed link, valid 24 hours, works once): signs out every device, removes trusted devices,
@@ -83,7 +83,7 @@ everyone else in one tap, and from go-live everyone uses two-step sign-in.
 
 - New and changed passwords are checked against Have I Been Pwned using k-anonymity. A leaked one is refused:
   "This password has appeared in a data leak. Choose another one." If the service can't be reached, the password is
-  accepted and the miss is logged.
+  accepted (a sign-up must never fail because the service is down).
 
 ### 6. Two-step sign-in required at go-live (SEC-1d)
 
@@ -139,7 +139,7 @@ without adding drop-outs.
 
 ## POPIA
 
-- The alert and audit record keep the device name, the IP address and the city; no location history is built.
+- The alert and the device list keep the device name and its last IP address; no location history is built.
 - Trusted-device values and passkey keys are stored as hashes or public keys only.
 - Only the first 5 characters of a password's SHA-1 hash leave the server for the leak check.
 
@@ -147,3 +147,16 @@ without adding drop-outs.
 
 - No new web dependency over 10 KB gzip in the first load (the WebAuthn browser helper loads only on the security
   page). Mobile bundle unchanged in this sprint.
+
+## SEC-1a report (25 Dec 2026)
+
+Built: new-device alert (email, or SMS without an email), "This wasn't me, secure my account" page and link (signs
+out everywhere, locks password sign-in until a new password, emails `SECURITY_ALERT_EMAIL`), "Sign out everywhere
+else" and a signed-in devices list on My account, the leaked-password check on every password form, and each
+browser's and phone's own random device id so a browser update is not taken for a new device.
+
+Found and fixed on the way: **the reset-password page was missing**, so password reset links, HQ welcome links and
+learner set-up links ended on "page not found". `/reset-password` now exists (web, HQ and academies).
+
+To switch on in production: set `SECURITY_ALERT_EMAIL` in `.env` (HQ's security inbox). Leaked-password checks are on
+by default (`BREACHED_PASSWORD_CHECK`).

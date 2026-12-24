@@ -41,6 +41,8 @@ export const routes: RouteObject[] = [
     children: [
       { path: 'sign-in', lazy: page(() => import('../pages/auth/SignIn')) },
       { path: 'forgot-password', lazy: page(() => import('../pages/auth/ForgotPassword')) },
+      { path: 'reset-password', lazy: page(() => import('../pages/auth/ResetPassword')) }, // SEC-1a: the reset, welcome and set-up links land here
+      { path: 'secure-account', lazy: page(() => import('../pages/auth/SecureAccount')) }, // SEC-1a: "This wasn't me" from a new-device alert
       { path: 'c/:token', lazy: page(() => import('../pages/public/SharedChecklist')) },
       { path: 'm/:token', lazy: page(() => import('../pages/public/MentorDays')) },
       { path: 'join/:token', lazy: page(() => import('../pages/auth/Join')) }, // accept an invitation (the link in the invite email or text)

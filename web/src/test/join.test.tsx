@@ -28,7 +28,7 @@ describe('Join (accept an invitation)', () => {
     expect(screen.getByRole('link', { name: 'POPIA notice' })).toHaveAttribute('href', '/privacy');
     fireEvent.click(screen.getByLabelText(/I agree that my training records/));
     fireEvent.click(go);
-    await waitFor(() => expect(body(calls, '/invitations/tok1/accept')).toEqual({ code: '123456', password: null, consents: { terms: true, popia_processing: true }, client: 'web' }));
+    await waitFor(() => expect(body(calls, '/invitations/tok1/accept')).toEqual({ code: '123456', password: null, consents: { terms: true, popia_processing: true }, client: 'web', device_id: expect.any(String) }));
   });
 
   it('invited by email: chooses a password; no test-code note without test mode', async () => {
