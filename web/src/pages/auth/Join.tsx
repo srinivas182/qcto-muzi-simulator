@@ -6,6 +6,7 @@ import { Button, Field } from '../../components/ui';
 import { TestCodeHint } from '../../components/auth/TestCodeHint';
 import { api, ApiError } from '../../lib/api';
 import { areaPrefix } from '../../lib/area';
+import { deviceId } from '../../lib/device';
 import { useI18n } from '../../lib/i18n';
 import { homePath, useRefreshSession } from '../../lib/session';
 import { AuthLayout } from './AuthLayout';
@@ -30,7 +31,7 @@ export default function Join() {
   const [agreed, setAgreed] = useState<Record<string, boolean>>({});
   const send = useMutation({ mutationFn: () => api(`/invitations/${token}/code`, { method: 'POST' }), onSuccess: () => setSent(true) });
   const accept = useMutation({
-    mutationFn: () => api(`/invitations/${token}/accept`, { method: 'POST', body: { code: code || null, password: password || null, ...(email.trim() ? { email: email.trim() } : {}), consents: Object.fromEntries(PURPOSES.map((p) => [p, agreed[p] === true])), client: 'web' } }),
+    mutationFn: () => api(`/invitations/${token}/accept`, { method: 'POST', body: { code: code || null, password: password || null, ...(email.trim() ? { email: email.trim() } : {}), consents: Object.fromEntries(PURPOSES.map((p) => [p, agreed[p] === true])), device_id: deviceId(), client: 'web' } }),
     onSuccess: async () => {
       const s = (await api<{ data: Session }>(areaPrefix() + '/session')).data;
       await refresh();

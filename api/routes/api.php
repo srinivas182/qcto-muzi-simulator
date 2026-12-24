@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
+use App\Http\Controllers\Api\V1\Auth\SecureAccountController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\Auth\SignInMethodsController;
 use App\Http\Controllers\Api\V1\Auth\TwoFactorController;
@@ -137,6 +138,7 @@ $authRoutes = function (bool $platform): void {
             Route::post('/auth/otp/verify', [LoginController::class, 'verifyCode'])->name('auth.otp.verify');
         }
         Route::post('/auth/login', [LoginController::class, 'password'])->name('auth.login');
+        Route::post('/auth/secure-account', SecureAccountController::class)->middleware('throttle:10,1')->name('auth.secure'); // SEC-1a
         Route::post('/auth/two-factor/challenge', [LoginController::class, 'twoFactor'])->name('auth.two-factor.challenge');
         Route::post('/auth/password/forgot', [PasswordResetController::class, 'forgot'])->name('auth.password.forgot');
         Route::post('/auth/password/reset', [PasswordResetController::class, 'reset'])->name('auth.password.reset');
@@ -155,6 +157,7 @@ $authRoutes = function (bool $platform): void {
         Route::put('/auth/password', [SignInMethodsController::class, 'password'])->middleware('throttle:10,1')->name('auth.password.set');
         Route::post('/auth/email/code', [SignInMethodsController::class, 'emailCode'])->middleware('throttle:6,1')->name('auth.email.code');
         Route::put('/auth/email', [SignInMethodsController::class, 'email'])->middleware('throttle:10,1')->name('auth.email.set');
+        Route::post('/auth/sessions/sign-out-others', [AccountController::class, 'signOutOthers'])->name('auth.sessions.others'); // SEC-1a
         Route::delete('/auth/sessions/{id}', [AccountController::class, 'revokeSession'])->name('auth.sessions.revoke');
         Route::post('/auth/two-factor', [TwoFactorController::class, 'enable'])->name('auth.two-factor.enable');
         Route::post('/auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('auth.two-factor.confirm');

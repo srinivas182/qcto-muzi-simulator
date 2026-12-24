@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Identity\OtpService;
+use App\Identity\PasswordRules;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,12 +34,12 @@ final class SignInMethodsController extends Controller
     public function password(Request $request): JsonResponse
     {
         $u = $this->user($request);
-        $data = $request->validate(['current_password' => ['nullable', 'string', 'max:200'], 'password' => ['required', 'string', 'min:10', 'max:200']]);
+        $data = $request->validate(['current_password' => ['nullable', 'string', 'max:200'], 'password' => ['required', 'string', PasswordRules::rule()]]);
         if ($u->password !== null && ! Hash::check((string) ($data['current_password'] ?? ''), $u->password)) {
             throw ValidationException::withMessages(['current_password' => 'Your current password is not right.']);
         }
         $first = $u->password === null;
-        $u->forceFill(['password' => $data['password']])->save();
+        $u->forceFill(['password' => $data['password'], 'password_locked_at' => null])->save();
         // Other devices are signed out when a password is changed; this one stays signed in.
         $current = $request->user()?->currentAccessToken();
         $u->tokens()->when($current instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($current->getKey()))->delete();

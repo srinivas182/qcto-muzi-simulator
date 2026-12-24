@@ -35,5 +35,6 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="EMAIL_DNS_CHECK" value="false"/>
+        <env name="BREACHED_PASSWORD_CHECK" value="false"/>
     </php>
 </phpunit>

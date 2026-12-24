@@ -23,6 +23,12 @@ return [
         'mobile_days' => 60,
     ],
 
+    // SEC-1a: where "This wasn't me" reports go (HQ security). Empty = no email.
+    'security_alert_email' => env('SECURITY_ALERT_EMAIL', ''),
+
+    // SEC-1a: refuse passwords found in public data leaks (Have I Been Pwned, k-anonymity). Off in tests.
+    'breached_password_check' => (bool) env('BREACHED_PASSWORD_CHECK', true),
+
     'two_factor' => [
         'issuer' => env('APP_NAME', 'SimuWork'),
         'challenge_ttl_minutes' => 5,

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Http\Controllers\Controller;
 use App\Identity\Authenticator;
 use App\Identity\InvitationService;
+use App\Identity\PasswordRules;
 use App\Identity\PhoneNumber;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
@@ -46,12 +47,13 @@ final class InvitationController extends Controller
     {
         $data = $request->validate([
             'code' => ['nullable', 'string', 'max:10'],
-            'password' => ['nullable', 'string', 'max:200'],
+            'password' => ['nullable', 'string', 'max:200', ...(filled($request->input('password')) ? [PasswordRules::rule()] : [])],
             'email' => ['nullable', 'email', 'max:254'], // OB-5c: a phone-invited learner may add an email and password
             'consents' => ['required', 'array'],
             'consents.*' => ['boolean'],
             'device_name' => ['nullable', 'string', 'max:100'],
             'client' => ['nullable', 'in:web,mobile'],
+            'device_id' => ['nullable', 'string', 'max:64'],
         ]);
 
         $invitation = $this->invitations->find($token);
@@ -64,6 +66,6 @@ final class InvitationController extends Controller
 
         $device = (string) ($data['device_name'] ?? Str::limit((string) $request->userAgent(), 90, '') ?: 'Unknown device');
 
-        return response()->json($this->auth->issueToken($user, $device, ($data['client'] ?? 'web')), 201);
+        return response()->json($this->auth->issueToken($user, $device, ($data['client'] ?? 'web'), $data['device_id'] ?? null), 201);
     }
 }
