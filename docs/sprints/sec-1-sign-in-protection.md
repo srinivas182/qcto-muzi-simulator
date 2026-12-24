@@ -1,0 +1,149 @@
+# SEC-1: Sign-in protection (spec for approval, 25 Dec 2026)
+
+First of seven security sprints (SEC-1 to SEC-7) agreed with Srini on 24 Dec 2026 to take SimuWork from 7/10 to
+9/10. This sprint protects accounts: people are told when their account is used somewhere new, can shut out
+everyone else in one tap, and from go-live everyone uses two-step sign-in.
+
+## What is there today
+
+- Sign-in by password (staff) or by a code to the mobile number (learners, and staff who prefer it).
+- Optional authenticator-app two-step sign-in with 8 recovery codes, encrypted at rest; 5 tries per 5 minutes.
+- "Signed-in devices" list (one token per device, 30 days) with "sign out" per device.
+- Passwords of at least 10 characters. Sign-in, codes and resets are rate-limited. Sign-ins are in the audit log.
+
+## Missing
+
+1. No message when the account signs in on a new device.
+2. No "This wasn't me" path to lock the account fast.
+3. No "sign out everywhere" (only one device at a time).
+4. No trusted devices: two-step sign-in asks every time, so people avoid turning it on.
+5. No passkeys (Face ID, fingerprint, phone screen lock); authenticator app only.
+6. No check against passwords already leaked online.
+7. Two-step sign-in is optional for everyone, HQ included. Srini's decision (24 Dec): required for everyone
+   once we go live; optional while testing.
+
+## What the market leaders do
+
+| Product | What they do well | Weakness for our users |
+|---|---|---|
+| Google Workspace for Education | New-device email and phone alert with "Check activity"; passkeys; admin-enforced 2-step | Built for staff with smartphones and email; no plan for learners who share phones |
+| Microsoft Entra (Office 365 Education) | Number-matching push, risk-based sign-in, "sign out everywhere", trusted devices | Needs the Authenticator app and licences; complex for small providers |
+| Moodle (MFA plugin) | TOTP, email and SMS factors, admin can require MFA by role | No new-device alerts by default; SMS codes are interceptable; setup is technical |
+| Canvas LMS | Optional or required MFA per account, TOTP or SMS | No passkeys; no learner-friendly recovery; admins only see failures in logs |
+| TalentLMS / Docebo | Email-code 2FA, IP restrictions | No device list, no "this wasn't me", no passkeys |
+
+## Gaps we fill and best recommendations
+
+| Gap against the leaders, for our learners and providers | Our recommendation | When |
+|---|---|---|
+| Learners often have no email | New-device alert by email, or by SMS when there is no email (WhatsApp when the channel is set up) | This sprint |
+| Shared and borrowed phones | Trusted device is per device and per person; "sign out everywhere" also clears trusted devices | This sprint |
+| People avoid 2-step because it asks every time | Trust this device for 30 days, so the second step is asked once a month per device | This sprint |
+| Authenticator apps confuse first-time users | Passkey first ("Use your fingerprint or face"), authenticator app second; plain steps with pictures | This sprint (web); mobile app later, see below |
+| A stolen account is found too late | "This wasn't me" link in the alert: signs out everywhere, clears trusted devices, asks for a new password, emails HQ | This sprint |
+| Leaked passwords reused from other sites | Check new passwords against Have I Been Pwned (only the first 5 characters of a hash leave the server) | This sprint |
+| Turning 2-step on for everyone at once breaks sign-in on launch day | One go-live switch with a grace period, daily reminders and a count of who has set it up | This sprint |
+| Admins can't see who is protected | HQ and the TP see how many people have 2-step set up (counts, then names only for their own academy) | This sprint |
+| Risk-based sign-in (unusual country, impossible travel) | Proposed for SEC-4 (detect and block) | Later |
+
+## What we build
+
+### 1. New-device alert and "This wasn't me" (SEC-1a)
+
+- A sign-in on a device the account has not used in the last 90 days sends one alert: device name, approximate
+  place (city from the IP address, nothing stored beyond the audit record), time, and two links:
+  "Yes, it was me" (nothing happens) and **"This wasn't me, secure my account"**.
+- Sent by email; when the person has no email, by SMS (WhatsApp when set up). Never more than one alert per device.
+- "This wasn't me" (a signed link, valid 24 hours, works once): signs out every device, removes trusted devices,
+  turns off password sign-in until a new password is set (phone-code sign-in still works for the real owner),
+  records it in the audit log and emails HQ security.
+- The first sign-in after an account is created sends no alert.
+
+### 2. Sign out everywhere (SEC-1a)
+
+- "Sign out everywhere else" on the Signed-in devices page (web and mobile): ends every other device and removes
+  trusted devices. Changing the password or turning 2-step off does the same automatically.
+
+### 3. Trusted devices (SEC-1b)
+
+- After the second step, "Trust this device for 30 days" (ticked by default on the mobile app, unticked on a
+  shared computer). The trust is a random value stored only as a hash, tied to that person and that device, shown
+  in the device list, and removable.
+- HQ staff can trust a device for 7 days at most.
+
+### 4. Passkeys (SEC-1c)
+
+- Web: "Add a passkey" (Face ID, fingerprint, Windows Hello or the phone's screen lock) using the WebAuthn
+  standard. A passkey counts as both steps: no password and no code needed.
+- Mobile app: authenticator app and phone code in this sprint. Native passkeys need an extra native module and the
+  mobile bundle is already at 3.57 MB of its 3.6 MB limit, so they come in a later mobile sprint.
+- Text-message codes are never offered as a second step for staff (they can be intercepted).
+
+### 5. Leaked-password check (SEC-1a)
+
+- New and changed passwords are checked against Have I Been Pwned using k-anonymity. A leaked one is refused:
+  "This password has appeared in a data leak. Choose another one." If the service can't be reached, the password is
+  accepted and the miss is logged.
+
+### 6. Two-step sign-in required at go-live (SEC-1d)
+
+- HQ setting **"Require two-step sign-in for everyone"**, off while testing. Turning it on starts the grace period.
+- Grace period 7 days for everyone, with a daily reminder; **none for HQ staff and anyone with finance or billing
+  permission**: they set it up at their next sign-in. After the grace period, sign-in stops at "Set up two-step
+  sign-in" until it is done.
+- What counts as the second step:
+  - **Staff (HQ, TP, centre managers, facilitators, assessors, moderators, company contacts):** a passkey, or
+    password plus an authenticator app.
+  - **Learners:** decision needed, see "Decision for Srini" below.
+- Lost phone: recovery codes; a TP admin (or HQ for TP admins) can reset someone's two-step sign-in; every reset is
+  audited and emails the person.
+- The go-live checklist and the readiness check include this switch, so it cannot be forgotten.
+- Counts on the HQ security page and the TP's team page: how many have set it up, how many are in grace.
+
+## Decision for Srini
+
+**How should learners do the second step?** Most learners sign in with a code sent to their mobile number, on
+budget phones, often shared, and many have no email or authenticator app.
+
+| Option | Security | Ease for learners |
+|---|---|---|
+| **A (recommended):** learners sign in with the phone code on a **trusted device**; a new device needs the phone code **plus** a second check (their date of birth on file, or a one-time code from the facilitator in class) | Good: a stolen SIM alone is not enough on a new device | Easy: once per device, no app to install |
+| B: learners must use an authenticator app or passkey like staff | Best | Hard: many will not manage, more drop-outs |
+| C: phone code alone counts for learners | Weakest (SIM swap) | Easiest |
+
+My recommendation is A: strong enough for learner accounts, which hold less sensitive data than staff accounts,
+without adding drop-outs.
+
+## Sub-sprints (one PR each, merged only when CI is fully green)
+
+| Sub-sprint | Scope |
+|---|---|
+| SEC-1a | New-device alert, "This wasn't me", sign out everywhere, leaked-password check |
+| SEC-1b | Trusted devices |
+| SEC-1c | Passkeys on the web |
+| SEC-1d | Go-live switch, grace period, required second step, resets and counts |
+
+## Tests
+
+- New-device alert sent once per new device, by email or SMS; none on a known device or the first sign-in.
+- "This wasn't me": every token and trusted device gone, password sign-in blocked until reset, HQ emailed, link works
+  once and expires.
+- Sign out everywhere keeps only the current device. Password change signs out other devices.
+- Trusted device skips the second step for 30 days (7 for HQ), is per person and device, and is removed by sign out
+  everywhere.
+- Passkey register and sign-in (WebAuthn test vectors); a passkey from another account is refused.
+- Leaked password refused; service down means accepted and logged.
+- With the switch on: HQ and finance blocked until set up; others blocked after 7 days; reminders sent; resets audited.
+- Tenant isolation: one academy's admin cannot see or reset another academy's people (RLS tests).
+- Locked footer still on every page touched.
+
+## POPIA
+
+- The alert and audit record keep the device name, the IP address and the city; no location history is built.
+- Trusted-device values and passkey keys are stored as hashes or public keys only.
+- Only the first 5 characters of a password's SHA-1 hash leave the server for the leak check.
+
+## Budgets
+
+- No new web dependency over 10 KB gzip in the first load (the WebAuthn browser helper loads only on the security
+  page). Mobile bundle unchanged in this sprint.
