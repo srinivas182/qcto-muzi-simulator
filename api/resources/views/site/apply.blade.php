@@ -46,7 +46,7 @@
 
     @if ($step === 'id')
     {{-- U7-3a: step 1 for an SA ID: a photo of the ID is read on our server and fills the form. --}}
-    <form method="post" action="{{ $preview ? '#' : $u('/apply/id') }}" enctype="multipart/form-data" novalidate>
+    <form method="post" action="{{ $preview ? '#' : $u('/apply/id') }}" enctype="multipart/form-data">
       <div class="f {{ $e('programme') ? 'bad' : '' }}"><label for="programme">{{ $t('f_programme') }}</label>
         @if ($opening)<input type="hidden" name="programme" value="{{ $opening->programme->code }}"><p class="ap-fixed">{{ $opening->programme->title }}</p>@else{!! $sel !!}@endif</div>
       <input type="hidden" name="heard_from" value="{{ $o('heard_from') }}">
@@ -60,11 +60,12 @@
         </label>
         @if ($e('id_photo'))<span class="err">{{ $e('id_photo') }}</span>@endif</div>
       <ul class="ap-tips">@foreach ($t('id_tips') as $tip)<li>{{ $tip }}</li>@endforeach</ul>
-      <button class="btn btn-a ap-go" type="submit" @disabled($preview)>{{ $t('id_read_btn') }}</button>
+      {{-- OB-11 (Varad #14): the button turns grey and says it is reading, so the applicant knows the click worked (no script on this page). --}}
+      <button class="btn btn-a ap-go" type="submit" @disabled($preview)><span class="go-idle">{{ $t('id_read_btn') }}</span><span class="go-busy">{{ $t('id_reading') }}</span></button>
       <p class="ap-alt"><a href="{{ $u('/apply?passport=1'.($opening ? '&opening='.$opening->slug : '')) }}">{{ $t('passport_instead') }}</a></p>
     </form>
     @else
-    <form method="post" action="{{ $preview ? '#' : $u('/apply') }}" enctype="multipart/form-data" novalidate>
+    <form method="post" action="{{ $preview ? '#' : $u('/apply') }}" enctype="multipart/form-data">
       <input type="hidden" name="t" value="{{ $stamp }}">
       <input type="hidden" name="opening" value="{{ $o('opening') }}">
       <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -79,7 +80,7 @@
             {{-- 20 Dec 2026: the photo could not be read: no dead end, the applicant types the number. --}}
             <div class="ap-note" role="status">{{ $t(($scan['problem'] ?? null) === 'id_checksum' ? 'id_checksum' : 'id_manual') }} <a href="{{ $u('/apply') }}">{{ $t('id_retake') }}</a></div>
             <div class="f {{ $e('id_number') ? 'bad' : '' }}"><label for="id_number">{{ $t('f_sa_id_number') }}</label>
-              <input id="id_number" name="id_number" inputmode="numeric" autocomplete="off" required maxlength="16" pattern="[0-9 ]{13,16}">
+              <input id="id_number" name="id_number" inputmode="numeric" autocomplete="off" required maxlength="16" pattern="[0-9 ]{13,16}" aria-describedby="id_need"><span class="need" id="id_need">{{ $t('need_id') }}</span>
               @if ($e('id_number'))<span class="err">{{ $e('id_number') }}</span>@endif</div>
           @else
             <div class="ap-ok" role="status">{{ $t('id_read_ok', ['last4' => $scan['last4']]) }}</div>
@@ -104,7 +105,7 @@
           <label class="check"><input type="checkbox" name="certified_same" value="1" @checked(!empty($old['certified_same']))> <span>{{ $t('certified_same') }}</span></label>
           <div class="row2">
             <div class="f ap-cert-file"><label for="certified_copy">{{ $t('f_certified') }}</label><input id="certified_copy" name="certified_copy" type="file" accept="image/jpeg,image/png,application/pdf"></div>
-            <div class="f {{ $e('certified_on') ? 'bad' : '' }}"><label for="certified_on">{{ $t('f_certified_on') }}</label><input id="certified_on" name="certified_on" type="date" value="{{ $o('certified_on') }}">@if ($e('certified_on'))<span class="err">{{ $e('certified_on') }}</span>@endif</div>
+            <div class="f {{ $e('certified_on') ? 'bad' : '' }}"><label for="certified_on">{{ $t('f_certified_on') }}</label>{{-- OB-11 (Varad #15): the browser checks the date before sending: not in the future, not older than 6 months. --}}<input id="certified_on" name="certified_on" type="date" min="{{ today()->subMonths(6)->toDateString() }}" max="{{ today()->toDateString() }}" value="{{ $o('certified_on') }}" aria-describedby="cert_need"><span class="need" id="cert_need">{{ $t('need_cert') }}</span>@if ($e('certified_on'))<span class="err">{{ $e('certified_on') }}</span>@endif</div>
           </div>
           <p class="ap-hint">{{ $t('certified_hint') }}</p>
         </div>
@@ -131,7 +132,7 @@
         </div>
         {{-- 20 Dec 2026: an optional CV. --}}
         <div class="f {{ $e('cv') ? 'bad' : '' }}"><label for="cv">{{ $t('f_cv') }}</label>
-          <input id="cv" name="cv" type="file" accept="application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          <input id="cv" name="cv" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
           <span class="ap-hint" style="margin:0">{{ $t('cv_hint') }}</span>
           @if ($e('cv'))<span class="err">{{ $e('cv') }}</span>@endif</div>
         @if ($opening && ($opening->company || $opening->project))
@@ -141,7 +142,7 @@
       </fieldset>
 
       <div class="f {{ $e('consent') ? 'bad' : '' }}"><label class="check"><input type="checkbox" name="consent" value="1" @checked(!empty($old['consent']))> <span>{{ $t('consent', ['academy' => $b['display_name']]) }} <a href="/privacy" target="_blank" rel="noopener">{{ $t('read_privacy') }}</a></span></label>@if ($e('consent'))<span class="err">{{ $e('consent') }}</span>@endif</div>
-      <button class="btn btn-a ap-go" type="submit" @disabled($preview)>{{ $t('submit') }}</button>
+      <button class="btn btn-a ap-go" type="submit" @disabled($preview)><span class="go-idle">{{ $t('submit') }}</span><span class="go-busy">{{ $t('sending') }}</span></button>
     </form>
     @endif
     <p class="ap-secure"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{{ $t('secure_note') }}</p>

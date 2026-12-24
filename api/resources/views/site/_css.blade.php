@@ -135,6 +135,9 @@ input,select{font:inherit;min-height:48px;padding:10px 12px;border:1px solid #AE
 input:focus,select:focus{border-color:var(--p);outline:2px solid color-mix(in srgb,var(--p) 30%,transparent)}
 .row2{display:grid;gap:0 18px}@media(min-width:640px){.row2{grid-template-columns:1fr 1fr}}
 .err{color:#B42318;font-size:14px}.bad input,.bad select{border-color:#B42318}
+/* OB-11 (Varad #14, #15): a field shows what is wrong as soon as the applicant leaves it; a pressed button greys and says it is working. */
+.need{display:none;color:#B42318;font-size:14px}.f input:user-invalid,.f select:user-invalid{border-color:#B42318}.f:has(:user-invalid) .need{display:block}
+.go-busy{display:none}.ap-go:focus:not(:focus-visible) .go-idle,.ap-go:active .go-idle{display:none}.ap-go:focus:not(:focus-visible) .go-busy,.ap-go:active .go-busy{display:inline}.ap-go:focus:not(:focus-visible),.ap-go:active{filter:grayscale(1);opacity:.7;cursor:progress}
 .alert{background:#FEF3F2;border:1px solid #FECDCA;color:#B42318;padding:14px;border-radius:var(--r);margin-bottom:20px}
 .check{display:flex;gap:12px;align-items:flex-start;font-weight:400}.check input{width:22px;min-height:22px;height:22px;flex:none;margin-top:3px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}

@@ -173,4 +173,8 @@ return [
         'why' => [['Izifundo eziku-inthanethi ngolimi lwakho', 'Izifundo ezimfushane efonini yakho, ngesiNgisi, isiZulu, isiXhosa noma isiBhunu.'], ['Ama-simulator omsebenzi', 'Zijwayeze yonke imisebenzi yangempela ize ibe lula, ngaphambi kokuba uyenze ngempela.'], ['Imibuzo nenqubekela phambili ebukhoma', 'Wena nomqeqeshi wakho nibona kahle ukuthi ukuphi, isonto ngalinye.'], ['Umqeqeshi, imini nobusuku', 'Ubambekile ebusuku? Buza bese uthola impendulo ngamagama alula.']],
         'faqs' => [['Ngidinga ikhompyutha yami?', 'Cha. Izifundo nama-simulator asebenza ku-smartphone. Isikhungo sethu sinamakhompyutha futhi.'], ['Ingabe uhlelo lugunyaziwe?', 'Yebo. Izinhlelo zilandela ikharikhulamu yemisebenzi ye-QCTO futhi ziholela ekuhlolweni kwangaphandle.']]],
     'builder_note' => 'Izinkinobho namafomu (njengokuthi “Funda umazisi wami”) asebenza kuwebhusayithi yakho ebukhoma, hhayi lapha.',
+    'id_reading' => 'Ifunda i-ID yakho…',
+    'sending' => 'Iyathumela…',
+    'need_id' => 'Thayipha izinombolo eziyi-13 zenombolo ye-ID yakho.',
+    'need_cert' => 'Sebenzisa usuku olusesitembuni: lungabi esikhathini esizayo futhi lungadluli izinyanga eziyi-6.',
 ];

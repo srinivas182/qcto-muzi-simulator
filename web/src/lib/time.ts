@@ -16,3 +16,9 @@ export function relativeTime(iso: string, locale: string, now = Date.now()): str
   if (abs < 86400 * 7) return rtf.format(Math.round(seconds / 86400), 'day');
   return new Date(iso).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/** Today in the browser's time zone, as YYYY-MM-DD. */
+export function todayLocal(): string {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}

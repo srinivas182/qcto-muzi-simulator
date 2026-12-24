@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Sites;
 
 use App\Apply\ApplyId;
 use App\Audit\AuditLogger;
+use App\Documents\SpreadsheetPdf;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\Cohort;
@@ -67,6 +68,12 @@ final class ApplicationController extends Controller
         $actor = $request->user();
         $this->audit->record('applications.document_viewed', $application, null, ['which' => $which], $actor);
         $file = ApplyId::open($path);
+        // OB-11 (Varad: "Admin not able to view learner CV"): a Word CV is shown as a PDF on the page when asked
+        // (?as=pdf), so the academy reads it without downloading; the original stays as it was uploaded.
+        $word = ['application/msword' => 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx'];
+        if ($request->query('as') === 'pdf' && isset($word[$file['mime']])) {
+            $file = ['data' => SpreadsheetPdf::convert($file['data'], $word[$file['mime']], 'This Word file could not be shown. Download it to open it.'), 'mime' => 'application/pdf'];
+        }
 
         return response($file['data'], 200, ['Content-Type' => $file['mime'], 'Content-Disposition' => 'inline; filename="'.$which.'-'.$application->id_last4.'"', 'Cache-Control' => 'private, no-store']);
     }

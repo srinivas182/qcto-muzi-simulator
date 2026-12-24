@@ -159,4 +159,24 @@ describe('Provider website (Sprint 10)', () => {
     expect(await screen.findByTitle('View CV')).toHaveAttribute('src', 'blob:cv');
     vi.unstubAllGlobals();
   });
+
+  it('OB-11: shows the answers in words, opens a Word CV as a PDF, and opens "Add time" right below with labelled hours and minutes', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:cv', revokeObjectURL: () => undefined }));
+    const one = { ...page, data: [{ ...page.data[0], heard_from: 'taster', highest_grade: 'grade_12', has_cv: true, checks: { id_read: true } }] };
+    const calls = mockApi({ '/applications': one, '/applications/a1/documents/cv': { ok: true }, '/interviews': { data: { free: 0, interviews: [], slots: [] } }, '/projects': { data: [] } },
+      session({ permissions: ['learners.manage'], navigation: nav('admin', 'admin.applications') }));
+    renderAt('/admin/applications');
+    fireEvent.click(await screen.findByRole('button', { name: /Thando Mokoena/ }));
+    const drawer = screen.getByRole('dialog');
+    expect(within(drawer).getByText('I tried a simulator on your website')).toBeInTheDocument();
+    expect(within(drawer).getByText('Grade 12 (matric)')).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'View CV' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u]) => String(u).includes('/applications/a1/documents/cv?as=pdf'))).toBe(true));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add time' }));
+    const form = await screen.findByRole('form', { name: 'Add time' });
+    expect(within(form).getByLabelText('Hour')).toBeInTheDocument();
+    expect(within(form).getByLabelText('Minute')).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(within(form).getByLabelText('Date')));
+    vi.unstubAllGlobals();
+  });
 });

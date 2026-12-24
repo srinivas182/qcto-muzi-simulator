@@ -9,10 +9,13 @@ use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/** SF-2: an Excel form (a SETA's facilitation or monitoring report) turned into a PDF by LibreOffice, macros never run. */
+/**
+ * SF-2: an Excel form (a SETA's facilitation or monitoring report) turned into a PDF by LibreOffice, macros never run.
+ * OB-11: also a Word CV, so the academy can read it on the page.
+ */
 final class SpreadsheetPdf
 {
-    public static function convert(string $raw, string $type): string
+    public static function convert(string $raw, string $type, string $failed = 'This Excel file could not be turned into a PDF. Open it in Excel, save it again and upload it.'): string
     {
         $dir = storage_path('app/tmp/xls-'.Str::uuid()->toString());
         File::ensureDirectoryExists($dir);
@@ -24,7 +27,7 @@ final class SpreadsheetPdf
             ]);
             $pdf = $dir.'/form.pdf';
             if (! $run->successful() || ! is_file($pdf)) {
-                throw ValidationException::withMessages(['file' => 'This Excel file could not be turned into a PDF. Open it in Excel, save it again and upload it.']);
+                throw ValidationException::withMessages(['file' => $failed]);
             }
 
             return (string) file_get_contents($pdf);

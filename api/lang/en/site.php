@@ -174,4 +174,8 @@ return [
         'why' => [['Online lessons in your language', 'Short lessons on your phone, in English, isiZulu, isiXhosa or Afrikaans.'], ['Workplace simulators', 'Practise every real task until it is easy, before you do it for real.'], ['Quizzes and live progress', 'You and your facilitator see exactly where you are, every week.'], ['A coach, day and night', 'Stuck late at night? Ask and get an answer in plain words.']],
         'faqs' => [['Do I need my own computer?', 'No. The lessons and simulators work on a smartphone. Our centre has computers too.'], ['Is the programme accredited?', 'Yes. The programmes follow the QCTO occupational curriculum and lead to the external assessment.']]],
     'builder_note' => 'Buttons and forms (like “Read my ID”) work on your live site, not here.',
+    'id_reading' => 'Reading your ID…',
+    'sending' => 'Sending…',
+    'need_id' => 'Type the 13 digits of your ID number.',
+    'need_cert' => 'Use the date on the stamp: not in the future and not older than 6 months.',
 ];
