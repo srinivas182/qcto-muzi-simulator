@@ -43,6 +43,8 @@ export default function ForgotPassword() {
               {/* OB-8: we never say whether an email has an account (that would tell anyone whose email is registered);
                   instead we say what to do when no email comes. */}
               <span className="mt-2 block text-[14px] text-muted">{t(hq ? 'ob8.noLinkHq' : 'ob8.noLink')}</span>
+              {/* OB-12 (Varad's retest of #2): on an academy the phone sign-in is a link here too, not only words. */}
+              {!hq && <Link to="/sign-in?with=phone" className="mt-2 inline-block font-semibold text-brand hover:underline">{t('acct.usePhone')}</Link>}
             </span>
           </div>
         ) : (
@@ -54,7 +56,7 @@ export default function ForgotPassword() {
             </form>
             {/* Srini, 21 Dec 2026: no email on the account means no link can be sent; the phone code always works.
                 OB-8: HQ signs in with email only, so HQ never offers the phone. */}
-            {!hq && <p className="mt-4 rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] text-muted">{t('acct.noEmailHint')} <Link to="/sign-in" className="font-semibold text-brand hover:underline">{t('acct.usePhone')}</Link></p>}
+            {!hq && <p className="mt-4 rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] text-muted">{t('acct.noEmailHint')} <Link to="/sign-in?with=phone" className="font-semibold text-brand hover:underline">{t('acct.usePhone')}</Link></p>}
           </>
         )}
       </div>

@@ -38,3 +38,9 @@ without scripts: HTML checks and CSS `:user-invalid`, so they stay fast on budge
 - API: `ProviderSiteTest::test_ob11_…` (Word CV to PDF; no `novalidate`; date limits; PDF/Word picker; busy labels).
   `SignupTest` (the admin gets the sign-up number and signs in with 123456).
 - Web: `site.test.tsx` "OB-11" (answers in words, CV asks for a PDF, Add time first with Date/Hour/Minute and focus).
+
+## Retest result (Varad, 24 Dec 2026)
+
+All 16 passed. One note on #2: "Did not find phone link on academy site". After a reset request on an academy,
+the "sign in with your mobile number" advice was only words. OB-12 adds a "Sign in with my mobile number" link
+there too, and both links open sign-in on the phone tab (`/sign-in?with=phone`).
