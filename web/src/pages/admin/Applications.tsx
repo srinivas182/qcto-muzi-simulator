@@ -4,6 +4,7 @@ import { CalendarClock, Download, FileUser, Mail, Megaphone, MessageCircle, Phon
 import { OpeningsDrawer } from '../../components/applications/OpeningsDrawer';
 import { Link } from 'react-router';
 import { APPLICATION_STATUSES, whatsappLink, type ApplicationsPage, type ApplicationStatus, type SiteApplication } from '@simuwork/core';
+import type { MessageKey } from '@simuwork/core/locales/en';
 import { useSignedIn } from '../../app/access';
 import { Badge, Button, Card, Drawer, EmptyState, inputClass, PageHeader, Skeleton, useToast, cx } from '../../components/ui';
 import { api, ApiError, downloadFile } from '../../lib/api';
@@ -99,6 +100,8 @@ export default function Applications() {
 
 function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; classes: ApplicationsPage['classes']; onClose: () => void }) {
   const { t } = useI18n();
+  // OB-11 (Varad #7): the words the applicant chose on the form, not the stored code (e.g. "taster").
+  const label = (prefix: string, code: string) => { const k = prefix + code; const w = t(k as MessageKey); return w === k ? code.replace(/_/g, ' ') : w; };
   const toast = useToast();
   const qc = useQueryClient();
   const session = useSignedIn();
@@ -132,8 +135,8 @@ function ApplicationDrawer({ app, classes, onClose }: { app: SiteApplication; cl
           {app.email && <><dt className="text-muted">{t('wb.email')}</dt><dd>{app.email}</dd></>}
           {app.centre && <><dt className="text-muted">{t('apl.centre')}</dt><dd>{app.centre}</dd></>}
           {app.start && <><dt className="text-muted">{t('apl.start')}</dt><dd>{/^\d{4}-\d{2}-\d{2}$/.test(app.start) ? new Date(app.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : app.start}</dd></>}
-          {app.highest_grade && <><dt className="text-muted">{t('apl.grade')}</dt><dd>{app.highest_grade.replace('_', ' ')}</dd></>}
-          {app.heard_from && <><dt className="text-muted">{t('apl.heard')}</dt><dd>{app.heard_from}</dd></>}
+          {app.highest_grade && <><dt className="text-muted">{t('apl.grade')}</dt><dd>{label('apl.gr.', app.highest_grade)}</dd></>}
+          {app.heard_from && <><dt className="text-muted">{t('apl.heard')}</dt><dd>{label('apl.hf.', app.heard_from)}</dd></>}
         </dl>
         <IdentityChecks app={app} />
         <InterviewInvite app={app} />
@@ -236,7 +239,7 @@ function IdentityChecks({ app }: { app: SiteApplication }) {
         {app.has_certified_copy && !app.certified_same && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('certified', t('apl.viewCertified'))}>{t('apl.viewCertified')}</button>}
         {app.has_cv && <button type="button" className="font-semibold text-brand hover:underline" onClick={() => view('cv', t('apl.viewCv'))}>{t('apl.viewCv')}</button>}
       </div>
-      {viewing && <PdfPreview path={`/applications/${app.id}/documents/${viewing.which}`} title={viewing.title} filename={`${viewing.which}-${app.id_last4}`} subtitle={`${app.first_names} ${app.surname}`} onClose={() => setViewing(null)} />}
+      {viewing && <PdfPreview path={`/applications/${app.id}/documents/${viewing.which}${viewing.which === 'cv' ? '?as=pdf' : ''}`} title={viewing.title} filename={`${viewing.which}-${app.id_last4}`} subtitle={`${app.first_names} ${app.surname}`} onClose={() => setViewing(null)} />}
     </div>
   );
 }
@@ -281,9 +284,10 @@ function InterviewInvite({ app }: { app: SiteApplication }) {
       )}
       {(!iv || iv.status === 'invited') && !company && board.data?.free === 0 && (
         <p role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-[#FFF4E0] p-2 text-[#8A5A00]">{t('ivs.noFree')}
-          <button type="button" className="font-semibold underline" onClick={() => setTimes(true)}>{t('ivs.addTime')}</button></p>
+          <button type="button" className="font-semibold underline" aria-expanded={times} onClick={() => setTimes(true)}>{t('ivs.addTime')}</button></p>
       )}
-      {times && <Suspense fallback={<Skeleton className="h-40 rounded-xl" />}><div className="border-t border-line pt-3"><InterviewBoard company={false} projectId={project || undefined} bare /></div></Suspense>}
+      {/* OB-11 (Varad #8): the new-time form opens right here, first and in view, not at the bottom of the list. */}
+      {times && <Suspense fallback={<Skeleton className="h-40 rounded-xl" />}><div className="border-t border-line pt-3"><InterviewBoard company={false} projectId={project || undefined} bare addFirst /></div></Suspense>}
     </div>
   );
 }

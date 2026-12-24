@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileUser, MapPin, Trash2, Video } from 'lucide-react';
-import { Badge, Button, Card, cx, Field, useToast } from '../../components/ui';
+import { Badge, Button, Card, cx, DateTimeFields, Field, useToast } from '../../components/ui';
 import { api, ApiError, apiBlobGet } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { todayLocal } from '../../lib/time';
 import { intlLocale } from '@simuwork/core';
 import { InterviewNotes, type InterviewNote } from '../../components/interviews/InterviewNotes';
 
@@ -17,8 +18,15 @@ const OUTCOMES = ['appointed', 'reserve', 'declined', 'no_show'] as const;
  * (base `/company/projects/{id}`). Outcomes in one tap. OB-5 (20 Dec 2026): with no project it is the academy's own
  * admission interviews (`/interviews`), and each time is in person (an address) or online (a meeting link).
  */
-export default function InterviewBoard({ projectId, company, bare = false }: { projectId?: string; company: boolean; bare?: boolean }) {
+export default function InterviewBoard({ projectId, company, bare = false, addFirst = false }: { projectId?: string; company: boolean; bare?: boolean; addFirst?: boolean }) {
   const { t, locale } = useI18n();
+  // OB-11 (Varad #8): opened from "Add time", the form for a new time comes first, in view, with the date ready to pick.
+  const addRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!addFirst || !addRef.current) return;
+    addRef.current.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    addRef.current.querySelector<HTMLInputElement>('input[type="date"]')?.focus({ preventScroll: true });
+  }, [addFirst]);
   const toast = useToast();
   const qc = useQueryClient();
   const base = projectId === undefined ? '' : company ? `/company/projects/${projectId}` : `/projects/${projectId}`;
@@ -36,8 +44,30 @@ export default function InterviewBoard({ projectId, company, bare = false }: { p
   };
   const b = q.data;
   const Wrap = bare ? 'div' : Card;
+  const addForm = (
+      <form ref={addRef} className={cx(addFirst ? 'mb-3' : 'mt-3', 'space-y-2 rounded-xl border border-line p-3')} onSubmit={add} aria-label={t('ivs.addTime')}>
+        <div role="radiogroup" aria-label={t('ivs.mode')} className="inline-flex rounded-lg border border-line p-0.5 text-[13px]">
+          {([false, true] as const).map((on) => (
+            <button key={String(on)} type="button" role="radio" aria-checked={slot.online === on} onClick={() => setSlot({ ...slot, online: on, place: '' })}
+              className={cx('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold', slot.online === on ? 'bg-brand text-white' : 'text-muted')}>
+              {on ? <Video className="size-3.5" /> : <MapPin className="size-3.5" />}{t(on ? 'ivs.onlineMode' : 'ivs.inPerson')}
+            </button>
+          ))}
+        </div>
+        <div className="grid items-end gap-2 sm:grid-cols-[1.6fr_0.6fr_0.6fr]">
+          <DateTimeFields label={t('ivs.when')} min={todayLocal()} value={slot.starts_at} onChange={(v) => setSlot({ ...slot, starts_at: v })} required />
+          <Field label={t('ivs.minutes')} type="number" min={10} max={240} step={5} value={slot.minutes} onChange={(e) => setSlot({ ...slot, minutes: e.target.value })} />
+          <Field label={t('ivs.capacity')} type="number" min={1} max={50} value={slot.capacity} onChange={(e) => setSlot({ ...slot, capacity: e.target.value })} />
+        </div>
+        {slot.online
+          ? <Field label={t('ivs.link')} type="url" pattern="https://.+" placeholder="https://meet.google.com/…" hint={t('ivs.linkHint')} value={slot.place} onChange={(e) => setSlot({ ...slot, place: e.target.value })} required />
+          : <Field label={t('ivs.address')} value={slot.place} onChange={(e) => setSlot({ ...slot, place: e.target.value })} required />}
+        <Button type="submit" loading={call.isPending}>{t('ivs.addTime')}</Button>
+      </form>
+  );
   return (
     <Wrap className={bare ? '' : 'p-4'} aria-label={t('ivs.title')}>
+      {addFirst && addForm}
       <h2 className="text-[15px] font-bold text-ink">{t(projectId === undefined ? 'ivs.academyTitle' : 'ivs.title')}</h2>
       <p className="text-[13px] text-muted">{t(projectId === undefined ? 'ivs.academyHint' : 'ivs.hint')}</p>
       <ul className="mt-3 divide-y divide-line text-[13px]">
@@ -70,25 +100,7 @@ export default function InterviewBoard({ projectId, company, bare = false }: { p
           </li>
         ))}
       </ul>
-      <form className="mt-3 space-y-2 rounded-xl border border-line p-3" onSubmit={add} aria-label={t('ivs.addTime')}>
-        <div role="radiogroup" aria-label={t('ivs.mode')} className="inline-flex rounded-lg border border-line p-0.5 text-[13px]">
-          {([false, true] as const).map((on) => (
-            <button key={String(on)} type="button" role="radio" aria-checked={slot.online === on} onClick={() => setSlot({ ...slot, online: on, place: '' })}
-              className={cx('inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold', slot.online === on ? 'bg-brand text-white' : 'text-muted')}>
-              {on ? <Video className="size-3.5" /> : <MapPin className="size-3.5" />}{t(on ? 'ivs.onlineMode' : 'ivs.inPerson')}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-2 sm:grid-cols-[1.3fr_0.6fr_0.6fr]">
-          <Field label={t('ivs.when')} type="datetime-local" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} value={slot.starts_at} onChange={(e) => setSlot({ ...slot, starts_at: e.target.value })} required />
-          <Field label={t('ivs.minutes')} type="number" min={10} max={240} step={5} value={slot.minutes} onChange={(e) => setSlot({ ...slot, minutes: e.target.value })} />
-          <Field label={t('ivs.capacity')} type="number" min={1} max={50} value={slot.capacity} onChange={(e) => setSlot({ ...slot, capacity: e.target.value })} />
-        </div>
-        {slot.online
-          ? <Field label={t('ivs.link')} type="url" pattern="https://.+" placeholder="https://meet.google.com/…" hint={t('ivs.linkHint')} value={slot.place} onChange={(e) => setSlot({ ...slot, place: e.target.value })} required />
-          : <Field label={t('ivs.address')} value={slot.place} onChange={(e) => setSlot({ ...slot, place: e.target.value })} required />}
-        <Button type="submit" loading={call.isPending}>{t('ivs.addTime')}</Button>
-      </form>
+      {!addFirst && addForm}
     </Wrap>
   );
 }

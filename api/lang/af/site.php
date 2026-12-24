@@ -173,4 +173,8 @@ return [
         'why' => [['Aanlyn lesse in jou taal', 'Kort lesse op jou foon, in Engels, isiZulu, isiXhosa of Afrikaans.'], ['Werkplek-simulators', 'Oefen elke regte taak totdat dit maklik is, voordat jy dit regtig doen.'], ['Vasvrae en lewendige vordering', 'Jy en jou fasiliteerder sien elke week presies waar jy is.'], ['’n Afrigter, dag en nag', 'Laat in die nag vas? Vra en kry ’n antwoord in eenvoudige woorde.']],
         'faqs' => [['Het ek my eie rekenaar nodig?', 'Nee. Die lesse en simulators werk op ’n slimfoon. Ons sentrum het ook rekenaars.'], ['Is die program geakkrediteer?', 'Ja. Die programme volg die QCTO-beroepskurrikulum en lei na die eksterne assessering.']]],
     'builder_note' => 'Knoppies en vorms (soos “Lees my ID”) werk op jou regstreekse webwerf, nie hier nie.',
+    'id_reading' => 'Lees jou ID…',
+    'sending' => 'Stuur tans…',
+    'need_id' => 'Tik die 13 syfers van jou ID-nommer.',
+    'need_cert' => 'Gebruik die datum op die stempel: nie in die toekoms nie en nie ouer as 6 maande nie.',
 ];

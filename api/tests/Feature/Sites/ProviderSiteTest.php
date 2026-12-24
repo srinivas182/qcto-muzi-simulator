@@ -299,6 +299,37 @@ final class ProviderSiteTest extends AccessTestCase
         $this->fresh()->getJson($this->url('/nav/counts'), $this->bearer($this->admin))->assertOk()->assertJsonPath('data', ['admin.applications' => 1]);
     }
 
+    /** OB-11 (Varad #6, #14, #15, #16): a Word CV opens on the page as a PDF; the form checks fields before sending. */
+    public function test_ob11_a_word_cv_shows_as_a_pdf_and_the_form_checks_before_sending(): void
+    {
+        Storage::fake('local');
+        $this->publish();
+        $page = (string) $this->fresh()->get($this->site('/apply?passport=1'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('novalidate', $page); // the browser checks required fields, patterns and dates first
+        $this->assertStringContainsString('min="'.today()->subMonths(6)->toDateString().'" max="'.today()->toDateString().'"', $page);
+        $this->assertStringContainsString('accept=".pdf,.doc,.docx,', $page);
+        $this->assertStringContainsString('<span class="go-busy">Sending…</span>', $page);
+        $this->assertStringContainsString('<span class="go-busy">Reading your ID…</span>', (string) $this->fresh()->get($this->site('/apply'))->getContent());
+
+        $zip = new \ZipArchive;
+        $docx = tempnam(sys_get_temp_dir(), 'cv').'.docx';
+        $zip->open($docx, \ZipArchive::CREATE);
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+        $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Specimen CV</w:t></w:r></w:p></w:body></w:document>');
+        $zip->close();
+        $form = ['programme' => 'technical-support', 'id_type' => 'passport', 'id_number' => 'A1234567', 'first_names' => 'Thandiwe', 'surname' => 'Mokoena', 'phone' => '082 555 0103',
+            'consent' => '1', 't' => Crypt::encryptString((string) (time() - 60)), 'id_photo' => UploadedFile::fake()->createWithContent('passport.pdf', "%PDF-1.4\n%%EOF"),
+            'certified_same' => '1', 'certified_on' => now()->subMonth()->toDateString(), 'cv' => UploadedFile::fake()->createWithContent('cv.docx', (string) file_get_contents($docx))];
+        $this->fresh()->post($this->site('/apply'), $form)->assertOk()->assertSee('Thank you, Thandiwe!');
+        @unlink($docx);
+        $app = $this->in($this->ubuntu, fn () => Application::query()->firstOrFail());
+        $this->fresh()->get($this->url("/applications/{$app->id}/documents/cv"), $this->bearer($this->admin))->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $pdf = $this->fresh()->get($this->url("/applications/{$app->id}/documents/cv?as=pdf"), $this->bearer($this->admin))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
+    }
+
     public function test_reading_tries_harder_and_spots_a_sample_number(): void
     {
         $this->assertTrue(IdReader::badCheckDigit("Identity Number\n8001014009084"));

@@ -56,7 +56,8 @@ final class LoginController extends Controller
         $user = $this->users()->where('phone', $phone)->first();
 
         if ($user === null || ! $this->otp->verify($phone, 'login', $data['code'])) {
-            throw ValidationException::withMessages(['code' => 'That code is not valid or has expired.']);
+            // OB-11 (Varad #13): say what else can be wrong, without telling a stranger whether the number has an account.
+            throw ValidationException::withMessages(['code' => 'That code is not valid or has expired. If this mobile number is not on your account yet, sign in with your email instead.']);
         }
 
         if ($user->phone_verified_at === null) {

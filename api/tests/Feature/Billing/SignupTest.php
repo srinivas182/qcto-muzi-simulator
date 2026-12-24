@@ -12,6 +12,7 @@ use App\Models\LicencePool;
 use App\Models\PlanOrder;
 use App\Models\Signup;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Notifications\InvitationLink;
 use App\Notifications\SignupDecided;
 use App\Notifications\SignupLink;
@@ -121,6 +122,10 @@ final class SignupTest extends AccessTestCase
 
         $tenant = $this->tenant('kasi-skills-academy');
         $this->assertSame(Tenant::STATUS_TRIAL, $tenant->status);
+        // OB-11 (Varad #13): the mobile number proved at sign-up signs the admin in with a phone code too.
+        $this->assertSame('+27821234567', $this->in($tenant, fn () => User::query()->where('email', 'owner@kasi.test')->value('phone')));
+        $this->fresh()->postJson($this->url('/auth/otp/request', 'kasi-skills-academy.simuwork.test'), ['phone' => '082 123 4567'])->assertStatus(202);
+        $this->fresh()->postJson($this->url('/auth/otp/verify', 'kasi-skills-academy.simuwork.test'), ['phone' => '082 123 4567', 'code' => '123456'])->assertOk()->assertJsonStructure(['token']);
         /** @var Invoice $invoice */
         $invoice = $this->in($tenant, fn () => Invoice::query()->sole());
         $this->assertSame(2 * 1200000 + 55 * 210000 + 35000, $invoice->subtotal_cents);

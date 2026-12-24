@@ -157,7 +157,14 @@ final class Signups
                 $this->context->runAs($tenant, function () use ($signup): void {
                     $invitation = Invitation::query()->whereRaw('lower(email) = ?', [mb_strtolower($signup->email)])->whereNull('accepted_at')->latest()->first();
                     if ($invitation instanceof Invitation) {
-                        app(InvitationService::class)->accept($invitation, ['password' => $signup->admin_password, 'consents' => array_fill_keys(array_keys(config('identity.consents', [])), true)], request());
+                        $admin = app(InvitationService::class)->accept($invitation, ['password' => $signup->admin_password, 'consents' => array_fill_keys(array_keys(config('identity.consents', [])), true)], request());
+                        // OB-11 (Varad #13): the mobile number proved with a code at sign-up also signs the admin in
+                        // ("Sign in with phone"); before, the account had only the email, so every phone code failed.
+                        $phone = $signup->academy['phone'] ?? null;
+                        if (is_string($phone) && $phone !== '' && $admin->phone === null
+                            && ! User::query()->where('phone', $phone)->whereKeyNot($admin->getKey())->exists()) {
+                            $admin->forceFill(['phone' => $phone, 'phone_verified_at' => now()])->save();
+                        }
                     }
                 });
                 $signup->admin_password = null;
