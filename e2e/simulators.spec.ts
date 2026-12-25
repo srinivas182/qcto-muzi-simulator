@@ -19,7 +19,7 @@ async function signInHq(page: Page) {
   await expect(page.getByRole('button', { name: /^(Sign in|Send code)$/ })).toBeVisible();
   await page.getByLabel('Email').fill('srini@hq.demo');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/sign-in/);
 }
 
