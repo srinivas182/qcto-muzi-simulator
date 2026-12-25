@@ -4,13 +4,13 @@ export type ImportRow = Record<'first_names' | 'surname' | 'id_number' | 'phone'
 const HEADERS: Record<keyof ImportRow, string[]> = {
   first_names: ['first names', 'first name', 'firstname', 'names', 'name'],
   surname: ['surname', 'last name', 'lastname', 'family name'],
-  id_number: ['id number', 'id', 'sa id', 'id no', 'identity number', 'passport', 'passport number', 'id or passport'],
+  id_number: ['id number', 'id', 'sa id', 'id no', 'identity number', 'passport', 'passport number', 'id or passport', 'sa id or passport number', 'id or passport number'],
   phone: ['mobile', 'phone', 'cell', 'cellphone', 'mobile number', 'phone number', 'cell number'],
   email: ['email', 'e-mail', 'email address'],
   home_language: ['home language', 'language'],
 };
 
-export const TEMPLATE_CSV = 'First names,Surname,ID number,Mobile,Email,Home language\nSipho,Ndlovu,8001015009087,082 555 0101,,zu\n';
+export const TEMPLATE_CSV = 'First names,Surname,SA ID or passport number,Mobile,Email,Home language\nSipho,Ndlovu,8001015009087,082 555 0101,,zu\n';
 
 const norm = (h: unknown) => String(h ?? '').trim().toLowerCase().replace(/[_*]+/g, ' ').replace(/\s+/g, ' ');
 

@@ -9,6 +9,8 @@
     $chosen = collect($site['list'])->firstWhere('code', $o('programme'));
     $c = $site['contact'] ?? [];
     $now = $step === 'id' ? 1 : 2;
+    $kept = $kept ?? []; // OB-13 (Varad #1): files already uploaded, kept when the form came back with a mistake
+    $keptNote = fn (string $k) => isset($kept[$k]) ? '<input type="hidden" name="kept_'.$k.'" value="'.e($kept[$k]['token']).'"><span class="ap-kept">'.e($t('kept', ['name' => $kept[$k]['name']])).'</span>' : '';
     $opening = $opening ?? null; // OB-7: applying through a learnership opening's link
     $sel = '<select id="programme" name="programme" required><option value="">'.e($t('choose')).'</option>'.collect($site['list'])->map(fn ($p) => '<option value="'.e($p['code']).'"'.($o('programme') === $p['code'] ? ' selected' : '').'>'.e($p['title']).'</option>')->implode('').'</select>';
 @endphp
@@ -96,7 +98,7 @@
         <input type="hidden" name="id_type" value="passport">
         <div class="row2">
           <div class="f {{ $e('id_number') ? 'bad' : '' }}"><label for="id_number">{{ $t('f_passport_number') }}</label><input id="id_number" name="id_number" autocomplete="off" required maxlength="30">@if ($e('id_number'))<span class="err">{{ $e('id_number') }}</span>@endif</div>
-          <div class="f {{ $e('id_photo') ? 'bad' : '' }}"><label for="id_photo">{{ $t('f_passport_photo') }}</label><input id="id_photo" name="id_photo" type="file" accept="image/jpeg,image/png,application/pdf" required>@if ($e('id_photo'))<span class="err">{{ $e('id_photo') }}</span>@endif</div>
+          <div class="f {{ $e('id_photo') ? 'bad' : '' }}"><label for="id_photo">{{ $t('f_passport_photo') }}</label><input id="id_photo" name="id_photo" type="file" accept="image/jpeg,image/png,application/pdf" @if (! isset($kept['id_photo'])) required @endif>{!! $keptNote('id_photo') !!}@if ($e('id_photo'))<span class="err">{{ $e('id_photo') }}</span>@endif</div>
         </div>
         <p class="ap-alt" style="margin:-6px 0 14px"><a href="{{ $u('/apply') }}">{{ $t('sa_id_instead') }}</a></p>
         @endif
@@ -104,7 +106,7 @@
         <div class="ap-cert">
           <label class="check"><input type="checkbox" name="certified_same" value="1" @checked(!empty($old['certified_same']))> <span>{{ $t('certified_same') }}</span></label>
           <div class="row2">
-            <div class="f ap-cert-file"><label for="certified_copy">{{ $t('f_certified') }}</label><input id="certified_copy" name="certified_copy" type="file" accept="image/jpeg,image/png,application/pdf"></div>
+            <div class="f ap-cert-file"><label for="certified_copy">{{ $t('f_certified') }}</label><input id="certified_copy" name="certified_copy" type="file" accept="image/jpeg,image/png,application/pdf">{!! $keptNote('certified_copy') !!}</div>
             <div class="f {{ $e('certified_on') ? 'bad' : '' }}"><label for="certified_on">{{ $t('f_certified_on') }}</label>{{-- OB-11 (Varad #15): the browser checks the date before sending: not in the future, not older than 6 months. --}}<input id="certified_on" name="certified_on" type="date" min="{{ today()->subMonths(6)->toDateString() }}" max="{{ today()->toDateString() }}" value="{{ $o('certified_on') }}" aria-describedby="cert_need"><span class="need" id="cert_need">{{ $t('need_cert') }}</span>@if ($e('certified_on'))<span class="err">{{ $e('certified_on') }}</span>@endif</div>
           </div>
           <p class="ap-hint">{{ $t('certified_hint') }}</p>
@@ -116,7 +118,7 @@
           <div class="f {{ $e('phone') ? 'bad' : '' }}"><label for="phone">{{ $t('f_phone') }}</label><div style="display:flex;gap:8px">{{-- 21 Dec 2026: the same country code as sign-in, so this number signs in later --}}
             <select name="phone_cc" aria-label="Country code" style="width:110px;flex:none">@foreach (['+27' => '🇿🇦', '+263' => '🇿🇼', '+267' => '🇧🇼', '+266' => '🇱🇸', '+268' => '🇸🇿', '+258' => '🇲🇿', '+264' => '🇳🇦', '+260' => '🇿🇲', '+265' => '🇲🇼', '+254' => '🇰🇪', '+234' => '🇳🇬', '+91' => '🇮🇳', '+44' => '🇬🇧', '+1' => '🇺🇸'] as $cc => $flag)<option value="{{ $cc }}" @selected(($old['phone_cc'] ?? '+27') === $cc)>{{ $flag }} {{ $cc }}</option>@endforeach</select>
             <input id="phone" name="phone" type="tel" value="{{ $o('phone') }}" autocomplete="tel-national" required maxlength="20" style="flex:1;min-width:0"></div>@if ($e('phone'))<span class="err">{{ $e('phone') }}</span>@endif</div>
-          <div class="f {{ $e('email') ? 'bad' : '' }}"><label for="email">{{ $t('f_email') }}</label><input id="email" name="email" type="email" value="{{ $o('email') }}" autocomplete="email" maxlength="190">@if ($e('email'))<span class="err">{{ $e('email') }}</span>@endif</div>
+          <div class="f {{ $e('email') ? 'bad' : '' }}"><label for="email">{{ $t('f_email') }}</label><input id="email" name="email" type="email" value="{{ $o('email') }}" autocomplete="email" maxlength="190" aria-describedby="email_need"><span class="need" id="email_need">{{ $t('need_email') }}</span>@if ($e('email'))<span class="err">{{ $e('email') }}</span>@endif</div>
         </div>
         @if (count($site['centres']) > 1)
         <div class="f"><label for="centre_id">{{ $t('f_centre') }}</label><select id="centre_id" name="centre_id"><option value="">{{ $t('any_centre') }}</option>@foreach ($site['centres'] as $ce)<option value="{{ $ce['id'] }}" @selected($o('centre_id') === $ce['id'])>{{ $ce['name'] }}</option>@endforeach</select></div>
@@ -133,7 +135,8 @@
         {{-- 20 Dec 2026: an optional CV. --}}
         <div class="f {{ $e('cv') ? 'bad' : '' }}"><label for="cv">{{ $t('f_cv') }}</label>
           <input id="cv" name="cv" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-          <span class="ap-hint" style="margin:0">{{ $t('cv_hint') }}</span>
+          {!! $keptNote('cv') !!}
+          <span class="ap-hint" style="margin:0">{{ $t('cv_hint_only') }}</span>
           @if ($e('cv'))<span class="err">{{ $e('cv') }}</span>@endif</div>
         @if ($opening && ($opening->company || $opening->project))
           {{-- OB-7: the CV goes to the host company only if the applicant says so. --}}

@@ -69,7 +69,7 @@ function NewCohort({ open, onClose }: { open: boolean; onClose: () => void }) {
   const set = (k: keyof typeof blank) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const o = options.data?.data;
   const centre = form.centre_id || o?.centres[0]?.id || '';
-  const close = () => { setForm(blank); setStaff([]); setErrors({}); onClose(); };
+  const close = () => { setForm(blank); setStaff([]); setErrors({}); setTried(false); onClose(); };
 
   const save = useMutation({
     mutationFn: () => api<{ data: CohortDetail }>('/cohorts', { method: 'POST', body: { ...form, centre_id: centre, ends_on: form.ends_on || null, facilitator_ids: staff } }),
@@ -79,7 +79,18 @@ function NewCohort({ open, onClose }: { open: boolean; onClose: () => void }) {
       else toast(e instanceof ApiError ? e.message : t('common.error'), 'error');
     },
   });
-  const submit = (e: FormEvent) => { e.preventDefault(); setErrors({}); save.mutate(); };
+  // OB-13 (Varad #14): the end date cannot be before the start date; said at once, and the picker starts there.
+  const endBad = form.starts_on !== '' && form.ends_on !== '' && form.ends_on < form.starts_on;
+  const [tried, setTried] = useState(false);
+  const local = { name: tried && form.name.trim() === '' ? t('coh.v.name') : undefined, programme_id: tried && form.programme_id === '' ? t('coh.v.programme') : undefined,
+    starts_on: tried && form.starts_on === '' ? t('coh.v.start') : undefined, ends_on: endBad ? t('coh.v.endBefore') : undefined };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setErrors({});
+    setTried(true);
+    if (endBad || form.name.trim() === '' || form.programme_id === '' || form.starts_on === '') return;
+    save.mutate();
+  };
   const select = (id: string, label: string, value: string, onChange: (v: string) => void, items: { id: string; label: string }[], error?: string) => (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold text-ink">{label}</label>
@@ -95,12 +106,12 @@ function NewCohort({ open, onClose }: { open: boolean; onClose: () => void }) {
         <EmptyState icon={<GraduationCap className="size-6" />} title={t('coh.noSeats')} body={t('coh.noSeatsBody')} action={<Link to="/admin/licences" className="text-[14px] font-semibold text-brand hover:underline">{t('coh.toShop')}</Link>} />
       ) : (
         <form id="new-cohort" onSubmit={submit} className="space-y-4" noValidate>
-          <Field label={t('coh.f.name')} placeholder={t('coh.f.namePh')} value={form.name} onChange={(e) => set('name')(e.target.value)} error={errors.name} />
-          {select('coh-prog', t('coh.f.programme'), form.programme_id, set('programme_id'), [{ id: '', label: t('coh.f.pick') }, ...o.programmes.map((p) => ({ id: p.id, label: t('coh.f.programmeOpt', { title: p.title, n: p.free_seats }) }))], errors.programme_id)}
+          <Field label={t('coh.f.name')} placeholder={t('coh.f.namePh')} value={form.name} onChange={(e) => set('name')(e.target.value)} error={errors.name ?? local.name} />
+          {select('coh-prog', t('coh.f.programme'), form.programme_id, set('programme_id'), [{ id: '', label: t('coh.f.pick') }, ...o.programmes.map((p) => ({ id: p.id, label: t('coh.f.programmeOpt', { title: p.title, n: p.free_seats }) }))], errors.programme_id ?? local.programme_id)}
           {select('coh-centre', t('coh.f.centre'), centre, set('centre_id'), o.centres.map((c) => ({ id: c.id, label: c.name })), errors.centre_id)}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field type="date" label={t('coh.f.start')} value={form.starts_on} onChange={(e) => set('starts_on')(e.target.value)} error={errors.starts_on} />
-            <Field type="date" label={t('coh.f.end')} value={form.ends_on} onChange={(e) => set('ends_on')(e.target.value)} error={errors.ends_on} />
+            <Field type="date" label={t('coh.f.start')} value={form.starts_on} onChange={(e) => set('starts_on')(e.target.value)} error={errors.starts_on ?? local.starts_on} />
+            <Field type="date" label={t('coh.f.end')} value={form.ends_on} min={form.starts_on || undefined} onChange={(e) => set('ends_on')(e.target.value)} error={errors.ends_on ?? local.ends_on} />
           </div>
           {select('coh-qcto', t('coh.f.qcto'), form.qcto_type, (v) => set('qcto_type')(v), (['qualification', 'skills_programme', 'none'] as const).map((k) => ({ id: k, label: t(`coh.qcto.${k}` as MessageKey) })))}
           <fieldset>

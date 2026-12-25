@@ -330,6 +330,30 @@ final class ProviderSiteTest extends AccessTestCase
         $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
     }
 
+    /** OB-13 (Varad #1, #2): files already uploaded are kept when the form comes back with a mistake; the email says what is wrong. */
+    public function test_ob13_uploaded_files_are_kept_when_the_form_comes_back(): void
+    {
+        Storage::fake('local');
+        $this->publish();
+        $this->assertStringContainsString('<span class="need" id="email_need">Enter an email address like name@example.com', (string) $this->fresh()->get($this->site('/apply?passport=1'))->getContent());
+        $form = ['programme' => 'technical-support', 'id_type' => 'passport', 'id_number' => 'A1234567', 'first_names' => 'Thandiwe', 'surname' => 'Mokoena', 'phone' => '082 555 0103',
+            'consent' => '1', 't' => Crypt::encryptString((string) (time() - 60)), 'certified_same' => '1', 'certified_on' => now()->subMonth()->toDateString()];
+        $page = (string) $this->fresh()->post($this->site('/apply'), $form + ['email' => 'not-an-email',
+            'id_photo' => UploadedFile::fake()->createWithContent('passport.pdf', "%PDF-1.4\n%%EOF"), 'cv' => UploadedFile::fake()->createWithContent('my-cv.pdf', "%PDF-1.4\n%%EOF")])
+            ->assertStatus(422)->assertSee('Enter a valid email address')->assertSee('We kept your file my-cv.pdf')->assertSee('We kept your file passport.pdf')->getContent();
+        preg_match('/name="kept_cv" value="([^"]+)"/', $page, $cv);
+        preg_match('/name="kept_id_photo" value="([^"]+)"/', $page, $photo);
+        $this->assertStringNotContainsString('id="id_photo" name="id_photo" type="file" accept="image/jpeg,image/png,application/pdf" required', $page);
+        // A token for one kind of file does not work for another.
+        $this->fresh()->post($this->site('/apply'), $form + ['kept_id_photo' => html_entity_decode($cv[1])])->assertStatus(422);
+        $this->fresh()->post($this->site('/apply'), $form + ['email' => 'thandiwe@example.com', 'kept_cv' => html_entity_decode($cv[1]), 'kept_id_photo' => html_entity_decode($photo[1])])
+            ->assertOk()->assertSee('Thank you, Thandiwe!');
+        $app = $this->in($this->ubuntu, fn () => Application::query()->firstOrFail());
+        $this->assertStringStartsWith('applications/kept/', (string) $app->cv_path);
+        $this->assertStringStartsWith('applications/kept/', (string) $app->id_document_path);
+        $this->fresh()->get($this->url("/applications/{$app->id}/documents/cv"), $this->bearer($this->admin))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
     public function test_reading_tries_harder_and_spots_a_sample_number(): void
     {
         $this->assertTrue(IdReader::badCheckDigit("Identity Number\n8001014009084"));
@@ -410,6 +434,10 @@ final class ProviderSiteTest extends AccessTestCase
 
         $csv = $this->fresh()->get($this->url('/applications.csv'), $this->bearer($this->admin))->assertOk()->streamedContent();
         $this->assertStringContainsString('Thando,Mokoena,9087', $csv);
+        $this->assertStringContainsString('"Highest school or study level","How they heard about us"', $csv); // OB-13 (Varad #17)
+        $this->assertStringContainsString(',Accepted,Thando,Mokoena,9087,"082 123 4567",', $csv);
+        $this->assertStringContainsString('"Grade 12 (matric)",WhatsApp', $csv);
+        $this->assertDoesNotMatchRegularExpression("/'\\+27/", $csv);
         $this->assertStringNotContainsString(self::SA_ID, $csv);
 
         [, $facilitator] = $this->person($this->ubuntu, 'facilitator');

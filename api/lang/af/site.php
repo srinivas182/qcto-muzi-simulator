@@ -177,4 +177,7 @@ return [
     'sending' => 'Stuur tans…',
     'need_id' => 'Tik die 13 syfers van jou ID-nommer.',
     'need_cert' => 'Gebruik die datum op die stempel: nie in die toekoms nie en nie ouer as 6 maande nie.',
+    'kept' => 'Ons het jou lêer :name gehou. Kies net \'n lêer om dit te vervang.', // OB-13
+    'need_email' => 'Tik \'n e-posadres soos naam@voorbeeld.com, of los dit oop.',
+    'cv_hint_only' => 'Net PDF- of Word-lêers (.pdf, .doc, .docx), tot 5 MB. Dit help die akademie en werkgewers om jou te leer ken.',
 ];

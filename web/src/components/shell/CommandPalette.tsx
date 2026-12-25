@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CornerDownLeft, Search } from 'lucide-react';
+import { CornerDownLeft, Search, X } from 'lucide-react';
 import { useI18n } from '../../lib/i18n';
-import { cx, Kbd } from '../ui';
+import { cx } from '../ui';
 import { filterItems, type PaletteItem } from './palette';
 
 /** Render only while open: every opening starts with a fresh, empty search. */
@@ -40,7 +40,8 @@ export function CommandPalette({ onClose, items }: { onClose: () => void; items:
     <div className="fixed inset-0 z-[55] flex items-start justify-center px-4 pt-[12vh]">
       <div className="sw-fade absolute inset-0 bg-[#090c1c]/45 backdrop-blur-[2px]" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-label={t('common.search')} className="sw-in relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-line px-4">
+        {/* OB-13 (Varad #7, #8): one clean search row (no second focus box inside it) and a Close button instead of "Esc". */}
+        <div className="flex items-center gap-3 border-b border-line px-4 focus-within:border-brand">
           <Search className="size-5 text-muted" aria-hidden />
           <input
             ref={input}
@@ -48,13 +49,16 @@ export function CommandPalette({ onClose, items }: { onClose: () => void; items:
             onChange={(e) => { setQuery(e.target.value); setActive(0); }}
             onKeyDown={onKey}
             placeholder={t('palette.placeholder')}
-            className="h-14 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
+            className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-ink !outline-none placeholder:text-muted"
             role="combobox"
             aria-expanded="true"
             aria-controls="sw-palette-list"
             aria-activedescendant={results[active] ? `sw-pal-${results[active].id}` : undefined}
           />
-          <Kbd>Esc</Kbd>
+          <button type="button" onClick={onClose} aria-label={t('common.close')} title={t('common.close')}
+            className="-mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink">
+            <X className="size-5" aria-hidden />
+          </button>
         </div>
         <ul id="sw-palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
           {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-muted">{t('palette.empty')}</li>}

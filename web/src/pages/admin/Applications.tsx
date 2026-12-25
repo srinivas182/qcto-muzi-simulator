@@ -14,6 +14,7 @@ import { useI18n } from '../../lib/i18n';
 import { relativeTime } from '../../lib/time';
 
 const TONE: Record<ApplicationStatus, 'brand' | 'warning' | 'success' | 'neutral' | 'danger'> = { new: 'brand', contacted: 'warning', accepted: 'success', waitlist: 'neutral', declined: 'danger' };
+const localPhone = (p: string) => (/^\+27\d{9}$/.test(p) ? `0${p.slice(3, 5)} ${p.slice(5, 8)} ${p.slice(8)}` : p);
 const DAY = 86_400_000;
 const InterviewBoard = lazy(() => import('./InterviewBoard'));
 
@@ -82,6 +83,12 @@ export default function Applications() {
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{a.first_names} {a.surname}</div>
                   <div className="text-[13px] text-muted">{a.programme.title} · {t('apl.applied', { when: relativeTime(a.created_at, locale) })}</div>
+                  {/* OB-13 (Varad #16): the details you can search by, on the row itself */}
+                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px] text-muted">
+                    <span className="font-mono">{t('apl.idShort')} •••• {a.id_last4}</span>
+                    <span className="inline-flex items-center gap-1"><Phone className="size-3" aria-hidden />{localPhone(a.phone)}</span>
+                    {a.email && <span className="inline-flex min-w-0 items-center gap-1 truncate"><Mail className="size-3 shrink-0" aria-hidden /><span className="truncate">{a.email}</span></span>}
+                  </div>
                 </div>
                 {a.opening && <Badge tone="brand"><Megaphone className="size-3" />{a.opening.title}</Badge>}
                 {a.cv_shared && <Badge tone="success"><FileUser className="size-3" />{t('opn.cvShared')}</Badge>}

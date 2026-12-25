@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { CheckCircle2, Copy, Eye, FileUp, MessageCircle, Plus, Search, Send, Smartphone, UserMinus, UserPlus, Users, KeyRound } from 'lucide-react';
@@ -7,7 +7,9 @@ import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, cx, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, Switch, useToast } from '../../components/ui';
 import { readLearnerFile, TEMPLATE_CSV, type ImportRow } from '../../components/learners/importFile';
 import { QctoDetailsDrawer } from '../../components/qcto/QctoDetailsDrawer';
-import { PhoneInput } from '../../components/PhoneInput';
+import { PhoneInput, phoneOk } from '../../components/PhoneInput';
+import { emailOk, passportOk } from '../../lib/checks';
+import { todayLocal } from '../../lib/time';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
@@ -28,8 +30,11 @@ export default function Learners() {
   const manage = can(session, 'learners.manage');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(params.get('add') === '1'); // U5-2: "+ Add learners" on the provider home
+  // OB-13 (Varad #13): once used, ?add=1 and ?open= leave the address, so Back or reload does not open them again.
+  const dropParam = (k: string) => { if (params.has(k)) setParams((p) => { const n = new URLSearchParams(p); n.delete(k); return n; }, { replace: true }); };
+  useEffect(() => { if (params.get('add') === '1') dropParam('add'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [importing, setImporting] = useState(false);
   const [openId, setOpenId] = useState<string | null>(params.get('open')); // e.g. from an accepted application
   const list = useQuery({ queryKey: ['learners'], queryFn: () => api<List>('/learners') });
@@ -79,14 +84,15 @@ export default function Learners() {
         <Card className="overflow-hidden p-0">
           <table className="w-full text-left text-[14px]">
             <thead className="border-b border-line bg-surface-2 text-[12px] font-semibold uppercase tracking-wide text-muted">
-              <tr><th className="px-4 py-3">{t('lrn.col.name')}</th><th className="hidden px-4 py-3 md:table-cell">{t('lrn.col.id')}</th><th className="hidden px-4 py-3 sm:table-cell">{t('lrn.col.contact')}</th><th className="px-4 py-3">{t('lrn.col.status')}</th></tr>
+              <tr><th className="px-4 py-3">{t('lrn.col.name')}</th><th className="hidden px-4 py-3 md:table-cell">{t('lrn.col.id')}</th><th className="hidden px-4 py-3 sm:table-cell">{t('lrn.col.mobile')}</th><th className="hidden px-4 py-3 lg:table-cell">{t('lrn.col.emailCol')}</th><th className="px-4 py-3">{t('lrn.col.status')}</th></tr>
             </thead>
             <tbody className="divide-y divide-line">
               {shown.map((l) => (
                 <tr key={l.id} onClick={() => setOpenId(l.id)} className="cursor-pointer hover:bg-surface-2">
                   <td className="px-4 py-3"><button className="text-left font-semibold text-ink hover:underline">{l.name}</button></td>
                   <td className="hidden px-4 py-3 font-mono text-[13px] text-muted md:table-cell">{l.id_masked}</td>
-                  <td className="hidden px-4 py-3 text-muted sm:table-cell">{localPhone(l.phone) ?? l.email}</td>
+                  <td className="hidden px-4 py-3 text-muted sm:table-cell">{localPhone(l.phone) ?? '—'}</td>{/* OB-13 (Varad #6): mobile and email in their own columns */}
+                  <td className="hidden max-w-[260px] truncate px-4 py-3 text-muted lg:table-cell" title={l.email ?? undefined}>{l.email ?? '—'}</td>
                   <td className="px-4 py-3"><Badge tone={TONE[l.status]}>{t(`lrn.status.${l.status}` as MessageKey)}</Badge></td>
                 </tr>
               ))}
@@ -96,9 +102,9 @@ export default function Learners() {
         </Card>
       )}
 
-      <AddLearner open={adding} onClose={() => setAdding(false)} />
+      <AddLearner open={adding} onClose={() => { setAdding(false); dropParam('add'); }} />
       <ImportLearners open={importing} onClose={() => setImporting(false)} />
-      <LearnerDrawer learner={open} manage={manage} reveal={can(session, 'learners.reveal_id')} phoneCode={manage || can(session, 'attendance.mark')} onClose={() => setOpenId(null)} />
+      <LearnerDrawer learner={open} manage={manage} reveal={can(session, 'learners.reveal_id')} phoneCode={manage || can(session, 'attendance.mark')} onClose={() => { setOpenId(null); dropParam('open'); }} />
     </div>
   );
 }
@@ -107,33 +113,54 @@ function AddLearner({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
-  const blank = { first_names: '', surname: '', id_type: 'sa_id' as 'sa_id' | 'passport', id_number: '', date_of_birth: '', phone: '', email: '', home_language: '' };
+  const blank = { first_names: '', surname: '', id_type: 'sa_id' as 'sa_id' | 'passport', id_number: '', date_of_birth: '', gender: '', phone: '', email: '', home_language: '' };
   const [form, setForm] = useState(blank);
   const [invite, setInvite] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: keyof typeof blank) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const id = form.id_number.replace(/\s/g, '');
   const facts = form.id_type === 'sa_id' && id.length === 13 ? checkSaId(id) : null;
-  const idError = form.id_type === 'sa_id' && id.length === 13 && !facts ? t('lrn.idInvalid') : errors.id_number;
-  const close = () => { setForm(blank); setErrors({}); onClose(); };
+  // OB-13 (Varad #4, #5): each field says what is wrong as soon as you leave it, before "Add learner".
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const seen = (k: string) => touched[k] || touched._all;
+  const leave = (k: string) => () => setTouched((x) => ({ ...x, [k]: true }));
+  const local: Record<string, string | undefined> = {
+    first_names: form.first_names.trim() === '' ? t('lrn.v.first') : undefined,
+    surname: form.surname.trim() === '' ? t('lrn.v.surname') : undefined,
+    id_number: form.id_type === 'sa_id'
+      ? (id.length !== 13 ? t('lrn.v.saId') : !facts ? t('lrn.idInvalid') : undefined)
+      : (!passportOk(id) ? t('lrn.v.passport') : undefined),
+    date_of_birth: form.id_type === 'passport' && form.date_of_birth !== '' && form.date_of_birth > todayLocal() ? t('lrn.v.dobFuture') : undefined,
+    phone: form.phone !== '' && !phoneOk(form.phone) ? t('lrn.v.phone') : form.phone === '' && form.email.trim() === '' ? t('lrn.v.contact') : undefined,
+    email: form.email.trim() !== '' && !emailOk(form.email) ? t('lrn.v.email') : undefined,
+  };
+  const shown = (k: string) => errors[k] ?? (seen(k) || (k === 'id_number' && id.length === 13) ? local[k] : undefined);
+  const idError = shown('id_number');
+  const close = () => { setForm(blank); setErrors({}); setTouched({}); onClose(); };
 
   const save = useMutation({
-    mutationFn: () => api<{ data: LearnerItem }>('/learners', { method: 'POST', body: { ...form, date_of_birth: form.date_of_birth || null, home_language: form.home_language || null, invite } }),
+    mutationFn: () => api<{ data: LearnerItem }>('/learners', { method: 'POST', body: { ...form, date_of_birth: form.date_of_birth || null, gender: form.id_type === 'passport' ? form.gender || null : null, home_language: form.home_language || null, invite } }),
     onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['learners'] }); toast(t('lrn.added', { name: r.data.name })); close(); },
     onError: (e) => {
       if (e instanceof ApiError && Object.keys(e.errors).length) setErrors(Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, v[0] ?? ''])));
       else toast(firstError(e, t('common.error')), 'error');
     },
   });
-  const submit = (e: FormEvent) => { e.preventDefault(); setErrors({}); save.mutate(); };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setErrors({});
+    setTouched({ _all: true });
+    if (Object.values(local).some(Boolean)) return; // the messages show under each field
+    save.mutate();
+  };
 
   return (
     <Drawer open={open} onClose={close} title={t('lrn.add')} subtitle={t('lrn.addLead')}
       footer={<div className="flex justify-end gap-2"><Button variant="secondary" onClick={close}>{t('common.cancel')}</Button><Button type="submit" form="add-learner" loading={save.isPending} icon={<UserPlus className="size-4" />}>{t('lrn.save')}</Button></div>}>
       <form id="add-learner" onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('lrn.f.first')} value={form.first_names} onChange={(e) => set('first_names')(e.target.value)} error={errors.first_names} autoComplete="off" required />
-          <Field label={t('lrn.f.surname')} value={form.surname} onChange={(e) => set('surname')(e.target.value)} error={errors.surname} autoComplete="off" required />
+          <Field label={t('lrn.f.first')} value={form.first_names} onChange={(e) => set('first_names')(e.target.value)} onBlur={leave('first_names')} error={shown('first_names')} autoComplete="off" required />
+          <Field label={t('lrn.f.surname')} value={form.surname} onChange={(e) => set('surname')(e.target.value)} onBlur={leave('surname')} error={shown('surname')} autoComplete="off" required />
         </div>
         <div>
           <div role="radiogroup" aria-label={t('lrn.f.idType')} className="mb-2 inline-flex rounded-xl bg-surface-2 p-1">
@@ -142,13 +169,23 @@ function AddLearner({ open, onClose }: { open: boolean; onClose: () => void }) {
             ))}
           </div>
           <Field label={t(form.id_type === 'sa_id' ? 'lrn.f.saId' : 'lrn.f.passport')} value={form.id_number} inputMode={form.id_type === 'sa_id' ? 'numeric' : 'text'} maxLength={form.id_type === 'sa_id' ? 13 : 20}
-            onChange={(e) => set('id_number')(form.id_type === 'sa_id' ? e.target.value.replace(/\D/g, '') : e.target.value.toUpperCase())} error={idError} autoComplete="off"
-            hint={facts ? <span className="inline-flex items-center gap-1 text-[#1E7A46] dark:text-[#6FD49A]"><CheckCircle2 className="size-3.5" />{t('lrn.idOk', { dob: facts.date_of_birth, gender: t(`lrn.gender.${facts.gender}` as MessageKey) })}</span> : t('lrn.idHint')} />
-          {form.id_type === 'passport' && <Field className="mt-4" type="date" label={t('lrn.f.dob')} value={form.date_of_birth} onChange={(e) => set('date_of_birth')(e.target.value)} error={errors.date_of_birth} />}
+            onChange={(e) => set('id_number')(form.id_type === 'sa_id' ? e.target.value.replace(/\D/g, '') : e.target.value.toUpperCase())} onBlur={leave('id_number')} error={idError} autoComplete="off"
+            hint={facts ? <span className="inline-flex items-center gap-1 text-[#1E7A46] dark:text-[#6FD49A]"><CheckCircle2 className="size-3.5" />{t('lrn.idOk', { dob: facts.date_of_birth, gender: t(`lrn.gender.${facts.gender}` as MessageKey) })}</span> : t(form.id_type === 'sa_id' ? 'lrn.idHint' : 'lrn.v.passportHint')} />
+          {form.id_type === 'passport' && <Field className="mt-4" type="date" label={t('lrn.f.dob')} value={form.date_of_birth} max={todayLocal()} onChange={(e) => set('date_of_birth')(e.target.value)} onBlur={leave('date_of_birth')} error={shown('date_of_birth') ?? (form.date_of_birth > todayLocal() ? local.date_of_birth : undefined)} />}
+          {form.id_type === 'passport' && (
+            <div className="mt-4">
+              <label htmlFor="lrn-gender" className="mb-1.5 block text-[13px] font-semibold text-ink">{t('lrn.f.gender')}</label>
+              <select id="lrn-gender" value={form.gender} onChange={(e) => set('gender')(e.target.value)} className={inputClass}>
+                <option value="">{t('lrn.f.langNone')}</option>
+                <option value="female">{t('lrn.gender.female')}</option>
+                <option value="male">{t('lrn.gender.male')}</option>
+              </select>
+            </div>
+          )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <PhoneInput id="lrn-phone" label={t('lrn.f.phone')} countryLabel={t('auth.country')} value={form.phone} onChange={(full) => set('phone')(full)} error={errors.phone} required={false} />
-          <Field label={t('lrn.f.email')} type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} error={errors.email} />
+          <PhoneInput id="lrn-phone" label={t('lrn.f.phone')} countryLabel={t('auth.country')} value={form.phone} onChange={(full) => set('phone')(full)} onBlur={leave('phone')} error={shown('phone')} required={false} />
+          <Field label={t('lrn.f.email')} type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} onBlur={leave('email')} error={shown('email')} />
         </div>
         <div>
           <label htmlFor="lrn-lang" className="mb-1.5 block text-[13px] font-semibold text-ink">{t('lrn.f.lang')}</label>
@@ -215,7 +252,8 @@ function LearnerDrawer({ learner, manage, reveal, phoneCode, onClose }: { learne
           </span>
         ))}
         {row(t('lrn.f.dob'), learner.date_of_birth)}
-        {row(t('lrn.f.gender'), learner.gender && t(`lrn.gender.${learner.gender}` as MessageKey))}
+        {/* OB-13 (Varad #12): an SA ID number holds the gender; say so, so it is not a surprise. */}
+        {row(t('lrn.f.gender'), learner.gender && (learner.id_type === 'sa_id' ? t('lrn.genderFromId', { gender: t(`lrn.gender.${learner.gender}` as MessageKey) }) : t(`lrn.gender.${learner.gender}` as MessageKey)))}
         {row(t('lrn.f.phone'), localPhone(learner.phone))}
         {row(t('lrn.f.email'), learner.email)}
         {row(t('lrn.f.lang'), learner.home_language && t(`lrn.lang.${learner.home_language}` as MessageKey))}
@@ -317,7 +355,11 @@ function ImportLearners({ open, onClose }: { open: boolean; onClose: () => void 
         <span className="text-[13px] text-muted">{t('lrn.dropHint')}</span>
         <input type="file" accept=".csv,.xlsx,text/csv" className="sr-only" aria-label={t('lrn.drop')} onChange={(e) => void pick(e.target.files?.[0])} />
       </label>
-      <a href={template} download="learners-template.csv" className="mt-3 inline-block text-[13px] font-semibold text-brand hover:underline">{t('lrn.template')}</a>
+      {/* OB-13 (Varad #10, #11): an Excel template whose ID column is text, so Excel keeps all 13 digits; CSV stays for other tools. */}
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+        <a href="/learners-template.xlsx" download="learners-template.xlsx" className="font-semibold text-brand hover:underline">{t('lrn.templateXlsx')}</a>
+        <a href={template} download="learners-template.csv" className="font-semibold text-muted hover:underline">{t('lrn.templateCsv')}</a>
+      </p>
 
       {run.isPending && !report && <Skeleton className="mt-6 h-24 rounded-xl" />}
       {report && rows && (

@@ -4,6 +4,7 @@ import { Building2, Copy, MailCheck, MailX, Pencil, Send, UserPlus } from 'lucid
 import { Badge, Button, Card, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { emailOk } from '../../lib/checks';
 import { TwoStepResetButton, TwoStepTeamCard } from '../../components/security/TwoStepTeam';
 
 type Centre = { id: string; name: string };
@@ -103,14 +104,19 @@ function PersonDrawer({ person, data, onClose, onLink }: { person: Person | null
     onSuccess: (r) => { qc.setQueryData(KEY, r.data); if (r.invite?.url) onLink(r.invite.id, r.invite.url); toast(t(person ? 'team.saved' : 'team.sent', { email })); onClose(); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
-  const ok = role !== '' && (all || picked.length > 0) && (person !== null || (name.trim().length >= 2 && /\S+@\S+\.\S+/.test(email)));
+  // OB-13 (Varad #15): say why "Send invitation" is not ready, under the field, as soon as you leave it.
+  const [left, setLeft] = useState<Record<string, boolean>>({});
+  const nameBad = name.trim().length < 2;
+  const emailBad = !emailOk(email);
+  const ok = role !== '' && (all || picked.length > 0) && (person !== null || (!nameBad && !emailBad));
   return (
     <Drawer open onClose={onClose} title={person ? person.name : t('team.invite')} subtitle={person ? undefined : t('team.inviteHint')}
       footer={<Button loading={save.isPending} disabled={!ok} onClick={() => save.mutate()}>{t(person ? 'team.save' : 'team.send')}</Button>}>
       <div className="space-y-4">
         {!person && <>
-          <Field label={t('team.name')} value={name} onChange={(e) => setName(e.target.value)} />
-          <Field label={t('team.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field label={t('team.name')} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setLeft((l) => ({ ...l, name: true }))} error={left.name && nameBad ? t('team.v.name') : undefined} />
+          <Field label={t('team.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={() => setLeft((l) => ({ ...l, email: true }))}
+            error={left.email && email !== '' && emailBad ? t('team.v.email') : left.email && email === '' ? t('team.v.emailNeeded') : undefined} />
         </>}
         <div>
           <label htmlFor="team-role" className="mb-1.5 block text-[13px] font-semibold text-ink">{t('team.role')}</label>
