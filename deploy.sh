@@ -261,6 +261,9 @@ cmd_update() {
     artisan content:wave1 || say "Content wave not loaded (see above); the update itself is fine."
     # Every class follows the newest published version of its programme, keeping its learners' records (13 Dec 2026).
     artisan cohorts:move-to-latest || say "Classes not moved to the newest version (see above); the update itself is fine."
+    # PE-2a: every practical module of a published programme has its observation checklist, copied from the curriculum.
+    # Only missing checklists are added; nothing existing is changed (no hand-run step needed).
+    artisan practical:checklists --apply || say "Practical checklists not filled in (see above); the update itself is fine."
     ok "Updated to $tag."
     cmd_cleanup || say "Clean-up skipped (see above); the update itself is fine."
   else

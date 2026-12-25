@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Programmes;
 
 use App\Assessment\AssessmentPlans;
+use App\Assessment\PracticalChecklists;
 use App\Audit\AuditLogger;
 use App\Learning\LessonStudio;
 use App\Models\Programme;
@@ -102,6 +103,7 @@ final class ProgrammeVersions
         // SF-4a-6: a programme with no route gets it from its curriculum (HQ's own choice is kept).
         app(ProgrammeRoute::class)->autoSet($version->programme()->firstOrFail());
         app(UnitStandards::class)->autoFill($version->programme()->firstOrFail()); // and its unit standards, when HQ has none
+        app(PracticalChecklists::class)->autoFill($version, $actor); // PE-2a: an observation checklist per practical module, from the curriculum
         $this->catalogue->forgetList();
         // 13 Dec 2026: every class moves to the new version, keeping its learners' records (CohortUpgrade).
         app(CohortUpgrade::class)->afterPublish($version);

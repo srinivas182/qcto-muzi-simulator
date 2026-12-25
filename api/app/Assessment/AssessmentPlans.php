@@ -79,7 +79,8 @@ final class AssessmentPlans
             }
         }
         $prefix = $version->programme->prefix;
-        $n = AssessmentTask::query()->where('programme_version_id', $version->id)->count() + 1;
+        // A-codes count only A-tasks (PE-2a's curriculum checklists are P-codes).
+        $n = AssessmentTask::query()->where('programme_version_id', $version->id)->where('code', 'like', $prefix.'-A%')->count() + 1;
         do {
             $code = sprintf('%s-A%02d', $prefix, $n++);
         } while (AssessmentTask::query()->where('programme_version_id', $version->id)->where('code', $code)->exists());
