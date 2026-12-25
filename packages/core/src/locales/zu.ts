@@ -6450,6 +6450,15 @@ const zu: Messages = {
   'lpw.sentBy': "Kuthunyelwe ngu-{name}, {date}",
   'lpw.practiseNow': "Zijwayeze manje",
   'prv.inClass': "Kuqediwe ekilasini",
+  'prs.academy': "I-akhademi",
+  'prs.checklistOf': "Uhlu lokuhlola ({n})",
+  'prs.fromCurriculum': "Kukopishwe ku-kharikhulamu (kulindwe ukubuyekezwa kochwepheshe). Izinto ezengezwa yi-akhademi yakho nazo ziyabalwa, kuphela ku-akhademi yakho.",
+  'prs.addItem': "Engeza into",
+  'prs.addItemHint': "Okunye okubhekayo",
+  'prs.addedBy': "kwengezwe ngu-{name}",
+  'prs.added': "Into yengezwe ohlwini lwe-akhademi yakho",
+  'prs.removed': "Into isusiwe",
+  'prs.remove': "Susa {item}",
 };
 
 export default zu;

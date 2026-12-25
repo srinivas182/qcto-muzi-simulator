@@ -6450,6 +6450,15 @@ const xh: Messages = {
   'lpw.sentBy': "Ithunyelwe ngu-{name}, {date}",
   'lpw.practiseNow': "Ziqhelise ngoku",
   'prv.inClass': "Kugqityiwe eklasini",
+  'prs.academy': "Iakhademi",
+  'prs.checklistOf': "Uluhlu lokujonga ({n})",
+  'prs.fromCurriculum': "Ikhutshelwe kwikharityhulam (ilinde uphononongo lwengcali). Izinto ezongezwa yiakhademi yakho nazo ziyabalwa, kuphela kwiakhademi yakho.",
+  'prs.addItem': "Yongeza into",
+  'prs.addItemHint': "Enye into oyijongayo",
+  'prs.addedBy': "yongezwe ngu-{name}",
+  'prs.added': "Into yongezwe kuluhlu lweakhademi yakho",
+  'prs.removed': "Into isusiwe",
+  'prs.remove': "Susa {item}",
 };
 
 export default xh;

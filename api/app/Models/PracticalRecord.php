@@ -22,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $assessment_task_id
  * @property string $status
  * @property string|null $note
- * @property list<array{item: string, met: bool}>|null $checklist
+ * @property list<array{item: string, met: bool, academy?: bool}>|null $checklist
  * @property int $try
  * @property list<string> $flags
  * @property string|null $recorded_by

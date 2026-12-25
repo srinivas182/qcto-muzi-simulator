@@ -6448,6 +6448,15 @@ const en = {
   'lpw.sentBy': "Sent by {name}, {date}",
   'lpw.practiseNow': "Practise now",
   'prv.inClass': "Done in class",
+  'prs.academy': "Academy",
+  'prs.checklistOf': "Checklist ({n} items)",
+  'prs.fromCurriculum': "Copied from the curriculum (expert review pending). Items your academy adds count too, and only for your academy.",
+  'prs.addItem': "Add an item",
+  'prs.addItemHint': "Something else you watch for",
+  'prs.addedBy': "added by {name}",
+  'prs.added': "Item added to your academy's checklist",
+  'prs.removed': "Item removed",
+  'prs.remove': "Remove {item}",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -10,6 +10,7 @@ use App\Learning\LearnerNotices;
 use App\Models\AssessmentTask;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
+use App\Models\PracticalChecklistItem;
 use App\Models\PracticalPhoto;
 use App\Models\PracticalRecord;
 use App\Models\User;
@@ -43,16 +44,53 @@ final class PracticalEvidence
     public function __construct(private readonly AuditLogger $audit) {}
 
     /**
-     * The practical tasks (with a checklist) of this class's programme.
+     * The live practical tasks of this class's programme, each with its checklist (copied from the curriculum) and the
+     * academy's own items on top (PE-2b). `mine`: this person may remove that item.
      *
-     * @return list<array{id: string, code: string, title: string, items: list<mixed>}>
+     * @return list<array{id: string, code: string, title: string, items: list<mixed>, academy: list<array{id: string, item: string, by: string|null, mine: bool}>}>
      */
-    public static function tasks(AttendanceSession $session): array
+    public static function tasks(AttendanceSession $session, ?User $viewer = null): array
     {
         $version = $session->cohort->programme_version_id;
+        $tasks = AssessmentTask::query()->where('programme_version_id', $version)->where('component', 'practical')->where('kind', 'observation')
+            ->where('status', 'published')->orderBy('position')->get();
+        $extra = PracticalChecklistItem::query()->with('adder:id,name')->whereIn('assessment_task_id', $tasks->pluck('id'))->whereNull('removed_at')
+            ->orderBy('created_at')->get()->groupBy('assessment_task_id');
 
-        return AssessmentTask::query()->where('programme_version_id', $version)->where('component', 'practical')->where('kind', 'observation')
-            ->orderBy('position')->get()->map(fn (AssessmentTask $t) => ['id' => $t->id, 'code' => $t->code, 'title' => $t->title, 'items' => array_values((array) ($t->settings['items'] ?? []))])->values()->all();
+        return $tasks->map(fn (AssessmentTask $t) => ['id' => $t->id, 'code' => $t->code, 'title' => $t->title, 'items' => array_values((array) ($t->settings['items'] ?? [])),
+            'academy' => ($extra[$t->id] ?? collect())->map(fn (PracticalChecklistItem $x) => ['id' => $x->id, 'item' => $x->item, 'by' => $x->adder?->name,
+                'mine' => $viewer !== null && ($x->added_by === $viewer->id || $viewer->hasPermission('staff.manage'))])->values()->all(),
+        ])->values()->all();
+    }
+
+    /** PE-2b: the facilitator of the class (or an academy manager) adds an item to today's checklist, for this academy only. */
+    public function addItem(AttendanceSession $session, string $item, User $by): PracticalChecklistItem
+    {
+        if ($session->practical_task_id === null) {
+            throw ValidationException::withMessages(['item' => 'Choose today\'s practical task first.']);
+        }
+        $item = trim(preg_replace('/\s+/', ' ', $item) ?? '');
+        $active = PracticalChecklistItem::query()->where('assessment_task_id', $session->practical_task_id)->whereNull('removed_at')->get();
+        if ($active->contains(fn (PracticalChecklistItem $x) => mb_strtolower($x->item) === mb_strtolower($item))) {
+            throw ValidationException::withMessages(['item' => 'Your academy already has this item.']);
+        }
+        if ($active->count() >= 10) {
+            throw ValidationException::withMessages(['item' => 'Up to 10 academy items per checklist.']);
+        }
+        $x = PracticalChecklistItem::query()->create(['assessment_task_id' => $session->practical_task_id, 'item' => mb_substr($item, 0, 200), 'added_by' => $by->id]);
+        $this->audit->record('practical.checklist_item_added', $x, null, ['task' => $session->practical_task_id, 'item' => $x->item], $by);
+
+        return $x;
+    }
+
+    /** Removed items stay in the history; records ticked against them keep them. */
+    public function removeItem(PracticalChecklistItem $x, User $by): void
+    {
+        if ($x->added_by !== $by->id && ! $by->hasPermission('staff.manage')) {
+            throw ValidationException::withMessages(['item' => 'Only whoever added this item, or an academy manager, can remove it.']);
+        }
+        $x->update(['removed_at' => now(), 'removed_by' => $by->id]);
+        $this->audit->record('practical.checklist_item_removed', $x, null, ['item' => $x->item], $by);
     }
 
     /**
@@ -220,17 +258,21 @@ final class PracticalEvidence
         return $record;
     }
 
-    /** @return list<array{item: string, met: bool}>|null */
+    /** @return list<array{item: string, met: bool, academy?: bool}>|null */
     private function checklist(?string $taskId, mixed $rows): ?array
     {
         if ($taskId === null || ! is_array($rows) || $rows === []) {
             return null;
         }
         $items = array_values((array) (AssessmentTask::query()->find($taskId)?->settings['items'] ?? []));
+        $academy = PracticalChecklistItem::query()->where('assessment_task_id', $taskId)->whereNull('removed_at')->orderBy('created_at')->pluck('item')->all();
         $rows = array_values($rows);
         $out = [];
         foreach ($items as $i => $item) {
             $out[] = ['item' => (string) $item, 'met' => (bool) ($rows[$i] ?? false)];
+        }
+        foreach ($academy as $j => $item) { // PE-2b: the academy's own items, ticked after the curriculum's
+            $out[] = ['item' => (string) $item, 'met' => (bool) ($rows[count($items) + $j] ?? false), 'academy' => true];
         }
 
         return $out;

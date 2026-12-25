@@ -25,6 +25,7 @@ use App\Models\Learner;
 use App\Models\LearnerMessage;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\PracticalChecklistItem;
 use App\Models\PracticalPhoto;
 use App\Models\PracticalRecord;
 use App\Models\ProgrammeVersion;
@@ -561,7 +562,7 @@ final class AttendanceTest extends AccessTestCase
     public function test_pe1a_the_facilitator_records_real_work_of_present_learners_with_photos_and_where_and_when(): void
     {
         $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',
-            'kind' => 'observation', 'position' => 90, 'required' => true, 'settings' => ['items' => ['Connects the cables safely', 'Logs in and checks the network']]]);
+            'kind' => 'observation', 'position' => 90, 'required' => true, 'status' => 'published', 'settings' => ['items' => ['Connects the cables safely', 'Logs in and checks the network']]]);
         $id = (string) $this->open()->json('data.id');
         $base = "/attendance-sessions/{$id}/practical";
         $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
@@ -619,7 +620,7 @@ final class AttendanceTest extends AccessTestCase
     public function test_pe1b_the_learner_sees_practical_work_and_replies_and_staff_answer(): void
     {
         $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',
-            'kind' => 'observation', 'position' => 90, 'required' => true, 'settings' => ['items' => []]]);
+            'kind' => 'observation', 'position' => 90, 'required' => true, 'status' => 'published', 'settings' => ['items' => []]]);
         $id = (string) $this->open()->json('data.id');
         $base = "/attendance-sessions/{$id}/practical";
         $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
@@ -799,6 +800,61 @@ final class AttendanceTest extends AccessTestCase
         $this->artisan('practical:purge-photos')->assertSuccessful();
         $this->assertSame([], $left());
         app(TenantContext::class)->clear();
+    }
+
+    /** PE-2b: the academy adds its own checklist items; they count for competent, for this academy only. */
+    public function test_pe2b_the_academy_adds_its_own_checklist_items_and_they_must_be_met(): void
+    {
+        $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',
+            'kind' => 'observation', 'position' => 90, 'required' => true, 'status' => 'published', 'settings' => ['items' => ['Connects the cables safely']]]);
+        $draft = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-02-OBS', 'title' => 'Not live yet', 'component' => 'practical',
+            'kind' => 'observation', 'position' => 91, 'required' => true, 'settings' => ['items' => ['x']]]);
+        $id = (string) $this->open()->json('data.id');
+        $base = "/attendance-sessions/{$id}/practical";
+        $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
+        $thandi = $this->enrolled('Thandi');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->checkIn($thandi, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+
+        $board = $this->fresh()->getJson($this->url($base), $this->bearer($this->facilitator))->assertOk();
+        $this->assertNotContains($draft->id, array_column($board->json('data.tasks'), 'id')); // only live checklists
+        $this->fresh()->postJson($this->url("{$base}/items"), ['item' => 'Labels both cable ends'], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('item'); // task first
+        $this->fresh()->putJson($this->url("{$base}/task"), ['task_id' => $task->id], $this->bearer($this->facilitator))->assertOk();
+        $added = $this->fresh()->postJson($this->url("{$base}/items"), ['item' => 'Labels both cable ends'], $this->bearer($this->facilitator))->assertCreated();
+        $row = collect($added->json('data.tasks'))->firstWhere('id', $task->id);
+        $this->assertSame(['Connects the cables safely'], $row['items']);
+        $this->assertSame(['Labels both cable ends', true], [$row['academy'][0]['item'], $row['academy'][0]['mine']]);
+        $this->fresh()->postJson($this->url("{$base}/items"), ['item' => 'labels both cable ends'], $this->bearer($this->facilitator))->assertUnprocessable();
+        $this->assertAudited('practical.checklist_item_added');
+
+        // Records tick the academy item after the curriculum's; the record keeps it.
+        $photo = (string) $this->fresh()->post($this->url("{$base}/photos"), ['photo' => UploadedFile::fake()->image('w.jpg', 640, 480)->size(50), 'taken_at' => now()->toIso8601String()] + $at, $this->bearer($this->facilitator))->json('data.id');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'done', 'photo_ids' => [$photo], 'checklist' => [true, true]] + $at, $this->bearer($this->facilitator))->assertCreated();
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$thandi[1]->id], 'status' => 'done', 'photo_ids' => [$photo], 'checklist' => [true, false]] + $at, $this->bearer($this->facilitator))->assertCreated();
+
+        // Another academy never sees it.
+        $other = app(TenantContext::class)->runAs($this->lebone, fn () => PracticalChecklistItem::query()->count());
+        app(TenantContext::class)->clear();
+        $this->assertSame(0, $other);
+
+        // The assessor: competent needs the academy item met too.
+        [, $assessor] = $this->person($this->ubuntu, 'assessor');
+        $rows = collect($this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($assessor))->assertOk()->json('data.0.records'))->keyBy(fn ($r) => explode(' ', $r['learner'])[0]);
+        $this->assertSame(['Connects the cables safely', 'Labels both cable ends'], $rows['Thandi']['task']['items']);
+        $this->assertSame(1, $rows['Thandi']['academy_items']);
+        $body = ['result' => 'competent', 'feedback' => 'Set up safely and labelled the cables.', 'declaration' => true];
+        $this->fresh()->postJson($this->url('/assess/practical/decisions'), $body + ['record_ids' => [$rows['Thandi']['id']]], $this->bearer($assessor))->assertUnprocessable()->assertJsonValidationErrors('record_ids');
+        $this->fresh()->postJson($this->url('/assess/practical/decisions'), $body + ['record_ids' => [$rows['Sipho']['id']]], $this->bearer($assessor))->assertCreated();
+        $d = app(TenantContext::class)->runAs($this->ubuntu, fn () => AssessmentDecision::query()->where('enrolment_id', $this->sipho[1]->id)->firstOrFail());
+        app(TenantContext::class)->clear();
+        $this->assertSame([true], array_column((array) $d->observation, 'met')); // the curriculum's item; the record keeps the academy's
+
+        // Only whoever added it (or a manager) removes it; it stays in the history.
+        $itemId = $row['academy'][0]['id'];
+        $this->fresh()->deleteJson($this->url("{$base}/items/{$itemId}"), [], $this->bearer($this->facilitator))->assertOk();
+        $this->assertSame(1, app(TenantContext::class)->runAs($this->ubuntu, fn () => PracticalChecklistItem::query()->whereNotNull('removed_at')->count()));
+        app(TenantContext::class)->clear();
+        $this->assertSame([], collect($this->fresh()->getJson($this->url($base), $this->bearer($this->facilitator))->json('data.tasks'))->firstWhere('id', $task->id)['academy']);
     }
 
     public function test_5c4_the_phone_signature_helpers_round_trip(): void
