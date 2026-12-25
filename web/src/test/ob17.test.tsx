@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CohortDetail, CohortItem } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
