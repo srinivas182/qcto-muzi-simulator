@@ -36,6 +36,7 @@ export function useSession() {
 export interface SignInResult {
   two_factor_required?: boolean;
   challenge_token?: string;
+  trust_token?: string; // SEC-1b
 }
 
 export function useSignOut() {

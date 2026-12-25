@@ -6185,6 +6185,10 @@ const zu: Messages = {
   'acct.othersOut': "Uphumile kwamanye amadivayisi angu-{n}.",
   'auth.newPassword': "Iphasiwedi entsha",
   'auth.newPasswordHint': "Okungenani izinhlamvu eziyi-10. Umusho omfushane kulula ukuwukhumbula.",
+  'auth.trustDevice': "Themba le divayisi izinsuku ezingama-30",
+  'auth.trustDeviceHint': "Ngeke ucelwe ikhodi kule divayisi kuze kube yileso sikhathi. Ungayikhethi kukhompyutha esetshenziswa abaningi.",
+  'acct.devicesTrustNote': "Ukuphuma kuyo yonke enye indawo kuyayeka nokuthemba amadivayisi akho, ngakho ngalinye lizocela ikhodi yakho futhi.",
+  'auth.trustDeviceHq': "Themba le divayisi izinsuku eziyi-7",
 };
 
 export default zu;

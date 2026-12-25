@@ -4,7 +4,7 @@ import { ArrowLeft, Mail, Smartphone } from 'lucide-react';
 import { Button, cx, Field } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { AREA, areaPrefix } from '../../lib/area';
-import { deviceId } from '../../lib/device';
+import { deviceId, saveTrust, trustFor } from '../../lib/device';
 import { useI18n } from '../../lib/i18n';
 import { PhoneInput } from '../../components/PhoneInput';
 import { homePath, useRefreshSession, useSession, usePublicTenant, type SignInResult } from '../../lib/session';
@@ -38,6 +38,7 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
+  const [remember, setRemember] = useState(false); // SEC-1b: "Trust this device for 30 days" (off on a shared computer)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -60,7 +61,9 @@ export default function SignIn() {
     }
   };
 
+  const who = step === 'email' || email ? email : fullPhone;
   const finish = async (result: SignInResult) => {
+    if (result.trust_token) saveTrust(who, result.trust_token);
     if (result.two_factor_required && result.challenge_token) {
       setChallenge(result.challenge_token);
       setCode('');
@@ -81,14 +84,14 @@ export default function SignIn() {
         setCode('');
         setStep('code');
       });
-    if (step === 'code') run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone: fullPhone, code, device_id: deviceId() } })));
-    if (step === 'email') run(async () => finish(await api(areaPrefix() + '/auth/login', { method: 'POST', body: { email, password, device_id: deviceId() } })));
+    if (step === 'code') run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone: fullPhone, code, device_id: deviceId(), trust_token: trustFor(fullPhone) } })));
+    if (step === 'email') run(async () => finish(await api(areaPrefix() + '/auth/login', { method: 'POST', body: { email, password, device_id: deviceId(), trust_token: trustFor(email) } })));
     if (step === 'two-factor')
       run(async () =>
         finish(
           await api(areaPrefix() + '/auth/two-factor/challenge', {
             method: 'POST',
-            body: useRecovery ? { challenge_token: challenge, recovery_code: code } : { challenge_token: challenge, code },
+            body: { challenge_token: challenge, ...(useRecovery ? { recovery_code: code } : { code }), remember },
           }),
         ),
       );
@@ -148,6 +151,12 @@ export default function SignIn() {
                 required
               />
               {step === 'code' && <TestCodeHint onUse={setCode} />}
+              {step === 'two-factor' && (
+                <label className="flex items-start gap-2.5 text-[14px] text-ink">
+                  <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand-primary)]" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                  <span>{t(hq ? 'auth.trustDeviceHq' : 'auth.trustDevice')}<span className="block text-[12.5px] text-muted">{t('auth.trustDeviceHint')}</span></span>
+                </label>
+              )}
             </>
           )}
 

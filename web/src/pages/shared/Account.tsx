@@ -134,7 +134,10 @@ function DevicesCard() {
           </ul>
         )}
         {list.some((d) => !d.current) && (
-          <Button variant="danger" loading={others.isPending} onClick={() => others.mutate()}>{t('acct.signOutOthers')}</Button>
+          <>
+            <Button variant="danger" loading={others.isPending} onClick={() => others.mutate()}>{t('acct.signOutOthers')}</Button>
+            <p className="text-[12.5px] text-muted">{t('acct.devicesTrustNote')}</p>
+          </>
         )}
       </div>
     </Card>

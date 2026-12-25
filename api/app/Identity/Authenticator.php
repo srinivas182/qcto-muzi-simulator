@@ -26,13 +26,14 @@ final class Authenticator
     ) {}
 
     /** @return array<string, mixed> */
-    public function complete(User $user, string $device, string $client, ?string $deviceId = null): array
+    public function complete(User $user, string $device, string $client, ?string $deviceId = null, ?string $trustToken = null): array
     {
         if (! $user->isActive()) {
             throw ValidationException::withMessages(['account' => 'This account is disabled. Contact your training provider.']);
         }
 
-        if ($user->hasTwoFactorEnabled()) {
+        // SEC-1b: a device trusted after an earlier two-step sign-in skips the second step until the trust ends.
+        if ($user->hasTwoFactorEnabled() && ! $this->devices->isTrusted($user, $device, $client, $deviceId, $trustToken)) {
             $challenge = Str::random(48);
             Cache::put($this->challengeKey($challenge), [
                 'user_id' => $user->id, 'device' => $device, 'client' => $client, 'device_id' => $deviceId,
@@ -45,7 +46,7 @@ final class Authenticator
     }
 
     /** @return array<string, mixed> */
-    public function completeChallenge(string $challenge, ?string $code, ?string $recoveryCode): array
+    public function completeChallenge(string $challenge, ?string $code, ?string $recoveryCode, bool $remember = false): array
     {
         $key = $this->challengeKey($challenge);
         /** @var array{user_id: string, device: string, client: string, device_id?: string|null}|null $pending */
@@ -83,7 +84,13 @@ final class Authenticator
 
         Cache::forget($key);
 
-        return $this->issueToken($user, $pending['device'], $pending['client'], $pending['device_id'] ?? null);
+        $result = $this->issueToken($user, $pending['device'], $pending['client'], $pending['device_id'] ?? null);
+        if ($remember) {
+            $trust = $this->devices->trust($user, $pending['device'], $pending['client'], $pending['device_id'] ?? null);
+            $result += ['trust_token' => $trust['token'], 'trusted_until' => $trust['until']];
+        }
+
+        return $result;
     }
 
     /** @return array<string, mixed> */

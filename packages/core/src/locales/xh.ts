@@ -6185,6 +6185,10 @@ const xh: Messages = {
   'acct.othersOut': "Uphumile kwezinye izixhobo ezi-{n}.",
   'auth.newPassword': "Igama lokugqitha elitsha",
   'auth.newPasswordHint': "Ubuncinane boonobumba abali-10. Isivakalisi esifutshane kulula ukusikhumbula.",
+  'auth.trustDevice': "Thembela esi sixhobo iintsuku ezingama-30",
+  'auth.trustDeviceHint': "Akuyi kucelwa ikhowudi kwesi sixhobo de kube lelo xesha. Ungayicinezeli kwikhompyutha ekwabelwana ngayo.",
+  'acct.devicesTrustNote': "Ukuphuma kuyo yonke enye indawo kukwayeka ukuthembela izixhobo zakho, ngoko nganye iza kucela ikhowudi yakho kwakhona.",
+  'auth.trustDeviceHq': "Thembela esi sixhobo iintsuku ezisi-7",
 };
 
 export default xh;

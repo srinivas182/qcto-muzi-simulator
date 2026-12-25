@@ -16,6 +16,7 @@ interface AuthState {
 
 export interface TokenResponse {
   token?: string;
+  trust_token?: string; // SEC-1b
   two_factor_required?: boolean;
   challenge_token?: string;
 }
@@ -37,8 +38,27 @@ async function loadDeviceId(): Promise<void> {
   }
 }
 
-/** Extra fields every mobile sign-in request sends (long-lived device token). */
-export const mobileClient = () => ({ client: 'mobile', device_name: deviceName(), ...(deviceId ? { device_id: deviceId } : {}) });
+// SEC-1b: trust values from "Trust this device" (on by default on a personal phone), one per person.
+const TRUST_KEY = 'sw.trust';
+let trusts: Record<string, string> = {};
+async function loadTrusts(): Promise<void> {
+  try {
+    trusts = JSON.parse((await secure.get(TRUST_KEY)) ?? '{}') as Record<string, string>;
+  } catch {
+    trusts = {};
+  }
+}
+export async function saveTrust(who: string, token: string | undefined): Promise<void> {
+  if (!token) return;
+  trusts = { ...trusts, [who.trim().toLowerCase()]: token };
+  await secure.set(TRUST_KEY, JSON.stringify(trusts)).catch(() => undefined);
+}
+
+/** Extra fields every mobile sign-in request sends (long-lived device token); `who` is the email or number typed. */
+export const mobileClient = (who = '') => {
+  const trust = trusts[who.trim().toLowerCase()];
+  return { client: 'mobile', device_name: deviceName(), ...(deviceId ? { device_id: deviceId } : {}), ...(trust ? { trust_token: trust } : {}) };
+};
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
@@ -48,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void loadDeviceId();
+    void loadTrusts();
     secure.get(TOKEN_KEY).then((saved) => {
       setRequestContext({ token: saved });
       setToken(saved);

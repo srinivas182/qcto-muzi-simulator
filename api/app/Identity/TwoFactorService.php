@@ -55,6 +55,7 @@ final class TwoFactorService
         }
 
         $user->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null, 'two_factor_recovery_codes' => null])->save();
+        app(KnownDevices::class)->forgetTrust($user); // SEC-1b: trust only means something with two-step on
         $this->audit->record('auth.two_factor_disabled', $user, null, [], $user);
     }
 }

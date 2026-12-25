@@ -6183,6 +6183,10 @@ const en = {
   'acct.othersOut': "Signed out of {n} other devices.",
   'auth.newPassword': "New password",
   'auth.newPasswordHint': "At least 10 characters. A short sentence is easy to remember.",
+  'auth.trustDevice': "Trust this device for 30 days",
+  'auth.trustDeviceHint': "You will not be asked for a code on this device until then. Leave it off on a shared computer.",
+  'acct.devicesTrustNote': "Signing out everywhere else also stops trusting your devices, so each asks for your code again.",
+  'auth.trustDeviceHq': "Trust this device for 7 days",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Mail, Smartphone } from '../src/ui/icons';
 import { api, ApiError } from '../src/lib/api';
 import { useAcademy } from '../src/lib/academy';
-import { mobileClient, useAuth, type TokenResponse } from '../src/lib/auth';
+import { mobileClient, saveTrust, useAuth, type TokenResponse } from '../src/lib/auth';
 import { useI18n } from '../src/lib/i18n';
 import { AcademyMark, Button, Field, haptics, radius, Screen, space, T, useTheme } from '../src/ui';
 
@@ -41,6 +41,7 @@ export default function SignIn() {
   };
 
   const finish = async (r: TokenResponse) => {
+    if (r.trust_token) await saveTrust(email || phone, r.trust_token);
     if (r.two_factor_required && r.challenge_token) {
       setChallenge(r.challenge_token);
       setCode('');
@@ -63,9 +64,9 @@ export default function SignIn() {
         // Test servers only (OTP_TEST_CODE): codes are fixed and not sent, so show it here.
         void api<{ data: { otp_test_code?: string | null } }>('/tenant').then((x) => setTestCode(x.data.otp_test_code ?? null), () => setTestCode(null));
       });
-    if (step === 'code') return run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone, code, ...mobileClient() } })));
-    if (step === 'email') return run(async () => finish(await api('/auth/login', { method: 'POST', body: { email, password, ...mobileClient() } })));
-    return run(async () => finish(await api('/auth/two-factor/challenge', { method: 'POST', body: { challenge_token: challenge, code } })));
+    if (step === 'code') return run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone, code, ...mobileClient(phone) } })));
+    if (step === 'email') return run(async () => finish(await api('/auth/login', { method: 'POST', body: { email, password, ...mobileClient(email) } })));
+    return run(async () => finish(await api('/auth/two-factor/challenge', { method: 'POST', body: { challenge_token: challenge, code, remember: true } })));
   };
 
   const general = error && !Object.keys(error.errors).length ? error.message : error?.field('account') ?? error?.field('challenge_token');
