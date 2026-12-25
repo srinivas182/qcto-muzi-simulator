@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarPlus, Clock, MapPin, Phone, ShieldCheck, Video } from 'lucide-react';
@@ -21,12 +21,13 @@ type Info = { provider: string; programme: string; first_name: string; phone_hin
  */
 export default function Interview() {
   const { token = '' } = useParams();
-  const { t } = useI18n();
+  const { t, needStaff, staffReady } = useI18n();
+  useEffect(() => needStaff(), [needStaff]); // this page's text loads with the site part (PE-1a: kept out of the first load)
   const [session, setSession] = useState<string | null>(null);
   const info = useQuery({ queryKey: ['interview', token], retry: false, queryFn: async () => (await api<{ data: Info }>(`/interview/${token}`)).data });
   const view = useQuery<View>({ queryKey: ['interview-view', token], enabled: false }); // follows the booking below
-  if (info.isError) return <Shell><Card className="p-6 text-center text-[15px] text-ink">{t('iv.expired')}</Card></Shell>;
-  if (!info.data) return <Shell><Skeleton className="h-48 rounded-2xl" /></Shell>;
+  if (info.isError && staffReady) return <Shell><Card className="p-6 text-center text-[15px] text-ink">{t('iv.expired')}</Card></Shell>;
+  if (!staffReady || !info.data) return <Shell><Skeleton className="h-48 rounded-2xl" /></Shell>;
   const i = info.data;
   const done = view.data?.booked != null;
   return (

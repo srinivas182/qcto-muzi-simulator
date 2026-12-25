@@ -157,6 +157,7 @@ function LiveRegister({ id }: { id: string }) {
           <h1 className="text-[24px] font-bold tracking-tight text-ink">{r.cohort.name}{r.title ? ` · ${r.title}` : ''}</h1>
           <p className="text-[14px] text-muted">{`${time(r.starts_at)}–${time(r.ends_at)}`} · {t(r.place === 'online' ? 'at.placeOnline' : 'at.placeCentre')} · {t('at.grace', { n: r.grace_minutes })}</p>
         </div>
+        <Link to={`/teach/attendance/${r.id}/practical`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-[14px] font-semibold text-white hover:opacity-90"><Camera className="size-4" />{t('prc.open')}</Link>
         <a href={`${API_BASE}/attendance-sessions/${r.id}/register.pdf`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-surface-2"><FileDown className="size-4" />{t('at.pdf')}</a>
         {!r.closed && <Button variant="secondary" icon={<Lock className="size-4" />} loading={close.isPending} onClick={() => (window.confirm(t('at.closeConfirm', { n: r.counts.waiting })) ? close.mutate() : undefined)}>{t('at.close')}</Button>}
       </div>

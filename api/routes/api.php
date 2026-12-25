@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\Assessment\TestController;
 use App\Http\Controllers\Api\V1\Assistant\AssistantController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\PhoneController;
+use App\Http\Controllers\Api\V1\Attendance\PracticalController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
@@ -548,6 +549,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/attendance-sessions/{session}/ping', [PhoneController::class, 'ping'])->whereUuid('session')->middleware('throttle:20,1')->name('attendance.ping');
                 Route::post('/attendance-sessions/{session}/headcount', [PhoneController::class, 'headcount'])->whereUuid('session')->middleware('throttle:30,1')->name('attendance.headcount');
                 Route::get('/cohorts/{cohort}/phones', [PhoneController::class, 'cohort'])->whereUuid('cohort')->name('attendance.phones');
+                // PE-1a: practical evidence from the live class (the Practical tab of a register).
+                Route::get('/attendance-sessions/{session}/practical', [PracticalController::class, 'show'])->whereUuid('session')->name('practical.show');
+                Route::put('/attendance-sessions/{session}/practical/task', [PracticalController::class, 'task'])->whereUuid('session')->middleware('throttle:60,1')->name('practical.task');
+                Route::post('/attendance-sessions/{session}/practical/photos', [PracticalController::class, 'photo'])->whereUuid('session')->middleware('throttle:240,1')->name('practical.photo');
+                Route::post('/attendance-sessions/{session}/practical/records', [PracticalController::class, 'record'])->whereUuid('session')->middleware('throttle:240,1')->name('practical.record');
+                Route::post('/practical-records/{record}/withdraw', [PracticalController::class, 'withdraw'])->whereUuid('record')->middleware('throttle:60,1')->name('practical.withdraw');
+                Route::get('/practical-photos/{photo}', [PracticalController::class, 'photoFile'])->whereUuid('photo')->name('practical.photo.show');
                 Route::post('/attendance-devices/{device}/decide', [PhoneController::class, 'decide'])->whereUuid('device')->middleware('throttle:60,1')->name('attendance.phones.decide');
             });
             Route::middleware('permission:live_classroom.run')->group(function (): void {

@@ -1,0 +1,96 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PracticalBoard } from '@simuwork/core';
+import { mockApi, nav, renderAt, session } from './harness';
+
+vi.mock('../lib/signingLocation', () => ({ signingLocation: async () => ({ latitude: -26.2485, longitude: 27.854, accuracy: 12, location: 'shared' }) }));
+vi.mock('../lib/photo', () => ({ compressPhoto: async (f: Blob) => f, blobToDataUrl: async () => 'data:image/jpeg;base64,AAAA', dataUrlToBlob: async () => new Blob(['x'], { type: 'image/jpeg' }) }));
+
+const S = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const facilitator = () => session({ permissions: ['attendance.mark', 'classes.view'], navigation: nav('admin') });
+const board = (over: Partial<PracticalBoard> = {}): PracticalBoard => ({
+  session: { id: S, class: 'TS March', title: 'Networking', starts_at: '2027-03-10T07:00:00Z', ends_at: '2027-03-10T10:00:00Z', place: 'centre', open: true },
+  task_id: 't1',
+  tasks: [{ id: 't1', code: 'PM-01-OBS', title: 'Set up a workstation', items: ['Connects the cables safely', 'Logs in and checks the network'] }],
+  learners: [
+    { enrolment_id: 'e1', name: 'Sipho Ndlovu', present: 'checked_in', records: [] },
+    { enrolment_id: 'e2', name: 'Thandi Mokoena', present: 'by_hand', records: [{ id: 'r1', status: 'not_yet', note: 'Cables loose', try: 1, flags: ['marked_by_hand'], task_id: 't1', checklist: [true, false], photo_ids: [], by: 'Ms Naidoo', at: '2027-03-10T08:00:00Z', where: 'Recorded 10 Mar 2027 10:00 · Location -26.2485, 27.854 (±12 m) · IP 10.0.0.1', withdrawn_reason: null }] },
+    { enrolment_id: 'e3', name: 'Lerato Khumalo', present: null, records: [] },
+  ],
+  photos: [],
+  ...over,
+});
+const shot = () => fireEvent.change(screen.getByTestId('prc-camera'), { target: { files: [new File(['x'], 'w.jpg', { type: 'image/jpeg', lastModified: Date.parse('2027-03-10T08:10:00Z') })] } });
+
+beforeEach(() => localStorage.clear());
+
+describe('PE-1a practical work in the live class', () => {
+  it('lists who is here, who is not, the task and the history with where and when', async () => {
+    const put: unknown[] = [];
+    mockApi({ [`/attendance-sessions/${S}/practical`]: { data: board() }, [`/attendance-sessions/${S}/practical/task`]: (i?: RequestInit) => { put.push(JSON.parse(String(i?.body))); return { data: board({ task_id: null }) }; } }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    expect(await screen.findByRole('heading', { name: 'Practical work in class' })).toBeInTheDocument();
+    expect(screen.getByText('Not here today: Lerato Khumalo')).toBeInTheDocument();
+    expect(screen.getByText('Present (marked by hand)')).toBeInTheDocument();
+    expect(screen.getByText(/Location on \(±12 m\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Records (1)'));
+    expect(screen.getByText('Cables loose')).toBeInTheDocument();
+    expect(screen.getByText(/IP 10\.0\.0\.1/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Today's practical task"), { target: { value: '' } });
+    await waitFor(() => expect(put).toEqual([{ task_id: null }]));
+  });
+
+  it('done needs a photo; one group photo is tagged to everyone picked, with the checklist and location', async () => {
+    const sent: Record<string, unknown>[] = [];
+    mockApi({
+      [`/attendance-sessions/${S}/practical`]: { data: board() },
+      [`/attendance-sessions/${S}/practical/photos`]: { data: { id: 'p1', flags: [], at: '', url: '/practical-photos/p1' } },
+      [`/attendance-sessions/${S}/practical/records`]: (i?: RequestInit) => { sent.push(JSON.parse(String(i?.body))); return { data: board() }; },
+    }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark all done (2)' }));
+    expect(screen.getByRole('dialog', { name: 'Record for 2 learner(s)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save for 2' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Take a photo of the work first.');
+    shot();
+    expect(await screen.findByAltText('Work photo')).toBeInTheDocument();
+    expect(screen.getByText('One photo for the group: it is tagged to all 2 learners.')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Connects the cables safely'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save for 2' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ enrolment_ids: ['e1', 'e2'], status: 'done', photo_ids: ['p1'], checklist: [true, false], latitude: -26.2485, accuracy: 12, location: 'shared' });
+  });
+
+  it('not yet asks what still needs practice', async () => {
+    mockApi({ [`/attendance-sessions/${S}/practical`]: { data: board() } }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    fireEvent.click(await screen.findByLabelText('Sipho Ndlovu'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Not yet' }));
+    expect(screen.getByLabelText('What still needs practice?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save for 1' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Say what still needs practice.');
+  });
+
+  it('with no signal the photo and the record wait on the phone', async () => {
+    mockApi({
+      [`/attendance-sessions/${S}/practical`]: { data: board() },
+      [`/attendance-sessions/${S}/practical/photos`]: () => { throw new TypeError('Failed to fetch'); },
+      [`/attendance-sessions/${S}/practical/records`]: () => { throw new TypeError('Failed to fetch'); },
+    }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    fireEvent.click(await screen.findByLabelText('Sipho Ndlovu'));
+    shot();
+    expect(await screen.findByLabelText('On this phone, not sent yet')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save for 1' }));
+    expect(await screen.findByText('2 saved on this phone, waiting for signal')).toBeInTheDocument();
+    const q = JSON.parse(localStorage.getItem('sw.practical.outbox') ?? '[]') as { kind: string; body?: { photo_client_ids: string[] } }[];
+    expect(q.map((x) => x.kind)).toEqual(['photo', 'record']);
+    expect(q[1]!.body!.photo_client_ids).toHaveLength(1);
+  });
+
+  it('the register has a Practical work button', async () => {
+    mockApi({ [`/attendance-sessions/${S}`]: { data: { id: S, cohort: { id: 'c1', name: 'TS March' }, title: null, place: 'centre', starts_at: '2027-03-10T07:00:00Z', ends_at: '2027-03-10T10:00:00Z', grace_minutes: 15, closed: true, counts: { present: 0, late: 0, absent: 0, waiting: 0, flagged: 0 }, rows: [] } } }, facilitator());
+    renderAt(`/teach/attendance/${S}`);
+    expect(await screen.findByRole('link', { name: 'Practical work' })).toHaveAttribute('href', `/teach/attendance/${S}/practical`);
+  });
+});

@@ -8,6 +8,7 @@ use App\Attendance\Attendance;
 use App\Attendance\PhoneKey;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
+use App\Models\AssessmentTask;
 use App\Models\Attempt;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceMark;
@@ -20,6 +21,7 @@ use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\PracticalRecord;
 use App\Models\ProgrammeVersion;
 use App\Notifications\CheckInPhoneApproved;
 use App\Programmes\GuideImporter;
@@ -524,6 +526,64 @@ final class AttendanceTest extends AccessTestCase
         $this->assertContains('missed_check', $rows['Thandi Ndlovu']['flags']);
         $this->assertAudited('attendance.still_here');
         $this->assertAudited('attendance.headcount');
+    }
+
+    /** PE-1a (approved by Srini, 25 Dec 2026): practical evidence from the live class, with photo, place and time. */
+    public function test_pe1a_the_facilitator_records_real_work_of_present_learners_with_photos_and_where_and_when(): void
+    {
+        $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',
+            'kind' => 'observation', 'position' => 90, 'required' => true, 'settings' => ['items' => ['Connects the cables safely', 'Logs in and checks the network']]]);
+        $id = (string) $this->open()->json('data.id');
+        $base = "/attendance-sessions/{$id}/practical";
+        $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
+        $thandi = $this->enrolled('Thandi');
+        // Sipho checks in; Thandi is not here.
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+
+        $board = $this->fresh()->getJson($this->url($base), $this->bearer($this->facilitator))->assertOk();
+        $this->assertSame('PM-01-OBS', collect($board->json('data.tasks'))->firstWhere('id', $task->id)['code'] ?? null);
+        $this->fresh()->putJson($this->url("{$base}/task"), ['task_id' => $task->id], $this->bearer($this->facilitator))->assertOk()->assertJsonPath('data.task_id', $task->id);
+
+        // A photo taken now, at the centre.
+        $jpeg = UploadedFile::fake()->image('work.jpg', 800, 600)->size(80);
+        $photo = (string) $this->fresh()->post($this->url("{$base}/photos"), ['photo' => $jpeg, 'taken_at' => now()->toIso8601String()] + $at, $this->bearer($this->facilitator))
+            ->assertCreated()->assertJsonPath('data.flags', [])->json('data.id');
+
+        // "Done" needs a photo; absent learners cannot be marked; notes need words.
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'done'] + $at, $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('photo_ids');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$thandi[1]->id], 'status' => 'done', 'photo_ids' => [$photo]] + $at, $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('enrolment_ids');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'not_yet'] + $at, $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('note');
+
+        $client = (string) Str::uuid();
+        $done = fn () => $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'done', 'photo_ids' => [$photo], 'checklist' => [true, true], 'client_id' => $client] + $at, $this->bearer($this->facilitator));
+        $row = collect($done()->assertCreated()->json('data.learners'))->firstWhere('enrolment_id', $this->sipho[1]->id);
+        $this->assertSame('checked_in', $row['present']);
+        $this->assertSame(['done', [], [$photo], 1], [$row['records'][0]['status'], $row['records'][0]['flags'], $row['records'][0]['photo_ids'], $row['records'][0]['try']]);
+        $this->assertStringContainsString('Location -26.2486', $row['records'][0]['where']);
+        $this->assertStringContainsString('IP', $row['records'][0]['where']);
+        $done()->assertCreated(); // sent twice from the offline queue: still one record
+        $this->assertSame(1, app(TenantContext::class)->runAs($this->ubuntu, fn () => PracticalRecord::query()->count()));
+        app(TenantContext::class)->clear();
+        $this->assertAudited('practical.recorded');
+
+        // A record made far from the centre with an old photo is flagged, not refused; marked present by hand is flagged too.
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/marks"), ['enrolment_id' => $thandi[1]->id, 'status' => 'present', 'reason' => 'Phone flat'], $this->bearer($this->facilitator))->assertOk();
+        $old = (string) $this->fresh()->post($this->url("{$base}/photos"), ['photo' => UploadedFile::fake()->image('old.jpg', 640, 480)->size(60), 'taken_at' => now()->subDays(3)->toIso8601String(), 'latitude' => -26.30, 'longitude' => 27.90, 'accuracy' => 10], $this->bearer($this->facilitator))
+            ->assertCreated()->json('data.id');
+        $far = collect($this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$thandi[1]->id], 'status' => 'done_with_help', 'note' => 'I held the cable', 'photo_ids' => [$old], 'latitude' => -26.30, 'longitude' => 27.90, 'accuracy' => 10], $this->bearer($this->facilitator))
+            ->assertCreated()->json('data.learners'))->firstWhere('enrolment_id', $thandi[1]->id)['records'][0];
+        $this->assertEqualsCanonicalizing(['outside_centre', 'marked_by_hand', 'old_photo'], $far['flags']);
+
+        // Withdraw a mistake: kept with its reason. The photo is only for staff of this class.
+        $this->fresh()->postJson($this->url("/practical-records/{$far['id']}/withdraw"), ['reason' => 'Wrong learner'], $this->bearer($this->facilitator))->assertOk();
+        $this->assertSame(['withdrawn', 'Wrong learner'], app(TenantContext::class)->runAs($this->ubuntu, fn () => [PracticalRecord::query()->findOrFail($far['id'])->status, PracticalRecord::query()->findOrFail($far['id'])->withdrawn_reason]));
+        app(TenantContext::class)->clear();
+        $this->fresh()->get($this->url("/practical-photos/{$photo}"), $this->bearer($this->facilitator))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->fresh()->get($this->url("/practical-photos/{$photo}"), $this->bearer($this->sipho[0]))->assertForbidden();
+
+        // After the class plus 2 hours, nothing more can be recorded.
+        Carbon::setTestNow('2027-03-10 12:30:00');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'note', 'note' => 'Good teamwork'] + $at, $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('session');
     }
 
     public function test_5c4_the_phone_signature_helpers_round_trip(): void
