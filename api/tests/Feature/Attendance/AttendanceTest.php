@@ -533,6 +533,30 @@ final class AttendanceTest extends AccessTestCase
         $this->assertAudited('attendance.headcount');
     }
 
+    /** Varad, 25 Dec 2026: a learner who checked in by signing in is asked "I'm still here" too, and flagged if they miss it. */
+    public function test_still_here_reaches_learners_who_checked_in_by_signing_in(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $thandi = $this->enrolled('Thandi');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->checkIn($thandi, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->fresh()->getJson($this->url('/learn/attendance/still-here'), $this->bearer($this->sipho[0]))->assertOk()->assertJsonPath('data.0.session_id', $id)->assertJsonPath('data.0.ping', null);
+
+        Carbon::setTestNow('2027-03-10 08:00:00');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/ping"), [], $this->bearer($this->facilitator))->assertOk();
+        $this->fresh()->getJson($this->url('/learn/attendance/still-here'), $this->bearer($this->sipho[0]))->assertJsonPath('data.0.answered', false)->assertJsonPath('data.0.ping.until', '2027-03-10T08:03:00+00:00');
+        $here = ['latitude' => -26.2485, 'longitude' => 27.8540, 'accuracy' => 15];
+        $this->fresh()->postJson($this->url("/learn/attendance-sessions/{$id}/still-here"), $here, $this->bearer($this->sipho[0]))->assertOk()->assertJsonPath('data.0.answered', true);
+        // From home it is refused; without location it is refused at the centre.
+        $this->fresh()->postJson($this->url("/learn/attendance-sessions/{$id}/still-here"), ['latitude' => -26.2385, 'longitude' => 27.8540, 'accuracy' => 20], $this->bearer($thandi[0]))->assertUnprocessable()->assertJsonValidationErrors('location');
+        $this->fresh()->postJson($this->url("/learn/attendance-sessions/{$id}/still-here"), [], $this->bearer($thandi[0]))->assertUnprocessable()->assertJsonValidationErrors('location');
+
+        Carbon::setTestNow('2027-03-10 08:05:00');
+        $rows = collect($this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->json('data.rows'))->keyBy('name');
+        $this->assertSame([0, 1], [$rows['Sipho Ndlovu']['missed'], $rows['Thandi Ndlovu']['missed']]);
+        $this->assertContains('missed_check', $rows['Thandi Ndlovu']['flags']);
+    }
+
     /** PE-1a (approved by Srini, 25 Dec 2026): practical evidence from the live class, with photo, place and time. */
     public function test_pe1a_the_facilitator_records_real_work_of_present_learners_with_photos_and_where_and_when(): void
     {

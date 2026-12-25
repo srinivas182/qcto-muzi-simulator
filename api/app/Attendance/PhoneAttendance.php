@@ -242,10 +242,48 @@ final class PhoneAttendance
         return null;
     }
 
+    /**
+     * Varad, 25 Dec 2026: learners who checked in by signing in (the code) are asked "I'm still here" too, on their
+     * Check in page and Home. Open checks for this learner's open check-ins.
+     *
+     * @return list<array{session_id: string, class: string, ping: array{id: string, at: string, until: string}|null, answered: bool}>
+     */
+    public static function stillHereFor(User $user): array
+    {
+        $enrolments = Enrolment::query()->whereIn('learner_id', Learner::query()->where('user_id', $user->id)->select('id'))->pluck('id');
+        $marks = AttendanceMark::query()->whereIn('enrolment_id', $enrolments)->where('source', 'learner')->whereIn('status', ['present', 'late'])
+            ->whereNotNull('checked_in_at')->whereNull('checked_out_at')->where('checked_in_at', '>', now()->subHours(12))->get();
+        $sessions = AttendanceSession::query()->with('cohort:id,name')->whereIn('id', $marks->pluck('session_id'))->whereNull('closed_at')->where('ends_at', '>', now())->get()->keyBy('id');
+
+        return $marks->filter(fn (AttendanceMark $m) => $sessions->has($m->session_id))->map(function (AttendanceMark $m) use ($sessions): array {
+            $s = $sessions[$m->session_id];
+            $ping = self::openPing($s);
+
+            return ['session_id' => $s->id, 'class' => $s->cohort->name, 'ping' => $ping, 'answered' => $ping !== null && in_array($ping['id'], $m->confirmations ?? [], true)];
+        })->values()->all();
+    }
+
+    /**
+     * A signed-in learner answers the open check, from the room (the same location rule as the phone).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function answerSignedIn(User $user, AttendanceSession $session, array $data): void
+    {
+        $enrolments = Enrolment::query()->whereIn('learner_id', Learner::query()->where('user_id', $user->id)->select('id'))->pluck('id');
+        $mark = AttendanceMark::query()->where('session_id', $session->id)->whereIn('enrolment_id', $enrolments)->where('source', 'learner')->first();
+        if ($mark === null || $mark->checked_in_at === null || $mark->checked_out_at !== null) {
+            throw ValidationException::withMessages(['session' => 'Check in first.']);
+        }
+        $ping = self::openPing($session) ?? throw ValidationException::withMessages(['session' => 'There is no check open right now.']);
+        $this->place($session, $data);
+        $mark->update(['confirmations' => array_values(array_unique([...$mark->confirmations, $ping['id']]))]);
+    }
+
     /** How many finished "I'm still here" checks a mark missed (only checks after it checked in and before it left). */
     public static function missed(AttendanceSession $session, ?AttendanceMark $mark): int
     {
-        if ($mark === null || $mark->method !== 'phone' || $mark->checked_in_at === null) {
+        if ($mark === null || ! in_array($mark->method, ['phone', 'code'], true) || $mark->checked_in_at === null) {
             return 0;
         }
         $now = CarbonImmutable::now();
