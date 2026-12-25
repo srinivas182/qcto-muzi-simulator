@@ -40,7 +40,8 @@ describe('language parts', () => {
   it('every text a learner screen uses is in the learner part', () => {
     const dir = `${process.cwd()}/src`;
     const files = [...readdirSync(`${dir}/pages/learn`, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx')).map((f) => `${dir}/pages/learn/${f}`), `${dir}/components/qcto/QctoDetailsDrawer.tsx`];
-    const keys = files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\bt\('([a-z][\w.]+)'/g)].map((m) => m[1]!));
+    // PE-1b: a screen that loads the sims part itself (needSims, then waits for simsReady) may use it.
+    const keys = files.flatMap((f) => { const src = readFileSync(f, 'utf8'); const own = src.includes('needSims()') && src.includes('simsReady'); return [...src.matchAll(/\bt\('([a-z][\w.]+)'/g)].map((m) => m[1]!).filter((k) => !(own && partOf(k) === 'sims')); });
     expect(keys.length).toBeGreaterThan(20);
     expect(keys.filter((k) => partOf(k) !== 'learner' && partOf(k) !== 'account' && partOf(k) !== 'play')).toEqual([]); // both always load (the sims part loads with the desks)
   });

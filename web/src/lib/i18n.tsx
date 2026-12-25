@@ -133,7 +133,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     const lookup = (key: string): string | undefined => {
       const v = (messages as Record<string, string>)[key] ?? (en as Record<string, string>)[key] ?? lateEnglish[key];
       // A learner screen using a staff key: fetch the staff text once (the label shows as soon as it arrives).
-      if (v === undefined && key.startsWith('tsd.')) { if (!sims) queueMicrotask(() => setSims(true)); } else if (v === undefined && !staff) queueMicrotask(() => setStaff(true));
+      if (v === undefined && (key.startsWith('tsd.') || key.startsWith('lpw.'))) { if (!sims) queueMicrotask(() => setSims(true)); } else if (v === undefined && !staff) queueMicrotask(() => setStaff(true));
       return v;
     };
     return {

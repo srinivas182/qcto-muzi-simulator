@@ -19,6 +19,7 @@ use App\Models\Cohort;
 use App\Models\CourseAssessment;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\LearnerMessage;
 use App\Models\LicencePool;
 use App\Models\Package;
 use App\Models\PracticalRecord;
@@ -584,6 +585,56 @@ final class AttendanceTest extends AccessTestCase
         // After the class plus 2 hours, nothing more can be recorded.
         Carbon::setTestNow('2027-03-10 12:30:00');
         $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'note', 'note' => 'Good teamwork'] + $at, $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('session');
+    }
+
+    /** PE-1b: the learner sees the record with notes and photos, replies or says "That's not right"; staff answer. */
+    public function test_pe1b_the_learner_sees_practical_work_and_replies_and_staff_answer(): void
+    {
+        $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',
+            'kind' => 'observation', 'position' => 90, 'required' => true, 'settings' => ['items' => []]]);
+        $id = (string) $this->open()->json('data.id');
+        $base = "/attendance-sessions/{$id}/practical";
+        $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->fresh()->putJson($this->url("{$base}/task"), ['task_id' => $task->id], $this->bearer($this->facilitator))->assertOk();
+        $photo = (string) $this->fresh()->post($this->url("{$base}/photos"), ['photo' => UploadedFile::fake()->image('w.jpg', 640, 480)->size(50), 'taken_at' => now()->toIso8601String()] + $at, $this->bearer($this->facilitator))->json('data.id');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'not_yet', 'note' => 'Cables loose'] + $at, $this->bearer($this->facilitator))->assertCreated();
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'done', 'photo_ids' => [$photo]] + $at, $this->bearer($this->facilitator))->assertCreated();
+
+        // One bell message for the class, not one per record.
+        $this->assertSame(1, app(TenantContext::class)->runAs($this->ubuntu, fn () => LearnerMessage::query()->where('enrolment_id', $this->sipho[1]->id)->where('body', 'like', '%practical work in class%')->count()));
+        app(TenantContext::class)->clear();
+
+        $log = $this->fresh()->getJson($this->url('/learn/practical'), $this->bearer($this->sipho[0]))->assertOk();
+        $this->assertSame(['done', 'not_yet'], array_column($log->json('data'), 'status'));
+        $this->assertSame(['code' => 'PM-01-OBS', 'title' => 'Set up a workstation'], $log->json('data.0.task'));
+        $this->assertSame([$photo], $log->json('data.0.photo_ids'));
+        $this->fresh()->get($this->url("/learn/practical-photos/{$photo}"), $this->bearer($this->sipho[0]))->assertOk();
+        $record = (string) $log->json('data.0.id');
+
+        // "That's not right" needs words; it flags the record for the assessor and the facilitator's bell.
+        $this->fresh()->postJson($this->url("/learn/practical-records/{$record}/replies"), ['body' => 'no', 'not_right' => true], $this->bearer($this->sipho[0]))->assertUnprocessable()->assertJsonValidationErrors('body');
+        $this->fresh()->post($this->url("/learn/practical-records/{$record}/replies"), ['body' => 'I did it alone, no help', 'not_right' => '1', 'photo' => UploadedFile::fake()->image('mine.jpg', 400, 300)->size(30)] + $at, $this->bearer($this->sipho[0]))
+            ->assertCreated()->assertJsonPath('data.not_right', true)->assertJsonPath('data.photo', true);
+        $this->assertContains('not_right', app(TenantContext::class)->runAs($this->ubuntu, fn () => PracticalRecord::query()->findOrFail($record)->flags));
+        app(TenantContext::class)->clear();
+        $this->assertAudited('practical.disputed');
+        $alerts = $this->fresh()->getJson($this->url('/staff/alerts'), $this->bearer($this->facilitator))->assertOk()->json('data.items');
+        $this->assertSame(['kind' => 'practical_replies', 'count' => 1, 'to' => "/teach/attendance/{$id}/practical"], array_intersect_key(collect($alerts)->firstWhere('kind', 'practical_replies') ?? [], array_flip(['kind', 'count', 'to'])));
+
+        // Staff answer in the thread: the learner gets a bell message, and the alert clears.
+        $board = $this->fresh()->postJson($this->url("/practical-records/{$record}/replies"), ['body' => 'Thanks, I will check with the assessor'] + $at, $this->bearer($this->facilitator))->assertCreated();
+        $thread = collect($board->json('data.learners'))->firstWhere('enrolment_id', $this->sipho[1]->id)['records'][1]['replies'];
+        $this->assertSame(['learner', 'staff'], array_column($thread, 'author'));
+        $this->assertNull(collect($this->fresh()->getJson($this->url('/staff/alerts'), $this->bearer($this->facilitator))->json('data.items'))->firstWhere('kind', 'practical_replies'));
+        $this->assertSame(1, app(TenantContext::class)->runAs($this->ubuntu, fn () => LearnerMessage::query()->where('enrolment_id', $this->sipho[1]->id)->where('body', 'like', '%answered you%')->count()));
+        app(TenantContext::class)->clear();
+
+        // Another learner cannot see or answer Sipho's record or photo.
+        $thandi = $this->enrolled('Thandi');
+        $this->fresh()->getJson($this->url('/learn/practical'), $this->bearer($thandi[0]))->assertOk()->assertJsonCount(0, 'data');
+        $this->fresh()->get($this->url("/learn/practical-photos/{$photo}"), $this->bearer($thandi[0]))->assertNotFound();
+        $this->fresh()->postJson($this->url("/learn/practical-records/{$record}/replies"), ['body' => 'hi'], $this->bearer($thandi[0]))->assertNotFound();
     }
 
     public function test_5c4_the_phone_signature_helpers_round_trip(): void

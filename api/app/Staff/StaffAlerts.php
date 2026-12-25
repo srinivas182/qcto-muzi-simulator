@@ -9,11 +9,13 @@ use App\Models\AttendanceDevice;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\InductionRecord;
+use App\Models\PracticalReply;
 use App\Models\User;
 
 /**
  * OB-17 (Varad, 25 Dec 2026): what waits for this staff member, for the bell and the menu numbers: check-in phones to
- * approve and induction checklists to countersign (their classes, or every class for a manager) and new applications.
+ * approve, induction checklists to countersign, learners' replies on practical work (PE-1b) (their classes, or every
+ * class for a manager) and new applications.
  * Counts and class names only.
  */
 final class StaffAlerts
@@ -30,6 +32,17 @@ final class StaffAlerts
             $waiting = AttendanceDevice::query()->whereIn('learner_id', $enrolments->pluck('learner_id'))->where('status', AttendanceDevice::PENDING)->pluck('learner_id');
             foreach ($enrolments->whereIn('learner_id', $waiting->all())->countBy('cohort_id') as $cohort => $n) {
                 $out[] = ['kind' => 'phones', 'count' => (int) $n, 'to' => "/admin/cohorts/{$cohort}", 'cohort' => $cohorts[$cohort]->name ?? null];
+            }
+        }
+        if ($user->hasPermission('attendance.mark') && $enrolments->isNotEmpty()) {
+            // PE-1b: learners waiting for an answer on their practical work (the last word is theirs), per class session.
+            $last = PracticalReply::query()->join('practical_records', 'practical_records.id', '=', 'practical_replies.practical_record_id')
+                ->whereIn('practical_records.enrolment_id', $enrolments->pluck('id'))->where('practical_replies.created_at', '>', now()->subDays(60))
+                ->orderBy('practical_replies.created_at')->get(['practical_replies.practical_record_id', 'practical_replies.author', 'practical_records.attendance_session_id', 'practical_records.enrolment_id'])
+                ->keyBy('practical_record_id')->where('author', 'learner');
+            foreach ($last->groupBy('attendance_session_id') as $session => $rows) {
+                $cohort = $enrolments->firstWhere('id', $rows->first()?->getAttribute('enrolment_id'))?->cohort_id;
+                $out[] = ['kind' => 'practical_replies', 'count' => $rows->count(), 'to' => "/teach/attendance/{$session}/practical", 'cohort' => $cohorts[$cohort]->name ?? null];
             }
         }
         if ($user->hasPermission('learners.manage') && $enrolments->isNotEmpty()) {

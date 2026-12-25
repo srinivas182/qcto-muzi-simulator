@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { QrCode } from 'lucide-react';
+import { ClipboardCheck, QrCode } from 'lucide-react';
 import type { LearnEnrolment, LearnHomeData, MyAttendance } from '@simuwork/core';
 import { Button, Card, PageHeader, Skeleton } from '../../components/ui';
 import { CheckInPhone } from '../../components/learn/CheckInPhone';
@@ -25,6 +25,8 @@ export default function LearnAttendance() {
         <Link to="/learn/check-in"><Button>{t('ck.title')}</Button></Link>
       </Card>
       <CheckInPhone />
+      <Link to="/learn/practical" className="block"><Card className="flex items-center gap-3 p-4 hover:bg-surface-2"><ClipboardCheck className="size-6 shrink-0 text-brand" aria-hidden />
+        <span className="min-w-0 flex-1"><span className="block font-semibold text-ink">{t('lat.practical')}</span><span className="text-[13px] text-muted">{t('lat.practicalLead')}</span></span></Card></Link>
       <h2 className="pt-2 text-[18px] font-bold text-ink">{t('ck.history')}</h2>
       {!list ? <Skeleton className="h-32 rounded-2xl" /> : list.length === 0 ? <Card className="p-5 text-[14px] text-muted">{t('lat.none')}</Card>
         : list.map((e) => <CourseAttendance key={e.id} e={e} />)}

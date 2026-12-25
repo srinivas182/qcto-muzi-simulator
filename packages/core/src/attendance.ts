@@ -95,6 +95,7 @@ export type PracticalStatus = 'done' | 'done_with_help' | 'not_yet' | 'not_today
 export interface PracticalRecordRow {
   id: string; status: PracticalStatus | 'withdrawn'; note: string | null; try: number; flags: string[]; task_id: string | null;
   checklist: boolean[] | null; photo_ids: string[]; by: string | null; at: string; where: string; withdrawn_reason: string | null;
+  replies?: PracticalReplyRow[];
 }
 export interface PracticalBoard {
   session: { id: string; class: string; title: string | null; starts_at: string; ends_at: string; place: 'centre' | 'online'; open: boolean };
@@ -102,4 +103,12 @@ export interface PracticalBoard {
   tasks: { id: string; code: string; title: string; items: string[] }[];
   learners: { enrolment_id: string; name: string; present: 'checked_in' | 'by_hand' | null; records: PracticalRecordRow[] }[];
   photos: { id: string; flags: string[]; at: string; url: string }[];
+}
+
+/** PE-1b: the learner's practical work from class, with their replies. */
+export interface PracticalReplyRow { id: string; author: 'learner' | 'staff'; name: string | null; body: string; not_right: boolean; photo: boolean; at: string }
+export interface MyPracticalRecord {
+  id: string; status: PracticalStatus; note: string | null; try: number; by: string | null; at: string;
+  task: { code: string; title: string } | null; class: string | null; session_title: string | null; session_at: string | null;
+  photo_ids: string[]; not_right: boolean; replies: PracticalReplyRow[];
 }

@@ -202,6 +202,18 @@ export default function Practical() {
                         {r.withdrawn_reason && <p className="mt-1 text-muted">{t('prc.withdrawnWhy', { reason: r.withdrawn_reason })}</p>}
                         {r.photo_ids.length > 0 && <div className="mt-1 flex gap-1.5">{r.photo_ids.map((p) => <img key={p} src={`${API_BASE}/practical-photos/${p}`} alt={t('prc.photoOf', { name: l.name })} className="h-12 w-16 rounded-md object-cover" loading="lazy" />)}</div>}
                         <p className="mt-1 text-[11px] text-muted">{r.where}</p>
+                        {(r.replies ?? []).length > 0 && (
+                          <ul className="mt-2 space-y-1.5 border-l-2 border-line pl-2">
+                            {(r.replies ?? []).map((x) => (
+                              <li key={x.id}>
+                                <p className="text-[11px] font-semibold text-muted">{x.author === 'learner' ? l.name : x.name}{x.not_right ? ` · ${t('prc.notRight')}` : ''}</p>
+                                <p className="text-ink">{x.body}</p>
+                                {x.photo && <img src={`${API_BASE}/practical-replies/${x.id}/photo`} alt={t('prc.photo')} className="mt-1 h-12 w-16 rounded-md object-cover" loading="lazy" />}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {r.status !== 'withdrawn' && <Answer record={r.id} onDone={(next) => qc.setQueryData(key, next)} />}
                       </li>
                     ))}
                   </ul>
@@ -263,5 +275,26 @@ export default function Practical() {
         </Card>
       )}
     </div>
+  );
+}
+
+/** PE-1b: staff answer the learner on a record (the learner gets a bell message). */
+function Answer({ record, onDone }: { record: string; onDone: (b: { data: PracticalBoard }) => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const send = useMutation({
+    mutationFn: async () => {
+      const p = await signingLocation(6000);
+      return api<{ data: PracticalBoard }>(`/practical-records/${record}/replies`, { method: 'POST', body: { body: text.trim(), client_id: crypto.randomUUID(), latitude: p.latitude, longitude: p.longitude, accuracy: p.accuracy, location: p.location } });
+    },
+    onSuccess: (r) => { setText(''); onDone(r); toast(t('prc.answered')); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
+  return (
+    <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send.mutate(); }}>
+      <input aria-label={t('prc.answer')} placeholder={t('prc.answer')} maxLength={1000} className={cx(inputClass, 'h-9 flex-1')} value={text} onChange={(e) => setText(e.target.value)} />
+      <Button size="sm" variant="secondary" type="submit" disabled={!text.trim()} loading={send.isPending}>{t('prc.send')}</Button>
+    </form>
   );
 }
