@@ -21,7 +21,7 @@ export default function Induction() {
   const toast = useToast();
   const qc = useQueryClient();
   const key = ['learn-induction', eid];
-  const q = useQuery({ queryKey: key, queryFn: async () => (await api<{ data: View }>(`/learn/enrolments/${eid}/induction`)).data });
+  const q = useQuery({ queryKey: key, retry: false, queryFn: async () => (await api<{ data: View }>(`/learn/enrolments/${eid}/induction`)).data });
   const [ticks, setTicks] = useState<Record<number, boolean>>({});
   const [name, setName] = useState('');
   const [gap, setGap] = useState<number | null>(null);
@@ -39,7 +39,14 @@ export default function Induction() {
     <div className="sw-in mx-auto max-w-2xl">
       <Link to="/learn" className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('ind.back')}</Link>
       <h1 className="mt-3 text-[26px] font-bold tracking-tight text-ink">{t('ind.title')}</h1>
-      {!v ? <Skeleton className="mt-4 h-80" /> : (
+      {/* OB-17 (Varad #5): a link to another learner's checklist (or one that no longer exists) says so, instead of loading forever. */}
+      {q.isError ? (
+        <Card className="mt-4 p-5" role="alert">
+          <p className="font-semibold text-ink">{t('nph.indNotFound')}</p>
+          <p className="mt-1 text-[14px] text-muted">{t('nph.indNotFoundBody')}</p>
+          <Link to="/learn/documents" className="mt-3 inline-block text-[14px] font-semibold text-brand hover:underline">{t('nav.learn.documents')}</Link>
+        </Card>
+      ) : !v ? <Skeleton className="mt-4 h-80" /> : (
         <>
           <p className="mt-1 text-[15px] text-muted">{v.programme}</p>
           {v.status === 'pending' ? (

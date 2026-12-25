@@ -54,6 +54,11 @@ export default function ClassMode() {
             <span className="text-[13px] text-muted">{t(b.session.mode === 'job' ? 'sim.job' : 'sim.practice')}</span>
             {run && <Button className="ml-auto" variant="secondary" icon={<Square className="size-4" />} onClick={() => end.mutate(b.session.id)}>{t('cm.end')}</Button>}
           </div>
+          {/* OB-17 (Varad, 25 Dec 2026): the simulator runs on each learner's own device; this screen follows them. */}
+          <p className="mt-3 text-[14px] text-muted">{t('cm.howJoin')}</p>
+          {b.summary.learners === 0 && (
+            <Card role="alert" className="mt-3 border-[#F5C26B] bg-[#FFF7E6] p-4 text-[14px] text-ink">{t('cm.noLearners')}</Card>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {([['cm.joined', `${b.summary.joined}/${b.summary.learners}`], ['cm.finished', b.summary.finished], ['cm.stuck', b.summary.stuck]] as const).map(([k, v]) => (
               <Card key={k} className={cx('p-4', k === 'cm.stuck' && b.summary.stuck > 0 && 'border-[#F5C26B] bg-[#FFF7E6]')}><p className="text-[12px] font-semibold text-muted">{t(k)}</p><p className="mt-1 text-[24px] font-bold tabular-nums text-ink">{v}</p></Card>

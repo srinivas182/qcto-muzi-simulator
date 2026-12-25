@@ -22,7 +22,7 @@ export interface AttendanceRegister {
   opener_distance_m?: number | null; opener_located?: boolean; phone_requests?: number; phones?: number;
 }
 /** 5c-4: the class's learners and their check-in phones. */
-export interface CohortPhone { enrolment_id: string; name: string; active: AttendancePhone | null; pending: AttendancePhone | null }
+export interface CohortPhone { enrolment_id: string; name: string; active: AttendancePhone | null; pending: AttendancePhone | null; pending_same_as?: string | null } // pending_same_as: OB-17
 /** 5c-4: the public door page's view of one register for this phone. */
 export interface AttendChallenge { nonce: string; checked_in: boolean; checked_out: boolean; ping: { id: string; until: string } | null; answered: boolean; closed: boolean }
 export interface AttendanceToday { sessions: AttendanceRegister[]; cohorts: { id: string; name: string }[] }

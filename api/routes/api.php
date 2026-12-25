@@ -369,6 +369,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
             Route::get('/nav/counts', [StaffController::class, 'counts'])->middleware('throttle:120,1')->name('nav.counts'); // 20 Dec 2026
+            Route::get('/staff/alerts', [StaffController::class, 'alerts'])->middleware('throttle:120,1')->name('staff.alerts'); // OB-17: the staff bell
             // CS-1: the academy's staff (invite with a role in every centre or chosen centres; change later).
             Route::middleware('permission:staff.manage')->group(function (): void {
                 Route::get('/team', [AcademyStaffController::class, 'index'])->name('academy-team.index');

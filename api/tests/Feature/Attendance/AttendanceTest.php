@@ -9,6 +9,7 @@ use App\Attendance\PhoneKey;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
 use App\Models\Attempt;
+use App\Models\AttendanceDevice;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
 use App\Models\AuditLog;
@@ -425,7 +426,8 @@ final class AttendanceTest extends AccessTestCase
         $sent = app(TenantContext::class)->runAs(null, fn () => AuditLog::query()->where('action', 'attendance.phone_approved_notice')->latest('created_at')->firstOrFail()->meta, platform: true);
         app(TenantContext::class)->clear();
         $this->assertContains('email', (array) ($sent['sent'] ?? []));
-        $this->assertCount(2, (array) ($sent['sent'] ?? []));
+        $this->assertContains('bell', (array) ($sent['sent'] ?? [])); // OB-17: also in the learner's inbox
+        $this->assertCount(3, (array) ($sent['sent'] ?? []));
 
         // A wrong code or a forged signature fails; the real phone with the code on screen checks in.
         $this->door($id, $phone, 'in', ['code' => '000000'])->assertUnprocessable()->assertJsonValidationErrors('code');
@@ -465,6 +467,22 @@ final class AttendanceTest extends AccessTestCase
 
         // Thandi checks in by signing in instead: allowed, flagged for the facilitator.
         $this->checkIn($thandi, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk()->assertJsonPath('data.flags', ['not_registered']);
+
+        // OB-17 (Varad #3): a waiting phone that is already another learner's approved phone cannot be approved by staff either.
+        $clash = app(TenantContext::class)->runAs($this->ubuntu, fn () => AttendanceDevice::query()->create(['learner_id' => $thandi[1]->learner_id, 'public_key' => 'x', 'browser_id' => $phone[2], 'label' => 'Chrome on Windows', 'status' => AttendanceDevice::PENDING])->id);
+        app(TenantContext::class)->clear();
+        $list = $this->fresh()->getJson($this->url("/cohorts/{$this->cohort->id}/phones"), $this->bearer($this->facilitator))->assertOk()->json('data');
+        $this->assertSame('Sipho Ndlovu', collect($list)->firstWhere('pending.id', $clash)['pending_same_as'] ?? null);
+        $this->fresh()->postJson($this->url("/attendance-devices/{$clash}/decide"), ['approve' => true], $this->bearer($this->facilitator))
+            ->assertUnprocessable()->assertJsonPath('errors.device.0', "This phone is already Sipho Ndlovu's check-in phone. Remove it from Sipho Ndlovu first, or ask this learner to register their own phone.");
+        $this->fresh()->postJson($this->url("/attendance-devices/{$clash}/decide"), ['approve' => false, 'note' => 'Same phone as Sipho'], $this->bearer($this->facilitator))->assertOk();
+
+        // OB-17 (Varad #8): the right code of another class says so.
+        $other = $this->enrolled('Zanele');
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => Enrolment::query()->whereKey($other[1]->id)->update(['cohort_id' => Cohort::query()->create(['programme_id' => $this->cohort->programme_id, 'programme_version_id' => $this->cohort->programme_version_id, 'centre_id' => $this->cohort->centre_id, 'name' => 'Evening class', 'starts_on' => '2027-03-01', 'join_code' => strtoupper(Str::random(8))])->id]));
+        app(TenantContext::class)->clear();
+        $this->checkIn($other, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertUnprocessable()
+            ->assertJsonPath('errors.code.0', 'That code is for another class ('.$this->cohort->name.'). Check in at your own class: Evening class.');
 
         // A new phone replaces the old one only once approved; the old key then stops working.
         $new = $this->phone($this->sipho, approve: false);

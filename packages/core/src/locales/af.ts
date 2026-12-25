@@ -5799,7 +5799,7 @@ const af: Messages = {
   'cls.phoneAsked': "Vra om {label} te registreer",
   'cls.phoneNew': "Nuwe foon: {label}",
   'cls.phoneNone': "Nog geen foon geregistreer nie",
-  'cls.phoneNoneBadge': "Nie geregistreer",
+  'cls.phoneNoneBadge': "Nog geen foon",
   'cls.phoneReady': "Gereed",
   'cls.phoneWaiting': "Wag",
   'cls.joinClosed': "Aansluiting gesluit",
@@ -6281,6 +6281,18 @@ const af: Messages = {
   'lat.noClasses': "Nog geen klasse nie. Hulle wys hier na jou eerste klas.",
   'wal.s.inductionWaiting': "Jy het dit geteken. Wag vir die akademie om dit mede te teken.",
   'qd.postalBad': "Die poskode het 4 syfers.",
+  'sba.bell': "Om te doen",
+  'sba.bellN': "Om te doen: {n}",
+  'sba.title': "Wag vir jou",
+  'sba.none': "Niks wag nie. Mooi so.",
+  'sba.phones': "{n} inmeldfoon/-fone om goed te keur",
+  'sba.countersign': "{n} induksie-kontrolelys(te) om mede te teken",
+  'sba.applications': "{n} nuwe aansoek(e)",
+  'cls.phoneSameAs': "Hierdie foon is reeds {name} se inmeldfoon. Verwyder dit eers by {name}, of vra hierdie leerder om hul eie foon te registreer.",
+  'nph.indNotFound': "Hierdie kontrolelys is nie joune nie, of bestaan nie meer nie",
+  'nph.indNotFoundBody': "Jy is dalk as 'n ander leerder op hierdie blaaier aangemeld. Jou eie kontrolelys is in My dokumente.",
+  'cm.howJoin': "Leerders doen die simulator op hul eie foon of rekenaar: op hul Tuis sien hulle \"Jou klas doen dit nou\" en tik Sluit aan. Hierdie skerm wys elke leerder se stap regstreeks.",
+  'cm.noLearners': "Hierdie klas het nog geen leerders nie, dus kan niemand aansluit nie. Beëindig klasmodus hier en begin dit in 'n klas met leerders, of voeg eers leerders by hierdie klas.",
 };
 
 export default af;

@@ -131,6 +131,13 @@ final class Attendance
             ->where('starts_at', '<=', $at->addMinutes(30))->where('ends_at', '>=', $at->subMinutes(60))->get();
         $session = $sessions->first(fn (AttendanceSession $s) => ($s->closed_at === null || $offline) && self::valid($s, $code, $at));
         if ($session === null) {
+            // OB-17 (Varad #8): a right code for another class gets its own message, so the learner knows why.
+            $other = AttendanceSession::query()->with('cohort:id,name')->where('cohort_id', '!=', $enrolment->cohort_id)->whereNull('closed_at')
+                ->where('starts_at', '<=', $at->addMinutes(30))->where('ends_at', '>=', $at->subMinutes(60))->get()
+                ->first(fn (AttendanceSession $s) => self::valid($s, $code, $at));
+            if ($other !== null) {
+                throw ValidationException::withMessages(['code' => 'That code is for another class ('.($other->cohort->name ?? 'not yours').'). Check in at your own class: '.($enrolment->cohort->name ?? '').'.']);
+            }
             throw ValidationException::withMessages(['code' => 'That code is not right, or has expired. Check the code on the screen and try again.']);
         }
         if ($selfie === null && self::selfieRequired(null, $session)) {
