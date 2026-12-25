@@ -34,6 +34,7 @@ async function send(w: Waiting) {
   form.append('photo', await dataUrlToBlob(w.image), 'work.jpg');
   form.append('taken_at', w.taken_at);
   form.append('client_id', w.client_id);
+  form.append('queued', '1'); // judged against the class time, not the upload time
   for (const [k, v] of Object.entries(w.place)) if (v !== undefined) form.append(k, String(v));
   return api(`/attendance-sessions/${w.session}/practical/photos`, { method: 'POST', body: form });
 }

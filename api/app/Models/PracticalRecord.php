@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -73,5 +74,11 @@ class PracticalRecord extends Model
     public function photos(): BelongsToMany
     {
         return $this->belongsToMany(PracticalPhoto::class, 'practical_photo_record')->withPivot('tenant_id');
+    }
+
+    /** @return HasMany<PracticalReply, $this> */
+    public function replies(): HasMany
+    {
+        return $this->hasMany(PracticalReply::class)->orderBy('created_at');
     }
 }

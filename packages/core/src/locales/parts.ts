@@ -46,8 +46,11 @@ export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ctr', 'mcv', 'stp', 'prp', 'ex
  */
 export const SITE_PREFIXES = ['wb', 'wd', 'apl', 'opn', 'lgl', 'pck', 'lrn', 'tst', 'sec', 'iv', 'sg'] as const; // 'lrn', 'tst', 'sec' moved from the staff part (OB-13), which reached 15.0 KB // 'pck' (OPS-2): phone numbers to fix // 'wd' (WT-2): choosing the website design at sign-up
 
-/** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
-export const SIMS_PREFIXES = ['tsd'] as const;
+/**
+ * U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the
+ * desk. PE-1b: also the learner's practical work page ('lpw'), loaded with that page (kept out of the first load).
+ */
+export const SIMS_PREFIXES = ['tsd', 'lpw'] as const;
 
 export type LocalePart = 'learner' | 'account' | 'play' | 'staff' | 'qa' | 'site' | 'flow' | 'hq' | 'hqcode' | 'sims';
 export const LOCALE_PARTS: LocalePart[] = ['learner', 'account', 'play', 'staff', 'qa', 'site', 'flow', 'hq', 'hqcode', 'sims'];

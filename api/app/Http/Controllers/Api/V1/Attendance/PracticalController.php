@@ -6,15 +6,17 @@ namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Attendance\Attendance;
 use App\Attendance\PracticalEvidence;
+use App\Attendance\PracticalReplies;
 use App\Documents\SigningEvidence;
+use App\Http\Controllers\Api\V1\Learn\PracticalLogController;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceSession;
 use App\Models\PracticalPhoto;
 use App\Models\PracticalRecord;
+use App\Models\PracticalReply;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -43,7 +45,7 @@ final class PracticalController extends Controller
     public function photo(Request $request, AttendanceSession $session): JsonResponse
     {
         $this->mine($request, $session);
-        $data = $request->validate(['photo' => ['required', 'file'], 'taken_at' => ['nullable', 'date'], 'client_id' => ['nullable', 'uuid'], ...SigningEvidence::rules()]);
+        $data = $request->validate(['photo' => ['required', 'file'], 'taken_at' => ['nullable', 'date'], 'queued' => ['nullable', 'boolean'], 'client_id' => ['nullable', 'uuid'], ...SigningEvidence::rules()]);
         $photo = $this->practical->photo($session, $request->file('photo'), $data, $this->user($request), $request);
 
         return response()->json(['data' => self::photoOut($photo)], 201);
@@ -73,15 +75,32 @@ final class PracticalController extends Controller
         return response()->json(['data' => $this->board($session)]);
     }
 
-    /** A photo, for staff of this class (and later the assessor and the learner). */
+    /** PE-1b: staff answer the learner on a record (the learner gets a bell message). */
+    public function reply(Request $request, PracticalRecord $record): JsonResponse
+    {
+        $session = AttendanceSession::query()->findOrFail($record->attendance_session_id);
+        $this->mine($request, $session);
+        $data = $request->validate(['body' => ['required', 'string', 'max:1000'], 'photo' => ['nullable', 'file'], 'client_id' => ['nullable', 'uuid'], ...SigningEvidence::rules()]);
+        app(PracticalReplies::class)->reply($record, 'staff', $this->user($request), $data, $request->file('photo'), $request);
+
+        return response()->json(['data' => $this->board($session)], 201);
+    }
+
+    public function replyPhoto(Request $request, PracticalReply $reply): Response
+    {
+        $record = PracticalRecord::query()->findOrFail($reply->practical_record_id);
+        $this->mine($request, AttendanceSession::query()->findOrFail($record->attendance_session_id));
+        abort_if($reply->photo_path === null, 404);
+
+        return PracticalLogController::file($reply->photo_path);
+    }
+
+    /** A photo, for staff of this class. */
     public function photoFile(Request $request, PracticalPhoto $photo): Response
     {
         $this->mine($request, AttendanceSession::query()->findOrFail($photo->attendance_session_id));
-        abort_unless(Storage::disk('local')->exists($photo->path), 404);
 
-        return response((string) Storage::disk('local')->get($photo->path), 200, [
-            'Content-Type' => str_ends_with($photo->path, '.webp') ? 'image/webp' : 'image/jpeg', 'Cache-Control' => 'private, max-age=600', 'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return PracticalLogController::file($photo->path);
     }
 
     /** @return array<string, mixed> */
@@ -89,7 +108,7 @@ final class PracticalController extends Controller
     {
         $session->loadMissing('cohort');
         $present = PracticalEvidence::present($session);
-        $records = PracticalRecord::query()->with(['photos:id', 'recorder:id,name'])->where('attendance_session_id', $session->id)->orderBy('created_at')->get()->groupBy('enrolment_id');
+        $records = PracticalRecord::query()->with(['photos:id', 'recorder:id,name', 'replies.writer:id,name'])->where('attendance_session_id', $session->id)->orderBy('created_at')->get()->groupBy('enrolment_id');
         $photos = PracticalPhoto::query()->where('attendance_session_id', $session->id)->orderBy('created_at')->get();
 
         return [
@@ -104,6 +123,7 @@ final class PracticalController extends Controller
                     'id' => $r->id, 'status' => $r->status, 'note' => $r->note, 'try' => $r->try, 'flags' => $r->flags, 'task_id' => $r->assessment_task_id,
                     'checklist' => $r->checklist, 'photo_ids' => $r->photos->pluck('id')->all(), 'by' => $r->recorder?->name, 'at' => $r->created_at->toIso8601String(),
                     'where' => SigningEvidence::line($r->capture, 'Recorded'), 'withdrawn_reason' => $r->withdrawn_reason,
+                    'replies' => $r->replies->map(fn (PracticalReply $x) => PracticalReplies::out($x))->all(),
                 ])->values()->all(),
             ])->sortBy('name')->values()->all(),
             'photos' => $photos->map(fn (PracticalPhoto $p) => self::photoOut($p))->all(),

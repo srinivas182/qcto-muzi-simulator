@@ -190,3 +190,18 @@ regenerated for Varad (attendance first; the evidence scene after PE-1 is live).
   text (`iv`, `sg`) moved to the site part (those pages wait for it), bringing the first load to 169.1 KB.
 - **Next:** PE-1b (assessor class review, learner log and replies, Send practice) and PE-1c (simulators as value add,
   photo retention setting, PoE export).
+
+## PE-1b part 1 build notes (25 Dec 2026): the learner sees and answers
+
+- **Learner:** Attendance → **My practical work from class** (`/learn/practical`): each record with the task, class
+  and date, status and try, the facilitator's note, the photos, and the thread. **Reply** (with a photo if they like)
+  or **That's not right** (needs words; flags the record `not_right` for the assessor). Bell message once per class
+  when work is recorded, and when staff answer. The page's words load with the page (kept out of the first load).
+- **Staff:** each record on the Practical page shows the thread and an **Answer the learner** box; the staff bell shows
+  "learner replies on practical work" per class until answered.
+- **API:** `GET /learn/practical`, `POST /learn/practical-records/{id}/replies`, `GET /learn/practical-photos/{id}`,
+  `GET /learn/practical-replies/{id}/photo`; staff `POST /practical-records/{id}/replies`, `GET /practical-replies/{id}/photo`.
+  Table `practical_replies` (row-level security), every reply stamped like the records. Audit `practical.replied`,
+  `practical.disputed`. A learner sees only their own records and the photos on them; withdrawn records are hidden.
+- **Fix found on the way:** photos sent later from the phone's queue were always flagged "old photo"; they are now
+  judged against the class time.

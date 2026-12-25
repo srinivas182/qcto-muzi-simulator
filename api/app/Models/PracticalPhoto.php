@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -34,5 +35,11 @@ class PracticalPhoto extends Model
     protected function casts(): array
     {
         return ['taken_at' => 'datetime', 'flags' => 'array', 'capture' => 'array', 'bytes' => 'integer'];
+    }
+
+    /** @return BelongsToMany<PracticalRecord, $this> */
+    public function records(): BelongsToMany
+    {
+        return $this->belongsToMany(PracticalRecord::class, 'practical_photo_record')->withPivot('tenant_id');
     }
 }

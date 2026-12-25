@@ -6,6 +6,7 @@ namespace App\Attendance;
 
 use App\Audit\AuditLogger;
 use App\Documents\SigningEvidence;
+use App\Learning\LearnerNotices;
 use App\Models\AssessmentTask;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
@@ -101,7 +102,12 @@ final class PracticalEvidence
         $sha = hash('sha256', $raw);
         $flags = [];
         $taken = isset($in['taken_at']) && strtotime((string) $in['taken_at']) !== false ? CarbonImmutable::parse((string) $in['taken_at']) : null;
-        if ($taken === null || $taken->lt(CarbonImmutable::now()->subMinutes(self::PHOTO_FRESH_MINUTES)) || $taken->lt(CarbonImmutable::parse($session->starts_at)->subMinutes(self::BEFORE_CLASS_MINUTES))) {
+        // Taken before the class, or (sent live) more than 15 minutes ago. A photo sent later from the offline queue
+        // is judged only against the class time.
+        $queued = ! empty($in['queued']);
+        $old = $taken === null || $taken->lt(CarbonImmutable::parse($session->starts_at)->subMinutes(self::BEFORE_CLASS_MINUTES))
+            || (! $queued && $taken->lt(CarbonImmutable::now()->subMinutes(self::PHOTO_FRESH_MINUTES)));
+        if ($old) {
             $flags[] = 'old_photo';
         }
         if (PracticalPhoto::query()->where('sha256', $sha)->exists()) {
@@ -191,6 +197,12 @@ final class PracticalEvidence
                 $out[] = $record;
             }
             $this->audit->record('practical.recorded', $session, null, ['status' => $status, 'learners' => count($ids), 'photos' => $photos->count(), 'flags' => $placeFlags], $by);
+            // PE-1b: the learner's bell, once per class (later records of the same class show in their log).
+            foreach ($out as $record) {
+                if (PracticalRecord::query()->where('attendance_session_id', $session->id)->where('enrolment_id', $record->enrolment_id)->count() === 1) {
+                    LearnerNotices::bell($record->enrolment()->with('learner.user')->firstOrFail(), 'practical_recorded', $by);
+                }
+            }
 
             return $out;
         });

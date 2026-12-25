@@ -62,6 +62,7 @@ use App\Http\Controllers\Api\V1\Learn\LearnController;
 use App\Http\Controllers\Api\V1\Learn\LearnListenController;
 use App\Http\Controllers\Api\V1\Learn\MessageController;
 use App\Http\Controllers\Api\V1\Learn\PathController;
+use App\Http\Controllers\Api\V1\Learn\PracticalLogController;
 use App\Http\Controllers\Api\V1\Learn\ShareController;
 use App\Http\Controllers\Api\V1\Learn\WalletController;
 use App\Http\Controllers\Api\V1\Learners\LearnerController;
@@ -556,6 +557,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/attendance-sessions/{session}/practical/records', [PracticalController::class, 'record'])->whereUuid('session')->middleware('throttle:240,1')->name('practical.record');
                 Route::post('/practical-records/{record}/withdraw', [PracticalController::class, 'withdraw'])->whereUuid('record')->middleware('throttle:60,1')->name('practical.withdraw');
                 Route::get('/practical-photos/{photo}', [PracticalController::class, 'photoFile'])->whereUuid('photo')->name('practical.photo.show');
+                Route::post('/practical-records/{record}/replies', [PracticalController::class, 'reply'])->whereUuid('record')->middleware('throttle:60,1')->name('practical.reply'); // PE-1b
+                Route::get('/practical-replies/{reply}/photo', [PracticalController::class, 'replyPhoto'])->whereUuid('reply')->name('practical.reply.photo');
                 Route::post('/attendance-devices/{device}/decide', [PhoneController::class, 'decide'])->whereUuid('device')->middleware('throttle:60,1')->name('attendance.phones.decide');
             });
             Route::middleware('permission:live_classroom.run')->group(function (): void {
@@ -627,6 +630,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/pack', [LearnController::class, 'pack'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('learn.pack');
                 Route::post('/learn/attendance/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:20,1')->name('learn.attendance.check-in');
                 Route::get('/learn/attendance/phone', [PhoneController::class, 'mine'])->name('learn.attendance.phone'); // 5c-4
+                // PE-1b: the learner's practical work from class, its photos and their replies.
+                Route::get('/learn/practical', [PracticalLogController::class, 'index'])->name('learn.practical');
+                Route::post('/learn/practical-records/{record}/replies', [PracticalLogController::class, 'reply'])->whereUuid('record')->middleware('throttle:30,1')->name('learn.practical.reply');
+                Route::get('/learn/practical-photos/{photo}', [PracticalLogController::class, 'photo'])->whereUuid('photo')->name('learn.practical.photo');
+                Route::get('/learn/practical-replies/{reply}/photo', [PracticalLogController::class, 'replyPhoto'])->whereUuid('reply')->name('learn.practical.reply.photo');
                 Route::post('/learn/attendance/phone', [PhoneController::class, 'register'])->middleware('throttle:10,1')->name('learn.attendance.phone.register');
                 Route::get('/learn/enrolments/{enrolment}/cards', [FlashcardController::class, 'session'])->whereUuid('enrolment')->name('learn.cards');
                 Route::post('/learn/enrolments/{enrolment}/cards/reviews', [FlashcardController::class, 'review'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('learn.cards.review');

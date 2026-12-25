@@ -94,3 +94,54 @@ describe('PE-1a practical work in the live class', () => {
     expect(await screen.findByRole('link', { name: 'Practical work' })).toHaveAttribute('href', `/teach/attendance/${S}/practical`);
   });
 });
+
+describe('PE-1b the learner sees and answers practical work', () => {
+  const learner = () => session({ permissions: ['learning.use'], navigation: nav('learn') });
+  const mine = [{
+    id: 'r1', status: 'not_yet', note: 'Cables loose', try: 1, by: 'Ms Naidoo', at: '2027-03-10T08:00:00Z', task: { code: 'PM-01-OBS', title: 'Set up a workstation' },
+    class: 'TS March', session_title: 'Networking', session_at: '2027-03-10T07:00:00Z', photo_ids: ['p1'], not_right: false,
+    replies: [{ id: 'x1', author: 'staff', name: 'Ms Naidoo', body: 'Try again next week', not_right: false, photo: false, at: '2027-03-10T09:00:00Z' }],
+  }];
+
+  it('shows the record with note, photo and thread; "That\'s not right" needs words and sends the flag', async () => {
+    const sent: FormData[] = [];
+    mockApi({ '/learn/practical': { data: mine }, '/learn/practical-records/r1/replies': (i?: RequestInit) => { sent.push(i?.body as FormData); return { data: {} }; } }, learner());
+    renderAt('/learn/practical');
+    expect(await screen.findByRole('heading', { name: 'My practical work from class' })).toBeInTheDocument();
+    expect(screen.getByText('PM-01-OBS · Set up a workstation')).toBeInTheDocument();
+    expect(screen.getByText(/Cables loose/)).toBeInTheDocument();
+    expect(screen.getByText('Try again next week')).toBeInTheDocument();
+    expect(screen.getByAltText('Photo of the work')).toHaveAttribute('src', expect.stringContaining('/learn/practical-photos/p1'));
+    fireEvent.click(screen.getByRole('button', { name: "That's not right" }));
+    fireEvent.change(screen.getByLabelText('What is not right?'), { target: { value: 'no' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Say what is not right.');
+    fireEvent.change(screen.getByLabelText('What is not right?'), { target: { value: 'I did it without help' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.get('not_right')).toBe('1');
+    expect(sent[0]!.get('body')).toBe('I did it without help');
+    expect(sent[0]!.get('latitude')).toBe('-26.2485');
+  });
+
+  it('the Attendance page links to it', async () => {
+    mockApi({ '/learn/home': { data: { learner: null, enrolments: [] } }, '/learn/attendance/phone': { data: { active: null, pending: null } } },
+      session({ permissions: ['learning.use'], navigation: [...nav('learn', 'learn.courses', 'learn.attendance')] }));
+    renderAt('/learn/attendance');
+    expect(await screen.findByRole('link', { name: /My practical work from class/ })).toHaveAttribute('href', '/learn/practical');
+  });
+
+  it('staff see the learner\'s reply and answer it', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const b = board();
+    b.learners[1]!.records[0]!.replies = [{ id: 'x2', author: 'learner', name: 'Thandi Mokoena', body: 'I tightened them', not_right: true, photo: false, at: '2027-03-10T09:00:00Z' }];
+    mockApi({ [`/attendance-sessions/${S}/practical`]: { data: b }, '/practical-records/r1/replies': (i?: RequestInit) => { sent.push(JSON.parse(String(i?.body))); return { data: b }; } }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    fireEvent.click(await screen.findByText('Records (1)'));
+    expect(screen.getByText('I tightened them')).toBeInTheDocument();
+    expect(screen.getByText(/says this is not right/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Answer the learner'), { target: { value: 'Thanks, noted' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(sent[0]).toMatchObject({ body: 'Thanks, noted', latitude: -26.2485 }));
+  });
+});
