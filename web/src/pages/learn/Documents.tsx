@@ -54,7 +54,7 @@ export default function Documents() {
                     </div>
                   </div>
                   <p className="mt-2 text-[12px] text-muted">
-                    {d.state === 'ready' ? [d.number, d.issued_at ? date(d.issued_at) : null].filter(Boolean).join(' · ') || t('wal.s.ready') : t(`wal.s.${d.state}` as MessageKey)}
+                    {d.state === 'ready' ? [d.number, d.issued_at ? date(d.issued_at) : null].filter(Boolean).join(' · ') || t('wal.s.ready') : t(d.key === 'induction' && d.state === 'waiting' ? 'wal.s.inductionWaiting' : `wal.s.${d.state}` as MessageKey)}
                   </p>
                   {d.key === 'work_experience' && d.days !== undefined && (
                     <p className="text-[12px] text-muted">{t('wal.days', { n: d.days })} · {t(d.mentor_signed ? 'wal.mentorSigned' : 'wal.mentorNot')}</p>

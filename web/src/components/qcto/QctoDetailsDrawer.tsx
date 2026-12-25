@@ -44,6 +44,7 @@ export function QctoForm({ endpoint, queryKey, details, hasSaId, onDone, self = 
   const qc = useQueryClient();
   const [form, setForm] = useState<Form>(() => toForm(details));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [postalLeft, setPostalLeft] = useState<Record<string, boolean>>({});
   // 5c-2 (Srini: "it doesn't tell what is needed"): what is still needed is outlined, and the page opens at the first one.
   const missing = new Set<string>(details.missing);
   const formRef = useRef<HTMLFormElement>(null);
@@ -76,7 +77,7 @@ export function QctoForm({ endpoint, queryKey, details, hasSaId, onDone, self = 
       onDone();
     },
     onError: (e) => {
-      if (e instanceof ApiError && Object.keys(e.errors).length) setErrors(Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k.split('.')[0] ?? k, v[0] ?? ''])));
+      if (e instanceof ApiError && Object.keys(e.errors).length) setErrors(Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k.endsWith('.postal_code') ? `${k.split('.')[0]}_postal` : (k.split('.')[0] ?? k), v[0] ?? ''])));
       else toast(e instanceof ApiError ? e.message : t('common.error'), 'error');
     },
   });
@@ -102,7 +103,10 @@ export function QctoForm({ endpoint, queryKey, details, hasSaId, onDone, self = 
       </div>
       <Field label={t('qd.line2')} value={form[which].line2} onChange={(e) => setAddr(which, 'line2')(e.target.value)} placeholder="Orlando West" />
       <Field label={t('qd.line3')} value={form[which].line3 ?? ''} onChange={(e) => setAddr(which, 'line3')(e.target.value)} placeholder="Soweto" />
-      <Field label={t('qd.postalCode')} value={form[which].postal_code} inputMode="numeric" maxLength={4} onChange={(e) => setAddr(which, 'postal_code')(e.target.value.replace(/\D/g, ''))} placeholder="0181" />
+      {/* OB-16 (Varad #1): the postal code's message sits under the postal code, also as soon as you leave it. */}
+      <Field label={t('qd.postalCode')} value={form[which].postal_code} inputMode="numeric" maxLength={4} onChange={(e) => setAddr(which, 'postal_code')(e.target.value.replace(/\D/g, ''))} placeholder="0181"
+        onBlur={() => setPostalLeft((l) => ({ ...l, [which]: true }))}
+        error={errors[`${which}_address_postal`] ?? (postalLeft[which] && form[which].line1 !== '' && !/^\d{4}$/.test(form[which].postal_code) ? t('qd.postalBad') : undefined)} />
     </div>
   );
 

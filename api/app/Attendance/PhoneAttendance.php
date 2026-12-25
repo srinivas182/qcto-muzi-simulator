@@ -56,7 +56,7 @@ final class PhoneAttendance
         $taken = AttendanceDevice::query()->where('browser_id', $data['browser_id'])->where('learner_id', '!=', $learner->id)
             ->whereIn('status', [AttendanceDevice::PENDING, AttendanceDevice::ACTIVE])->exists();
         if ($taken) {
-            throw ValidationException::withMessages(['browser_id' => 'This phone is already registered to another learner. Each learner checks in with their own phone.']);
+            throw ValidationException::withMessages(['browser_id' => 'This phone is already the check-in phone of another learner. Each learner checks in with their own phone. If this phone is yours, ask your facilitator to remove it from the other learner.']);
         }
 
         return DB::transaction(function () use ($learner, $user, $data, $pem, $location, $request): AttendanceDevice {
