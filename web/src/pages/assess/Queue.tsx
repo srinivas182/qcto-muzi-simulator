@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Camera, Inbox } from 'lucide-react';
+import { Camera, ClipboardCheck, Inbox } from 'lucide-react';
 import type { AssessQueue, CohortItem } from '@simuwork/core';
 import { Badge, Card, cx, EmptyState, inputClass, PageHeader, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -51,6 +51,7 @@ export default function AssessQueuePage() {
           {cohorts.data?.data.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       } />
+      <PracticalWaiting />
       {waiting > 0 && <p role="status" className="mb-4 rounded-xl bg-[#FDF4E1] px-4 py-3 text-[14px] font-medium text-[#8A5A00]">{t('rv.outbox', { n: waiting })}</p>}
       {refused.length > 0 && <p role="alert" className="mb-4 rounded-xl bg-[#FCEBEB] px-4 py-3 text-[14px] font-medium text-[#C92A2F]">{t('rv.refused', { list: refused.join(', ') })}</p>}
       <div role="tablist" className="mb-4 inline-flex flex-wrap rounded-xl bg-surface-2 p-1">
@@ -77,5 +78,18 @@ export default function AssessQueuePage() {
         </Card>
       )}
     </div>
+  );
+}
+
+/** PE-1b: practical work from class waiting for sign-off (shown to whoever the academy lets sign it off). */
+function PracticalWaiting() {
+  const { t } = useI18n();
+  const q = useQuery({ queryKey: ['assess-practical'], retry: false, queryFn: () => api<{ data: { records: unknown[] }[] }>('/assess/practical') });
+  const n = q.data?.data.reduce((a, g) => a + g.records.length, 0) ?? 0;
+  if (n === 0) return null;
+  return (
+    <Link to="/assess/practical" className="mb-4 flex items-center gap-3 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-[14px] font-semibold text-brand hover:border-brand">
+      <ClipboardCheck className="size-5" />{t('prv.waiting', { n })}
+    </Link>
   );
 }

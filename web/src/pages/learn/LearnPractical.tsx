@@ -72,6 +72,11 @@ function Item({ r }: { r: MyPracticalRecord }) {
         <Badge tone={tone(r.status)}>{t(`lpw.s.${r.status}`)}{r.try > 1 ? ` · ${t('lpw.try', { n: r.try })}` : ''}</Badge>
         {r.not_right && <Badge tone="warning"><Flag className="size-3" />{t('lpw.flagged')}</Badge>}
       </div>
+      {r.decision && (
+        <p className={cx('rounded-xl px-3 py-2 text-[14px]', r.decision.result === 'competent' ? 'bg-[#E6F6F1] text-[#0B7A5C]' : 'bg-[#FFF7E6] text-[#8A5A00]')}>
+          <span className="font-semibold">{t(r.decision.result === 'competent' ? 'lpw.competent' : 'lpw.notYetAssessor', { name: r.decision.by ?? '' })}</span>{r.decision.feedback ? ` ${r.decision.feedback}` : ''}
+        </p>
+      )}
       {r.note && <p className="rounded-xl bg-surface-2 px-3 py-2 text-[14px] text-ink">{t('lpw.from', { name: r.by ?? '' })} {r.note}</p>}
       {r.photo_ids.length > 0 && (
         <div className="flex flex-wrap gap-2">{r.photo_ids.map((p) => <img key={p} src={`${API_BASE}/learn/practical-photos/${p}`} alt={t('lpw.photo')} className="h-20 w-28 rounded-lg object-cover" loading="lazy" />)}</div>

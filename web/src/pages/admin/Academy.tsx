@@ -7,6 +7,7 @@ import { CameraChecksCard } from '../../components/assessment/CameraChecksCard';
 import { RoleplayCard } from '../../components/assessment/RoleplayCard';
 import { AssistantCard } from '../../components/assistant/AssistantCard';
 import { AttendanceCard } from '../../components/assessment/AttendanceCard';
+import { PracticalSignoffCard } from '../../components/assessment/PracticalSignoffCard';
 import { ModerationRateCard } from '../../components/assessment/ModerationRateCard';
 import { StorageCard } from '../../components/assessment/StorageCard';
 import { PageHeader, Skeleton, useToast } from '../../components/ui';
@@ -57,6 +58,7 @@ export default function Academy() {
       <RoleplayCard />
       <AssistantCard />
       <AttendanceCard />
+      <PracticalSignoffCard />
       <ModerationRateCard />
       <StorageCard />
       <Suspense fallback={null}><AddonsCard /></Suspense>

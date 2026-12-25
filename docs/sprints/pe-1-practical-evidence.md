@@ -205,3 +205,18 @@ regenerated for Varad (attendance first; the evidence scene after PE-1 is live).
   `practical.disputed`. A learner sees only their own records and the photos on them; withdrawn records are hidden.
 - **Fix found on the way:** photos sent later from the phone's queue were always flagged "old photo"; they are now
   judged against the class time.
+
+## PE-1b part 2 build notes (25 Dec 2026): the assessor signs off a class
+
+- **Assessor:** To review → **N practical records from class waiting** → `/assess/practical`: one card per class,
+  flagged records first (with the flag, photos, place and time, checklist ticks, messages with the learner). **Approve
+  all unflagged** picks the records done without help, fully ticked, with no flags. Competent needs written feedback
+  (10+ characters); a flagged record needs "I opened and checked"; every sign-off needs the declaration. "Done with
+  help" cannot be signed off as competent (a new try is needed). Each sign-off is an ordinary assessment decision on
+  the observation task (rounds, moderation sample, audit), linked to the class record (`practical_record_id`).
+- **Academy setting (Academy → Practical work sign-off):** who may sign off (everyone with the assessor's sign-off
+  right, chosen roles, or chosen people), whether the facilitator who recorded it may also sign it off (off by default),
+  and how many years photos are kept (default 5; the automatic deletion comes in PE-1c). Audited.
+- **Learner:** the practical log shows the assessor's decision and feedback.
+- **Fix found on the way:** the checklist was sent to screens as stored rows instead of ticks; now ticks in task order.
+- **Language parts:** the staff part reached 15.2 KB; the review text (`prv`) moved to the QA part (staff 14.6 KB).

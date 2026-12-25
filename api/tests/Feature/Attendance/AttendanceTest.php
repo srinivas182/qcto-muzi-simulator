@@ -8,6 +8,7 @@ use App\Attendance\Attendance;
 use App\Attendance\PhoneKey;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
+use App\Models\AssessmentDecision;
 use App\Models\AssessmentTask;
 use App\Models\Attempt;
 use App\Models\AttendanceDevice;
@@ -559,7 +560,7 @@ final class AttendanceTest extends AccessTestCase
         $done = fn () => $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'done', 'photo_ids' => [$photo], 'checklist' => [true, true], 'client_id' => $client] + $at, $this->bearer($this->facilitator));
         $row = collect($done()->assertCreated()->json('data.learners'))->firstWhere('enrolment_id', $this->sipho[1]->id);
         $this->assertSame('checked_in', $row['present']);
-        $this->assertSame(['done', [], [$photo], 1], [$row['records'][0]['status'], $row['records'][0]['flags'], $row['records'][0]['photo_ids'], $row['records'][0]['try']]);
+        $this->assertSame(['done', [], [$photo], 1, [true, true]], [$row['records'][0]['status'], $row['records'][0]['flags'], $row['records'][0]['photo_ids'], $row['records'][0]['try'], $row['records'][0]['checklist']]);
         $this->assertStringContainsString('Location -26.2486', $row['records'][0]['where']);
         $this->assertStringContainsString('IP', $row['records'][0]['where']);
         $done()->assertCreated(); // sent twice from the offline queue: still one record
@@ -635,6 +636,61 @@ final class AttendanceTest extends AccessTestCase
         $this->fresh()->getJson($this->url('/learn/practical'), $this->bearer($thandi[0]))->assertOk()->assertJsonCount(0, 'data');
         $this->fresh()->get($this->url("/learn/practical-photos/{$photo}"), $this->bearer($thandi[0]))->assertNotFound();
         $this->fresh()->postJson($this->url("/learn/practical-records/{$record}/replies"), ['body' => 'hi'], $this->bearer($thandi[0]))->assertNotFound();
+    }
+
+    /** PE-1b: the assessor reviews a class at a time; flagged first; approve all unflagged; who may sign off is a setting. */
+    public function test_pe1b_the_assessor_signs_off_class_records_and_the_academy_chooses_who(): void
+    {
+        $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',
+            'kind' => 'observation', 'position' => 90, 'required' => true, 'status' => 'published', 'settings' => ['items' => ['Connects the cables safely', 'Checks the network']]]);
+        $id = (string) $this->open()->json('data.id');
+        $base = "/attendance-sessions/{$id}/practical";
+        $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
+        $thandi = $this->enrolled('Thandi');
+        $lerato = $this->enrolled('Lerato');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->checkIn($thandi, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/marks"), ['enrolment_id' => $lerato[1]->id, 'status' => 'present', 'reason' => 'Phone flat'], $this->bearer($this->facilitator))->assertOk();
+        $this->fresh()->putJson($this->url("{$base}/task"), ['task_id' => $task->id], $this->bearer($this->facilitator))->assertOk();
+        $photo = (string) $this->fresh()->post($this->url("{$base}/photos"), ['photo' => UploadedFile::fake()->image('w.jpg', 640, 480)->size(50), 'taken_at' => now()->toIso8601String()] + $at, $this->bearer($this->facilitator))->json('data.id');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id, $thandi[1]->id, $lerato[1]->id], 'status' => 'done', 'photo_ids' => [$photo], 'checklist' => [true, true]] + $at, $this->bearer($this->facilitator))->assertCreated();
+        [, $assessor] = $this->person($this->ubuntu, 'assessor');
+
+        // The facilitator has no sign-off right by default; the assessor sees the class, flagged (Lerato, present by hand) first.
+        $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($this->facilitator))->assertForbidden();
+        $list = $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($assessor))->assertOk();
+        $rows = $list->json('data.0.records');
+        $this->assertSame(['Lerato', 'Sipho', 'Thandi'], array_map(fn ($r) => explode(' ', $r['learner'])[0], $rows));
+        $this->assertSame(['marked_by_hand'], $rows[0]['flags']);
+        $this->fresh()->get($this->url("/assess/practical-photos/{$photo}"), $this->bearer($assessor))->assertOk();
+
+        // The declaration is required; a flagged record is not signed off in the batch without being checked.
+        $ids = array_column($rows, 'id');
+        $body = ['result' => 'competent', 'feedback' => 'Set up the workstation safely and checked the network.'];
+        $this->fresh()->postJson($this->url('/assess/practical/decisions'), $body + ['record_ids' => $ids], $this->bearer($assessor))->assertUnprocessable()->assertJsonValidationErrors('declaration');
+        $this->fresh()->postJson($this->url('/assess/practical/decisions'), $body + ['record_ids' => $ids, 'declaration' => true], $this->bearer($assessor))->assertUnprocessable()->assertJsonValidationErrors('record_ids');
+        $after = $this->fresh()->postJson($this->url('/assess/practical/decisions'), $body + ['record_ids' => [$rows[1]['id'], $rows[2]['id']], 'declaration' => true], $this->bearer($assessor))
+            ->assertCreated()->assertJsonCount(2, 'decided');
+        $this->assertSame(['Lerato'], array_map(fn ($r) => explode(' ', $r['learner'])[0], $after->json('data.0.records')));
+        $d = app(TenantContext::class)->runAs($this->ubuntu, fn () => AssessmentDecision::query()->where('enrolment_id', $this->sipho[1]->id)->firstOrFail());
+        app(TenantContext::class)->clear();
+        $this->assertSame(['competent', $rows[1]['id'], [true, true]], [$d->result, $d->practical_record_id, array_column((array) $d->observation, 'met')]);
+        $this->assertSame([true, true], $rows[1]['checklist']);
+
+        // The academy lets chosen people sign off; the facilitator may not sign their own record unless allowed.
+        $facilitatorId = (string) app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->cohort->facilitators()->value('users.id'));
+        app(TenantContext::class)->clear();
+        $this->fresh()->patchJson($this->url('/academy/practical'), ['who' => 'people', 'user_ids' => []], $this->bearer($this->admin))->assertUnprocessable();
+        $this->fresh()->patchJson($this->url('/academy/practical'), ['who' => 'people', 'user_ids' => [$facilitatorId], 'photo_years' => 7], $this->bearer($this->admin))->assertOk()
+            ->assertJsonPath('data.who', 'people')->assertJsonPath('data.photo_years', 7)->assertJsonPath('data.recorder_may_sign', false);
+        $this->assertAudited('practical.settings_changed');
+        $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($assessor))->assertForbidden();
+        $mine = $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($this->facilitator))->assertOk()->json('data.0.records.0');
+        $this->assertFalse($mine['may_sign']);
+        $this->fresh()->postJson($this->url('/assess/practical/decisions'), $body + ['record_ids' => [$mine['id']], 'flags_checked' => true, 'declaration' => true], $this->bearer($this->facilitator))->assertUnprocessable();
+        $this->fresh()->patchJson($this->url('/academy/practical'), ['recorder_may_sign' => true], $this->bearer($this->admin))->assertOk();
+        $this->fresh()->postJson($this->url('/assess/practical/decisions'), $body + ['record_ids' => [$mine['id']], 'flags_checked' => true, 'declaration' => true], $this->bearer($this->facilitator))->assertCreated();
+        $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($this->facilitator))->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_5c4_the_phone_signature_helpers_round_trip(): void

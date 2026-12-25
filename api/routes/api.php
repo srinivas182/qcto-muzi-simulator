@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\Assessment\AssessmentSettingsController;
 use App\Http\Controllers\Api\V1\Assessment\AssessorController;
 use App\Http\Controllers\Api\V1\Assessment\AssessorDeskController;
 use App\Http\Controllers\Api\V1\Assessment\ModerationController;
+use App\Http\Controllers\Api\V1\Assessment\PracticalReviewController;
 use App\Http\Controllers\Api\V1\Assessment\ResultsController;
 use App\Http\Controllers\Api\V1\Assessment\TestController;
 use App\Http\Controllers\Api\V1\Assistant\AssistantController;
@@ -525,6 +526,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                     Route::post('/moderation/{moderation}', [ModerationController::class, 'decide'])->whereUuid('moderation')->name('moderation.decide');
                 });
                 Route::get('/assess/queue', [AssessorController::class, 'queue'])->middleware('permission:assessments.review')->name('assess.queue');
+                // PE-1b: practical work from class, reviewed a class at a time (who may sign off is an academy setting).
+                Route::get('/assess/practical', [PracticalReviewController::class, 'index'])->name('assess.practical');
+                Route::post('/assess/practical/decisions', [PracticalReviewController::class, 'decide'])->middleware('throttle:30,1')->name('assess.practical.decide');
+                Route::get('/assess/practical-photos/{photo}', [PracticalReviewController::class, 'photo'])->whereUuid('photo')->name('assess.practical.photo');
                 Route::get('/assess/attempts/{attempt}', [AssessorController::class, 'attempt'])->whereUuid('attempt')->middleware('permission:assessments.review')->name('assess.attempt');
                 Route::get('/assess/enrolments/{enrolment}/tasks/{task}', [AssessorController::class, 'task'])->whereUuid(['enrolment', 'task'])->middleware('permission:assessments.review')->name('assess.task');
                 Route::get('/assess/enrolments/{enrolment}/accommodations', [AssessorController::class, 'accommodations'])->whereUuid('enrolment')->middleware('permission:assessments.review')->name('assess.accommodations');
@@ -716,6 +721,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::put('/academy/legal/{doc}', [LegalController::class, 'update'])->whereIn('doc', ['terms', 'privacy'])->middleware(['permission:academy.manage', 'throttle:20,1'])->name('academy.legal.update');
             Route::get('/academy/assessment', [AssessmentSettingsController::class, 'show'])->middleware('permission:academy.manage')->name('academy.assessment');
             Route::patch('/academy/assessment', [AssessmentSettingsController::class, 'update'])->middleware('permission:academy.manage')->name('academy.assessment.update');
+            Route::get('/academy/practical', [PracticalReviewController::class, 'settings'])->middleware('permission:academy.manage')->name('academy.practical'); // PE-1 decisions
+            Route::patch('/academy/practical', [PracticalReviewController::class, 'updateSettings'])->middleware(['permission:academy.manage', 'throttle:20,1'])->name('academy.practical.update');
             Route::get('/academy/attendance', [AttendanceController::class, 'settings'])->middleware('permission:academy.manage')->name('academy.attendance');
             Route::patch('/academy/attendance', [AttendanceController::class, 'updateSettings'])->middleware('permission:academy.manage')->name('academy.attendance.update');
             Route::put('/academy/moderation', [ModerationController::class, 'rate'])->middleware('permission:academy.manage')->name('academy.moderation');

@@ -50,7 +50,7 @@ final class Decisions
     /**
      * Record a decision.
      *
-     * @param  array{result: string, feedback?: string|null, links?: list<array<string, mixed>>, attempt_id?: string|null, observation?: list<array<string, mixed>>|null, client_id?: string|null, declared_at?: string|null}  $input
+     * @param  array{result: string, feedback?: string|null, links?: list<array<string, mixed>>, attempt_id?: string|null, observation?: list<array<string, mixed>>|null, client_id?: string|null, declared_at?: string|null, practical_record_id?: string|null}  $input
      */
     public function decide(Enrolment $e, AssessmentTask $task, array $input, User $assessor): AssessmentDecision
     {
@@ -92,6 +92,7 @@ final class Decisions
                 'attempt_id' => $attempt?->id, 'observation' => $observation, 'feedback' => $feedback === '' ? null : mb_substr($feedback, 0, 2000),
                 'links' => $this->links($task, $input['links'] ?? []), 'evidence_hash' => $hash,
                 'assessor_id' => $assessor->id, 'declared_at' => isset($input['declared_at']) ? min(now(), Carbon::parse((string) $input['declared_at'])) : now(), 'client_id' => $client,
+                'practical_record_id' => $task->kind === 'observation' ? ($input['practical_record_id'] ?? null) : null,
             ]);
             $this->audit->record('assessments.decided', $decision, null, ['task' => $task->code, 'result' => $result, 'round' => $decision->round, 'hash' => $hash], $assessor);
             $this->moderations->consider($this->context->tenant() ?? throw ValidationException::withMessages(['task' => 'No provider.']), $decision);

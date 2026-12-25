@@ -111,4 +111,19 @@ export interface MyPracticalRecord {
   id: string; status: PracticalStatus; note: string | null; try: number; by: string | null; at: string;
   task: { code: string; title: string } | null; class: string | null; session_title: string | null; session_at: string | null;
   photo_ids: string[]; not_right: boolean; replies: PracticalReplyRow[];
+  decision?: { result: 'competent' | 'not_yet'; feedback: string | null; by: string | null; at: string } | null;
+}
+
+/** PE-1b: the assessor's class review of practical work from class. */
+export interface PracticalReviewGroup {
+  session: { id: string; class: string; title: string | null; starts_at: string };
+  records: {
+    id: string; enrolment_id: string; learner: string; status: 'done' | 'done_with_help'; try: number;
+    task: { id: string; code: string; title: string; items: string[] }; checklist: boolean[] | null; note: string | null; flags: string[];
+    photo_ids: string[]; by: string | null; where: string; replies: number; may_sign: boolean;
+  }[];
+}
+export interface PracticalSettingsData {
+  who: 'permission' | 'roles' | 'people'; role_keys: string[]; user_ids: string[]; recorder_may_sign: boolean; photo_years: number;
+  staff: { id: string; name: string; roles: string[] }[]; roles: { key: string; name: string }[];
 }

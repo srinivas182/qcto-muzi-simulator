@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * An assessor's decision on a practical task (Sprint 5.2).
  *
  * @property string $id
+ * @property string|null $practical_record_id PE-1b: the real work recorded in class it rests on
  * @property string $tenant_id
  * @property string $enrolment_id
  * @property string $assessment_task_id
@@ -37,7 +38,7 @@ class AssessmentDecision extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['enrolment_id', 'assessment_task_id', 'round', 'result', 'attempt_id', 'observation', 'feedback', 'links', 'evidence_hash', 'assessor_id', 'declared_at', 'client_id', 'withdrawn_at'];
+    protected $fillable = ['enrolment_id', 'assessment_task_id', 'round', 'result', 'attempt_id', 'observation', 'feedback', 'links', 'evidence_hash', 'assessor_id', 'declared_at', 'client_id', 'withdrawn_at', 'practical_record_id'];
 
     protected $attributes = ['links' => '[]'];
 

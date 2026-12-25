@@ -7,6 +7,7 @@ namespace App\Attendance;
 use App\Audit\AuditLogger;
 use App\Documents\SigningEvidence;
 use App\Learning\LearnerNotices;
+use App\Models\AssessmentDecision;
 use App\Models\AttendanceSession;
 use App\Models\Enrolment;
 use App\Models\Learner;
@@ -53,8 +54,10 @@ final class PracticalReplies
         $records = PracticalRecord::query()->with(['photos:id', 'recorder:id,name', 'task:id,code,title', 'replies.writer:id,name'])
             ->whereIn('enrolment_id', self::enrolmentsOf($user))->where('status', '!=', 'withdrawn')->latest()->orderByDesc('try')->limit(200)->get();
         $sessions = AttendanceSession::query()->with('cohort:id,name')->whereIn('id', $records->pluck('attendance_session_id')->unique())->get()->keyBy('id');
+        $decided = AssessmentDecision::query()->with('assessor:id,name')->whereIn('practical_record_id', $records->pluck('id'))->get()->keyBy('practical_record_id');
 
-        return $records->map(function (PracticalRecord $r) use ($sessions): array {
+        return $records->map(function (PracticalRecord $r) use ($sessions, $decided): array {
+            $d = $decided[$r->id] ?? null;
             $s = $sessions[$r->attendance_session_id] ?? null;
 
             return [
@@ -63,6 +66,8 @@ final class PracticalReplies
                 'class' => $s?->cohort->name, 'session_title' => $s?->title, 'session_at' => $s?->starts_at->toIso8601String(),
                 'photo_ids' => $r->photos->pluck('id')->all(), 'not_right' => in_array('not_right', (array) $r->flags, true),
                 'replies' => $r->replies->map(fn (PracticalReply $x) => self::out($x))->all(),
+                // PE-1b: the assessor's sign-off resting on this record.
+                'decision' => $d === null ? null : ['result' => $d->result, 'feedback' => $d->feedback, 'by' => $d->assessor->name, 'at' => $d->created_at->toIso8601String()],
             ];
         })->values()->all();
     }
