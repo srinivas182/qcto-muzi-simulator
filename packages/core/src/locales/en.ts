@@ -6271,6 +6271,12 @@ const en = {
   'ph.acctWaiting': "You registered a phone on {date}. Your facilitator approves it at class.",
   'ph.acctNone': "Register the phone you bring to class, so you can check in by scanning the class code.",
   'ph.acctOpen': "Open check-in",
+  'nav.learn.attendance': "Attendance",
+  'lat.title': "Attendance",
+  'lat.lead': "Check in to class, see your check-in phone, and see the classes you attended.",
+  'lat.checkInLead': "At class, scan the code on the screen, or type its six digits.",
+  'lat.none': "You are not in a class yet.",
+  'lat.noClasses': "No classes yet. They show here after your first class.",
 } as const;
 
 export type MessageKey = keyof typeof en;

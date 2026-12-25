@@ -6273,6 +6273,12 @@ const zu: Messages = {
   'ph.acctWaiting': "Ubhalise ifoni ngo-{date}. Umfasiliteyitha wakho uzoyigunyaza ekilasini.",
   'ph.acctNone': "Bhalisa ifoni oza nayo ekilasini, ukuze ungene ngokuskena ikhodi yekilasi.",
   'ph.acctOpen': "Vula ukungena",
+  'nav.learn.attendance': "Ukuba khona",
+  'lat.title': "Ukuba khona",
+  'lat.lead': "Ngena ekilasini, ubone ifoni yakho yokungena namakilasi oye kuwo.",
+  'lat.checkInLead': "Ekilasini, skena ikhodi esesikrinini, noma uthayiphe izinombolo zayo eziyisithupha.",
+  'lat.none': "Awukabi sekilasini.",
+  'lat.noClasses': "Awekho amakilasi okwamanje. Azovela lapha ngemva kwekilasi lakho lokuqala.",
 };
 
 export default zu;

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Camera, CircleCheck, Flame, MapPin, WifiOff } from 'lucide-react';
-import { newId, ATTENDANCE_AT_RISK, attendanceStreak, type AttendanceCheckIn, type AttendanceFlag, type AttendanceStatus, type MyAttendance, intlLocale } from '@simuwork/core';
-import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
+import { newId, attendanceStreak, type AttendanceCheckIn, type AttendanceFlag, type AttendanceStatus, type MyAttendance } from '@simuwork/core';
+import { Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { Confetti } from '../../components/rewards/Rewards';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { blobToDataUrl, compressPhoto, dataUrlToBlob } from '../../lib/photo';
 import { CheckInPhone } from '../../components/learn/CheckInPhone';
+import { AttendanceSummary } from '../../components/learn/AttendanceSummary';
 
 type Waiting = AttendanceCheckIn & { selfie?: string };
 const KEY = 'sw.attendance';
@@ -53,7 +54,7 @@ const where = () => new Promise<GeolocationPosition | null>((ok) => {
 export default function Attendance() {
   const { eid } = useParams();
   const [params] = useSearchParams();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
   const [done, setDone] = useState<Result | 'queued' | null>(null);
@@ -104,7 +105,6 @@ export default function Attendance() {
   const m = mine.data?.data;
   const selfieAsked = needSelfie || !!m?.selfie_required;
   const streak = m ? attendanceStreak(m.sessions) : 0;
-  const date = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <div className="sw-in mx-auto max-w-md space-y-4">
       <Link to={eid ? `/learn/enrolments/${eid}` : '/learn'} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('nav.learn')}</Link>
@@ -147,23 +147,7 @@ export default function Attendance() {
       )}
       {queued > 0 && <p role="status" className="flex items-center gap-2 rounded-xl bg-[#FFF4E5] px-3 py-2 text-[14px] text-[#7A4B00]"><WifiOff className="size-4" />{t('ck.waiting', { n: queued })}</p>}
 
-      {eid && (!m ? <Skeleton className="h-32 rounded-2xl" /> : (
-        <Card className="space-y-3 p-5">
-          <div className="flex items-center gap-4">
-            <div><p className={cx('text-[28px] font-bold tabular-nums', m.rate !== null && m.rate < ATTENDANCE_AT_RISK ? 'text-[#B42328]' : 'text-ink')}>{m.rate === null ? '–' : `${m.rate}%`}</p><p className="text-[12px] text-muted">{t('ck.rate')}</p></div>
-            <div className="ml-auto text-right"><p className="inline-flex items-center gap-1 text-[22px] font-bold text-[#C2410C]"><Flame className="size-5" />{streak}</p><p className="text-[12px] text-muted">{t('ck.inARow')}</p></div>
-          </div>
-          {m.rate !== null && m.rate < ATTENDANCE_AT_RISK && <p className="rounded-xl bg-[#FDECEC] px-3 py-2 text-[13px] text-[#B42328]">{t('ck.atRisk', { n: ATTENDANCE_AT_RISK })}</p>}
-          <div className="flex flex-wrap gap-1.5" aria-label={t('ck.history')}>
-            {[...m.sessions].reverse().map((s) => (
-              <span key={s.id} title={`${date(s.starts_at)}${s.title ? ` · ${s.title}` : ''}`} className={cx('size-5 rounded-md', s.status === 'present' ? 'bg-[#16A34A]' : s.status === 'late' ? 'bg-[#F59E0B]' : s.status === 'absent' ? 'bg-[#DC2626]' : 'border border-dashed border-line')} />
-            ))}
-          </div>
-          <div className="flex gap-3 text-[12px] text-muted">
-            <Badge tone="success">{t('ck.present')}</Badge><Badge tone="warning">{t('ck.late')}</Badge><Badge tone="danger">{t('ck.absent')}</Badge>
-          </div>
-        </Card>
-      ))}
+      {eid && (!m ? <Skeleton className="h-32 rounded-2xl" /> : <AttendanceSummary m={m} />)}
     </div>
   );
 }
