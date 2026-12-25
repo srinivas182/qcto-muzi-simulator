@@ -52,3 +52,13 @@ facilitator could not add something they also watch for.
   deploy step, tests.
 - PE-2b: `practical_checklist_items` (tenant, task, item, added_by, removed_at/by; RLS), add/remove endpoints on the
   Practical page, records and the assessor review include academy items, web UI, tests. Then Story 2 is regenerated.
+
+## Build notes (25 Dec 2026)
+
+- PE-2a merged (#337): checklists per PM module on publish; `practical:checklists --apply` on every update. A curriculum
+  without QCTO module codes (the workplace practical guide) gets none, and the command says so.
+- PE-2b: `practical_checklist_items` (RLS, audited add/remove); the Practical page shows **Checklist (n items)** with
+  the curriculum's items and the academy's own (who added it), **Add an item** (max 10 per checklist, no repeats), and
+  "Academy" labels in the record panel. Only live (published) checklists are offered. The assessor review shows the
+  items each record was ticked against; competent needs the academy's items met too; the decision's observation holds
+  the curriculum's items and the class record keeps the academy's.

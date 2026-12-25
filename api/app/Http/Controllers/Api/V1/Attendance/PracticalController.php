@@ -13,6 +13,7 @@ use App\Documents\SigningEvidence;
 use App\Http\Controllers\Api\V1\Learn\PracticalLogController;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceSession;
+use App\Models\PracticalChecklistItem;
 use App\Models\PracticalPhoto;
 use App\Models\PracticalRecord;
 use App\Models\PracticalReply;
@@ -32,7 +33,7 @@ final class PracticalController extends Controller
     {
         $this->mine($request, $session);
 
-        return response()->json(['data' => $this->board($session)])->header('Cache-Control', 'no-store');
+        return response()->json(['data' => $this->board($session, $this->user($request))])->header('Cache-Control', 'no-store');
     }
 
     public function task(Request $request, AttendanceSession $session): JsonResponse
@@ -41,7 +42,7 @@ final class PracticalController extends Controller
         $data = $request->validate(['task_id' => ['nullable', 'uuid']]);
         $this->practical->setTask($session, $data['task_id'] ?? null, $this->user($request));
 
-        return response()->json(['data' => $this->board($session->refresh())]);
+        return response()->json(['data' => $this->board($session->refresh(), $this->user($request))]);
     }
 
     public function photo(Request $request, AttendanceSession $session): JsonResponse
@@ -64,7 +65,7 @@ final class PracticalController extends Controller
         ]);
         $this->practical->record($session, $data, $this->user($request), $request);
 
-        return response()->json(['data' => $this->board($session)], 201);
+        return response()->json(['data' => $this->board($session, $this->user($request))], 201);
     }
 
     public function withdraw(Request $request, PracticalRecord $record): JsonResponse
@@ -74,7 +75,25 @@ final class PracticalController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:300'], ...SigningEvidence::rules()]);
         $this->practical->withdraw($record, $data['reason'], $this->user($request), $request);
 
-        return response()->json(['data' => $this->board($session)]);
+        return response()->json(['data' => $this->board($session, $this->user($request))]);
+    }
+
+    /** PE-2b: add an item of the academy's own to today's checklist. */
+    public function addItem(Request $request, AttendanceSession $session): JsonResponse
+    {
+        $this->mine($request, $session);
+        $data = $request->validate(['item' => ['required', 'string', 'min:3', 'max:200']]);
+        $this->practical->addItem($session, $data['item'], $this->user($request));
+
+        return response()->json(['data' => $this->board($session, $this->user($request))], 201);
+    }
+
+    public function removeItem(Request $request, AttendanceSession $session, PracticalChecklistItem $item): JsonResponse
+    {
+        $this->mine($request, $session);
+        $this->practical->removeItem($item, $this->user($request));
+
+        return response()->json(['data' => $this->board($session, $this->user($request))]);
     }
 
     /** PE-1b: send the simulator that matches today's task to the class, or to the learners not there yet. */
@@ -84,7 +103,7 @@ final class PracticalController extends Controller
         $data = $request->validate(['activity_id' => ['required', 'uuid'], 'to' => ['required', Rule::in(['class', 'not_yet'])]]);
         $n = app(PracticeAfterClass::class)->send($session, $data['activity_id'], $data['to'], $this->user($request));
 
-        return response()->json(['data' => $this->board($session), 'sent' => $n], 201);
+        return response()->json(['data' => $this->board($session, $this->user($request)), 'sent' => $n], 201);
     }
 
     /** PE-1b: flag counts per facilitator over 30 days, for whoever manages staff. */
@@ -103,7 +122,7 @@ final class PracticalController extends Controller
         $data = $request->validate(['body' => ['required', 'string', 'max:1000'], 'photo' => ['nullable', 'file'], 'client_id' => ['nullable', 'uuid'], ...SigningEvidence::rules()]);
         app(PracticalReplies::class)->reply($record, 'staff', $this->user($request), $data, $request->file('photo'), $request);
 
-        return response()->json(['data' => $this->board($session)], 201);
+        return response()->json(['data' => $this->board($session, $this->user($request))], 201);
     }
 
     public function replyPhoto(Request $request, PracticalReply $reply): Response
@@ -124,7 +143,7 @@ final class PracticalController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function board(AttendanceSession $session): array
+    private function board(AttendanceSession $session, ?User $viewer = null): array
     {
         $session->loadMissing('cohort');
         $present = PracticalEvidence::present($session);
@@ -135,7 +154,7 @@ final class PracticalController extends Controller
             'session' => ['id' => $session->id, 'class' => $session->cohort->name, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String(),
                 'ends_at' => $session->ends_at->toIso8601String(), 'place' => $session->place, 'open' => PracticalEvidence::open($session)],
             'task_id' => $session->practical_task_id,
-            'tasks' => PracticalEvidence::tasks($session),
+            'tasks' => PracticalEvidence::tasks($session, $viewer),
             'learners' => Attendance::roll($session)->map(fn ($e) => [
                 'enrolment_id' => $e->id, 'name' => $e->learner->fullName(),
                 'present' => isset($present[$e->id]) ? ($present[$e->id]->source === 'learner' ? 'checked_in' : 'by_hand') : null,

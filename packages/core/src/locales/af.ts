@@ -6450,6 +6450,15 @@ const af: Messages = {
   'lpw.sentBy': "Gestuur deur {name}, {date}",
   'lpw.practiseNow': "Oefen nou",
   'prv.inClass': "Klaar in die klas",
+  'prs.academy': "Akademie",
+  'prs.checklistOf': "Kontrolelys ({n} items)",
+  'prs.fromCurriculum': "Uit die kurrikulum gekopieer (kundige hersiening hangende). Items wat jou akademie byvoeg tel ook, net vir jou akademie.",
+  'prs.addItem': "Voeg 'n item by",
+  'prs.addItemHint': "Iets anders waarna jy kyk",
+  'prs.addedBy': "bygevoeg deur {name}",
+  'prs.added': "Item by jou akademie se kontrolelys gevoeg",
+  'prs.removed': "Item verwyder",
+  'prs.remove': "Verwyder {item}",
 };
 
 export default af;

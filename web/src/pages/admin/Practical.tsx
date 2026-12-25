@@ -45,7 +45,8 @@ export default function Practical() {
   const [left, setLeft] = useState(() => waiting(id).length);
   const camera = useRef<HTMLInputElement>(null);
   const task = b?.tasks.find((x) => x.id === b.task_id) ?? null;
-  const items = task?.items ?? [];
+  const academy = task?.academy ?? [];
+  const items = [...(task?.items ?? []), ...academy.map((a) => a.item)]; // curriculum, then the academy's own
   const checks = ticks.length === items.length ? ticks : items.map(() => false); // a new task starts unticked
 
   useEffect(() => { void signingLocation(6000).then(setPlace); }, []);
@@ -156,6 +157,7 @@ export default function Practical() {
             {b.tasks.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.title}`}</option>)}
           </select>
         )}
+        {task && <Checklist session={id} task={task} open={b.session.open} onDone={(next) => qc.setQueryData(key, next)} />}
         <p className="flex items-center gap-1.5 text-[12px] text-muted">
           {place?.location === 'shared' ? <><MapPin className="size-3.5" />{t('prc.locOn', { m: place.accuracy ?? 0 })}</> : <><MapPinOff className="size-3.5" />{t('prc.locOff')}</>}
         </p>
@@ -239,12 +241,13 @@ export default function Practical() {
                 className={cx('rounded-full border px-3 py-1.5 text-[13px] font-semibold', status === s ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-ink hover:bg-surface-2')}>{t(`prc.s.${s}`)}</button>
             ))}
           </div>
-          {task && task.items.length > 0 && status !== 'note' && (
+          {items.length > 0 && status !== 'note' && (
             <fieldset className="space-y-1.5">
               <legend className="text-[13px] font-semibold text-ink">{t('prc.checklist')}</legend>
-              {task.items.map((item, i) => (
-                <label key={item} className="flex items-center gap-2 text-[14px] text-ink">
-                  <input type="checkbox" className="size-4" checked={checks[i] ?? false} onChange={() => setTicks(checks.map((v, j) => (j === i ? !v : v)))} />{item}
+              {items.map((item, i) => (
+                <label key={`${i}-${item}`} className="flex items-center gap-2 text-[14px] text-ink">
+                  <input type="checkbox" className="size-4" checked={checks[i] ?? false} onChange={() => setTicks(checks.map((v, j) => (j === i ? !v : v)))} />
+                  <span>{item}{i >= (task?.items.length ?? 0) && <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold text-brand">{t('prs.academy')}</span>}</span>
                 </label>
               ))}
             </fieldset>
@@ -324,5 +327,47 @@ function SendPractice({ session, board, onDone }: { session: string; board: Prac
         <Button size="sm" variant="secondary" loading={send.isPending && send.variables === 'class'} onClick={() => send.mutate('class')}>{t('prs.toClass')}</Button>
       </div>
     </Card>
+  );
+}
+
+/**
+ * PE-2b: today's checklist (copied from the curriculum) and the academy's own items on top. The facilitator of the
+ * class or an academy manager adds an item; it belongs to this academy only and is ticked after the curriculum's.
+ */
+function Checklist({ session, task, open, onDone }: { session: string; task: PracticalBoard['tasks'][number]; open: boolean; onDone: (b: { data: PracticalBoard }) => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
+  const add = useMutation({
+    mutationFn: () => api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/items`, { method: 'POST', body: { item: text.trim() } }),
+    onSuccess: (r) => { setText(''); onDone(r); toast(t('prs.added')); },
+    onError: fail,
+  });
+  const remove = useMutation({
+    mutationFn: (itemId: string) => api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/items/${itemId}`, { method: 'DELETE' }),
+    onSuccess: (r) => { onDone(r); toast(t('prs.removed')); },
+    onError: fail,
+  });
+  return (
+    <details className="rounded-xl border border-line p-3" open={(task.academy ?? []).length > 0}>
+      <summary className="cursor-pointer text-[13px] font-semibold text-ink">{t('prs.checklistOf', { n: task.items.length + (task.academy ?? []).length })}</summary>
+      <ul className="mt-2 space-y-1 text-[13px] text-ink">
+        {task.items.map((x, i) => <li key={`c${i}`} className="flex gap-2"><span className="text-muted">•</span>{x}</li>)}
+        {(task.academy ?? []).map((a) => (
+          <li key={a.id} className="flex items-center gap-2">
+            <span className="text-muted">•</span><span className="flex-1">{a.item} <span className="text-[11px] text-muted">{t('prs.addedBy', { name: a.by ?? '' })}</span></span>
+            {a.mine && open && <button type="button" aria-label={t('prs.remove', { item: a.item })} className="text-muted hover:text-ink" onClick={() => remove.mutate(a.id)}><X className="size-4" /></button>}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-[11px] text-muted">{t('prs.fromCurriculum')}</p>
+      {open && (
+        <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length >= 3) add.mutate(); }}>
+          <input aria-label={t('prs.addItem')} placeholder={t('prs.addItemHint')} maxLength={200} className={cx(inputClass, 'h-9 flex-1')} value={text} onChange={(e) => setText(e.target.value)} />
+          <Button size="sm" variant="secondary" type="submit" disabled={text.trim().length < 3} loading={add.isPending}>{t('prs.addItem')}</Button>
+        </form>
+      )}
+    </details>
   );
 }

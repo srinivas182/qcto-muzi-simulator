@@ -217,3 +217,32 @@ describe('PE-1b practice after class and patterns', () => {
     expect(screen.getByText('4 (50%)')).toBeInTheDocument();
   });
 });
+
+describe('PE-2b the academy adds its own checklist items', () => {
+  it('shows the curriculum checklist, adds an academy item and ticks it after the curriculum items', async () => {
+    const added: Record<string, unknown>[] = [];
+    const sent: Record<string, unknown>[] = [];
+    const withItem = board({ tasks: [{ id: 't1', code: 'PM-01-OBS', title: 'Set up a workstation', items: ['Connects the cables safely', 'Logs in and checks the network'], academy: [{ id: 'x1', item: 'Labels both cable ends', by: 'Ms Naidoo', mine: true }] }] });
+    mockApi({
+      [`/attendance-sessions/${S}/practical`]: { data: board() },
+      [`/attendance-sessions/${S}/practical/items`]: (i?: RequestInit) => { added.push(JSON.parse(String(i?.body))); return { data: withItem }; },
+      [`/attendance-sessions/${S}/practical/photos`]: { data: { id: 'p1', flags: [], at: '', url: '' } },
+      [`/attendance-sessions/${S}/practical/records`]: (i?: RequestInit) => { sent.push(JSON.parse(String(i?.body))); return { data: withItem }; },
+    }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    fireEvent.click(await screen.findByText('Checklist (2 items)'));
+    fireEvent.change(screen.getByLabelText('Add an item'), { target: { value: 'Labels both cable ends' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add an item' }));
+    await waitFor(() => expect(added[0]).toEqual({ item: 'Labels both cable ends' }));
+    expect(await screen.findByText('Checklist (3 items)')).toBeInTheDocument();
+    expect(screen.getByText('added by Ms Naidoo')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Sipho Ndlovu'));
+    expect(screen.getByText('Academy')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Connects the cables safely' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Labels both cable ends/ }));
+    shot();
+    await screen.findByAltText('Work photo');
+    fireEvent.click(screen.getByRole('button', { name: 'Save for 1' }));
+    await waitFor(() => expect(sent[0]).toMatchObject({ checklist: [true, false, true] }));
+  });
+});

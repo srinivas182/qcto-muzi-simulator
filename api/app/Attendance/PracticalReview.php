@@ -54,7 +54,10 @@ final class PracticalReview
 
                     return [
                         'id' => $r->id, 'enrolment_id' => $r->enrolment_id, 'learner' => $r->enrolment->learner->fullName(), 'status' => $r->status, 'try' => $r->try,
-                        'task' => ['id' => $task->id, 'code' => $task->code, 'title' => $task->title, 'items' => array_values((array) ($task->settings['items'] ?? []))],
+                        // PE-2b: the items the record was ticked against (curriculum, then the academy's own), else today's.
+                        'task' => ['id' => $task->id, 'code' => $task->code, 'title' => $task->title,
+                            'items' => $r->checklist !== null ? array_map(fn (array $row) => (string) $row['item'], $r->checklist) : array_values((array) ($task->settings['items'] ?? []))],
+                        'academy_items' => $r->checklist === null ? 0 : count(array_filter($r->checklist, fn (array $row) => ! empty($row['academy']))),
                         'checklist' => $r->ticks(), 'note' => $r->note, 'flags' => $r->flags, 'photo_ids' => $r->photos->pluck('id')->all(),
                         'by' => $r->recorder?->name, 'where' => SigningEvidence::line($r->capture, 'Recorded'), 'replies' => $r->replies_count,
                         'may_sign' => PracticalSettings::maySignOffRecord($user, $r),
@@ -107,7 +110,14 @@ final class PracticalReview
     private function observation(AssessmentTask $task, PracticalRecord $r, string $result, string $name): array
     {
         $items = array_values((array) ($task->settings['items'] ?? []));
-        $ticks = $r->ticks() ?? [];
+        $rows = $r->checklist ?? [];
+        // PE-2b: the academy's own items must all be met for competent (they raise the bar, never lower it); the
+        // decision's observation holds the curriculum's items, and the class record keeps the academy's.
+        $academy = array_values(array_filter($rows, fn (array $row) => ! empty($row['academy'])));
+        if ($result === 'competent' && in_array(false, array_map(fn (array $row) => (bool) $row['met'], $academy), true)) {
+            throw ValidationException::withMessages(['record_ids' => "An item your academy added to the checklist was not met for {$name}."]);
+        }
+        $ticks = array_map(fn (array $row): bool => (bool) $row['met'], array_values(array_filter($rows, fn (array $row) => empty($row['academy']))));
         if (count($ticks) !== count($items)) {
             if ($result === 'competent') {
                 throw ValidationException::withMessages(['record_ids' => "The checklist was not ticked in class for {$name}. Review that record on its own."]);
