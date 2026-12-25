@@ -7,6 +7,7 @@ namespace App\Identity;
 use App\Audit\AuditLogger;
 use App\Identity\Messaging\SmsChannel;
 use App\Mail\MailBrand;
+use App\Models\Passkey;
 use App\Models\User;
 use App\Models\UserDevice;
 use App\Notifications\AccountSecured;
@@ -137,6 +138,8 @@ final class KnownDevices
         DB::transaction(function () use ($user, $device): void {
             $user->tokens()->delete();
             $this->forgetTrust($user);
+            // SEC-1c: someone in the account could have added their own passkey; the owner adds theirs again.
+            Passkey::query()->where('user_id', $user->id)->delete();
             if ($user->password !== null) {
                 $user->forceFill(['password_locked_at' => now()])->save();
             }
