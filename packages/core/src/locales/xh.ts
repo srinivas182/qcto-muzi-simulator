@@ -6279,6 +6279,8 @@ const xh: Messages = {
   'lat.checkInLead': "Eklasini, skena ikhowudi esesikrinini, okanye uchwetheze amanani ayo amathandathu.",
   'lat.none': "Akukabikho eklasini.",
   'lat.noClasses': "Akukabikho zifundo. Ziya kubonakala apha emva kwesifundo sakho sokuqala.",
+  'wal.s.inductionWaiting': "Uyisayinile. Ilinde iakhademi ukuba nayo iyisayine.",
+  'qd.postalBad': "Ikhowudi yeposi ineedijithi ezi-4.",
 };
 
 export default xh;

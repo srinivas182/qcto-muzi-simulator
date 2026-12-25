@@ -6279,6 +6279,8 @@ const zu: Messages = {
   'lat.checkInLead': "Ekilasini, skena ikhodi esesikrinini, noma uthayiphe izinombolo zayo eziyisithupha.",
   'lat.none': "Awukabi sekilasini.",
   'lat.noClasses': "Awekho amakilasi okwamanje. Azovela lapha ngemva kwekilasi lakho lokuqala.",
+  'wal.s.inductionWaiting': "Uyisayinile. Ilinde i-akhademi ukuthi nayo iyisayine.",
+  'qd.postalBad': "Ikhodi yeposi inamadijithi ama-4.",
 };
 
 export default zu;

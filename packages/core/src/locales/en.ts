@@ -6277,6 +6277,8 @@ const en = {
   'lat.checkInLead': "At class, scan the code on the screen, or type its six digits.",
   'lat.none': "You are not in a class yet.",
   'lat.noClasses': "No classes yet. They show here after your first class.",
+  'wal.s.inductionWaiting': "You signed it. Waiting for the academy to countersign it.",
+  'qd.postalBad': "The postal code has 4 digits.",
 } as const;
 
 export type MessageKey = keyof typeof en;

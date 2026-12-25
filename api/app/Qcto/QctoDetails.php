@@ -72,7 +72,7 @@ final class QctoDetails
                 } elseif (preg_match($bad, $a['line1'].$a['line2'].$a['line3']) === 1) {
                     $errors[$field] = 'Use letters, digits and simple punctuation only.';
                 } elseif (preg_match('/^\d{4}$/', $a['postal_code']) !== 1) {
-                    $errors[$field] = 'The postal code has 4 digits.';
+                    $errors["{$field}.postal_code"] = 'The postal code has 4 digits.'; // OB-16 (Varad #1): shown under Postal code
                 }
                 $set[$field] = ['line1' => $a['line1'], 'line2' => $a['line2'], 'line3' => $a['line3'] ?: null, 'postal_code' => $a['postal_code']];
             }

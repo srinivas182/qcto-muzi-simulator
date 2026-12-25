@@ -6279,6 +6279,8 @@ const af: Messages = {
   'lat.checkInLead': "Skandeer in die klas die kode op die skerm, of tik die ses syfers.",
   'lat.none': "Jy is nog nie in 'n klas nie.",
   'lat.noClasses': "Nog geen klasse nie. Hulle wys hier na jou eerste klas.",
+  'wal.s.inductionWaiting': "Jy het dit geteken. Wag vir die akademie om dit mede te teken.",
+  'qd.postalBad': "Die poskode het 4 syfers.",
 };
 
 export default af;

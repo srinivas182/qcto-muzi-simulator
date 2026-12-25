@@ -88,6 +88,9 @@ final class QctoRegisterTest extends AccessTestCase
             ->assertJsonPath('data.citizen_status', 'SA')->assertJsonPath('data.immigrant_status', '03')->assertJsonPath('data.nationality_code', 'SA');
         $this->fresh()->patchJson($url, ['disability_status' => '04', 'home_address' => ['line1' => '12', 'line2' => 'Soweto', 'postal_code' => '181']], $this->bearer($this->admin))
             ->assertUnprocessable()->assertJsonValidationErrors(['disability_rating', 'home_address']);
+        // OB-16 (Varad #1): a wrong postal code is reported on the postal code, not on the street.
+        $this->fresh()->patchJson($url, ['home_address' => ['line1' => '12 Vilakazi St', 'line2' => 'Orlando West', 'postal_code' => '181']], $this->bearer($this->admin))
+            ->assertUnprocessable()->assertJsonValidationErrors(['home_address.postal_code'])->assertJsonMissingValidationErrors(['home_address']);
         $this->fresh()->patchJson($url, $this->complete(), $this->bearer($this->admin))->assertOk()->assertJsonPath('data.equity', 'BA')->assertJsonPath('data.missing', ['popi']);
 
         $raw = (array) app(TenantContext::class)->runAs($this->ubuntu, fn () => DB::table('learners')->where('id', $this->learner->id)->first(['equity_encrypted', 'disability_encrypted']));
