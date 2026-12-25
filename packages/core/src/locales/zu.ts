@@ -6263,6 +6263,16 @@ const zu: Messages = {
   'team.v.email': "Faka ikheli le-imeyili elifana ne-igama@isibonelo.com.",
   'team.v.emailNeeded': "Isimemo siya kuleli kheli le-imeyili.",
   'apl.idShort': "ID",
+  'ph.approvedTitle': "Ifoni yakho yokungena igunyaziwe",
+  'ph.approvedBody': "Ekilasini, skena ikhodi esesikrinini ukuze ungene. Sikuthumelele nomlayezo.",
+  'ph.thisPhoneName': "ifoni yakho",
+  'ph.stApproved': "Igunyaziwe",
+  'ph.stWaiting': "Ilinde ukugunyazwa",
+  'ph.stNone': "Ayibhalisiwe",
+  'ph.acctApproved': "{phone} igunyazwe ngo-{date}. Yisebenzise ukuskena ikhodi yekilasi.",
+  'ph.acctWaiting': "Ubhalise ifoni ngo-{date}. Umfasiliteyitha wakho uzoyigunyaza ekilasini.",
+  'ph.acctNone': "Bhalisa ifoni oza nayo ekilasini, ukuze ungene ngokuskena ikhodi yekilasi.",
+  'ph.acctOpen': "Vula ukungena",
 };
 
 export default zu;

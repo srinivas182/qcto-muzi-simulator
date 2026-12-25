@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fingerprint, KeyRound, Laptop, Mail, Smartphone } from 'lucide-react';
+import { Link } from 'react-router';
+import { Fingerprint, KeyRound, Laptop, Mail, QrCode, Smartphone } from 'lucide-react';
+import type { AttendancePhone } from '@simuwork/core';
+import { intlLocale } from '@simuwork/core';
+import { can, useSession } from '../../lib/session';
 import { createPasskey, passkeysSupported } from '../../lib/passkey';
 import { Badge, Button, Card, Field, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
@@ -15,6 +19,7 @@ type Methods = { email: string | null; phone: string | null; has_password: boole
  */
 export default function Account() {
   const { t } = useI18n();
+  const { data: session } = useSession();
   const q = useQuery({ queryKey: ['sign-in-methods'], queryFn: async () => (await api<{ data: Methods }>('/auth/sign-in-methods')).data });
   const m = q.data;
   return (
@@ -28,6 +33,7 @@ export default function Account() {
               <div><p className="font-semibold text-ink">{t('acct.phone')}</p><p className="mt-0.5 font-mono text-[14px] text-ink">{m.phone}</p><p className="mt-1 text-[13px] text-muted">{t('acct.phoneHint')}</p></div>
             </Card>
           )}
+          {session && can(session, 'learning.use') && <CheckInPhoneCard />}
           <EmailCard current={m.email} />
           <PasswordCard has={m.has_password} />
           {passkeysSupported() && <PasskeysCard />}
@@ -35,6 +41,30 @@ export default function Account() {
         </div>
       )}
     </div>
+  );
+}
+
+/** OB-14 (Varad, 25 Dec 2026): where the learner's check-in phone stands: approved (and when), waiting, or not registered. */
+function CheckInPhoneCard() {
+  const { t, locale } = useI18n();
+  const q = useQuery({ queryKey: ['my-phone'], queryFn: () => api<{ data: { active: AttendancePhone | null; pending: AttendancePhone | null } }>('/learn/attendance/phone') });
+  const d = q.data?.data;
+  if (!d) return null;
+  const day = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(locale), { dateStyle: 'medium' });
+  const phone = d.active?.label ?? t('ph.thisPhoneName');
+  return (
+    <Card className="flex items-start gap-3 p-5" role="region" aria-label={t('ph.title')}>
+      <QrCode className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">{t('ph.title')}
+          {d.pending ? <Badge tone="warning">{t('ph.stWaiting')}</Badge> : d.active ? <Badge tone="success">{t('ph.stApproved')}</Badge> : <Badge>{t('ph.stNone')}</Badge>}
+        </p>
+        <p className="mt-1 text-[14px] text-ink">
+          {d.pending ? t('ph.acctWaiting', { date: day(d.pending.at) }) : d.active ? t('ph.acctApproved', { phone, date: day(d.active.at) }) : t('ph.acctNone')}
+        </p>
+        <Link to="/learn/check-in" className="mt-2 inline-block text-[13px] font-semibold text-brand hover:underline">{t('ph.acctOpen')}</Link>
+      </div>
+    </Card>
   );
 }
 

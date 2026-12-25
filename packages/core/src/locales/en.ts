@@ -6261,6 +6261,16 @@ const en = {
   'team.v.email': "Enter an email address like name@example.com.",
   'team.v.emailNeeded': "The invitation goes to this email address.",
   'apl.idShort': "ID",
+  'ph.approvedTitle': "Your check-in phone is approved",
+  'ph.approvedBody': "At class, scan the code on the screen to check in. We also sent you a message.",
+  'ph.thisPhoneName': "your phone",
+  'ph.stApproved': "Approved",
+  'ph.stWaiting': "Waiting for approval",
+  'ph.stNone': "Not registered",
+  'ph.acctApproved': "{phone} was approved on {date}. Use it to scan the class code.",
+  'ph.acctWaiting': "You registered a phone on {date}. Your facilitator approves it at class.",
+  'ph.acctNone': "Register the phone you bring to class, so you can check in by scanning the class code.",
+  'ph.acctOpen': "Open check-in",
 } as const;
 
 export type MessageKey = keyof typeof en;

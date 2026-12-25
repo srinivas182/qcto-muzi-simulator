@@ -6263,6 +6263,16 @@ const af: Messages = {
   'team.v.email': "Tik 'n e-posadres soos naam@voorbeeld.com.",
   'team.v.emailNeeded': "Die uitnodiging gaan na hierdie e-posadres.",
   'apl.idShort': "ID",
+  'ph.approvedTitle': "Jou inmeldfoon is goedgekeur",
+  'ph.approvedBody': "Skandeer in die klas die kode op die skerm om in te meld. Ons het jou ook 'n boodskap gestuur.",
+  'ph.thisPhoneName': "jou foon",
+  'ph.stApproved': "Goedgekeur",
+  'ph.stWaiting': "Wag vir goedkeuring",
+  'ph.stNone': "Nie geregistreer nie",
+  'ph.acctApproved': "{phone} is op {date} goedgekeur. Gebruik dit om die klaskode te skandeer.",
+  'ph.acctWaiting': "Jy het op {date} 'n foon geregistreer. Jou fasiliteerder keur dit in die klas goed.",
+  'ph.acctNone': "Registreer die foon wat jy klas toe bring, sodat jy kan inmeld deur die klaskode te skandeer.",
+  'ph.acctOpen': "Maak inmelding oop",
 };
 
 export default af;

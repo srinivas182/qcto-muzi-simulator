@@ -23,6 +23,7 @@ use App\Learning\ScenarioContent;
 use App\Learning\SimCoach;
 use App\Models\Activity;
 use App\Models\Attempt;
+use App\Models\AttendanceDevice;
 use App\Models\ClassSession;
 use App\Models\Enrolment;
 use App\Models\Learner;
@@ -56,7 +57,9 @@ final class LearnController extends Controller
             ->orderByDesc('seat_taken_at')->get();
 
         return response()->json(['data' => [
-            'learner' => $learner === null ? null : ['name' => $learner->fullName(), 'qcto_missing' => count(QctoDetails::missingForLearner($learner)), 'reminders' => $learner->reminders_off_at === null],
+            'learner' => $learner === null ? null : ['name' => $learner->fullName(), 'qcto_missing' => count(QctoDetails::missingForLearner($learner)), 'reminders' => $learner->reminders_off_at === null,
+                // OB-14: the check-in phone, so the home can say "approved" (for a week) and My account shows where it stands.
+                'check_in_phone' => self::checkInPhone($learner)],
             'enrolments' => $enrolments->map(function (Enrolment $e): array {
                 $c = $e->cohort;
                 $end = $c->ends_on;
@@ -395,5 +398,14 @@ final class LearnController extends Controller
         }
 
         return $learner;
+    }
+
+    /** @return array{status: string, label: string|null, at: string}|null the newest approved or waiting check-in phone */
+    private static function checkInPhone(Learner $learner): ?array
+    {
+        $d = AttendanceDevice::query()->where('learner_id', $learner->id)->whereIn('status', [AttendanceDevice::ACTIVE, AttendanceDevice::PENDING])
+            ->orderByRaw("case when status = 'active' then 0 else 1 end")->latest('created_at')->first();
+
+        return $d === null ? null : ['status' => $d->status, 'label' => $d->label, 'at' => ($d->decided_at ?? $d->created_at)->toIso8601String()];
     }
 }
