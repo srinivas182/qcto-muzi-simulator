@@ -24,6 +24,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon $last_seen_at
  * @property string|null $secure_token_hash
  * @property Carbon|null $secure_expires_at
+ * @property string|null $trust_hash
+ * @property Carbon|null $trusted_until
  */
 class UserDevice extends Model
 {
@@ -31,7 +33,7 @@ class UserDevice extends Model
 
     protected $fillable = ['tenant_id', 'user_id', 'device_key', 'name', 'client', 'last_ip', 'first_seen_at', 'last_seen_at'];
 
-    protected $hidden = ['secure_token_hash'];
+    protected $hidden = ['secure_token_hash', 'trust_hash'];
 
     /** HQ staff have no tenant. */
     public static function allowsPlatformRows(): bool
@@ -41,7 +43,7 @@ class UserDevice extends Model
 
     protected function casts(): array
     {
-        return ['first_seen_at' => 'datetime', 'last_seen_at' => 'datetime', 'secure_expires_at' => 'datetime'];
+        return ['first_seen_at' => 'datetime', 'last_seen_at' => 'datetime', 'secure_expires_at' => 'datetime', 'trusted_until' => 'datetime'];
     }
 
     /** @return BelongsTo<User, $this> */

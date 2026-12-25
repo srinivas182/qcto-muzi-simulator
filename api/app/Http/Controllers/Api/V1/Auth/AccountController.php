@@ -8,6 +8,7 @@ use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
 use App\Identity\Authenticator;
 use App\Identity\ConsentService;
+use App\Identity\KnownDevices;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -69,6 +70,7 @@ final class AccountController extends Controller
     {
         $user = $this->user($request);
         $count = $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+        app(KnownDevices::class)->forgetTrust($user); // SEC-1b: every device must be trusted again
         $this->audit->record('auth.signed_out_others', $user, null, ['devices' => $count]);
 
         return response()->json(['data' => ['signed_out' => $count]]);

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
+use App\Identity\KnownDevices;
 use App\Identity\OtpService;
 use App\Identity\PasswordRules;
 use App\Models\User;
@@ -43,6 +44,7 @@ final class SignInMethodsController extends Controller
         // Other devices are signed out when a password is changed; this one stays signed in.
         $current = $request->user()?->currentAccessToken();
         $u->tokens()->when($current instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($current->getKey()))->delete();
+        app(KnownDevices::class)->forgetTrust($u); // SEC-1b
         $this->audit->record($first ? 'auth.password_set' : 'auth.password_changed', $u, null, [], $u);
 
         return response()->json(['data' => ['has_password' => true]]);

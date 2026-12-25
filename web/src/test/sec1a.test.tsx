@@ -56,4 +56,24 @@ describe('SEC-1a sign-in protection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out everywhere else' }));
     await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/auth/sessions/sign-out-others') && (i as RequestInit).method === 'POST')).toBe(true));
   });
+
+  it('SEC-1b: trusts this device after two-step sign-in and keeps the trust for this person', async () => {
+    localStorage.removeItem('sw.trust');
+    let n = 0;
+    const calls = mockApi({
+      '/auth/login': () => (n++ === 0 ? { two_factor_required: true, challenge_token: 'ch1' } : { two_factor_required: true, challenge_token: 'ch2' }),
+      '/auth/two-factor/challenge': { token: 't', trust_token: 'trust-abc' },
+    });
+    renderAt('/sign-in?with=email');
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'Nomsa@Example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct-horse-battery' } });
+    fireEvent.submit(screen.getByLabelText('Password').closest('form')!);
+    const box = await screen.findByRole('checkbox', { name: /Trust this device for 30 days/ });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    fireEvent.change(screen.getByRole('textbox', { name: /code/i }), { target: { value: '123456' } });
+    fireEvent.submit(box.closest('form')!);
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/auth/two-factor/challenge') && body(i).remember === true)).toBe(true));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('sw.trust') ?? '{}')['nomsa@example.com']).toBe('trust-abc'));
+  });
 });

@@ -30,6 +30,11 @@ final class KnownDevices
 
     public const LINK_HOURS = 24;
 
+    /** SEC-1b: how long "Trust this device" lasts; HQ staff at most 7 days. */
+    public const TRUST_DAYS = 30;
+
+    public const TRUST_DAYS_HQ = 7;
+
     public function __construct(private readonly AuditLogger $audit, private readonly SmsChannel $sms) {}
 
     /**
@@ -83,6 +88,41 @@ final class KnownDevices
     }
 
     /**
+     * SEC-1b: trust this device after a completed two-step sign-in. Returns the trust value for the device to keep
+     * (only its hash is stored), tied to this person and this device.
+     *
+     * @return array{token: string, until: string}
+     */
+    public function trust(User $user, string $name, string $client, ?string $deviceId): array
+    {
+        $device = UserDevice::query()->where('user_id', $user->id)->where('device_key', self::key($deviceId, $name, $client))->firstOrFail();
+        $token = Str::random(48);
+        $until = now()->addDays($user->isPlatformStaff() ? self::TRUST_DAYS_HQ : self::TRUST_DAYS);
+        $device->forceFill(['trust_hash' => hash('sha256', $token), 'trusted_until' => $until])->save();
+        $this->audit->record('auth.device_trusted', $user, null, ['device' => $device->name, 'until' => $until->toIso8601String()], $user);
+
+        return ['token' => $token, 'until' => $until->toIso8601String()];
+    }
+
+    /** SEC-1b: whether this device is trusted for this person, so the second step can be skipped. */
+    public function isTrusted(User $user, string $name, string $client, ?string $deviceId, ?string $token): bool
+    {
+        if ($token === null || $token === '') {
+            return false;
+        }
+        $device = UserDevice::query()->where('user_id', $user->id)->where('device_key', self::key($deviceId, $name, $client))->first();
+
+        return $device !== null && $device->trust_hash !== null && $device->trusted_until?->isFuture() === true
+            && hash_equals($device->trust_hash, hash('sha256', $token));
+    }
+
+    /** SEC-1b: stop trusting every device of this person (sign out everywhere, new password, two-step turned off). */
+    public function forgetTrust(User $user): void
+    {
+        UserDevice::query()->where('user_id', $user->id)->whereNotNull('trust_hash')->update(['trust_hash' => null, 'trusted_until' => null]);
+    }
+
+    /**
      * "This wasn't me": signs the account out everywhere, blocks password sign-in until a new password is chosen and
      * tells HQ security. The link works once.
      */
@@ -96,6 +136,7 @@ final class KnownDevices
         $user = User::query()->findOrFail($device->user_id);
         DB::transaction(function () use ($user, $device): void {
             $user->tokens()->delete();
+            $this->forgetTrust($user);
             if ($user->password !== null) {
                 $user->forceFill(['password_locked_at' => now()])->save();
             }

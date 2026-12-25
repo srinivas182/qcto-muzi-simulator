@@ -160,3 +160,13 @@ learner set-up links ended on "page not found". `/reset-password` now exists (we
 
 To switch on in production: set `SECURITY_ALERT_EMAIL` in `.env` (HQ's security inbox). Leaked-password checks are on
 by default (`BREACHED_PASSWORD_CHECK`).
+
+## SEC-1b report (25 Dec 2026)
+
+Built: "Trust this device for 30 days" on the web two-step screen (off by default, for shared computers), on by default
+in the mobile app (a personal phone). The trust value is random, kept on the device, stored on the server only as a
+hash, tied to one person and one device, and ends after 30 days (7 days for HQ staff). Sign out everywhere else, a new
+password, a password reset, "This wasn't me" and turning two-step off all end every trust.
+
+Moved to SEC-1d: the learners' extra check on a new phone (option A). It only applies once two-step sign-in is
+required, so it ships with the go-live switch.

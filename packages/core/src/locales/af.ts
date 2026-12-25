@@ -6185,6 +6185,10 @@ const af: Messages = {
   'acct.othersOut': "Op {n} ander toestelle afgeteken.",
   'auth.newPassword': "Nuwe wagwoord",
   'auth.newPasswordHint': "Ten minste 10 karakters. 'n Kort sin is maklik om te onthou.",
+  'auth.trustDevice': "Vertrou hierdie toestel vir 30 dae",
+  'auth.trustDeviceHint': "Jy sal tot dan nie op hierdie toestel vir 'n kode gevra word nie. Laat dit af op 'n gedeelde rekenaar.",
+  'acct.devicesTrustNote': "As jy oral elders aftaken, vertrou jy ook nie meer jou toestelle nie, so elkeen vra weer vir jou kode.",
+  'auth.trustDeviceHq': "Vertrou hierdie toestel vir 7 dae",
 };
 
 export default af;

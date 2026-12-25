@@ -19,3 +19,32 @@ export function deviceId(): string | undefined {
     return undefined;
   }
 }
+
+/**
+ * SEC-1b: the trust values this browser holds after "Trust this device", one per person (by their email or mobile
+ * number). Sent back at sign-in so the second step is skipped until the trust ends; useless on another device.
+ */
+const TRUST = 'sw.trust';
+
+function trusts(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(TRUST) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+export function trustFor(who: string): string | undefined {
+  return trusts()[who.trim().toLowerCase()];
+}
+
+export function saveTrust(who: string, token: string | undefined): void {
+  try {
+    const all = trusts();
+    if (token) all[who.trim().toLowerCase()] = token;
+    else delete all[who.trim().toLowerCase()];
+    localStorage.setItem(TRUST, JSON.stringify(all));
+  } catch {
+    /* no storage: the second step is simply asked each time */
+  }
+}

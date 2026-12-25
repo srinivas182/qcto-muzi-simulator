@@ -105,9 +105,10 @@ final class LoginController extends Controller
             'challenge_token' => ['required', 'string'],
             'code' => ['nullable', 'string', 'max:10'],
             'recovery_code' => ['nullable', 'string', 'max:20'],
+            'remember' => ['nullable', 'boolean'], // SEC-1b: "Trust this device"
         ]);
 
-        return response()->json($this->auth->completeChallenge($data['challenge_token'], $data['code'] ?? null, $data['recovery_code'] ?? null));
+        return response()->json($this->auth->completeChallenge($data['challenge_token'], $data['code'] ?? null, $data['recovery_code'] ?? null, (bool) ($data['remember'] ?? false)));
     }
 
     /** @return Builder<User> */
@@ -129,13 +130,15 @@ final class LoginController extends Controller
         return $phone;
     }
 
-    /** @return array{0: string, 1: string, 2: string|null} device name, client type and the device's own id (SEC-1a) */
+    /** @return array{0: string, 1: string, 2: string|null, 3: string|null} device name, client type, the device's own id (SEC-1a) and its trust value (SEC-1b) */
     private function device(Request $request): array
     {
         $client = $request->input('client') === 'mobile' ? 'mobile' : 'web';
         $device = (string) ($request->input('device_name') ?: Str::limit((string) $request->userAgent(), 90, '') ?: 'Unknown device');
         $id = $request->input('device_id');
 
-        return [$device, $client, is_string($id) ? mb_substr($id, 0, 64) : null];
+        $trust = $request->input('trust_token');
+
+        return [$device, $client, is_string($id) ? mb_substr($id, 0, 64) : null, is_string($trust) ? mb_substr($trust, 0, 100) : null];
     }
 }
