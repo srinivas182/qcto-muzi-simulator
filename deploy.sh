@@ -8,6 +8,8 @@
 #   ./deploy.sh backup             encrypted database + files backup (nightly by cron); off-site copy if set
 #   ./deploy.sh restore FILE       put a database backup back (asks to confirm; --yes to skip)
 #   ./deploy.sh monitor            containers, disk, backups, queue: emails ALERT_EMAIL about problems (cron, every 5 min)
+#   ./deploy.sh cleanup            free disk: old release images, build cache, old pre-deploy dumps, long log files
+#                                  (also after every update and every nightly backup)
 #   ./deploy.sh status | logs [service] | artisan <command…> | check
 #
 # Non-interactive install (CI or scripted): ./deploy.sh install --domain example.co.za --email you@example.co.za
@@ -48,6 +50,28 @@ build() { # build TAG
   ok "Built simuwork:$1"
 }
 
+# OPS-1 (25 Dec 2026, disk alert at 85%: the build cache had reached 22.9 GB). Keeps the running release and the one
+# before it (for rollback), a recent build cache (so the next build stays quick), the last 5 pre-deploy dumps and the
+# nightly backups (7 days). Never touches the database, uploads, volumes or running containers.
+cmd_cleanup() {
+  local keep_cur keep_prev before after
+  keep_cur="$(current_tag)"; keep_prev="$(previous_tag)"
+  before="$(df -P / | awk 'NR==2 {print $4}')"
+  for repo in simuwork simuwork-runner; do
+    docker image ls "$repo" --format '{{.Tag}}' 2>/dev/null | while read -r t; do
+      [ -n "$t" ] && [ "$t" != "$keep_cur" ] && [ "$t" != "$keep_prev" ] && [ "$t" != "<none>" ] && docker image rm "$repo:$t" >/dev/null 2>&1 || true
+    done
+  done
+  docker image prune -f >/dev/null 2>&1 || true                       # dangling layers only
+  docker builder prune -a -f --filter "until=72h" >/dev/null 2>&1 || true # build cache older than 3 days
+  { ls -1t backups/*-before-*.sql.gz.enc 2>/dev/null || true; } | tail -n +6 | xargs -r rm -f
+  for log in backups/monitor.log backups/backup.log; do
+    if [ -f "$log" ] && [ "$(stat -c %s "$log")" -gt 5242880 ]; then tail -n 2000 "$log" > "$log.tmp" && mv "$log.tmp" "$log"; fi
+  done
+  after="$(df -P / | awk 'NR==2 {print $4}')"
+  ok "Clean-up done: $(( (after - before) / 1024 )) MB freed; disk $(df -P / | awk 'NR==2 {print $5}') used."
+}
+
 artisan() { compose_tag "$(current_tag)" exec -T app php artisan "$@"; }
 
 backup_db() { # backup_db LABEL: an encrypted dump before risky steps (full backups: Sprint 7.3)
@@ -65,6 +89,7 @@ cmd_backup() {
     | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$pass" > "backups/$stamp-files.tar.gz.enc"
   ok "Files backed up to backups/$stamp-files.tar.gz.enc"
   find backups -name '*.enc' -mtime +7 -delete
+  cmd_cleanup || true
   # Off-site copy to any S3-compatible storage (set BACKUP_S3_BUCKET, _ENDPOINT, _KEY, _SECRET). Keep it in South Africa.
   local bucket; bucket="$(getenv BACKUP_S3_BUCKET || true)"
   if [ -n "$bucket" ]; then
@@ -237,6 +262,7 @@ cmd_update() {
     # Every class follows the newest published version of its programme, keeping its learners' records (13 Dec 2026).
     artisan cohorts:move-to-latest || say "Classes not moved to the newest version (see above); the update itself is fine."
     ok "Updated to $tag."
+    cmd_cleanup || say "Clean-up skipped (see above); the update itself is fine."
   else
     printf '\033[1;31m✗ Release %s failed its checks. Rolling back to %s…\033[0m\n' "$tag" "$from" >&2
     cmd_rollback
@@ -262,6 +288,7 @@ case "${1:-}" in
   install)  shift; cmd_install "$@";;
   update)   shift; cmd_update "$@";;
   backup)   cmd_backup;;
+  cleanup)  cmd_cleanup;;
   restore)  shift; cmd_restore "$@";;
   monitor)  cmd_monitor;;
   rollback) cmd_rollback;;
