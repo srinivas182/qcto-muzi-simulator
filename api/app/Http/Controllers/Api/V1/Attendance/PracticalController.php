@@ -121,7 +121,7 @@ final class PracticalController extends Controller
                 'present' => isset($present[$e->id]) ? ($present[$e->id]->source === 'learner' ? 'checked_in' : 'by_hand') : null,
                 'records' => ($records[$e->id] ?? collect())->map(fn (PracticalRecord $r) => [
                     'id' => $r->id, 'status' => $r->status, 'note' => $r->note, 'try' => $r->try, 'flags' => $r->flags, 'task_id' => $r->assessment_task_id,
-                    'checklist' => $r->checklist, 'photo_ids' => $r->photos->pluck('id')->all(), 'by' => $r->recorder?->name, 'at' => $r->created_at->toIso8601String(),
+                    'checklist' => $r->ticks(), 'photo_ids' => $r->photos->pluck('id')->all(), 'by' => $r->recorder?->name, 'at' => $r->created_at->toIso8601String(),
                     'where' => SigningEvidence::line($r->capture, 'Recorded'), 'withdrawn_reason' => $r->withdrawn_reason,
                     'replies' => $r->replies->map(fn (PracticalReply $x) => PracticalReplies::out($x))->all(),
                 ])->values()->all(),

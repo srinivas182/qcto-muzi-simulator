@@ -81,4 +81,14 @@ class PracticalRecord extends Model
     {
         return $this->hasMany(PracticalReply::class)->orderBy('created_at');
     }
+
+    /**
+     * The checklist as ticks in the task's order (what the screens show).
+     *
+     * @return list<bool>|null
+     */
+    public function ticks(): ?array
+    {
+        return $this->checklist === null ? null : array_map(fn (array $row): bool => (bool) $row['met'], $this->checklist);
+    }
 }

@@ -145,3 +145,45 @@ describe('PE-1b the learner sees and answers practical work', () => {
     await waitFor(() => expect(sent[0]).toMatchObject({ body: 'Thanks, noted', latitude: -26.2485 }));
   });
 });
+
+describe('PE-1b the assessor signs off a class', () => {
+  const assessor = () => session({ permissions: ['assessments.review', 'assessments.signoff', 'classes.view'], navigation: nav('admin', 'assess') });
+  const rec = (id: string, learner: string, over: Record<string, unknown> = {}) => ({
+    id, enrolment_id: `e-${id}`, learner, status: 'done', try: 1, task: { id: 't1', code: 'PM-01-OBS', title: 'Set up a workstation', items: ['Cables', 'Network'] },
+    checklist: [true, true], note: null, flags: [], photo_ids: ['p1'], by: 'Ms Naidoo', where: 'Recorded 10 Mar 2027 · IP 10.0.0.1', replies: 0, may_sign: true, ...over,
+  });
+  const groups = [{ session: { id: S, class: 'TS March', title: 'Networking', starts_at: '2027-03-10T07:00:00Z' }, records: [rec('r3', 'Lerato Khumalo', { flags: ['marked_by_hand'] }), rec('r1', 'Sipho Ndlovu'), rec('r2', 'Thandi Mokoena')] }];
+
+  it('approve all unflagged picks the clean records; feedback, flagged check and declaration are needed', async () => {
+    const sent: Record<string, unknown>[] = [];
+    mockApi({ '/assess/practical': { data: groups }, '/assess/practical/decisions': (i?: RequestInit) => { sent.push(JSON.parse(String(i?.body))); return { data: [], decided: ['d1', 'd2'] }; } }, assessor());
+    renderAt('/assess/practical');
+    expect(await screen.findByText('Present by hand')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve all unflagged (2)' }));
+    expect(screen.getByRole('dialog', { name: 'Sign off 2 learner(s)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign off 2' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Say what the learner did well');
+    fireEvent.change(screen.getByLabelText('What did the learner do well? (for the file)'), { target: { value: 'Set up safely and checked the network.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign off 2' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tick the declaration to sign off.');
+    fireEvent.click(screen.getByLabelText(/I declare that I reviewed/));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign off 2' }));
+    await waitFor(() => expect(sent[0]).toMatchObject({ record_ids: ['r1', 'r2'], result: 'competent', declaration: true, flags_checked: false }));
+  });
+
+  it('a flagged record needs the "I checked" tick', async () => {
+    mockApi({ '/assess/practical': { data: groups } }, assessor());
+    renderAt('/assess/practical');
+    fireEvent.click(await screen.findByLabelText('Lerato Khumalo'));
+    fireEvent.change(screen.getByLabelText('What did the learner do well? (for the file)'), { target: { value: 'Set up safely and checked the network.' } });
+    fireEvent.click(screen.getByLabelText(/I declare that I reviewed/));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign off 1' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Some records are flagged');
+  });
+
+  it('the queue shows how many wait; the academy chooses who signs off', async () => {
+    mockApi({ '/assess/practical': { data: groups }, '/assess/queue': { data: { mark: [], runs: [], observe: [], done: [] } }, '/cohorts': { data: [] } }, assessor());
+    renderAt('/assess');
+    expect(await screen.findByRole('link', { name: /3 practical record\(s\) from class waiting/ })).toHaveAttribute('href', '/assess/practical');
+  });
+});

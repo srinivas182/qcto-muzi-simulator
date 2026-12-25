@@ -133,6 +133,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/billing', lazy: page(() => import('../pages/hq/Billing')) },
           { path: 'hq/providers/:id', lazy: page(() => import('../pages/hq/ProviderDetail')) },
           { path: 'assess', lazy: page(() => import('../pages/assess/Queue')) },
+          { path: 'assess/practical', lazy: page(() => import('../pages/assess/PracticalReview')) }, // PE-1b
           { path: 'mentor', lazy: page(() => import('../pages/assess/MentorAccount')) },
           { path: 'moderate', lazy: page(() => import('../pages/assess/Moderate')) },
           { path: 'qa/eisa', lazy: page(() => import('../pages/assess/Eisa')) },
