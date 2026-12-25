@@ -13,7 +13,7 @@ import type { Session } from '@simuwork/core';
 import { AuthLayout } from './AuthLayout';
 import { TestCodeHint } from '../../components/auth/TestCodeHint';
 
-type Step = 'phone' | 'code' | 'email' | 'two-factor';
+type Step = 'phone' | 'code' | 'email' | 'two-factor' | 'new-phone'; // 'new-phone': SEC-1d option A
 
 /** Only same-site paths are followed after sign-in. */
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : null);
@@ -39,6 +39,9 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
+  const [birth, setBirth] = useState(''); // SEC-1d: a learner on a new phone
+  const [hasBirth, setHasBirth] = useState(false);
+  const [byCode, setByCode] = useState(false);
   const [remember, setRemember] = useState(false); // SEC-1b: "Trust this device for 30 days" (off on a shared computer)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -65,6 +68,15 @@ export default function SignIn() {
   const who = step === 'email' || email ? email : fullPhone;
   const finish = async (result: SignInResult) => {
     if (result.trust_token) saveTrust(who, result.trust_token);
+    if (result.device_check_required && result.challenge_token) {
+      setChallenge(result.challenge_token);
+      setHasBirth(result.has_birth_date === true);
+      setByCode(result.has_birth_date !== true);
+      setBirth('');
+      setCode('');
+      setStep('new-phone');
+      return;
+    }
     if (result.two_factor_required && result.challenge_token) {
       setChallenge(result.challenge_token);
       setCode('');
@@ -87,6 +99,8 @@ export default function SignIn() {
       });
     if (step === 'code') run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone: fullPhone, code, device_id: deviceId(), trust_token: trustFor(fullPhone) } })));
     if (step === 'email') run(async () => finish(await api(areaPrefix() + '/auth/login', { method: 'POST', body: { email, password, device_id: deviceId(), trust_token: trustFor(email) } })));
+    if (step === 'new-phone')
+      run(async () => finish(await api('/auth/device-check', { method: 'POST', body: { challenge_token: challenge, ...(byCode ? { class_code: code } : { date_of_birth: birth }) } })));
     if (step === 'two-factor')
       run(async () =>
         finish(
@@ -111,10 +125,10 @@ export default function SignIn() {
       await finish(await api(areaPrefix() + '/auth/passkey', { method: 'POST', body: { challenge_id: o.challenge_id, ...answer, device_id: deviceId() } }));
     });
 
-  const general = error && !Object.keys(error.errors).length ? error.message : error?.field('account') ?? error?.field('challenge_token') ?? error?.field('passkey');
-  const title = step === 'two-factor' ? t('auth.twoFactorTitle') : hq ? t('auth.hqTitle') : t('auth.welcome');
+  const general = error && !Object.keys(error.errors).length ? error.message : error?.field('account') ?? error?.field('challenge_token') ?? error?.field('passkey') ?? error?.field('check');
+  const title = step === 'new-phone' ? t('nph.title') : step === 'two-factor' ? t('auth.twoFactorTitle') : hq ? t('auth.hqTitle') : t('auth.welcome');
   const subtitle =
-    step === 'two-factor' ? t('auth.twoFactorBody') : hq ? t('auth.hqSubtitle') : t('auth.subtitle', { name: tenant.data?.branding.display_name ?? '' });
+    step === 'new-phone' ? t('nph.body') : step === 'two-factor' ? t('auth.twoFactorBody') : hq ? t('auth.hqSubtitle') : t('auth.subtitle', { name: tenant.data?.branding.display_name ?? '' });
 
   return (
     <AuthLayout>
@@ -174,6 +188,21 @@ export default function SignIn() {
             </>
           )}
 
+          {step === 'new-phone' && (
+            <div className="space-y-3" data-new-phone>
+              {byCode ? (
+                <Field label={t('nph.code')} hint={t('nph.codehint')} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+              ) : (
+                <Field label={t('nph.birth')} type="date" value={birth} onChange={(e) => setBirth(e.target.value)} />
+              )}
+              {hasBirth && (
+                <button type="button" onClick={() => { setByCode((b) => !b); setError(null); }} className="text-[13px] font-semibold text-brand hover:underline">
+                  {byCode ? t('nph.usebirth') : t('nph.usecode')}
+                </button>
+              )}
+            </div>
+          )}
+
           {step === 'email' && (
             <>
               <Field label={t('auth.email')} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} error={error?.field('email')} autoFocus required />
@@ -192,7 +221,7 @@ export default function SignIn() {
 
           {general && <p role="alert" className="rounded-xl bg-[#FDECEC] px-3.5 py-2.5 text-[14px] font-medium text-[#B42328] dark:bg-[#B42328]/20 dark:text-[#FF9A9E]">{general}</p>}
 
-          <Button type="submit" size="lg" className="w-full" loading={busy} disabled={(step === 'code' && code.length < 6)}>
+          <Button type="submit" size="lg" className="w-full" loading={busy} disabled={(step === 'code' && code.length < 6) || (step === 'new-phone' && (byCode ? code.length < 6 : birth === ''))}>
             {step === 'phone' ? t('auth.sendCode') : t('auth.signIn')}
           </Button>
 

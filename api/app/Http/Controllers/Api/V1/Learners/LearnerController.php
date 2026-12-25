@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Learners;
 
 use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
+use App\Identity\LearnerDeviceCheck;
 use App\Identity\PasswordResetService;
 use App\Learners\LearnerDirectory;
 use App\Learners\NameRequests;
@@ -117,6 +118,17 @@ final class LearnerController extends Controller
         $this->audit->record('learners.password_link', $learner, null, [], $this->actor($request));
 
         return response()->json(['data' => ['sent_to' => $email]]);
+    }
+
+    /** SEC-1d option A: a one-time code for a learner signing in on a new phone, shown to the facilitator in class. */
+    public function newPhoneCode(Request $request, Learner $learner, LearnerDeviceCheck $check): JsonResponse
+    {
+        $user = $learner->user_id !== null ? User::query()->find($learner->user_id) : null;
+        if ($user === null) {
+            throw ValidationException::withMessages(['learner' => 'This learner has not joined yet. Send the invitation first.']);
+        }
+
+        return response()->json(['data' => ['code' => $check->issueClassCode($user, $this->actor($request)), 'minutes' => LearnerDeviceCheck::CODE_MINUTES]]);
     }
 
     public function status(Request $request, Learner $learner): JsonResponse

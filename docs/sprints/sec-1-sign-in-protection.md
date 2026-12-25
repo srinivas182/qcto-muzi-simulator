@@ -185,3 +185,40 @@ another academy's address, removal, and "This wasn't me".
 
 Found on the way: `composer audit` reports a medium advisory in `league/commonmark` (not from this sprint). SEC-2 adds
 `composer audit` to CI, so it is updated there.
+
+## SEC-1d report (25 Dec 2026)
+
+Built:
+
+- **Go-live switch** in HQ → Settings → Two-step sign-in: "Require two-step sign-in for everyone". HQ can only turn it
+  on after setting up their own (so HQ cannot lock itself out). The first date is kept if it is turned off and on.
+  Counts only: staff, set up, not yet, for everyone and for the HQ team.
+- **Grace days:** academy staff get 7 days with a banner showing the date and a reminder email each morning (08:05 SAST,
+  `two-step:remind`). HQ staff and anyone who can see billing or stipends get no grace days.
+- **After the deadline:** every staff screen shows "Set up two-step sign-in to continue" with one button to My account.
+  The API refuses everything else with `two_step_required` (403); sign-in, the session, My account and the two-step
+  set-up stay open. Support viewing is not affected.
+- **Learners (option A):** not asked for an app. On a phone or browser we have not seen before, they confirm their date
+  of birth, or a 6-digit code from their facilitator (Learners → the learner → "Code for a new phone"; works once, for
+  30 minutes). Five wrong tries end the attempt. Web and app.
+- **Resets:** Team (academy) and HQ team pages show who still has to set it up and a "Reset two-step" button per person
+  for a lost phone. It clears the app, passkeys and trusted devices, signs them out everywhere, is logged
+  (`auth.two_step_reset`) and emails them. Nobody can reset their own.
+
+Tests: API `TwoStepRequiredTest` (switch, grace, no grace for HQ and money staff, blocked routes vs open routes,
+learner birth date and facilitator code, tries limit, reset and its log); web `sec1d.test.tsx` (new-phone step,
+gate, banner, HQ switch and counts, Team reset).
+
+Found on the way: the welcome tour no longer opens over the gate, and the gate and banner wait for the staff text, so no raw keys flash. The new-phone words use a
+new `nph` prefix so they reach both the web account part and the app (the `acct` words are left out of the app).
+
+### Gaps we fill and best recommendations
+
+| Gap against the leaders | What we do | When |
+| --- | --- | --- |
+| Many LMSs switch MFA on without showing admins who is still left to set it up | Counts and a named waiting list on the Team page; dated banner; daily reminder | This sprint |
+| Most LMSs ask learners for an authenticator app, which shared or budget phones cannot keep | Option A: date of birth or a facilitator code on a new phone only | This sprint |
+| Lost-phone recovery usually needs a support ticket | Academy admin resets it from Team, logged and emailed | This sprint |
+| Turning MFA on can lock out the admin | HQ must set up their own before the switch turns on | This sprint |
+| SMS one-time codes as a second step for staff on low-cost phones | Proposed for later (cost per SMS; passkeys cover most phones) | Later |
+| Passkeys in the mobile app | Proposed for later (needs app-site association files) | Later |

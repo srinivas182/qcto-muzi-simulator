@@ -37,6 +37,8 @@ export interface SignInResult {
   two_factor_required?: boolean;
   challenge_token?: string;
   trust_token?: string; // SEC-1b
+  device_check_required?: boolean; // SEC-1d: a learner on a new phone
+  has_birth_date?: boolean;
 }
 
 export function useSignOut() {

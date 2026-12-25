@@ -23,6 +23,8 @@ final class Authenticator
         private readonly TenantContext $context,
         private readonly AuditLogger $audit,
         private readonly KnownDevices $devices,
+        private readonly TwoStepPolicy $twoStep,
+        private readonly LearnerDeviceCheck $deviceCheck,
     ) {}
 
     /** @return array<string, mixed> */
@@ -42,7 +44,21 @@ final class Authenticator
             return ['two_factor_required' => true, 'challenge_token' => $challenge];
         }
 
+        // SEC-1d option A: once required, a learner on a new phone also confirms their date of birth or a facilitator's code.
+        if (! $user->hasTwoFactorEnabled() && $this->twoStep->isRequired() && $this->twoStep->isLearnerOnly($user)
+            && $this->devices->isNew($user, $device, $client, $deviceId)) {
+            return $this->deviceCheck->start($user, $device, $client, $deviceId);
+        }
+
         return $this->issueToken($user, $device, $client, $deviceId);
+    }
+
+    /** @return array<string, mixed> */
+    public function completeDeviceCheck(string $challenge, ?string $birthDate, ?string $classCode): array
+    {
+        $done = $this->deviceCheck->finish($challenge, $birthDate, $classCode);
+
+        return $this->issueToken($done['user'], $done['device'], $done['client'], $done['device_id']);
     }
 
     /** @return array<string, mixed> */
