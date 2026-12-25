@@ -47,7 +47,7 @@ final class AssistantContext
      * @param  list<string>  $permissions
      * @return array{role: string, facts: array<string, mixed>}
      */
-    public function build(User $user, string $area, array $permissions): array
+    public function build(User $user, string $area, array $permissions, string $question = ''): array
     {
         $nav = Navigation::for($area, $permissions);
         foreach ($nav as $item) {
@@ -84,6 +84,7 @@ final class AssistantContext
             $has('licences.manage', 'billing.tenant') && $this->add($facts, 'seats', $this->seats());
             $has('billing.tenant') && $this->add($facts, 'invoices', $this->invoices());
             $has('learners.manage') && $this->add($facts, 'applications', $this->applications());
+            $has('learners.view', 'learners.manage') && $this->add($facts, 'learners', $this->learners($question));
             $has('assessments.review') && $this->add($facts, 'assessments_waiting', $this->assessments());
             $has('moderation.perform') && $this->add($facts, 'moderation', $this->moderation());
         } else {
@@ -257,6 +258,34 @@ final class AssistantContext
                 'next_step' => $next === null ? null : ['kind' => $next['kind'], 'title' => $next['title'] ?? null, 'unit' => $next['unit'] ?? $next['checkpoint'] ?? null, 'minutes' => $next['minutes']],
                 'units' => $units,
             ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * OB-13 (Varad #9): learner counts for staff who can open Learners. A name typed in the question is matched here and
+     * only "Name 1" and its count go to the AI; the name is put back in the answer on our side.
+     *
+     * @return array<string, mixed>
+     */
+    private function learners(string $question): array
+    {
+        $by = Learner::query()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->map(fn ($n) => (int) $n)->all();
+        $out = ['total' => array_sum($by), 'by_status' => $by,
+            'joined_last_7_days' => Learner::query()->where('joined_at', '>=', now()->subDays(7))->count(),
+            'by_id_type' => Learner::query()->selectRaw('id_type, count(*) as n')->groupBy('id_type')->pluck('n', 'id_type')->map(fn ($n) => (int) $n)->all()];
+        preg_match_all('/\p{L}[\p{L}\'-]{2,}/u', $question, $m);
+        $named = [];
+        foreach (array_slice(array_unique(array_map('mb_strtolower', $m[0])), 0, 12) as $word) {
+            $pattern = '\m'.preg_quote($word).'\M';
+            $n = Learner::query()->where(fn ($q) => $q->whereRaw('first_names ~* ?', [$pattern])->orWhereRaw('surname ~* ?', [$pattern]))->count();
+            if ($n > 0) {
+                $named[$this->names->aliasWord($word)] = $n;
+            }
+        }
+        if ($named !== []) {
+            $out['learners_with_this_name'] = $named; // first name or surname, all statuses
         }
 
         return $out;

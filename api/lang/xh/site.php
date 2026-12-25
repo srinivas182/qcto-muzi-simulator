@@ -177,4 +177,7 @@ return [
     'sending' => 'Iyathumela…',
     'need_id' => 'Chwetheza amanani ali-13 enombolo ye-ID yakho.',
     'need_cert' => 'Sebenzisa umhla osestampini: ungabi kwixesha elizayo kwaye ungadluli iinyanga ezi-6.',
+    'kept' => 'Siyigcinile ifayile yakho :name. Khetha ifayile kuphela ukuba ufuna ukuyitshintsha.', // OB-13
+    'need_email' => 'Faka idilesi ye-imeyile efana ne-igama@umzekelo.com, okanye uyishiye ingenanto.',
+    'cv_hint_only' => 'Iifayile ze-PDF okanye ze-Word kuphela (.pdf, .doc, .docx), ukuya kwi-5 MB. Inceda iakhademi nabaqeshi bakwazi.',
 ];

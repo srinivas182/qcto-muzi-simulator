@@ -177,4 +177,7 @@ return [
     'sending' => 'Iyathumela…',
     'need_id' => 'Thayipha izinombolo eziyi-13 zenombolo ye-ID yakho.',
     'need_cert' => 'Sebenzisa usuku olusesitembuni: lungabi esikhathini esizayo futhi lungadluli izinyanga eziyi-6.',
+    'kept' => 'Siligcinile ifayela lakho :name. Khetha ifayela kuphela uma ufuna ukulishintsha.', // OB-13
+    'need_email' => 'Faka ikheli le-imeyili elifana ne-igama@isibonelo.com, noma ulishiye lingenalutho.',
+    'cv_hint_only' => 'Amafayela e-PDF noma e-Word kuphela (.pdf, .doc, .docx), kuze kufike ku-5 MB. Kusiza i-akhademi nabaqashi bakwazi.',
 ];

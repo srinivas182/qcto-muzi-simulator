@@ -5,6 +5,7 @@ import type { Role } from '@simuwork/core';
 import { Badge, Button, Card, Drawer, Field, inputClass, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { emailOk } from '../../lib/checks';
 import { TwoStepResetButton, TwoStepTeamCard } from '../../components/security/TwoStepTeam';
 
 /**
@@ -19,6 +20,7 @@ export function HqTeam({ roles }: { roles: Role[] }) {
   const qc = useQueryClient();
   const team = useQuery({ queryKey: ['hq-team'], queryFn: async () => (await api<{ data: Member[] }>('/platform/team')).data });
   const [open, setOpen] = useState(false);
+  const [emailLeft, setEmailLeft] = useState(false); // OB-13 (Varad #15)
   const [form, setForm] = useState({ name: '', email: '', role: 'sme_reviewer' });
   const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
   const invite = useMutation({
@@ -61,10 +63,11 @@ export function HqTeam({ roles }: { roles: Role[] }) {
         ))}
       </Card>
       <Drawer open={open} onClose={() => setOpen(false)} title={t('hqt.invite')} subtitle={t('hqt.inviteLead')}
-        footer={<Button onClick={() => invite.mutate()} loading={invite.isPending} disabled={form.name.trim().length < 2 || !form.email.includes('@')}>{t('hqt.send')}</Button>}>
+        footer={<Button onClick={() => invite.mutate()} loading={invite.isPending} disabled={form.name.trim().length < 2 || !emailOk(form.email)}>{t('hqt.send')}</Button>}>
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); invite.mutate(); }}>
           <Field label={t('hqt.name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="off" />
-          <Field label={t('hqt.email')} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" />
+          <Field label={t('hqt.email')} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off"
+            onBlur={() => setEmailLeft(true)} error={emailLeft && form.email !== '' && !emailOk(form.email) ? t('team.v.email') : undefined} />
           <div className="grid gap-1.5">
             <label htmlFor="hqt-role" className="text-[13px] font-semibold text-ink">{t('hqt.role')}</label>
             <select id="hqt-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className={inputClass}>

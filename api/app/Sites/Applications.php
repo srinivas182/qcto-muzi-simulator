@@ -138,7 +138,8 @@ final class Applications
                 $clean += ['id_type' => 'passport'] + IdNumbers::protect('passport', $number);
             }
             $photo = $in['id_photo'] ?? null;
-            if (! $photo instanceof UploadedFile || ApplyId::mime($photo) === null) {
+            $kept = ($in['kept']['id_photo'] ?? null) !== null && ! $photo instanceof UploadedFile; // OB-13: already uploaded
+            if (! $kept && (! $photo instanceof UploadedFile || ApplyId::mime($photo) === null)) {
                 $errors['id_photo'] = 'passport_photo';
             }
             $checks['id_read'] = false;
@@ -155,8 +156,8 @@ final class Applications
             } else {
                 $errors['certified_on'] = $age;
             }
-        } elseif ($copy instanceof UploadedFile) {
-            $age = ApplyId::mime($copy) === null ? 'certified_type' : ApplyId::certifiedAge($text('certified_on', 10));
+        } elseif ($copy instanceof UploadedFile || ($in['kept']['certified_copy'] ?? null) !== null) {
+            $age = $copy instanceof UploadedFile && ApplyId::mime($copy) === null ? 'certified_type' : ApplyId::certifiedAge($text('certified_on', 10));
             if (in_array($age, ['ok', 'warn'], true)) {
                 $checks['certified'] = $age;
                 $clean['certified_on'] = $text('certified_on', 10);
@@ -205,17 +206,24 @@ final class Applications
      */
     public function submit(Tenant $tenant, array $clean, string $locale, array $in = [], ?string $ip = null): Application
     {
+        $kept = $in['kept'] ?? []; // OB-13: files uploaded before the form came back with a mistake
         if (($clean['id_type'] ?? null) === 'passport' && ($in['id_photo'] ?? null) instanceof UploadedFile) {
             $clean['id_document_path'] = $this->ids->store($in['id_photo'], 'ids');
+        } elseif (($clean['id_type'] ?? null) === 'passport' && isset($kept['id_photo']['path'])) {
+            $clean['id_document_path'] = $kept['id_photo']['path'];
         }
         if (! empty($clean['certified_same']) && isset($clean['certified_on'], $clean['id_document_path'])) {
             $clean['certified_copy_path'] = $clean['id_document_path'];
         } elseif (isset($clean['certified_on']) && ($in['certified_copy'] ?? null) instanceof UploadedFile) {
             $clean['certified_copy_path'] = $this->ids->store($in['certified_copy'], 'certified');
+        } elseif (isset($clean['certified_on'], $kept['certified_copy']['path'])) {
+            $clean['certified_copy_path'] = $kept['certified_copy']['path'];
         }
         unset($clean['certified_same']);
         if (($in['cv'] ?? null) instanceof UploadedFile && ($mime = ApplyId::cvMime($in['cv'])) !== null) {
             $clean['cv_path'] = $this->ids->store($in['cv'], 'cv', $mime);
+        } elseif (isset($kept['cv']['path'])) {
+            $clean['cv_path'] = $kept['cv']['path'];
         }
         $clean['checks'] = ($clean['checks'] ?? []) + ['existing_learner' => Learner::query()->withoutGlobalScope('centre')->where('id_number_hash', $clean['id_number_hash'])->exists()];
         $clean['submitted_ip'] = $ip;
@@ -352,11 +360,14 @@ final class Applications
     {
         $old = Application::query()->where('status', '!=', 'accepted')->where('updated_at', '<', now()->subMonths(self::KEEP_MONTHS))->get();
         foreach ($old as $a) {
-            Storage::disk('local')->delete(array_filter([$a->id_document_path, $a->certified_copy_path]));
+            Storage::disk('local')->delete(array_filter([$a->id_document_path, $a->certified_copy_path, $a->cv_path])); // OB-13: the CV too
         }
         // U7-3a: ID photos read but never used in an application are deleted after 2 days.
-        $kept = Application::query()->whereNotNull('id_document_path')->pluck('id_document_path')->all();
-        foreach (Storage::disk('local')->files('applications/ids') as $file) {
+        $kept = Application::query()->whereNotNull('id_document_path')->pluck('id_document_path')
+            ->merge(Application::query()->whereNotNull('certified_copy_path')->pluck('certified_copy_path'))
+            ->merge(Application::query()->whereNotNull('cv_path')->pluck('cv_path'))->all();
+        // OB-13: files kept for a form that came back with a mistake and was never sent are deleted too.
+        foreach ([...Storage::disk('local')->files('applications/ids'), ...Storage::disk('local')->files('applications/kept')] as $file) {
             if (! in_array($file, $kept, true) && Storage::disk('local')->lastModified($file) < now()->subDays(2)->getTimestamp()) {
                 Storage::disk('local')->delete($file);
             }

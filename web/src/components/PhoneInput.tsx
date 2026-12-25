@@ -28,8 +28,8 @@ export function phoneOk(full: string): boolean {
   return /^\d+$/.test(national) && (LENGTHS[cc] ?? [8, 9, 10, 11, 12]).includes(national.length);
 }
 
-export function PhoneInput({ id, label, countryLabel, value, onChange, hint, error, autoFocus, required = true, placeholder }: {
-  id: string; label: string; countryLabel: string; value: string; onChange: (full: string, typed: string) => void; hint?: string; error?: string; autoFocus?: boolean;
+export function PhoneInput({ id, label, countryLabel, value, onChange, onBlur, hint, error, autoFocus, required = true, placeholder }: {
+  id: string; label: string; countryLabel: string; value: string; onChange: (full: string, typed: string) => void; onBlur?: () => void; hint?: string; error?: string; autoFocus?: boolean;
   /** OPS-4: optional where the number is (a learner added without a phone). */ required?: boolean; placeholder?: string;
 }) {
   const [cc, setCc] = useState(() => COUNTRIES.map(([c]) => c).sort((a, b) => b.length - a.length).find((c) => value.startsWith(c)) ?? '+27');
@@ -45,7 +45,7 @@ export function PhoneInput({ id, label, countryLabel, value, onChange, hint, err
         </select>
         <input id={id} className={cx(inputClass, 'min-w-0 flex-1', error && 'border-[#C92A2F]')} type="tel" inputMode="tel" autoComplete="tel-national"
           placeholder={placeholder ?? (cc === '+27' ? '082 123 4567' : cc === '+91' ? '98765 43210' : '')} value={typed} onChange={(e) => { setTyped(e.target.value); send(cc, e.target.value); }}
-          aria-invalid={error ? true : undefined} aria-describedby={`${id}-help`} autoFocus={autoFocus} required={required} />
+          onBlur={onBlur} aria-invalid={error ? true : undefined} aria-describedby={`${id}-help`} autoFocus={autoFocus} required={required} />
       </div>
       {error ? <p id={`${id}-help`} role="alert" className="mt-1.5 text-[13px] font-medium text-[#C92A2F]">{error}</p>
         : hint ? <p id={`${id}-help`} className="mt-1.5 text-[13px] text-muted">{hint}</p> : null}

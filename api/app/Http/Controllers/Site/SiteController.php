@@ -49,6 +49,7 @@ final class SiteController extends Controller
         private readonly Applications $applications,
         private readonly PlatformLanding $landing,
         private readonly BrandingService $branding,
+        private readonly ApplyId $ids,
     ) {}
 
     public function home(Request $request): Response|RedirectResponse|JsonResponse
@@ -187,8 +188,12 @@ final class SiteController extends Controller
             return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => ['_' => 'busy'], 'opening' => is_string($in['opening'] ?? null) ? Openings::bySlug($in['opening']) : null]), 429);
         }
         RateLimiter::hit($key, 600);
+        // OB-13 (Varad #1): files already uploaded on an earlier try of this form.
+        $in['kept'] = array_filter(['cv' => ApplyId::fromKeptToken('cv', $request->input('kept_cv')), 'id_photo' => ApplyId::fromKeptToken('id_photo', $request->input('kept_id_photo')),
+            'certified_copy' => ApplyId::fromKeptToken('certified_copy', $request->input('kept_certified_copy'))]);
         [$clean, $errors] = $this->applications->check($in);
         if ($errors !== []) {
+            $kept = $this->keepFiles($in, $errors);
             unset($in['id_number'], $in['id_photo'], $in['certified_copy'], $in['cv']); // never echo an ID number back into the page
             $in['consent'] = filter_var($in['consent'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $scan = is_string($in['id_scan'] ?? null) ? ApplyId::fromToken((string) $in['id_scan']) : null;
@@ -197,7 +202,9 @@ final class SiteController extends Controller
 
             $in['cv_share'] = filter_var($in['cv_share'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => $errors, 'step' => $step, 'opening' => is_string($in['opening'] ?? null) && $in['opening'] !== '' ? Openings::bySlug($in['opening']) : null,
+            unset($in['kept']);
+
+            return $this->html($this->pages->render($tenant, $site, 'apply', $locale, ['old' => $in, 'errors' => $errors, 'step' => $step, 'kept' => $kept, 'opening' => is_string($in['opening'] ?? null) && $in['opening'] !== '' ? Openings::bySlug($in['opening']) : null,
                 'scan' => $scan === null ? null : ($scan['id_number'] === null ? ['token' => (string) $in['id_scan'], 'manual' => true, 'problem' => null]
                     : ['token' => (string) $in['id_scan'], 'last4' => substr($scan['id_number'], -4), 'date_of_birth' => null])]), 422, private: true);
         }
@@ -339,6 +346,34 @@ final class SiteController extends Controller
     }
 
     /** LP-2: the page's form token is ours and under six hours old (no minimum: a suggested question is one tap). */
+    /**
+     * OB-13 (Varad #1): when the form comes back with a mistake, a good file chosen this time (or kept from before) is
+     * kept, encrypted, so the applicant does not choose it again. A file with its own mistake is not kept.
+     *
+     * @param  array<string, mixed>  $in
+     * @param  array<string, string>  $errors
+     * @return array<string, array{token: string, name: string}>
+     */
+    private function keepFiles(array $in, array $errors): array
+    {
+        $out = [];
+        foreach (['cv' => fn (UploadedFile $f) => ApplyId::cvMime($f), 'id_photo' => fn (UploadedFile $f) => ApplyId::mime($f), 'certified_copy' => fn (UploadedFile $f) => ApplyId::mime($f)] as $kind => $mime) {
+            $file = $in[$kind] ?? null;
+            if ($file instanceof UploadedFile && $file->isValid() && ! isset($errors[$kind]) && ($type = $mime($file)) !== null && ! ($kind === 'certified_copy' && ($errors['certified_on'] ?? '') === 'certified_type')) {
+                $name = Str::limit($file->getClientOriginalName(), 120, '');
+                $out[$kind] = ['token' => ApplyId::keepToken($kind, $this->ids->store($file, 'kept', $type), $name), 'name' => $name];
+            } elseif (! $file instanceof UploadedFile && isset($in['kept'][$kind])) {
+                $k = $in['kept'][$kind];
+                $out[$kind] = ['token' => ApplyId::keepToken($kind, $k['path'], $k['name']), 'name' => $k['name']];
+            }
+        }
+        if (($in['id_type'] ?? 'sa_id') !== 'passport') {
+            unset($out['id_photo']); // an SA ID photo is kept by its scan token
+        }
+
+        return $out;
+    }
+
     private function freshToken(Request $request): bool
     {
         try {

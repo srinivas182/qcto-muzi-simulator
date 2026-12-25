@@ -1225,6 +1225,15 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertStringNotContainsString('Sipho', $last());
         $this->assertAudited('assistant.asked');
 
+        // OB-13 (Varad #9): counts of learners, also by a name typed in the question; the name never goes to the AI.
+        [, $ubuntuAdmin] = $this->person($this->ubuntu, 'tp_admin');
+        $reply = ['answer' => 'There is 1 learner named Name 1.', 'links' => []];
+        $data = $ask($ubuntuAdmin, ['question' => 'How many learners are named sipho?', 'page' => '/admin'])->assertOk()->json('data');
+        $this->assertSame('There is 1 learner named sipho.', $data['answer']);
+        $this->assertStringContainsString('"learners_with_this_name":{"Name 1":1}', $last());
+        $this->assertStringContainsString('"learners":{"total":', $last());
+        $this->assertStringNotContainsString('ipho', $last());
+
         // Another provider's admin sees nothing of this class.
         [, $otherAdmin] = $this->person($this->lebone, 'tp_admin');
         $reply = ['answer' => 'ok', 'links' => []];

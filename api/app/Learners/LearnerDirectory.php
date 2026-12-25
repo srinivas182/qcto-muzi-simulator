@@ -236,23 +236,29 @@ final class LearnerDirectory
         }
 
         $number = IdNumbers::normalise((string) ($in['id_number'] ?? ''));
+        if (preg_match('/^\d+(\.\d+)?E\+?\d+$/i', $number) === 1) { // OB-13 (Varad #10, #11): Excel turned the ID into 8.0E+12
+            $errors['id_number'] = 'Excel changed this ID number to '.$number.'. Use the Excel template (its ID column keeps every digit) or format the column as text, and type the number again.';
+        }
         $type = (string) ($in['id_type'] ?? (preg_match('/^\d{13}$/', $number) === 1 ? 'sa_id' : 'passport'));
         $keepId = $existing !== null && $number === '';
         if (! $keepId) {
             if ($type === 'sa_id') {
                 $parsed = SaIdNumber::parse($number);
                 if ($parsed === null) {
-                    $errors['id_number'] = 'This SA ID number is not valid. Check the 13 digits.';
+                    $errors['id_number'] ??= 'This SA ID number is not valid. Check the 13 digits.';
                 } else {
                     $clean += $parsed;
                 }
             } elseif ($type === 'passport') {
                 if (preg_match('/^[A-Z0-9]{6,20}$/', $number) !== 1) {
-                    $errors['id_number'] = 'Enter the passport number (6 to 20 letters and digits).';
+                    $errors['id_number'] ??= 'Enter the passport number (6 to 20 letters and digits).';
                 }
                 $clean['citizenship'] = 'foreign';
                 $clean['gender'] = in_array($in['gender'] ?? null, ['female', 'male'], true) ? $in['gender'] : null;
                 $clean['date_of_birth'] = isset($in['date_of_birth']) && strtotime((string) $in['date_of_birth']) ? date('Y-m-d', (int) strtotime((string) $in['date_of_birth'])) : null;
+                if ($clean['date_of_birth'] !== null && $clean['date_of_birth'] > today()->toDateString()) { // OB-13 (Varad #4)
+                    $errors['date_of_birth'] = 'The date of birth cannot be in the future.';
+                }
             } else {
                 $errors['id_type'] = 'Choose SA ID or passport.';
             }

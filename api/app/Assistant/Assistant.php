@@ -66,7 +66,7 @@ final class Assistant
         }
 
         $context = new AssistantContext;
-        $built = $context->build($user, $area, $permissions);
+        $built = $context->build($user, $area, $permissions, $question);
         $names = $context->names;
         $language = self::LANGS[$locale] ?? 'English';
         $turns = array_map(fn (array $t) => ['you_were_asked' => $names->hide($t['q']), 'you_answered' => $names->hide($t['a'])], array_slice($history, -6));

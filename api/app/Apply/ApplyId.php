@@ -74,6 +74,34 @@ final class ApplyId
         return ['id_number' => isset($data['id_number']) ? (string) $data['id_number'] : null, 'surname' => $data['surname'] ?? null, 'first_names' => $data['first_names'] ?? null, 'path' => (string) $data['path']];
     }
 
+    /**
+     * OB-13 (Varad #1): a file the applicant already uploaded is kept when the form comes back with a mistake, so they
+     * do not choose it again. The token names the stored file and its kind; it lasts as long as an ID scan token.
+     */
+    public static function keepToken(string $kind, string $path, string $name): string
+    {
+        return Crypt::encryptString((string) json_encode(['kept' => $kind, 'path' => $path, 'name' => $name, 'at' => time()]));
+    }
+
+    /** @return array{path: string, name: string}|null the kept file of this kind, or null if the token is not valid */
+    public static function fromKeptToken(string $kind, mixed $token): ?array
+    {
+        if (! is_string($token) || $token === '' || strlen($token) > 2000) {
+            return null;
+        }
+        try {
+            $data = json_decode(Crypt::decryptString($token), true);
+        } catch (DecryptException) {
+            return null;
+        }
+        if (! is_array($data) || ($data['kept'] ?? null) !== $kind || ! is_string($data['path'] ?? null) || ! str_starts_with($data['path'], 'applications/kept/')
+            || time() - (int) ($data['at'] ?? 0) > self::TOKEN_HOURS * 3600 || ! Storage::disk('local')->exists($data['path'])) {
+            return null;
+        }
+
+        return ['path' => $data['path'], 'name' => (string) ($data['name'] ?? '')];
+    }
+
     /** A JPEG, PNG or PDF of at most 8 MB, by its content. */
     public static function mime(UploadedFile $file): ?string
     {

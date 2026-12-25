@@ -178,4 +178,7 @@ return [
     'sending' => 'Sending…',
     'need_id' => 'Type the 13 digits of your ID number.',
     'need_cert' => 'Use the date on the stamp: not in the future and not older than 6 months.',
+    'kept' => 'We kept your file :name. Choose a file only to replace it.', // OB-13
+    'need_email' => 'Enter an email address like name@example.com, or leave it empty.',
+    'cv_hint_only' => 'Only PDF or Word files (.pdf, .doc, .docx), up to 5 MB. It helps the academy and employers get to know you.',
 ];

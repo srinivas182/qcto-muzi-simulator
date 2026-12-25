@@ -83,13 +83,23 @@ final class ApplicationController extends Controller
         $rows = $this->applications->list(['status' => $request->query('status') ?: null])['data'];
         $this->audit->record('applications.exported', null, null, ['count' => count($rows)], $this->actor($request));
 
-        return response()->streamDownload(function () use ($rows): void {
+        // OB-13 (Varad #17): answers in words, clear headings, and phone numbers Excel keeps as typed.
+        /** @var array<string, string> $grades */
+        $grades = trans('site.grades', [], 'en');
+        /** @var array<string, string> $heard */
+        $heard = trans('site.heard', [], 'en');
+        $status = ['new' => 'New', 'contacted' => 'Contacted', 'accepted' => 'Accepted', 'waitlist' => 'Waiting list', 'declined' => 'Declined'];
+        $phone = fn (?string $p) => $p === null ? null : (preg_match('/^\+27(\d{2})(\d{3})(\d{4})$/', $p, $m) === 1 ? "0{$m[1]} {$m[2]} {$m[3]}" : (preg_match('/^(\+\d{1,3})(\d+)$/', $p, $m) === 1 ? "{$m[1]} {$m[2]}" : $p));
+        // A cell that would start a formula gets a leading quote; a phone number in this form is safe as it is.
+        $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) === 1 && preg_match('/^\+\d{1,3} \d+$/', $v) !== 1 ? "'".$v : $v;
+
+        return response()->streamDownload(function () use ($rows, $grades, $heard, $status, $phone, $safe): void {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Applied', 'Status', 'First names', 'Surname', 'ID (last 4)', 'Phone', 'Email', 'Programme', 'Centre', 'Start', 'Highest grade', 'Heard from', 'Note']);
+            fputcsv($out, ['Applied on', 'Status', 'First names', 'Surname', 'ID (last 4)', 'Mobile', 'Email', 'Programme', 'Centre', 'Would like to start', 'Highest school or study level', 'How they heard about us', 'Note']);
             foreach ($rows as $r) {
-                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'".$v : $v, [
-                    substr($r['created_at'], 0, 10), $r['status'], $r['first_names'], $r['surname'], $r['id_last4'], $r['phone'], $r['email'], $r['programme']['title'],
-                    $r['centre'], $r['start'], $r['highest_grade'], $r['heard_from'], $r['note'],
+                fputcsv($out, array_map($safe, [
+                    substr($r['created_at'], 0, 10), $status[$r['status']] ?? $r['status'], $r['first_names'], $r['surname'], $r['id_last4'], $phone($r['phone']), $r['email'], $r['programme']['title'],
+                    $r['centre'], $r['start'], $r['highest_grade'] === null ? null : ($grades[$r['highest_grade']] ?? $r['highest_grade']), $r['heard_from'] === null ? null : ($heard[$r['heard_from']] ?? $r['heard_from']), $r['note'],
                 ]));
             }
             fclose($out);
