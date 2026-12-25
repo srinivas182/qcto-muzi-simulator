@@ -3,7 +3,13 @@
 # One image runs the app (HTTPS + web + API), the queue worker and the scheduler.
 name: simuwork
 
+# OPS-1 (25 Dec 2026): container logs are capped (3 files of 20 MB per service); before, they grew without limit.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 20m, max-file: '3' }
+
 x-app: &app
+  logging: *logging
   image: ${SIMUWORK_IMAGE:-simuwork}:${SIMUWORK_TAG:-latest}
   pull_policy: never # built on the server by deploy.sh
   env_file: .env.production
@@ -46,6 +52,7 @@ services:
   # P2c: runs learners' code (C++, and server re-checks). Reachable only by the app on the internal "sandbox"
   # network: no internet, no database, no secrets but its own token. Read-only, unprivileged, limited.
   runner:
+    logging: *logging
     image: ${SIMUWORK_IMAGE:-simuwork}-runner:${SIMUWORK_TAG:-latest}
     pull_policy: never
     environment:
@@ -62,6 +69,7 @@ services:
     restart: unless-stopped
 
   postgres:
+    logging: *logging
     image: postgres:16
     environment:
       POSTGRES_USER: postgres
@@ -81,6 +89,7 @@ services:
     restart: unless-stopped
 
   redis:
+    logging: *logging
     image: redis:7
     command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?set REDIS_PASSWORD in .env.production}']
     volumes: [redis:/data]

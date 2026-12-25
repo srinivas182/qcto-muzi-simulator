@@ -171,6 +171,17 @@ Every 5 minutes, `./deploy.sh monitor` checks:
 
 Problems are emailed to `ALERT_EMAIL`, at most once an hour per problem. Without SMTP, alerts only reach `backups/monitor.log`.
 
+### Disk space (OPS-1, 25 Dec 2026)
+
+`./deploy.sh cleanup` frees disk space and also runs after every update and every nightly backup. It keeps the running
+release and the one before it (for rollback), the build cache of the last 3 days, the last 5 pre-deploy dumps and the
+nightly backups (7 days). It removes older release images, older build cache and very long `monitor.log` /
+`backup.log` files. It never touches the database, uploads, volumes or running containers. Container logs are capped at
+3 × 20 MB per service (applied when a service is next recreated, for example on the next update).
+
+If the 85% disk alert still comes: `docker system df` and `sudo du -xh / --max-depth=2 | sort -h | tail -20` show
+what is using the space. On a shared server (for example with CloudPanel sites) the other sites count too.
+
 ## 8. Check after deploying
 
 1. `https://admin.muzhi.co.za/up` returns 200, and `./deploy.sh check` says **All checks passed**.
