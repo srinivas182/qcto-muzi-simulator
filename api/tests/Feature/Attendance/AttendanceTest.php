@@ -11,6 +11,7 @@ use App\Learning\ActivityCatalogue;
 use App\Models\Attempt;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
+use App\Models\AuditLog;
 use App\Models\Centre;
 use App\Models\Cohort;
 use App\Models\CourseAssessment;
@@ -19,12 +20,14 @@ use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
 use App\Models\ProgrammeVersion;
+use App\Notifications\CheckInPhoneApproved;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -413,8 +416,16 @@ final class AttendanceTest extends AccessTestCase
         $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->assertUnprocessable()->assertJsonPath('errors.device.0', 'pending');
         $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertJsonPath('data.phone_requests', 1)->assertJsonPath('data.rows.0.phone', 'pending');
         $this->fresh()->postJson($this->url("/attendance-devices/{$phone[0]}/decide"), ['approve' => true], $this->bearer($this->sipho[0]))->assertForbidden();
+        Notification::fake();
         $this->fresh()->postJson($this->url("/attendance-devices/{$phone[0]}/decide"), ['approve' => true], $this->bearer($this->facilitator))->assertOk();
         $this->assertAudited('attendance.phone_approved');
+        // OB-14: the learner is told by SMS or WhatsApp and by email that the phone is approved.
+        Notification::assertSentOnDemand(CheckInPhoneApproved::class, fn (CheckInPhoneApproved $n) => $n->firstName === 'Sipho' && str_ends_with($n->url, '/learn/check-in'));
+        $this->assertAudited('attendance.phone_approved_notice');
+        $sent = app(TenantContext::class)->runAs(null, fn () => AuditLog::query()->where('action', 'attendance.phone_approved_notice')->latest('created_at')->firstOrFail()->meta, platform: true);
+        app(TenantContext::class)->clear();
+        $this->assertContains('email', (array) ($sent['sent'] ?? []));
+        $this->assertCount(2, (array) ($sent['sent'] ?? []));
 
         // A wrong code or a forged signature fails; the real phone with the code on screen checks in.
         $this->door($id, $phone, 'in', ['code' => '000000'])->assertUnprocessable()->assertJsonValidationErrors('code');

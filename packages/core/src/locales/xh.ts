@@ -6263,6 +6263,16 @@ const xh: Messages = {
   'team.v.email': "Faka idilesi ye-imeyile efana ne-igama@umzekelo.com.",
   'team.v.emailNeeded': "Isimemo siya kule dilesi ye-imeyile.",
   'apl.idShort': "ID",
+  'ph.approvedTitle': "Ifowuni yakho yokungena iphunyeziwe",
+  'ph.approvedBody': "Eklasini, skena ikhowudi esesikrinini ukuze ungene. Sikuthumelele nomyalezo.",
+  'ph.thisPhoneName': "ifowuni yakho",
+  'ph.stApproved': "Iphunyeziwe",
+  'ph.stWaiting': "Ilinde ukuphunyezwa",
+  'ph.stNone': "Ayibhaliswanga",
+  'ph.acctApproved': "{phone} iphunyezwe ngo-{date}. Yisebenzise ukuskena ikhowudi yeklasi.",
+  'ph.acctWaiting': "Ubhalise ifowuni ngo-{date}. Umfasiliteyitha wakho uya kuyiphumeza eklasini.",
+  'ph.acctNone': "Bhalisa ifowuni oza nayo eklasini, ukuze ungene ngokuskena ikhowudi yeklasi.",
+  'ph.acctOpen': "Vula ukungena",
 };
 
 export default xh;

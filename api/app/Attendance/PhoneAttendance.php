@@ -42,7 +42,7 @@ final class PhoneAttendance
     /** How long an "I'm still here" check stays open. */
     public const PING_MINUTES = 3;
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly PhoneApprovedNotice $notice) {}
 
     /**
      * A signed-in learner asks to register this phone. It waits for a facilitator's approval.
@@ -93,6 +93,9 @@ final class PhoneAttendance
             ]);
         });
         $this->audit->record($approve ? 'attendance.phone_approved' : 'attendance.phone_removed', $device, null, ['learner' => $device->learner_id, 'note' => $note], $by);
+        if ($approve) {
+            $this->notice->send($device); // OB-14: tell the learner (SMS or WhatsApp, and email)
+        }
 
         return $device;
     }

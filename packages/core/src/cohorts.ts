@@ -105,7 +105,7 @@ export interface LearnEnrolment {
 }
 
 export interface LearnHomeData {
-  learner: { name: string; qcto_missing: number; reminders?: boolean } | null;
+  learner: { name: string; qcto_missing: number; reminders?: boolean; check_in_phone?: { status: 'active' | 'pending'; label: string | null; at: string } | null } | null; // check_in_phone: OB-14
   enrolments: LearnEnrolment[];
 }
 
