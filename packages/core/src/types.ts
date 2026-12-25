@@ -52,6 +52,8 @@ export interface Session {
   navigation: NavItem[];
   /** Test servers only: one-time codes are fixed and not sent (banner for staff and HQ). */
   otp_test_mode?: boolean;
+  /** SEC-1d: two-step sign-in, once HQ requires it (null in a support view). */
+  two_step?: { required: boolean; set_up: boolean; deadline: string | null; blocked: boolean } | null;
   /** CS-2: the centres this staff member works in (for the centre picker; empty for learners). */
   centres?: { id: string; name: string }[];
   tenant: { id: string; name: string; slug: string; status?: ProviderStatus; on_hold?: boolean; branding: Branding } | null;

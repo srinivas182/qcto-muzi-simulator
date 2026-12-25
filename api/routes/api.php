@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Access\AuditController;
 use App\Http\Controllers\Api\V1\Access\BrandingController;
 use App\Http\Controllers\Api\V1\Access\RoleController;
 use App\Http\Controllers\Api\V1\Access\SupportSessionController;
+use App\Http\Controllers\Api\V1\Access\TwoStepTeamController;
 use App\Http\Controllers\Api\V1\Access\UserRoleController;
 use App\Http\Controllers\Api\V1\Apply\ContractController;
 use App\Http\Controllers\Api\V1\Apply\InterviewController;
@@ -75,6 +76,7 @@ use App\Http\Controllers\Api\V1\Platform\SetupController;
 use App\Http\Controllers\Api\V1\Platform\SpeechSettingsController;
 use App\Http\Controllers\Api\V1\Platform\TestCodesController;
 use App\Http\Controllers\Api\V1\Platform\TrainerPresenterAdminController;
+use App\Http\Controllers\Api\V1\Platform\TwoStepSettingController;
 use App\Http\Controllers\Api\V1\PresenterTrialReviewController;
 use App\Http\Controllers\Api\V1\Programmes\CatalogueController;
 use App\Http\Controllers\Api\V1\Programmes\CoverageController;
@@ -142,6 +144,7 @@ $authRoutes = function (bool $platform): void {
         Route::post('/auth/secure-account', SecureAccountController::class)->middleware('throttle:10,1')->name('auth.secure'); // SEC-1a
         Route::post('/auth/passkey/options', [PasskeyController::class, 'signInOptions'])->middleware('throttle:20,1')->name('auth.passkey.options'); // SEC-1c
         Route::post('/auth/passkey', [PasskeyController::class, 'signIn'])->middleware('throttle:10,1')->name('auth.passkey'); // SEC-1c
+        Route::post('/auth/device-check', [LoginController::class, 'deviceCheck'])->middleware('throttle:10,1')->name('auth.device-check'); // SEC-1d option A
         Route::post('/auth/two-factor/challenge', [LoginController::class, 'twoFactor'])->name('auth.two-factor.challenge');
         Route::post('/auth/password/forgot', [PasswordResetController::class, 'forgot'])->name('auth.password.forgot');
         Route::post('/auth/password/reset', [PasswordResetController::class, 'reset'])->name('auth.password.reset');
@@ -193,6 +196,9 @@ $accessRoutes = function (bool $platform): void {
     Route::get('/roles/{role}/preview', [RoleController::class, 'preview'])->middleware($view)->name('roles.preview');
     Route::get('/users/{user}/roles', [UserRoleController::class, 'show'])->middleware($view)->name('users.roles.show');
     Route::put('/users/{user}/roles', [UserRoleController::class, 'update'])->middleware($platform ? $manage : 'permission:staff.manage')->name('users.roles.update');
+    // SEC-1d: who still has to set up two-step sign-in, and the reset for a lost phone.
+    Route::get('/two-step/team', [TwoStepTeamController::class, 'index'])->middleware($platform ? $manage : 'permission:staff.manage')->name('two-step.team');
+    Route::post('/users/{user}/two-step/reset', [TwoStepTeamController::class, 'reset'])->whereUuid('user')->middleware([$platform ? $manage : 'permission:staff.manage', 'throttle:10,1'])->name('users.two-step.reset');
 };
 
 Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $accessRoutes, $assistantRoutes): void {
@@ -269,7 +275,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
 
         $authRoutes(false);
 
-        Route::middleware(['auth:sanctum', 'active', 'consented', 'provider.open'])->group(function () use ($accessRoutes, $assistantRoutes): void {
+        Route::middleware(['auth:sanctum', 'active', 'consented', 'provider.open', 'two_step'])->group(function () use ($accessRoutes, $assistantRoutes): void {
             $accessRoutes(false);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_tenant')->name('audit.index');
@@ -463,6 +469,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:learners.view')->group(function (): void {
                 Route::get('/learners', [LearnerController::class, 'index'])->name('learners.index');
                 Route::get('/learners/{learner}', [LearnerController::class, 'show'])->whereUuid('learner')->name('learners.show');
+                Route::post('/learners/{learner}/new-phone-code', [LearnerController::class, 'newPhoneCode'])->whereUuid('learner')->middleware(['permission:learners.manage|attendance.mark', 'throttle:20,1'])->name('learners.new-phone-code'); // SEC-1d
                 Route::get('/enrolments/{enrolment}/logbook', [LogbookController::class, 'show'])->whereUuid('enrolment')->name('enrolments.logbook');
             });
             Route::get('/mentor-days', [MentorController::class, 'accountDays'])->middleware('permission:attendance.confirm_workplace')->name('mentor-days.index');
@@ -724,7 +731,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
     Route::prefix('platform')->name('platform.')->middleware('platform')->group(function () use ($authRoutes, $accessRoutes, $assistantRoutes): void {
         $authRoutes(true);
 
-        Route::middleware(['auth:sanctum', 'platform.staff', 'active'])->group(function () use ($accessRoutes, $assistantRoutes): void {
+        Route::middleware(['auth:sanctum', 'platform.staff', 'active', 'two_step'])->group(function () use ($accessRoutes, $assistantRoutes): void {
             $accessRoutes(true);
             $assistantRoutes();
             Route::get('/audit', [AuditController::class, 'index'])->middleware('permission:audit.view_all')->name('audit.index');
@@ -780,6 +787,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/presenter-trials/link', [PresenterTrialController::class, 'link'])->middleware('throttle:10,1')->name('presenter-trials.link');
                 Route::post('/presenter-trials/{trial}/upload', [PresenterTrialController::class, 'upload'])->whereUuid('trial')->middleware('throttle:20,1')->name('presenter-trials.upload');
                 Route::delete('/presenter-trials/{trial}', [PresenterTrialController::class, 'destroy'])->whereUuid('trial')->name('presenter-trials.destroy');
+                Route::get('/settings/two-step', [TwoStepSettingController::class, 'show'])->name('settings.two-step.show'); // SEC-1d
+                Route::put('/settings/two-step', [TwoStepSettingController::class, 'update'])->middleware('throttle:10,1')->name('settings.two-step.update');
                 Route::get('/settings/test-codes', [TestCodesController::class, 'show'])->name('settings.test-codes.show'); // OPS-1
                 Route::put('/settings/test-codes', [TestCodesController::class, 'update'])->middleware('throttle:10,1')->name('settings.test-codes.update');
                 Route::get('/settings/address', [AddressSettingsController::class, 'show'])->name('settings.address.show'); // address lookup

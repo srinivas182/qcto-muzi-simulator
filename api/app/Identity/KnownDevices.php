@@ -52,6 +52,17 @@ final class KnownDevices
         return hash('sha256', 'name:'.$client.':'.$plain);
     }
 
+    /** SEC-1d: whether this sign-in is on a phone or browser this person has not used in the last 90 days (never on the first sign-in). */
+    public function isNew(User $user, string $name, string $client, ?string $deviceId): bool
+    {
+        if ($user->last_login_at === null && ! UserDevice::query()->where('user_id', $user->id)->exists()) {
+            return false;
+        }
+        $device = UserDevice::query()->where('user_id', $user->id)->where('device_key', self::key($deviceId, $name, $client))->first();
+
+        return $device === null || $device->last_seen_at->lt(now()->subDays(self::FORGET_AFTER_DAYS));
+    }
+
     /** Record a sign-in; alerts when the device is new for this person. */
     public function signedIn(User $user, string $name, string $client, ?string $deviceId, ?string $ip, string $baseUrl): void
     {

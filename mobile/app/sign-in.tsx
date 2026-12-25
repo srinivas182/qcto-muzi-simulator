@@ -8,7 +8,7 @@ import { mobileClient, saveTrust, useAuth, type TokenResponse } from '../src/lib
 import { useI18n } from '../src/lib/i18n';
 import { AcademyMark, Button, Field, haptics, radius, Screen, space, T, useTheme } from '../src/ui';
 
-type Step = 'phone' | 'code' | 'email' | 'two-factor';
+type Step = 'phone' | 'code' | 'email' | 'two-factor' | 'new-phone'; // 'new-phone': SEC-1d option A
 
 export default function SignIn() {
   const { t } = useI18n();
@@ -22,6 +22,9 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [challenge, setChallenge] = useState('');
+  const [birth, setBirth] = useState(''); // SEC-1d: a learner on a new phone types DD/MM/YYYY, or a code from the facilitator
+  const [hasBirth, setHasBirth] = useState(false);
+  const [byCode, setByCode] = useState(false);
   const [testCode, setTestCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -42,6 +45,14 @@ export default function SignIn() {
 
   const finish = async (r: TokenResponse) => {
     if (r.trust_token) await saveTrust(email || phone, r.trust_token);
+    if (r.device_check_required && r.challenge_token) {
+      setChallenge(r.challenge_token);
+      setHasBirth(r.has_birth_date === true);
+      setByCode(r.has_birth_date !== true);
+      setCode('');
+      setStep('new-phone');
+      return;
+    }
     if (r.two_factor_required && r.challenge_token) {
       setChallenge(r.challenge_token);
       setCode('');
@@ -66,12 +77,17 @@ export default function SignIn() {
       });
     if (step === 'code') return run(async () => finish(await api('/auth/otp/verify', { method: 'POST', body: { phone, code, ...mobileClient(phone) } })));
     if (step === 'email') return run(async () => finish(await api('/auth/login', { method: 'POST', body: { email, password, ...mobileClient(email) } })));
+    if (step === 'new-phone') {
+      const d = birth.replace(/\D/g, ''); // DDMMYYYY
+      const body = byCode ? { class_code: code } : { date_of_birth: `${d.slice(4, 8)}-${d.slice(2, 4)}-${d.slice(0, 2)}` };
+      return run(async () => finish(await api('/auth/device-check', { method: 'POST', body: { challenge_token: challenge, ...body } })));
+    }
     return run(async () => finish(await api('/auth/two-factor/challenge', { method: 'POST', body: { challenge_token: challenge, code, remember: true } })));
   };
 
-  const general = error && !Object.keys(error.errors).length ? error.message : error?.field('account') ?? error?.field('challenge_token');
+  const general = error && !Object.keys(error.errors).length ? error.message : error?.field('account') ?? error?.field('challenge_token') ?? error?.field('check');
   const codeStep = step === 'code' || step === 'two-factor';
-  const disabled = codeStep ? code.length < 6 : step === 'phone' ? phone.trim().length < 9 : !email || !password;
+  const disabled = step === 'new-phone' ? (byCode ? code.length < 6 : birth.replace(/\D/g, '').length !== 8) : codeStep ? code.length < 6 : step === 'phone' ? phone.trim().length < 9 : !email || !password;
 
   return (
     <Screen
@@ -86,8 +102,8 @@ export default function SignIn() {
           </View>
         </View>
       }
-      title={step === 'two-factor' ? t('auth.twoFactorTitle') : t('auth.welcome')}
-      subtitle={step === 'two-factor' ? t('auth.twoFactorBody') : step === 'code' ? t('auth.codeSent', { to: sentTo }) : t('auth.subtitle', { name: academy?.branding.display_name ?? '' })}
+      title={step === 'new-phone' ? t('nph.title') : step === 'two-factor' ? t('auth.twoFactorTitle') : t('auth.welcome')}
+      subtitle={step === 'new-phone' ? t('nph.body') : step === 'two-factor' ? t('auth.twoFactorBody') : step === 'code' ? t('auth.codeSent', { to: sentTo }) : t('auth.subtitle', { name: academy?.branding.display_name ?? '' })}
       bottom={
         <View style={{ gap: space.sm }}>
           <Button title={step === 'phone' ? t('auth.sendCode') : t('auth.signIn')} onPress={() => void submit()} loading={busy} disabled={disabled} />
@@ -137,6 +153,16 @@ export default function SignIn() {
         <Pressable accessibilityRole="button" onPress={() => setCode(testCode)} style={{ backgroundColor: '#FFF4DC', borderRadius: radius.md, padding: space.sm }}>
           <T variant="caption" style={{ color: '#6B4A00' }}>{t('auth.testCode', { code: testCode })} · {t('auth.testCodeUse')}</T>
         </Pressable>
+      )}
+      {step === 'new-phone' && (
+        <>
+          {byCode ? (
+            <Field label={t('nph.code')} hint={t('nph.codehint')} keyboardType="number-pad" maxLength={6} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} />
+          ) : (
+            <Field label={t('nph.birthdmy')} keyboardType="numbers-and-punctuation" placeholder="17/05/2004" maxLength={10} value={birth} onChangeText={setBirth} />
+          )}
+          {hasBirth && <Button variant="ghost" title={byCode ? t('nph.usebirth') : t('nph.usecode')} onPress={() => { setByCode(!byCode); setError(null); }} />}
+        </>
       )}
       {step === 'email' && (
         <>

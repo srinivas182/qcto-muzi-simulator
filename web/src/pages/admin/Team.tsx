@@ -4,6 +4,7 @@ import { Building2, Copy, MailCheck, MailX, Pencil, Send, UserPlus } from 'lucid
 import { Badge, Button, Card, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { TwoStepResetButton, TwoStepTeamCard } from '../../components/security/TwoStepTeam';
 
 type Centre = { id: string; name: string };
 type Person = { id: string; name: string; email: string | null; phone: string | null; joined: boolean; roles: { key: string; name: string }[]; centres: Centre[] | null };
@@ -39,6 +40,7 @@ export default function Team() {
       <PageHeader title={t('team.title')} lead={t('team.lead')} actions={<Button icon={<UserPlus className="size-4" />} disabled={!d} onClick={() => setEdit('new')}>{t('team.invite')}</Button>} />
       {!d ? <Skeleton className="h-48 rounded-2xl" /> : (
         <div className="space-y-6">
+          <TwoStepTeamCard />
           {d.invited.length > 0 && (
             <Card className="p-5" role="region" aria-label={t('team.invited')}>
               <h2 className="text-[15px] font-bold text-ink">{t('team.invited')}</h2>
@@ -71,6 +73,7 @@ export default function Team() {
                     {p.roles.map((r) => <Badge key={r.key}>{r.name}</Badge>)}
                     <span className="inline-flex items-center gap-1 text-muted"><Building2 className="size-3.5" aria-hidden />{where(p.centres)}</span>
                     {!p.joined && <Badge tone="warning">{t('team.notJoined')}</Badge>}
+                    {p.joined && <TwoStepResetButton id={p.id} name={p.name} />}
                     <Button variant="ghost" size="sm" aria-label={t('team.change', { name: p.name })} icon={<Pencil className="size-3.5" />} onClick={() => setEdit(p)} />
                   </span>
                 </div>

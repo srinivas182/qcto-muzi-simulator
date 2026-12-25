@@ -27,6 +27,7 @@ Schedule::command('reports:digest')->weeklyOn(1, '07:10')->timezone('Africa/Joha
 Schedule::command('attendance:purge-selfies')->dailyAt('02:40')->withoutOverlapping(); // POPIA retention (Sprint 8.1)
 Schedule::command('applications:purge')->dailyAt('02:50')->withoutOverlapping(); // POPIA retention (Sprint 10)
 Schedule::job(new WarmHeyGenCatalogue)->cron('17 */12 * * *')->withoutOverlapping(); // P3: HeyGen's presenter library, ready for the picker
+Schedule::command('two-step:remind')->dailyAt('08:05')->timezone('Africa/Johannesburg')->withoutOverlapping(); // SEC-1d: daily reminder during the grace period
 Schedule::command('projects:remind')->dailyAt('07:20')->timezone('Africa/Johannesburg')->withoutOverlapping(); // U7-2a: SETA dates 14 and 3 days ahead
 Schedule::command('presenters:expire')->dailyAt('02:55')->withoutOverlapping(); // POPIA: consent end dates (Sprint A4)
 

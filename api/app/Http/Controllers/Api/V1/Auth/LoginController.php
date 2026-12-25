@@ -130,6 +130,18 @@ final class LoginController extends Controller
         return $phone;
     }
 
+    /** SEC-1d option A: a learner on a new phone confirms their date of birth or a code from their facilitator. */
+    public function deviceCheck(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'challenge_token' => ['required', 'string', 'max:100'],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d'],
+            'class_code' => ['nullable', 'string', 'max:12'],
+        ]);
+
+        return response()->json($this->auth->completeDeviceCheck($data['challenge_token'], $data['date_of_birth'] ?? null, $data['class_code'] ?? null));
+    }
+
     /** @return array{0: string, 1: string, 2: string|null, 3: string|null} device name, client type, the device's own id (SEC-1a) and its trust value (SEC-1b) */
     private function device(Request $request): array
     {

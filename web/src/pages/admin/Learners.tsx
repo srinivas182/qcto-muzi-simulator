@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { CheckCircle2, Copy, Eye, FileUp, MessageCircle, Plus, Search, Send, UserMinus, UserPlus, Users, KeyRound } from 'lucide-react';
+import { CheckCircle2, Copy, Eye, FileUp, MessageCircle, Plus, Search, Send, Smartphone, UserMinus, UserPlus, Users, KeyRound } from 'lucide-react';
 import { checkSaId, HOME_LANGUAGES, type ImportReport, type LearnerItem, type LearnerStatus, type QctoDetails, intlLocale } from '@simuwork/core';
 import type { MessageKey } from '@simuwork/core/locales/en';
 import { Badge, Button, Card, cx, Drawer, EmptyState, Field, inputClass, PageHeader, Skeleton, Switch, useToast } from '../../components/ui';
@@ -98,7 +98,7 @@ export default function Learners() {
 
       <AddLearner open={adding} onClose={() => setAdding(false)} />
       <ImportLearners open={importing} onClose={() => setImporting(false)} />
-      <LearnerDrawer learner={open} manage={manage} reveal={can(session, 'learners.reveal_id')} onClose={() => setOpenId(null)} />
+      <LearnerDrawer learner={open} manage={manage} reveal={can(session, 'learners.reveal_id')} phoneCode={manage || can(session, 'attendance.mark')} onClose={() => setOpenId(null)} />
     </div>
   );
 }
@@ -164,7 +164,7 @@ function AddLearner({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-function LearnerDrawer({ learner, manage, reveal, onClose }: { learner: LearnerItem | null; manage: boolean; reveal: boolean; onClose: () => void }) {
+function LearnerDrawer({ learner, manage, reveal, phoneCode, onClose }: { learner: LearnerItem | null; manage: boolean; reveal: boolean; phoneCode: boolean; onClose: () => void }) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -185,6 +185,13 @@ function LearnerDrawer({ learner, manage, reveal, onClose }: { learner: LearnerI
   const status = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) => api(`/learners/${id}/status`, { method: 'POST', body: { active } }),
     onSuccess: done,
+    onError: (e) => toast(firstError(e, t('common.error')), 'error'),
+  });
+  // SEC-1d option A: a learner on a new phone with no birth date on file signs in with a code from their facilitator.
+  const [newPhone, setNewPhone] = useState<{ id: string; code: string; minutes: number } | null>(null);
+  const phone = useMutation({
+    mutationFn: (id: string) => api<{ data: { code: string; minutes: number } }>(`/learners/${id}/new-phone-code`, { method: 'POST' }),
+    onSuccess: (r, id) => setNewPhone({ id, ...r.data }),
     onError: (e) => toast(firstError(e, t('common.error')), 'error'),
   });
   const revealId = useMutation({
@@ -219,6 +226,18 @@ function LearnerDrawer({ learner, manage, reveal, onClose }: { learner: LearnerI
       <QctoSummary learner={learner} manage={manage} />
       <AttendanceSummary id={learner.id} />
 
+      {phoneCode && learner.status === 'active' && (
+        <div className="mt-6 rounded-xl border border-line p-3" data-new-phone-code>
+          {newPhone?.id === learner.id ? (
+            <p className="text-[14px] text-ink" role="status">{t('acct.phoneCodeShow', { minutes: newPhone.minutes })} <span className="ml-1 font-mono text-[18px] font-bold tracking-widest">{newPhone.code}</span></p>
+          ) : (
+            <>
+              <p className="mb-2 text-[13px] text-muted">{t('acct.phoneCodeLead')}</p>
+              <Button variant="secondary" size="sm" icon={<Smartphone className="size-4" />} loading={phone.isPending} onClick={() => phone.mutate(learner.id)}>{t('acct.phoneCodeBtn')}</Button>
+            </>
+          )}
+        </div>
+      )}
       {manage && (
         <div className="mt-6 space-y-3">
           {learner.status === 'invited' && (

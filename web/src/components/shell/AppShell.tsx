@@ -188,7 +188,7 @@ function SupportBanner({ session }: { session: Session }) {
 }
 
 export function AppShell({ session }: { session: Session }) {
-  const { t, tx } = useI18n();
+  const { t, tx, locale } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const signOut = useSignOut();
@@ -343,12 +343,18 @@ export function AppShell({ session }: { session: Session }) {
           </div>
         </header>
         {session.otp_test_mode && !learnerOnly && <div role="status" className="bg-[#FFF4DC] px-4 py-1.5 text-center text-[12px] font-semibold text-[#6B4A00]">{t('auth.testModeOn')}</div>}
+        {/* SEC-1d: during the grace period, a reminder with the date; after it, only My account until it is set up. */}
+        {staffReady && session.two_step?.required && !session.two_step.set_up && !session.two_step.blocked && session.two_step.deadline && (
+          <div role="status" className="bg-[#FFF4DC] px-4 py-1.5 text-center text-[12.5px] font-semibold text-[#6B4A00]">
+            {t('sec.graceBanner', { date: new Date(session.two_step.deadline).toLocaleDateString(intlLocale(locale), { dateStyle: 'medium' }) })} <NavLink to="/account" className="underline">{t('sec.setUpNow')}</NavLink>
+          </div>
+        )}
 
         <main id="main" tabIndex={-1} className={cx('mx-auto w-full flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9', learnerOnly ? 'max-w-[1240px] [--sw-dock:calc(4.4rem+env(safe-area-inset-bottom))] lg:[--sw-dock:0px]' : 'max-w-[1440px]')}>
           {/* U1-2: staff screens wait for the staff text (a few KB, loaded once) so no raw keys flash. */}
-          {learnerOnly || items.length === 0 || staffReady ? <AccessGuard session={session} /> : <div aria-busy="true" className="h-64 animate-pulse rounded-2xl bg-surface-2" />}
+          {session.two_step?.blocked && !location.pathname.startsWith('/account') && staffReady ? <TwoStepGate /> : learnerOnly || items.length === 0 || staffReady ? <AccessGuard session={session} /> : <div aria-busy="true" className="h-64 animate-pulse rounded-2xl bg-surface-2" />}
         </main>
-        {(learnerOnly || staffReady) && <Tour session={session} />}
+        {(learnerOnly || staffReady) && !session.two_step?.blocked && <Tour session={session} />}
       </div>
 
       {learnerOnly && (
@@ -404,4 +410,16 @@ function HomeHint({ session }: { session: Session }) {
     if (location.pathname === '/') navigate(homePath(session), { replace: true });
   }, [location.pathname, navigate, session]);
   return null;
+}
+
+/** SEC-1d: after the grace period, staff without two-step sign-in can only reach My account. */
+function TwoStepGate() {
+  const { t } = useI18n();
+  return (
+    <div role="alert" className="mx-auto max-w-lg rounded-2xl border border-line bg-surface p-6 text-center" data-two-step-gate>
+      <h1 className="text-[18px] font-bold text-ink">{t('sec.gateTitle')}</h1>
+      <p className="mt-2 text-[14.5px] text-muted">{t('sec.gateBody')}</p>
+      <NavLink to="/account" className="mt-5 inline-flex rounded-xl bg-brand px-5 py-2.5 text-[15px] font-semibold text-white">{t('sec.setUpNow')}</NavLink>
+    </div>
+  );
 }

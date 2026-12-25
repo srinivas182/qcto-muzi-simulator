@@ -5,6 +5,7 @@ import type { Role } from '@simuwork/core';
 import { Badge, Button, Card, Drawer, Field, inputClass, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { TwoStepResetButton, TwoStepTeamCard } from '../../components/security/TwoStepTeam';
 
 /**
  * Sprint V1b: the HQ team on the Roles & staff page. HQ admins see who has HQ access and invite people by email,
@@ -40,6 +41,7 @@ export function HqTeam({ roles }: { roles: Role[] }) {
         </div>
         <Button size="sm" icon={<MailPlus className="size-4" />} onClick={() => setOpen(true)}>{t('hqt.invite')}</Button>
       </div>
+      <div className="mb-3"><TwoStepTeamCard prefix="/platform" /></div>
       <Card className="divide-y divide-line">
         {(team.data ?? []).map((m) => (
           <div key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -49,7 +51,7 @@ export function HqTeam({ roles }: { roles: Role[] }) {
               <span className="block truncate text-[12px] text-muted">{m.email}</span>
             </span>
             <span className="flex flex-wrap gap-1.5">{m.roles.map((r) => <Badge key={r.key} tone="brand">{r.name}</Badge>)}</span>
-            {m.joined ? <Badge tone="success">{t('hqt.joined')}</Badge> : (
+            {m.joined ? <><Badge tone="success">{t('hqt.joined')}</Badge><TwoStepResetButton id={m.id} name={m.name} prefix="/platform" /></> : (
               <>
                 <Badge tone="warning">{t('hqt.invitedBadge')}</Badge>
                 <Button size="sm" variant="ghost" icon={<Send className="size-3.5" />} loading={resend.isPending && resend.variables?.id === m.id} onClick={() => resend.mutate(m)}>{t('hqt.resend')}</Button>
