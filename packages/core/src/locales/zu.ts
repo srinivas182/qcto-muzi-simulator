@@ -6189,6 +6189,19 @@ const zu: Messages = {
   'auth.trustDeviceHint': "Ngeke ucelwe ikhodi kule divayisi kuze kube yileso sikhathi. Ungayikhethi kukhompyutha esetshenziswa abaningi.",
   'acct.devicesTrustNote': "Ukuphuma kuyo yonke enye indawo kuyayeka nokuthemba amadivayisi akho, ngakho ngalinye lizocela ikhodi yakho futhi.",
   'auth.trustDeviceHq': "Themba le divayisi izinsuku eziyi-7",
+  'auth.passkeySignIn': "Ngena nge-passkey",
+  'auth.passkeyCancelled': "I-passkey ayisetshenziswanga. Zama futhi, noma ungene ngenye indlela.",
+  'acct.passkeys': "Ama-passkey",
+  'acct.passkeyEasiest': "Kulula kakhulu",
+  'acct.passkeysHint': "Ngena ngobuso bakho, isigxivizo somunwe noma ukhiye wesikrini sefoni yakho. Ayikho iphasiwedi nekhodi. Isebenza kuleli kheli kuphela.",
+  'acct.passkeyName': "Igama le-passkey",
+  'acct.passkeyDefault': "Ifoni yami",
+  'acct.passkeyAdd': "Engeza i-passkey",
+  'acct.passkeyAdded': "I-passkey yengeziwe. Ngokuzayo, khetha \"Ngena nge-passkey\".",
+  'acct.passkeyAddedOn': "Yengezwe {when}",
+  'acct.passkeyRemove': "Susa",
+  'acct.passkeyRemoved': "I-passkey isusiwe.",
+  'acct.passkeyCancelled': "Ayikho i-passkey eyenziwe. Zama futhi lapho idivayisi yakho icela.",
 };
 
 export default zu;

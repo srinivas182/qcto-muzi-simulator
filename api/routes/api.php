@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\Attendance\PhoneController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
+use App\Http\Controllers\Api\V1\Auth\PasskeyController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\SecureAccountController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
@@ -139,6 +140,8 @@ $authRoutes = function (bool $platform): void {
         }
         Route::post('/auth/login', [LoginController::class, 'password'])->name('auth.login');
         Route::post('/auth/secure-account', SecureAccountController::class)->middleware('throttle:10,1')->name('auth.secure'); // SEC-1a
+        Route::post('/auth/passkey/options', [PasskeyController::class, 'signInOptions'])->middleware('throttle:20,1')->name('auth.passkey.options'); // SEC-1c
+        Route::post('/auth/passkey', [PasskeyController::class, 'signIn'])->middleware('throttle:10,1')->name('auth.passkey'); // SEC-1c
         Route::post('/auth/two-factor/challenge', [LoginController::class, 'twoFactor'])->name('auth.two-factor.challenge');
         Route::post('/auth/password/forgot', [PasswordResetController::class, 'forgot'])->name('auth.password.forgot');
         Route::post('/auth/password/reset', [PasswordResetController::class, 'reset'])->name('auth.password.reset');
@@ -158,6 +161,10 @@ $authRoutes = function (bool $platform): void {
         Route::post('/auth/email/code', [SignInMethodsController::class, 'emailCode'])->middleware('throttle:6,1')->name('auth.email.code');
         Route::put('/auth/email', [SignInMethodsController::class, 'email'])->middleware('throttle:10,1')->name('auth.email.set');
         Route::post('/auth/sessions/sign-out-others', [AccountController::class, 'signOutOthers'])->name('auth.sessions.others'); // SEC-1a
+        Route::get('/auth/passkeys', [PasskeyController::class, 'index'])->name('auth.passkeys'); // SEC-1c
+        Route::post('/auth/passkeys/options', [PasskeyController::class, 'options'])->middleware('throttle:10,1')->name('auth.passkeys.options');
+        Route::post('/auth/passkeys', [PasskeyController::class, 'store'])->middleware('throttle:10,1')->name('auth.passkeys.store');
+        Route::delete('/auth/passkeys/{id}', [PasskeyController::class, 'destroy'])->name('auth.passkeys.destroy');
         Route::delete('/auth/sessions/{id}', [AccountController::class, 'revokeSession'])->name('auth.sessions.revoke');
         Route::post('/auth/two-factor', [TwoFactorController::class, 'enable'])->name('auth.two-factor.enable');
         Route::post('/auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('auth.two-factor.confirm');

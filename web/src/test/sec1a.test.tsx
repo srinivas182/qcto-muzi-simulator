@@ -76,4 +76,33 @@ describe('SEC-1a sign-in protection', () => {
     await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/auth/two-factor/challenge') && body(i).remember === true)).toBe(true));
     await waitFor(() => expect(JSON.parse(localStorage.getItem('sw.trust') ?? '{}')['nomsa@example.com']).toBe('trust-abc'));
   });
+
+  it('SEC-1c: signs in with a passkey, no password or code', async () => {
+    const buf = (n: number) => new Uint8Array([n, n + 1, n + 2]).buffer;
+    vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {});
+    Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: vi.fn(async () => ({ rawId: buf(1), response: { clientDataJSON: buf(2), authenticatorData: buf(3), signature: buf(4) } })), create: vi.fn() } });
+    const calls = mockApi({
+      '/auth/passkey/options': { data: { challenge_id: 'c1', options: { publicKey: { challenge: 'AQID', rpId: 'localhost', userVerification: 'required' } } } },
+      '/auth/passkey': { token: 't' },
+    });
+    renderAt('/sign-in');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with a passkey' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/auth/passkey') && body(i).challenge_id === 'c1' && body(i).id === 'AQID' && body(i).signature === 'BAUG')).toBe(true));
+  });
+
+  it('SEC-1c: adds a passkey on My account', async () => {
+    const buf = (n: number) => new Uint8Array([n, n, n]).buffer;
+    vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {});
+    Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: vi.fn(), create: vi.fn(async () => ({ rawId: buf(1), response: { clientDataJSON: buf(2), attestationObject: buf(3) } })) } });
+    const calls = mockApi({
+      '/auth/sign-in-methods': { data: { email: 'nomsa@example.com', phone: null, has_password: true } },
+      '/auth/sessions': { data: [] },
+      '/auth/passkeys': (init?: RequestInit) => (init?.method === 'POST' ? { data: { id: 'p1', name: 'Laptop' } } : { data: [] }),
+      '/auth/passkeys/options': { data: { publicKey: { challenge: 'AQID', rp: { id: 'localhost', name: 'SimuWork' }, user: { id: 'dQ', name: 'n', displayName: 'N' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] } } },
+    }, session({ permissions: ['learning.use'], navigation: nav('learn') }));
+    renderAt('/account');
+    fireEvent.change(await screen.findByLabelText('Name for this passkey'), { target: { value: 'Laptop' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+    await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).endsWith('/auth/passkeys') && (i as RequestInit).method === 'POST' && body(i).name === 'Laptop' && body(i).attestation_object === 'AwMD')).toBe(true));
+  });
 });

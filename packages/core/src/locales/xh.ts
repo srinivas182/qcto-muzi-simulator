@@ -6189,6 +6189,19 @@ const xh: Messages = {
   'auth.trustDeviceHint': "Akuyi kucelwa ikhowudi kwesi sixhobo de kube lelo xesha. Ungayicinezeli kwikhompyutha ekwabelwana ngayo.",
   'acct.devicesTrustNote': "Ukuphuma kuyo yonke enye indawo kukwayeka ukuthembela izixhobo zakho, ngoko nganye iza kucela ikhowudi yakho kwakhona.",
   'auth.trustDeviceHq': "Thembela esi sixhobo iintsuku ezisi-7",
+  'auth.passkeySignIn': "Ngena nge-passkey",
+  'auth.passkeyCancelled': "I-passkey ayisetyenziswanga. Zama kwakhona, okanye ungene ngenye indlela.",
+  'acct.passkeys': "Ii-passkey",
+  'acct.passkeyEasiest': "Kulula kakhulu",
+  'acct.passkeysHint': "Ngena ngobuso bakho, umnwe wakho okanye isitshixo sesikrini sefowuni yakho. Akukho gama lokugqitha nekhowudi. Isebenza kule dilesi kuphela.",
+  'acct.passkeyName': "Igama le-passkey",
+  'acct.passkeyDefault': "Ifowuni yam",
+  'acct.passkeyAdd': "Yongeza i-passkey",
+  'acct.passkeyAdded': "I-passkey yongeziwe. Ngexesha elizayo, khetha \"Ngena nge-passkey\".",
+  'acct.passkeyAddedOn': "Yongezwe {when}",
+  'acct.passkeyRemove': "Susa",
+  'acct.passkeyRemoved': "I-passkey isusiwe.",
+  'acct.passkeyCancelled': "Akukho passkey yenziwe. Zama kwakhona xa isixhobo sakho sicela.",
 };
 
 export default xh;

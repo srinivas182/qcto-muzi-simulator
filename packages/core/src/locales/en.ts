@@ -6187,6 +6187,19 @@ const en = {
   'auth.trustDeviceHint': "You will not be asked for a code on this device until then. Leave it off on a shared computer.",
   'acct.devicesTrustNote': "Signing out everywhere else also stops trusting your devices, so each asks for your code again.",
   'auth.trustDeviceHq': "Trust this device for 7 days",
+  'auth.passkeySignIn': "Sign in with a passkey",
+  'auth.passkeyCancelled': "The passkey was not used. Try again, or sign in another way.",
+  'acct.passkeys': "Passkeys",
+  'acct.passkeyEasiest': "Easiest",
+  'acct.passkeysHint': "Sign in with your face, fingerprint or your phone's screen lock. No password and no code. Works on this address only.",
+  'acct.passkeyName': "Name for this passkey",
+  'acct.passkeyDefault': "My phone",
+  'acct.passkeyAdd': "Add a passkey",
+  'acct.passkeyAdded': "Passkey added. Next time, choose \"Sign in with a passkey\".",
+  'acct.passkeyAddedOn': "Added {when}",
+  'acct.passkeyRemove': "Remove",
+  'acct.passkeyRemoved': "Passkey removed.",
+  'acct.passkeyCancelled': "No passkey was made. Try again when your device asks.",
 } as const;
 
 export type MessageKey = keyof typeof en;

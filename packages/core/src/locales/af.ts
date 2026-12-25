@@ -6189,6 +6189,19 @@ const af: Messages = {
   'auth.trustDeviceHint': "Jy sal tot dan nie op hierdie toestel vir 'n kode gevra word nie. Laat dit af op 'n gedeelde rekenaar.",
   'acct.devicesTrustNote': "As jy oral elders aftaken, vertrou jy ook nie meer jou toestelle nie, so elkeen vra weer vir jou kode.",
   'auth.trustDeviceHq': "Vertrou hierdie toestel vir 7 dae",
+  'auth.passkeySignIn': "Teken aan met 'n wagsleutel",
+  'auth.passkeyCancelled': "Die wagsleutel is nie gebruik nie. Probeer weer, of teken op 'n ander manier aan.",
+  'acct.passkeys': "Wagsleutels",
+  'acct.passkeyEasiest': "Maklikste",
+  'acct.passkeysHint': "Teken aan met jou gesig, vingerafdruk of jou foon se skermslot. Geen wagwoord en geen kode nie. Werk net op hierdie adres.",
+  'acct.passkeyName': "Naam vir hierdie wagsleutel",
+  'acct.passkeyDefault': "My foon",
+  'acct.passkeyAdd': "Voeg 'n wagsleutel by",
+  'acct.passkeyAdded': "Wagsleutel bygevoeg. Kies volgende keer \"Teken aan met 'n wagsleutel\".",
+  'acct.passkeyAddedOn': "Bygevoeg {when}",
+  'acct.passkeyRemove': "Verwyder",
+  'acct.passkeyRemoved': "Wagsleutel verwyder.",
+  'acct.passkeyCancelled': "Geen wagsleutel is gemaak nie. Probeer weer wanneer jou toestel vra.",
 };
 
 export default af;

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, Mail, Smartphone } from 'lucide-react';
+import { ArrowLeft, Fingerprint, Mail, Smartphone } from 'lucide-react';
 import { Button, cx, Field } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { AREA, areaPrefix } from '../../lib/area';
 import { deviceId, saveTrust, trustFor } from '../../lib/device';
+import { passkeysSupported, signInWithPasskey } from '../../lib/passkey';
 import { useI18n } from '../../lib/i18n';
 import { PhoneInput } from '../../components/PhoneInput';
 import { homePath, useRefreshSession, useSession, usePublicTenant, type SignInResult } from '../../lib/session';
@@ -97,7 +98,20 @@ export default function SignIn() {
       );
   };
 
-  const general = error && !Object.keys(error.errors).length ? error.message : error?.field('account') ?? error?.field('challenge_token');
+  // SEC-1c: a passkey is both steps (face, fingerprint or screen lock): no password and no code.
+  const passkey = () =>
+    run(async () => {
+      const o = (await api<{ data: { challenge_id: string; options: Parameters<typeof signInWithPasskey>[0] } }>(areaPrefix() + '/auth/passkey/options', { method: 'POST' })).data;
+      let answer: Awaited<ReturnType<typeof signInWithPasskey>>;
+      try {
+        answer = await signInWithPasskey(o.options);
+      } catch {
+        throw new ApiError(0, t('auth.passkeyCancelled'));
+      }
+      await finish(await api(areaPrefix() + '/auth/passkey', { method: 'POST', body: { challenge_id: o.challenge_id, ...answer, device_id: deviceId() } }));
+    });
+
+  const general = error && !Object.keys(error.errors).length ? error.message : error?.field('account') ?? error?.field('challenge_token') ?? error?.field('passkey');
   const title = step === 'two-factor' ? t('auth.twoFactorTitle') : hq ? t('auth.hqTitle') : t('auth.welcome');
   const subtitle =
     step === 'two-factor' ? t('auth.twoFactorBody') : hq ? t('auth.hqSubtitle') : t('auth.subtitle', { name: tenant.data?.branding.display_name ?? '' });
@@ -181,6 +195,12 @@ export default function SignIn() {
           <Button type="submit" size="lg" className="w-full" loading={busy} disabled={(step === 'code' && code.length < 6)}>
             {step === 'phone' ? t('auth.sendCode') : t('auth.signIn')}
           </Button>
+
+          {(step === 'phone' || step === 'email') && passkeysSupported() && (
+            <Button variant="secondary" size="lg" className="w-full" icon={<Fingerprint className="size-5" />} disabled={busy} onClick={passkey} data-passkey>
+              {t('auth.passkeySignIn')}
+            </Button>
+          )}
 
           {step === 'two-factor' && (
             <button type="button" onClick={() => { setUseRecovery((r) => !r); setCode(''); }} className="w-full text-center text-[13px] font-semibold text-brand hover:underline">

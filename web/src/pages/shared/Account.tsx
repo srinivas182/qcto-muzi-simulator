@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Laptop, Mail, Smartphone } from 'lucide-react';
+import { Fingerprint, KeyRound, Laptop, Mail, Smartphone } from 'lucide-react';
+import { createPasskey, passkeysSupported } from '../../lib/passkey';
 import { Badge, Button, Card, Field, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -29,6 +30,7 @@ export default function Account() {
           )}
           <EmailCard current={m.email} />
           <PasswordCard has={m.has_password} />
+          {passkeysSupported() && <PasskeysCard />}
           <DevicesCard />
         </div>
       )}
@@ -139,6 +141,60 @@ function DevicesCard() {
             <p className="text-[12.5px] text-muted">{t('acct.devicesTrustNote')}</p>
           </>
         )}
+      </div>
+    </Card>
+  );
+}
+
+type PasskeyRow = { id: string; name: string; created_at: string | null; last_used_at: string | null };
+
+/** SEC-1c: passkeys for this address (face, fingerprint or screen lock instead of a password and code). */
+function PasskeysCard() {
+  const { t, locale } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [name, setName] = useState('');
+  const q = useQuery({ queryKey: ['passkeys'], queryFn: async () => (await api<{ data: PasskeyRow[] }>('/auth/passkeys')).data });
+  const done = () => void qc.invalidateQueries({ queryKey: ['passkeys'] });
+  const add = useMutation({
+    mutationFn: async () => {
+      const options = (await api<{ data: Parameters<typeof createPasskey>[0] }>('/auth/passkeys/options', { method: 'POST' })).data;
+      let made: Awaited<ReturnType<typeof createPasskey>>;
+      try {
+        made = await createPasskey(options);
+      } catch {
+        throw new ApiError(0, t('acct.passkeyCancelled'));
+      }
+      return api('/auth/passkeys', { method: 'POST', body: { ...made, name: name.trim() || t('acct.passkeyDefault') } });
+    },
+    onSuccess: () => { toast(t('acct.passkeyAdded')); setName(''); done(); },
+    onError: (e) => toast(err(e, t('common.error')), 'error'),
+  });
+  const remove = useMutation({ mutationFn: (id: string) => api(`/auth/passkeys/${id}`, { method: 'DELETE' }), onSuccess: () => { toast(t('acct.passkeyRemoved')); done(); } });
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium' }) : '');
+  return (
+    <Card className="flex items-start gap-3 p-5" data-passkeys>
+      <Fingerprint className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+      <div className="min-w-0 flex-1 space-y-3">
+        <div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-ink">{t('acct.passkeys')}</p><Badge tone="success">{t('acct.passkeyEasiest')}</Badge></div>
+        <p className="text-[13px] text-muted">{t('acct.passkeysHint')}</p>
+        {(q.data ?? []).length > 0 && (
+          <ul className="divide-y divide-line rounded-xl border border-line">
+            {(q.data ?? []).map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-medium text-ink">{p.name}</p>
+                  <p className="text-[12px] text-muted">{t('acct.passkeyAddedOn', { when: when(p.created_at) })}</p>
+                </div>
+                <Button size="sm" variant="secondary" loading={remove.isPending && remove.variables === p.id} onClick={() => remove.mutate(p.id)}>{t('acct.passkeyRemove')}</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap items-end gap-2">
+          <Field className="min-w-48 flex-1" label={t('acct.passkeyName')} placeholder={t('acct.passkeyDefault')} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+          <Button loading={add.isPending} icon={<Fingerprint className="size-4" />} onClick={() => add.mutate()}>{t('acct.passkeyAdd')}</Button>
+        </div>
       </div>
     </Card>
   );

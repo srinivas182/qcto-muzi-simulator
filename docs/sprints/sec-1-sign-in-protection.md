@@ -170,3 +170,18 @@ password, a password reset, "This wasn't me" and turning two-step off all end ev
 
 Moved to SEC-1d: the learners' extra check on a new phone (option A). It only applies once two-step sign-in is
 required, so it ships with the go-live switch.
+
+## SEC-1c report (25 Dec 2026)
+
+Built: passkeys on the web with the WebAuthn standard (server library `lbuchs/webauthn`, MIT; no browser library, so
+the first load is unchanged). "Add a passkey" on My account; "Sign in with a passkey" on the sign-in page (academies
+and HQ). A passkey counts as both steps; it is made for one address (academy subdomain, own domain or HQ) and only
+works there. The sign-in options name no account, so nobody can find out whether an email has an account. Challenges
+last 5 minutes and work once; the signature counter is checked. "This wasn't me" removes every passkey, because
+someone in the account could have added their own.
+
+Tests use a software passkey (real P-256 keys and signatures): add, sign in, reuse of a challenge, a wrong signature,
+another academy's address, removal, and "This wasn't me".
+
+Found on the way: `composer audit` reports a medium advisory in `league/commonmark` (not from this sprint). SEC-2 adds
+`composer audit` to CI, so it is updated there.
