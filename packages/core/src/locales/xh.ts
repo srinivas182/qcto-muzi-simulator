@@ -6273,6 +6273,12 @@ const xh: Messages = {
   'ph.acctWaiting': "Ubhalise ifowuni ngo-{date}. Umfasiliteyitha wakho uya kuyiphumeza eklasini.",
   'ph.acctNone': "Bhalisa ifowuni oza nayo eklasini, ukuze ungene ngokuskena ikhowudi yeklasi.",
   'ph.acctOpen': "Vula ukungena",
+  'nav.learn.attendance': "Ubukho",
+  'lat.title': "Ubukho",
+  'lat.lead': "Ngena eklasini, ubone ifowuni yakho yokungena neeklasi oye kuzo.",
+  'lat.checkInLead': "Eklasini, skena ikhowudi esesikrinini, okanye uchwetheze amanani ayo amathandathu.",
+  'lat.none': "Akukabikho eklasini.",
+  'lat.noClasses': "Akukabikho zifundo. Ziya kubonakala apha emva kwesifundo sakho sokuqala.",
 };
 
 export default xh;

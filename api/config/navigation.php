@@ -42,6 +42,8 @@ return [
         ['id' => 'admin.audit', 'section' => 'Account', 'label' => 'Audit log', 'icon' => 'scroll-text', 'path' => '/admin/audit', 'permission' => 'audit.view_tenant'],
         ['id' => 'learn', 'section' => 'Learn', 'label' => 'Home', 'icon' => 'house', 'path' => '/learn', 'permission' => 'learning.use'],
         ['id' => 'learn.courses', 'section' => 'Learn', 'label' => 'Courses', 'icon' => 'play-circle', 'path' => '/learn/courses', 'permission' => 'learning.use'],
+        // OB-15 (25 Dec 2026): attendance in the menu, not only inside a course. Not on the phone's bottom bar.
+        ['id' => 'learn.attendance', 'section' => 'Learn', 'label' => 'Attendance', 'icon' => 'calendar-check', 'path' => '/learn/attendance', 'permission' => 'learning.use'],
         // U1-3: the phone's bottom bar reads Home · Courses · Challenges · Me.
         ['id' => 'learn.simulate', 'section' => 'Learn', 'label' => 'Challenges', 'icon' => 'trophy', 'path' => '/learn/simulate', 'permission' => 'learning.use'],
         ['id' => 'learn.progress', 'section' => 'Learn', 'label' => 'Me', 'icon' => 'circle-user', 'path' => '/learn/progress', 'permission' => 'learning.use'],

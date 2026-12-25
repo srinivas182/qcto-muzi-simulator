@@ -162,6 +162,7 @@ export const routes: RouteObject[] = [
           { path: 'learn/enrolments/:eid/assess/:stage', lazy: page(() => import('../pages/learn/CourseAssessment')) }, // U2-2
           { path: 'learn/enrolments/:eid/assessments', lazy: page(() => import('../pages/learn/Assessments')) },
           { path: 'learn/check-in', lazy: page(() => import('../pages/learn/Attendance')) },
+          { path: 'learn/attendance', lazy: page(() => import('../pages/learn/LearnAttendance')) }, // OB-15: in the learner's menu
           { path: 'learn/enrolments/:eid/attendance', lazy: page(() => import('../pages/learn/Attendance')) },
           { path: 'learn/enrolments/:eid/induction', lazy: page(() => import('../pages/learn/Induction')) }, // SF-3c
           { path: 'learn/enrolments/:eid/logbook', lazy: page(() => import('../pages/learn/Logbook')) },

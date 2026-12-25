@@ -36,3 +36,23 @@ describe('OB-14 check-in phone approved', () => {
     expect(card).toHaveTextContent(/Samsung A05 was approved on .*2026/);
   });
 });
+
+/** OB-15 (25 Dec 2026): Attendance in the learner's menu, with the phone, check-in and each course's classes. */
+describe('OB-15 learner Attendance page', () => {
+  it('shows the check-in button, the check-in phone and My classes for each course; not on the phone bar', async () => {
+    const enrolment = { id: 'e1', status: 'active', progress: 0, started: true, programme: { code: 'js', title: 'JavaScript Programmer', prefix: '' }, version: 1,
+      cohort: { name: 'Machine Learning', centre: 'Cape', facilitators: [] }, starts_on: '2026-12-01', ends_on: null, days_left: null, seat_returns_on: null, next: null };
+    mockApi({
+      '/learn/home': { data: { learner: null, enrolments: [enrolment] } },
+      '/learn/attendance/phone': { data: { active: { id: 'd1', label: 'Samsung A05', status: 'active', at: '2026-12-25T08:00:00Z' }, pending: null } },
+      '/learn/enrolments/e1/attendance': { data: { rate: 50, sessions: [{ id: 's1', title: null, starts_at: '2026-12-20T08:00:00Z', open: false, status: 'present' }, { id: 's2', title: null, starts_at: '2026-12-22T08:00:00Z', open: false, status: 'absent' }] } },
+    }, session({ permissions: ['learning.use'], navigation: [...nav('learn', 'learn.courses', 'learn.attendance', 'learn.simulate', 'learn.progress')] }));
+    renderAt('/learn/attendance');
+    expect(await screen.findByRole('heading', { name: 'Attendance', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Check in to class' })).toHaveAttribute('href', '/learn/check-in');
+    expect(await screen.findByRole('heading', { name: 'JavaScript Programmer · Machine Learning' })).toBeInTheDocument();
+    expect(screen.getByText('50%')).toBeInTheDocument();
+    const bar = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!;
+    expect(bar.querySelector('a[href="/learn/attendance"]')).toBeNull();
+  });
+});

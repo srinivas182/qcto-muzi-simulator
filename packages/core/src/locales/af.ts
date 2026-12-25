@@ -6273,6 +6273,12 @@ const af: Messages = {
   'ph.acctWaiting': "Jy het op {date} 'n foon geregistreer. Jou fasiliteerder keur dit in die klas goed.",
   'ph.acctNone': "Registreer die foon wat jy klas toe bring, sodat jy kan inmeld deur die klaskode te skandeer.",
   'ph.acctOpen': "Maak inmelding oop",
+  'nav.learn.attendance': "Bywoning",
+  'lat.title': "Bywoning",
+  'lat.lead': "Meld in by die klas, sien jou inmeldfoon en die klasse wat jy bygewoon het.",
+  'lat.checkInLead': "Skandeer in die klas die kode op die skerm, of tik die ses syfers.",
+  'lat.none': "Jy is nog nie in 'n klas nie.",
+  'lat.noClasses': "Nog geen klasse nie. Hulle wys hier na jou eerste klas.",
 };
 
 export default af;

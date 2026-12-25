@@ -34,3 +34,18 @@ Watch: the web first load is 169.4 KB of 170 KB.
 | Learners cannot see their own device status in their profile | "Your check-in phone" card on My account | This sprint |
 | A declined or removed phone is also silent | Tell the learner, with the facilitator's reason | Proposed for later |
 | No in-app inbox for all notices (approval, marks, reminders) | One notifications inbox with a bell, for learners and staff | Proposed for later |
+
+## OB-15: Attendance in the learner's menu (25 Dec 2026)
+
+Varad could not find "My programme"; attendance sat two clicks deep inside a course. Srini approved a menu item.
+
+- New **Learn → Attendance** item (after Courses) opens `/learn/attendance`: a "Check in to class" button, the check-in
+  phone card (approved, waiting or not registered), and "My classes" for every course (rate, streak, present / late /
+  absent per class).
+- The phone's bottom bar stays Home · Courses · Challenges · Me; Attendance is in the side menu.
+- The course page's "Check in to class" tile and its history are unchanged (the history card is now shared).
+
+| Gap against the leaders | What we do | When |
+| --- | --- | --- |
+| Attendance hidden inside each course | One Attendance page for all courses, in the menu | This sprint |
+| Learners cannot see why a class counted as late or absent | Show the check-in time and the facilitator's note per class | Proposed for later |

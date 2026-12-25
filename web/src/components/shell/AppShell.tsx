@@ -360,7 +360,7 @@ export function AppShell({ session }: { session: Session }) {
       {learnerOnly && (
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
           <ul className="mx-auto flex max-w-md justify-around">
-            {items.filter((item) => item.section === 'Learn').slice(0, 4).map((item) => {
+            {items.filter((item) => item.section === 'Learn' && item.id !== 'learn.attendance').slice(0, 4).map((item) => { /* OB-15: the bar stays Home · Courses · Challenges · Me */
               const Icon = navIcon(item.icon);
               const active = current?.id === item.id;
               return (
