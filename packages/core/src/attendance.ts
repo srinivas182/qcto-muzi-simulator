@@ -89,3 +89,17 @@ export interface ProviderBoard {
   cases: { kind: 'safety' | 'stuck' | 'retake'; enrolment_id: string; learner: string; activity_id: string | null; activity: string | null; attempt_id: string | null; score: number | null; tries: number | null; stage?: 'mid' | 'final'; at: string | null }[];
   classes: { id: string; name: string; programme: string; learners: number; progress: number; jobs_passed: number; mid_avg: number | null; final_passed: number }[];
 }
+
+/** PE-1a: practical evidence from the live class (the Practical tab of a register). */
+export type PracticalStatus = 'done' | 'done_with_help' | 'not_yet' | 'not_today' | 'note';
+export interface PracticalRecordRow {
+  id: string; status: PracticalStatus | 'withdrawn'; note: string | null; try: number; flags: string[]; task_id: string | null;
+  checklist: boolean[] | null; photo_ids: string[]; by: string | null; at: string; where: string; withdrawn_reason: string | null;
+}
+export interface PracticalBoard {
+  session: { id: string; class: string; title: string | null; starts_at: string; ends_at: string; place: 'centre' | 'online'; open: boolean };
+  task_id: string | null;
+  tasks: { id: string; code: string; title: string; items: string[] }[];
+  learners: { enrolment_id: string; name: string; present: 'checked_in' | 'by_hand' | null; records: PracticalRecordRow[] }[];
+  photos: { id: string; flags: string[]; at: string; url: string }[];
+}

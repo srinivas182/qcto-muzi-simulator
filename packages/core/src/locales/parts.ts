@@ -18,7 +18,7 @@ export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr', '
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
  * (a learner and a website visitor both play), kept apart so neither file grows past its 15 KB budget.
  */
-export const PLAY_PREFIXES = ['sim', 'gl', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv2', 'iv', 'sg'] as const; // 'wal' moved to the account part (5c-3) // 'iv' (U7-3b): an applicant's interview page (public) // 'rv2' (U5-4c): review mode // 'ca' (U2-2): the mid-course and final assessments // 'pc' (U1-2): the public phone check page
+export const PLAY_PREFIXES = ['sim', 'gl', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv2'] as const; // 'iv', 'sg' moved to the site part (PE-1a): the first load reached 170 KB // 'wal' moved to the account part (5c-3) // 'iv' (U7-3b): an applicant's interview page (public) // 'rv2' (U5-4c): review mode // 'ca' (U2-2): the mid-course and final assessments // 'pc' (U1-2): the public phone check page
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
 export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'st', 'r2', 'sc3'] as const; // 'sc3' (SC-3): the Studio's publish check
@@ -44,7 +44,7 @@ export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ctr', 'mcv', 'stp', 'prp', 'ex
  * WT-1 (21 Dec 2026): the academy website builder ('wb'), applications ('apl'), learnership openings ('opn') and the
  * academy's legal pages ('lgl'). Loaded with the staff part; moved out of the QA part, which reached its 15 KB budget.
  */
-export const SITE_PREFIXES = ['wb', 'wd', 'apl', 'opn', 'lgl', 'pck', 'lrn', 'tst', 'sec'] as const; // 'lrn', 'tst', 'sec' moved from the staff part (OB-13), which reached 15.0 KB // 'pck' (OPS-2): phone numbers to fix // 'wd' (WT-2): choosing the website design at sign-up
+export const SITE_PREFIXES = ['wb', 'wd', 'apl', 'opn', 'lgl', 'pck', 'lrn', 'tst', 'sec', 'iv', 'sg'] as const; // 'lrn', 'tst', 'sec' moved from the staff part (OB-13), which reached 15.0 KB // 'pck' (OPS-2): phone numbers to fix // 'wd' (WT-2): choosing the website design at sign-up
 
 /** U2-4c: the Technical Support simulator desks (command prompt, network builder, Windows, help desk): loaded with the desk. */
 export const SIMS_PREFIXES = ['tsd'] as const;

@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $cohort_id
  * @property string|null $centre_id
  * @property string $place centre · online
+ * @property string|null $practical_task_id PE-1a: today's practical task
  * @property string|null $title
  * @property Carbon $starts_at
  * @property Carbon $ends_at
@@ -49,7 +50,7 @@ class AttendanceSession extends Model
     /** @var array<string, mixed> */
     protected $attributes = ['pings' => '[]'];
 
-    protected $fillable = ['cohort_id', 'centre_id', 'place', 'title', 'starts_at', 'ends_at', 'grace_minutes', 'secret', 'opened_by', 'closed_at', 'selfie', 'opened_evidence', 'opener_distance_m', 'headcount', 'headcount_at', 'pings'];
+    protected $fillable = ['practical_task_id', 'cohort_id', 'centre_id', 'place', 'title', 'starts_at', 'ends_at', 'grace_minutes', 'secret', 'opened_by', 'closed_at', 'selfie', 'opened_evidence', 'opener_distance_m', 'headcount', 'headcount_at', 'pings'];
 
     protected $hidden = ['secret'];
 

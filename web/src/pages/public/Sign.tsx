@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CircleCheck, FileText, MapPin, ShieldCheck } from 'lucide-react';
@@ -17,12 +17,13 @@ type Spot = { latitude: number; longitude: number; accuracy: number };
  */
 export default function Sign() {
   const { token = '' } = useParams();
-  const { t } = useI18n();
+  const { t, needStaff, staffReady } = useI18n();
+  useEffect(() => needStaff(), [needStaff]); // this page's text loads with the site part (PE-1a: kept out of the first load)
   const [session, setSession] = useState<string | null>(null);
   const info = useQuery({ queryKey: ['sign', token], retry: false, queryFn: async () => (await api<{ data: Info }>(`/sign/${token}`)).data });
-  if (info.isError) return <Shell><Card className="p-6 text-center text-[15px] text-ink">{t('sg.expired')}</Card></Shell>;
+  if (info.isError && staffReady) return <Shell><Card className="p-6 text-center text-[15px] text-ink">{t('sg.expired')}</Card></Shell>;
   const i = info.data;
-  if (!i) return <Shell><Skeleton className="h-48 rounded-2xl" /></Shell>;
+  if (!staffReady || !i) return <Shell><Skeleton className="h-48 rounded-2xl" /></Shell>;
   return (
     <Shell>
       <div><h1 className="text-[22px] font-bold text-ink">{t('sg.title', { name: i.name })}</h1><p className="mt-1 text-[14px] text-muted">{t(`sg.lead.${i.role}`, { provider: i.provider, learner: i.learner })}</p></div>

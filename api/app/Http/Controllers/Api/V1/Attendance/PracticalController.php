@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1\Attendance;
+
+use App\Attendance\Attendance;
+use App\Attendance\PracticalEvidence;
+use App\Documents\SigningEvidence;
+use App\Http\Controllers\Controller;
+use App\Models\AttendanceSession;
+use App\Models\PracticalPhoto;
+use App\Models\PracticalRecord;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/** PE-1a: the Practical tab of a register: today's task, present learners, photos and records. */
+final class PracticalController extends Controller
+{
+    public function __construct(private readonly PracticalEvidence $practical) {}
+
+    public function show(Request $request, AttendanceSession $session): JsonResponse
+    {
+        $this->mine($request, $session);
+
+        return response()->json(['data' => $this->board($session)])->header('Cache-Control', 'no-store');
+    }
+
+    public function task(Request $request, AttendanceSession $session): JsonResponse
+    {
+        $this->mine($request, $session);
+        $data = $request->validate(['task_id' => ['nullable', 'uuid']]);
+        $this->practical->setTask($session, $data['task_id'] ?? null, $this->user($request));
+
+        return response()->json(['data' => $this->board($session->refresh())]);
+    }
+
+    public function photo(Request $request, AttendanceSession $session): JsonResponse
+    {
+        $this->mine($request, $session);
+        $data = $request->validate(['photo' => ['required', 'file'], 'taken_at' => ['nullable', 'date'], 'client_id' => ['nullable', 'uuid'], ...SigningEvidence::rules()]);
+        $photo = $this->practical->photo($session, $request->file('photo'), $data, $this->user($request), $request);
+
+        return response()->json(['data' => self::photoOut($photo)], 201);
+    }
+
+    public function record(Request $request, AttendanceSession $session): JsonResponse
+    {
+        $this->mine($request, $session);
+        $data = $request->validate([
+            'enrolment_ids' => ['required', 'array', 'min:1', 'max:200'], 'enrolment_ids.*' => ['uuid'],
+            'status' => ['required', Rule::in(PracticalRecord::STATUSES)], 'note' => ['nullable', 'string', 'max:500'],
+            'checklist' => ['nullable', 'array', 'max:40'], 'checklist.*' => ['boolean'],
+            'photo_ids' => ['nullable', 'array', 'max:3'], 'photo_ids.*' => ['uuid'], 'photo_client_ids' => ['nullable', 'array', 'max:3'], 'photo_client_ids.*' => ['uuid'], 'client_id' => ['nullable', 'uuid'], ...SigningEvidence::rules(),
+        ]);
+        $this->practical->record($session, $data, $this->user($request), $request);
+
+        return response()->json(['data' => $this->board($session)], 201);
+    }
+
+    public function withdraw(Request $request, PracticalRecord $record): JsonResponse
+    {
+        $session = AttendanceSession::query()->findOrFail($record->attendance_session_id);
+        $this->mine($request, $session);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:300'], ...SigningEvidence::rules()]);
+        $this->practical->withdraw($record, $data['reason'], $this->user($request), $request);
+
+        return response()->json(['data' => $this->board($session)]);
+    }
+
+    /** A photo, for staff of this class (and later the assessor and the learner). */
+    public function photoFile(Request $request, PracticalPhoto $photo): Response
+    {
+        $this->mine($request, AttendanceSession::query()->findOrFail($photo->attendance_session_id));
+        abort_unless(Storage::disk('local')->exists($photo->path), 404);
+
+        return response((string) Storage::disk('local')->get($photo->path), 200, [
+            'Content-Type' => str_ends_with($photo->path, '.webp') ? 'image/webp' : 'image/jpeg', 'Cache-Control' => 'private, max-age=600', 'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function board(AttendanceSession $session): array
+    {
+        $session->loadMissing('cohort');
+        $present = PracticalEvidence::present($session);
+        $records = PracticalRecord::query()->with(['photos:id', 'recorder:id,name'])->where('attendance_session_id', $session->id)->orderBy('created_at')->get()->groupBy('enrolment_id');
+        $photos = PracticalPhoto::query()->where('attendance_session_id', $session->id)->orderBy('created_at')->get();
+
+        return [
+            'session' => ['id' => $session->id, 'class' => $session->cohort->name, 'title' => $session->title, 'starts_at' => $session->starts_at->toIso8601String(),
+                'ends_at' => $session->ends_at->toIso8601String(), 'place' => $session->place, 'open' => PracticalEvidence::open($session)],
+            'task_id' => $session->practical_task_id,
+            'tasks' => PracticalEvidence::tasks($session),
+            'learners' => Attendance::roll($session)->map(fn ($e) => [
+                'enrolment_id' => $e->id, 'name' => $e->learner->fullName(),
+                'present' => isset($present[$e->id]) ? ($present[$e->id]->source === 'learner' ? 'checked_in' : 'by_hand') : null,
+                'records' => ($records[$e->id] ?? collect())->map(fn (PracticalRecord $r) => [
+                    'id' => $r->id, 'status' => $r->status, 'note' => $r->note, 'try' => $r->try, 'flags' => $r->flags, 'task_id' => $r->assessment_task_id,
+                    'checklist' => $r->checklist, 'photo_ids' => $r->photos->pluck('id')->all(), 'by' => $r->recorder?->name, 'at' => $r->created_at->toIso8601String(),
+                    'where' => SigningEvidence::line($r->capture, 'Recorded'), 'withdrawn_reason' => $r->withdrawn_reason,
+                ])->values()->all(),
+            ])->sortBy('name')->values()->all(),
+            'photos' => $photos->map(fn (PracticalPhoto $p) => self::photoOut($p))->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function photoOut(PracticalPhoto $p): array
+    {
+        return ['id' => $p->id, 'flags' => $p->flags, 'at' => $p->created_at->toIso8601String(), 'url' => "/practical-photos/{$p->id}"];
+    }
+
+    /** Staff of this class only (a manager sees every class). */
+    private function mine(Request $request, AttendanceSession $session): void
+    {
+        $user = $this->user($request);
+        if (! $user->hasPermission('staff.manage') && ! $session->cohort()->whereHas('facilitators', fn ($f) => $f->whereKey($user->id))->exists()) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    private function user(Request $request): User
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $user;
+    }
+}
