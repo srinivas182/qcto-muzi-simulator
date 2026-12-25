@@ -9,6 +9,7 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { blobToDataUrl, compressPhoto, dataUrlToBlob } from '../../lib/photo';
 import { CheckInPhone } from '../../components/learn/CheckInPhone';
+import { StillHere } from '../../components/learn/StillHere';
 import { AttendanceSummary } from '../../components/learn/AttendanceSummary';
 
 type Waiting = AttendanceCheckIn & { selfie?: string };
@@ -89,6 +90,7 @@ export default function Attendance() {
     };
     try {
       setDone(await send(body, selfie ?? undefined));
+      void qc.invalidateQueries({ queryKey: ['still-here'] }); // start looking for the facilitator's "still here" check
       void qc.invalidateQueries({ queryKey: ['my-attendance'] });
     } catch (e) {
       if (e instanceof ApiError) {
@@ -109,6 +111,7 @@ export default function Attendance() {
     <div className="sw-in mx-auto max-w-md space-y-4">
       <Link to={eid ? `/learn/enrolments/${eid}` : '/learn'} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('nav.learn')}</Link>
       <h1 className="text-[24px] font-bold text-ink">{t('ck.title')}</h1>
+      <StillHere />
       <CheckInPhone highlight={params.get('register') === '1'} />
 
       {done ? (

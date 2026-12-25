@@ -12,6 +12,7 @@ import { useSignedIn } from '../../app/access';
 import { Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { StillHere } from '../../components/learn/StillHere';
 import { greetingKey } from '../../lib/time';
 import { intlLocale } from '@simuwork/core';
 
@@ -49,6 +50,7 @@ export default function LearnHome() {
       </div>
 
       <InductionPrompt />
+      <StillHere />
       {data?.learner?.check_in_phone && <PhoneApprovedNotice phone={data.learner.check_in_phone} />}
       {data?.enrolments.filter((e) => e.class).map((e) => (
         <Link key={e.id} to={`/learn/enrolments/${e.id}/simulators/${e.class!.activity_id}?class=${e.class!.id}&mode=${e.class!.mode}`} className="mt-5 flex items-center gap-3 rounded-2xl border-2 border-[#16A34A] bg-[#ECFDF3] px-4 py-3 text-[#14532D] hover:brightness-95">

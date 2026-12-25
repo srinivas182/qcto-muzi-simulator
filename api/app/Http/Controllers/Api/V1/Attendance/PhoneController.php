@@ -29,6 +29,20 @@ final class PhoneController extends Controller
     public function __construct(private readonly PhoneAttendance $phones) {}
 
     /** Learner: my check-in phone (the active one and any request waiting). */
+    /** Varad, 25 Dec 2026: "I'm still here" for learners who checked in by signing in. */
+    public function stillHere(Request $request): JsonResponse
+    {
+        return response()->json(['data' => PhoneAttendance::stillHereFor($this->actor($request))])->header('Cache-Control', 'no-store');
+    }
+
+    public function answerStillHere(Request $request, AttendanceSession $session): JsonResponse
+    {
+        $data = $request->validate(SigningEvidence::rules());
+        $this->phones->answerSignedIn($this->actor($request), $session, $data);
+
+        return response()->json(['data' => PhoneAttendance::stillHereFor($this->actor($request))]);
+    }
+
     public function mine(Request $request): JsonResponse
     {
         $learner = $this->learner($request);
@@ -153,5 +167,13 @@ final class PhoneController extends Controller
         $user = $request->user();
 
         return Learner::query()->where('user_id', $user->id)->first() ?? throw new NotFoundHttpException;
+    }
+
+    private function actor(Request $request): User
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $user;
     }
 }

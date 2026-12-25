@@ -1,0 +1,50 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { CircleCheck, Hand } from 'lucide-react';
+import { Button, Card } from '../ui';
+import { api, ApiError } from '../../lib/api';
+import { useI18n } from '../../lib/i18n';
+import { signingLocation } from '../../lib/signingLocation';
+
+type Open = { session_id: string; class: string; ping: { id: string; until: string } | null; answered: boolean };
+
+/**
+ * Varad, 25 Dec 2026: the facilitator's "I'm still here" check, for learners who checked in by signing in (the
+ * registered phone gets it on its check-in page). Shown on Home and the Check in page; looks every 20 seconds while
+ * the learner is checked in to an open class, else every 2 minutes.
+ */
+export function StillHere() {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [error, setError] = useState('');
+  const q = useQuery({
+    queryKey: ['still-here'], retry: false,
+    queryFn: () => api<{ data: Open[] }>('/learn/attendance/still-here'),
+    refetchInterval: (r) => ((r.state.data?.data.length ?? 0) > 0 ? 20_000 : 120_000),
+  });
+  const ask = q.data?.data.find((o) => o.ping && !o.answered);
+  const done = q.data?.data.find((o) => o.ping && o.answered);
+  const answer = useMutation({
+    mutationFn: async (session: string) => {
+      const p = await signingLocation(8000);
+      return api<{ data: Open[] }>(`/learn/attendance-sessions/${session}/still-here`, { method: 'POST', body: { latitude: p.latitude, longitude: p.longitude, accuracy: p.accuracy, location: p.location } });
+    },
+    onSuccess: (r) => { setError(''); qc.setQueryData(['still-here'], r); },
+    onError: (e) => {
+      const m = e instanceof ApiError ? (e.errors.location?.[0] ?? Object.values(e.errors)[0]?.[0] ?? e.message) : '';
+      setError(m.startsWith('too_far:') ? t('ph.err.far', { m: Number(m.split(':')[1]) }) : m === 'location_needed' ? t('ph.err.location') : m || t('common.error'));
+    },
+  });
+  if (ask) {
+    return (
+      <Card role="alert" className="space-y-3 border-brand p-5 text-center">
+        <Hand className="mx-auto size-12 animate-pulse text-brand" aria-hidden />
+        <p className="text-[17px] font-bold text-ink">{t('ph.stillAsk')}</p>
+        <Button className="w-full" size="lg" loading={answer.isPending} onClick={() => answer.mutate(ask.session_id)}>{t('ph.stillHere')}</Button>
+        {error && <p className="text-[14px] font-semibold text-[#B42328]">{error}</p>}
+      </Card>
+    );
+  }
+  if (done) return <p role="status" className="flex items-center gap-2 rounded-xl bg-[#E6F6F1] px-3 py-2 text-[14px] text-[#0B7A5C]"><CircleCheck className="size-4" />{t('ph.stillThanks')}</p>;
+  return null;
+}
