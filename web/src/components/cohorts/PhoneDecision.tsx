@@ -8,7 +8,7 @@ import { useI18n } from '../../lib/i18n';
  * 5c-4: approve a learner's check-in phone (best done face to face, with the learner holding the phone), or decline
  * it, or remove an active one, with a note. Approving a new phone stops the old one working.
  */
-export function PhoneDecision({ id, name, replaces = false, active = false, invalidate }: { id: string; name: string; replaces?: boolean; active?: boolean; invalidate: string[] }) {
+export function PhoneDecision({ id, name, replaces = false, active = false, blocked = false, invalidate }: { id: string; name: string; replaces?: boolean; active?: boolean; blocked?: boolean; invalidate: string[] }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
@@ -21,7 +21,7 @@ export function PhoneDecision({ id, name, replaces = false, active = false, inva
   if (active) return <Button size="sm" variant="ghost" loading={decide.isPending} onClick={no}>{t('atp.phoneRemove')}</Button>;
   return (
     <span className="inline-flex items-center gap-1">
-      <Button size="sm" icon={<Smartphone className="size-4" />} loading={decide.isPending && decide.variables?.approve} onClick={() => decide.mutate({ approve: true })}>{t(replaces ? 'atp.phoneApproveNew' : 'atp.phoneApprove')}</Button>
+      {!blocked && <Button size="sm" icon={<Smartphone className="size-4" />} loading={decide.isPending && decide.variables?.approve} onClick={() => decide.mutate({ approve: true })}>{t(replaces ? 'atp.phoneApproveNew' : 'atp.phoneApprove')}</Button>}
       <Button size="sm" variant="ghost" onClick={no}>{t('atp.phoneDecline')}</Button>
     </span>
   );

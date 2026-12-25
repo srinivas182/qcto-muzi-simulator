@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Attendance;
 
 use App\Audit\AuditLogger;
+use App\Learning\LearnerNotices;
 use App\Mail\MailBrand;
 use App\Messaging\TextMessages;
 use App\Models\AttendanceDevice;
+use App\Models\Enrolment;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\CheckInPhoneApproved;
@@ -31,7 +33,7 @@ final class PhoneApprovedNotice
 
     public function __construct(private readonly TextMessages $messages, private readonly AuditLogger $audit) {}
 
-    public function send(AttendanceDevice $device): void
+    public function send(AttendanceDevice $device, ?User $by = null): void
     {
         $learner = $device->learner;
         $tenant = Tenant::query()->find($device->tenant_id);
@@ -58,6 +60,12 @@ final class PhoneApprovedNotice
             } catch (Throwable $e) {
                 report($e);
             }
+        }
+        // OB-17: also in the learner's inbox (the bell on their home), on their current class.
+        $enrolment = Enrolment::query()->where('learner_id', $learner->id)->whereIn('status', Enrolment::CURRENT)->latest('created_at')->first();
+        if ($enrolment !== null) {
+            LearnerNotices::bell($enrolment, 'phone_approved', $by);
+            $sent[] = 'bell';
         }
         $this->audit->record('attendance.phone_approved_notice', $device, null, ['learner' => $learner->id, 'sent' => $sent]);
     }

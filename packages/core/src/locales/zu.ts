@@ -5799,7 +5799,7 @@ const zu: Messages = {
   'cls.phoneAsked': "Ucele ukubhalisa {label}",
   'cls.phoneNew': "Ifoni entsha: {label}",
   'cls.phoneNone': "Ayikho ifoni ebhalisiwe okwamanje",
-  'cls.phoneNoneBadge': "Ayibhaliswanga",
+  'cls.phoneNoneBadge': "Ayikho ifoni",
   'cls.phoneReady': "Ilungile",
   'cls.phoneWaiting': "Ilindile",
   'cls.joinClosed': "Ukujoyina kuvaliwe",
@@ -6281,6 +6281,18 @@ const zu: Messages = {
   'lat.noClasses': "Awekho amakilasi okwamanje. Azovela lapha ngemva kwekilasi lakho lokuqala.",
   'wal.s.inductionWaiting': "Uyisayinile. Ilinde i-akhademi ukuthi nayo iyisayine.",
   'qd.postalBad': "Ikhodi yeposi inamadijithi ama-4.",
+  'sba.bell': "Okumele kwenziwe",
+  'sba.bellN': "Okumele kwenziwe: {n}",
+  'sba.title': "Kulinde wena",
+  'sba.none': "Akukho okulindile. Wenze kahle.",
+  'sba.phones': "Amafoni angu-{n} okungena okumele uwagunyaze",
+  'sba.countersign': "Uhlu lokungeniswa olungu-{n} okumele ulusayine",
+  'sba.applications': "Izicelo ezintsha ezingu-{n}",
+  'cls.phoneSameAs': "Le foni isivele iyifoni yokungena ka-{name}. Yisuse ku-{name} kuqala, noma ucele lo mfundi abhalise eyakhe ifoni.",
+  'nph.indNotFound': "Lolu hlu akulona olwakho, noma alusekho",
+  'nph.indNotFoundBody': "Kungenzeka ungene njengomunye umfundi kule bhrawuza. Uhlu lwakho luku-My documents.",
+  'cm.howJoin': "Abafundi benza isilingisi efonini noma kukhompyutha yabo: ku-Home yabo babona \"Ikilasi lakho lenza lokhu manje\" bese bethinta u-Joyina. Lesi sikrini sibonisa isinyathelo somfundi ngamunye bukhoma.",
+  'cm.noLearners': "Leli kilasi alinabo abafundi okwamanje, ngakho akekho ongajoyina. Qeda imodi yekilasi lapha, bese uyiqala ekilasini elinabafundi, noma wengeze abafundi kuleli kilasi kuqala.",
 };
 
 export default zu;

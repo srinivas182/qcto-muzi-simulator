@@ -5799,7 +5799,7 @@ const xh: Messages = {
   'cls.phoneAsked': "Ucele ukubhalisa {label}",
   'cls.phoneNew': "Ifowuni entsha: {label}",
   'cls.phoneNone': "Akukho fowuni ibhalisiweyo okwangoku",
-  'cls.phoneNoneBadge': "Ayibhaliswanga",
+  'cls.phoneNoneBadge': "Akukho fowuni",
   'cls.phoneReady': "Ilungile",
   'cls.phoneWaiting': "Ilindile",
   'cls.joinClosed': "Ukujoyina kuvaliwe",
@@ -6281,6 +6281,18 @@ const xh: Messages = {
   'lat.noClasses': "Akukabikho zifundo. Ziya kubonakala apha emva kwesifundo sakho sokuqala.",
   'wal.s.inductionWaiting': "Uyisayinile. Ilinde iakhademi ukuba nayo iyisayine.",
   'qd.postalBad': "Ikhowudi yeposi ineedijithi ezi-4.",
+  'sba.bell': "Okufuneka kwenziwe",
+  'sba.bellN': "Okufuneka kwenziwe: {n}",
+  'sba.title': "Kulindele wena",
+  'sba.none': "Akukho nto ilindileyo. Wenze kakuhle.",
+  'sba.phones': "Ii-fowuni ezi-{n} zokungena ekufuneka uziphumeze",
+  'sba.countersign': "Uluhlu lokungeniswa olu-{n} ekufuneka ulusayine",
+  'sba.applications': "Izicelo ezitsha ezi-{n}",
+  'cls.phoneSameAs': "Le fowuni sele iyifowuni yokungena ka-{name}. Yisuse ku-{name} kuqala, okanye ucele lo mfundi abhalise eyakhe ifowuni.",
+  'nph.indNotFound': "Olu luhlu ayilolwakho, okanye alusekho",
+  'nph.indNotFoundBody': "Usenokuba ungene njengomnye umfundi kule bhrawuza. Uluhlu lwakho lukwi-My documents.",
+  'cm.howJoin': "Abafundi benza isilinganisi kwifowuni okanye ikhompyutha yabo: kwi-Home yabo babona \"Iklasi yakho yenza oku ngoku\" baze bacofe u-Joina. Esi sikrini sibonisa inyathelo lomfundi ngamnye ngoku.",
+  'cm.noLearners': "Le klasi ayinabo abafundi okwangoku, ngoko akukho mntu unokujoyina. Phelisa iklasi apha, uze uyiqalise kwiklasi enabafundi, okanye wongeze abafundi kule klasi kuqala.",
 };
 
 export default xh;

@@ -82,6 +82,9 @@ final class PhoneAttendance
         if (! $approve && ! in_array($device->status, [AttendanceDevice::PENDING, AttendanceDevice::ACTIVE], true)) {
             throw ValidationException::withMessages(['device' => 'This phone is already removed.']);
         }
+        if ($approve && ($other = self::heldBy($device)) !== null) { // OB-17 (Varad #3): one phone, one learner, also for staff
+            throw ValidationException::withMessages(['device' => "This phone is already {$other}'s check-in phone. Remove it from {$other} first, or ask this learner to register their own phone."]);
+        }
         DB::transaction(function () use ($device, $approve, $note, $by): void {
             if ($approve) {
                 AttendanceDevice::query()->where('learner_id', $device->learner_id)->where('status', AttendanceDevice::ACTIVE)
@@ -94,10 +97,19 @@ final class PhoneAttendance
         });
         $this->audit->record($approve ? 'attendance.phone_approved' : 'attendance.phone_removed', $device, null, ['learner' => $device->learner_id, 'note' => $note], $by);
         if ($approve) {
-            $this->notice->send($device); // OB-14: tell the learner (SMS or WhatsApp, and email)
+            $this->notice->send($device, $by); // OB-14: tell the learner (SMS or WhatsApp, and email)
         }
 
         return $device;
+    }
+
+    /** OB-17: the name of another learner whose approved check-in phone is this same phone (browser), if any. */
+    public static function heldBy(AttendanceDevice $device): ?string
+    {
+        $other = AttendanceDevice::query()->with('learner:id,first_names,surname')->where('browser_id', $device->browser_id)
+            ->where('learner_id', '!=', $device->learner_id)->where('status', AttendanceDevice::ACTIVE)->first();
+
+        return $other?->learner === null ? null : trim($other->learner->first_names.' '.$other->learner->surname);
     }
 
     /**

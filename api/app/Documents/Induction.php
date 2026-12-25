@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Documents;
 
 use App\Audit\AuditLogger;
+use App\Learning\LearnerNotices;
 use App\Models\Enrolment;
 use App\Models\InductionRecord;
 use App\Models\Tenant;
@@ -36,7 +37,7 @@ final class Induction
         'I received my learner agreement and understood what I sign.',
     ];
 
-    public function __construct(private readonly DocumentRegister $register, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly DocumentRegister $register, private readonly AuditLogger $audit, private readonly LearnerNotices $notices) {}
 
     /** @return list<string> */
     public static function items(Tenant $tenant): array
@@ -124,6 +125,7 @@ final class Induction
         $this->register->seal($doc, $pdf, $staff, keep: true);
         $record->update(['issued_document_id' => $doc->id]);
         $this->audit->record('induction.countersigned', $e, null, ['document' => $doc->number], $staff);
+        $this->notices->inductionReady($tenant, $e, $staff); // OB-17 (Varad #1): bell, SMS or WhatsApp, and email
 
         return $record;
     }

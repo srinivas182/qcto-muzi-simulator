@@ -5797,7 +5797,7 @@ const en = {
   'cls.phoneAsked': "Asked to register {label}",
   'cls.phoneNew': "New phone: {label}",
   'cls.phoneNone': "No phone registered yet",
-  'cls.phoneNoneBadge': "Not registered",
+  'cls.phoneNoneBadge': "No phone yet",
   'cls.phoneReady': "Ready",
   'cls.phoneWaiting': "Waiting",
   'cls.joinClosed': "Joining closed",
@@ -6279,6 +6279,18 @@ const en = {
   'lat.noClasses': "No classes yet. They show here after your first class.",
   'wal.s.inductionWaiting': "You signed it. Waiting for the academy to countersign it.",
   'qd.postalBad': "The postal code has 4 digits.",
+  'sba.bell': "To do",
+  'sba.bellN': "To do: {n}",
+  'sba.title': "Waiting for you",
+  'sba.none': "Nothing waiting. Well done.",
+  'sba.phones': "{n} check-in phone(s) to approve",
+  'sba.countersign': "{n} induction checklist(s) to countersign",
+  'sba.applications': "{n} new application(s)",
+  'cls.phoneSameAs': "This phone is already {name}'s check-in phone. Remove it from {name} first, or ask this learner to register their own phone.",
+  'nph.indNotFound': "This checklist is not yours, or it no longer exists",
+  'nph.indNotFoundBody': "You may be signed in as another learner on this browser. Your own checklist is in My documents.",
+  'cm.howJoin': "Learners do the simulator on their own phone or computer: on their Home they see \"Your class is doing this now\" and tap Join. This screen shows each learner's step live.",
+  'cm.noLearners': "This class has no learners yet, so nobody can join. End class mode here, then start it in a class with learners, or add learners to this class first.",
 } as const;
 
 export type MessageKey = keyof typeof en;

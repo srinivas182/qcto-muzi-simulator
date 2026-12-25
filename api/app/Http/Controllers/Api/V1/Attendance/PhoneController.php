@@ -59,11 +59,17 @@ final class PhoneController extends Controller
         $enrolments = Enrolment::query()->where('cohort_id', $cohort->id)->whereIn('status', [Enrolment::ENROLLED, Enrolment::ACTIVE])->with('learner:id,first_names,surname')->get();
         $phones = AttendanceDevice::query()->whereIn('learner_id', $enrolments->pluck('learner_id'))->whereIn('status', [AttendanceDevice::ACTIVE, AttendanceDevice::PENDING])->get();
 
-        return response()->json(['data' => $enrolments->map(fn (Enrolment $e) => [
-            'enrolment_id' => $e->id, 'name' => trim($e->learner->first_names.' '.$e->learner->surname),
-            'active' => self::brief($phones->where('learner_id', $e->learner_id)->firstWhere('status', AttendanceDevice::ACTIVE)),
-            'pending' => self::brief($phones->where('learner_id', $e->learner_id)->firstWhere('status', AttendanceDevice::PENDING)),
-        ])->sortBy('name')->values()->all()])->header('Cache-Control', 'no-store');
+        return response()->json(['data' => $enrolments->map(function (Enrolment $e) use ($phones): array {
+            $pending = $phones->where('learner_id', $e->learner_id)->firstWhere('status', AttendanceDevice::PENDING);
+
+            return [
+                'enrolment_id' => $e->id, 'name' => trim($e->learner->first_names.' '.$e->learner->surname),
+                'active' => self::brief($phones->where('learner_id', $e->learner_id)->firstWhere('status', AttendanceDevice::ACTIVE)),
+                'pending' => self::brief($pending),
+                // OB-17 (Varad #3): the waiting phone is already another learner's approved phone.
+                'pending_same_as' => $pending instanceof AttendanceDevice ? PhoneAttendance::heldBy($pending) : null,
+            ];
+        })->sortBy('name')->values()->all()])->header('Cache-Control', 'no-store');
     }
 
     /** Staff: approve or decline a phone, or remove an active one (a note is needed to decline or remove). */

@@ -20,6 +20,7 @@ import { CommandPalette } from './CommandPalette';
 import { ConsentGate } from './ConsentGate';
 import { LanguageMenu, MenuItem, Popover, ThemeMenu, useChangeLocale } from './Menus';
 import { LearnerBar } from './LearnerBar';
+import { StaffBell } from './StaffBell';
 import type { PaletteItem } from './palette';
 import { Tour, TOUR_EVENT } from './Tour';
 
@@ -100,7 +101,7 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
   // U5 (Srini, 16 Dec 2026: "always good to have menu left side"): the everyday pages sit first, then the other groups.
   const { top, more: rest } = topItems(items);
   // 20 Dec 2026 (Srini): a number on the menu for what waits for a person (new applications to call).
-  const wantsCounts = AREA === 'tenant' && items.some((i) => i.id === 'admin.applications');
+  const wantsCounts = AREA === 'tenant' && items.some((i) => ['admin.applications', 'admin.cohorts', 'teach'].includes(i.id)); // OB-17: and Classes
   const counts = useQuery({ queryKey: ['nav-counts'], enabled: wantsCounts, refetchInterval: 60_000, staleTime: 30_000, retry: false,
     queryFn: async () => (await api<{ data: Record<string, number> }>('/nav/counts')).data });
   const link = (item: NavItem, label: string) => {
@@ -308,6 +309,7 @@ export function AppShell({ session }: { session: Session }) {
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {learnerOnly && AREA === 'tenant' && <LearnerBar />}
             {!learnerOnly && AREA === 'tenant' && <CentrePicker centres={session.centres ?? []} />}
+            {!learnerOnly && AREA === 'tenant' && !session.two_step?.blocked && <StaffBell />}
             <button
               onClick={() => setPaletteOpen(true)}
               className="flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-2.5 text-[13px] text-muted shadow-xs hover:border-brand/40 hover:text-ink sm:w-56 sm:px-3"

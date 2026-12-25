@@ -15,10 +15,12 @@ use App\Models\IssuedDocument;
 use App\Models\Learner;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Notifications\InductionReady;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Feature\Access\AccessTestCase;
@@ -73,7 +75,16 @@ final class InductionTest extends AccessTestCase
         $cohort = (string) app(TenantContext::class)->runAs($this->ubuntu, fn () => Enrolment::query()->findOrFail($this->enrolment)->cohort_id);
         $this->assertSame('learner_signed', $this->fresh()->getJson($this->url("/cohorts/{$cohort}"), $this->bearer($this->admin))->assertOk()->json('data.enrolments.0.induction'));
         $this->fresh()->get($this->url("/enrolments/{$this->enrolment}/induction.pdf"), $this->bearer($this->admin))->assertNotFound();
+        // OB-17 (Varad #4): the staff bell and the Classes menu show the checklist waiting to be countersigned.
+        $this->fresh()->getJson($this->url('/staff/alerts'), $this->bearer($this->admin))->assertOk()->assertJsonPath('data.items.0.kind', 'countersign')->assertJsonPath('data.items.0.count', 1)->assertJsonPath('data.items.0.to', "/admin/cohorts/{$cohort}");
+        $this->assertSame(1, $this->fresh()->getJson($this->url('/nav/counts'), $this->bearer($this->admin))->assertOk()->json('data')['admin.cohorts'] ?? null);
+        Notification::fake();
         $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment}/induction/countersign"), [], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.status', 'complete');
+        // OB-17 (Varad #1): the learner is told: the bell on their home, and an email.
+        Notification::assertSentOnDemand(InductionReady::class, fn (InductionReady $n) => $n->firstName === 'Thandiwe' && str_ends_with($n->url, '/learn/documents'));
+        $this->assertStringContainsString('countersigned', (string) $this->fresh()->getJson($this->url('/learn/messages'), $me)->assertOk()->assertJsonPath('data.unread', 1)->json('data.items.0.body'));
+        $this->assertAudited('induction.ready_notice');
+        $this->assertSame(0, $this->fresh()->getJson($this->url('/staff/alerts'), $this->bearer($this->admin))->json('data.total'));
         $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment}/induction/countersign"), [], $this->bearer($this->admin))->assertUnprocessable();
 
         $pdf = (string) $this->fresh()->get($this->url("/enrolments/{$this->enrolment}/induction.pdf"), $me)->assertOk()->getContent(); // the learner downloads it too
