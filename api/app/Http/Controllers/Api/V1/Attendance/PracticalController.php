@@ -6,7 +6,9 @@ namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Attendance\Attendance;
 use App\Attendance\PracticalEvidence;
+use App\Attendance\PracticalPatterns;
 use App\Attendance\PracticalReplies;
+use App\Attendance\PracticeAfterClass;
 use App\Documents\SigningEvidence;
 use App\Http\Controllers\Api\V1\Learn\PracticalLogController;
 use App\Http\Controllers\Controller;
@@ -75,6 +77,24 @@ final class PracticalController extends Controller
         return response()->json(['data' => $this->board($session)]);
     }
 
+    /** PE-1b: send the simulator that matches today's task to the class, or to the learners not there yet. */
+    public function practice(Request $request, AttendanceSession $session): JsonResponse
+    {
+        $this->mine($request, $session);
+        $data = $request->validate(['activity_id' => ['required', 'uuid'], 'to' => ['required', Rule::in(['class', 'not_yet'])]]);
+        $n = app(PracticeAfterClass::class)->send($session, $data['activity_id'], $data['to'], $this->user($request));
+
+        return response()->json(['data' => $this->board($session), 'sent' => $n], 201);
+    }
+
+    /** PE-1b: flag counts per facilitator over 30 days, for whoever manages staff. */
+    public function patterns(Request $request): JsonResponse
+    {
+        abort_unless($this->user($request)->hasPermission('staff.manage'), 403);
+
+        return response()->json(['data' => ['days' => PracticalPatterns::DAYS, 'staff' => PracticalPatterns::lastDays()]]);
+    }
+
     /** PE-1b: staff answer the learner on a record (the learner gets a bell message). */
     public function reply(Request $request, PracticalRecord $record): JsonResponse
     {
@@ -127,6 +147,7 @@ final class PracticalController extends Controller
                 ])->values()->all(),
             ])->sortBy('name')->values()->all(),
             'photos' => $photos->map(fn (PracticalPhoto $p) => self::photoOut($p))->all(),
+            'practice' => PracticeAfterClass::matching($session), 'not_there_yet' => count(PracticeAfterClass::notThereYet($session)),
         ];
     }
 

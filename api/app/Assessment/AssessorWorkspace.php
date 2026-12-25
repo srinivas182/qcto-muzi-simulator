@@ -10,6 +10,7 @@ use App\Models\AssessmentDecision;
 use App\Models\AssessmentTask;
 use App\Models\Attempt;
 use App\Models\Enrolment;
+use App\Models\PracticalRecord;
 use App\Models\RoleplayTurn;
 use App\Models\TestSitting;
 use Illuminate\Support\Collection;
@@ -65,16 +66,20 @@ final class AssessorWorkspace
         }
         usort($runs, fn ($x, $y) => strcmp((string) $x['at'], (string) $y['at']));
 
-        // An observation is "ready" once the learner is competent on the simulator tasks of the same component.
+        // PE-1c (decision 2, Srini 25 Dec 2026): simulators are practice, never a gate. An observation is "ready" when
+        // the facilitator recorded the work as done in class, or (as before) the learner is competent on the simulators.
         $observe = [];
+        $inClass = PracticalRecord::query()->whereIn('enrolment_id', $ids)->where('status', 'done')->whereNotNull('assessment_task_id')->get(['enrolment_id', 'assessment_task_id'])
+            ->map(fn (PracticalRecord $r) => $r->enrolment_id.'|'.$r->assessment_task_id)->flip();
         foreach ($tasks->where('kind', 'observation') as $t) {
             $before = $sims->where('programme_version_id', $t->programme_version_id)->where('component', $t->component);
             foreach ($enrolments as $e) {
                 if (($o = $open($e, $t)) === null) {
                     continue;
                 }
-                $ready = $before->every(fn (AssessmentTask $s) => $decisions->get($e->id.'|'.$s->id, collect())->contains('result', 'competent'));
-                $observe[] = $who($e) + $o + ['kind' => 'observe', 'id' => $e->id.'|'.$t->id, 'task' => $taskRef($t), 'ready' => $ready];
+                $class = $inClass->has($e->id.'|'.$t->id);
+                $ready = $class || $before->every(fn (AssessmentTask $s) => $decisions->get($e->id.'|'.$s->id, collect())->contains('result', 'competent'));
+                $observe[] = $who($e) + $o + ['kind' => 'observe', 'id' => $e->id.'|'.$t->id, 'task' => $taskRef($t), 'ready' => $ready, 'in_class' => $class];
             }
         }
         usort($observe, fn ($x, $y) => [! $x['ready'], $x['learner']] <=> [! $y['ready'], $y['learner']]);

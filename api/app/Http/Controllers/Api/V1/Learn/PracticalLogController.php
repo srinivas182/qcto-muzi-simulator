@@ -24,7 +24,7 @@ final class PracticalLogController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        return response()->json(['data' => PracticalReplies::log($this->user($request))])->header('Cache-Control', 'no-store');
+        return response()->json(['data' => PracticalReplies::log($this->user($request)), 'practice' => PracticalReplies::practice($this->user($request))])->header('Cache-Control', 'no-store');
     }
 
     public function reply(Request $request, PracticalRecord $record): JsonResponse

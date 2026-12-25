@@ -220,3 +220,21 @@ regenerated for Varad (attendance first; the evidence scene after PE-1 is live).
 - **Learner:** the practical log shows the assessor's decision and feedback.
 - **Fix found on the way:** the checklist was sent to screens as stored rows instead of ticks; now ticks in task order.
 - **Language parts:** the staff part reached 15.2 KB; the review text (`prv`) moved to the QA part (staff 14.6 KB).
+
+## PE-1b part 3 and PE-1c build notes (25 Dec 2026)
+
+Shipped together in one PR (they touch the same screens and test file).
+
+- **Send practice (decision 2):** the Practical page shows the live simulators that share curriculum outcomes with
+  today's task. **Send to those not there yet** (newest record Not yet, Not today or Done with help) or **Send to the
+  whole class**; each learner gets it once per class, with a bell message in their language. The learner sees
+  **Practice from your facilitator** with **Practise now** on their practical page. Audit `practical.practice_sent`.
+- **Patterns for the centre manager:** Teaching → Attendance shows, for whoever manages staff, each facilitator's
+  practical records over 30 days and how many carried each flag (a high share is worth a talk; a flag is not proof).
+- **Simulators never gate (PE-1c):** an observation is "ready" for the assessor when the work was recorded as done
+  in class (badge "Done in class"), or, as before, when the learner is competent on the simulators.
+- **PoE export (PE-1c):** each learner's portfolio has a "Practical work in class" section and, per record,
+  `evidence/practical/<date>-<task>-<id>/record.json` (status, checklist, flags, place, time, IP, device, who, the
+  messages) with the photos.
+- **Photo retention (decision 3, PE-1c):** `practical:purge-photos` runs daily at 02:45 and deletes photos (and reply
+  photos) older than the academy's years (default 5), and photos on no learner's record after a day.

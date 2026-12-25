@@ -187,3 +187,33 @@ describe('PE-1b the assessor signs off a class', () => {
     expect(await screen.findByRole('link', { name: /3 practical record\(s\) from class waiting/ })).toHaveAttribute('href', '/assess/practical');
   });
 });
+
+describe('PE-1b practice after class and patterns', () => {
+  it('sends the matching simulator to those not there yet or to the class', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const b = board({ practice: [{ id: 'a1', code: 'SIM-WS', title: 'Workstation simulator', sent: 0 }], not_there_yet: 1 });
+    mockApi({ [`/attendance-sessions/${S}/practical`]: { data: b }, [`/attendance-sessions/${S}/practical/practice`]: (i?: RequestInit) => { sent.push(JSON.parse(String(i?.body))); return { data: b, sent: 1 }; } }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Send to those not there yet (1)' }));
+    await waitFor(() => expect(sent[0]).toEqual({ activity_id: 'a1', to: 'not_yet' }));
+    expect(await screen.findByText('Sent to 1 learner(s)')).toBeInTheDocument();
+  });
+
+  it('the learner sees the practice with a link to the simulator', async () => {
+    mockApi({ '/learn/practical': { data: [], practice: [{ id: 'p1', enrolment_id: 'e1', activity_id: 'a1', title: 'Workstation simulator', by: 'Ms Naidoo', at: '2027-03-10T10:00:00Z' }] } },
+      session({ permissions: ['learning.use'], navigation: nav('learn') }));
+    renderAt('/learn/practical');
+    expect(await screen.findByText('Practice from your facilitator')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Practise now' })).toHaveAttribute('href', '/learn/enrolments/e1/simulators/a1');
+  });
+
+  it('a manager sees flag counts per facilitator on the attendance page', async () => {
+    mockApi({
+      '/attendance/today': { data: { sessions: [], cohorts: [] } },
+      '/practical/patterns': { data: { days: 30, staff: [{ name: 'Ms Naidoo', records: 8, flagged: 4, flags: { outside_centre: 3, marked_by_hand: 1 } }] } },
+    }, session({ permissions: ['attendance.mark', 'staff.manage', 'classes.view'], navigation: nav('admin', 'teach.attendance') }));
+    renderAt('/teach/attendance');
+    expect(await screen.findByText('Practical work checks (last 30 days)')).toBeInTheDocument();
+    expect(screen.getByText('4 (50%)')).toBeInTheDocument();
+  });
+});

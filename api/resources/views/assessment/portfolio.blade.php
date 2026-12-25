@@ -52,7 +52,19 @@
     </table>
   @endif
   @if ($x->attempt_id)<div class="muted">Simulator run: evidence/runs/{{ $x->attempt_id }}.json</div>@endif
+  @if ($x->practical_record_id)<div class="muted">Rests on the practical work recorded in class (see "Practical work in class" below).</div>@endif
   @if ($x->evidence_hash)<div class="hash">Evidence fingerprint (SHA-256): {{ $x->evidence_hash }}</div>@endif
+@empty
+  <p class="muted">None.</p>
+@endforelse
+
+<h2>Practical work in class</h2>
+@forelse ($practical as $p)
+  <div><strong>{{ $d($p['record']->created_at) }}</strong> · {{ $p['record']->task?->code ?? 'Note' }} · {{ str_replace('_', ' ', $p['record']->status) }}@if ($p['record']->try > 1) · try {{ $p['record']->try }}@endif @if ($p['record']->recorder) · recorded by {{ $p['record']->recorder->name }}@endif</div>
+  @if ($p['record']->note)<div>Note: {{ $p['record']->note }}</div>@endif
+  @if ($p['record']->withdrawn_reason)<div>Withdrawn: {{ $p['record']->withdrawn_reason }}</div>@endif
+  @if ($p['record']->flags)<div>Flags: {{ implode(', ', array_map(fn ($f) => str_replace('_', ' ', $f), (array) $p['record']->flags)) }}</div>@endif
+  <div class="muted">{{ $p['where'] }} · {{ $p['record']->photos->count() }} photo(s), {{ $p['record']->replies->count() }} message(s): {{ $p['folder'] }}</div>
 @empty
   <p class="muted">None.</p>
 @endforelse

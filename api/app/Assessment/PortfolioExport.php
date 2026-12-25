@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Assessment;
 
 use App\Audit\AuditLogger;
+use App\Documents\SigningEvidence;
 use App\Models\AssessmentDecision;
 use App\Models\Attempt;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\LogbookEntry;
 use App\Models\Moderation;
+use App\Models\PracticalRecord;
 use App\Models\Tenant;
 use App\Models\TestSitting;
 use App\Models\User;
@@ -85,12 +87,16 @@ final class PortfolioExport
         $e->loadMissing(['learner', 'programme']);
         $decisions = AssessmentDecision::query()->withoutGlobalScope('active')->with(['task', 'assessor'])->where('enrolment_id', $e->id)->orderBy('created_at')->get();
         $workplace = Logbook::current($e);
+        // PE-1c: the real work recorded in class (with photos, place and time), the evidence the observations rest on.
+        $practical = PracticalRecord::query()->with(['task', 'recorder', 'photos', 'replies.writer'])->where('enrolment_id', $e->id)->orderBy('created_at')->get();
+        $folder = fn (PracticalRecord $r): string => 'evidence/practical/'.$r->created_at->format('Y-m-d').'-'.Str::slug($r->task->code ?? 'note').'-'.substr($r->id, 0, 8).'/';
         $html = view('assessment.portfolio', [
             'tenant' => $tenant, 'learner' => $e->learner, 'programme' => $e->programme, 'generated' => now(), 'readiness' => Readiness::of($e),
             'accommodations' => Accommodations::of($e),
             'sittings' => TestSitting::query()->with('task')->where('enrolment_id', $e->id)->orderBy('started_at')->get(),
             'decisions' => $decisions, 'moderations' => Moderation::query()->with('moderator')->where('enrolment_id', $e->id)->orderBy('created_at')->get(),
             'workplace' => $workplace, 'log' => Logbook::summary($e),
+            'practical' => $practical->map(fn (PracticalRecord $r) => ['record' => $r, 'folder' => $folder($r), 'where' => SigningEvidence::line($r->capture, 'Recorded')]),
         ])->render();
         $zip->addFromString($dir.'portfolio.pdf', $this->pdf($html));
 
@@ -102,6 +108,19 @@ final class PortfolioExport
             foreach (LogbookEntry::query()->where('enrolment_id', $e->id)->whereNotNull('photo_path')->orderBy('day')->get() as $x) {
                 $bytes = Storage::disk('local')->get((string) $x->photo_path);
                 $bytes !== null && $zip->addFromString($dir.'logbook/'.$x->day->format('Y-m-d').'.'.pathinfo((string) $x->photo_path, PATHINFO_EXTENSION), $bytes);
+            }
+        }
+        foreach ($practical as $r) {
+            $dir2 = $dir.$folder($r);
+            $zip->addFromString($dir2.'record.json', (string) json_encode([
+                'task' => $r->task?->code, 'status' => $r->status, 'try' => $r->try, 'note' => $r->note, 'checklist' => $r->checklist, 'flags' => $r->flags,
+                'recorded_by' => $r->recorder?->name, 'recorded' => $r->capture, 'withdrawn_reason' => $r->withdrawn_reason,
+                'photos' => $r->photos->map(fn ($p) => ['file' => 'photo-'.substr($p->id, 0, 8).'.'.pathinfo($p->path, PATHINFO_EXTENSION), 'sha256' => $p->sha256, 'taken_at' => $p->taken_at?->toIso8601String(), 'flags' => $p->flags, 'taken' => $p->capture])->all(),
+                'replies' => $r->replies->map(fn ($x) => ['from' => $x->author, 'name' => $x->writer?->name, 'body' => $x->body, 'not_right' => $x->not_right, 'at' => $x->created_at->toIso8601String(), 'sent' => $x->capture])->all(),
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            foreach ($r->photos as $p) {
+                $bytes = Storage::disk('local')->get($p->path);
+                $bytes !== null && $zip->addFromString($dir2.'photo-'.substr($p->id, 0, 8).'.'.pathinfo($p->path, PATHINFO_EXTENSION), $bytes);
             }
         }
         foreach ($decisions->whereNotNull('attempt_id') as $x) {

@@ -25,6 +25,7 @@ Schedule::job(new ReviveProgrammeBuilds)->everyMinute(); // U6-0: a deploy never
 Schedule::command('reports:daily')->dailyAt('01:30')->timezone('Africa/Johannesburg')->withoutOverlapping(); // report trends (Sprint 9.1)
 Schedule::command('reports:digest')->weeklyOn(1, '07:10')->timezone('Africa/Johannesburg')->withoutOverlapping(); // Monday digest (Sprint 9.4)
 Schedule::command('attendance:purge-selfies')->dailyAt('02:40')->withoutOverlapping(); // POPIA retention (Sprint 8.1)
+Schedule::command('practical:purge-photos')->dailyAt('02:45')->withoutOverlapping(); // POPIA retention, the academy's setting (PE-1c)
 Schedule::command('applications:purge')->dailyAt('02:50')->withoutOverlapping(); // POPIA retention (Sprint 10)
 Schedule::job(new WarmHeyGenCatalogue)->cron('17 */12 * * *')->withoutOverlapping(); // P3: HeyGen's presenter library, ready for the picker
 Schedule::command('two-step:remind')->dailyAt('08:05')->timezone('Africa/Johannesburg')->withoutOverlapping(); // SEC-1d: daily reminder during the grace period

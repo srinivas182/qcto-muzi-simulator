@@ -38,7 +38,7 @@ export default function AssessQueuePage() {
     if (tab === 'runs') return data.runs.map((r) => ({ id: r.id, to: `/assess/runs/${r.id}`, who: r.learner, cohort: r.cohort, task: r.task.title, at: date(r.at),
       tags: <><Badge tone={r.passed ? 'success' : 'warning'}>{t('rv.score', { n: r.score ?? 0 })}</Badge>{r.critical && <Badge tone="danger">{t('rv.critical')}</Badge>}<span className="text-[12px] text-muted">{t('rv.round', { n: r.round, of: r.rounds_allowed })}</span></> }));
     if (tab === 'observe') return data.observe.map((r) => ({ id: r.id, to: `/assess/observe/${r.enrolment_id}/${r.task.id}`, who: r.learner, cohort: r.cohort, task: r.task.title, at: '',
-      tags: <>{r.ready ? <Badge tone="success">{t('rv.ready')}</Badge> : <Badge>{t('rv.notReady')}</Badge>}<span className="text-[12px] text-muted">{t('rv.round', { n: r.round, of: r.rounds_allowed })}</span></> }));
+      tags: <>{r.in_class && <Badge tone="brand">{t('prv.inClass')}</Badge>}{r.ready ? <Badge tone="success">{t('rv.ready')}</Badge> : <Badge>{t('rv.notReady')}</Badge>}<span className="text-[12px] text-muted">{t('rv.round', { n: r.round, of: r.rounds_allowed })}</span></> }));
     return data.done.map((r) => ({ id: r.id, to: null, who: r.learner, cohort: r.cohort, task: r.task.title, at: date(r.at),
       tags: <><Badge tone={r.result === 'competent' ? 'success' : 'warning'}>{t(r.result === 'competent' ? 'rv.competent' : 'rv.notYet')}</Badge><span className="text-[12px] text-muted">{r.assessor}</span></> }));
   })();
