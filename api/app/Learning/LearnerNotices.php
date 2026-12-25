@@ -28,6 +28,7 @@ final class LearnerNotices
         'phone_approved' => ['en' => 'Your check-in phone is approved. At class, scan the code on the screen to check in.', 'af' => 'Jou inmeldfoon is goedgekeur. Skandeer in die klas die kode op die skerm om in te meld.', 'zu' => 'Ifoni yakho yokungena igunyaziwe. Ekilasini, skena ikhodi esesikrinini ukuze ungene.', 'xh' => 'Ifowuni yakho yokungena iphunyeziwe. Eklasini, skena ikhowudi esesikrinini ukuze ungene.'],
         'practical_recorded' => ['en' => 'Your facilitator recorded your practical work in class. See it in Attendance → Practical work, and reply if something is not right.', 'af' => 'Jou fasiliteerder het jou praktiese werk in die klas aangeteken. Sien dit by Bywoning → Praktiese werk, en antwoord as iets nie reg is nie.', 'zu' => 'Umqeqeshi wakho uqophe umsebenzi wakho osebenzayo ekilasini. Ubone ku-Attendance → Practical work, uphendule uma kukhona okungalungile.', 'xh' => 'Umfasiliteyitha wakho urekhode umsebenzi wakho wezandla eklasini. Ubone kwi-Attendance → Practical work, uphendule ukuba kukho into engalunganga.'],
         'practical_reply' => ['en' => 'Your facilitator answered you about your practical work. See it in Attendance → Practical work.', 'af' => 'Jou fasiliteerder het jou geantwoord oor jou praktiese werk. Sien dit by Bywoning → Praktiese werk.', 'zu' => 'Umqeqeshi wakho ukuphendulile mayelana nomsebenzi wakho osebenzayo. Ubone ku-Attendance → Practical work.', 'xh' => 'Umfasiliteyitha wakho ukuphendulile malunga nomsebenzi wakho wezandla. Ubone kwi-Attendance → Practical work.'],
+        'practice_sent' => ['en' => 'Practise what you did in class: "{title}" is waiting for you in Attendance → Practical work.', 'af' => 'Oefen wat jy in die klas gedoen het: "{title}" wag vir jou by Bywoning → Praktiese werk.', 'zu' => 'Zijwayeze okwenzile ekilasini: "{title}" ikulindile ku-Attendance → Practical work.', 'xh' => 'Ziqhelise into oyenzileyo eklasini: "{title}" ikulindile kwi-Attendance → Practical work.'],
         'induction_ready' => ['en' => 'Your induction checklist is countersigned and ready in My documents.', 'af' => 'Jou induksie-kontrolelys is mede-onderteken en gereed in My dokumente.', 'zu' => 'Uhlu lwakho lokungeniswa lusayiniwe futhi selulungile ku-My documents.', 'xh' => 'Uluhlu lwakho lokungeniswa lusayiniwe kwaye selulungile kwi-My documents.'],
     ];
 
@@ -48,10 +49,15 @@ final class LearnerNotices
     }
 
     /** A message in the learner's inbox (the bell), from the staff member who did it. */
-    public static function bell(Enrolment $enrolment, string $kind, ?User $from): void
+    /** @param array<string, string> $vars words put into the message (e.g. a simulator's title) */
+    public static function bell(Enrolment $enrolment, string $kind, ?User $from, array $vars = []): void
     {
         $learner = $enrolment->learner;
-        LearnerMessage::query()->create(['enrolment_id' => $enrolment->id, 'from_user_id' => $from?->id, 'body' => self::BELL[$kind][self::locale($learner)] ?? self::BELL[$kind]['en']]);
+        $body = self::BELL[$kind][self::locale($learner)] ?? self::BELL[$kind]['en'];
+        foreach ($vars as $k => $v) {
+            $body = str_replace('{'.$k.'}', mb_substr($v, 0, 120), $body);
+        }
+        LearnerMessage::query()->create(['enrolment_id' => $enrolment->id, 'from_user_id' => $from?->id, 'body' => $body]);
     }
 
     /** The academy countersigned the induction checklist. */

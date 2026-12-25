@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarCheck, Camera, CircleCheck, Clock, FileDown, Hand, LogOut, Lock, MapPinOff, Maximize2, MapPin, Smartphone, TriangleAlert, Users, UserX, WifiOff } from 'lucide-react';
-import { attendanceLink, type AttendanceRegister, type AttendanceRow, type AttendanceStatus, type AttendanceToday } from '@simuwork/core';
+import { attendanceLink, type PracticalPatternsData, type AttendanceRegister, type AttendanceRow, type AttendanceStatus, type AttendanceToday } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { QrCode } from '../../components/cohorts/QrCode';
 import { API_BASE, api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
+import { useSession } from '../../lib/session';
 import { signingLocation } from '../../lib/signingLocation';
 import { PhoneDecision } from '../../components/cohorts/PhoneDecision';
 
@@ -86,6 +87,7 @@ function Today() {
             </Card>
           )}
           {d.cohorts.length > 0 && <Export cohorts={d.cohorts} />}
+          <Patterns />
         </>
       )}
     </div>
@@ -271,5 +273,35 @@ function MarkDialog({ id, row, onDone }: { id: string; row: AttendanceRow; onDon
         <div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={onDone}>{t('common.cancel')}</Button><Button className="flex-1" disabled={reason.trim().length < 3} loading={save.isPending} onClick={() => save.mutate()}>{t('common.save')}</Button></div>
       </Card>
     </div>
+  );
+}
+
+/** PE-1b: for whoever manages staff, flag counts per facilitator over 30 days, so misuse shows early. */
+function Patterns() {
+  const { t } = useI18n();
+  const me = useSession().data;
+  const can = me?.permissions.includes('staff.manage') ?? false;
+  const q = useQuery({ queryKey: ['practical-patterns'], enabled: can, retry: false, queryFn: () => api<{ data: PracticalPatternsData }>('/practical/patterns') });
+  const p = q.data?.data;
+  if (!can || !p || p.staff.length === 0) return null;
+  const flags = ['outside_centre', 'no_location', 'marked_by_hand', 'old_photo', 'photo_reused', 'not_right'] as const;
+  return (
+    <Card className="space-y-3 p-5">
+      <div><h2 className="text-[16px] font-semibold text-ink">{t('prs.patterns', { n: p.days })}</h2><p className="text-[13px] text-muted">{t('prs.patternsLead')}</p></div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="text-muted"><tr><th className="py-1 pr-3 font-semibold">{t('prs.who')}</th><th className="py-1 pr-3 font-semibold">{t('prs.records')}</th><th className="py-1 pr-3 font-semibold">{t('prs.flagged')}</th>{flags.map((f) => <th key={f} className="py-1 pr-3 font-semibold">{t(`prv.f.${f}`)}</th>)}</tr></thead>
+          <tbody className="divide-y divide-line">
+            {p.staff.map((r) => (
+              <tr key={r.name}>
+                <td className="py-1.5 pr-3 font-semibold text-ink">{r.name}</td><td className="py-1.5 pr-3 tabular-nums">{r.records}</td>
+                <td className={cx('py-1.5 pr-3 tabular-nums', r.records > 0 && r.flagged / r.records >= 0.25 && 'font-bold text-[#8A5A00]')}>{`${r.flagged} (${r.records ? Math.round((100 * r.flagged) / r.records) : 0}%)`}</td>
+                {flags.map((f) => <td key={f} className="py-1.5 pr-3 tabular-nums">{r.flags[f] ?? 0}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }

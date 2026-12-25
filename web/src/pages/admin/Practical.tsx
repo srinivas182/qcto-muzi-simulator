@@ -224,6 +224,7 @@ export default function Practical() {
         })}
       </Card>
       {notHere.length > 0 && <p className="text-[13px] text-muted">{t('prc.notHere', { names: notHere.map((l) => l.name).join(', ') })}</p>}
+      {(b.practice ?? []).length > 0 && <SendPractice session={id} board={b} onDone={(next) => qc.setQueryData(key, next)} />}
 
       {picked.length > 0 && b.session.open && (
         <Card role="dialog" aria-label={t('prc.recordFor', { n: picked.length })} className="fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[80vh] max-w-2xl space-y-3 overflow-y-auto rounded-b-none p-4 shadow-xl">
@@ -296,5 +297,32 @@ function Answer({ record, onDone }: { record: string; onDone: (b: { data: Practi
       <input aria-label={t('prc.answer')} placeholder={t('prc.answer')} maxLength={1000} className={cx(inputClass, 'h-9 flex-1')} value={text} onChange={(e) => setText(e.target.value)} />
       <Button size="sm" variant="secondary" type="submit" disabled={!text.trim()} loading={send.isPending}>{t('prc.send')}</Button>
     </form>
+  );
+}
+
+/** PE-1b (decision 2): simulators stay a value add. After class, send the one that matches today's task. */
+function SendPractice({ session, board, onDone }: { session: string; board: PracticalBoard; onDone: (b: { data: PracticalBoard }) => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const sims = board.practice ?? [];
+  const [sim, setSim] = useState(sims[0]?.id ?? '');
+  const send = useMutation({
+    mutationFn: (to: 'class' | 'not_yet') => api<{ data: PracticalBoard; sent: number }>(`/attendance-sessions/${session}/practical/practice`, { method: 'POST', body: { activity_id: sim, to } }),
+    onSuccess: (r) => { onDone(r); toast(t('prs.sent', { n: r.sent })); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
+  const chosen = sims.find((x) => x.id === sim);
+  return (
+    <Card className="space-y-3 p-4">
+      <div><h2 className="font-bold text-ink">{t('prs.title')}</h2><p className="text-[13px] text-muted">{t('prs.lead')}</p></div>
+      <select aria-label={t('prs.sim')} className={inputClass} value={sim} onChange={(e) => setSim(e.target.value)}>
+        {sims.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+      </select>
+      {chosen && chosen.sent > 0 && <p className="text-[12px] text-muted">{t('prs.already', { n: chosen.sent })}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" loading={send.isPending && send.variables === 'not_yet'} disabled={!board.not_there_yet} onClick={() => send.mutate('not_yet')}>{t('prs.toNotYet', { n: board.not_there_yet ?? 0 })}</Button>
+        <Button size="sm" variant="secondary" loading={send.isPending && send.variables === 'class'} onClick={() => send.mutate('class')}>{t('prs.toClass')}</Button>
+      </div>
+    </Card>
   );
 }

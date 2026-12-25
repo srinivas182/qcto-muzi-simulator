@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Attendance;
 
+use App\Assessment\PortfolioExport;
 use App\Attendance\Attendance;
 use App\Attendance\PhoneKey;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
+use App\Models\Activity;
 use App\Models\AssessmentDecision;
 use App\Models\AssessmentTask;
 use App\Models\Attempt;
@@ -23,6 +25,7 @@ use App\Models\Learner;
 use App\Models\LearnerMessage;
 use App\Models\LicencePool;
 use App\Models\Package;
+use App\Models\PracticalPhoto;
 use App\Models\PracticalRecord;
 use App\Models\ProgrammeVersion;
 use App\Notifications\CheckInPhoneApproved;
@@ -691,6 +694,87 @@ final class AttendanceTest extends AccessTestCase
         $this->fresh()->patchJson($this->url('/academy/practical'), ['recorder_may_sign' => true], $this->bearer($this->admin))->assertOk();
         $this->fresh()->postJson($this->url('/assess/practical/decisions'), $body + ['record_ids' => [$mine['id']], 'flags_checked' => true, 'declaration' => true], $this->bearer($this->facilitator))->assertCreated();
         $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($this->facilitator))->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    /** PE-1b: after class, send the matching simulator to the class or only to those not there yet; managers see patterns. */
+    public function test_pe1b_send_practice_after_class_and_manager_patterns(): void
+    {
+        $sim = Activity::query()->create(['programme_version_id' => $this->version->id, 'kind' => Activity::SCENARIO, 'code' => 'SIM-WS', 'title' => 'Set up a workstation (simulator)',
+            'position' => 900, 'status' => Activity::PUBLISHED, 'content' => ['steps' => []]]);
+        $code = 'PE1B-01';
+        DB::table('activity_outcomes')->insert(['activity_id' => $sim->id, 'outcome_code' => $code]);
+        $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',
+            'kind' => 'observation', 'position' => 90, 'required' => true, 'status' => 'published', 'settings' => ['items' => []]]);
+        DB::table('assessment_task_outcomes')->insert(['assessment_task_id' => $task->id, 'outcome_code' => $code]);
+        $id = (string) $this->open()->json('data.id');
+        $base = "/attendance-sessions/{$id}/practical";
+        $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
+        $thandi = $this->enrolled('Thandi');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->checkIn($thandi, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $board = $this->fresh()->putJson($this->url("{$base}/task"), ['task_id' => $task->id], $this->bearer($this->facilitator))->assertOk();
+        $this->assertContains($sim->id, array_column($board->json('data.practice'), 'id'));
+        $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'not_yet'], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('to');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$thandi[1]->id], 'status' => 'not_yet', 'note' => 'Cables loose'] + $at, $this->bearer($this->facilitator))->assertCreated()
+            ->assertJsonPath('data.not_there_yet', 1);
+
+        $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'not_yet'], $this->bearer($this->facilitator))->assertCreated()->assertJsonPath('sent', 1);
+        $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'class'], $this->bearer($this->facilitator))->assertCreated()->assertJsonPath('sent', 1); // Thandi already has it
+        $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => (string) Str::uuid(), 'to' => 'class'], $this->bearer($this->facilitator))->assertUnprocessable();
+        $this->assertAudited('practical.practice_sent');
+        $mine = $this->fresh()->getJson($this->url('/learn/practical'), $this->bearer($thandi[0]))->assertOk();
+        $this->assertSame([$sim->id, $thandi[1]->id], [$mine->json('practice.0.activity_id'), $mine->json('practice.0.enrolment_id')]);
+        $this->assertSame(1, app(TenantContext::class)->runAs($this->ubuntu, fn () => LearnerMessage::query()->where('enrolment_id', $thandi[1]->id)->where('body', 'like', '%"'.$sim->title.'"%')->count()));
+        app(TenantContext::class)->clear();
+
+        // The manager sees flag counts per facilitator (counts only); a facilitator does not.
+        $this->fresh()->getJson($this->url('/practical/patterns'), $this->bearer($this->facilitator))->assertForbidden();
+        [, $manager] = $this->person($this->ubuntu, 'centre_manager');
+        $p = $this->fresh()->getJson($this->url('/practical/patterns'), $this->bearer($manager))->assertOk()->json('data.staff.0');
+        $this->assertSame([1, 0], [$p['records'], $p['flagged']]);
+    }
+
+    /** PE-1c: done in class makes the observation ready (simulators never gate); the PoE carries it; photos follow retention. */
+    public function test_pe1c_class_work_readies_the_observation_goes_in_the_poe_and_photos_are_purged(): void
+    {
+        $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',
+            'kind' => 'observation', 'position' => 90, 'required' => true, 'status' => 'published', 'settings' => ['items' => []]]);
+        $id = (string) $this->open()->json('data.id');
+        $base = "/attendance-sessions/{$id}/practical";
+        $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->fresh()->putJson($this->url("{$base}/task"), ['task_id' => $task->id], $this->bearer($this->facilitator))->assertOk();
+        $photo = (string) $this->fresh()->post($this->url("{$base}/photos"), ['photo' => UploadedFile::fake()->image('w.jpg', 640, 480)->size(50), 'taken_at' => now()->toIso8601String()] + $at, $this->bearer($this->facilitator))->json('data.id');
+        $unused = (string) $this->fresh()->post($this->url("{$base}/photos"), ['photo' => UploadedFile::fake()->image('x.jpg', 640, 480)->size(40), 'taken_at' => now()->toIso8601String()] + $at, $this->bearer($this->facilitator))->json('data.id');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'done', 'photo_ids' => [$photo]] + $at, $this->bearer($this->facilitator))->assertCreated();
+
+        [$assessorUser, $assessor] = $this->person($this->ubuntu, 'assessor');
+        $row = collect($this->fresh()->getJson($this->url('/assess/queue'), $this->bearer($assessor))->assertOk()->json('data.observe'))->firstWhere('task.id', $task->id);
+        $this->assertSame([true, true], [$row['ready'], $row['in_class']]);
+
+        // The portfolio carries the class record and its photo.
+        $enrolment = app(TenantContext::class)->runAs($this->ubuntu, fn () => Enrolment::query()->findOrFail($this->sipho[1]->id));
+        $zipPath = app(TenantContext::class)->runAs($this->ubuntu, fn () => app(PortfolioExport::class)->learner($this->ubuntu, $enrolment, $assessorUser));
+        app(TenantContext::class)->clear();
+        $zip = new \ZipArchive;
+        $zip->open($zipPath);
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $names[] = (string) $zip->getNameIndex($i);
+        }
+        $this->assertNotEmpty(preg_grep('~^evidence/practical/2027-03-10-pm-01-obs-[0-9a-f]{8}/record\.json$~', $names));
+        $this->assertNotEmpty(preg_grep('~^evidence/practical/.+/photo-[0-9a-f]{8}\.jpg$~', $names));
+        $zip->close();
+
+        // A photo never used is deleted after a day; used photos stay for the academy's years (default 5), then go.
+        Carbon::setTestNow('2027-03-12 08:00:00');
+        $this->artisan('practical:purge-photos')->assertSuccessful();
+        $left = fn () => app(TenantContext::class)->runAs($this->ubuntu, fn () => PracticalPhoto::query()->pluck('id')->all());
+        $this->assertSame([$photo], $left());
+        Carbon::setTestNow('2032-03-11 08:00:00');
+        $this->artisan('practical:purge-photos')->assertSuccessful();
+        $this->assertSame([], $left());
+        app(TenantContext::class)->clear();
     }
 
     public function test_5c4_the_phone_signature_helpers_round_trip(): void

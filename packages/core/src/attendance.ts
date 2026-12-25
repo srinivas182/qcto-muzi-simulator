@@ -103,7 +103,12 @@ export interface PracticalBoard {
   tasks: { id: string; code: string; title: string; items: string[] }[];
   learners: { enrolment_id: string; name: string; present: 'checked_in' | 'by_hand' | null; records: PracticalRecordRow[] }[];
   photos: { id: string; flags: string[]; at: string; url: string }[];
+  /** PE-1b: live simulators that practise today's task, and how many learners each was sent to. */
+  practice?: { id: string; code: string; title: string; sent: number }[];
+  not_there_yet?: number;
 }
+export interface PracticeSent { id: string; enrolment_id: string; activity_id: string; title: string; by: string | null; at: string }
+export interface PracticalPatternsData { days: number; staff: { name: string; records: number; flagged: number; flags: Record<string, number> }[] }
 
 /** PE-1b: the learner's practical work from class, with their replies. */
 export interface PracticalReplyRow { id: string; author: 'learner' | 'staff'; name: string | null; body: string; not_right: boolean; photo: boolean; at: string }

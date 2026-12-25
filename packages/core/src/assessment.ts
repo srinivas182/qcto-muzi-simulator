@@ -74,7 +74,7 @@ export interface FeedbackLink { type: 'step' | 'lesson'; ref: string; label: str
 export interface QueueBase { id: string; enrolment_id: string; learner: string; cohort: string; task: { id: string; code: string; title: string }; at?: string | null }
 export interface QueueMark extends QueueBase { kind: 'mark'; late: boolean; camera: boolean }
 export interface QueueRun extends QueueBase { kind: 'run'; round: number; rounds_allowed: number; score: number | null; passed: boolean; critical: boolean }
-export interface QueueObserve extends QueueBase { kind: 'observe'; round: number; rounds_allowed: number; ready: boolean }
+export interface QueueObserve extends QueueBase { kind: 'observe'; round: number; rounds_allowed: number; ready: boolean; /** PE-1c: done in class */ in_class?: boolean }
 export interface QueueDone extends QueueBase { kind: 'decision'; result: AssessResult; round: number; assessor: string }
 export interface AssessQueue { mark: QueueMark[]; runs: QueueRun[]; observe: QueueObserve[]; done: QueueDone[] }
 export interface DecisionOut {

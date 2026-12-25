@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Camera, Flag, Send, X } from 'lucide-react';
-import type { MyPracticalRecord } from '@simuwork/core';
+import { ArrowLeft, Camera, Flag, Gamepad2, Send, X } from 'lucide-react';
+import type { MyPracticalRecord, PracticeSent } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, PageHeader, Skeleton, useToast } from '../../components/ui';
 import { API_BASE, api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -19,13 +19,27 @@ const tone = (s: MyPracticalRecord['status']) => (s === 'done' ? 'success' : s =
 export default function LearnPractical() {
   const { t, needSims, simsReady } = useI18n();
   useEffect(() => needSims(), [needSims]); // this page's words load with it (kept out of the first load)
-  const q = useQuery({ queryKey: ['learn-practical'], queryFn: () => api<{ data: MyPracticalRecord[] }>('/learn/practical') });
+  const q = useQuery({ queryKey: ['learn-practical'], queryFn: () => api<{ data: MyPracticalRecord[]; practice?: PracticeSent[] }>('/learn/practical') });
   const list = q.data?.data;
+  const practice = q.data?.practice ?? [];
   if (!simsReady) return <Skeleton className="mx-auto h-64 max-w-2xl rounded-2xl" />;
   return (
     <div className="sw-in mx-auto max-w-2xl space-y-4">
       <Link to="/learn/attendance" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('lat.title')}</Link>
       <PageHeader title={t('lpw.title')} lead={t('lpw.lead')} />
+      {practice.length > 0 && (
+        <Card className="space-y-2 p-4">
+          <h2 className="flex items-center gap-2 font-bold text-ink"><Gamepad2 className="size-5 text-brand" />{t('lpw.practice')}</h2>
+          <ul className="space-y-2">
+            {practice.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 text-[14px] text-ink">{p.title}<span className="block text-[12px] text-muted">{t('lpw.sentBy', { name: p.by ?? '', date: when(p.at) })}</span></span>
+                <Link to={`/learn/enrolments/${p.enrolment_id}/simulators/${p.activity_id}`}><Button size="sm">{t('lpw.practiseNow')}</Button></Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {!list ? <Skeleton className="h-40 rounded-2xl" /> : list.length === 0 ? <Card className="p-5 text-[14px] text-muted">{t('lpw.none')}</Card>
         : list.map((r) => <Item key={r.id} r={r} />)}
     </div>

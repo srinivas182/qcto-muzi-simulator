@@ -13,6 +13,7 @@ use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\PracticalRecord;
 use App\Models\PracticalReply;
+use App\Models\PracticeSend;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -70,6 +71,18 @@ final class PracticalReplies
                 'decision' => $d === null ? null : ['result' => $d->result, 'feedback' => $d->feedback, 'by' => $d->assessor->name, 'at' => $d->created_at->toIso8601String()],
             ];
         })->values()->all();
+    }
+
+    /**
+     * PE-1b: simulators the facilitator sent after class, newest first, with where to open them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function practice(User $user): array
+    {
+        return PracticeSend::query()->with(['activity:id,code,title', 'sender:id,name'])->whereIn('enrolment_id', self::enrolmentsOf($user))->latest()->limit(30)->get()
+            ->map(fn (PracticeSend $p) => ['id' => $p->id, 'enrolment_id' => $p->enrolment_id, 'activity_id' => $p->activity_id, 'title' => $p->activity->title,
+                'by' => $p->sender?->name, 'at' => $p->created_at->toIso8601String()])->values()->all();
     }
 
     /** @return array<string, mixed> */
