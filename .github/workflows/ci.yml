@@ -82,6 +82,8 @@ jobs:
           path: ~/.composer/cache/files
           key: composer-${{ hashFiles('api/composer.lock') }}
       - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Known vulnerable packages (SEC-2, blocks the merge)
+        run: composer audit --no-interaction --locked
       - name: Code style (Pint)
         run: vendor/bin/pint --test
       - name: Static analysis (Larastan level 6)
@@ -120,6 +122,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Known vulnerable packages (SEC-2, high and critical block the merge)
+        run: npm audit --omit=dev --audit-level=high
       - name: Lint
         run: npm run lint
       - name: Type check
@@ -157,6 +161,8 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
+      - name: Known vulnerable packages (SEC-2; critical blocks the merge. Known: react-native-svg's CSS parser, high, no fix yet; we only draw our own SVGs)
+        run: npm audit --omit=dev --audit-level=critical
       - name: Lint
         run: npm run lint
       - name: Type check

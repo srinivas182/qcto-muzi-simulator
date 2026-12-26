@@ -1,0 +1,21 @@
+# SEC-2 (Srini, 26 Dec 2026): weekly pull requests for outdated or vulnerable packages; security fixes come at once.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /api
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Johannesburg }
+    open-pull-requests-limit: 5
+    groups:
+      laravel: { patterns: ["laravel/*"] }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Johannesburg }
+    open-pull-requests-limit: 5
+    groups:
+      react: { patterns: ["react", "react-dom", "@types/react*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }

@@ -19,3 +19,10 @@ backups/
 e2e/test-results/
 e2e/playwright-report/
 web/models-src/built/
+
+# SEC-2: Redis dumps and local secrets never go into git
+dump.rdb
+*.rdb
+*.pem
+*.key
+!**/fixtures/**/*.key
