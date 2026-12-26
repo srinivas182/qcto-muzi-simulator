@@ -16,7 +16,7 @@ final class LearnListenTest extends AccessTestCase
     {
         [, $learner] = $this->person($this->ubuntu, 'learner');
         $listen = $this->url('/learn/listen');
-        $audio = fn () => ['audio' => UploadedFile::fake()->createWithContent('reply.m4a', 'AAC-AUDIO')];
+        $audio = fn () => ['audio' => UploadedFile::fake()->createWithContent('reply.m4a', "\0\0\0\x18ftypM4A AAC-AUDIO")];
 
         // Without a speech key: a clear message, and the learner taps the reply instead.
         config(['speech.azure.key' => '']);

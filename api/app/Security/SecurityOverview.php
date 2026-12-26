@@ -24,13 +24,14 @@ final class SecurityOverview
             $counts = DB::table('security_events')->where('created_at', '>', now()->subDays(7))
                 ->selectRaw("kind, count(*) filter (where created_at > now() - interval '1 day') as day, count(*) as week")
                 ->groupBy('kind')->get();
-            $kinds = ['login_failed', 'account_locked', 'blocked', 'trap', 'new_country', 'impossible_travel'];
+            $kinds = ['login_failed', 'account_locked', 'blocked', 'trap', 'new_country', 'impossible_travel', 'bad_upload', 'virus'];
             $events = DB::table('security_events as e')->leftJoin('tenants as t', 't.id', '=', 'e.tenant_id')->leftJoin('users as u', 'u.id', '=', 'e.user_id')
                 ->where('e.kind', '!=', 'sign_in')->orderByDesc('e.created_at')->limit(100)
                 ->get(['e.id', 'e.kind', 'e.ip', 'e.country', 't.name as academy', 'u.email', 'e.detail', 'e.created_at']);
 
             return [
                 'alert_email' => (string) config('identity.security_alert_email') !== '',
+                'virus_scan' => (string) config('security.clamav.host') !== '', // SEC-5
                 'counts' => array_map(fn (string $k) => [
                     'kind' => $k,
                     'day' => (int) ($counts->firstWhere('kind', $k)->day ?? 0),

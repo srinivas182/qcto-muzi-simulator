@@ -45,7 +45,7 @@ final class Threats
         } elseif (is_array($rule) && isset($rule['block_minutes'])) {
             $this->block($ip, $kind, (int) $rule['block_minutes']);
         }
-        if (in_array($kind, ['account_locked', 'impossible_travel'], true)) {
+        if (in_array($kind, ['account_locked', 'impossible_travel', 'virus', 'scanner_down'], true)) {
             $this->alert($kind, $ip, $detail + ['user' => $user?->email]);
         }
     }

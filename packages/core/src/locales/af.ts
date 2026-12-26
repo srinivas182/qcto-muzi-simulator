@@ -6500,6 +6500,11 @@ const af: Messages = {
   'hsec.r.scanning': "Skandering",
   'hsec.r.trap': "Aanvalspad",
   'hsec.r.other': "Ander",
+  'hsec.k.bad_upload': "Onveilige oplaaie geweier",
+  'hsec.k.virus': "Virusse gevind",
+  'hsec.k.scanner_down': "Virusskandeerder antwoord nie",
+  'hsec.scanOn': "Virusskandering van oplaaie: aan. Elke oplaai word ook nagegaan vir programme, vermomde lêers, makro's en skripte.",
+  'hsec.scanOff': "Virusskandering van oplaaie: af (net inhoudtoetse). Stel COMPOSE_PROFILES=antivirus en CLAMAV_HOST=clamav op die bediener.",
 };
 
 export default af;

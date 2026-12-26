@@ -1033,7 +1033,7 @@ final class AttemptSyncTest extends AccessTestCase
         app(TenantContext::class)->runAs(null, fn () => $this->a['L2']->update(['content' => ['blocks' => $blocks, 'i18n' => [], 'review' => ['en' => ['by' => 'HQ']]]]), platform: true);
         $this->fresh()->putJson($this->url('/platform/settings/avatar', self::HQ), ['key' => 'hg_test_key_1234567890', 'thandi' => 'av_thandi|voice_en'], $this->bearer($hq))->assertOk();
         $base = $this->url('/academy/presenters');
-        $consent = fn () => UploadedFile::fake()->create('consent-mr-dlamini.pdf', 40, 'application/pdf');
+        $consent = fn () => UploadedFile::fake()->createWithContent('consent-mr-dlamini.pdf', str_pad("%PDF-1.4\n", 40 * 1024, ' '));
 
         $programme = collect($this->fresh()->getJson($base, $this->bearer($admin))->assertOk()->json('data.programmes'))->firstWhere('code', 'technical-support');
         $this->assertSame([1, null], [$programme['intros'], $programme['presenter_id']]);
@@ -1262,9 +1262,9 @@ final class AttemptSyncTest extends AccessTestCase
             '*.api.cognitive.microsoft.com/speechtotext/*' => Http::response(['combinedPhrases' => [['text' => 'Ngifuna ukwazi ngamakhredithi ami']]]),
             '*.tts.speech.microsoft.com/*' => Http::response('MP3DATA', 200),
         ]);
-        $heard = $this->fresh()->post($this->url('/assistant/listen'), ['audio' => UploadedFile::fake()->createWithContent('q.webm', 'AUDIO'), 'locale' => 'zu'], $this->bearer($trainerToken) + ['Accept' => 'application/json']);
+        $heard = $this->fresh()->post($this->url('/assistant/listen'), ['audio' => UploadedFile::fake()->createWithContent('q.webm', "\x1A\x45\xDF\xA3AUDIO"), 'locale' => 'zu'], $this->bearer($trainerToken) + ['Accept' => 'application/json']);
         $heard->assertOk()->assertJsonPath('data.text', 'Ngifuna ukwazi ngamakhredithi ami');
-        $this->fresh()->post($this->url('/assistant/listen'), ['audio' => UploadedFile::fake()->createWithContent('q.webm', 'AUDIO'), 'locale' => 'xh'], $this->bearer($trainerToken) + ['Accept' => 'application/json'])->assertUnprocessable(); // no Xhosa speech recognition
+        $this->fresh()->post($this->url('/assistant/listen'), ['audio' => UploadedFile::fake()->createWithContent('q.webm', "\x1A\x45\xDF\xA3AUDIO"), 'locale' => 'xh'], $this->bearer($trainerToken) + ['Accept' => 'application/json'])->assertUnprocessable(); // no Xhosa speech recognition
         $spoken = $this->fresh()->postJson($this->url('/assistant/speak'), ['text' => 'Sawubona', 'locale' => 'zu'], $this->bearer($trainerToken));
         $spoken->assertOk()->assertHeader('Content-Type', 'audio/mpeg');
         $this->assertSame('MP3DATA', $spoken->getContent());

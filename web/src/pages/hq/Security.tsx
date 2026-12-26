@@ -6,16 +6,17 @@ import { useI18n } from '../../lib/i18n';
 
 interface SecurityData {
   alert_email: boolean;
+  virus_scan: boolean;
   counts: { kind: string; day: number; week: number }[];
   blocks: { ip: string; reason: string; until: string }[];
   top: { ip: string; count: number }[];
   events: { id: string; kind: string; ip: string | null; country: string | null; academy: string | null; who: string | null; detail: Record<string, unknown> | null; at: string }[];
 }
 
-const KINDS = ['login_failed', 'account_locked', 'blocked', 'trap', 'new_country', 'impossible_travel', 'sign_in'] as const;
+const KINDS = ['login_failed', 'account_locked', 'blocked', 'trap', 'new_country', 'impossible_travel', 'sign_in', 'bad_upload', 'virus', 'scanner_down'] as const;
 const isKind = (k: string): k is (typeof KINDS)[number] => (KINDS as readonly string[]).includes(k);
 const when = (iso: string) => new Date(iso).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const tone = (k: string) => (k === 'blocked' || k === 'impossible_travel' || k === 'trap' ? 'danger' : k === 'account_locked' || k === 'new_country' ? 'warning' : 'neutral');
+const tone = (k: string) => (k === 'blocked' || k === 'impossible_travel' || k === 'trap' || k === 'virus' ? 'danger' : k === 'account_locked' || k === 'new_country' || k === 'bad_upload' || k === 'scanner_down' ? 'warning' : 'neutral');
 
 /**
  * SEC-4 (Srini, 26 Dec 2026): what the attack watch saw. Wrong sign-ins, locked accounts, scans and attack paths,
@@ -40,6 +41,7 @@ export default function Security() {
       {!d ? <Skeleton className="h-64 rounded-2xl" /> : (
         <>
           {!d.alert_email && <p role="status" className="rounded-xl bg-[#FFF7E6] px-4 py-3 text-[14px] text-[#8A5A00]">{t('hsec.noEmail')}</p>}
+          <p className="flex items-center gap-2 text-[14px] text-muted">{d.virus_scan ? <ShieldCheck className="size-4 text-[#0B7A5C]" /> : <ShieldAlert className="size-4 text-[#8A5A00]" />}{t(d.virus_scan ? 'hsec.scanOn' : 'hsec.scanOff')}</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {d.counts.filter((c) => c.kind !== 'sign_in').map((c) => (
               <Card key={c.kind} className="p-4">
