@@ -6459,6 +6459,17 @@ const xh: Messages = {
   'prs.added': "Into yongezwe kuluhlu lweakhademi yakho",
   'prs.removed': "Into isusiwe",
   'prs.remove': "Susa {item}",
+  'cid.title': "Qinisekisa ukuba nguwe",
+  'cid.lead': "Olu tshintsho lufuna ukujonga ngokukhawuleza, kuba kudlule ixesha ungenile okanye uqinisekisile.",
+  'cid.how': "Indlela yokuqinisekisa",
+  'cid.m.password': "Igama lokugqitha",
+  'cid.m.authenticator': "Iapp yokuqinisekisa",
+  'cid.m.phone': "Ikhowudi kwifowuni yam",
+  'cid.label.password': "Igama lakho lokugqitha",
+  'cid.label.authenticator': "Ikhowudi yamanani ama-6 evela kwiapp yakho",
+  'cid.label.phone': "Ikhowudi esiyithumele kwifowuni yakho",
+  'cid.sendCode': "Ndithumelele ikhowudi",
+  'cid.confirm': "Qinisekisa",
 };
 
 export default xh;

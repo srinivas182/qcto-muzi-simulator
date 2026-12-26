@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureConsented;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePlatformStaff;
 use App\Http\Middleware\EnsureProviderOpen;
+use App\Http\Middleware\EnsureRecentlyConfirmed;
 use App\Http\Middleware\EnsureTwoStepSetUp;
 use App\Http\Middleware\PlatformContext;
 use App\Http\Middleware\ResolveSupportSession;
@@ -39,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'support' => ResolveSupportSession::class,
             'provider.open' => EnsureProviderOpen::class,
             'two_step' => EnsureTwoStepSetUp::class, // SEC-1d
+            'confirmed' => EnsureRecentlyConfirmed::class, // SEC-3: "confirm it's you" before risky actions
         ]);
 
         // The tenant/platform context must be set before authentication, so row-level security

@@ -40,3 +40,25 @@ attack outright, makes the rest slow and noisy, catches misuse fast, and limits 
   codes and passkeys still work, so the owner is never shut out. Unknown emails are counted the same way.
 - `dump.rdb` and `api/dump.rdb` removed from git; `.gitignore` blocks `*.rdb`, `*.pem`, `*.key`.
 - Owner tasks: make the GitHub repo private (the dumps stay in old history until then); set `SECURITY_ALERT_EMAIL`.
+
+## SEC-3 report (26 Dec 2026)
+
+- **Content security policy** for the web app (`web/csp.json`, sent by `deploy/Caddyfile`, also by `vite preview`;
+  a test keeps them equal): scripts only from this site, no inline scripts, no eval, no plugins, no framing by other
+  sites, forms only to this site and the payment gateways. The dark-mode starter moved to `/theme.js`. The learner's
+  JavaScript now runs in its own worker file (`codeWorker`), the only script (with the Python worker) allowed to
+  evaluate code. Checked in Chrome: sign-in, phone check (3D) and academy set-up load with no violations; an
+  injected inline script is blocked; the code worker still runs learners' code. Also `Permissions-Policy` and
+  `Cross-Origin-Opener-Policy`.
+- **Idle sign-ins end by themselves** (`IdleSessions`, via Sanctum's token check): HQ staff and academy managers after
+  2 hours unused, other staff after 12 hours, learners after 14 days. The token is deleted. Settable with
+  `IDLE_PRIVILEGED_MINUTES`, `IDLE_STAFF_MINUTES`, `IDLE_LEARNER_DAYS`.
+- **"Confirm it's you"** (`confirmed` middleware, 428 `confirm_needed`) when the last confirmation is over 15 minutes
+  old, for: roles and people's roles, two-step resets, adding or changing academy staff and HQ team, HQ settings with
+  keys (AI, email, avatar, two-step, test codes, address, pictures, voices), payment gateways and billing (bank)
+  settings, changing the sign-in email, adding or removing a passkey, turning off the authenticator. Confirm with the
+  password, the authenticator code or a code to the phone; 5 wrong tries wait 5 minutes; audited (`auth.confirmed`,
+  `auth.confirm_failed`). Signing in counts as a confirmation. The web app shows the dialog and sends the change again
+  by itself; its code loads only when needed (first load 169.6 KB).
+- Not in this sprint: CSV exports are downloads (links), so they stay audited and rate-limited; re-confirming before
+  bulk exports is proposed for SEC-7.

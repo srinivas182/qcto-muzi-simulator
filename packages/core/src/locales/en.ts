@@ -6457,6 +6457,17 @@ const en = {
   'prs.added': "Item added to your academy's checklist",
   'prs.removed': "Item removed",
   'prs.remove': "Remove {item}",
+  'cid.title': "Confirm it's you",
+  'cid.lead': "This change needs a quick check, because it has been a while since you signed in or confirmed.",
+  'cid.how': "How to confirm",
+  'cid.m.password': "Password",
+  'cid.m.authenticator': "Authenticator app",
+  'cid.m.phone': "Code to my phone",
+  'cid.label.password': "Your password",
+  'cid.label.authenticator': "The 6-digit code from your authenticator app",
+  'cid.label.phone': "The code we sent to your phone",
+  'cid.sendCode': "Send me a code",
+  'cid.confirm': "Confirm",
 } as const;
 
 export type MessageKey = keyof typeof en;

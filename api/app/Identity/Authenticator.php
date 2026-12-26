@@ -117,6 +117,7 @@ final class Authenticator
         $this->devices->signedIn($user, $device, $client, $deviceId, $request->ip(), $request->getSchemeAndHttpHost());
         $days = $client === 'mobile' ? (int) config('identity.tokens.mobile_days') : (int) config('identity.tokens.web_days');
         $token = $user->createToken(mb_substr($device, 0, 100), ['*'], now()->addDays($days));
+        $token->accessToken->forceFill(['confirmed_at' => now()])->save(); // SEC-3: signing in proves who it is
         $this->audit->record('auth.login', $user, null, ['device' => mb_substr($device, 0, 100), 'client' => $client], $user);
 
         $user->forceFill(['last_login_at' => now()])->save();

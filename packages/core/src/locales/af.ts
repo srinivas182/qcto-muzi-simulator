@@ -6459,6 +6459,17 @@ const af: Messages = {
   'prs.added': "Item by jou akademie se kontrolelys gevoeg",
   'prs.removed': "Item verwyder",
   'prs.remove': "Verwyder {item}",
+  'cid.title': "Bevestig dis jy",
+  'cid.lead': "Hierdie verandering het 'n vinnige kontrole nodig, want dit is 'n rukkie sedert jy aangeteken of bevestig het.",
+  'cid.how': "Hoe om te bevestig",
+  'cid.m.password': "Wagwoord",
+  'cid.m.authenticator': "Verifieerder-toep",
+  'cid.m.phone': "Kode na my foon",
+  'cid.label.password': "Jou wagwoord",
+  'cid.label.authenticator': "Die 6-syfer-kode van jou verifieerder-toep",
+  'cid.label.phone': "Die kode wat ons na jou foon gestuur het",
+  'cid.sendCode': "Stuur vir my 'n kode",
+  'cid.confirm': "Bevestig",
 };
 
 export default af;

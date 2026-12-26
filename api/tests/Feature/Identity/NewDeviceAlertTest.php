@@ -158,6 +158,6 @@ final class NewDeviceAlertTest extends IdentityTestCase
 
     private function userToken(User $user): string
     {
-        return app(TenantContext::class)->runAs($this->ubuntu, fn () => $user->createToken('test')->plainTextToken);
+        return app(TenantContext::class)->runAs($this->ubuntu, fn () => tap($user->createToken('test'), fn ($t) => $t->accessToken->forceFill(['confirmed_at' => now()])->save())->plainTextToken);
     }
 }

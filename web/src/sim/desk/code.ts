@@ -1,7 +1,7 @@
 /**
  * Code editor block (Sprint 11.1): the learner's JavaScript runs against tests in a sandboxed Web Worker (no page,
- * no network, a time limit). `runTests` is self-contained on purpose: its source is what runs inside the worker,
- * and the same function is unit-tested directly.
+ * no network, a time limit). SEC-3: the worker is its own file (`codeWorker.ts`), the only script allowed to
+ * evaluate code; `runTests` is unit-tested directly.
  */
 export interface CodeTest { name: string; call: string; expect: unknown }
 export interface TestResult { name: string; ok: boolean; got: string; expected: string }
@@ -46,17 +46,11 @@ export const verdict = (r: RunResult): string => {
   return r.error === null && !r.timedOut && ok === r.results.length && r.results.length > 0 ? 'pass' : `fail:${ok}/${r.results.length}`;
 };
 
-const WORKER = `"use strict";
-for (const k of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'indexedDB', 'caches', 'BroadcastChannel']) { try { self[k] = undefined; } catch (e) {} }
-const runTests = ${runTests.toString()};
-self.onmessage = (e) => { self.postMessage(runTests(e.data.code, e.data.tests)); };`;
-
 /** Run in a fresh worker that is thrown away afterwards; an endless loop is stopped after the time limit. */
 export function runInWorker(code: string, tests: CodeTest[]): Promise<RunResult> {
   return new Promise((done) => {
-    const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
-    const w = new Worker(url);
-    const finish = (r: RunResult) => { clearTimeout(timer); w.terminate(); URL.revokeObjectURL(url); done(r); };
+    const w = new Worker(new URL('./codeWorker.ts', import.meta.url), { type: 'module' });
+    const finish = (r: RunResult) => { clearTimeout(timer); w.terminate(); done(r); };
     const timer = setTimeout(() => finish({ results: tests.map((t) => ({ name: t.name, ok: false, got: '—', expected: JSON.stringify(t.expect) })), logs: [], error: null, timedOut: true }), TIME_LIMIT_MS);
     w.onmessage = (e: MessageEvent<RunResult>) => finish(e.data);
     w.onerror = (e) => { e.preventDefault(); finish({ results: [], logs: [], error: e.message || 'Error' }); };

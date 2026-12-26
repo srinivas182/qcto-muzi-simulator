@@ -23,6 +23,17 @@ return [
         'mobile_days' => 60,
     ],
 
+    // SEC-3: a sign-in left unused ends by itself. HQ staff and academy managers: 2 hours; other staff: 12 hours;
+    // learners: 14 days (their phones). Any request keeps it alive.
+    'idle' => [
+        'privileged_minutes' => (int) env('IDLE_PRIVILEGED_MINUTES', 120),
+        'staff_minutes' => (int) env('IDLE_STAFF_MINUTES', 720),
+        'learner_days' => (int) env('IDLE_LEARNER_DAYS', 14),
+    ],
+
+    // SEC-3: risky actions ask "confirm it's you" if the last confirmation is older than this.
+    'confirm_minutes' => (int) env('CONFIRM_MINUTES', 15),
+
     // SEC-1a: where "This wasn't me" reports go (HQ security). Empty = no email.
     'security_alert_email' => env('SECURITY_ALERT_EMAIL', ''),
 
