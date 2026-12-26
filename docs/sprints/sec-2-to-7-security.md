@@ -137,3 +137,32 @@ attack outright, makes the rest slow and noisy, catches misuse fast, and limits 
 | Refusals are a dead end | A plain reason and what to do ("save it as .docx without macros") | This sprint |
 | Old files never re-checked | Weekly rescan with the latest signatures | This sprint |
 | Uploaded PDFs can still carry tracking links | Rebuild PDFs and strip picture metadata (GPS) on upload | Proposed for later |
+
+## SEC-6 report (27 Dec 2026)
+
+- **`./deploy.sh harden`** (run by the owner on the server). `--check` only reports; without it, it shows the plan and
+  asks before changing anything. It never deletes data and always keeps SSH open for the address it is run from.
+  - firewall (ufw): only 80, 443 and SSH come in; SSH rate-limited, or limited to `SSH_ALLOW_IPS` (which also closes
+    the CloudPanel admin to everyone else);
+  - checks that containers publish only 80 and 443 (Docker's ports go around ufw);
+  - SSH by key only, root by key only, 4 tries per connection. This happens only when a key is already in place, and
+    the settings are checked with `sshd -t` before they are applied;
+  - fail2ban on SSH; automatic security updates; `.env.production` readable by root only;
+  - reports what only the owner can do: `SECURITY_ALERT_EMAIL`, the virus scan, `SSH_ALLOW_IPS`.
+- **Checklist** `docs/security/cloudflare-and-server.md`: Cloudflare (proxied DNS, Full (strict), TLS 1.2, Free
+  Managed Ruleset, one sign-in rate limit set high enough for a school's shared address, Bot Fight Mode, DNSSEC),
+  DigitalOcean Cloud Firewall, two-step sign-in on every provider account, and **SPF, DKIM and DMARC** so phishing
+  emails in our name are rejected by mail providers.
+- Not done on purpose: limiting 80 and 443 to Cloudflare. Academies' own domains and Let's Encrypt reach the server
+  directly, so it would take their sites and certificates down.
+- Tests: `harden` asks first, keeps the current SSH session, checks SSH settings before applying them, and removes no
+  file but its own settings file.
+
+### Gaps we fill and best recommendations (SEC-6)
+
+| Gap against the leaders | What we do | When |
+| --- | --- | --- |
+| Self-hosted Moodle leaves hardening to each provider | One command, safe to run, reports what is left | This sprint |
+| Phishing in the platform's name | SPF, DKIM, DMARC checklist; codes say "never share" | Checklist now; owner sets DNS |
+| One server, one region | A second region or managed database with point-in-time recovery | Proposed for go-live (Azure) |
+| No outside view | Independent penetration test before go-live | Owner books it |

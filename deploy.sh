@@ -11,6 +11,7 @@
 #   ./deploy.sh cleanup            free disk: old release images, build cache, old pre-deploy dumps, long log files
 #                                  (also after every update and every nightly backup)
 #   ./deploy.sh status | logs [service] | artisan <command…> | check
+#   ./deploy.sh harden [--check]  SEC-6: firewall, SSH keys only, fail2ban, automatic security updates (--check: report only)
 #
 # Non-interactive install (CI or scripted): ./deploy.sh install --domain example.co.za --email you@example.co.za
 #   [--demo] [--tls internal] [--tag TAG] [--yes]
@@ -287,6 +288,75 @@ cmd_rollback() {
   echo "  ls backups/ (the newest *-before-$bad.sql.gz.enc). Restore steps: docs/deploy.md."
 }
 
+# SEC-6 (Srini, 26 Dec 2026): harden the server itself. Shows what it will change and asks first; --check only reports.
+# Never deletes anything. Keeps SSH open for the address you are connected from, so you cannot lock yourself out.
+# Optional in .env.production: SSH_ALLOW_IPS (comma-separated; only these may use SSH and the CloudPanel admin).
+# Not done on purpose: limiting ports 80/443 to Cloudflare. Academies' own domains and Let's Encrypt reach the server
+# directly, so that would break their sites and certificates. Cloudflare's side is in docs/security/cloudflare.md.
+cmd_harden() {
+  local check=0 me allow sshd_changes=() plan=() warn=()
+  [ "${1:-}" = "--check" ] && check=1
+  [ "$(id -u)" = "0" ] || fail "Run as root (sudo ./deploy.sh harden)."
+  me="$(printf '%s' "${SSH_CLIENT:-}" | awk '{print $1}')"
+  allow="$(getenv SSH_ALLOW_IPS 2>/dev/null || true)"
+
+  say "Checking the server…"
+  # 1. Firewall: only web (80, 443) and SSH (from SSH_ALLOW_IPS, else anyone but rate-limited) come in.
+  if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then ok "Firewall (ufw) is on"; else plan+=("Turn on the firewall: deny incoming except 80/443 and SSH"); fi
+  # Docker's published ports go around ufw: only the app may publish, and only 80 and 443.
+  local published; published="$(docker ps --format '{{.Names}} {{.Ports}}' 2>/dev/null | grep -oE '0\.0\.0\.0:[0-9]+' | cut -d: -f2 | sort -u | grep -vE '^(80|443)$' || true)"
+  [ -z "$published" ] && ok "Containers publish only ports 80 and 443" || warn+=("Containers publish other ports to the internet: $(echo $published). Remove them from the compose file.")
+  # 2. SSH: keys only, root by key only.
+  if [ -s /root/.ssh/authorized_keys ]; then
+    local cfg; cfg="$(sshd -T 2>/dev/null || true)"
+    grep -qx 'passwordauthentication no' <<<"$cfg" && ok "SSH passwords are off (keys only)" || sshd_changes+=("PasswordAuthentication no")
+    grep -qE '^permitrootlogin (prohibit-password|without-password|no)$' <<<"$cfg" && ok "Root signs in by key only" || sshd_changes+=("PermitRootLogin prohibit-password")
+    grep -qE '^maxauthtries [1-4]$' <<<"$cfg" && ok "SSH allows few tries per connection" || sshd_changes+=("MaxAuthTries 4")
+  else
+    warn+=("No SSH key in /root/.ssh/authorized_keys: SSH passwords stay on. Add your key first, then run this again.")
+  fi
+  [ ${#sshd_changes[@]} -gt 0 ] && plan+=("SSH: ${sshd_changes[*]}")
+  # 3. fail2ban for SSH; 4. automatic security updates.
+  systemctl is-active --quiet fail2ban 2>/dev/null && ok "fail2ban is watching SSH" || plan+=("Install fail2ban (blocks SSH password guessing)")
+  [ -f /etc/apt/apt.conf.d/20auto-upgrades ] && grep -q 'Unattended-Upgrade "1"' /etc/apt/apt.conf.d/20auto-upgrades && ok "Automatic security updates are on" || plan+=("Turn on automatic security updates (unattended-upgrades)")
+  # 5. Secrets file readable by root only.
+  [ "$(stat -c %a "$ENV_FILE" 2>/dev/null)" = "600" ] && ok "$ENV_FILE is readable by root only" || plan+=("chmod 600 $ENV_FILE")
+  # 6. Things only you can do (reported every time).
+  [ -n "$(getenv SECURITY_ALERT_EMAIL)" ] && ok "SECURITY_ALERT_EMAIL is set" || warn+=("Set SECURITY_ALERT_EMAIL in $ENV_FILE (attack alerts go there).")
+  [ -n "$(getenv CLAMAV_HOST)" ] && ok "Virus scan of uploads is on" || warn+=("Virus scan of uploads is off: COMPOSE_PROFILES=antivirus and CLAMAV_HOST=clamav (needs ~1.5 GB free memory).")
+  [ -n "$allow" ] || warn+=("SSH_ALLOW_IPS is empty: SSH stays open to everyone (rate-limited, keys only) and so does the CloudPanel admin (8443).")
+
+  for w in "${warn[@]}"; do printf '\033[1;33m! %s\033[0m\n' "$w"; done
+  if [ ${#plan[@]} -eq 0 ]; then ok "Nothing to change."; return 0; fi
+  echo; say "To change:"; for p in "${plan[@]}"; do echo "  - $p"; done
+  [ $check = 1 ] && { echo "(--check: nothing changed)"; return 0; }
+  read -r -p "Make these changes? [y/N] " yn; [ "$yn" = "y" ] || [ "$yn" = "Y" ] || { echo "Nothing changed."; return 0; }
+
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq >/dev/null
+  apt-get install -y -qq ufw fail2ban unattended-upgrades >/dev/null
+  # Firewall. SSH stays open for the address you are on now, whatever else happens.
+  ufw default deny incoming >/dev/null; ufw default allow outgoing >/dev/null
+  ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow 443/udp >/dev/null
+  if [ -n "$allow" ]; then
+    for ip in ${allow//,/ } $me; do ufw allow from "$ip" to any port 22 proto tcp >/dev/null; ufw allow from "$ip" to any port 8443 proto tcp >/dev/null; done
+  else
+    ufw limit 22/tcp >/dev/null
+    ufw status | grep -q '^8443' || ufw allow 8443/tcp >/dev/null # CloudPanel admin stays reachable; set SSH_ALLOW_IPS to close it
+  fi
+  ufw --force enable >/dev/null && ok "Firewall on"
+  # SSH, checked before it is applied.
+  if [ ${#sshd_changes[@]} -gt 0 ]; then
+    { echo "# SEC-6 (deploy.sh harden)"; printf '%s\n' "${sshd_changes[@]}"; } > /etc/ssh/sshd_config.d/10-simuwork-harden.conf
+    if sshd -t; then systemctl reload ssh 2>/dev/null || systemctl reload sshd; ok "SSH: ${sshd_changes[*]}"; else rm -f /etc/ssh/sshd_config.d/10-simuwork-harden.conf; warn+=("SSH settings not applied: sshd -t refused them."); fi
+  fi
+  printf '[sshd]\nenabled = true\nmaxretry = 5\nfindtime = 10m\nbantime = 1h\nignoreip = 127.0.0.1/8 ::1 %s %s\n' "${allow//,/ }" "$me" > /etc/fail2ban/jail.d/simuwork.local
+  systemctl enable --now fail2ban >/dev/null 2>&1 && systemctl restart fail2ban && ok "fail2ban watching SSH"
+  printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades && ok "Automatic security updates on"
+  chmod 600 "$ENV_FILE" && ok "$ENV_FILE readable by root only"
+  echo; ok "Done. Keep this SSH session open and check you can open a new one before closing it."
+}
+
 case "${1:-}" in
   install)  shift; cmd_install "$@";;
   update)   shift; cmd_update "$@";;
@@ -299,5 +369,6 @@ case "${1:-}" in
   logs)     shift; compose_tag "$(current_tag)" logs --tail=200 -f "$@";;
   artisan)  shift; artisan "$@";;
   check)    artisan ops:check;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
+  harden)   shift; cmd_harden "$@";;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
 esac
