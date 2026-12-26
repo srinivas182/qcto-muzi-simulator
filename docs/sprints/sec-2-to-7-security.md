@@ -187,6 +187,9 @@ attack outright, makes the rest slow and noisy, catches misuse fast, and limits 
   checks tables and rows (academies, people, enrolments, audit entries) against the live counts, checks that the newest
   files backup decrypts, then removes the throwaway container. The live database is never touched.
   `./deploy.sh harden --check` reminds when the last drill is over three months old.
+- **Sign-in page speed:** the dark-mode starter is inline again, allowed by its exact hash in the policy (no other
+  inline script can run; a test checks the hash). That saves a render-blocking request: first paint 1.0 s → 0.9 s in
+  Lighthouse, which had dropped to 0.93 against the 0.95 budget in CI.
 - **Incident plan** (`docs/security/incident-plan.md`): who does what, the first hour (contain, don't destroy),
   POPIA section 22 (the academy, as responsible party, notifies; the Information Regulator only through its eServices
   portal), after-action review, and practice twice a year.

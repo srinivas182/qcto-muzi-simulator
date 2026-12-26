@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -21,8 +22,11 @@ describe('SEC-3 content security policy', () => {
     expect(csp.worker).toContain("'unsafe-eval'");
   });
 
-  it('index.html has no inline script', () => {
+  it('index.html runs only inline scripts the policy names by hash (no other inline script can run)', () => {
     const html = readFileSync(at('web/index.html'), 'utf8');
-    expect([...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>/g)]).toHaveLength(0);
+    const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? '');
+    expect(inline).toHaveLength(1); // the dark-mode starter (SEC-7: inline, so it costs no extra request)
+    const script = /script-src ([^;]+)/.exec(csp.app)?.[1] ?? '';
+    for (const code of inline) expect(script).toContain(`'sha256-${createHash('sha256').update(code).digest('base64')}'`);
   });
 });

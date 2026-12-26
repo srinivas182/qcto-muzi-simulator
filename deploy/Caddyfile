@@ -84,7 +84,7 @@
 			@workers path_regexp workers ^/assets/(codeWorker|pyWorker)-[A-Za-z0-9_-]+\.js$
 			header @workers Content-Security-Policy "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'"
 			@app not path /assets/* /pyodide/* /embed/* /scenes/*
-			header @app Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; manifest-src 'self'; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za https://pay.ozow.com https://secure.peachpayments.com https://testsecure.peachpayments.com; upgrade-insecure-requests"
+			header @app Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-EkRMZik2ptqBBaowiJG8OjwQyRB5P+nfmO6rZJdRE7g='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; manifest-src 'self'; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za https://pay.ozow.com https://secure.peachpayments.com https://testsecure.peachpayments.com; upgrade-insecure-requests"
 			header @app Permissions-Policy "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=(), serial=(), bluetooth=(), interest-cohort=()"
 			header @app Cross-Origin-Opener-Policy "same-origin-allow-popups"
 			@hashed path /assets/*
