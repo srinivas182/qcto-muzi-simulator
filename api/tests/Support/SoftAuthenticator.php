@@ -41,7 +41,8 @@ final class SoftAuthenticator
     {
         $clientData = json_encode(['type' => 'webauthn.create', 'challenge' => $challengeB64, 'origin' => $this->origin, 'crossOrigin' => false], JSON_UNESCAPED_SLASHES);
         $details = openssl_pkey_get_details($this->key);
-        $cose = self::map([[1, 2], [3, -7], [-1, 1], [-2, self::bytes($details['ec']['x'])], [-3, self::bytes($details['ec']['y'])]]);
+        // OpenSSL drops leading zero bytes; a real authenticator always sends 32-byte coordinates (this was the flaky CI test).
+        $cose = self::map([[1, 2], [3, -7], [-1, 1], [-2, self::bytes(str_pad($details['ec']['x'], 32, "\0", STR_PAD_LEFT))], [-3, self::bytes(str_pad($details['ec']['y'], 32, "\0", STR_PAD_LEFT))]]);
         $authData = hash('sha256', $this->rpId, true).chr(0x45).pack('N', $this->counter)
             .str_repeat("\0", 16).pack('n', strlen($this->credentialId)).$this->credentialId.$cose;
         $attestation = self::map([[self::text('fmt'), self::text('none')], [self::text('attStmt'), self::map([])], [self::text('authData'), self::bytes($authData)]]);
