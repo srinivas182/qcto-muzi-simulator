@@ -99,3 +99,41 @@ attack outright, makes the rest slow and noisy, catches misuse fast, and limits 
 | A shared school address blocked by one bad actor | High per-address line, per-account lock, allow list, Lift block | This sprint |
 | Floods before they reach the server | Cloudflare rate-limit and bot rules on sign-in paths | SEC-6 checklist |
 | Alerts only by email | WhatsApp or SMS alert for impossible travel on HQ accounts | Proposed for later |
+
+## SEC-5 report (26 Dec 2026)
+
+- **Every upload is checked before any controller sees it** (`ScanUploads`, global, with `App\Security\UploadScanner`).
+  There are more than 30 upload points (evidence, practical photos, logbooks, ID copies, payment proofs, letterheads,
+  SETA documents, curricula, presenter videos …), so no single point can forget the check:
+  1. never accepted, whatever the contents: programs and scripts (.exe, .php, .html, .js, .sh, .apk …) and macro
+     Office files (.docm, .xlsm);
+  2. contents that are a program (Windows, Linux or Mac executables, scripts) or PHP code hidden in a picture or PDF;
+  3. the contents must match the name. Pictures may be any picture and recordings any recording (phones call a HEIC
+     "photo.jpg"; Safari records MP4 where Chrome records WebM), but a .pdf must be a PDF and a .docx an Office file;
+  4. Office files with macros, PDFs that launch programs or carry embedded files, and SVG pictures with scripts;
+  5. a virus scan with ClamAV when the server runs it. If the scanner is set up but not answering, uploads are refused
+     with "try again in a minute" (fail closed) and HQ is emailed. Files over 100 MB: recordings and 3D models pass after
+     the checks above; other files that big are refused, since they cannot be scanned.
+- A refused file gets a plain reason under its own field and is recorded for HQ → Security (extension, size and
+  fingerprint only: **the file and its name are never kept**). Ten refused uploads from one address in 10 minutes, or
+  three viruses in an hour, block the address. Viruses and a silent scanner raise an email alert.
+- **ClamAV on the server** (`compose.prod.yml`, profile `antivirus`, about 1.5 GB memory, signatures update by
+  themselves, no published ports). HQ → Security shows whether the virus scan is on.
+- **Files already stored** are scanned again weekly with the latest signatures (`uploads:rescan`, Sunday 03:30). It
+  only reports and alerts. `./deploy.sh artisan uploads:rescan --quarantine` moves harmful files to
+  `storage/app/quarantine` (not served); nothing is deleted.
+- Tests: real pictures, PDFs, Office files and recordings pass; disguised programs, web shells in JPEGs, macro Office
+  files, launching PDFs and scripted SVGs are refused; a stand-in scanner speaking ClamAV's protocol finds the EICAR
+  test file; a silent scanner refuses uploads; any upload point answers with the reason, and HQ sees the event.
+- Owner task: turn on the virus scan when the droplet has the memory (`COMPOSE_PROFILES=antivirus` and
+  `CLAMAV_HOST=clamav` in `.env.production`, then `./deploy.sh update`).
+
+### Gaps we fill and best recommendations (SEC-5)
+
+| Gap against the leaders | What we do | When |
+| --- | --- | --- |
+| Lower plans of Docebo and TalentLMS don't scan uploads | Every upload checked and scanned, every plan | This sprint |
+| Moodle checks the extension only | Contents must match the name; programs and macros refused | This sprint |
+| Refusals are a dead end | A plain reason and what to do ("save it as .docx without macros") | This sprint |
+| Old files never re-checked | Weekly rescan with the latest signatures | This sprint |
+| Uploaded PDFs can still carry tracking links | Rebuild PDFs and strip picture metadata (GPS) on upload | Proposed for later |

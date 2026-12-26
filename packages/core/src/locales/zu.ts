@@ -6500,6 +6500,11 @@ const zu: Messages = {
   'hsec.r.scanning': "Ukuskena",
   'hsec.r.trap': "Indlela yokuhlasela",
   'hsec.r.other': "Okunye",
+  'hsec.k.bad_upload': "Ukulayisha okungaphephile kwenqatshiwe",
+  'hsec.k.virus': "Amagciwane atholakele",
+  'hsec.k.scanner_down': "Isiskena samagciwane asiphenduli",
+  'hsec.scanOn': "Ukuskena amagciwane: kuvuliwe. Konke okulayishwayo kuphinde kuhlolwe izinhlelo, amafayela afihliwe, ama-macro nemibhalo.",
+  'hsec.scanOff': "Ukuskena amagciwane: kucishiwe (kuhlolwa okuqukethwe kuphela). Setha i-COMPOSE_PROFILES=antivirus ne-CLAMAV_HOST=clamav kuseva.",
 };
 
 export default zu;

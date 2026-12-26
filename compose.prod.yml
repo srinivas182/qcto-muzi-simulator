@@ -68,6 +68,22 @@ services:
     cpus: 2
     restart: unless-stopped
 
+  # SEC-5: virus scanner for uploads. Started only with COMPOSE_PROFILES=antivirus in .env.production, since it needs
+  # about 1.5 GB of memory; then set CLAMAV_HOST=clamav. Signatures update by themselves (freshclam) every few hours.
+  # Only the app reaches it (no published ports).
+  clamav:
+    logging: *logging
+    image: clamav/clamav:stable
+    profiles: [antivirus]
+    volumes: [clamav:/var/lib/clamav]
+    mem_limit: 2g
+    healthcheck:
+      test: ['CMD-SHELL', 'clamdcheck.sh']
+      interval: 60s
+      retries: 5
+      start_period: 300s
+    restart: unless-stopped
+
   postgres:
     logging: *logging
     image: postgres:16
@@ -108,6 +124,7 @@ volumes:
   logs:
   caddy_data:
   caddy_config:
+  clamav:
 
 networks:
   default:

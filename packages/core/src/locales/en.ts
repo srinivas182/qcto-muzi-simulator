@@ -6498,6 +6498,11 @@ const en = {
   'hsec.r.scanning': "Scanning",
   'hsec.r.trap': "Attack path",
   'hsec.r.other': "Other",
+  'hsec.k.bad_upload': "Unsafe uploads refused",
+  'hsec.k.virus': "Viruses found",
+  'hsec.k.scanner_down': "Virus scanner not answering",
+  'hsec.scanOn': "Virus scan of uploads: on. Every upload is also checked for programs, disguised files, macros and scripts.",
+  'hsec.scanOff': "Virus scan of uploads: off (content checks only). Set COMPOSE_PROFILES=antivirus and CLAMAV_HOST=clamav on the server to turn it on.",
 } as const;
 
 export type MessageKey = keyof typeof en;

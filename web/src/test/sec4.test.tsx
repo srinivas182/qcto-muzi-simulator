@@ -5,6 +5,7 @@ import { mockApi, nav, renderAt, session } from './harness';
 const data = (blocks: { ip: string; reason: string; until: string }[]) => ({
   data: {
     alert_email: false,
+    virus_scan: false,
     counts: [{ kind: 'login_failed', day: 12, week: 40 }, { kind: 'trap', day: 3, week: 9 }],
     blocks,
     top: [{ ip: '203.0.113.20', count: 12 }],
@@ -23,6 +24,7 @@ describe('SEC-4 HQ → Security', () => {
     expect(await screen.findByRole('heading', { name: 'Security' })).toBeInTheDocument();
     expect(await screen.findByText(/SECURITY_ALERT_EMAIL/)).toBeInTheDocument();
     expect(screen.getByText('Wrong sign-ins')).toBeInTheDocument();
+    expect(screen.getByText(/Virus scan of uploads: off/)).toBeInTheDocument();
     expect(screen.getAllByText('Attack paths tried').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Lift block' }));
     expect(await screen.findByText('No address is blocked right now.')).toBeInTheDocument();

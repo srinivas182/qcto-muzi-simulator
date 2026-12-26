@@ -17,6 +17,8 @@ final class SecurityAlert extends Notification
         'blocked' => 'An address was blocked for a while',
         'account_locked' => 'An account was locked after many wrong passwords',
         'impossible_travel' => 'One account signed in from two countries within two hours',
+        'virus' => 'An upload with a virus was refused',
+        'scanner_down' => 'The virus scanner is not answering, so uploads are being refused',
     ];
 
     /** @param array<string, mixed> $detail */

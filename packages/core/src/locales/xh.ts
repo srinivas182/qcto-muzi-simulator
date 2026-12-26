@@ -6500,6 +6500,11 @@ const xh: Messages = {
   'hsec.r.scanning': "Ukuskena",
   'hsec.r.trap': "Indlela yohlaselo",
   'hsec.r.other': "Enye",
+  'hsec.k.bad_upload': "Ukulayisha okungakhuselekanga kwaliwe",
+  'hsec.k.virus': "Iintsholongwane zifunyenwe",
+  'hsec.k.scanner_down': "Iskena seentsholongwane asiphenduli",
+  'hsec.scanOn': "Ukuskena iintsholongwane: kuvuliwe. Yonke into elayishwayo ikwajongwa iinkqubo, iifayile ezifihliweyo, iimakhro nezikripthi.",
+  'hsec.scanOff': "Ukuskena iintsholongwane: kucinyiwe (kujongwa umxholo kuphela). Misela i-COMPOSE_PROFILES=antivirus ne-CLAMAV_HOST=clamav kwiseva.",
 };
 
 export default xh;

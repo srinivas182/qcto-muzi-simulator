@@ -13,6 +13,7 @@ use App\Http\Middleware\EnsureTwoStepSetUp;
 use App\Http\Middleware\PlatformContext;
 use App\Http\Middleware\ResolveSupportSession;
 use App\Http\Middleware\ResolveTenant;
+use App\Http\Middleware\ScanUploads;
 use App\Http\Middleware\WebTokenCookie;
 use App\Security\TrustedProxies;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -55,6 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: TrustedProxies::all());
         // SEC-4: blocked addresses are refused before anything else; refused answers are counted.
         $middleware->append(BlockAttackers::class); // global (after the real address is known), so unknown paths (404) count too
+        $middleware->append(ScanUploads::class); // SEC-5: every uploaded file is checked before any controller sees it
         $middleware->prependToPriorityList(before: ResolveTenant::class, prepend: WebTokenCookie::class);
         // HQ support tokens are recognised after the tenant is known and before the user is loaded.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: ResolveSupportSession::class);
