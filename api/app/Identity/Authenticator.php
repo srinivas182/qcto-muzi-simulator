@@ -6,6 +6,7 @@ namespace App\Identity;
 
 use App\Audit\AuditLogger;
 use App\Models\User;
+use App\Security\Threats;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -68,7 +69,11 @@ final class Authenticator
         /** @var array{user_id: string, device: string, client: string, device_id?: string|null}|null $pending */
         $pending = Cache::get($key);
 
-        $fail = fn () => ValidationException::withMessages(['code' => 'That code is not valid. Try again.']);
+        $fail = function (): ValidationException {
+            app(Threats::class)->record('login_failed', request()->ip(), null, ['step' => 'two_factor']); // SEC-4
+
+            return ValidationException::withMessages(['code' => 'That code is not valid. Try again.']);
+        };
 
         if ($pending === null || RateLimiter::tooManyAttempts('2fa:'.$key, 5)) {
             Cache::forget($key);
@@ -115,6 +120,7 @@ final class Authenticator
         // SEC-1a: a sign-in on a device not seen before sends an alert with a "This wasn't me" link.
         $request = request();
         $this->devices->signedIn($user, $device, $client, $deviceId, $request->ip(), $request->getSchemeAndHttpHost());
+        app(Threats::class)->signedIn($user, $request); // SEC-4: new country, two countries in two hours
         $days = $client === 'mobile' ? (int) config('identity.tokens.mobile_days') : (int) config('identity.tokens.web_days');
         $token = $user->createToken(mb_substr($device, 0, 100), ['*'], now()->addDays($days));
         $token->accessToken->forceFill(['confirmed_at' => now()])->save(); // SEC-3: signing in proves who it is

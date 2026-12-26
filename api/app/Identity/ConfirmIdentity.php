@@ -6,6 +6,7 @@ namespace App\Identity;
 
 use App\Audit\AuditLogger;
 use App\Models\User;
+use App\Security\Threats;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -62,6 +63,7 @@ final class ConfirmIdentity
         if (! $ok) {
             RateLimiter::hit($key, 300);
             $this->audit->record('auth.confirm_failed', $user, null, ['method' => $method], $user);
+            app(Threats::class)->record('login_failed', request()->ip(), $user, ['step' => 'confirm']); // SEC-4
             throw ValidationException::withMessages(['secret' => match ($method) {
                 'password' => 'That password is not right.', default => 'That code is not right or has expired.',
             }]);

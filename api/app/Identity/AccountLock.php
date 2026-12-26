@@ -7,6 +7,7 @@ namespace App\Identity;
 use App\Audit\AuditLogger;
 use App\Models\User;
 use App\Notifications\SignInAttemptsLocked;
+use App\Security\Threats;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -47,6 +48,7 @@ final class AccountLock
             return;
         }
         $this->audit->record('auth.account_locked', $user, null, ['minutes' => self::SECONDS / 60, 'ip' => $ip]);
+        app(Threats::class)->record('account_locked', $ip, $user); // SEC-4
         if ($user !== null && $user->email !== null && Cache::add($key.':mailed', 1, self::SECONDS)) {
             $user->notify(new SignInAttemptsLocked(self::SECONDS / 60, $ip));
         }

@@ -1,21 +1,35 @@
-# SEC-2 (Srini, 26 Dec 2026): weekly pull requests for outdated or vulnerable packages; security fixes come at once.
+# SEC-2 (Srini, 26 Dec 2026): weekly pull requests for outdated or vulnerable packages.
+# SEC-4: minor and patch updates come as one grouped pull request per ecosystem (one test run, one deploy); major
+# versions (PHPUnit 13, Symfony 8, Node 26 …) are not proposed here: they change behaviour and are upgraded by hand
+# with their own testing. CI's composer and npm audits still block any merge while a known vulnerability is present.
 version: 2
 updates:
   - package-ecosystem: composer
     directory: /api
     schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Johannesburg }
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      laravel: { patterns: ["laravel/*"] }
+      api-minor: { update-types: ["minor", "patch"] }
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly, day: monday, time: "05:00", timezone: Africa/Johannesburg }
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      react: { patterns: ["react", "react-dom", "@types/react*"] }
+      web-minor: { update-types: ["minor", "patch"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    groups:
+      actions: { update-types: ["minor", "patch"] }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: monthly }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

@@ -62,3 +62,40 @@ attack outright, makes the rest slow and noisy, catches misuse fast, and limits 
   by itself; its code loads only when needed (first load 169.6 KB).
 - Not in this sprint: CSV exports are downloads (links), so they stay audited and rate-limited; re-confirming before
   bulk exports is proposed for SEC-7.
+
+## SEC-4 report (26 Dec 2026)
+
+- **The visitor's real address.** Found while planning: the edge server and Laravel trusted only private networks, so
+  behind Cloudflare's proxy every visitor would have looked like a Cloudflare address. Rate limits, blocks and the IP
+  stamps on evidence and sign-offs would have been wrong. Now `App\Security\TrustedProxies` (Laravel) and the
+  `Caddyfile` trust Cloudflare's published ranges (cloudflare.com/ips-v4 and /ips-v6, 26 Dec 2026) and private
+  networks only. A test keeps the two lists equal. A forwarded address from anyone else is ignored, so nobody can get
+  someone else blocked or hide behind a made-up address. Add more with `TRUSTED_PROXIES_EXTRA`.
+- **Attack watch** (`App\Security\Threats`, table `security_events`, blocks in `ip_blocks` and the cache):
+  - well-known attack paths (`/.env`, `/.git/`, `/wp-login.php`, `/phpmyadmin`, `/vendor/phpunit/` …) are sent by the
+    edge server to `/api/v1/trap`: the address is blocked for a day at once;
+  - 50 wrong sign-ins (password, phone code, two-step code, "confirm it's you") from one address in 10 minutes: blocked
+    for an hour. The line is high because a whole class shares one school address; each account also has its own lock
+    (SEC-2);
+  - 120 "not found" answers from one address in 5 minutes (a scan): blocked for an hour. Signed-out answers (401, 403)
+    are not counted, so expired sign-ins on a school's shared address never block it;
+  - a sign-in from a country this person has not used in 90 days is noted; two countries within two hours is
+    "impossible travel" and raises an alert. The country comes from Cloudflare only.
+  - Blocks end by themselves. `SECURITY_ALLOW_IPS` lists addresses that are never blocked (the office, monitoring).
+    Limits can be changed with `SECURITY_LOGIN_FAILED_MAX` and `SECURITY_REFUSED_MAX`.
+- **Alerts** (`SecurityAlert` email to `SECURITY_ALERT_EMAIL`, at most one per kind and address an hour): an address
+  blocked, an account paused after many wrong passwords, impossible travel.
+- **HQ → Security** (`/hq/security`, HQ admins): counts for 24 hours and 7 days, blocked addresses with "Lift block"
+  (asks "Confirm it's you"; audited `security.block_lifted`), the most refused addresses today and the last 100
+  events. Account emails are masked (s***@domain): enough to recognise a person, not a list of learners' addresses.
+- Dependabot: minor and patch updates now come as one grouped pull request per ecosystem; major versions are upgraded
+  by hand with their own testing. The 11 pull requests it opened on its first run are handled after SEC-7.
+
+### Gaps we fill and best recommendations (SEC-4)
+
+| Gap against the leaders | What we do | When |
+| --- | --- | --- |
+| Providers can't see attacks on their own academy | HQ sees all; an academy view of its own sign-in events | HQ now; academy view proposed for later |
+| A shared school address blocked by one bad actor | High per-address line, per-account lock, allow list, Lift block | This sprint |
+| Floods before they reach the server | Cloudflare rate-limit and bot rules on sign-in paths | SEC-6 checklist |
+| Alerts only by email | WhatsApp or SMS alert for impossible travel on HQ accounts | Proposed for later |

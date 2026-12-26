@@ -76,6 +76,7 @@ use App\Http\Controllers\Api\V1\Platform\HqTeamController;
 use App\Http\Controllers\Api\V1\Platform\MailSettingsController;
 use App\Http\Controllers\Api\V1\Platform\PictureSettingsController;
 use App\Http\Controllers\Api\V1\Platform\PresenterTrialController;
+use App\Http\Controllers\Api\V1\Platform\SecurityController as PlatformSecurityController;
 use App\Http\Controllers\Api\V1\Platform\SetupController;
 use App\Http\Controllers\Api\V1\Platform\SpeechSettingsController;
 use App\Http\Controllers\Api\V1\Platform\TestCodesController;
@@ -128,6 +129,7 @@ use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Studio\ProgrammeBuildController;
 use App\Http\Controllers\Api\V1\Studio\ReadinessController;
 use App\Http\Controllers\Api\V1\Studio\SimulatorHealthController;
+use App\Http\Controllers\Api\V1\TrapController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
 use App\Http\Controllers\Api\V1\Workplace\MentorController;
 use App\Models\ContentComment;
@@ -210,6 +212,9 @@ $accessRoutes = function (bool $platform): void {
 
 Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $accessRoutes, $assistantRoutes): void {
     Route::get('/health', HealthController::class)->name('health');
+
+    // SEC-4: the edge server sends well-known attack paths here; the address is blocked for a day.
+    Route::any('/trap', TrapController::class)->name('trap');
 
     // Edge server asks this before issuing an HTTPS certificate for a host.
     Route::get('/internal/domain-allowed', DomainAllowedController::class)
@@ -789,6 +794,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/team', [HqTeamController::class, 'index'])->name('team.index');
                 Route::post('/team', [HqTeamController::class, 'invite'])->middleware(['throttle:20,1', 'confirmed'])->name('team.invite');
                 Route::post('/team/{user}/resend', [HqTeamController::class, 'resend'])->whereUuid('user')->middleware('throttle:10,1')->name('team.resend');
+                // SEC-4: what the attack watch saw; lift a block early.
+                Route::get('/security', [PlatformSecurityController::class, 'show'])->middleware('throttle:60,1')->name('security.show');
+                Route::post('/security/blocks/{ip}/lift', [PlatformSecurityController::class, 'lift'])->where('ip', '[0-9A-Fa-f:.]+')->middleware(['throttle:30,1', 'confirmed'])->name('security.lift');
             });
             // HQ reports (Sprint 9.3): counts across providers and content analytics, never learner names.
             Route::middleware('permission:providers.view')->group(function (): void {
