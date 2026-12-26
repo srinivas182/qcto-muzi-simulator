@@ -11,6 +11,7 @@
 #   ./deploy.sh cleanup            free disk: old release images, build cache, old pre-deploy dumps, long log files
 #                                  (also after every update and every nightly backup)
 #   ./deploy.sh status | logs [service] | artisan <command…> | check
+#   ./deploy.sh drill [FILE]       SEC-7: restore the newest backup into a throwaway database and check it (live data untouched)
 #   ./deploy.sh harden [--check]  SEC-6: firewall, SSH keys only, fail2ban, automatic security updates (--check: report only)
 #
 # Non-interactive install (CI or scripted): ./deploy.sh install --domain example.co.za --email you@example.co.za
@@ -288,6 +289,39 @@ cmd_rollback() {
   echo "  ls backups/ (the newest *-before-$bad.sql.gz.enc). Restore steps: docs/deploy.md."
 }
 
+# SEC-7: a restore drill. A backup only counts once it has been restored. This decrypts the newest database backup
+# into a throwaway database container with no network, checks that the tables and rows are there, checks that the
+# newest files backup decrypts and lists, then removes the throwaway container. The live database is never touched.
+cmd_drill() {
+  local file="${1:-}" files name tag db user pass tables rows live
+  [ -n "$file" ] || file="$(ls -1t backups/*.sql.gz.enc 2>/dev/null | head -1 || true)"
+  [ -f "$file" ] || fail "No database backup found. Run ./deploy.sh backup first."
+  tag="$(current_tag)"; db="$(getenv DB_DATABASE)"; user="$(getenv DB_USERNAME)"; pass="$(getenv BACKUP_PASSPHRASE)"
+  name="simuwork-drill-$(date +%s)"
+  say "Restore drill with $file (in a throwaway database; the live one is not touched)…"
+  docker run -d --rm --name "$name" --network none -e POSTGRES_PASSWORD=drill postgres:16 >/dev/null
+  trap 'docker rm -f "$name" >/dev/null 2>&1 || true' RETURN EXIT
+  for _ in $(seq 1 30); do docker exec "$name" pg_isready -U postgres >/dev/null 2>&1 && break; sleep 2; done
+  docker exec "$name" psql -q -U postgres -c "CREATE ROLE \"$user\" LOGIN" -c "CREATE DATABASE \"$db\" OWNER \"$user\"" >/dev/null
+  openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$pass" -in "$file" | gunzip \
+    | docker exec -i "$name" psql -q -v ON_ERROR_STOP=1 -U "$user" -d "$db" >/dev/null || fail "The backup did not restore. Keep the previous backups and check the passphrase."
+  tables="$(docker exec "$name" psql -tA -U postgres -d "$db" -c "select count(*) from information_schema.tables where table_schema='public'")"
+  rows="$(docker exec "$name" psql -tA -U postgres -d "$db" -c "select (select count(*) from tenants)||' academies, '||(select count(*) from users)||' people, '||(select count(*) from enrolments)||' enrolments, '||(select count(*) from audit_logs)||' audit entries'")"
+  [ "${tables:-0}" -gt 50 ] || fail "The restored database has only ${tables:-0} tables."
+  ok "Database restored: $tables tables; $rows"
+  live="$(compose_tag "$tag" exec -T postgres psql -tA -U postgres -d "$db" -c "select (select count(*) from tenants)||' academies, '||(select count(*) from users)||' people'" 2>/dev/null || true)"
+  [ -n "$live" ] && echo "  Live now: $live (the backup is from $(date -r "$file" '+%d %b %H:%M'))"
+  files="$(ls -1t backups/*-files.tar.gz.enc 2>/dev/null | head -1 || true)"
+  if [ -n "$files" ]; then
+    local count; count="$(openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$pass" -in "$files" | tar tzf - | wc -l)" || fail "The files backup $files did not decrypt."
+    ok "Files backup $files decrypts: $count entries"
+  else
+    printf '\033[1;33m! No files backup found.\033[0m\n'
+  fi
+  date +%s > "$STATE/last-drill"
+  ok "Drill passed. Next one in three months (./deploy.sh harden --check reminds you)."
+}
+
 # SEC-6 (Srini, 26 Dec 2026): harden the server itself. Shows what it will change and asks first; --check only reports.
 # Never deletes anything. Keeps SSH open for the address you are connected from, so you cannot lock yourself out.
 # Optional in .env.production: SSH_ALLOW_IPS (comma-separated; only these may use SSH and the CloudPanel admin).
@@ -324,6 +358,8 @@ cmd_harden() {
   # 6. Things only you can do (reported every time).
   [ -n "$(getenv SECURITY_ALERT_EMAIL)" ] && ok "SECURITY_ALERT_EMAIL is set" || warn+=("Set SECURITY_ALERT_EMAIL in $ENV_FILE (attack alerts go there).")
   [ -n "$(getenv CLAMAV_HOST)" ] && ok "Virus scan of uploads is on" || warn+=("Virus scan of uploads is off: COMPOSE_PROFILES=antivirus and CLAMAV_HOST=clamav (needs ~1.5 GB free memory).")
+  # SEC-7: a restore drill every three months.
+  if [ -f "$STATE/last-drill" ] && [ $(( $(date +%s) - $(cat "$STATE/last-drill") )) -lt 7776000 ]; then ok "Restore drill done in the last three months"; else warn+=("No restore drill in the last three months: run ./deploy.sh drill."); fi
   [ -n "$allow" ] || warn+=("SSH_ALLOW_IPS is empty: SSH stays open to everyone (rate-limited, keys only) and so does the CloudPanel admin (8443).")
 
   for w in "${warn[@]}"; do printf '\033[1;33m! %s\033[0m\n' "$w"; done
@@ -370,5 +406,6 @@ case "${1:-}" in
   artisan)  shift; artisan "$@";;
   check)    artisan ops:check;;
   harden)   shift; cmd_harden "$@";;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
+  drill)    shift; cmd_drill "$@";;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
 esac

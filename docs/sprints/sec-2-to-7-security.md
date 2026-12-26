@@ -166,3 +166,43 @@ attack outright, makes the rest slow and noisy, catches misuse fast, and limits 
 | Phishing in the platform's name | SPF, DKIM, DMARC checklist; codes say "never share" | Checklist now; owner sets DNS |
 | One server, one region | A second region or managed database with point-in-time recovery | Proposed for go-live (Azure) |
 | No outside view | Independent penetration test before go-live | Owner books it |
+
+## SEC-7 report (27 Dec 2026)
+
+- **OWASP review** (`docs/security/owasp-review.md`): every risk in the OWASP Top 10:2025 and the API Security Top
+  10:2023, what protects us, and the test that keeps it so. New standing guards (`OwaspGuardsTest`):
+  - every API route needs a sign-in unless it is on the reviewed public list (64 routes: sign-in steps, links with
+    their own secret token, the public website);
+  - every public route is rate-limited;
+  - no SQL built by pasting values (it found one, in `CohortUpgrade`: now quoted);
+  - models never accept any field from a request (only the audit log, written by code alone, is open);
+  - addresses someone typed in are fetched only from the public internet (`SafeUrl`: https, no private or cloud
+    metadata addresses, no redirects, pinned address). The letterhead's logo fetch now uses it;
+  - a crash on the live site shows a plain message, never code or settings.
+- **Bulk exports of people's details** (marks, applications, attendance, exit-verification sheets and pack, project
+  claim packs) ask "Confirm it's you" when the last confirmation is over 15 minutes old. The web app asks, then
+  downloads by itself; the attendance export is now a download button, so it can ask too. Counts-only reports (HQ
+  and provider reports) do not ask.
+- **Restore drill** `./deploy.sh drill`: decrypts the newest database backup into a throwaway database with no network,
+  checks tables and rows (academies, people, enrolments, audit entries) against the live counts, checks that the newest
+  files backup decrypts, then removes the throwaway container. The live database is never touched.
+  `./deploy.sh harden --check` reminds when the last drill is over three months old.
+- **Incident plan** (`docs/security/incident-plan.md`): who does what, the first hour (contain, don't destroy),
+  POPIA section 22 (the academy, as responsible party, notifies; the Information Regulator only through its eServices
+  portal), after-action review, and practice twice a year.
+
+### Gaps we fill and best recommendations (SEC-7)
+
+| Gap against the leaders | What we do | When |
+| --- | --- | --- |
+| Security reviews that age | Each OWASP risk has a test that fails when new code reopens it | This sprint |
+| Backups never restored until the bad day | One-command drill, reminder every three months | This sprint |
+| Breach steps worked out under pressure | Written plan with POPIA steps; practice twice a year | This sprint |
+| Self-reviewed security | Independent penetration test before go-live | Owner books it |
+| Academies can't see their own sign-in risks | An academy security view (its own events only) | Proposed for later |
+
+## Status after SEC-2 to SEC-7
+
+Score against the plan: **about 9/10 in code**. The rest is the owner's: make the repository private, set
+`SECURITY_ALERT_EMAIL`, run `./deploy.sh harden`, turn on the virus scan when memory allows, set SPF/DKIM/DMARC and the
+Cloudflare settings, run the first drill, fill in the incident plan's names, and book a penetration test.

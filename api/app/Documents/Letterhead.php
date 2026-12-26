@@ -6,9 +6,9 @@ namespace App\Documents;
 
 use App\Models\Centre;
 use App\Models\Tenant;
+use App\Security\SafeUrl;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -134,7 +134,10 @@ final class Letterhead
 
         return Cache::remember('letterhead-logo:'.sha1($url), now()->addDay(), function () use ($url): ?string {
             try {
-                $res = Http::timeout(4)->get($url);
+                $res = SafeUrl::get($url, 4); // SEC-7: never the server's own network
+                if ($res === null) {
+                    return null;
+                }
                 $type = strtolower((string) $res->header('Content-Type'));
                 if (! $res->successful() || strlen($res->body()) > self::MAX_BYTES || ! preg_match('#^image/(png|jpeg)#', $type, $m)) {
                     return null;

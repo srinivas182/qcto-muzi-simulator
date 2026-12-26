@@ -311,7 +311,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/projects/{project}/reports', [ProjectReportController::class, 'index'])->whereUuid('project')->name('projects.reports');
                 Route::post('/projects/{project}/reports', [ProjectReportController::class, 'store'])->whereUuid('project')->name('projects.reports.store');
                 Route::get('/projects/{project}/reports/{document}/file', [ProjectReportController::class, 'file'])->whereUuid(['project', 'document'])->name('projects.reports.file');
-                Route::get('/projects/{project}/tranches/{tranche}/claim-pack', [ProjectReportController::class, 'claimPack'])->whereUuid(['project', 'tranche'])->name('projects.claim-pack');
+                Route::get('/projects/{project}/tranches/{tranche}/claim-pack', [ProjectReportController::class, 'claimPack'])->whereUuid(['project', 'tranche'])->middleware(['throttle:10,1', 'confirmed'])->name('projects.claim-pack'); // SEC-7: learners' documents
             });
             // U7-2b: contracting companies, their learners and their contacts' time-limited access.
             Route::middleware(['permission:projects.manage', 'throttle:30,1'])->group(function (): void {
@@ -402,19 +402,19 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/cohorts/{cohort}/marks', [AttemptReportController::class, 'cohort'])->whereUuid('cohort')->name('reports.cohort.marks');
             });
             Route::get('/enrolments/{enrolment}/attempts.csv', [AttemptReportController::class, 'learnerCsv'])->whereUuid('enrolment')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.learner.attempts.csv'); // U3-2
-            Route::get('/cohorts/{cohort}/marks.csv', [AttemptReportController::class, 'cohortCsv'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.marks.csv'); // U3-2
+            Route::get('/cohorts/{cohort}/marks.csv', [AttemptReportController::class, 'cohortCsv'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1', 'confirmed'])->name('reports.cohort.marks.csv'); // U3-2
             Route::get('/cohorts/{cohort}/enrolment-report', EnrolmentReportController::class)->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.enrolment'); // SF-4c: PDF or ?format=xlsx
             // SF-4a-2: MICT SETA's SoR and transcript sheets (exit verification).
             Route::get('/cohorts/{cohort}/mict', [MictSheetController::class, 'summary'])->whereUuid('cohort')->middleware('permission:reports.export')->name('reports.cohort.mict');
-            Route::get('/cohorts/{cohort}/mict/sor.xlsx', [MictSheetController::class, 'sor'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.mict.sor');
-            Route::get('/cohorts/{cohort}/mict/transcript.xlsx', [MictSheetController::class, 'transcript'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.mict.transcript');
-            Route::get('/cohorts/{cohort}/mict/nlrd.xlsx', [MictSheetController::class, 'nlrd'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.mict.nlrd');
+            Route::get('/cohorts/{cohort}/mict/sor.xlsx', [MictSheetController::class, 'sor'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1', 'confirmed'])->name('reports.cohort.mict.sor');
+            Route::get('/cohorts/{cohort}/mict/transcript.xlsx', [MictSheetController::class, 'transcript'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1', 'confirmed'])->name('reports.cohort.mict.transcript');
+            Route::get('/cohorts/{cohort}/mict/nlrd.xlsx', [MictSheetController::class, 'nlrd'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1', 'confirmed'])->name('reports.cohort.mict.nlrd');
             Route::get('/cohorts/{cohort}/mict/verification-report.docx', [MictSheetController::class, 'report'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.mict.report');
             Route::get('/cohorts/{cohort}/assessment-report.pdf', [MictSheetController::class, 'assessmentReport'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.assessment-report');
             Route::get('/cohorts/{cohort}/moderation-report.pdf', [MictSheetController::class, 'moderationReport'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:20,1'])->name('reports.cohort.moderation-report');
             Route::get('/cohorts/{cohort}/mict/pack', [MictSheetController::class, 'pack'])->whereUuid('cohort')->middleware('permission:reports.export')->name('reports.cohort.mict.pack');
             Route::put('/cohorts/{cohort}/mict/pack', [MictSheetController::class, 'setRequested'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:30,1'])->name('reports.cohort.mict.pack.requested');
-            Route::get('/cohorts/{cohort}/mict/pack.zip', [MictSheetController::class, 'packZip'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:10,1'])->name('reports.cohort.mict.pack.zip');
+            Route::get('/cohorts/{cohort}/mict/pack.zip', [MictSheetController::class, 'packZip'])->whereUuid('cohort')->middleware(['permission:reports.export', 'throttle:10,1', 'confirmed'])->name('reports.cohort.mict.pack.zip');
             Route::get('/enrolments/{enrolment}/report.pdf', [PerformanceController::class, 'pdf'])->whereUuid('enrolment')->middleware('throttle:20,1')->name('reports.learner.pdf');
             Route::patch('/branding', [BrandingController::class, 'update'])->middleware('permission:branding.manage')->name('branding.update');
             Route::middleware('permission:branding.manage')->group(function (): void { // Sprint 10.2: the website builder
@@ -433,7 +433,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/openings', [OpeningController::class, 'store'])->middleware('throttle:30,1')->name('openings.store');
                 Route::patch('/openings/{opening}', [OpeningController::class, 'update'])->whereUuid('opening')->middleware('throttle:60,1')->name('openings.update');
                 Route::get('/preview-signups', [PreviewSignupController::class, 'index'])->name('preview-signups.index'); // C6b: free sign-ups from the Try page
-                Route::get('/applications.csv', [ApplicationController::class, 'csv'])->middleware('throttle:20,1')->name('applications.csv');
+                Route::get('/applications.csv', [ApplicationController::class, 'csv'])->middleware(['throttle:20,1', 'confirmed'])->name('applications.csv');
                 Route::patch('/applications/{application}', [ApplicationController::class, 'update'])->whereUuid('application')->name('applications.update');
                 Route::post('/enrolments/{enrolment}/contract', [ContractController::class, 'start'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('enrolments.contract'); // U7-3c
                 Route::post('/enrolments/{enrolment}/replace', [ContractController::class, 'replace'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('enrolments.replace');
@@ -557,7 +557,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/attendance-sessions/{session}', [AttendanceController::class, 'show'])->whereUuid('session')->name('attendance.show');
                 Route::post('/attendance-sessions/{session}/marks', [AttendanceController::class, 'mark'])->whereUuid('session')->middleware('throttle:120,1')->name('attendance.mark');
                 Route::post('/attendance-sessions/{session}/close', [AttendanceController::class, 'close'])->whereUuid('session')->name('attendance.close');
-                Route::get('/cohorts/{cohort}/attendance.csv', [AttendanceController::class, 'csv'])->whereUuid('cohort')->middleware('throttle:20,1')->name('attendance.csv');
+                Route::get('/cohorts/{cohort}/attendance.csv', [AttendanceController::class, 'csv'])->whereUuid('cohort')->middleware(['throttle:20,1', 'confirmed'])->name('attendance.csv');
                 Route::get('/attendance-sessions/{session}/register.pdf', [AttendanceController::class, 'pdf'])->whereUuid('session')->middleware('throttle:20,1')->name('attendance.pdf');
                 Route::get('/attendance-marks/{mark}/selfie', [AttendanceController::class, 'selfie'])->whereUuid('mark')->name('attendance.selfie');
                 // 5c-4: "I'm still here" checks, the headcount, and approving learners' check-in phones.

@@ -117,7 +117,12 @@ export async function downloadFile(path: string, filename: string): Promise<void
   const devTenant = import.meta.env.VITE_DEV_TENANT as string | undefined;
   if (devTenant) headers['X-Tenant'] = devTenant;
   centreHeader(headers);
-  const res = await fetch(API_BASE + path, { headers, credentials: 'same-origin' });
+  let res = await fetch(API_BASE + path, { headers, credentials: 'same-origin' });
+  // SEC-7: bulk exports of people's details ask "Confirm it's you" first, then download by themselves.
+  if (res.status === 428 && confirmer) {
+    const p = (await res.json().catch(() => ({}))) as { code?: string; methods?: string[] };
+    if (p.code === 'confirm_needed' && (await confirmer(p.methods ?? []))) res = await fetch(API_BASE + path, { headers, credentials: 'same-origin' });
+  }
   if (!res.ok) throw new ApiError(res.status, `Download failed (${res.status})`);
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
