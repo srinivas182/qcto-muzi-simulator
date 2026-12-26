@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Audit\AuditLogger;
 use App\Http\Controllers\Controller;
+use App\Identity\AccountLock;
 use App\Identity\Authenticator;
 use App\Identity\OtpService;
 use App\Identity\PhoneNumber;
@@ -75,6 +76,12 @@ final class LoginController extends Controller
         ]);
 
         $limiterKey = 'login:'.($this->context->tenantId() ?? 'platform').':'.Str::lower($data['email']).'|'.$request->ip();
+        $lock = app(AccountLock::class);
+        if (($wait = $lock->waiting($this->context->tenantId(), $data['email'])) > 0) { // SEC-2: per account, whatever the IP
+            throw ValidationException::withMessages([
+                'email' => 'Too many wrong passwords for this account. Try again in '.(int) ceil($wait / 60).' minutes, or sign in with a code to your phone.',
+            ])->status(429);
+        }
         if (RateLimiter::tooManyAttempts($limiterKey, 5)) {
             throw ValidationException::withMessages([
                 'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($limiterKey).' seconds.',
@@ -85,6 +92,7 @@ final class LoginController extends Controller
 
         if ($user === null || $user->password === null || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($limiterKey, 60);
+            $lock->failed($this->context->tenantId(), $data['email'], $user, $request->ip());
             app(AuditLogger::class)->record('auth.login_failed', $user, null, ['email' => Str::lower($data['email'])]);
             throw ValidationException::withMessages(['email' => 'The email or password is incorrect.']);
         }
@@ -95,6 +103,7 @@ final class LoginController extends Controller
         }
 
         RateLimiter::clear($limiterKey);
+        $lock->succeeded($this->context->tenantId(), $data['email']);
 
         return response()->json($this->auth->complete($user, ...$this->device($request)));
     }

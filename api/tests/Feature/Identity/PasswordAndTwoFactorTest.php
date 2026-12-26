@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Identity;
 
+use App\Identity\AccountLock;
 use App\Identity\Totp;
+use App\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\SignInAttemptsLocked;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Notification;
 
 final class PasswordAndTwoFactorTest extends IdentityTestCase
 {
@@ -43,6 +48,37 @@ final class PasswordAndTwoFactorTest extends IdentityTestCase
 
         $this->postJson($this->url('/auth/login'), ['email' => 'nomsa@ubuntuskills.co.za', 'password' => 'correct-horse-battery'])
             ->assertStatus(429);
+    }
+
+    /** SEC-2: guesses spread over many IP addresses still lock the account's password sign-in, with one email. */
+    public function test_many_wrong_passwords_from_many_addresses_lock_the_account_and_tell_the_owner(): void
+    {
+        Notification::fake();
+        $user = $this->staff();
+        for ($i = 0; $i < AccountLock::MAX; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.'.($i + 1)])
+                ->postJson($this->url('/auth/login'), ['email' => 'nomsa@ubuntuskills.co.za', 'password' => 'guess-'.$i])->assertStatus(422);
+        }
+        // From a fresh address, even the right password waits.
+        $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
+            ->postJson($this->url('/auth/login'), ['email' => 'nomsa@ubuntuskills.co.za', 'password' => 'correct-horse-battery'])
+            ->assertStatus(429)->assertJsonPath('errors.email.0', 'Too many wrong passwords for this account. Try again in 15 minutes, or sign in with a code to your phone.');
+        Notification::assertSentToTimes($user, SignInAttemptsLocked::class, 1);
+        $this->assertTrue(app(TenantContext::class)->runAs(null, fn () => AuditLog::query()->where('action', 'auth.account_locked')->exists(), platform: true));
+        app(TenantContext::class)->clear();
+
+        // An email with no account behaves the same (no hint which emails exist), and no email is sent.
+        for ($i = 0; $i < AccountLock::MAX; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '10.1.0.'.($i + 1)])
+                ->postJson($this->url('/auth/login'), ['email' => 'nobody@ubuntuskills.co.za', 'password' => 'x'])->assertStatus(422);
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.8'])
+            ->postJson($this->url('/auth/login'), ['email' => 'nobody@ubuntuskills.co.za', 'password' => 'x'])->assertStatus(429);
+
+        // After 15 minutes the right password works again.
+        $this->travel(16)->minutes();
+        $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])
+            ->postJson($this->url('/auth/login'), ['email' => 'nomsa@ubuntuskills.co.za', 'password' => 'correct-horse-battery'])->assertOk();
     }
 
     public function test_disabled_accounts_cannot_sign_in(): void
