@@ -39,4 +39,16 @@ final class ServerHardeningTest extends TestCase
         $this->assertStringContainsString('ufw allow 80/tcp', $h);
         $this->assertStringContainsString('ufw allow 443/tcp', $h);
     }
+
+    /** SEC-7: the restore drill uses a throwaway database with no network and never touches the live one. */
+    public function test_the_restore_drill_never_touches_the_live_database(): void
+    {
+        $script = (string) file_get_contents(base_path('../deploy.sh'));
+        $start = (int) strpos($script, 'cmd_drill() {');
+        $drill = substr($script, $start, (int) strpos($script, "\n}\n", $start) - $start);
+        $this->assertStringContainsString('docker run -d --rm --name "$name" --network none', $drill);
+        $this->assertStringContainsString('trap \'docker rm -f "$name"', $drill, 'only its own throwaway container is removed');
+        $this->assertDoesNotMatchRegularExpression('/DROP DATABASE|compose_tag "\$tag" (stop|exec -T postgres psql -v ON_ERROR_STOP)/', $drill);
+        $this->assertStringContainsString('date +%s > "$STATE/last-drill"', $drill);
+    }
 }

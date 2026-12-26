@@ -82,7 +82,7 @@ final class CohortUpgrade
             if (preg_match('/^[0-9a-f-]{36}$/', $now) === 1) {
                 foreach (['flashcard_states', 'flashcard_reviews'] as $t) {
                     DB::table($t)->whereIn('enrolment_id', $enrolments)->where('card', 'like', $was.':%')
-                        ->update(['card' => DB::raw("'{$now}' || substr(card, ".(strlen($was) + 1).')')]);
+                        ->update(['card' => DB::raw(DB::getPdo()->quote($now).' || substr(card, '.(strlen($was) + 1).')')]); // SEC-7: quoted, never pasted
                 }
             }
         }

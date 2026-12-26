@@ -5,7 +5,7 @@ import { ArrowLeft, CalendarCheck, Camera, CircleCheck, Clock, FileDown, Hand, L
 import { attendanceLink, type PracticalPatternsData, type AttendanceRegister, type AttendanceRow, type AttendanceStatus, type AttendanceToday } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { QrCode } from '../../components/cohorts/QrCode';
-import { API_BASE, api, ApiError } from '../../lib/api';
+import { API_BASE, api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { useSession } from '../../lib/session';
 import { signingLocation } from '../../lib/signingLocation';
@@ -97,6 +97,8 @@ function Today() {
 /** Download a class's registers over a period as CSV (for SETA claims and the provider's records). */
 function Export({ cohorts }: { cohorts: { id: string; name: string }[] }) {
   const { t } = useI18n();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
   const today = new Date().toLocaleDateString('en-CA');
   const [cohort, setCohort] = useState(cohorts[0]!.id);
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
@@ -109,7 +111,8 @@ function Export({ cohorts }: { cohorts: { id: string; name: string }[] }) {
         <label className="text-[13px] font-semibold text-ink">{t('at.from')}<input type="date" className={cx(inputClass, 'mt-1')} value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-[13px] font-semibold text-ink">{t('at.to')}<input type="date" className={cx(inputClass, 'mt-1')} value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
       </div>
-      <a href={`${API_BASE}/cohorts/${cohort}/attendance.csv?from=${from}&to=${to}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-surface-2"><FileDown className="size-4" />{t('at.csv')}</a>
+      {/* SEC-7: a download (not a link) so "Confirm it's you" can be asked first. */}
+      <Button variant="secondary" icon={<FileDown className="size-4" />} loading={busy} onClick={() => { setBusy(true); void downloadFile(`/cohorts/${cohort}/attendance.csv?from=${from}&to=${to}`, `attendance-${from}-${to}.csv`).catch(() => toast(t('common.error'), 'error')).finally(() => setBusy(false)); }}>{t('at.csv')}</Button>
     </Card>
   );
 }
