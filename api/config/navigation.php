@@ -82,5 +82,6 @@ return [
         ['id' => 'hq.roles', 'section' => 'System', 'label' => 'Roles & staff', 'icon' => 'shield-check', 'path' => '/hq/roles', 'permission' => 'roles.manage_platform'],
         ['id' => 'hq.settings', 'section' => 'System', 'label' => 'Integrations', 'icon' => 'plug', 'path' => '/hq/settings', 'permission' => 'settings.manage'],
         ['id' => 'hq.audit', 'section' => 'System', 'label' => 'Audit log', 'icon' => 'scroll-text', 'path' => '/hq/audit', 'permission' => 'audit.view_all'],
+        ['id' => 'hq.security', 'section' => 'System', 'label' => 'Security', 'icon' => 'shield-alert', 'path' => '/hq/security', 'permission' => 'roles.manage_platform'], // SEC-4
     ],
 ];

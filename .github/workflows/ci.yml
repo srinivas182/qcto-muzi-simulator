@@ -161,7 +161,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
-      - name: Known vulnerable packages (SEC-2; critical blocks the merge. Known: react-native-svg's CSS parser, high, no fix yet; we only draw our own SVGs)
+      - name: "Known vulnerable packages (SEC-2; critical blocks the merge. Known - react-native-svg's CSS parser, high, no fix yet; we only draw our own SVGs)"
         run: npm audit --omit=dev --audit-level=critical
       - name: Lint
         run: npm run lint

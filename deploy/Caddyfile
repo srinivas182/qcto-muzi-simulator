@@ -8,7 +8,10 @@
 		ask http://127.0.0.1:9180/api/v1/internal/domain-allowed
 	}
 	servers {
-		trusted_proxies static private_ranges
+		# SEC-4: Cloudflare's published ranges (cloudflare.com/ips-v4 and /ips-v6, 26 Dec 2026) and private networks may
+		# tell us the visitor's real address; same list as App\Security\TrustedProxies. Anyone else's header is ignored.
+		trusted_proxies static private_ranges 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
 	}
 }
 
@@ -39,6 +42,13 @@
 		# The certificate check is for the server itself, never for the public.
 		handle /api/v1/internal/* {
 			respond 404
+		}
+		# SEC-4: well-known attack paths. Nobody using the platform asks for them; the API blocks the address for a day.
+		@trap path /.env /.env.* /.git /.git/* /.aws/* /.ssh/* /wp-login.php /wp-admin /wp-admin/* /wp-content/* /wp-includes/* /xmlrpc.php /phpmyadmin /phpmyadmin/* /pma/* /vendor/phpunit/* /cgi-bin/* /server-status /actuator/*
+		handle @trap {
+			request_header X-Original-Path {http.request.orig_uri.path}
+			rewrite * /api/v1/trap
+			php_server
 		}
 		# V-2a (Srini, 15 Dec 2026): <domain>/admin (and /hq) opens the HQ sign-in at admin.<domain>.
 		@hqShortcut {

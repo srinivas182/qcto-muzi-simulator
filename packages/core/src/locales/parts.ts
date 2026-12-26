@@ -21,7 +21,7 @@ export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr', '
 export const PLAY_PREFIXES = ['sim', 'gl', 'rp', 'try', 'pth', 'code', 'pc', 'ca', 'rv2'] as const; // 'iv', 'sg' moved to the site part (PE-1a): the first load reached 170 KB // 'wal' moved to the account part (5c-3) // 'iv' (U7-3b): an applicant's interview page (public) // 'rv2' (U5-4c): review mode // 'ca' (U2-2): the mid-course and final assessments // 'pc' (U1-2): the public phone check page
 
 /** Course Studio, Lesson Studio, Scenario Studio and the assessment plan: used only by HQ. */
-export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'st', 'r2', 'sc3'] as const; // 'sc3' (SC-3): the Studio's publish check
+export const HQ_PREFIXES = ['cs', 'ls', 'ss', 'ap', 'pb', 'rq', 'set', 'hr', 'hs', 'bd', 'pt', 'tph', 'svr', 'hqt', 'cw', 'st', 'r2', 'sc3', 'hsec'] as const; // 'sc3' (SC-3): the Studio's publish check
 
 /** P2b-2: the coding job form in Scenario Studio (and V-1..3: classroom videos, 'cv'). Loaded with the HQ part, kept apart so neither file passes 15 KB. */
 export const HQ_CODE_PREFIXES = ['cj', 'cv', 'rd', 'tpx', 'dif', 'hp', 'bq', 'rt', 'pl', 'su', 'pilot', 'launch', 'pstat', 'ust', 'adr'] as const; // 'pilot', 'launch', 'pstat', 'ust', 'adr' moved from the HQ part (OPS-1), which reached 15.2 KB // 'su' (CP-3): HQ's sign-ups // 'pl' (CP-2): HQ's price list // 'rd' (U4-1): readiness; 'bq' (U6): build controls and the import plan

@@ -126,6 +126,7 @@ export const routes: RouteObject[] = [
           { path: 'hq/websitequestions', lazy: page(() => import('../pages/hq/WebsiteQuestions')) }, // LP-2
           { path: 'hq/phonecheck', lazy: page(() => import('../pages/hq/PhoneCheckSummary')) }, // OPS-2
           { path: 'hq/settings', lazy: page(() => import('../pages/hq/Settings')) },
+          { path: 'hq/security', lazy: page(() => import('../pages/hq/Security')) }, // SEC-4
           { path: 'hq/providers', lazy: page(() => import('../pages/hq/Providers')) },
           { path: 'hq/packages', lazy: page(() => import('../pages/hq/Packages')) },
           { path: 'hq/signups', lazy: page(() => import('../pages/hq/Signups')) }, // CP-3

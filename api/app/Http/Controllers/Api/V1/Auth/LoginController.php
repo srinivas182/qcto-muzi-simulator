@@ -11,6 +11,7 @@ use App\Identity\Authenticator;
 use App\Identity\OtpService;
 use App\Identity\PhoneNumber;
 use App\Models\User;
+use App\Security\Threats;
 use App\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -57,6 +58,7 @@ final class LoginController extends Controller
         $user = $this->users()->where('phone', $phone)->first();
 
         if ($user === null || ! $this->otp->verify($phone, 'login', $data['code'])) {
+            app(Threats::class)->record('login_failed', $request->ip(), $user, ['step' => 'phone_code'], Threats::country($request)); // SEC-4
             // OB-11 (Varad #13): say what else can be wrong, without telling a stranger whether the number has an account.
             throw ValidationException::withMessages(['code' => 'That code is not valid or has expired. If this mobile number is not on your account yet, sign in with your email instead.']);
         }
@@ -93,6 +95,7 @@ final class LoginController extends Controller
         if ($user === null || $user->password === null || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($limiterKey, 60);
             $lock->failed($this->context->tenantId(), $data['email'], $user, $request->ip());
+            app(Threats::class)->record('login_failed', $request->ip(), $user, ['step' => 'password'], Threats::country($request)); // SEC-4
             app(AuditLogger::class)->record('auth.login_failed', $user, null, ['email' => Str::lower($data['email'])]);
             throw ValidationException::withMessages(['email' => 'The email or password is incorrect.']);
         }
