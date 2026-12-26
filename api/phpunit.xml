@@ -18,6 +18,11 @@
         </include>
     </source>
     <php>
+        <!-- SEC-3: many tests move the clock days ahead with one sign-in; SessionSafetyTest sets the real limits. -->
+        <env name="IDLE_PRIVILEGED_MINUTES" value="5256000"/>
+        <env name="IDLE_STAFF_MINUTES" value="5256000"/>
+        <env name="IDLE_LEARNER_DAYS" value="3650"/>
+        <env name="CONFIRM_MINUTES" value="5256000"/>
         <env name="APP_ENV" value="testing"/>
         <env name="CONTENT_AUTO_LAUNCH" value="false"/>
         <env name="SIMULATOR_EDITING" value="true"/>

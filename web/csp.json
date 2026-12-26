@@ -1,0 +1,6 @@
+{
+  "_note": "SEC-3 (26 Dec 2026): the web app's content security policy. deploy/Caddyfile sends the same text (a test checks they match) and `vite preview` uses it, so a page that breaks it fails before it ships.",
+  "app": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; manifest-src 'self'; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za https://pay.ozow.com https://secure.peachpayments.com https://testsecure.peachpayments.com; upgrade-insecure-requests",
+  "worker": "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'",
+  "permissions": "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=(), serial=(), bluetooth=(), interest-cohort=()"
+}

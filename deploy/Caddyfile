@@ -69,6 +69,14 @@
 		}
 		handle {
 			root * /app/web
+			# SEC-3: the app's content security policy (same text as web/csp.json; a test checks they match).
+			# Scripts only from this site, no inline scripts, no eval. Only the code-runner workers may evaluate code.
+			@workers path_regexp workers ^/assets/(codeWorker|pyWorker)-[A-Za-z0-9_-]+\.js$
+			header @workers Content-Security-Policy "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'"
+			@app not path /assets/* /pyodide/* /embed/* /scenes/*
+			header @app Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; manifest-src 'self'; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za https://pay.ozow.com https://secure.peachpayments.com https://testsecure.peachpayments.com; upgrade-insecure-requests"
+			header @app Permissions-Policy "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=(), serial=(), bluetooth=(), interest-cohort=()"
+			header @app Cross-Origin-Opener-Policy "same-origin-allow-popups"
 			@hashed path /assets/*
 			header @hashed Cache-Control "public, max-age=31536000, immutable"
 			# P2b-1: Python (Pyodide) under a versioned path: downloaded once, kept for good.

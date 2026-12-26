@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\PhoneController;
 use App\Http\Controllers\Api\V1\Attendance\PracticalController;
 use App\Http\Controllers\Api\V1\Auth\AccountController;
+use App\Http\Controllers\Api\V1\Auth\ConfirmIdentityController;
 use App\Http\Controllers\Api\V1\Auth\InvitationController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\PasskeyController;
@@ -165,16 +166,19 @@ $authRoutes = function (bool $platform): void {
         Route::get('/auth/sign-in-methods', [SignInMethodsController::class, 'show'])->name('auth.methods'); // OB-5c
         Route::put('/auth/password', [SignInMethodsController::class, 'password'])->middleware('throttle:10,1')->name('auth.password.set');
         Route::post('/auth/email/code', [SignInMethodsController::class, 'emailCode'])->middleware('throttle:6,1')->name('auth.email.code');
-        Route::put('/auth/email', [SignInMethodsController::class, 'email'])->middleware('throttle:10,1')->name('auth.email.set');
+        Route::put('/auth/email', [SignInMethodsController::class, 'email'])->middleware(['throttle:10,1', 'confirmed'])->name('auth.email.set');
         Route::post('/auth/sessions/sign-out-others', [AccountController::class, 'signOutOthers'])->name('auth.sessions.others'); // SEC-1a
         Route::get('/auth/passkeys', [PasskeyController::class, 'index'])->name('auth.passkeys'); // SEC-1c
         Route::post('/auth/passkeys/options', [PasskeyController::class, 'options'])->middleware('throttle:10,1')->name('auth.passkeys.options');
-        Route::post('/auth/passkeys', [PasskeyController::class, 'store'])->middleware('throttle:10,1')->name('auth.passkeys.store');
-        Route::delete('/auth/passkeys/{id}', [PasskeyController::class, 'destroy'])->name('auth.passkeys.destroy');
+        Route::post('/auth/passkeys', [PasskeyController::class, 'store'])->middleware(['throttle:10,1', 'confirmed'])->name('auth.passkeys.store');
+        Route::delete('/auth/passkeys/{id}', [PasskeyController::class, 'destroy'])->middleware('confirmed')->name('auth.passkeys.destroy');
         Route::delete('/auth/sessions/{id}', [AccountController::class, 'revokeSession'])->name('auth.sessions.revoke');
         Route::post('/auth/two-factor', [TwoFactorController::class, 'enable'])->name('auth.two-factor.enable');
         Route::post('/auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])->name('auth.two-factor.confirm');
-        Route::delete('/auth/two-factor', [TwoFactorController::class, 'disable'])->name('auth.two-factor.disable');
+        // SEC-3: "Confirm it's you" before risky actions (password, authenticator code or a code to the phone).
+        Route::post('/auth/confirm/code', [ConfirmIdentityController::class, 'sendCode'])->middleware('throttle:5,1')->name('auth.confirm.code');
+        Route::post('/auth/confirm', [ConfirmIdentityController::class, 'confirm'])->middleware('throttle:10,1')->name('auth.confirm');
+        Route::delete('/auth/two-factor', [TwoFactorController::class, 'disable'])->middleware('confirmed')->name('auth.two-factor.disable');
     });
 };
 
@@ -193,12 +197,12 @@ $accessRoutes = function (bool $platform): void {
 
     Route::get('/permissions', [RoleController::class, 'permissions'])->middleware($view)->name('permissions.index');
     Route::get('/roles', [RoleController::class, 'index'])->middleware($view)->name('roles.index');
-    Route::post('/roles', [RoleController::class, 'store'])->middleware($manage)->name('roles.store');
-    Route::patch('/roles/{role}', [RoleController::class, 'update'])->middleware($manage)->name('roles.update');
-    Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->middleware($manage)->name('roles.destroy');
+    Route::post('/roles', [RoleController::class, 'store'])->middleware([$manage, 'confirmed'])->name('roles.store');
+    Route::patch('/roles/{role}', [RoleController::class, 'update'])->middleware([$manage, 'confirmed'])->name('roles.update');
+    Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->middleware([$manage, 'confirmed'])->name('roles.destroy');
     Route::get('/roles/{role}/preview', [RoleController::class, 'preview'])->middleware($view)->name('roles.preview');
     Route::get('/users/{user}/roles', [UserRoleController::class, 'show'])->middleware($view)->name('users.roles.show');
-    Route::put('/users/{user}/roles', [UserRoleController::class, 'update'])->middleware($platform ? $manage : 'permission:staff.manage')->name('users.roles.update');
+    Route::put('/users/{user}/roles', [UserRoleController::class, 'update'])->middleware([$platform ? $manage : 'permission:staff.manage', 'confirmed'])->name('users.roles.update');
     // SEC-1d: who still has to set up two-step sign-in, and the reset for a lost phone.
     Route::get('/two-step/team', [TwoStepTeamController::class, 'index'])->middleware($platform ? $manage : 'permission:staff.manage')->name('two-step.team');
     Route::post('/users/{user}/two-step/reset', [TwoStepTeamController::class, 'reset'])->whereUuid('user')->middleware([$platform ? $manage : 'permission:staff.manage', 'throttle:10,1'])->name('users.two-step.reset');
@@ -376,8 +380,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // CS-1: the academy's staff (invite with a role in every centre or chosen centres; change later).
             Route::middleware('permission:staff.manage')->group(function (): void {
                 Route::get('/team', [AcademyStaffController::class, 'index'])->name('academy-team.index');
-                Route::post('/team', [AcademyStaffController::class, 'store'])->middleware('throttle:20,1')->name('academy-team.store');
-                Route::put('/team/{user}', [AcademyStaffController::class, 'update'])->whereUuid('user')->name('academy-team.update');
+                Route::post('/team', [AcademyStaffController::class, 'store'])->middleware(['throttle:20,1', 'confirmed'])->name('academy-team.store');
+                Route::put('/team/{user}', [AcademyStaffController::class, 'update'])->whereUuid('user')->middleware('confirmed')->name('academy-team.update');
                 Route::post('/team/invitations/{invitation}/resend', [AcademyStaffController::class, 'resend'])->whereUuid('invitation')->middleware('throttle:10,1')->name('academy-team.resend');
             });
             Route::post('/staff/today/nudge-quiet', [StaffController::class, 'nudgeQuiet'])->middleware(['permission:learners.manage', 'throttle:5,1'])->name('staff.today.nudge'); // U3-1
@@ -783,7 +787,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // V1b: the HQ team, and inviting people to it by email (they choose their own password).
             Route::middleware('permission:roles.manage_platform')->group(function (): void {
                 Route::get('/team', [HqTeamController::class, 'index'])->name('team.index');
-                Route::post('/team', [HqTeamController::class, 'invite'])->middleware('throttle:20,1')->name('team.invite');
+                Route::post('/team', [HqTeamController::class, 'invite'])->middleware(['throttle:20,1', 'confirmed'])->name('team.invite');
                 Route::post('/team/{user}/resend', [HqTeamController::class, 'resend'])->whereUuid('user')->middleware('throttle:10,1')->name('team.resend');
             });
             // HQ reports (Sprint 9.3): counts across providers and content analytics, never learner names.
@@ -796,14 +800,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::middleware('permission:settings.manage')->group(function (): void {
                 Route::get('/settings/ai', [AiSettingsController::class, 'show'])->name('settings.ai.show');
                 Route::put('/simulator-health/editing', [SimulatorHealthController::class, 'editing'])->middleware('throttle:10,1')->name('simulator-health.editing'); // SC-1
-                Route::put('/settings/ai', [AiSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.ai.update');
+                Route::put('/settings/ai', [AiSettingsController::class, 'update'])->middleware(['throttle:10,1', 'confirmed'])->name('settings.ai.update');
                 Route::post('/settings/ai/test', [AiSettingsController::class, 'test'])->middleware('throttle:5,1')->name('settings.ai.test');
                 Route::get('/settings/email', [MailSettingsController::class, 'show'])->name('settings.email.show'); // W11
-                Route::put('/settings/email', [MailSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.email.update');
+                Route::put('/settings/email', [MailSettingsController::class, 'update'])->middleware(['throttle:10,1', 'confirmed'])->name('settings.email.update');
                 Route::post('/settings/email/test', [MailSettingsController::class, 'test'])->middleware('throttle:5,1')->name('settings.email.test');
                 Route::get('/setup', [SetupController::class, 'index'])->name('setup'); // W11: HQ setup checklist
                 Route::get('/settings/avatar', [AvatarSettingsController::class, 'show'])->name('settings.avatar.show');
-                Route::put('/settings/avatar', [AvatarSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.avatar.update');
+                Route::put('/settings/avatar', [AvatarSettingsController::class, 'update'])->middleware(['throttle:10,1', 'confirmed'])->name('settings.avatar.update');
                 Route::get('/settings/avatar/catalogue', [AvatarSettingsController::class, 'catalogue'])->middleware('throttle:20,1')->name('settings.avatar.catalogue'); // A5
                 Route::post('/settings/avatar/catalogue/refresh', [AvatarSettingsController::class, 'refreshOwn'])->middleware('throttle:10,1')->name('settings.avatar.catalogue.refresh'); // P6
                 // A3: presenter trial, HeyGen and Synthesia side by side.
@@ -818,15 +822,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/presenter-trials/{trial}/upload', [PresenterTrialController::class, 'upload'])->whereUuid('trial')->middleware('throttle:20,1')->name('presenter-trials.upload');
                 Route::delete('/presenter-trials/{trial}', [PresenterTrialController::class, 'destroy'])->whereUuid('trial')->name('presenter-trials.destroy');
                 Route::get('/settings/two-step', [TwoStepSettingController::class, 'show'])->name('settings.two-step.show'); // SEC-1d
-                Route::put('/settings/two-step', [TwoStepSettingController::class, 'update'])->middleware('throttle:10,1')->name('settings.two-step.update');
+                Route::put('/settings/two-step', [TwoStepSettingController::class, 'update'])->middleware(['throttle:10,1', 'confirmed'])->name('settings.two-step.update');
                 Route::get('/settings/test-codes', [TestCodesController::class, 'show'])->name('settings.test-codes.show'); // OPS-1
-                Route::put('/settings/test-codes', [TestCodesController::class, 'update'])->middleware('throttle:10,1')->name('settings.test-codes.update');
+                Route::put('/settings/test-codes', [TestCodesController::class, 'update'])->middleware(['throttle:10,1', 'confirmed'])->name('settings.test-codes.update');
                 Route::get('/settings/address', [AddressSettingsController::class, 'show'])->name('settings.address.show'); // address lookup
-                Route::put('/settings/address', [AddressSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.address.update');
+                Route::put('/settings/address', [AddressSettingsController::class, 'update'])->middleware(['throttle:10,1', 'confirmed'])->name('settings.address.update');
                 Route::get('/settings/pictures', [PictureSettingsController::class, 'show'])->name('settings.pictures.show'); // V-3
-                Route::put('/settings/pictures', [PictureSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.pictures.update');
+                Route::put('/settings/pictures', [PictureSettingsController::class, 'update'])->middleware(['throttle:10,1', 'confirmed'])->name('settings.pictures.update');
                 Route::get('/settings/voices', [SpeechSettingsController::class, 'show'])->name('settings.voices.show');
-                Route::put('/settings/voices', [SpeechSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.voices.update');
+                Route::put('/settings/voices', [SpeechSettingsController::class, 'update'])->middleware(['throttle:10,1', 'confirmed'])->name('settings.voices.update');
                 Route::post('/settings/voices/test', [SpeechSettingsController::class, 'test'])->middleware('throttle:10,1')->name('settings.voices.test');
                 Route::post('/settings/voices/make', [SpeechSettingsController::class, 'makeAll'])->middleware('throttle:3,1')->name('settings.voices.make');
             });
@@ -968,10 +972,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             });
             Route::middleware('permission:billing.settings')->group(function (): void {
                 Route::get('/billing/gateways', [GatewaySettingsController::class, 'index'])->name('billing.gateways');
-                Route::patch('/billing/gateways/{driver}', [GatewaySettingsController::class, 'update'])->whereAlpha('driver')->name('billing.gateways.update');
+                Route::patch('/billing/gateways/{driver}', [GatewaySettingsController::class, 'update'])->whereAlpha('driver')->middleware('confirmed')->name('billing.gateways.update');
                 Route::post('/billing/gateways/{driver}/test', [GatewaySettingsController::class, 'test'])->whereAlpha('driver')->middleware('throttle:10,1')->name('billing.gateways.test');
                 Route::get('/billing/settings', [BillingSettingsController::class, 'show'])->name('billing.settings');
-                Route::patch('/billing/settings', [BillingSettingsController::class, 'update'])->name('billing.settings.update');
+                Route::patch('/billing/settings', [BillingSettingsController::class, 'update'])->middleware('confirmed')->name('billing.settings.update');
             });
 
             Route::middleware('permission:packages.manage|billing.view')->group(function (): void {

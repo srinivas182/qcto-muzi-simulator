@@ -6459,6 +6459,17 @@ const zu: Messages = {
   'prs.added': "Into yengezwe ohlwini lwe-akhademi yakho",
   'prs.removed': "Into isusiwe",
   'prs.remove': "Susa {item}",
+  'cid.title': "Qinisekisa ukuthi nguwe",
+  'cid.lead': "Lolu shintsho ludinga ukuhlolwa ngokushesha, ngoba sekuyisikhashana ungenile noma uqinisekisile.",
+  'cid.how': "Indlela yokuqinisekisa",
+  'cid.m.password': "Iphasiwedi",
+  'cid.m.authenticator': "I-app yokuqinisekisa",
+  'cid.m.phone': "Ikhodi efonini yami",
+  'cid.label.password': "Iphasiwedi yakho",
+  'cid.label.authenticator': "Ikhodi yezinombolo eziyi-6 evela ku-app yakho",
+  'cid.label.phone': "Ikhodi esiyithumele efonini yakho",
+  'cid.sendCode': "Ngithumelele ikhodi",
+  'cid.confirm': "Qinisekisa",
 };
 
 export default zu;

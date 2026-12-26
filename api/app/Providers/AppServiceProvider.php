@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Authorization\PermissionRegistry;
+use App\Identity\IdleSessions;
 use App\Identity\Messaging\CodeDelivery;
 use App\Identity\Messaging\CodeSender;
 use App\Mail\MailBrand;
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
 use Symfony\Component\Mailer\Transport\Dsn;
 use Symfony\Component\Mime\Address;
@@ -45,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // SEC-3: sign-ins left unused end by themselves (see IdleSessions).
+        Sanctum::authenticateAccessTokensUsing(fn (PersonalAccessToken $token, bool $valid): bool => IdleSessions::check($token, $valid));
+
         // LP-1a: the website forms have their own counters (unnamed limits share one count per visitor with the pages
         // they browsed). Defined here, not in routes/site.php: cached routes never run that file.
         RateLimiter::for('site-apply', fn (Request $request) => Limit::perMinute(20)->by('site-apply|'.$request->ip()));

@@ -24,7 +24,7 @@ final class PasskeyTest extends IdentityTestCase
 
     private function token(User $user): string
     {
-        return app(TenantContext::class)->runAs($this->ubuntu, fn () => $user->createToken('laptop')->plainTextToken);
+        return app(TenantContext::class)->runAs($this->ubuntu, fn () => tap($user->createToken('laptop'), fn ($t) => $t->accessToken->forceFill(['confirmed_at' => now()])->save())->plainTextToken);
     }
 
     private function addPasskey(string $token, SoftAuthenticator $key): void

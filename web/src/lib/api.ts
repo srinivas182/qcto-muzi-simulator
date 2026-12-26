@@ -10,12 +10,15 @@ export class ApiError extends Error {
   readonly status: number;
   readonly errors: Record<string, string[]>;
   readonly code?: string;
+  /** SEC-3: how the person can confirm it's them (428 confirm_needed). */
+  readonly methods: string[];
 
-  constructor(status: number, message: string, errors: Record<string, string[]> = {}, code?: string) {
+  constructor(status: number, message: string, errors: Record<string, string[]> = {}, code?: string, methods: string[] = []) {
     super(message);
     this.status = status;
     this.errors = errors;
     this.code = code;
+    this.methods = methods;
   }
 
   /** First validation message for a field (or the general message). */
@@ -31,7 +34,26 @@ interface Options {
   headers?: Record<string, string>;
 }
 
-export async function api<T>(path: string, { method = 'GET', body, signal, headers: extra }: Options = {}): Promise<T> {
+/**
+ * SEC-3: risky actions answer 428 "confirm it's you". The app shows the confirm dialog (registered by
+ * ConfirmIdentityDialog), then sends the same request again once. Without a dialog the error is thrown as usual.
+ */
+type Confirmer = (methods: string[]) => Promise<boolean>;
+let confirmer: Confirmer | null = null;
+export function setConfirmer(fn: Confirmer | null): void { confirmer = fn; }
+
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  try {
+    return await send<T>(path, options);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 428 && e.code === 'confirm_needed' && confirmer && !path.startsWith('/auth/confirm')) {
+      if (await confirmer(e.methods)) return send<T>(path, options);
+    }
+    throw e;
+  }
+}
+
+async function send<T>(path: string, { method = 'GET', body, signal, headers: extra }: Options = {}): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
@@ -62,8 +84,8 @@ export async function api<T>(path: string, { method = 'GET', body, signal, heade
   }
 
   if (!res.ok) {
-    const payload = (data ?? {}) as { message?: string; errors?: Record<string, string[]>; code?: string };
-    throw new ApiError(res.status, payload.message ?? `Request failed (${res.status})`, payload.errors ?? {}, payload.code);
+    const payload = (data ?? {}) as { message?: string; errors?: Record<string, string[]>; code?: string; methods?: string[] };
+    throw new ApiError(res.status, payload.message ?? `Request failed (${res.status})`, payload.errors ?? {}, payload.code, payload.methods ?? []);
   }
 
   return data as T;

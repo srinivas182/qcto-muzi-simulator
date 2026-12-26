@@ -101,7 +101,7 @@ final class CompaniesTest extends AccessTestCase
 
             return app(InvitationService::class)->accept($inv, ['password' => 'a-strong-password', 'consents' => array_fill_keys(array_keys(app(ConsentService::class)->current()), true)], Request::create('/'));
         });
-        $token = $user->createToken('t')->plainTextToken;
+        $token = tap($user->createToken('t'), fn ($t) => $t->accessToken->forceFill(['confirmed_at' => now()])->save())->plainTextToken;
         $list = $this->fresh()->getJson($this->url('/company'), $this->h($token))->assertOk()->json('data');
         $this->assertSame([['MICT TS 2027', 'Vodacom (Pty) Ltd', 6]], array_map(fn ($p) => [$p['project'], $p['company'], $p['learners']], $list));
         $portal = $this->fresh()->getJson($this->url("/company/projects/{$this->project}"), $this->h($token))->assertOk()->json('data');

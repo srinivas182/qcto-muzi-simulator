@@ -39,7 +39,10 @@ abstract class AccessTestCase extends IdentityTestCase
         }, platform: $tenant === null);
         $context->clear();
 
-        return [$user, $user->createToken('test device')->plainTextToken];
+        $token = $user->createToken('test device');
+        $token->accessToken->forceFill(['confirmed_at' => now()])->save(); // as a real sign-in does (SEC-3)
+
+        return [$user, $token->plainTextToken];
     }
 
     protected function roleId(string $key): string
