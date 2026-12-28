@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CalendarCheck, Camera, CircleCheck, Clock, FileDown, Hand, LogOut, Lock, MapPinOff, Maximize2, MapPin, Smartphone, TriangleAlert, Users, UserX, WifiOff } from 'lucide-react';
+import { ArrowLeft, Bell, CalendarCheck, Camera, CircleCheck, Clock, FileDown, Hand, LogOut, Lock, MapPinOff, Maximize2, MapPin, Smartphone, TriangleAlert, Users, UserX, WifiOff } from 'lucide-react';
 import { attendanceLink, type PracticalPatternsData, type AttendanceRegister, type AttendanceRow, type AttendanceStatus, type AttendanceToday } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { QrCode } from '../../components/cohorts/QrCode';
@@ -145,6 +145,12 @@ function LiveRegister({ id }: { id: string }) {
     onSuccess: () => { toast(t('atp.pingSent')); void qc.invalidateQueries({ queryKey: ['attendance', id] }); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
+  const me = useSession().data;
+  const fallback = useMutation({ // PUSH-1: WhatsApp/SMS to learners who do not answer (academy admins; it costs)
+    mutationFn: (on: boolean) => api('/attendance/still-here-fallback', { method: 'PUT', body: { on } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['attendance', id] }),
+    onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
+  });
   const [heads, setHeads] = useState('');
   const headcount = useMutation({
     mutationFn: () => api(`/attendance-sessions/${id}/headcount`, { method: 'POST', body: { count: Number(heads) } }),
@@ -203,6 +209,13 @@ function LiveRegister({ id }: { id: string }) {
                 {t('atp.phonesLine', { n: r.phones ?? 0, total: r.rows.length })}
                 {r.place === 'centre' && ` · ${r.opener_located ? (r.opener_distance_m != null ? t('atp.openedAt', { m: r.opener_distance_m }) : t('atp.openedHere')) : t('atp.openedNoLoc')}`}
               </p>
+              {r.notifications_ready && <p className="basis-full text-[12px] text-muted">{t('atp.pnLine', { n: r.rows.filter((x) => x.notifications).length, total: r.rows.length })}</p>}
+              {me?.permissions.includes('academy.manage') && (
+                <label className="flex basis-full items-center gap-2 text-[13px] text-ink">
+                  <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!r.still_here_fallback} disabled={fallback.isPending} onChange={(e) => fallback.mutate(e.target.checked)} />
+                  {t('atp.pnFallback')}
+                </label>
+              )}
             </Card>
           )}
           <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={r.rows.length} aria-valuenow={attended} aria-label={t('at.present')}>
@@ -239,6 +252,7 @@ function Row({ row, onEdit }: { row: AttendanceRow; onEdit: () => void }) {
           {row.flags.includes('not_registered') && <span className="inline-flex items-center gap-1 text-[#8A5A00]"><Smartphone className="size-3" />{t('atp.flagNotRegistered')}</span>}
           {row.flags.includes('same_phone') && <span className="inline-flex items-center gap-1 text-[#B42328]"><TriangleAlert className="size-3" />{t('atp.flagSamePhone')}</span>}
           {row.flags.includes('missed_check') && <span className="inline-flex items-center gap-1 text-[#B42328]"><Hand className="size-3" />{t('atp.flagMissed', { n: row.missed ?? 1 })}</span>}
+          {(row.reached ?? []).length > 0 && <span className="inline-flex items-center gap-1 text-brand"><Bell className="size-3" />{t('atp.pnReached', { how: (row.reached ?? []).map((h) => t(`atp.pnBy.${h}`)).join(' + ') })}</span>}
           {row.checked_out_at && <span className={cx('inline-flex items-center gap-1', row.flags.includes('left_early') && 'text-[#8A5A00]')}><LogOut className="size-3" />{t(row.flags.includes('left_early') ? 'atp.leftEarly' : 'atp.out', { time: time(row.checked_out_at) })}</span>}
           {row.source === 'manual' && row.reason && <span>{t('at.byHand', { reason: row.reason })}</span>}
         </p>

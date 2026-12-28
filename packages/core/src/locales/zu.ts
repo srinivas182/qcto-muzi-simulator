@@ -6505,6 +6505,21 @@ const zu: Messages = {
   'hsec.k.scanner_down': "Isiskena samagciwane asiphenduli",
   'hsec.scanOn': "Ukuskena amagciwane: kuvuliwe. Konke okulayishwayo kuphinde kuhlolwe izinhlelo, amafayela afihliwe, ama-macro nemibhalo.",
   'hsec.scanOff': "Ukuskena amagciwane: kucishiwe (kuhlolwa okuqukethwe kuphela). Setha i-COMPOSE_PROFILES=antivirus ne-CLAMAV_HOST=clamav kuseva.",
+  'pn.title': "Yaziswa uma umqondisi wakho ehlola ukuba khona",
+  'pn.lead': "Uzothola \"Usekhona yini?\" ngisho noma leli khasi livaliwe. Ungakucisha noma nini.",
+  'pn.iosHome': "Ku-iPhone: thepha Yabelana, bese uthi Engeza esikrinini sasekhaya. Vula i-Julo kusithonjana esisha bese uvula izaziso lapho.",
+  'pn.blocked': "Izaziso zivinjelwe kule sayithi. Zivumele kuzilungiselelo zesayithi kusiphequluli sakho, bese ubuya.",
+  'pn.turnOn': "Vula izaziso",
+  'pn.turnOff': "Cisha",
+  'pn.on': "Izaziso zivuliwe kule divayisi.",
+  'pn.failed': "Izaziso azikwazanga ukuvulwa. Zama futhi.",
+  'pn.keepOpen': "Umqondisi wakho angakucela ukuthi uthephe \"Ngisekhona\". Vula izaziso ngezansi, noma ugcine leli khasi livuliwe.",
+  'atp.pnLine': "Izaziso zivuliwe: {n} kwangu-{total}",
+  'atp.pnFallback': "Thumela futhi i-WhatsApp noma i-SMS kubafundi abangaphenduli emzuzwini owodwa (umlayezo ngamunye uyakhokhelwa)",
+  'atp.pnReached': "Kufinyelelwe nge-{how}",
+  'atp.pnBy.push': "isaziso",
+  'atp.pnBy.whatsapp': "WhatsApp",
+  'atp.pnBy.sms': "SMS",
 };
 
 export default zu;

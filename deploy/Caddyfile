@@ -92,6 +92,9 @@
 			# P2b-1: Python (Pyodide) under a versioned path: downloaded once, kept for good.
 			@pyodide path /pyodide/*
 			header @pyodide Cache-Control "public, max-age=31536000, immutable"
+			# PUSH-1: the notification service worker is always fetched fresh, so a fix reaches phones at once.
+			@sw path /sw.js /manifest.webmanifest
+			header @sw Cache-Control "no-cache"
 			@embed path /embed/*
 			header @embed Cache-Control "public, max-age=3600"
 			try_files {path} /index.html

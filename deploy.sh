@@ -248,6 +248,11 @@ cmd_update() {
       case "$(getenv "$k" || true)" in SimuWork|'"SimuWork"') setenv "$k" '"Julo Code Simulators"' ;; esac
     done
     build "$tag"
+    # PUSH-1: the web push key pair, made once on this server and written straight into the env file (never shown).
+    if [ -z "$(getenv VAPID_PUBLIC_KEY || true)" ]; then
+      local vapid; vapid="$(compose_tag "$tag" run --rm --no-deps -T worker php artisan push:keys --plain 2>/dev/null | tail -1 || true)"
+      if [ "$(echo "$vapid" | wc -w)" = 2 ]; then setenv VAPID_PUBLIC_KEY "${vapid%% *}"; setenv VAPID_PRIVATE_KEY "${vapid##* }"; ok "Notification keys made"; else say "Notification keys not made (see above); notifications stay off, the update itself is fine."; fi
+    fi
   else
     docker image inspect "simuwork:$tag" >/dev/null 2>&1 || fail "Image simuwork:$tag not found"
   fi

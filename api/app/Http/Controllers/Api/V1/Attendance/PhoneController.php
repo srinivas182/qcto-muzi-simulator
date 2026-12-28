@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Attendance\Attendance;
 use App\Attendance\PhoneAttendance;
+use App\Attendance\StillHereNotices;
 use App\Documents\SigningEvidence;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceDevice;
@@ -14,6 +15,7 @@ use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\Learner;
 use App\Models\User;
+use App\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -144,6 +146,60 @@ final class PhoneController extends Controller
         }
 
         return response()->json(['data' => $this->phones->act($this->session($session), $data, $request)]);
+    }
+
+    /** PUSH-1, public: the key browsers need to turn notifications on (null when notifications are not set up). */
+    public function pushKey(): JsonResponse
+    {
+        $key = (string) config('push.vapid.public_key');
+
+        return response()->json(['data' => ['key' => $key === '' || (string) config('push.vapid.private_key') === '' ? null : $key]]);
+    }
+
+    /** PUSH-1, public: the registered phone turns notifications on or off (signed, like check-in). */
+    public function phonePush(Request $request, string $session): JsonResponse
+    {
+        $data = $request->validate([
+            'device_id' => ['required', 'uuid'], 'nonce' => ['required', 'string', 'size:32'], 'signature' => ['required', 'string', 'max:120'],
+            'on' => ['required', 'boolean'], ...self::subscriptionRules(),
+        ]);
+
+        return response()->json(['data' => ['on' => $this->phones->pushFromPhone($this->session($session), $data)]]);
+    }
+
+    /** PUSH-1, signed-in learner: notifications on (consent) or off for this browser. */
+    public function learnerPush(Request $request, StillHereNotices $notices): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean'], ...self::subscriptionRules()]);
+        $learner = $this->learner($request);
+        if ($data['on'] && isset($data['keys'])) {
+            $notices->subscribe($learner, ['endpoint' => $data['endpoint'], 'keys' => $data['keys']], $this->actor($request));
+        } else {
+            $notices->unsubscribe($learner, $data['endpoint']);
+        }
+
+        return response()->json(['data' => ['on' => StillHereNotices::on($learner, $data['endpoint'])]]);
+    }
+
+    /** PUSH-1, academy admin: WhatsApp or SMS to learners who did not answer a check (each message costs). */
+    public function fallback(Request $request, StillHereNotices $notices, TenantContext $context): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean']]);
+        $tenant = $context->tenant() ?? throw new NotFoundHttpException;
+        $notices->setFallback($tenant, (bool) $data['on'], $this->actor($request));
+
+        return response()->json(['data' => ['on' => StillHereNotices::fallbackOn($tenant->refresh())]]);
+    }
+
+    /** @return array<string, list<mixed>> */
+    private static function subscriptionRules(): array
+    {
+        return [
+            'endpoint' => ['required', 'string', 'url', 'starts_with:https://', 'max:1000'],
+            'keys' => ['required_if_accepted:on', 'array'],
+            'keys.p256dh' => ['required_with:keys', 'string', 'max:200', 'regex:/^[A-Za-z0-9_-]+={0,2}$/'],
+            'keys.auth' => ['required_with:keys', 'string', 'max:60', 'regex:/^[A-Za-z0-9_-]+={0,2}$/'],
+        ];
     }
 
     /** @return array{id: string, label: string|null, status: string, at: string}|null */

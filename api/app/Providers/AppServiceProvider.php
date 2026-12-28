@@ -12,6 +12,8 @@ use App\Mail\MailBrand;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Notifications\InvitationLink;
+use App\Notify\PushSender;
+use App\Notify\WebPushSender;
 use App\Platform\MailSettings;
 use App\Platform\PlatformSettings;
 use App\Tenancy\Dns\DnsResolver;
@@ -44,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(TenantContext::class);
         $this->app->bind(DnsResolver::class, SystemDnsResolver::class);
         $this->app->bind(CodeDelivery::class, CodeSender::class);
+        $this->app->singleton(PushSender::class, WebPushSender::class); // PUSH-1
     }
 
     public function boot(): void

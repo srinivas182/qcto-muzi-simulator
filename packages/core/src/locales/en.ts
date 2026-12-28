@@ -6503,6 +6503,21 @@ const en = {
   'hsec.k.scanner_down': "Virus scanner not answering",
   'hsec.scanOn': "Virus scan of uploads: on. Every upload is also checked for programs, disguised files, macros and scripts.",
   'hsec.scanOff': "Virus scan of uploads: off (content checks only). Set COMPOSE_PROFILES=antivirus and CLAMAV_HOST=clamav on the server to turn it on.",
+  'pn.title': "Get notified of attendance checks",
+  'pn.lead': "Get \"Are you still here?\" even with this page closed. Turn it off any time.",
+  'pn.iosHome': "On iPhone: Share, then Add to Home Screen. Open Julo from that icon to turn notifications on.",
+  'pn.blocked': "Notifications are blocked for this site. Allow them in your browser's site settings.",
+  'pn.turnOn': "Turn on notifications",
+  'pn.turnOff': "Turn off",
+  'pn.on': "Notifications are on for this device.",
+  'pn.failed': "Notifications could not be turned on. Try again.",
+  'pn.keepOpen': "Your facilitator may ask \"Are you still here?\". Turn on notifications, or keep this page open.",
+  'atp.pnLine': "Notifications on: {n} of {total}",
+  'atp.pnFallback': "Also send WhatsApp or SMS to learners who don't answer within a minute (each message costs)",
+  'atp.pnReached': "Reached by {how}",
+  'atp.pnBy.push': "notification",
+  'atp.pnBy.whatsapp': "WhatsApp",
+  'atp.pnBy.sms': "SMS",
 } as const;
 
 export type MessageKey = keyof typeof en;

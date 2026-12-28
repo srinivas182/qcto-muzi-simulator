@@ -7,6 +7,8 @@ namespace Tests\Feature\Attendance;
 use App\Assessment\PortfolioExport;
 use App\Attendance\Attendance;
 use App\Attendance\PhoneKey;
+use App\Attendance\StillHereNotices;
+use App\Jobs\StillHereNotify;
 use App\Learners\IdNumbers;
 use App\Learning\ActivityCatalogue;
 use App\Models\Activity;
@@ -29,18 +31,23 @@ use App\Models\PracticalChecklistItem;
 use App\Models\PracticalPhoto;
 use App\Models\PracticalRecord;
 use App\Models\ProgrammeVersion;
+use App\Models\PushSubscription;
 use App\Notifications\CheckInPhoneApproved;
+use App\Notify\PushSender;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Access\AccessTestCase;
+use Tests\Support\FakePush;
 
 /** Sprint 8.1: attendance registers, rotating codes, geofence flags, offline check-ins, selfies and retention. */
 final class AttendanceTest extends AccessTestCase
@@ -559,6 +566,78 @@ final class AttendanceTest extends AccessTestCase
     }
 
     /** PE-1a (approved by Srini, 25 Dec 2026): practical evidence from the live class, with photo, place and time. */
+    /** PUSH-1: the check reaches learners who closed the page; a text follows if the academy wants; the register shows how. */
+    public function test_push1_still_here_notifies_closed_pages_texts_those_who_do_not_answer_and_shows_how_each_was_reached(): void
+    {
+        $push = new FakePush(['https://fcm.googleapis.com/fcm/send/gone']);
+        $this->app->instance(PushSender::class, $push);
+        config(['identity.messaging.sms.api_key' => 'test-key', 'identity.messaging.driver_override' => null]);
+        Http::fake(['platform.clickatell.com/*' => Http::response(['messages' => []], 202)]);
+        $id = (string) $this->open(['latitude' => -26.2485, 'longitude' => 27.8541, 'accuracy' => 10])->json('data.id');
+        $keys = ['p256dh' => 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', 'auth' => 'tBHItJI5svbpez7KI4CCXg'];
+
+        // Sipho checked in signed in, and turns notifications on.
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->fresh()->postJson($this->url('/learn/push'), ['on' => true, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/sipho', 'keys' => $keys], $this->bearer($this->sipho[0]))->assertOk()->assertJsonPath('data.on', true);
+        // Only the browsers' own push services: anything else is refused (no request forgery).
+        $this->fresh()->postJson($this->url('/learn/push'), ['on' => true, 'endpoint' => 'https://169.254.169.254/latest', 'keys' => $keys], $this->bearer($this->sipho[0]))->assertUnprocessable()->assertJsonValidationErrors('endpoint');
+
+        // Thandi checked in with her registered phone and turns them on from the check-in page (signed by the phone).
+        $thandi = $this->enrolled('Thandi');
+        $phone = $this->phone($thandi);
+        $this->door($id, $phone, 'in')->assertOk();
+        $nonce = (string) $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->json('data.nonce');
+        $this->fresh()->postJson($this->url("/attend/{$id}/push"), ['device_id' => $phone[0], 'nonce' => $nonce, 'on' => true, 'endpoint' => 'https://web.push.apple.com/thandi', 'keys' => $keys,
+            'signature' => ($phone[1])(PhoneKey::message($id, $nonce, 'push'))])->assertOk()->assertJsonPath('data.on', true);
+        // A forged request (not signed by her phone) is refused.
+        $nonce = (string) $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->json('data.nonce');
+        [, $other] = $this->phoneKey();
+        $this->fresh()->postJson($this->url("/attend/{$id}/push"), ['device_id' => $phone[0], 'nonce' => $nonce, 'on' => true, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/attacker', 'keys' => $keys,
+            'signature' => $other(PhoneKey::message($id, $nonce, 'push'))])->assertUnprocessable()->assertJsonValidationErrors('signature');
+
+        // Lerato checked in, has no notifications on, and has a phone number; a stale browser of hers has ended.
+        $lerato = $this->enrolled('Lerato');
+        $this->checkIn($lerato, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        app(TenantContext::class)->runAs($this->ubuntu, function () use ($lerato): void {
+            $lerato[1]->learner->forceFill(['phone' => '+27820000001'])->save();
+            PushSubscription::query()->create(['learner_id' => $lerato[1]->learner_id, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/gone', 'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/gone'), 'p256dh' => 'x', 'auth' => 'y']);
+        });
+
+        // Texts are the academy's choice (off by default); the facilitator cannot turn them on, the admin can.
+        $this->fresh()->putJson($this->url('/attendance/still-here-fallback'), ['on' => true], $this->bearer($this->facilitator))->assertForbidden();
+        $this->fresh()->putJson($this->url('/attendance/still-here-fallback'), ['on' => true], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.on', true);
+
+        Carbon::setTestNow('2027-03-10 08:00:00');
+        Queue::fake();
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/ping"), [], $this->bearer($this->facilitator))->assertOk();
+        [$notify, $fallback] = Queue::pushed(StillHereNotify::class)->sortBy(fn (StillHereNotify $j) => $j->fallback)->values()->all();
+        $this->assertSame(StillHereNotices::FALLBACK_SECONDS, (int) now()->diffInSeconds($fallback->delay, true));
+        app()->call([$notify, 'handle']);
+        // Sipho and Thandi answer within the minute; Lerato does not, so only she gets the text.
+        $this->fresh()->postJson($this->url("/learn/attendance-sessions/{$id}/still-here"), ['latitude' => -26.2485, 'longitude' => 27.8540, 'accuracy' => 15], $this->bearer($this->sipho[0]))->assertOk();
+        $this->door($id, $phone, 'here')->assertOk();
+        app()->call([$fallback, 'handle']);
+
+        $this->assertEqualsCanonicalizing(['https://fcm.googleapis.com/fcm/send/sipho', 'https://web.push.apple.com/thandi'], array_column($push->sent, 'endpoint'));
+        $this->assertSame('Your facilitator asks: are you still here? Tap to answer.', $push->sent[0]['payload']['body']);
+        $this->assertStringNotContainsString('Sipho', (string) json_encode($push->sent)); // no personal details on a lock screen
+        $urls = collect($push->sent)->pluck('payload.url', 'endpoint');
+        $this->assertStringEndsWith("/attend?s={$id}", (string) $urls['https://web.push.apple.com/thandi']);
+        $this->assertStringEndsWith('/learn', (string) $urls['https://fcm.googleapis.com/fcm/send/sipho']);
+        $this->assertCount(1, Http::recorded(fn ($r) => str_contains((string) json_encode($r->data()), 'are you still here'))); // only Lerato
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'clickatell') && str_contains((string) json_encode($r->data()), 'are you still here') && str_contains((string) json_encode($r->data()), '27820000001'));
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->assertFalse(PushSubscription::query()->where('endpoint_hash', hash('sha256', 'https://fcm.googleapis.com/fcm/send/gone'))->exists()));
+
+        $register = $this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->assertOk()->json('data');
+        $rows = collect($register['rows'])->keyBy('name');
+        $this->assertTrue($register['still_here_fallback']);
+        $this->assertSame([['push'], ['push'], ['sms']], [$rows['Sipho Ndlovu']['reached'], $rows['Thandi Ndlovu']['reached'], $rows['Lerato Ndlovu']['reached']]);
+        $this->assertSame([true, true, false], [$rows['Sipho Ndlovu']['notifications'], $rows['Thandi Ndlovu']['notifications'], $rows['Lerato Ndlovu']['notifications']]);
+
+        // Turning off deletes the subscription.
+        $this->fresh()->postJson($this->url('/learn/push'), ['on' => false, 'endpoint' => 'https://fcm.googleapis.com/fcm/send/sipho'], $this->bearer($this->sipho[0]))->assertOk()->assertJsonPath('data.on', false);
+    }
+
     public function test_pe1a_the_facilitator_records_real_work_of_present_learners_with_photos_and_where_and_when(): void
     {
         $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',

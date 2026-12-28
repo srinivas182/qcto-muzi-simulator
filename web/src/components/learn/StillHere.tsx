@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CircleCheck, Hand } from 'lucide-react';
 import { Button, Card } from '../ui';
 import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { signingLocation } from '../../lib/signingLocation';
+import { NotifyCard } from './NotifyCard';
 
 type Open = { session_id: string; class: string; ping: { id: string; until: string } | null; answered: boolean };
 
@@ -21,9 +22,20 @@ export function StillHere() {
     queryKey: ['still-here'], retry: false,
     queryFn: () => api<{ data: Open[] }>('/learn/attendance/still-here'),
     refetchInterval: (r) => ((r.state.data?.data.length ?? 0) > 0 ? 20_000 : 120_000),
+    refetchIntervalInBackground: true, // PUSH-1: a laptop tab in the background still hears the check
   });
   const ask = q.data?.data.find((o) => o.ping && !o.answered);
   const done = q.data?.data.find((o) => o.ping && o.answered);
+  const inClass = (q.data?.data.length ?? 0) > 0;
+  // PUSH-1: while a check is waiting, the tab title flashes so a laptop learner on another tab notices.
+  const asking = !!ask;
+  useEffect(() => {
+    if (!asking) return;
+    const before = document.title;
+    let on = false;
+    const timer = window.setInterval(() => { on = !on; document.title = on ? `🔔 ${t('ph.stillAsk')}` : before; }, 1000);
+    return () => { window.clearInterval(timer); document.title = before; };
+  }, [asking, t]);
   const answer = useMutation({
     mutationFn: async (session: string) => {
       const p = await signingLocation(8000);
@@ -45,6 +57,7 @@ export function StillHere() {
       </Card>
     );
   }
-  if (done) return <p role="status" className="flex items-center gap-2 rounded-xl bg-[#E6F6F1] px-3 py-2 text-[14px] text-[#0B7A5C]"><CircleCheck className="size-4" />{t('ph.stillThanks')}</p>;
-  return null;
+  const notify = inClass ? <NotifyCard compact save={async (on, sub, endpoint) => { await api('/learn/push', { method: 'POST', body: { on, endpoint, ...(sub ? { keys: sub.keys } : {}) } }); }} /> : null;
+  if (done) return <div className="space-y-3"><p role="status" className="flex items-center gap-2 rounded-xl bg-[#E6F6F1] px-3 py-2 text-[14px] text-[#0B7A5C]"><CircleCheck className="size-4" />{t('ph.stillThanks')}</p>{notify}</div>;
+  return notify;
 }

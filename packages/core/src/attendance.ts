@@ -11,6 +11,8 @@ export interface AttendanceRow {
   /** 5c-4: how they checked in, when they left, "still here" checks missed, and their check-in phone. */
   method?: AttendanceMethod | null; checked_out_at?: string | null; missed?: number; phone?: 'active' | 'pending' | null;
   phone_request?: { id: string; label: string | null; at: string; replaces: boolean } | null;
+  /** PUSH-1: notifications on, and how the learner was reached for the latest check. */
+  notifications?: boolean; reached?: ('push' | 'whatsapp' | 'sms')[];
 }
 export interface AttendanceRegister {
   id: string; cohort: { id: string; name: string }; title: string | null; place: 'centre' | 'online'; starts_at: string; ends_at: string;
@@ -20,6 +22,8 @@ export interface AttendanceRegister {
   /** 5c-4 */
   headcount?: number | null; headcount_at?: string | null; over_headcount?: boolean; ping?: { until: string; answered: number } | null; pings?: number;
   opener_distance_m?: number | null; opener_located?: boolean; phone_requests?: number; phones?: number;
+  /** PUSH-1 */
+  still_here_fallback?: boolean; notifications_ready?: boolean;
 }
 /** 5c-4: the class's learners and their check-in phones. */
 export interface CohortPhone { enrolment_id: string; name: string; active: AttendancePhone | null; pending: AttendancePhone | null; pending_same_as?: string | null } // pending_same_as: OB-17

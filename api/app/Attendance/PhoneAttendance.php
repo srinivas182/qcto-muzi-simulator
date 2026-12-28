@@ -6,6 +6,7 @@ namespace App\Attendance;
 
 use App\Audit\AuditLogger;
 use App\Documents\SigningEvidence;
+use App\Jobs\StillHereNotify;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
@@ -214,8 +215,12 @@ final class PhoneAttendance
             throw ValidationException::withMessages(['session' => 'A check is already open.']);
         }
         $now = CarbonImmutable::now();
-        $session->update(['pings' => [...$session->pings, ['id' => Str::lower(Str::random(10)), 'at' => $now->toIso8601String(), 'until' => $now->addMinutes(self::PING_MINUTES)->toIso8601String()]]]);
+        $id = Str::lower(Str::random(10));
+        $session->update(['pings' => [...$session->pings, ['id' => $id, 'at' => $now->toIso8601String(), 'until' => $now->addMinutes(self::PING_MINUTES)->toIso8601String()]]]);
         $this->audit->record('attendance.still_here', $session, null, [], $by);
+        // PUSH-1: notifications to learners who closed the page; WhatsApp/SMS a minute later for those who did not answer.
+        StillHereNotify::dispatch($session->tenant_id, $session->id, $id)->afterCommit();
+        StillHereNotify::dispatch($session->tenant_id, $session->id, $id, true)->delay(now()->addSeconds(StillHereNotices::FALLBACK_SECONDS))->afterCommit();
 
         return $session;
     }
@@ -336,6 +341,34 @@ final class PhoneAttendance
         }
 
         return $distance;
+    }
+
+    /**
+     * PUSH-1: the registered phone turns "Are you still here?" notifications on or off on the check-in page. It proves
+     * it is the registered phone the same way as for check-in: its key signs a one-time challenge.
+     *
+     * @param  array{device_id: string, nonce: string, signature: string, on: bool, endpoint: string, keys?: array{p256dh: string, auth: string}}  $data
+     */
+    public function pushFromPhone(AttendanceSession $session, array $data): bool
+    {
+        [$device] = $this->who($session, $data['device_id']);
+        if (Cache::pull("attend:n:{$data['nonce']}") !== "{$session->id}|{$device->id}") {
+            throw ValidationException::withMessages(['nonce' => 'expired']);
+        }
+        $action = $data['on'] ? 'push' : 'push-off';
+        if (! PhoneKey::verify($device->public_key, PhoneKey::message($session->id, $data['nonce'], $action), $data['signature'])) {
+            throw ValidationException::withMessages(['signature' => 'This phone could not prove it is the registered phone.']);
+        }
+        $learner = Learner::query()->findOrFail($device->learner_id);
+        $notices = app(StillHereNotices::class);
+        if ($data['on'] && isset($data['keys'])) {
+            $notices->subscribe($learner, ['endpoint' => $data['endpoint'], 'keys' => $data['keys']], null, $device);
+
+            return true;
+        }
+        $notices->unsubscribe($learner, $data['endpoint']);
+
+        return false;
     }
 
     /**
