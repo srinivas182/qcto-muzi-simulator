@@ -6505,6 +6505,21 @@ const af: Messages = {
   'hsec.k.scanner_down': "Virusskandeerder antwoord nie",
   'hsec.scanOn': "Virusskandering van oplaaie: aan. Elke oplaai word ook nagegaan vir programme, vermomde lêers, makro's en skripte.",
   'hsec.scanOff': "Virusskandering van oplaaie: af (net inhoudtoetse). Stel COMPOSE_PROFILES=antivirus en CLAMAV_HOST=clamav op die bediener.",
+  'pn.title': "Kry 'n kennisgewing wanneer jou fasiliteerder bywoning nagaan",
+  'pn.lead': "Jy kry \"Is jy nog hier?\" selfs met hierdie bladsy toe. Jy kan dit enige tyd afskakel.",
+  'pn.iosHome': "Op iPhone: tik Deel, dan Voeg by tuisskerm. Maak Julo oop vanaf die nuwe ikoon en skakel kennisgewings daar aan.",
+  'pn.blocked': "Kennisgewings is vir hierdie werf geblokkeer. Laat dit toe in jou blaaier se werfinstellings en kom dan terug.",
+  'pn.turnOn': "Skakel kennisgewings aan",
+  'pn.turnOff': "Skakel af",
+  'pn.on': "Kennisgewings is aan vir hierdie toestel.",
+  'pn.failed': "Kennisgewings kon nie aangeskakel word nie. Probeer weer.",
+  'pn.keepOpen': "Jou fasiliteerder kan jou vra om \"Ek is nog hier\" te tik. Skakel kennisgewings hieronder aan, of hou hierdie bladsy oop.",
+  'atp.pnLine': "Kennisgewings aan: {n} van {total}",
+  'atp.pnFallback': "Stuur ook WhatsApp of SMS aan leerders wat nie binne 'n minuut antwoord nie (elke boodskap kos geld)",
+  'atp.pnReached': "Bereik per {how}",
+  'atp.pnBy.push': "kennisgewing",
+  'atp.pnBy.whatsapp': "WhatsApp",
+  'atp.pnBy.sms': "SMS",
 };
 
 export default af;

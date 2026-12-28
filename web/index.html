@@ -6,6 +6,9 @@
     <meta name="description" content="Interactive workplace simulators and AI courses for QCTO occupational programmes." />
     <meta name="theme-color" content="#0D1230" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- PUSH-1: Add to Home Screen (needed for notifications on iPhone). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>SimuWork</title>
     <!-- Dark mode before first paint (no flash). Inline so it costs no extra request; allowed by its hash in web/csp.json (SEC-7). -->
     <script>try{var m=localStorage.getItem('sw-theme');if(m==='dark'||(!m&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>

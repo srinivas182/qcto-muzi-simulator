@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $device_id
  * @property Carbon|null $checked_out_at
  * @property list<string> $confirmations the "I'm still here" checks answered (ping ids)
+ * @property array<string, list<string>> $reach PUSH-1: how the learner was reached per check (push, whatsapp, sms)
  * @property array<string, mixed>|null $evidence
  * @property-read Enrolment $enrolment
  */
@@ -44,13 +45,13 @@ class AttendanceMark extends Model
     public const STATUSES = ['present', 'late', 'absent'];
 
     /** @var array<string, mixed> */
-    protected $attributes = ['confirmations' => '[]'];
+    protected $attributes = ['confirmations' => '[]', 'reach' => '{}'];
 
-    protected $fillable = ['session_id', 'enrolment_id', 'client_id', 'status', 'flags', 'source', 'checked_in_at', 'latitude', 'longitude', 'accuracy_m', 'distance_m', 'selfie_path', 'selfie_bytes', 'reason', 'marked_by', 'method', 'device_id', 'checked_out_at', 'confirmations', 'evidence'];
+    protected $fillable = ['session_id', 'enrolment_id', 'client_id', 'status', 'flags', 'source', 'checked_in_at', 'latitude', 'longitude', 'accuracy_m', 'distance_m', 'selfie_path', 'selfie_bytes', 'reason', 'marked_by', 'method', 'device_id', 'checked_out_at', 'confirmations', 'evidence', 'reach'];
 
     protected function casts(): array
     {
-        return ['flags' => 'array', 'checked_in_at' => 'datetime', 'latitude' => 'float', 'longitude' => 'float', 'accuracy_m' => 'integer', 'distance_m' => 'integer', 'selfie_bytes' => 'integer', 'checked_out_at' => 'datetime', 'confirmations' => 'array', 'evidence' => 'array'];
+        return ['flags' => 'array', 'checked_in_at' => 'datetime', 'latitude' => 'float', 'longitude' => 'float', 'accuracy_m' => 'integer', 'distance_m' => 'integer', 'selfie_bytes' => 'integer', 'checked_out_at' => 'datetime', 'confirmations' => 'array', 'evidence' => 'array', 'reach' => 'array'];
     }
 
     /** @return BelongsTo<Enrolment, $this> */

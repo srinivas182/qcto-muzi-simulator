@@ -260,6 +260,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // 5c-4: the registered phone checks in by itself (no sign-in): a challenge, then the phone's signed action.
             Route::post('/attend/{session}/challenge', [PhoneController::class, 'challenge'])->middleware('throttle:40,1')->name('attend.challenge');
             Route::post('/attend/{session}', [PhoneController::class, 'act'])->middleware('throttle:30,1')->name('attend.act');
+            // PUSH-1: "Are you still here?" notifications with the page closed (web push, no app).
+            Route::get('/push/key', [PhoneController::class, 'pushKey'])->middleware('throttle:60,1')->name('push.key');
+            Route::post('/attend/{session}/push', [PhoneController::class, 'phonePush'])->middleware('throttle:20,1')->name('attend.push');
             // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
             // U7-3c: a signer's link: code to their phone, read, type their name, share location, sign.
             Route::get('/sign/{token}', [SignLinkController::class, 'open'])->name('sign.open');
@@ -650,6 +653,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/attendance/phone', [PhoneController::class, 'mine'])->name('learn.attendance.phone'); // 5c-4
                 Route::get('/learn/attendance/still-here', [PhoneController::class, 'stillHere'])->middleware('throttle:120,1')->name('learn.attendance.still-here'); // Varad 25 Dec
                 Route::post('/learn/attendance-sessions/{session}/still-here', [PhoneController::class, 'answerStillHere'])->whereUuid('session')->middleware('throttle:30,1')->name('learn.attendance.still-here.answer');
+                Route::post('/learn/push', [PhoneController::class, 'learnerPush'])->middleware('throttle:20,1')->name('learn.push'); // PUSH-1
                 // PE-1b: the learner's practical work from class, its photos and their replies.
                 Route::get('/learn/practical', [PracticalLogController::class, 'index'])->name('learn.practical');
                 Route::post('/learn/practical-records/{record}/replies', [PracticalLogController::class, 'reply'])->whereUuid('record')->middleware('throttle:30,1')->name('learn.practical.reply');
@@ -691,6 +695,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // SF-4a-1: verification documents (accreditation letter; assessors' and moderators' SETA registrations and SLAs)
             Route::middleware('permission:academy.manage')->group(function (): void {
                 Route::get('/verification/documents', [VerificationDocumentController::class, 'index'])->name('verification.documents');
+                Route::put('/attendance/still-here-fallback', [PhoneController::class, 'fallback'])->middleware('throttle:20,1')->name('attendance.still-here-fallback'); // PUSH-1
                 Route::patch('/verification/accreditation', [VerificationDocumentController::class, 'scope'])->middleware('throttle:30,1')->name('verification.accreditation');
                 Route::post('/verification/accreditation/letter', [VerificationDocumentController::class, 'uploadLetter'])->middleware('throttle:20,1')->name('verification.accreditation.upload');
                 Route::get('/verification/accreditation/letter', [VerificationDocumentController::class, 'letter'])->middleware('throttle:30,1')->name('verification.accreditation.letter');

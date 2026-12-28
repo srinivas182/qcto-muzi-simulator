@@ -7,6 +7,7 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { attendMessage, browserId, savedPhone, signWith, type PhoneRecord } from '../../lib/phoneKey';
 import { signingLocation } from '../../lib/signingLocation';
+import { NotifyCard } from '../../components/learn/NotifyCard';
 
 type Action = 'in' | 'here' | 'out';
 type Problem = { key: string; vars?: Record<string, string | number>; retry?: boolean };
@@ -133,13 +134,23 @@ export default function Attend() {
               <>
                 <CircleCheck className="sw-pop mx-auto size-16 text-[#16A34A]" aria-hidden />
                 <p className="text-[20px] font-bold text-ink">{state.out ? t('ph.outDone') : state.name ? t(state.late ? 'ph.inLate' : 'ph.inNamed', { name: state.name }) : t('ph.already')}</p>
-                {!state.out && <p className="text-[14px] text-muted">{t(state.answered ? 'ph.stillThanks' : 'ph.keepOpen')}</p>}
+                {!state.out && <p className="text-[14px] text-muted">{t(state.answered ? 'ph.stillThanks' : 'pn.keepOpen')}</p>}
               </>
             )}
             {!state.out && <Button variant="ghost" icon={<LogOut className="size-4" />} onClick={() => phone && window.confirm(t('ph.outConfirm')) && void act(phone, 'out')}>{t('ph.out')}</Button>}
           </div>
         )}
       </Card>
+      {/* PUSH-1: notifications with this page closed, turned on by the registered phone itself (signed). */}
+      {state.kind === 'in' && !state.out && phone && (
+        <div className="mt-4">
+          <NotifyCard save={async (on, sub, endpoint) => {
+            const ch = await challenge(phone);
+            const signature = await signWith(phone.keys, attendMessage(session, ch.nonce, on ? 'push' : 'push-off'));
+            await api(`/attend/${session}/push`, { method: 'POST', body: { device_id: phone.deviceId, nonce: ch.nonce, signature, on, endpoint, ...(sub ? { keys: sub.keys } : {}) } });
+          }} />
+        </div>
+      )}
       <p className="mt-4 text-center text-[12px] text-muted">{t('ph.privacy')}</p>
     </main>
   );

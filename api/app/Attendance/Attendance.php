@@ -12,8 +12,10 @@ use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
 use App\Models\Cohort;
 use App\Models\Enrolment;
+use App\Models\PushSubscription;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Notify\PushSender;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -280,7 +282,11 @@ final class Attendance
         $roll = self::roll($session);
         $phones = AttendanceDevice::query()->whereIn('learner_id', $roll->pluck('learner_id'))->whereIn('status', [AttendanceDevice::ACTIVE, AttendanceDevice::PENDING])->get();
         $ends = CarbonImmutable::parse($session->ends_at);
-        $rows = $roll->map(function (Enrolment $e) use ($marks, $session, $phones, $ends): array {
+        // PUSH-1: who turned notifications on, and how each was reached for the latest check.
+        $notified = PushSubscription::query()->whereIn('learner_id', $roll->pluck('learner_id'))->distinct()->pluck('learner_id')->flip();
+        $pings = $session->pings;
+        $lastPing = $pings === [] ? null : (string) $pings[array_key_last($pings)]['id'];
+        $rows = $roll->map(function (Enrolment $e) use ($marks, $session, $phones, $ends, $notified, $lastPing): array {
             $m = $marks->get($e->id);
             $flags = $m->flags ?? [];
             $missed = PhoneAttendance::missed($session, $m);
@@ -296,6 +302,7 @@ final class Attendance
                 // 5c-4
                 'method' => $m?->method, 'checked_out_at' => $m?->checked_out_at?->toIso8601String(), 'missed' => $missed,
                 'phone' => $active !== null ? 'active' : ($asked !== null ? 'pending' : null),
+                'notifications' => $notified->has($e->learner_id), 'reached' => $lastPing === null ? [] : (($m->reach ?? [])[$lastPing] ?? []),
                 'phone_request' => $asked === null ? null : ['id' => $asked->id, 'label' => $asked->label, 'at' => $asked->created_at->toIso8601String(), 'replaces' => $active !== null]];
         })->sortBy('name')->values();
         $ping = PhoneAttendance::openPing($session);
@@ -312,6 +319,7 @@ final class Attendance
             // 5c-4: headcount against check-ins, the open "I'm still here" check, the facilitator's distance when opening.
             'headcount' => $session->headcount, 'headcount_at' => $session->headcount_at?->toIso8601String(), 'over_headcount' => $session->headcount !== null && $attended > $session->headcount,
             'ping' => $ping === null ? null : ['until' => $ping['until'], 'answered' => $rows->filter(fn ($r) => $marks->get($r['enrolment_id']) !== null && in_array($ping['id'], $marks->get($r['enrolment_id'])->confirmations, true))->count()],
+            'still_here_fallback' => StillHereNotices::fallbackOn(Tenant::query()->find($session->tenant_id)), 'notifications_ready' => app(PushSender::class)->configured(),
             'pings' => count($session->pings), 'opener_distance_m' => $session->opener_distance_m, 'opener_located' => isset($session->opened_evidence['lat']),
             'phone_requests' => $rows->filter(fn ($r) => $r['phone_request'] !== null)->count(), 'phones' => $rows->where('phone', AttendanceDevice::ACTIVE)->count(),
         ];
