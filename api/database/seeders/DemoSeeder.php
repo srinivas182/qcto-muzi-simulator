@@ -347,7 +347,7 @@ final class DemoSeeder extends Seeder
     {
         $context->runAs(null, function (): void {
             $version = ProgrammeVersion::query()->whereHas('programme', fn ($q) => $q->where('code', 'technical-support'))->where('status', 'published')->first();
-            if ($version === null || AssessmentTask::query()->where('programme_version_id', $version->id)->exists()) {
+            if ($version === null || AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'simulator')->exists()) { // practical checklists from the guide may already be there (PE-2a)
                 return;
             }
             $activity = fn (string $code) => Activity::query()->where('programme_version_id', $version->id)->where('code', $code)->value('id');
