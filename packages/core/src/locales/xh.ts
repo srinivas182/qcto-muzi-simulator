@@ -6552,6 +6552,9 @@ const xh: Messages = {
   'at.useOpen': "Sebenzisa irejista evulekileyo",
   'at.replace': "Yivale uqale entsha",
   'at.autoClosed': "Ivalwe ngokuzenzekelayo ngo-{t}",
+  'sba.help': "Abafundi abayi-{n} bafuna uncedo ngoku",
+  'atp.helpBar': "Abafundi abayi-{n} bafuna uncedo",
+  'at.updating': "Iyahlaziywa…",
 };
 
 export default xh;

@@ -145,13 +145,27 @@ final class AttendanceController extends Controller
 
                 return response()->json(['data' => ['status' => $mark->status, 'flags' => $mark->flags, 'checked_in_at' => $mark->checked_in_at?->toIso8601String(), 'enrolment_id' => $enrolment->id, 'left' => $left]]);
             } catch (ValidationException $e) {
-                $error = $e;
                 if (! array_key_exists('code', $e->errors())) {
                     throw $e;
                 }
+                // Varad, 28 Dec 2026: across the learner's classes, show the most useful reason.
+                $error = $error === null || self::codeRank($e) < self::codeRank($error) ? $e : $error;
             }
         }
         throw $error ?? new NotFoundHttpException;
+    }
+
+    private static function codeRank(ValidationException $e): int
+    {
+        $message = (string) ($e->errors()['code'][0] ?? '');
+
+        return match (true) {
+            $message === Attendance::CODE_CLOSED => 1,
+            $message === Attendance::CODE_CHANGED => 2,
+            str_starts_with($message, 'That code is for another class') => 3,
+            $message === Attendance::CODE_WRONG => 4,
+            default => 5,
+        };
     }
 
     /** Learner: my attendance in a class. */

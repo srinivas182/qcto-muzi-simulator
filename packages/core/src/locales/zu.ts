@@ -6552,6 +6552,9 @@ const zu: Messages = {
   'at.useOpen': "Sebenzisa irejista evulekile",
   'at.replace': "Yivale uqale entsha",
   'at.autoClosed': "Ivalwe ngokuzenzakalela ngo-{t}",
+  'sba.help': "Abafundi abangu-{n} badinga usizo manje",
+  'atp.helpBar': "Abafundi abangu-{n} badinga usizo",
+  'at.updating': "Iyabuyekezwa…",
 };
 
 export default zu;

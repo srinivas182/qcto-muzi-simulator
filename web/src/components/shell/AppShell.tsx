@@ -333,6 +333,7 @@ export function AppShell({ session }: { session: Session }) {
                   <div className="border-b border-line px-2.5 pb-2.5 pt-1.5">
                     <div className="text-[14px] font-semibold text-ink">{session.user.name}</div>
                     <div className="truncate text-[12px] text-muted">{session.user.email ?? session.user.phone}</div>
+                    {session.roles?.[0] && <div className="mt-1 truncate text-[12px] font-semibold text-brand">{session.roles.join(', ')}</div>}
                   </div>
                   <div className="pt-1">
                     <MenuItem icon={<KeyRound className="size-4" />} onClick={() => navigate('/account')}>{t('acct.menu')}</MenuItem>

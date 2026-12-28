@@ -278,9 +278,10 @@ describe('HELP-1 "I need help"', () => {
     ] });
     mockApi({ [`/attendance-sessions/${S}/practical`]: { data: b }, [`/attendance-sessions/${S}/help/m2/done`]: () => { done.push('m2'); return { data: {} }; } }, facilitator());
     renderAt(`/teach/attendance/${S}/practical`);
-    expect(await screen.findByText(/Needs help · 3 min ago · The cable will not click/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Needs help · 3 min ago · The cable will not click/)).length).toBe(2); // HELP-2: in the bar and next to the name
     expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))[0]).toBe('Thandi Mokoena'); // who needs help comes first
-    fireEvent.click(screen.getByRole('button', { name: 'Helped' }));
+    expect(screen.getByText('1 learner(s) need help')).toBeInTheDocument(); // HELP-2: the bar at the top
+    fireEvent.click(screen.getAllByRole('button', { name: 'Helped' })[0]!);
     await waitFor(() => expect(done).toEqual(['m2']));
   });
 });

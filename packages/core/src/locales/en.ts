@@ -6550,6 +6550,9 @@ const en = {
   'at.useOpen': "Use the open register",
   'at.replace': "Close it and start new",
   'at.autoClosed': "Closed automatically at {t}",
+  'sba.help': "{n} learner(s) need help now",
+  'atp.helpBar': "{n} learner(s) need help",
+  'at.updating': "Updating…",
 } as const;
 
 export type MessageKey = keyof typeof en;

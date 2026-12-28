@@ -49,6 +49,8 @@ export interface Session {
   area: 'platform' | 'tenant';
   user: User;
   permissions: string[];
+  /** The person's role names, shown in the account menu (empty in a support view). */
+  roles?: string[];
   navigation: NavItem[];
   /** Test servers only: one-time codes are fixed and not sent (banner for staff and HQ). */
   otp_test_mode?: boolean;

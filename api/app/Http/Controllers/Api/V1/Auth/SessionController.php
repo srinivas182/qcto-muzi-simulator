@@ -53,6 +53,8 @@ final class SessionController extends Controller
             'area' => $area,
             'user' => $this->auth->present($user),
             'permissions' => $permissions,
+            // Varad, 28 Dec 2026: the role is shown under the name in the account menu.
+            'roles' => $support instanceof SupportSession ? [] : $user->roles()->pluck('name')->unique()->values()->all(),
             'navigation' => Navigation::for($area, $permissions),
             'otp_test_mode' => OtpService::testCode() !== null, // staff and HQ see a "test codes are on" banner
             'two_step' => $support instanceof SupportSession ? null : app(TwoStepPolicy::class)->present($user), // SEC-1d

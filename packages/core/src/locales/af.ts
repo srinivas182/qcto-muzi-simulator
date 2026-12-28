@@ -6552,6 +6552,9 @@ const af: Messages = {
   'at.useOpen': "Gebruik die oop register",
   'at.replace': "Sluit dit en begin nuut",
   'at.autoClosed': "Outomaties gesluit om {t}",
+  'sba.help': "{n} leerder(s) het nou hulp nodig",
+  'atp.helpBar': "{n} leerder(s) het hulp nodig",
+  'at.updating': "Word bygewerk…",
 };
 
 export default af;

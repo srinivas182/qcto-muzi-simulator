@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { Popover } from './Menus';
 
-type Alert = { kind: 'phones' | 'countersign' | 'applications' | 'practical_replies'; count: number; to: string; cohort: string | null };
+type Alert = { kind: 'help' | 'phones' | 'countersign' | 'applications' | 'practical_replies'; count: number; to: string; cohort: string | null };
 
 /**
  * OB-17 (Varad, 25 Dec 2026): the staff bell: check-in phones to approve, induction checklists to countersign and new
@@ -13,11 +13,11 @@ type Alert = { kind: 'phones' | 'countersign' | 'applications' | 'practical_repl
  */
 export function StaffBell() {
   const { t } = useI18n();
-  const q = useQuery({ queryKey: ['staff-alerts'], refetchInterval: 60_000, staleTime: 30_000, retry: false,
+  const q = useQuery({ queryKey: ['staff-alerts'], refetchInterval: (r) => (r.state.data?.items.some((a) => a.kind === 'help') ? 15_000 : 60_000), staleTime: 10_000, retry: false, // HELP-2: quicker while someone asks for help
     queryFn: async () => (await api<{ data: { items: Alert[]; total: number } }>('/staff/alerts')).data });
   const total = q.data?.total ?? 0;
   const items = q.data?.items ?? [];
-  const label = (a: Alert) => t(a.kind === 'phones' ? 'sba.phones' : a.kind === 'countersign' ? 'sba.countersign' : a.kind === 'practical_replies' ? 'sba.practical' : 'sba.applications', { n: a.count });
+  const label = (a: Alert) => t(a.kind === 'help' ? 'sba.help' : a.kind === 'phones' ? 'sba.phones' : a.kind === 'countersign' ? 'sba.countersign' : a.kind === 'practical_replies' ? 'sba.practical' : 'sba.applications', { n: a.count });
   return (
     <Popover
       button={(open, toggle) => (
@@ -35,7 +35,7 @@ export function StaffBell() {
             <ul className="grid max-h-80 gap-1 overflow-y-auto">
               {items.map((a) => (
                 <li key={`${a.kind}-${a.to}`}>
-                  <Link to={a.to} onClick={close} className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-surface-2">
+                  <Link to={a.to} onClick={close} className={`flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-surface-2${a.kind === 'help' ? ' bg-[#FFF7E6]' : ''}`}>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[14px] font-semibold text-ink">{label(a)}</span>
                       {a.cohort && <span className="block truncate text-[12px] text-muted">{a.cohort}</span>}

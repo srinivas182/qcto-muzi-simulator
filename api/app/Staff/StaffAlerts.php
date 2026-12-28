@@ -6,6 +6,8 @@ namespace App\Staff;
 
 use App\Models\Application;
 use App\Models\AttendanceDevice;
+use App\Models\AttendanceMark;
+use App\Models\AttendanceSession;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\InductionRecord;
@@ -15,7 +17,7 @@ use App\Models\User;
 /**
  * OB-17 (Varad, 25 Dec 2026): what waits for this staff member, for the bell and the menu numbers: check-in phones to
  * approve, induction checklists to countersign, learners' replies on practical work (PE-1b) (their classes, or every
- * class for a manager) and new applications.
+ * class for a manager), new applications and (HELP-2) learners asking for help in class right now.
  * Counts and class names only.
  */
 final class StaffAlerts
@@ -29,6 +31,12 @@ final class StaffAlerts
             ->get(['id', 'name'])->keyBy('id');
         $enrolments = $cohorts->isEmpty() ? collect() : Enrolment::query()->whereIn('cohort_id', $cohorts->keys())->whereIn('status', [Enrolment::ENROLLED, Enrolment::ACTIVE])->get(['id', 'cohort_id', 'learner_id']);
         if ($user->hasPermission('attendance.mark') && $enrolments->isNotEmpty()) {
+            // HELP-2 (Varad, 28 Dec 2026): learners asking for help right now, per open register, first in the bell.
+            $open = AttendanceSession::query()->whereIn('cohort_id', $cohorts->keys())->whereNull('closed_at')->where('ends_at', '>', now())->get(['id', 'cohort_id'])->keyBy('id');
+            $asking = $open->isEmpty() ? collect() : AttendanceMark::query()->whereIn('session_id', $open->keys())->whereNotNull('help_at')->whereNull('checked_out_at')->get(['session_id']);
+            foreach ($asking->countBy('session_id') as $session => $n) {
+                $out[] = ['kind' => 'help', 'count' => (int) $n, 'to' => "/teach/attendance/{$session}/practical", 'cohort' => $cohorts[$open[$session]->cohort_id]->name ?? null];
+            }
             $waiting = AttendanceDevice::query()->whereIn('learner_id', $enrolments->pluck('learner_id'))->where('status', AttendanceDevice::PENDING)->pluck('learner_id');
             foreach ($enrolments->whereIn('learner_id', $waiting->all())->countBy('cohort_id') as $cohort => $n) {
                 $out[] = ['kind' => 'phones', 'count' => (int) $n, 'to' => "/admin/cohorts/{$cohort}", 'cohort' => $cohorts[$cohort]->name ?? null];
