@@ -6,8 +6,10 @@ namespace App\Assessment;
 
 use App\Audit\AuditLogger;
 use App\Models\AssessmentTask;
+use App\Models\AttendanceSession;
 use App\Models\DutyArea;
 use App\Models\ProgrammeVersion;
+use App\Models\UnitStandard;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +23,8 @@ use Illuminate\Support\Str;
  * recorded as having reviewed them. Running it again only adds what is missing; nothing existing is changed.
  * 28 Dec 2026: a workplace guide (duty areas, no QCTO module codes) gets one checklist per duty area, so every class
  * has practical tasks to observe.
+ * 28 Dec 2026 (Srini): in a unit-standard curriculum the fundamentals (communication and maths) are not work observed in
+ * a workshop, so they get no checklist, and one already added from the curriculum is retired (its records stay).
  */
 final class PracticalChecklists
 {
@@ -45,7 +49,9 @@ final class PracticalChecklists
             if ($coded && ! $areas->contains(fn (DutyArea $a) => self::isPractical($a->title))) {
                 return [['module' => '(whole programme)', 'items' => 0, 'status' => 'no practical (PM) modules in this curriculum']];
             }
-            $existing = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'observation')->pluck('title')->all();
+            $tasks = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'observation')->get();
+            $existing = $tasks->pluck('title')->all();
+            $fundamentals = UnitStandard::query()->where('programme_id', $version->programme_id)->where('kind', 'fundamental')->pluck('saqa_id')->map(fn ($id) => (string) $id)->all();
             $out = [];
             foreach ($areas as $area) {
                 // QCTO curricula code their modules (KM, PM, WM): practical modules only.
@@ -53,6 +59,18 @@ final class PracticalChecklists
                     continue;
                 }
                 $title = mb_substr(self::TITLE_PREFIX.$area->title, 0, 190);
+                if (! $coded && self::isFundamental($area, $fundamentals)) {
+                    $task = $tasks->first(fn (AssessmentTask $t) => $t->title === $title && $t->tenant_id === null && $t->status !== 'retired'
+                        && data_get($t->settings, 'source.from') === 'curriculum');
+                    if ($task instanceof AssessmentTask && ! $dryRun) {
+                        $this->retire($task, $area, $actor);
+                    }
+                    $out[] = ['module' => $area->title, 'items' => 0, 'status' => $task instanceof AssessmentTask
+                        ? ($dryRun ? 'would be retired: a fundamental (communication or maths), not observed at work' : 'retired: a fundamental (communication or maths), not observed at work')
+                        : 'skipped: a fundamental (communication or maths), not observed at work'];
+
+                    continue;
+                }
                 if (in_array($title, $existing, true)) {
                     $out[] = ['module' => $area->title, 'items' => 0, 'status' => 'already there'];
 
@@ -79,6 +97,27 @@ final class PracticalChecklists
     public static function isCoded(string $title): bool
     {
         return preg_match('/(^|[\s\-_])(KM|PM|WM)[\s\-_]?\d{1,2}\b/i', $title) === 1;
+    }
+
+    /**
+     * A fundamental unit standard (communication or maths) in a unit-standard curriculum: HQ marked it fundamental, the
+     * module pack said so, or its title is one of the communication or maths fundamentals.
+     *
+     * @param  list<string>  $fundamentalIds  SAQA IDs HQ keeps as fundamental for this programme
+     */
+    public static function isFundamental(DutyArea $area, array $fundamentalIds = []): bool
+    {
+        if (preg_match('/^\s*(?:US|Unit\s+standard)\s*:?\s*(\d{4,6})\b/iu', $area->title, $m) !== 1) {
+            return false; // not a unit standard
+        }
+        if (in_array($m[1], $fundamentalIds, true)) {
+            return true;
+        }
+        if ($area->outcomes->contains(fn ($o) => preg_match('/\(US\s*'.$m[1].'\b[^()]*,\s*fundamental\b/i', (string) $o->statement) === 1)) {
+            return true; // the module pack's outline marks it F
+        }
+
+        return preg_match('/\b(oral|signed communication|language and communication|comprehension|texts|write\/present\/sign|mathematics|mathematical|statistics|probability|shape and motion|numeracy)\b/i', $area->title) === 1;
     }
 
     /** A practical module by its QCTO code (…-PM-01 or PM-01 or PM01 at the start of the title). */
@@ -109,6 +148,15 @@ final class PracticalChecklists
         }
 
         return array_slice($items, 0, self::MAX_ITEMS);
+    }
+
+    private function retire(AssessmentTask $task, DutyArea $area, ?User $actor): void
+    {
+        DB::transaction(function () use ($task, $area, $actor): void {
+            $task->update(['status' => 'retired', 'updated_by' => $actor?->id]);
+            AttendanceSession::query()->where('practical_task_id', $task->id)->whereNull('closed_at')->update(['practical_task_id' => null]);
+            $this->audit->record('assessment_tasks.checklist_retired_fundamental', $task, null, ['code' => $task->code, 'module' => $area->title], $actor);
+        });
     }
 
     /**

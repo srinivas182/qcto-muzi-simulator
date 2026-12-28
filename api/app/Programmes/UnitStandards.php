@@ -73,10 +73,18 @@ final class UnitStandards
         $level = QualificationRef::query()->where('programme_version_id', $version->id)->where('kind', 'legacy')->orderBy('position')->value('nqf_level')
             ?? QualificationRef::query()->where('programme_version_id', $version->id)->whereNotNull('nqf_level')->orderBy('position')->value('nqf_level');
         $rows = [];
-        foreach (DutyArea::query()->where('programme_version_id', $version->id)->orderBy('number')->get(['title', 'credits']) as $area) {
+        foreach (DutyArea::query()->with('outcomes')->where('programme_version_id', $version->id)->orderBy('number')->get() as $area) {
             if (preg_match('/^\s*(?:US|Unit\s+standard)\s*:?\s*(\d{4,6})\s*[:\-–—]?\s*(.+)$/iu', (string) $area->title, $m) === 1 && ! isset($rows[$m[1]])) {
+                // The module pack's outline says fundamental, core or elective in each outcome ("(US 119472: …, fundamental, 5 credits)").
+                $kind = 'core';
+                foreach ($area->outcomes as $o) {
+                    if (preg_match('/\(US\s*'.$m[1].'\b[^()]*,\s*(fundamental|core|elective)\b/i', (string) $o->statement, $k) === 1) {
+                        $kind = strtolower($k[1]);
+                        break;
+                    }
+                }
                 $rows[$m[1]] = ['saqa_id' => $m[1], 'title' => mb_substr(trim($m[2]), 0, 255), 'nqf_level' => is_numeric($level) ? (int) $level : null,
-                    'credits' => $area->credits !== null ? (int) $area->credits : null, 'kind' => 'core'];
+                    'credits' => $area->credits !== null ? (int) $area->credits : null, 'kind' => $kind];
             }
         }
 
