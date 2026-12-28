@@ -882,6 +882,55 @@ final class AttendanceTest extends AccessTestCase
     }
 
     /** PE-2b: the academy adds its own checklist items; they count for competent, for this academy only. */
+    /** PE-2c: a facilitator adds a practical task of the academy's own; the whole academy sees it, nobody else does. */
+    public function test_pe2c_the_academy_adds_its_own_practical_task_records_and_signs_it_off_and_others_never_see_it(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $base = "/attendance-sessions/{$id}/practical";
+        $at = ['latitude' => -26.2486, 'longitude' => 27.8541, 'accuracy' => 15];
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $modules = $this->fresh()->getJson($this->url($base), $this->bearer($this->facilitator))->assertOk()->json('data.modules');
+        $this->assertNotEmpty($modules);
+
+        $this->fresh()->postJson($this->url("{$base}/tasks"), ['title' => 'Crimp a network cable', 'module' => 'Not a module', 'items' => ['Strips the jacket', 'Crimps the plug']], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('module');
+        $this->fresh()->postJson($this->url("{$base}/tasks"), ['title' => 'Crimp a network cable', 'module' => $modules[0], 'items' => ['Only one']], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('items');
+        $board = $this->fresh()->postJson($this->url("{$base}/tasks"), ['title' => 'Crimp a network cable', 'module' => $modules[0], 'items' => ['Strips the jacket', 'Orders the wires T568B', 'Crimps the plug']], $this->bearer($this->facilitator))->assertCreated()->json('data');
+        $own = collect($board['tasks'])->firstWhere('title', 'Crimp a network cable');
+        $this->assertSame([true, true, 'Soweto', $modules[0], false], [$own['own'], $own['editable'], $own['centre'], $own['module'], $own['used']]);
+        $this->assertSame($own['id'], $board['task_id']); // it is today's task
+        $this->assertStringStartsWith('AC-', $own['code']);
+        $this->fresh()->postJson($this->url("{$base}/tasks"), ['title' => 'crimp a network cable', 'module' => $modules[0], 'items' => ['a1', 'b2']], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('title');
+        $this->assertAudited('practical.academy_task_added');
+
+        // Work is recorded and signed off like any practical task; it is never required (QCTO readiness uses the curriculum).
+        $photo = (string) $this->fresh()->post($this->url("{$base}/photos"), ['photo' => UploadedFile::fake()->image('w.jpg', 640, 480)->size(50), 'taken_at' => now()->toIso8601String()] + $at, $this->bearer($this->facilitator))->json('data.id');
+        $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$this->sipho[1]->id], 'status' => 'done', 'photo_ids' => [$photo], 'checklist' => [true, true, true]] + $at, $this->bearer($this->facilitator))->assertCreated();
+        [, $assessor] = $this->person($this->ubuntu, 'assessor');
+        $rec = $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($assessor))->assertOk()->json('data.0.records.0');
+        $this->assertSame('Crimp a network cable', $rec['task']['title']);
+        $this->fresh()->postJson($this->url('/assess/practical/decisions'), ['record_ids' => [$rec['id']], 'result' => 'competent', 'feedback' => 'Neat, tested cable.', 'declaration' => true], $this->bearer($assessor))->assertCreated();
+        $task = app(TenantContext::class)->runAs($this->ubuntu, fn () => AssessmentTask::query()->findOrFail($own['id']));
+        $this->assertFalse($task->required);
+
+        // Once used, items can only be added at the end; only the maker or a manager may change it.
+        $this->fresh()->patchJson($this->url("{$base}/tasks/{$own['id']}"), ['title' => 'Crimp a network cable', 'items' => ['Changed', 'Orders the wires T568B', 'Crimps the plug']], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->fresh()->patchJson($this->url("{$base}/tasks/{$own['id']}"), ['title' => 'Crimp a network cable', 'items' => ['Strips the jacket', 'Orders the wires T568B', 'Crimps the plug', 'Tests it with a tester']], $this->bearer($this->facilitator))->assertOk();
+        [$other] = $this->person($this->ubuntu, 'facilitator', ['email' => 'other.facilitator@ubuntuskills.co.za']);
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => $this->cohort->facilitators()->attach($other->id, ['tenant_id' => $this->ubuntu->id]));
+        $otherToken = $other->createToken('x')->plainTextToken;
+        $this->fresh()->patchJson($this->url("{$base}/tasks/{$own['id']}"), ['retire' => true], $this->bearer($otherToken))->assertUnprocessable()->assertJsonValidationErrors('task');
+
+        // Another academy and HQ never see it.
+        $this->assertSame(0, app(TenantContext::class)->runAs($this->lebone, fn () => AssessmentTask::query()->whereNotNull('tenant_id')->count()));
+        $this->assertSame(0, app(TenantContext::class)->runAs(null, fn () => AssessmentTask::query()->whereNotNull('tenant_id')->count(), platform: true));
+        app(TenantContext::class)->clear();
+
+        // Retired: off the list; the record and the sign-off stay.
+        $after = $this->fresh()->patchJson($this->url("{$base}/tasks/{$own['id']}"), ['retire' => true], $this->bearer($this->facilitator))->assertOk()->json('data');
+        $this->assertNotContains($own['id'], array_column($after['tasks'], 'id'));
+        $this->assertNull($after['task_id']);
+    }
+
     public function test_pe2b_the_academy_adds_its_own_checklist_items_and_they_must_be_met(): void
     {
         $task = AssessmentTask::query()->create(['programme_version_id' => $this->version->id, 'code' => 'PM-01-OBS', 'title' => 'Set up a workstation', 'component' => 'practical',

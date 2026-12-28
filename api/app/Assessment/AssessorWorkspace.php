@@ -78,7 +78,9 @@ final class AssessorWorkspace
                     continue;
                 }
                 $class = $inClass->has($e->id.'|'.$t->id);
-                $ready = $class || $before->every(fn (AssessmentTask $s) => $decisions->get($e->id.'|'.$s->id, collect())->contains('result', 'competent'));
+                // A checklist with no simulators before it (copied from the curriculum, or the academy's own) is ready only
+                // once the work was done in class; otherwise every learner would show "ready" from day one.
+                $ready = $class || ($before->isNotEmpty() && $before->every(fn (AssessmentTask $s) => $decisions->get($e->id.'|'.$s->id, collect())->contains('result', 'competent')));
                 $observe[] = $who($e) + $o + ['kind' => 'observe', 'id' => $e->id.'|'.$t->id, 'task' => $taskRef($t), 'ready' => $ready, 'in_class' => $class];
             }
         }

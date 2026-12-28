@@ -154,10 +154,13 @@ export default function Practical() {
         {b.tasks.length === 0 ? <p className="text-[14px] text-muted">{t('prc.noTasks')}</p> : (
           <select id="prc-task" className={inputClass} value={b.task_id ?? ''} disabled={!b.session.open || setTask.isPending} onChange={(e) => setTask.mutate(e.target.value)}>
             <option value="">{t('prc.chooseTask')}</option>
-            {b.tasks.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.title}`}</option>)}
+            {b.tasks.map((x) => <option key={x.id} value={x.id}>{`${x.code} · ${x.title}${x.own ? ` (${t('prt.own')})` : ''}`}</option>)}
           </select>
         )}
-        {task && <Checklist session={id} task={task} open={b.session.open} onDone={(next) => qc.setQueryData(key, next)} />}
+        {task?.own && <p className="text-[12px] text-muted">{t('prt.ownLine', { module: task.module ?? '', centre: task.centre ?? '' })}</p>}
+        {task && !task.own && <Checklist session={id} task={task} open={b.session.open} onDone={(next) => qc.setQueryData(key, next)} />}
+        {task?.own && <ul className="list-disc space-y-0.5 pl-5 text-[13px] text-ink">{task.items.map((i) => <li key={i}>{i}</li>)}</ul>}
+        {b.session.open && <OwnTask session={id} modules={b.modules ?? []} task={task?.own && task.editable ? task : null} onDone={(next) => qc.setQueryData(key, next)} />}
         <p className="flex items-center gap-1.5 text-[12px] text-muted">
           {place?.location === 'shared' ? <><MapPin className="size-3.5" />{t('prc.locOn', { m: place.accuracy ?? 0 })}</> : <><MapPinOff className="size-3.5" />{t('prc.locOff')}</>}
         </p>
@@ -369,5 +372,69 @@ function Checklist({ session, task, open, onDone }: { session: string; task: Pra
         </form>
       )}
     </details>
+  );
+}
+
+/**
+ * PE-2c (Srini, 28 Dec 2026): a practical task of the academy's own, for work that is in no checklist. Filed under a
+ * module of the programme; the whole academy sees it; never counts for QCTO readiness. Its maker (or a manager) can
+ * change it: once work is recorded, items can only be added at the end.
+ */
+function OwnTask({ session, modules, task, onDone }: { session: string; modules: string[]; task: PracticalBoard['tasks'][number] | null; onDone: (b: { data: PracticalBoard }) => void }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [mode, setMode] = useState<'closed' | 'new' | 'edit'>('closed');
+  const [title, setTitle] = useState('');
+  const [module, setModule] = useState('');
+  const [items, setItems] = useState('');
+  const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
+  const list = () => items.split('\n').map((x) => x.trim()).filter(Boolean);
+  const save = useMutation({
+    mutationFn: () => mode === 'edit' && task
+      ? api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/tasks/${task.id}`, { method: 'PATCH', body: { title: title.trim(), items: list() } })
+      : api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/tasks`, { method: 'POST', body: { title: title.trim(), module, items: list() } }),
+    onSuccess: (r) => { onDone(r); setMode('closed'); toast(t(mode === 'edit' ? 'prt.saved' : 'prt.added')); },
+    onError: fail,
+  });
+  const retire = useMutation({
+    mutationFn: () => api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/tasks/${task?.id ?? ''}`, { method: 'PATCH', body: { retire: true } }),
+    onSuccess: (r) => { onDone(r); setMode('closed'); toast(t('prt.retired')); },
+    onError: fail,
+  });
+  const open = (m: 'new' | 'edit') => {
+    setMode(m);
+    setTitle(m === 'edit' && task ? task.title : '');
+    setModule(m === 'edit' && task ? task.module ?? '' : modules[0] ?? '');
+    setItems(m === 'edit' && task ? task.items.join('\n') : '');
+  };
+  if (mode === 'closed') {
+    return (
+      <div className="flex flex-wrap gap-3 text-[13px] font-semibold">
+        {modules.length > 0 && <button type="button" className="text-brand hover:underline" onClick={() => open('new')}>{t('prt.add')}</button>}
+        {task && <button type="button" className="text-brand hover:underline" onClick={() => open('edit')}>{t('prt.edit')}</button>}
+        {task && <button type="button" className="text-muted hover:text-ink" disabled={retire.isPending} onClick={() => window.confirm(t('prt.retireAsk')) && retire.mutate()}>{t('prt.retire')}</button>}
+      </div>
+    );
+  }
+  const n = list().length;
+  return (
+    <form className="space-y-2 rounded-xl bg-surface-2 p-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <p className="text-[13px] text-muted">{t('prt.lead')}</p>
+      <label className="block text-[13px] font-semibold text-ink" htmlFor="prt-title">{t('prt.title')}</label>
+      <input id="prt-title" className={inputClass} value={title} maxLength={190} onChange={(e) => setTitle(e.target.value)} required minLength={3} />
+      {mode === 'new' && (
+        <>
+          <label className="block text-[13px] font-semibold text-ink" htmlFor="prt-module">{t('prt.module')}</label>
+          <select id="prt-module" className={inputClass} value={module} onChange={(e) => setModule(e.target.value)}>{modules.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+        </>
+      )}
+      <label className="block text-[13px] font-semibold text-ink" htmlFor="prt-items">{t('prt.items')}</label>
+      <textarea id="prt-items" className={cx(inputClass, 'min-h-28')} value={items} onChange={(e) => setItems(e.target.value)} />
+      <p className="text-[12px] text-muted">{t(task?.used && mode === 'edit' ? 'prt.usedHint' : 'prt.itemsHint', { n })}</p>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" loading={save.isPending} disabled={title.trim().length < 3 || n < 2 || n > 15}>{t(mode === 'edit' ? 'prt.save' : 'prt.create')}</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setMode('closed')}>{t('common.cancel')}</Button>
+      </div>
+    </form>
   );
 }

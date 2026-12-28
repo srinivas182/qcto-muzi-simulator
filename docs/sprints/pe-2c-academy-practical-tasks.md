@@ -41,3 +41,16 @@ For practical work that is in no checklist (an extra job the academy teaches, a 
 | Academy work outside the checklists can't be recorded | Academy's own task, same evidence and sign-off | Proposed (PE-2c) |
 | Own tasks drift from the curriculum | Must be filed under a module or duty area; never counts for QCTO readiness | Proposed (PE-2c) |
 | HQ doesn't learn from academies | Most-used academy tasks shown to HQ | Proposed (PE-2c) |
+
+## Report (28 Dec 2026). Approved by Srini: the whole academy sees the task, with the centre it came from
+
+- On **Practical work in class**: "+ Add a practical task of your academy's own" (title, module or duty area, 2–15
+  items, one per line). It becomes today's task at once. Its maker or an academy manager can change it (once work is
+  recorded, items only at the end) or retire it (records and sign-offs stay).
+- Stored with the programme's tasks, marked with the academy: row-level security (an academy reads and writes only
+  its own; curriculum tasks unchanged) plus a model scope so HQ screens leave them out. Never required, so never
+  counts for QCTO readiness. Code `AC-xxxx-nn`.
+- Records, photos, flags, the assessor's class review and sign-off, and the PoE work as for curriculum tasks.
+- When classes move to a newer programme version, the academy's tasks and its own checklist items move with them,
+  and class records, sessions and decisions follow (records recorded before a move can still be signed off).
+- Assessor queue: a checklist with no simulators before it is "ready" only once the work was done in class.

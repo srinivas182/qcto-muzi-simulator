@@ -6520,6 +6520,23 @@ const zu: Messages = {
   'atp.pnBy.push': "isaziso",
   'atp.pnBy.whatsapp': "WhatsApp",
   'atp.pnBy.sms': "SMS",
+  'prt.own': "i-akhademi",
+  'prt.ownLine': "Umsebenzi we-akhademi yakho · {module} · uvela ku-{centre}",
+  'prt.add': "+ Engeza umsebenzi osebenzayo we-akhademi yakho",
+  'prt.edit': "Shintsha lo msebenzi",
+  'prt.retire': "Wuhoxise",
+  'prt.retireAsk': "Hoxisa lo msebenzi? Uyaphuma ohlwini; umsebenzi osuvele uqoshiwe futhi wasayinwa uhlala.",
+  'prt.lead': "Komsebenzi osebenzayo ongekho ohlwini lokuhlola. I-akhademi yakho yonke iyawubona; awubalwa ekulungeleni kwe-QCTO.",
+  'prt.title': "Igama lomsebenzi",
+  'prt.module': "Imojula noma indawo yomsebenzi okuwo",
+  'prt.items': "Izinto zohlu lokuhlola (eyodwa emugqeni)",
+  'prt.itemsHint': "Izinto ezingu-{n}. Nikeza ezi-2 kuya ku-15.",
+  'prt.usedHint': "Izinto ezingu-{n}. Kunomsebenzi oqoshiwe: engeza izinto ezintsha ekugcineni kuphela.",
+  'prt.create': "Engeza usebenzise namuhla",
+  'prt.save': "Gcina izinguquko",
+  'prt.added': "Umsebenzi wengeziwe: ngumsebenzi wanamuhla",
+  'prt.saved': "Umsebenzi ugciniwe",
+  'prt.retired': "Umsebenzi uhoxisiwe",
 };
 
 export default zu;
