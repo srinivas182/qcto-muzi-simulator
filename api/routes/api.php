@@ -576,6 +576,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/practical-photos/{photo}', [PracticalController::class, 'photoFile'])->whereUuid('photo')->name('practical.photo.show');
                 Route::post('/attendance-sessions/{session}/practical/items', [PracticalController::class, 'addItem'])->whereUuid('session')->middleware('throttle:30,1')->name('practical.item.add'); // PE-2b
                 Route::delete('/attendance-sessions/{session}/practical/items/{item}', [PracticalController::class, 'removeItem'])->whereUuid(['session', 'item'])->middleware('throttle:30,1')->name('practical.item.remove');
+                Route::post('/attendance-sessions/{session}/practical/tasks', [PracticalController::class, 'addTask'])->whereUuid('session')->middleware('throttle:20,1')->name('practical.task.add'); // PE-2c
+                Route::patch('/attendance-sessions/{session}/practical/tasks/{task}', [PracticalController::class, 'editTask'])->whereUuid(['session', 'task'])->middleware('throttle:30,1')->name('practical.task.edit'); // PE-2c
                 Route::post('/attendance-sessions/{session}/practical/practice', [PracticalController::class, 'practice'])->whereUuid('session')->middleware('throttle:30,1')->name('practical.practice'); // PE-1b
                 Route::get('/practical/patterns', [PracticalController::class, 'patterns'])->name('practical.patterns');
                 Route::post('/practical-records/{record}/replies', [PracticalController::class, 'reply'])->whereUuid('record')->middleware('throttle:60,1')->name('practical.reply'); // PE-1b

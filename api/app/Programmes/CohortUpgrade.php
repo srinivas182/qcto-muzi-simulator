@@ -11,6 +11,7 @@ use App\Models\Programme;
 use App\Models\ProgrammeVersion;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Every class follows the newest published version of its programme (Srini, 13 Dec 2026: "if update new version
@@ -62,6 +63,15 @@ final class CohortUpgrade
         $old = $byCode('activities', $from);
         $new = $byCode('activities', $to->id);
         $activities = $old->mapWithKeys(fn ($id, $code) => $new->has($code) ? [(string) $id => (string) $new[$code]] : [])->all();
+        // PE-2c: the academy's own practical tasks move with its classes (copied to the new version once, same code).
+        $tenant = DB::table('cohorts')->where('id', $cohort)->value('tenant_id');
+        if ($tenant !== null) {
+            foreach (DB::table('assessment_tasks')->where('programme_version_id', $from)->where('tenant_id', $tenant)->get() as $own) {
+                if (! DB::table('assessment_tasks')->where('programme_version_id', $to->id)->where('code', $own->code)->exists()) {
+                    DB::table('assessment_tasks')->insert(['id' => (string) Str::uuid(), 'programme_version_id' => $to->id] + array_diff_key((array) $own, ['id' => 1, 'programme_version_id' => 1]));
+                }
+            }
+        }
         $oldTasks = $byCode('assessment_tasks', $from);
         $newTasks = $byCode('assessment_tasks', $to->id);
         $tasks = $oldTasks->mapWithKeys(fn ($id, $code) => $newTasks->has($code) ? [(string) $id => (string) $newTasks[$code]] : [])->all();
@@ -87,8 +97,16 @@ final class CohortUpgrade
             }
         }
         foreach ($tasks as $was => $now) {
-            foreach (['test_sittings', 'assessment_decisions'] as $t) {
+            foreach (['test_sittings', 'assessment_decisions', 'practical_records'] as $t) { // practical_records: PE-2c, so class work can still be signed off
                 DB::table($t)->whereIn('enrolment_id', $enrolments)->where('assessment_task_id', $was)->update(['assessment_task_id' => $now]);
+            }
+            DB::table('attendance_sessions')->where('cohort_id', $cohort)->where('practical_task_id', $was)->update(['practical_task_id' => $now]);
+            if ($tenant !== null) { // the academy's own checklist items follow the task (copied, so its other classes keep them)
+                foreach (DB::table('practical_checklist_items')->where('tenant_id', $tenant)->where('assessment_task_id', $was)->whereNull('removed_at')->get() as $x) {
+                    if (! DB::table('practical_checklist_items')->where('tenant_id', $tenant)->where('assessment_task_id', $now)->where('item', $x->item)->exists()) {
+                        DB::table('practical_checklist_items')->insert(['id' => (string) Str::uuid(), 'assessment_task_id' => $now] + array_diff_key((array) $x, ['id' => 1, 'assessment_task_id' => 1]));
+                    }
+                }
             }
         }
     }

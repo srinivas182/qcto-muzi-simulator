@@ -6520,6 +6520,23 @@ const xh: Messages = {
   'atp.pnBy.push': "isaziso",
   'atp.pnBy.whatsapp': "WhatsApp",
   'atp.pnBy.sms': "SMS",
+  'prt.own': "iakhademi",
+  'prt.ownLine': "Umsebenzi weakhademi yakho · {module} · ovela ku-{centre}",
+  'prt.add': "+ Yongeza umsebenzi osebenzayo weakhademi yakho",
+  'prt.edit': "Tshintsha lo msebenzi",
+  'prt.retire': "Yirhoxise",
+  'prt.retireAsk': "Rhoxisa lo msebenzi? Uyaphuma kuluhlu; umsebenzi osele ubhaliwe kwaye utyikitywe uhlala.",
+  'prt.lead': "Kumsebenzi osebenzayo ongekho kuluhlu lokujonga. Iakhademi yakho yonke iyawubona; awubalwa kukulungela kwe-QCTO.",
+  'prt.title': "Igama lomsebenzi",
+  'prt.module': "Imodyuli okanye indawo yomsebenzi ekuyo",
+  'prt.items': "Izinto zoluhlu lokujonga (inye kumgca)",
+  'prt.itemsHint': "Izinto ezi-{n}. Nika ezi-2 ukuya kwi-15.",
+  'prt.usedHint': "Izinto ezi-{n}. Kukho umsebenzi obhaliweyo: yongeza izinto ezintsha ekugqibeleni kuphela.",
+  'prt.create': "Yongeza usebenzise namhlanje",
+  'prt.save': "Gcina utshintsho",
+  'prt.added': "Umsebenzi wongeziwe: ngumsebenzi wanamhlanje",
+  'prt.saved': "Umsebenzi ugciniwe",
+  'prt.retired': "Umsebenzi urhoxisiwe",
 };
 
 export default xh;

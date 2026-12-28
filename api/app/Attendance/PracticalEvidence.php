@@ -10,6 +10,7 @@ use App\Learning\LearnerNotices;
 use App\Models\AssessmentTask;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
+use App\Models\DutyArea;
 use App\Models\PracticalChecklistItem;
 use App\Models\PracticalPhoto;
 use App\Models\PracticalRecord;
@@ -57,10 +58,117 @@ final class PracticalEvidence
         $extra = PracticalChecklistItem::query()->with('adder:id,name')->whereIn('assessment_task_id', $tasks->pluck('id'))->whereNull('removed_at')
             ->orderBy('created_at')->get()->groupBy('assessment_task_id');
 
+        $used = PracticalRecord::query()->whereIn('assessment_task_id', $tasks->whereNotNull('tenant_id')->pluck('id'))->distinct()->pluck('assessment_task_id')->flip();
+
         return $tasks->map(fn (AssessmentTask $t) => ['id' => $t->id, 'code' => $t->code, 'title' => $t->title, 'items' => array_values((array) ($t->settings['items'] ?? [])),
+            // PE-2c: a task of the academy's own (not in the curriculum), where it came from, and who may change it.
+            'own' => $t->tenant_id !== null, 'module' => $t->settings['source']['module'] ?? null, 'centre' => $t->tenant_id !== null ? ($t->settings['source']['centre'] ?? null) : null,
+            'editable' => $t->tenant_id !== null && $viewer !== null && ($t->created_by === $viewer->id || $viewer->hasPermission('staff.manage')), 'used' => $used->has($t->id),
             'academy' => ($extra[$t->id] ?? collect())->map(fn (PracticalChecklistItem $x) => ['id' => $x->id, 'item' => $x->item, 'by' => $x->adder?->name,
                 'mine' => $viewer !== null && ($x->added_by === $viewer->id || $viewer->hasPermission('staff.manage'))])->values()->all(),
         ])->values()->all();
+    }
+
+    /**
+     * PE-2c (Srini, 28 Dec 2026): a facilitator, TP or TC adds a practical task of the academy's own, filed under one of
+     * the programme's modules or duty areas. The whole academy sees it (with the centre it came from); it is never
+     * required, so it never counts for QCTO readiness. It becomes today's task.
+     *
+     * @param  list<string>  $items
+     */
+    public function createTask(AttendanceSession $session, string $title, string $module, array $items, User $by): AssessmentTask
+    {
+        $version = $session->cohort->programme_version_id;
+        $modules = DutyArea::query()->where('programme_version_id', $version)->pluck('title')->all();
+        if (! in_array($module, $modules, true)) {
+            throw ValidationException::withMessages(['module' => 'Choose a module of this class\'s programme.']);
+        }
+        $title = trim(preg_replace('/\s+/', ' ', $title) ?? '');
+        $items = self::cleanItems($items);
+        $mine = AssessmentTask::query()->where('programme_version_id', $version)->whereNotNull('tenant_id');
+        if ((clone $mine)->where('status', 'published')->whereRaw('lower(title) = ?', [mb_strtolower($title)])->exists()) {
+            throw ValidationException::withMessages(['title' => 'Your academy already has a practical task with this name.']);
+        }
+        if ((clone $mine)->where('status', 'published')->count() >= 50) {
+            throw ValidationException::withMessages(['title' => 'Up to 50 academy tasks per programme. Retire one you no longer use.']);
+        }
+        $tenant = (string) $session->tenant_id;
+        $task = DB::transaction(function () use ($version, $title, $module, $items, $by, $session, $tenant): AssessmentTask {
+            $n = (int) AssessmentTask::query()->where('programme_version_id', $version)->where('tenant_id', $tenant)->count() + 1;
+            $task = AssessmentTask::query()->create([
+                'programme_version_id' => $version, 'tenant_id' => $tenant, 'created_by' => $by->id,
+                'code' => sprintf('AC-%s-%02d', strtoupper(substr(str_replace('-', '', $tenant), 0, 4)), $n), 'title' => mb_substr($title, 0, 190),
+                'component' => 'practical', 'kind' => 'observation', 'required' => false, 'status' => 'published', 'published_at' => now(),
+                'position' => (int) AssessmentTask::query()->where('programme_version_id', $version)->max('position') + 1,
+                'settings' => ['items' => $items, 'source' => ['from' => 'academy', 'module' => $module, 'centre' => $session->centre?->name, 'by' => $by->name]],
+                'content' => [], 'content_version' => 1,
+            ]);
+            $session->update(['practical_task_id' => $task->id]);
+
+            return $task;
+        });
+        $this->audit->record('practical.academy_task_added', $task, null, ['title' => $task->title, 'module' => $module, 'items' => count($items)], $by);
+
+        return $task;
+    }
+
+    /**
+     * PE-2c: whoever made it, or an academy manager, changes it. Once work is recorded against it, items can only be
+     * added at the end (records ticked against the earlier items must keep their meaning).
+     *
+     * @param  list<string>  $items
+     */
+    public function editTask(AssessmentTask $task, string $title, array $items, User $by): AssessmentTask
+    {
+        $this->mayChange($task, $by);
+        $items = self::cleanItems($items);
+        $before = array_values((array) ($task->settings['items'] ?? []));
+        if (PracticalRecord::query()->where('assessment_task_id', $task->id)->exists() && array_slice($items, 0, count($before)) !== $before) {
+            throw ValidationException::withMessages(['items' => 'Work is already recorded against this task: you can add items at the end, not change or remove earlier ones.']);
+        }
+        $task->update(['title' => mb_substr(trim(preg_replace('/\s+/', ' ', $title) ?? ''), 0, 190), 'settings' => ['items' => $items] + $task->settings]);
+        $this->audit->record('practical.academy_task_changed', $task, null, ['items' => count($items)], $by);
+
+        return $task;
+    }
+
+    /** PE-2c: a task no longer used leaves the list; its records and sign-offs stay. */
+    public function retireTask(AssessmentTask $task, User $by): void
+    {
+        $this->mayChange($task, $by);
+        $task->update(['status' => 'retired']);
+        AttendanceSession::query()->where('practical_task_id', $task->id)->whereNull('closed_at')->update(['practical_task_id' => null]);
+        $this->audit->record('practical.academy_task_retired', $task, null, [], $by);
+    }
+
+    private function mayChange(AssessmentTask $task, User $by): void
+    {
+        if ($task->tenant_id === null) {
+            throw ValidationException::withMessages(['task' => 'Curriculum tasks are changed by HQ. Add your academy\'s own items to the checklist instead.']);
+        }
+        if ($task->created_by !== $by->id && ! $by->hasPermission('staff.manage')) {
+            throw ValidationException::withMessages(['task' => 'Only whoever made this task, or an academy manager, can change it.']);
+        }
+    }
+
+    /**
+     * @param  list<string>  $items
+     * @return list<string>
+     */
+    private static function cleanItems(array $items): array
+    {
+        $out = [];
+        foreach ($items as $i) {
+            $i = trim(preg_replace('/\s+/', ' ', (string) $i) ?? '');
+            if ($i !== '' && ! in_array(mb_strtolower($i), array_map('mb_strtolower', $out), true)) {
+                $out[] = mb_substr($i, 0, 200);
+            }
+        }
+        if (count($out) < 2 || count($out) > 15) {
+            throw ValidationException::withMessages(['items' => 'Give 2 to 15 different checklist items.']);
+        }
+
+        return $out;
     }
 
     /** PE-2b: the facilitator of the class (or an academy manager) adds an item to today's checklist, for this academy only. */

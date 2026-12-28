@@ -105,7 +105,11 @@ export interface PracticalBoard {
   session: { id: string; class: string; title: string | null; starts_at: string; ends_at: string; place: 'centre' | 'online'; open: boolean };
   task_id: string | null;
   /** PE-2b: `academy` items are the academy's own, on top of the curriculum's `items` (ticked after them). */
-  tasks: { id: string; code: string; title: string; items: string[]; academy?: { id: string; item: string; by: string | null; mine: boolean }[] }[];
+  tasks: { id: string; code: string; title: string; items: string[]; academy?: { id: string; item: string; by: string | null; mine: boolean }[];
+    /** PE-2c: the academy's own task, its module, the centre it came from, and whether this person may change it. */
+    own?: boolean; module?: string | null; centre?: string | null; editable?: boolean; used?: boolean }[];
+  /** PE-2c: the programme's modules or duty areas, to file an academy task under. */
+  modules?: string[];
   learners: { enrolment_id: string; name: string; present: 'checked_in' | 'by_hand' | null; records: PracticalRecordRow[] }[];
   photos: { id: string; flags: string[]; at: string; url: string }[];
   /** PE-1b: live simulators that practise today's task, and how many learners each was sent to. */

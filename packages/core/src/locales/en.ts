@@ -6518,6 +6518,23 @@ const en = {
   'atp.pnBy.push': "notification",
   'atp.pnBy.whatsapp': "WhatsApp",
   'atp.pnBy.sms': "SMS",
+  'prt.own': "academy",
+  'prt.ownLine': "Your academy's own task · {module} · from {centre}",
+  'prt.add': "+ Add a practical task of your academy's own",
+  'prt.edit': "Change this task",
+  'prt.retire': "Retire it",
+  'prt.retireAsk': "Retire this task? It leaves the list; work already recorded and signed off stays.",
+  'prt.lead': "For practical work that is in no checklist. Your whole academy sees it; it does not count for QCTO readiness.",
+  'prt.title': "Task name",
+  'prt.module': "Module or duty area it belongs to",
+  'prt.items': "Checklist items (one per line)",
+  'prt.itemsHint': "{n} items. Give 2 to 15.",
+  'prt.usedHint': "{n} items. Work is recorded against this task: add new items at the end only.",
+  'prt.create': "Add and use today",
+  'prt.save': "Save changes",
+  'prt.added': "Task added: it is today's task",
+  'prt.saved': "Task saved",
+  'prt.retired': "Task retired",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A summative assessment task in a programme version's assessment plan (HQ content, no tenant).
+ * PE-2c: a practical task an academy made for itself has its tenant_id, and only that academy sees it (scope below);
+ * it is never required, so it never counts for QCTO readiness.
  *
  * @property string $id
  * @property string $programme_version_id
@@ -29,6 +33,8 @@ use Illuminate\Support\Facades\DB;
  * @property string $status
  * @property int $content_version
  * @property Carbon|null $published_at
+ * @property string|null $tenant_id PE-2c: the academy that made it (null: curriculum or HQ)
+ * @property string|null $created_by
  * @property list<string>|null $source_outcomes C6c: outcome codes it was tagged with before it came across
  * @property-read Activity|null $activity
  * @property-read ProgrammeVersion $version
@@ -42,7 +48,16 @@ class AssessmentTask extends Model
     /** Which kinds of task each component allows. */
     public const KINDS = ['knowledge' => ['test'], 'practical' => ['simulator', 'observation'], 'workplace' => ['logbook']];
 
-    protected $fillable = ['programme_version_id', 'code', 'title', 'component', 'kind', 'activity_id', 'position', 'required', 'settings', 'content', 'draft', 'draft_updated_at', 'status', 'content_version', 'published_at', 'updated_by', 'source_outcomes'];
+    protected $fillable = ['programme_version_id', 'code', 'title', 'component', 'kind', 'activity_id', 'position', 'required', 'settings', 'content', 'draft', 'draft_updated_at', 'status', 'content_version', 'published_at', 'updated_by', 'source_outcomes', 'tenant_id', 'created_by'];
+
+    /** PE-2c: an academy's own tasks are seen only inside that academy; HQ and every other academy never see them. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('academy', function (Builder $q): void {
+            $tenant = app(TenantContext::class)->tenantId();
+            $q->where(fn (Builder $w) => $w->whereNull('assessment_tasks.tenant_id')->when($tenant !== null, fn (Builder $o) => $o->orWhere('assessment_tasks.tenant_id', $tenant)));
+        });
+    }
 
     protected function casts(): array
     {

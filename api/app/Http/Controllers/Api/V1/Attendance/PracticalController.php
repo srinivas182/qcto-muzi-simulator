@@ -12,7 +12,9 @@ use App\Attendance\PracticeAfterClass;
 use App\Documents\SigningEvidence;
 use App\Http\Controllers\Api\V1\Learn\PracticalLogController;
 use App\Http\Controllers\Controller;
+use App\Models\AssessmentTask;
 use App\Models\AttendanceSession;
+use App\Models\DutyArea;
 use App\Models\PracticalChecklistItem;
 use App\Models\PracticalPhoto;
 use App\Models\PracticalRecord;
@@ -88,6 +90,31 @@ final class PracticalController extends Controller
         return response()->json(['data' => $this->board($session, $this->user($request))], 201);
     }
 
+    /** PE-2c: a practical task of the academy's own (becomes today's task). */
+    public function addTask(Request $request, AttendanceSession $session): JsonResponse
+    {
+        $this->mine($request, $session);
+        $data = $request->validate(['title' => ['required', 'string', 'min:3', 'max:190'], 'module' => ['required', 'string', 'max:300'],
+            'items' => ['required', 'array', 'min:2', 'max:15'], 'items.*' => ['required', 'string', 'min:2', 'max:200']]);
+        $this->practical->createTask($session->load('cohort', 'centre'), $data['title'], $data['module'], array_values($data['items']), $this->user($request));
+
+        return response()->json(['data' => $this->board($session->refresh(), $this->user($request))], 201);
+    }
+
+    /** PE-2c: change (items only added once used) or retire the academy's own task. */
+    public function editTask(Request $request, AttendanceSession $session, AssessmentTask $task): JsonResponse
+    {
+        $this->mine($request, $session);
+        if ($request->boolean('retire')) {
+            $this->practical->retireTask($task, $this->user($request));
+        } else {
+            $data = $request->validate(['title' => ['required', 'string', 'min:3', 'max:190'], 'items' => ['required', 'array', 'min:2', 'max:15'], 'items.*' => ['required', 'string', 'min:2', 'max:200']]);
+            $this->practical->editTask($task, $data['title'], array_values($data['items']), $this->user($request));
+        }
+
+        return response()->json(['data' => $this->board($session->refresh(), $this->user($request))]);
+    }
+
     public function removeItem(Request $request, AttendanceSession $session, PracticalChecklistItem $item): JsonResponse
     {
         $this->mine($request, $session);
@@ -155,6 +182,7 @@ final class PracticalController extends Controller
                 'ends_at' => $session->ends_at->toIso8601String(), 'place' => $session->place, 'open' => PracticalEvidence::open($session)],
             'task_id' => $session->practical_task_id,
             'tasks' => PracticalEvidence::tasks($session, $viewer),
+            'modules' => DutyArea::query()->where('programme_version_id', $session->cohort->programme_version_id)->orderBy('number')->pluck('title')->all(), // PE-2c
             'learners' => Attendance::roll($session)->map(fn ($e) => [
                 'enrolment_id' => $e->id, 'name' => $e->learner->fullName(),
                 'present' => isset($present[$e->id]) ? ($present[$e->id]->source === 'learner' ? 'checked_in' : 'by_hand') : null,

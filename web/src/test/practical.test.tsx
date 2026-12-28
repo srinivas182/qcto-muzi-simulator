@@ -246,3 +246,25 @@ describe('PE-2b the academy adds its own checklist items', () => {
     await waitFor(() => expect(sent[0]).toMatchObject({ checklist: [true, false, true] }));
   });
 });
+
+describe('PE-2c a practical task of the academy\'s own', () => {
+  it('a class with no tasks can add one under a module; it becomes today\'s task and its maker can change or retire it', async () => {
+    const sent: unknown[] = [];
+    const own = { id: 'a1', code: 'AC-1234-01', title: 'Crimp a network cable', items: ['Strips the jacket', 'Crimps the plug'], own: true, module: 'Network and connectivity support', centre: 'Soweto', editable: true, used: false };
+    mockApi({
+      [`/attendance-sessions/${S}/practical`]: { data: board({ tasks: [], task_id: null, modules: ['Hardware support', 'Network and connectivity support'] }) },
+      [`/attendance-sessions/${S}/practical/tasks`]: (i?: RequestInit) => { sent.push(JSON.parse(String(i?.body))); return { data: board({ tasks: [own], task_id: 'a1', modules: ['Hardware support', 'Network and connectivity support'] }) }; },
+    }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    expect(await screen.findByText(/No practical tasks for this programme yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("+ Add a practical task of your academy's own"));
+    fireEvent.change(screen.getByLabelText('Task name'), { target: { value: 'Crimp a network cable' } });
+    fireEvent.change(screen.getByLabelText('Module or duty area it belongs to'), { target: { value: 'Network and connectivity support' } });
+    fireEvent.change(screen.getByLabelText('Checklist items (one per line)'), { target: { value: 'Strips the jacket\n\nCrimps the plug' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add and use today' }));
+    await waitFor(() => expect(sent).toEqual([{ title: 'Crimp a network cable', module: 'Network and connectivity support', items: ['Strips the jacket', 'Crimps the plug'] }]));
+    expect(await screen.findByText("Your academy's own task · Network and connectivity support · from Soweto")).toBeInTheDocument();
+    expect(screen.getByText('Change this task')).toBeInTheDocument();
+    expect(screen.getByText('Retire it')).toBeInTheDocument();
+  });
+});

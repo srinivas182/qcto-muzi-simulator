@@ -6520,6 +6520,23 @@ const af: Messages = {
   'atp.pnBy.push': "kennisgewing",
   'atp.pnBy.whatsapp': "WhatsApp",
   'atp.pnBy.sms': "SMS",
+  'prt.own': "akademie",
+  'prt.ownLine': "Jou akademie se eie taak · {module} · van {centre}",
+  'prt.add': "+ Voeg 'n eie praktiese taak van jou akademie by",
+  'prt.edit': "Verander hierdie taak",
+  'prt.retire': "Trek dit terug",
+  'prt.retireAsk': "Trek hierdie taak terug? Dit verlaat die lys; werk wat reeds aangeteken en afgeteken is, bly.",
+  'prt.lead': "Vir praktiese werk wat in geen kontrolelys is nie. Jou hele akademie sien dit; dit tel nie vir QCTO-gereedheid nie.",
+  'prt.title': "Taaknaam",
+  'prt.module': "Module of pligarea waaronder dit val",
+  'prt.items': "Kontrolelys-items (een per reël)",
+  'prt.itemsHint': "{n} items. Gee 2 tot 15.",
+  'prt.usedHint': "{n} items. Werk is teen hierdie taak aangeteken: voeg nuwe items net aan die einde by.",
+  'prt.create': "Voeg by en gebruik vandag",
+  'prt.save': "Stoor veranderinge",
+  'prt.added': "Taak bygevoeg: dit is vandag se taak",
+  'prt.saved': "Taak gestoor",
+  'prt.retired': "Taak teruggetrek",
 };
 
 export default af;
