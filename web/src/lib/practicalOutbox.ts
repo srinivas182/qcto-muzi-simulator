@@ -22,11 +22,23 @@ function keep(list: Waiting[]) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* storage full: the facilitator sees it in the count */ }
 }
 
+/**
+ * Varad, 28 Dec 2026: what the facilitator counts is learners' records waiting, not files (a record and its photo
+ * were counted as 2).
+ */
+export function waitingCount(session?: string): number {
+  return waiting(session).reduce((n, w) => n + (w.kind === 'record' ? Math.max(1, Array.isArray(w.body.enrolment_ids) ? w.body.enrolment_ids.length : 1) : 0), 0);
+}
+
 export function queue(w: Waiting) {
   keep([...waiting().filter((x) => x.client_id !== w.client_id), w]);
 }
 
-export const noSignal = (e: unknown) => !(e instanceof ApiError) || e.status === 0;
+/**
+ * Keep it on the phone and try again later: no signal, a timeout, too many requests, or the server busy or being
+ * updated (5xx). Only a real refusal (4xx, e.g. the class window closed) drops it.
+ */
+export const noSignal = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
 
 async function send(w: Waiting) {
   if (w.kind === 'record') return api(`/attendance-sessions/${w.session}/practical/records`, { method: 'POST', body: w.body });
@@ -46,6 +58,7 @@ export function flushPractical(): Promise<{ sent: number; refused: number }> {
   running ??= (async () => {
     let sent = 0;
     let refused = 0;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return { sent, refused };
     const list = [...waiting()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'photo' ? -1 : 1));
     for (const w of list) {
       try { await send(w); sent++; } catch (e) {
