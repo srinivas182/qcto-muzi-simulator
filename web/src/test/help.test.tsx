@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { HelpButton } from '../components/learn/HelpButton';
+import { HelpBar } from '../components/attendance/HelpBar';
 import { Providers, createQueryClient } from '../app/Providers';
 
 describe('HELP-1 the learner\'s "I need help"', () => {
@@ -23,5 +24,19 @@ describe('HELP-1 the learner\'s "I need help"', () => {
     expect(screen.getByText('Tech support Dec2026 · 16:56')).toBeInTheDocument();
     rerender(<Providers client={createQueryClient()}><HelpButton open={{ at: '2027-03-10T08:00:00Z', note: null }} send={send} label="Tech support Dec2026 · 16:56" /></Providers>);
     expect(screen.getByText('Tech support Dec2026 · 16:56')).toBeInTheDocument();
+  });
+
+  it('HELP-2: the facilitator sees who needs help at the top, each with Helped, and nothing when nobody asks', async () => {
+    const learners = [
+      { key: 'e1', name: 'Sipho Ndlovu', mark_id: 'm1', help: { at: new Date().toISOString(), note: 'The cable will not click' } },
+      { key: 'e2', name: 'Thandi Ndlovu', mark_id: 'm2', help: null },
+    ];
+    const { rerender } = render(<Providers client={createQueryClient()}><HelpBar session="s1" learners={learners} refresh={['x']} /></Providers>);
+    expect(await screen.findByText('1 learner(s) need help')).toBeInTheDocument();
+    expect(screen.getByText('Sipho Ndlovu')).toBeInTheDocument();
+    expect(screen.queryByText('Thandi Ndlovu')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Helped' })).toBeInTheDocument();
+    rerender(<Providers client={createQueryClient()}><HelpBar session="s1" learners={[learners[1]!]} refresh={['x']} /></Providers>);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

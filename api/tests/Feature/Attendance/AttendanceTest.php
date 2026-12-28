@@ -1114,4 +1114,37 @@ final class AttendanceTest extends AccessTestCase
         $this->assertStringContainsString('closed automatically', (string) $row['reason']);
         $this->assertAudited('attendance.closed');
     }
+
+    public function test_help2_help_requests_are_in_the_staff_bell_and_the_role_is_in_the_session(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $this->fresh()->postJson($this->url("/learn/attendance-sessions/{$id}/help"), ['on' => true, 'note' => 'The cable will not click'], $this->bearer($this->sipho[0]))->assertOk();
+        $items = $this->fresh()->getJson($this->url('/staff/alerts'), $this->bearer($this->facilitator))->assertOk()->json('data.items');
+        $this->assertContains(['kind' => 'help', 'count' => 1, 'to' => "/teach/attendance/{$id}/practical", 'cohort' => 'TS March'], $items);
+        // Helped: gone from the bell.
+        $mark = (string) collect($this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->json('data.rows'))->firstWhere('name', 'Sipho Ndlovu')['mark_id'];
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/help/{$mark}/done"), [], $this->bearer($this->facilitator))->assertOk();
+        $this->assertNotContains('help', array_column($this->fresh()->getJson($this->url('/staff/alerts'), $this->bearer($this->facilitator))->json('data.items'), 'kind'));
+        // The role shows in the account menu.
+        $this->assertNotEmpty($this->fresh()->getJson($this->url('/session'), $this->bearer($this->facilitator))->assertOk()->json('data.roles'));
+    }
+
+    public function test_a_typed_code_lasts_two_minutes_and_a_refusal_says_why(): void
+    {
+        $at = ['latitude' => -26.2485, 'longitude' => 27.8540];
+        $msg = fn (TestResponse $r) => $r->assertUnprocessable()->json('errors.code.0');
+        $this->assertSame(Attendance::CODE_NO_REGISTER, $msg($this->checkIn($this->sipho, ['code' => '123456'] + $at)));
+        $id = (string) $this->open()->json('data.id');
+        $wrong = $this->code($id) === '000000' ? '000001' : '000000';
+        $this->assertSame(Attendance::CODE_WRONG, $msg($this->checkIn($this->sipho, ['code' => $wrong] + $at)));
+        // Shown 5 minutes ago: changed. Shown 90 seconds ago (typed, then a selfie): still fine.
+        $this->assertSame(Attendance::CODE_CHANGED, $msg($this->checkIn($this->sipho, ['code' => $this->code($id, '2027-03-10 06:50:00')] + $at)));
+        $old = $this->code($id, '2027-03-10 06:53:30');
+        $this->checkIn($this->sipho, ['code' => $old] + $at)->assertOk();
+        // A closed register says so.
+        $thandi = $this->enrolled('Thandi');
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/close"), [], $this->bearer($this->facilitator))->assertOk();
+        $this->assertSame(Attendance::CODE_CLOSED, $msg($this->checkIn($thandi, ['code' => $this->code($id)] + $at)));
+    }
 }

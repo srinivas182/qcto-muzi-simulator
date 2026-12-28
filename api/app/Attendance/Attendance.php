@@ -96,11 +96,32 @@ final class Attendance
         return str_pad((string) $n, 6, '0', STR_PAD_LEFT);
     }
 
-    /** Whether a code was on screen at a moment (or in the 30 seconds before, for a slow typist). */
-    public static function valid(AttendanceSession $s, string $code, CarbonImmutable $at): bool
+    /**
+     * Whether a code was on screen at a moment, or in the windows before it: one for the phone (scan and send), more for
+     * a learner who types the code and then takes a selfie (Varad, 28 Dec 2026: 2 minutes).
+     */
+    public static function valid(AttendanceSession $s, string $code, CarbonImmutable $at, int $windowsBack = 1): bool
     {
-        return hash_equals(self::code($s, $at), $code) || hash_equals(self::code($s, $at->subSeconds(self::WINDOW)), $code);
+        for ($i = 0; $i <= $windowsBack; $i++) {
+            if (hash_equals(self::code($s, $at->subSeconds($i * self::WINDOW)), $code)) {
+                return true;
+            }
+        }
+
+        return false;
     }
+
+    /** A typed code is accepted this many windows back (4 × 30 s = 2 minutes). */
+    public const TYPED_WINDOWS_BACK = 4;
+
+    /** Why a code was refused, most useful first (the controller shows the best one across a learner's classes). */
+    public const CODE_CLOSED = 'This register is closed. Ask your facilitator.';
+
+    public const CODE_CHANGED = 'That code has changed. Type the code on the screen now.';
+
+    public const CODE_WRONG = 'That code is not right. Check the code on the screen and try again.';
+
+    public const CODE_NO_REGISTER = 'Your class has no open register right now. Ask your facilitator to open it.';
 
     /** @return array{code: string, qr: string, seconds_left: int} */
     public static function current(AttendanceSession $s): array
@@ -148,7 +169,7 @@ final class Attendance
         $sessions = AttendanceSession::query()->where('cohort_id', $enrolment->cohort_id)
             ->when($data['session_id'] ?? null, fn ($q, $id) => $q->whereKey($id))
             ->where('starts_at', '<=', $at->addMinutes(30))->where('ends_at', '>=', $at->subMinutes(60))->get();
-        $session = $sessions->first(fn (AttendanceSession $s) => ($s->closed_at === null || $offline) && self::valid($s, $code, $at));
+        $session = $sessions->first(fn (AttendanceSession $s) => ($s->closed_at === null || $offline) && self::valid($s, $code, $at, self::TYPED_WINDOWS_BACK));
         if ($session === null) {
             // OB-17 (Varad #8): a right code for another class gets its own message, so the learner knows why.
             $other = AttendanceSession::query()->with('cohort:id,name')->where('cohort_id', '!=', $enrolment->cohort_id)->whereNull('closed_at')
@@ -157,7 +178,12 @@ final class Attendance
             if ($other !== null) {
                 throw ValidationException::withMessages(['code' => 'That code is for another class ('.($other->cohort->name ?? 'not yours').'). Check in at your own class: '.($enrolment->cohort->name ?? '').'.']);
             }
-            throw ValidationException::withMessages(['code' => 'That code is not right, or has expired. Check the code on the screen and try again.']);
+            // Varad, 28 Dec 2026: say exactly why, so the learner knows what to do.
+            $recent = $sessions->first(fn (AttendanceSession $s) => self::valid($s, $code, $at, 20)); // shown in the last 10 minutes
+            if ($recent !== null) {
+                throw ValidationException::withMessages(['code' => $recent->closed_at !== null ? self::CODE_CLOSED : self::CODE_CHANGED]);
+            }
+            throw ValidationException::withMessages(['code' => $sessions->contains(fn (AttendanceSession $s) => $s->closed_at === null) ? self::CODE_WRONG : self::CODE_NO_REGISTER]);
         }
         if ($selfie === null && self::selfieRequired(null, $session)) {
             throw ValidationException::withMessages(['selfie' => 'selfie_required']);

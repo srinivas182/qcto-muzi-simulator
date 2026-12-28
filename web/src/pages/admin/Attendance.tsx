@@ -9,6 +9,7 @@ import { API_BASE, api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { useSession } from '../../lib/session';
 import { HelpFlag } from '../../components/attendance/HelpFlag';
+import { HelpBar } from '../../components/attendance/HelpBar';
 import { signingLocation } from '../../lib/signingLocation';
 import { PhoneDecision } from '../../components/cohorts/PhoneDecision';
 
@@ -138,18 +139,21 @@ function LiveRegister({ id }: { id: string }) {
   const { t } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['attendance', id], queryFn: () => api<{ data: AttendanceRegister }>(`/attendance-sessions/${id}`), refetchInterval: (r) => (r.state.data?.data.closed ? false : 4000) });
+  const q = useQuery({ queryKey: ['attendance', id], queryFn: () => api<{ data: AttendanceRegister }>(`/attendance-sessions/${id}`), refetchInterval: (r) => (r.state.data?.data.closed ? false : 4000), refetchIntervalInBackground: true });
   const r = q.data?.data;
   const [left, setLeft] = useState(30);
+  const [now, setNow] = useState(() => Date.now());
+  // Varad, 28 Dec 2026: never show a code that has already changed (a background tab or lost signal): "Updating…".
+  const stale = !!r?.now && now > q.dataUpdatedAt + r.now.seconds_left * 1000 + 1500;
   const [big, setBig] = useState(false);
   const [editing, setEditing] = useState<AttendanceRow | null>(null);
   useEffect(() => {
     if (!r?.now) return;
     setLeft(r.now.seconds_left);
-    const tick = window.setInterval(() => setLeft((s) => {
+    const tick = window.setInterval(() => { setNow(Date.now()); setLeft((s) => {
       if (s <= 1) { void qc.invalidateQueries({ queryKey: ['attendance', id] }); return 30; }
       return s - 1;
-    }), 1000);
+    }); }, 1000);
     return () => window.clearInterval(tick);
   }, [r?.now?.code, r?.now, id, qc]);
   const close = useMutation({
@@ -175,10 +179,11 @@ function LiveRegister({ id }: { id: string }) {
 
   if (!r) return <Skeleton className="h-96 rounded-2xl" />;
   const attended = r.counts.present + r.counts.late;
-  const code = r.now?.code ?? '';
+  const code = stale ? '' : r.now?.code ?? '';
   return (
     <div className="sw-in space-y-4">
       <Link to="/teach/attendance" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('at.title')}</Link>
+      {!r.closed && <HelpBar session={r.id} learners={r.rows.map((x) => ({ key: x.enrolment_id, name: x.name, mark_id: x.mark_id, help: x.help }))} refresh={['attendance', r.id]} />}
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-[24px] font-bold tracking-tight text-ink">{r.cohort.name}{r.title ? ` · ${r.title}` : ''}</h1>
@@ -193,8 +198,8 @@ function LiveRegister({ id }: { id: string }) {
         {r.now ? (
           <Card className={cx('flex flex-col items-center gap-3 p-5 text-center', big && 'fixed inset-0 z-50 justify-center rounded-none')}>
             <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">{t('at.scanOrType')}</p>
-            <QrCode text={attendanceLink(window.location.origin, r.id, code)} label={t('at.qrLabel')} size={big ? 360 : 220} />
-            <p className={cx('font-mono font-bold tracking-[0.2em] text-ink tabular-nums', big ? 'text-[72px]' : 'text-[44px]')} aria-live="polite">{`${code.slice(0, 3)} ${code.slice(3)}`}</p>
+            {code && <QrCode text={attendanceLink(window.location.origin, r.id, code)} label={t('at.qrLabel')} size={big ? 360 : 220} />}
+            <p className={cx('font-mono font-bold tracking-[0.2em] text-ink tabular-nums', big ? 'text-[72px]' : 'text-[44px]')} aria-live="polite">{code ? `${code.slice(0, 3)} ${code.slice(3)}` : t('at.updating')}</p>
             <div className="h-1.5 w-full max-w-60 overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full rounded-full bg-brand transition-[width] duration-1000 ease-linear" style={{ width: `${(left / 30) * 100}%` }} /></div>
             <p className="text-[12px] text-muted">{t('at.changes', { n: left })}</p>
             <Button variant="ghost" size="sm" icon={<Maximize2 className="size-4" />} onClick={() => setBig(!big)}>{t(big ? 'at.smaller' : 'at.bigScreen')}</Button>

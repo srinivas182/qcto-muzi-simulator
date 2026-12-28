@@ -10,6 +10,7 @@ import { blobToDataUrl, compressPhoto } from '../../lib/photo';
 import { signingLocation, type SigningLocation } from '../../lib/signingLocation';
 import { flushPractical, noSignal, queue, waiting } from '../../lib/practicalOutbox';
 import { HelpFlag } from '../../components/attendance/HelpFlag';
+import { HelpBar } from '../../components/attendance/HelpBar';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
 const STATUSES: PracticalStatus[] = ['done', 'done_with_help', 'not_yet', 'not_today', 'note'];
@@ -142,6 +143,7 @@ export default function Practical() {
         <p className="text-[14px] text-muted">{b.session.class}{b.session.title ? ` · ${b.session.title}` : ''} · {`${time(b.session.starts_at)}–${time(b.session.ends_at)}`}</p>
       </div>
 
+      <HelpBar session={id} learners={here.map((l) => ({ key: l.enrolment_id, name: l.name, mark_id: l.mark_id, help: l.help }))} refresh={key} />
       {!b.session.open && <p role="status" className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-[14px] text-muted"><Lock className="size-4" />{t('prc.closed')}</p>}
       {left > 0 && (
         <p role="status" className="flex flex-wrap items-center gap-2 rounded-xl bg-[#FFF7E6] px-3 py-2 text-[14px] text-[#8A5A00]">
