@@ -49,6 +49,8 @@ final class ResultsTest extends AccessTestCase
         Carbon::setTestNow('2027-03-10 16:00:00');
         Storage::fake('local');
         app(GuideImporter::class)->import(publish: true);
+        // These tests build their own assessment plan: set aside the checklists copied from the guide on publish (PE-2a).
+        DB::table('assessment_tasks')->where('settings->source->from', 'curriculum')->delete();
         app(TenantContext::class)->clear();
         $programme = (string) DB::table('programmes')->where('code', 'technical-support')->value('id');
         $this->version = ProgrammeVersion::query()->where('programme_id', $programme)->where('status', 'published')->firstOrFail();

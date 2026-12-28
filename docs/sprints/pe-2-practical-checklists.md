@@ -62,3 +62,11 @@ facilitator could not add something they also watch for.
   "Academy" labels in the record panel. Only live (published) checklists are offered. The assessor review shows the
   items each record was ticked against; competent needs the academy's items met too; the decision's observation holds
   the curriculum's items and the class record keeps the academy's.
+
+## Follow-up (28 Dec 2026)
+
+Srini found a class with "no practical tasks to observe": its programme is a workplace guide (duty areas, no QCTO
+KM/PM/WM codes), which PE-2a skipped on purpose. Now each duty area of such a guide gets its own checklist from the
+guide, the same way (from the curriculum, waiting for an expert's review, not required). Coded curricula are
+unchanged (practical modules only). Existing programmes are filled by the next `./deploy.sh update`.
+The academy adding whole tasks of its own is PE-2c (`pe-2c-academy-practical-tasks.md`).

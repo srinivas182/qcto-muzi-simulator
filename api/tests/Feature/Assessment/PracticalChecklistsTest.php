@@ -6,6 +6,7 @@ namespace Tests\Feature\Assessment;
 
 use App\Assessment\PracticalChecklists;
 use App\Models\AssessmentTask;
+use App\Models\DutyArea;
 use App\Models\ProgrammeVersion;
 use App\Programmes\GuideImporter;
 use App\Programmes\ProgrammeVersions;
@@ -28,12 +29,16 @@ final class PracticalChecklistsTest extends AccessTestCase
             ->where('title', 'like', 'Practical: %')->orderBy('position')->get()->all(), platform: true);
     }
 
-    public function test_a_curriculum_without_practical_modules_gets_none_and_says_so(): void
+    public function test_a_workplace_guide_without_module_codes_gets_one_checklist_per_duty_area(): void
     {
         app(GuideImporter::class)->import(publish: true);
         $v = $this->version('technical-support');
-        $this->assertCount(0, $this->checklists($v)); // the workplace guide has no QCTO module codes
-        $this->assertSame('no practical (PM) modules in this curriculum', app(PracticalChecklists::class)->autoFill($v, null, true)[0]['status']);
+        $tasks = $this->checklists($v); // made when the guide was published (Srini, 28 Dec 2026: every class has practical tasks)
+        $areas = app(TenantContext::class)->runAs(null, fn () => DutyArea::query()->where('programme_version_id', $v->id)->orderBy('number')->pluck('title')->all(), platform: true);
+        $this->assertSame(array_map(fn (string $a) => 'Practical: '.$a, $areas), array_map(fn (AssessmentTask $t) => $t->title, $tasks));
+        $this->assertNotEmpty($tasks[0]->settings['items']);
+        $this->assertFalse($tasks[0]->settings['source']['expert_reviewed']);
+        $this->assertSame(['already there'], array_values(array_unique(array_column(app(PracticalChecklists::class)->autoFill($v, null, true), 'status'))));
     }
 
     public function test_a_coded_qcto_curriculum_gets_one_checklist_per_practical_module_from_its_criteria(): void

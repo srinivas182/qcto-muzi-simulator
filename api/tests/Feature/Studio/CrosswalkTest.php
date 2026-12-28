@@ -36,6 +36,8 @@ final class CrosswalkTest extends AccessTestCase
         parent::setUp();
         config(['services.anthropic.key' => 'test-key', 'services.anthropic.model' => 'claude-test']);
         app(GuideImporter::class)->import(publish: true);
+        // These tests build their own assessment plan: set aside the checklists copied from the guide on publish (PE-2a).
+        DB::table('assessment_tasks')->where('settings->source->from', 'curriculum')->delete();
         app(TenantContext::class)->clear();
         [$this->adminUser, $this->admin] = $this->person(null, 'super_admin');
     }
