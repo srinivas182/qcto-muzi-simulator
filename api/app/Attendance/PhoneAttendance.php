@@ -43,7 +43,7 @@ final class PhoneAttendance
     /** How long an "I'm still here" check stays open. */
     public const PING_MINUTES = 3;
 
-    public function __construct(private readonly AuditLogger $audit, private readonly PhoneApprovedNotice $notice) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly PhoneApprovedNotice $notice, private readonly OneClassAtATime $oneClass) {}
 
     /**
      * A signed-in learner asks to register this phone. It waits for a facilitator's approval.
@@ -138,7 +138,7 @@ final class PhoneAttendance
      * Step 2: the phone's signed action: check in (with the code on screen), "I'm still here", or check out.
      *
      * @param  array{device_id: string, nonce: string, signature: string, action: string, code?: string|null, browser_id?: string|null, latitude?: float|null, longitude?: float|null, accuracy?: float|null, location?: string|null}  $data
-     * @return array{status: string, first_name: string, checked_out: bool, late: bool}
+     * @return array{status: string, first_name: string, checked_out: bool, late: bool, left: list<string>}
      */
     public function act(AttendanceSession $session, array $data, Request $request): array
     {
@@ -170,6 +170,8 @@ final class PhoneAttendance
             $mark = DB::transaction(function () use ($session, $enrolment, $device, $data, $now, $late, $distance, $evidence): AttendanceMark {
                 $mark = AttendanceMark::query()->where('session_id', $session->id)->where('enrolment_id', $enrolment->id)->lockForUpdate()->first();
                 if ($mark !== null && $mark->source === 'learner' && $mark->checked_in_at !== null) {
+                    $this->oneClass->comeBack($mark); // ONE-1: back from another class
+
                     return $mark; // already in
                 }
                 $flags = [];
@@ -189,7 +191,9 @@ final class PhoneAttendance
                 return $mark;
             });
 
-            return ['status' => $mark->status, 'first_name' => $first, 'checked_out' => $mark->checked_out_at !== null, 'late' => $mark->status === 'late'];
+            $left = $this->oneClass->leaveOthers($mark); // ONE-1: in one class at a time
+
+            return ['status' => $mark->status, 'first_name' => $first, 'checked_out' => $mark->checked_out_at !== null, 'late' => $mark->status === 'late', 'left' => $left];
         }
 
         $mark = AttendanceMark::query()->where('session_id', $session->id)->where('enrolment_id', $enrolment->id)->first();
@@ -203,7 +207,7 @@ final class PhoneAttendance
             $mark->update(['checked_out_at' => $mark->checked_out_at ?? $now, 'evidence' => ($mark->evidence ?? []) + ['out' => $evidence]]);
         }
 
-        return ['status' => $mark->status, 'first_name' => $first, 'checked_out' => $mark->checked_out_at !== null, 'late' => $mark->status === 'late'];
+        return ['status' => $mark->status, 'first_name' => $first, 'checked_out' => $mark->checked_out_at !== null, 'late' => $mark->status === 'late', 'left' => []];
     }
 
     /** The facilitator asks everyone to tap "I'm still here" (open 3 minutes). */
@@ -252,7 +256,7 @@ final class PhoneAttendance
      * Varad, 25 Dec 2026: learners who checked in by signing in (the code) are asked "I'm still here" too, on their
      * Check in page and Home. Open checks for this learner's open check-ins.
      *
-     * @return list<array{session_id: string, class: string, ping: array{id: string, at: string, until: string}|null, answered: bool}>
+     * @return list<array{session_id: string, class: string, starts_at: string, ping: array{id: string, at: string, until: string}|null, answered: bool}>
      */
     public static function stillHereFor(User $user): array
     {
@@ -267,7 +271,7 @@ final class PhoneAttendance
             $s = $sessions[$m->session_id];
             $ping = $m->source === 'learner' ? self::openPing($s) : null;
 
-            return ['session_id' => $s->id, 'class' => $s->cohort->name, 'ping' => $ping, 'answered' => $ping !== null && in_array($ping['id'], $m->confirmations ?? [], true),
+            return ['session_id' => $s->id, 'class' => $s->cohort->name, 'starts_at' => $s->starts_at->toIso8601String(), 'ping' => $ping, 'answered' => $ping !== null && in_array($ping['id'], $m->confirmations ?? [], true),
                 'help' => ClassHelp::open($m), 'help_left' => ClassHelp::MAX_PER_CLASS - $m->help_count];
         })->values()->all();
     }

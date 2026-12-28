@@ -25,6 +25,7 @@ Schedule::job(new ReviveProgrammeBuilds)->everyMinute(); // U6-0: a deploy never
 Schedule::command('reports:daily')->dailyAt('01:30')->timezone('Africa/Johannesburg')->withoutOverlapping(); // report trends (Sprint 9.1)
 Schedule::command('reports:digest')->weeklyOn(1, '07:10')->timezone('Africa/Johannesburg')->withoutOverlapping(); // Monday digest (Sprint 9.4)
 Schedule::command('attendance:purge-selfies')->dailyAt('02:40')->withoutOverlapping(); // POPIA retention (Sprint 8.1)
+Schedule::command('attendance:auto-close')->everyFiveMinutes()->withoutOverlapping(); // ONE-1: a forgotten register closes 30 minutes after its end
 Schedule::command('practical:purge-photos')->dailyAt('02:45')->withoutOverlapping(); // POPIA retention, the academy's setting (PE-1c)
 Schedule::command('uploads:rescan')->weeklyOn(0, '03:30')->timezone('Africa/Johannesburg')->withoutOverlapping(); // SEC-5: report only; moving a file needs --quarantine by hand
 Schedule::command('applications:purge')->dailyAt('02:50')->withoutOverlapping(); // POPIA retention (Sprint 10)

@@ -16,7 +16,7 @@ type Waiting = AttendanceCheckIn & { selfie?: string };
 const KEY = 'sw.attendance';
 const waiting = (): Waiting[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Waiting[]; } catch { return []; } };
 const keep = (list: Waiting[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* full */ } };
-type Result = { status: AttendanceStatus; flags: AttendanceFlag[]; enrolment_id?: string };
+type Result = { status: AttendanceStatus; flags: AttendanceFlag[]; enrolment_id?: string; left?: string[] };
 
 async function send(body: AttendanceCheckIn, selfie?: Blob): Promise<Result> {
   const form = new FormData();
@@ -120,6 +120,7 @@ export default function Attendance() {
           {done === 'queued' ? <WifiOff className="mx-auto size-14 text-[#8A5A00]" /> : <CircleCheck className="sw-pop mx-auto size-16 text-[#16A34A]" />}
           <p className="mt-3 text-[20px] font-bold text-ink">{t(done === 'queued' ? 'ck.queued' : done.status === 'late' ? 'ck.inLate' : 'ck.in')}</p>
           {done !== 'queued' && streak > 0 && <p className="mt-2 inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#C2410C]"><Flame className="size-5" />{t('ck.streak', { n: streak })}</p>}
+          {done !== 'queued' && (done.left?.length ?? 0) > 0 && <p className="mt-2 text-[14px] text-muted">{t('ph.moved', { c: done.left!.join(', ') })}</p>}
           {done !== 'queued' && done.flags.includes('outside') && <p className="mt-2 text-[13px] text-muted">{t('ck.outside')}</p>}
           <Link to={target ? `/learn/enrolments/${target}` : '/learn'} className="mt-5 block"><Button className="w-full" size="lg">{t('ck.toClass')}</Button></Link>
         </Card>

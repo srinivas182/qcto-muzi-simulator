@@ -17,7 +17,7 @@ type State =
   | { kind: 'unregistered' }
   | { kind: 'problem'; problem: Problem }
   | { kind: 'working'; step: 'where' | 'sending' }
-  | { kind: 'in'; name: string; late: boolean; out: boolean; ping: AttendChallenge['ping']; answered: boolean; help?: AttendChallenge['help'] };
+  | { kind: 'in'; name: string; late: boolean; out: boolean; ping: AttendChallenge['ping']; answered: boolean; help?: AttendChallenge['help']; left?: string[] };
 
 /** What a refusal from the door means, in plain words. */
 function explain(e: unknown): Problem {
@@ -58,11 +58,11 @@ export default function Attend() {
       const ch = await challenge(p);
       const c = action === 'in' ? code : '';
       const signature = await signWith(p.keys, attendMessage(session, ch.nonce, action, c));
-      const r = (await api<{ data: { status: string; first_name: string; checked_out: boolean; late: boolean } }>(`/attend/${session}`, {
+      const r = (await api<{ data: { status: string; first_name: string; checked_out: boolean; late: boolean; left?: string[] } }>(`/attend/${session}`, {
         method: 'POST', body: { device_id: p.deviceId, nonce: ch.nonce, action, code: c, signature, browser_id: browserId(), ...where },
       })).data;
       if (action !== 'out' && 'vibrate' in navigator) navigator.vibrate?.(80);
-      setState({ kind: 'in', name: r.first_name, late: r.late, out: r.checked_out, ping: null, answered: action === 'here' });
+      setState({ kind: 'in', name: r.first_name, late: r.late, out: r.checked_out, ping: null, answered: action === 'here', left: r.left });
     } catch (e) { setState({ kind: 'problem', problem: explain(e) }); }
   }, [challenge, code, session]);
 
@@ -135,6 +135,7 @@ export default function Attend() {
               <>
                 <CircleCheck className="sw-pop mx-auto size-16 text-[#16A34A]" aria-hidden />
                 <p className="text-[20px] font-bold text-ink">{state.out ? t('ph.outDone') : state.name ? t(state.late ? 'ph.inLate' : 'ph.inNamed', { name: state.name }) : t('ph.already')}</p>
+                {!state.out && (state.left?.length ?? 0) > 0 && <p className="text-[14px] font-semibold text-ink">{t('ph.moved', { c: state.left!.join(', ') })}</p>}
                 {!state.out && <p className="text-[14px] text-muted">{t(state.answered ? 'ph.stillThanks' : 'pn.keepOpen')}</p>}
               </>
             )}

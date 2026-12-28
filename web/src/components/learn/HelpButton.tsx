@@ -9,7 +9,7 @@ import { ApiError } from '../../lib/api';
  * to the learner's name until they tap Helped. A short note is optional. `send` posts it (signed-in, or signed by the
  * registered phone on the check-in page).
  */
-export function HelpButton({ open, send }: { open: { at: string; note: string | null } | null | undefined; send: (on: boolean, note: string | null) => Promise<void> }) {
+export function HelpButton({ open, send, label }: { open: { at: string; note: string | null } | null | undefined; send: (on: boolean, note: string | null) => Promise<void>; label?: string }) {
   const { t } = useI18n();
   const [note, setNote] = useState('');
   const [writing, setWriting] = useState(false);
@@ -24,6 +24,7 @@ export function HelpButton({ open, send }: { open: { at: string; note: string | 
   if (open) {
     return (
       <div role="status" className="space-y-1 rounded-xl bg-[#FFF7E6] px-3 py-2 text-[14px] text-[#8A5A00]">
+        {label && <p className="text-[12px] font-semibold">{label}</p>}
         <p className="flex items-center gap-2 font-semibold"><Hand className="size-4" aria-hidden />{t('hlp.waiting')}</p>
         {open.note && <p className="text-[13px]">{open.note}</p>}
         <button type="button" className="text-[13px] font-semibold underline disabled:opacity-50" disabled={busy} onClick={() => void go(false)}>{t('hlp.cancel')}</button>
@@ -32,6 +33,7 @@ export function HelpButton({ open, send }: { open: { at: string; note: string | 
   }
   return (
     <div className="space-y-2">
+      {label && <p className="text-[12px] font-semibold text-muted">{label}</p>}
       {writing ? (
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void go(true); }}>
           <label htmlFor="hlp-note" className="block text-[13px] font-semibold text-ink">{t('hlp.noteLabel')}</label>

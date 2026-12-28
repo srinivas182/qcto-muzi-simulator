@@ -18,7 +18,7 @@ export interface AttendanceRow {
 }
 export interface AttendanceRegister {
   id: string; cohort: { id: string; name: string }; title: string | null; place: 'centre' | 'online'; starts_at: string; ends_at: string;
-  grace_minutes: number; closed: boolean; counts: Record<AttendanceStatus | 'waiting' | 'flagged', number>; rows: AttendanceRow[];
+  grace_minutes: number; closed: boolean; auto_closed?: boolean; closed_at?: string | null; counts: Record<AttendanceStatus | 'waiting' | 'flagged', number>; rows: AttendanceRow[];
   /** The code on screen now (open registers only). */
   now?: { code: string; qr: string; seconds_left: number } | null;
   /** 5c-4 */

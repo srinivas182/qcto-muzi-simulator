@@ -16,4 +16,12 @@ describe('HELP-1 the learner\'s "I need help"', () => {
     fireEvent.click(screen.getByRole('button', { name: "I'm fine now" }));
     await waitFor(() => expect(send).toHaveBeenLastCalledWith(false, null));
   });
+
+  it('ONE-1: names the class the request goes to, waiting or not', () => {
+    const send = vi.fn(async () => undefined);
+    const { rerender } = render(<Providers client={createQueryClient()}><HelpButton open={null} send={send} label="Tech support Dec2026 · 16:56" /></Providers>);
+    expect(screen.getByText('Tech support Dec2026 · 16:56')).toBeInTheDocument();
+    rerender(<Providers client={createQueryClient()}><HelpButton open={{ at: '2027-03-10T08:00:00Z', note: null }} send={send} label="Tech support Dec2026 · 16:56" /></Providers>);
+    expect(screen.getByText('Tech support Dec2026 · 16:56')).toBeInTheDocument();
+  });
 });

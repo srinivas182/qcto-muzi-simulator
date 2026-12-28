@@ -1050,4 +1050,68 @@ final class AttendanceTest extends AccessTestCase
         $this->assertFalse(PhoneKey::verify($pem, 'hello!', $sign('hello')));
         $this->assertFalse(PhoneKey::verify($pem, 'hello', 'short'));
     }
+
+    public function test_one1_one_open_register_per_class_one_class_per_learner_and_forgotten_registers_close_themselves(): void
+    {
+        // One open register per class: a second for the same hours asks first; "replace" closes the open one.
+        $first = (string) $this->open()->assertCreated()->json('data.id');
+        $this->open(['title' => 'Again'])->assertUnprocessable()->assertJsonPath('errors.open.0', "already_open:{$first}");
+        $a = (string) $this->open(['title' => 'Again', 'replace' => true])->assertCreated()->json('data.id');
+        $this->assertTrue((bool) $this->fresh()->getJson($this->url("/attendance-sessions/{$first}"), $this->bearer($this->facilitator))->json('data.closed'));
+        $this->open(['starts_at' => '2027-03-10T13:00:00+02:00', 'ends_at' => '2027-03-10T15:00:00+02:00'])->assertCreated(); // later hours: fine
+
+        // A second class Sipho is also in, with its own register for the same morning.
+        // A second class in another programme (one current enrolment per programme), like Machine Learning beside Technical Support.
+        $sys = ProgrammeVersion::query()->where('status', 'published')->whereHas('programme', fn ($q) => $q->where('code', 'systems-support'))->firstOrFail();
+        $other = app(TenantContext::class)->runAs($this->ubuntu, function () use ($sys): Cohort {
+            $c = Cohort::query()->create(['centre_id' => $this->cohort->centre_id, 'programme_id' => $sys->programme_id, 'programme_version_id' => $sys->id,
+                'name' => 'TS Workshop', 'starts_on' => '2027-03-01', 'join_code' => strtoupper(Str::random(8))]);
+            $c->facilitators()->attach(DB::table('cohort_facilitators')->where('cohort_id', $this->cohort->id)->value('user_id'), ['tenant_id' => $this->ubuntu->id]);
+            Enrolment::query()->create(['learner_id' => $this->sipho[1]->learner_id, 'cohort_id' => $c->id, 'programme_id' => $sys->programme_id,
+                'programme_version_id' => $sys->id, 'licence_pool_id' => $this->sipho[1]->licence_pool_id, 'seat_taken_at' => '2027-03-01 08:00:00', 'status' => 'active']);
+
+            return $c;
+        });
+        $inOther = app(TenantContext::class)->runAs($this->ubuntu, fn () => Enrolment::query()->where('cohort_id', $other->id)->firstOrFail());
+        $b = (string) $this->fresh()->postJson($this->url("/cohorts/{$other->id}/attendance-sessions"), ['starts_at' => '2027-03-10T09:00:00+02:00', 'ends_at' => '2027-03-10T12:00:00+02:00'], $this->bearer($this->facilitator))
+            ->assertCreated()->json('data.id');
+        $at = ['latitude' => -26.2485, 'longitude' => 27.8540];
+
+        // Checked in to A, then to B: moved out of A, told which class, his help request in A taken back.
+        $this->checkIn($this->sipho, ['code' => $this->code($a), 'session_id' => $a] + $at)->assertOk()->assertJsonPath('data.left', []);
+        $this->fresh()->postJson($this->url("/learn/attendance-sessions/{$a}/help"), ['on' => true], $this->bearer($this->sipho[0]))->assertOk();
+        $this->checkIn([$this->sipho[0], $inOther], ['code' => $this->code($b), 'session_id' => $b] + $at)
+            ->assertOk()->assertJsonPath('data.left', ['TS March']);
+        $inA = app(TenantContext::class)->runAs($this->ubuntu, fn () => AttendanceMark::query()->where('session_id', $a)->where('enrolment_id', $this->sipho[1]->id)->firstOrFail());
+        $fresh = fn () => app(TenantContext::class)->runAs($this->ubuntu, fn () => $inA->fresh());
+        $this->assertNotNull($inA->checked_out_at);
+        $this->assertNull($inA->help_at);
+        $this->assertSame('moved_class', $inA->evidence['out']['reason']);
+        $this->assertAudited('attendance.moved_class');
+        // Home shows one class, named, with its start time.
+        $open = $this->fresh()->getJson($this->url('/learn/attendance/still-here'), $this->bearer($this->sipho[0]))->assertOk()->json('data');
+        $this->assertSame([['TS Workshop', $b]], array_map(fn ($o) => [$o['class'], $o['session_id']], $open));
+        $this->assertSame('2027-03-10T07:00:00+00:00', $open[0]['starts_at']);
+        // Back to A: in again there (first time kept), out of B.
+        $this->checkIn($this->sipho, ['code' => $this->code($a), 'session_id' => $a] + $at)->assertOk();
+        $this->assertNull($fresh()?->checked_out_at);
+        $this->assertSame([$a], array_column($this->fresh()->getJson($this->url('/learn/attendance/still-here'), $this->bearer($this->sipho[0]))->json('data'), 'session_id'));
+
+        // Marked present by hand in B: out of A too.
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$b}/marks"), ['enrolment_id' => $inOther->id, 'status' => 'present', 'reason' => 'Came to the workshop'], $this->bearer($this->facilitator))->assertOk();
+        $this->assertNotNull($fresh()?->checked_out_at);
+
+        // Forgotten registers close themselves 30 minutes after their end: the rest absent, shown as closed automatically.
+        $thandi = $this->enrolled('Thandi');
+        Carbon::setTestNow('2027-03-10 10:20:00'); // 12:20, only 20 minutes after the end
+        $this->artisan('attendance:auto-close')->expectsOutputToContain('0 registers closed')->assertSuccessful();
+        Carbon::setTestNow('2027-03-10 10:31:00');
+        $this->artisan('attendance:auto-close')->expectsOutputToContain('2 registers closed')->assertSuccessful();
+        $reg = $this->fresh()->getJson($this->url("/attendance-sessions/{$a}"), $this->bearer($this->facilitator))->assertOk();
+        $reg->assertJsonPath('data.closed', true)->assertJsonPath('data.auto_closed', true);
+        $row = collect($reg->json('data.rows'))->firstWhere('enrolment_id', $thandi[1]->id);
+        $this->assertSame('absent', $row['status']);
+        $this->assertStringContainsString('closed automatically', (string) $row['reason']);
+        $this->assertAudited('attendance.closed');
+    }
 }
