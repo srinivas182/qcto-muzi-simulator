@@ -8,7 +8,7 @@ import { API_BASE, api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { blobToDataUrl, compressPhoto } from '../../lib/photo';
 import { signingLocation, type SigningLocation } from '../../lib/signingLocation';
-import { flushPractical, noSignal, queue, waiting } from '../../lib/practicalOutbox';
+import { flushPractical, noSignal, queue, waitingCount } from '../../lib/practicalOutbox';
 import { HelpFlag } from '../../components/attendance/HelpFlag';
 import { HelpBar } from '../../components/attendance/HelpBar';
 
@@ -44,7 +44,7 @@ export default function Practical() {
   const [place, setPlace] = useState<SigningLocation | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [left, setLeft] = useState(() => waiting(id).length);
+  const [left, setLeft] = useState(() => waitingCount(id));
   const camera = useRef<HTMLInputElement>(null);
   const task = b?.tasks.find((x) => x.id === b.task_id) ?? null;
   const academy = task?.academy ?? [];
@@ -52,12 +52,18 @@ export default function Practical() {
   const checks = ticks.length === items.length ? ticks : items.map(() => false); // a new task starts unticked
 
   useEffect(() => { void signingLocation(6000).then(setPlace); }, []);
-  const refresh = () => { setLeft(waiting(id).length); void qc.invalidateQueries({ queryKey: key }); };
+  const refresh = () => { setLeft(waitingCount(id)); void qc.invalidateQueries({ queryKey: key }); };
   useEffect(() => {
-    const on = () => void flushPractical().then(refresh);
+    const on = () => void flushPractical().then(() => { setLeft(waitingCount(id)); void qc.invalidateQueries({ queryKey: ['practical', id] }); });
     window.addEventListener('online', on);
-    return () => window.removeEventListener('online', on);
-  });
+    // Varad, 28 Dec 2026: the "online" event can come before the network works, so also try every 10 seconds while
+    // something waits, and when the page opens or comes back to the front.
+    const timer = window.setInterval(() => { if (waitingCount(id) > 0) on(); }, 10_000);
+    const front = () => { if (document.visibilityState === 'visible' && waitingCount(id) > 0) on(); };
+    document.addEventListener('visibilitychange', front);
+    if (waitingCount(id) > 0) on();
+    return () => { window.removeEventListener('online', on); window.clearInterval(timer); document.removeEventListener('visibilitychange', front); };
+  }, [id, qc]);
 
   const setTask = useMutation({
     mutationFn: (task_id: string) => api<{ data: PracticalBoard }>(`/attendance-sessions/${id}/practical/task`, { method: 'PUT', body: { task_id: task_id || null } }),
@@ -89,7 +95,7 @@ export default function Practical() {
         if (!noSignal(e)) throw e;
         queue({ kind: 'photo', session: id, client_id, image: preview, taken_at: taken, place: where(p) });
         setShots((s) => [...s, { client_id, preview, flags: [] }]);
-        setLeft(waiting(id).length);
+        setLeft(waitingCount(id));
       }
     } catch (e) {
       setError(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('prc.photoFail'));
@@ -115,7 +121,7 @@ export default function Practical() {
     } catch (e) {
       if (noSignal(e)) {
         queue({ kind: 'record', session: id, client_id: body.client_id, body });
-        setLeft(waiting(id).length);
+        setLeft(waitingCount(id));
         toast(t('prc.queued'));
         setPicked([]); setNote(''); setShots([]);
       } else setError(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'));

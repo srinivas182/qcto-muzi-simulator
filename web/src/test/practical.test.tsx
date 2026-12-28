@@ -82,10 +82,33 @@ describe('PE-1a practical work in the live class', () => {
     shot();
     expect(await screen.findByLabelText('On this phone, not sent yet')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save for 1' }));
-    expect(await screen.findByText('2 saved on this phone, waiting for signal')).toBeInTheDocument();
+    expect(await screen.findByText('1 saved on this phone, waiting for signal')).toBeInTheDocument(); // one learner's record (its photo is part of it)
     const q = JSON.parse(localStorage.getItem('sw.practical.outbox') ?? '[]') as { kind: string; body?: { photo_client_ids: string[] } }[];
     expect(q.map((x) => x.kind)).toEqual(['photo', 'record']);
     expect(q[1]!.body!.photo_client_ids).toHaveLength(1);
+  });
+
+  it('what waits is sent by itself once the network works (no Send now), and a busy server keeps it', async () => {
+    localStorage.setItem('sw.practical.outbox', JSON.stringify([
+      { kind: 'photo', session: S, client_id: 'ph1', image: 'data:image/jpeg;base64,/9j/', taken_at: '2027-03-10T07:30:00Z', place: {} },
+      { kind: 'record', session: S, client_id: 'r1', body: { enrolment_ids: ['e1'], status: 'done', client_id: 'r1', photo_client_ids: ['ph1'] } },
+      { kind: 'record', session: S, client_id: 'r2', body: { enrolment_ids: ['e2'], status: 'done', client_id: 'r2' } },
+    ]));
+    let busy = true;
+    const sent: string[] = [];
+    mockApi({
+      [`/attendance-sessions/${S}/practical`]: { data: board() },
+      [`/attendance-sessions/${S}/practical/photos`]: () => (busy ? new Response('{}', { status: 503 }) : (sent.push('photo'), { data: { id: 'p1', flags: [] } })),
+      [`/attendance-sessions/${S}/practical/records`]: () => { sent.push('record'); return { data: board() }; },
+    }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    expect(await screen.findByText('2 saved on this phone, waiting for signal')).toBeInTheDocument(); // two learners, not three files
+    // The server was busy (503): nothing dropped.
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('sw.practical.outbox') ?? '[]')).toHaveLength(3));
+    busy = false;
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(sent).toEqual(['photo', 'record', 'record']));
+    await waitFor(() => expect(screen.queryByText(/saved on this phone/)).toBeNull());
   });
 
   it('the register has a Practical work button', async () => {
