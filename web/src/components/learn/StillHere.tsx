@@ -6,8 +6,9 @@ import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { signingLocation } from '../../lib/signingLocation';
 import { NotifyCard } from './NotifyCard';
+import { HelpButton } from './HelpButton';
 
-type Open = { session_id: string; class: string; ping: { id: string; until: string } | null; answered: boolean };
+type Open = { session_id: string; class: string; ping: { id: string; until: string } | null; answered: boolean; help?: { at: string; note: string | null } | null };
 
 /**
  * Varad, 25 Dec 2026: the facilitator's "I'm still here" check, for learners who checked in by signing in (the
@@ -57,7 +58,13 @@ export function StillHere() {
       </Card>
     );
   }
-  const notify = inClass ? <NotifyCard compact save={async (on, sub, endpoint) => { await api('/learn/push', { method: 'POST', body: { on, endpoint, ...(sub ? { keys: sub.keys } : {}) } }); }} /> : null;
+  const first = q.data?.data[0];
+  const notify = inClass && first ? (
+    <div className="space-y-3">
+      <HelpButton open={first.help} send={async (on, note) => { qc.setQueryData(['still-here'], await api<{ data: Open[] }>(`/learn/attendance-sessions/${first.session_id}/help`, { method: 'POST', body: { on, note } })); }} />
+      <NotifyCard compact save={async (on, sub, endpoint) => { await api('/learn/push', { method: 'POST', body: { on, endpoint, ...(sub ? { keys: sub.keys } : {}) } }); }} />
+    </div>
+  ) : null;
   if (done) return <div className="space-y-3"><p role="status" className="flex items-center gap-2 rounded-xl bg-[#E6F6F1] px-3 py-2 text-[14px] text-[#0B7A5C]"><CircleCheck className="size-4" />{t('ph.stillThanks')}</p>{notify}</div>;
   return notify;
 }

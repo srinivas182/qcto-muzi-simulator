@@ -8,6 +8,7 @@ import { QrCode } from '../../components/cohorts/QrCode';
 import { API_BASE, api, ApiError, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { useSession } from '../../lib/session';
+import { HelpFlag } from '../../components/attendance/HelpFlag';
 import { signingLocation } from '../../lib/signingLocation';
 import { PhoneDecision } from '../../components/cohorts/PhoneDecision';
 
@@ -224,7 +225,7 @@ function LiveRegister({ id }: { id: string }) {
           <Card className="p-0">
             <ul className="divide-y divide-line">
               {r.rows.length === 0 && <li className="p-5 text-center text-[14px] text-muted">{t('at.noLearners')}</li>}
-              {r.rows.map((row) => <Row key={row.enrolment_id} row={row} onEdit={() => setEditing(row)} />)}
+              {[...r.rows].sort((a, c) => Number(!!c.help) - Number(!!a.help)).map((row) => <Row key={row.enrolment_id} session={id} row={row} onEdit={() => setEditing(row)} />)}
             </ul>
           </Card>
         </div>
@@ -234,7 +235,7 @@ function LiveRegister({ id }: { id: string }) {
   );
 }
 
-function Row({ row, onEdit }: { row: AttendanceRow; onEdit: () => void }) {
+function Row({ session, row, onEdit }: { session: string; row: AttendanceRow; onEdit: () => void }) {
   const { t } = useI18n();
   const tone = row.status === 'present' ? 'success' : row.status === 'late' ? 'warning' : row.status === 'absent' ? 'danger' : 'neutral';
   return (
@@ -252,6 +253,7 @@ function Row({ row, onEdit }: { row: AttendanceRow; onEdit: () => void }) {
           {row.flags.includes('not_registered') && <span className="inline-flex items-center gap-1 text-[#8A5A00]"><Smartphone className="size-3" />{t('atp.flagNotRegistered')}</span>}
           {row.flags.includes('same_phone') && <span className="inline-flex items-center gap-1 text-[#B42328]"><TriangleAlert className="size-3" />{t('atp.flagSamePhone')}</span>}
           {row.flags.includes('missed_check') && <span className="inline-flex items-center gap-1 text-[#B42328]"><Hand className="size-3" />{t('atp.flagMissed', { n: row.missed ?? 1 })}</span>}
+          {row.help && <HelpFlag session={session} mark={row.mark_id} help={row.help} refresh={['attendance', session]} />}
           {(row.reached ?? []).length > 0 && <span className="inline-flex items-center gap-1 text-brand"><Bell className="size-3" />{t('atp.pnReached', { how: (row.reached ?? []).map((h) => t(`atp.pnBy.${h}`)).join(' + ') })}</span>}
           {row.checked_out_at && <span className={cx('inline-flex items-center gap-1', row.flags.includes('left_early') && 'text-[#8A5A00]')}><LogOut className="size-3" />{t(row.flags.includes('left_early') ? 'atp.leftEarly' : 'atp.out', { time: time(row.checked_out_at) })}</span>}
           {row.source === 'manual' && row.reason && <span>{t('at.byHand', { reason: row.reason })}</span>}

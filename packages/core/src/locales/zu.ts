@@ -6439,7 +6439,7 @@ const zu: Messages = {
   'prs.lead': "Thumela isimulator esihambisana nomsebenzi wanamuhla. Kungukuzijwayeza komfundi, akubona ubufakazi: ubufakazi umsebenzi wangempela ongenhla.",
   'prs.sim': "Isimulator",
   'prs.already': "Sekuthunyelwe kubafundi abangu-{n} balesi sigaba.",
-  'prs.toNotYet': "Thumela kulabo abangakafiki ({n})",
+  'prs.toNotYet': "Thumela kulabo abadinga ukuzijwayeza okwengeziwe ({n})",
   'prs.toClass': "Thumela kulo lonke ikilasi",
   'prs.sent': "Kuthunyelwe kubafundi abangu-{n}",
   'prs.patterns': "Ukuhlolwa komsebenzi osebenzayo (izinsuku ezingu-{n} zokugcina)",
@@ -6537,6 +6537,16 @@ const zu: Messages = {
   'prt.added': "Umsebenzi wengeziwe: ngumsebenzi wanamuhla",
   'prt.saved': "Umsebenzi ugciniwe",
   'prt.retired': "Umsebenzi uhoxisiwe",
+  'hlp.ask': "Ngidinga usizo",
+  'hlp.noteLabel': "Udinga usizo ngani? (akuphoqelekile)",
+  'hlp.notePh': "Isibonelo: ikhebula alingeni",
+  'hlp.send': "Cela usizo",
+  'hlp.waiting': "Umqondisi wakho uyabona ukuthi udinga usizo.",
+  'hlp.cancel': "Sengilungile manje",
+  'atp.needsHelp': "Udinga usizo · emizuzwini engu-{n} edlule",
+  'atp.helped': "Usiziwe",
+  'prs.toAbsent': "Thumela kulabo abangekho namuhla ({n})",
+  'prs.toNotYetHint': "\"Badinga ukuzijwayeza okwengeziwe\": abafundi abaqoshwe namuhla njengokuthi Akukabi, Hhayi namuhla noma Kwenziwe ngosizo. Akekho othola isilingisi esifanayo kabili.",
 };
 
 export default zu;

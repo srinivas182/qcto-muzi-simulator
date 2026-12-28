@@ -36,6 +36,14 @@ export function localeParts(): Plugin {
     load(id) {
       if (!id.startsWith(`\0${PREFIX}`)) return undefined;
       const [lang, part] = id.slice(PREFIX.length + 1).split('/') as [string, LocalePart | 'nohq' | 'base' | 'code'];
+      // 28 Dec 2026: every menu path (from nav.<id> keys), for the access guard, without the menu labels themselves.
+      if (lang === 'en' && (part as string) === 'navpaths') {
+        const file = `${dir}en.ts`;
+        this.addWatchFile(file);
+        const paths = readFileSync(file, 'utf8').split('\n').map((l) => LINE.exec(l)?.[1]).filter((k): k is string => !!k && k.startsWith('nav.') && !k.startsWith('nav.top.'))
+          .map((k) => '/' + k.slice(4).replace(/\./g, '/'));
+        return `export default ${JSON.stringify(paths)};`;
+      }
       // 'en/nohq' (B1): English ships in the app shell without the HQ studio text, which loads with HQ screens,
       // and without the coding workbench's text, which loads with the workbench ('en/code', P2a-2).
       if (!/^[a-z]{2}$/.test(lang) || (part !== 'nohq' && part !== 'base' && part !== 'code' && !LOCALE_PARTS.includes(part))) return undefined;

@@ -4,15 +4,11 @@ import { activeItem } from '@simuwork/core';
 import { useI18n } from '../lib/i18n';
 import { useSession } from '../lib/session';
 import type { Session } from '@simuwork/core';
-import en from 'virtual:locale/en/base'; // nav.* keys are in the learner part
+import navPaths from 'virtual:locale/en/navpaths'; // every nav.<id> key as a path (labels load with their part)
 import { ComingSoon, NoAccess, NotFound } from './states';
 
 /** Every menu path the platform knows, derived from nav.<id> (id "admin.roles" → "/admin/roles"). */
-export const KNOWN_PATHS = new Set(
-  Object.keys(en)
-    .filter((k) => k.startsWith('nav.'))
-    .map((k) => '/' + k.slice(4).replace(/\./g, '/')),
-);
+export const KNOWN_PATHS = new Set<string>(navPaths);
 
 /** Shows a page only if it is in the person's menu (the API enforces the same rule). */
 export function AccessGuard({ session, children }: { session: Session; children?: ReactNode }) {

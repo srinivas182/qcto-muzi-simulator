@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Attendance\Attendance;
+use App\Attendance\ClassHelp;
 use App\Attendance\PhoneAttendance;
 use App\Attendance\StillHereNotices;
 use App\Documents\SigningEvidence;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceDevice;
+use App\Models\AttendanceMark;
 use App\Models\AttendanceSession;
 use App\Models\Cohort;
 use App\Models\Enrolment;
@@ -20,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -179,6 +182,38 @@ final class PhoneController extends Controller
         }
 
         return response()->json(['data' => ['on' => StillHereNotices::on($learner, $data['endpoint'])]]);
+    }
+
+    /** HELP-1, signed-in learner (checked in or marked present): "I need help", or take it back. */
+    public function learnerHelp(Request $request, AttendanceSession $session, ClassHelp $help): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean'], 'note' => ['nullable', 'string', 'max:160']]);
+        $learner = $this->learner($request);
+        $mark = AttendanceMark::query()->where('session_id', $session->id)->whereIn('enrolment_id', Enrolment::query()->where('learner_id', $learner->id)->select('id'))->first()
+            ?? throw ValidationException::withMessages(['help' => 'Check in first (or ask your facilitator to mark you present), then ask for help.']);
+        $data['on'] ? $help->ask($mark, $session, $data['note'] ?? null, $this->actor($request)) : $help->cancel($mark);
+
+        return response()->json(['data' => PhoneAttendance::stillHereFor($this->actor($request))]);
+    }
+
+    /** HELP-1, public: the registered phone asks for help (signed, like check-in). */
+    public function phoneHelp(Request $request, string $session): JsonResponse
+    {
+        $data = $request->validate([
+            'device_id' => ['required', 'uuid'], 'nonce' => ['required', 'string', 'size:32'], 'signature' => ['required', 'string', 'max:120'],
+            'on' => ['required', 'boolean'], 'note' => ['nullable', 'string', 'max:160'],
+        ]);
+
+        return response()->json(['data' => ['help' => $this->phones->helpFromPhone($this->session($session), $data)]]);
+    }
+
+    /** HELP-1, facilitator: the learner was helped. */
+    public function helped(Request $request, AttendanceSession $session, AttendanceMark $mark, ClassHelp $help): JsonResponse
+    {
+        abort_unless($mark->session_id === $session->id, 404);
+        $help->helped($mark, $this->actor($request));
+
+        return response()->json(['data' => Attendance::register($session->refresh()->load('cohort')) + ['now' => Attendance::current($session)]]);
     }
 
     /** PUSH-1, academy admin: WhatsApp or SMS to learners who did not answer a check (each message costs). */

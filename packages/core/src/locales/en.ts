@@ -6437,7 +6437,7 @@ const en = {
   'prs.lead': "Send the simulator that matches today's task. It is practice for the learner, not the evidence: the evidence is the real work above.",
   'prs.sim': "Simulator",
   'prs.already': "Already sent to {n} learner(s) of this class.",
-  'prs.toNotYet': "Send to those not there yet ({n})",
+  'prs.toNotYet': "Send to those who need more practice ({n})",
   'prs.toClass': "Send to the whole class",
   'prs.sent': "Sent to {n} learner(s)",
   'prs.patterns': "Practical work checks (last {n} days)",
@@ -6535,6 +6535,16 @@ const en = {
   'prt.added': "Task added: it is today's task",
   'prt.saved': "Task saved",
   'prt.retired': "Task retired",
+  'hlp.ask': "I need help",
+  'hlp.noteLabel': "What do you need help with? (optional)",
+  'hlp.notePh': "For example: the cable won't click",
+  'hlp.send': "Ask for help",
+  'hlp.waiting': "Your facilitator can see you need help.",
+  'hlp.cancel': "I'm fine now",
+  'atp.needsHelp': "Needs help · {n} min ago",
+  'atp.helped': "Helped",
+  'prs.toAbsent': "Send to those absent today ({n})",
+  'prs.toNotYetHint': "\"Need more practice\": learners recorded today as Not yet, Not today or Done with help. Nobody gets the same simulator twice.",
 } as const;
 
 export type MessageKey = keyof typeof en;

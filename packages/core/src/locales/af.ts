@@ -6439,7 +6439,7 @@ const af: Messages = {
   'prs.lead': "Stuur die simulator wat by vandag se taak pas. Dit is oefening vir die leerder, nie die bewys nie: die bewys is die regte werk hierbo.",
   'prs.sim': "Simulator",
   'prs.already': "Reeds na {n} leerder(s) van hierdie klas gestuur.",
-  'prs.toNotYet': "Stuur aan dié wat nog nie daar is nie ({n})",
+  'prs.toNotYet': "Stuur aan dié wat meer oefening nodig het ({n})",
   'prs.toClass': "Stuur aan die hele klas",
   'prs.sent': "Na {n} leerder(s) gestuur",
   'prs.patterns': "Kontroles van praktiese werk (laaste {n} dae)",
@@ -6537,6 +6537,16 @@ const af: Messages = {
   'prt.added': "Taak bygevoeg: dit is vandag se taak",
   'prt.saved': "Taak gestoor",
   'prt.retired': "Taak teruggetrek",
+  'hlp.ask': "Ek het hulp nodig",
+  'hlp.noteLabel': "Waarmee het jy hulp nodig? (opsioneel)",
+  'hlp.notePh': "Byvoorbeeld: die kabel klik nie",
+  'hlp.send': "Vra vir hulp",
+  'hlp.waiting': "Jou fasiliteerder sien jy het hulp nodig.",
+  'hlp.cancel': "Ek is nou reg",
+  'atp.needsHelp': "Het hulp nodig · {n} min gelede",
+  'atp.helped': "Gehelp",
+  'prs.toAbsent': "Stuur aan dié wat vandag afwesig is ({n})",
+  'prs.toNotYetHint': "\"Meer oefening nodig\": leerders wat vandag as Nog nie, Nie vandag nie of Gedoen met hulp aangeteken is. Niemand kry dieselfde simulator twee keer nie.",
 };
 
 export default af;

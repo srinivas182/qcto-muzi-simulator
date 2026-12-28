@@ -819,11 +819,16 @@ final class AttendanceTest extends AccessTestCase
         $board = $this->fresh()->putJson($this->url("{$base}/task"), ['task_id' => $task->id], $this->bearer($this->facilitator))->assertOk();
         $this->assertContains($sim->id, array_column($board->json('data.practice'), 'id'));
         $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'not_yet'], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('to');
+        // Varad, 28 Dec: everyone listed is here, so "absent today" has nobody; Lerato joins the list and is absent.
+        $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'absent'], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('to');
+        $lerato = $this->enrolled('Lerato');
+        $this->fresh()->getJson($this->url($base), $this->bearer($this->facilitator))->assertJsonPath('data.absent', 1);
+        $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'absent'], $this->bearer($this->facilitator))->assertCreated()->assertJsonPath('sent', 1);
         $this->fresh()->postJson($this->url("{$base}/records"), ['enrolment_ids' => [$thandi[1]->id], 'status' => 'not_yet', 'note' => 'Cables loose'] + $at, $this->bearer($this->facilitator))->assertCreated()
             ->assertJsonPath('data.not_there_yet', 1);
 
         $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'not_yet'], $this->bearer($this->facilitator))->assertCreated()->assertJsonPath('sent', 1);
-        $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'class'], $this->bearer($this->facilitator))->assertCreated()->assertJsonPath('sent', 1); // Thandi already has it
+        $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => $sim->id, 'to' => 'class'], $this->bearer($this->facilitator))->assertCreated()->assertJsonPath('sent', 1); // Thandi and Lerato already have it
         $this->fresh()->postJson($this->url("{$base}/practice"), ['activity_id' => (string) Str::uuid(), 'to' => 'class'], $this->bearer($this->facilitator))->assertUnprocessable();
         $this->assertAudited('practical.practice_sent');
         $mine = $this->fresh()->getJson($this->url('/learn/practical'), $this->bearer($thandi[0]))->assertOk();
@@ -929,6 +934,58 @@ final class AttendanceTest extends AccessTestCase
         $after = $this->fresh()->patchJson($this->url("{$base}/tasks/{$own['id']}"), ['retire' => true], $this->bearer($this->facilitator))->assertOk()->json('data');
         $this->assertNotContains($own['id'], array_column($after['tasks'], 'id'));
         $this->assertNull($after['task_id']);
+    }
+
+    /** HELP-1: "I need help" from a learner who is checked in or marked present; the facilitator sees it and taps Helped. */
+    public function test_help1_a_learner_asks_for_help_and_the_facilitator_sees_it_and_marks_helped(): void
+    {
+        $id = (string) $this->open()->json('data.id');
+        $thandi = $this->enrolled('Thandi');
+        $help = fn (array $who, array $body) => $this->fresh()->postJson($this->url("/learn/attendance-sessions/{$id}/help"), $body, $this->bearer($who[0]));
+
+        // Not checked in: asked to check in first.
+        $help($thandi, ['on' => true])->assertUnprocessable()->assertJsonValidationErrors('help');
+        // Checked in: asks, with a note; asking again keeps one open request.
+        $this->checkIn($this->sipho, ['code' => $this->code($id), 'latitude' => -26.2485, 'longitude' => 27.8540])->assertOk();
+        $help($this->sipho, ['on' => true, 'note' => 'The cable will not click'])->assertOk()->assertJsonPath('data.0.help.note', 'The cable will not click');
+        $help($this->sipho, ['on' => true])->assertOk()->assertJsonPath('data.0.help_left', 4);
+        $this->assertAudited('attendance.help_asked');
+        // Marked present by hand: may ask too (no "still here" check for them).
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/marks"), ['enrolment_id' => $thandi[1]->id, 'status' => 'present', 'reason' => 'Phone battery flat'], $this->bearer($this->facilitator))->assertOk();
+        $help($thandi, ['on' => true])->assertOk()->assertJsonPath('data.0.ping', null)->assertJsonPath('data.0.help.note', null);
+
+        // The facilitator sees both on the register and on Practical work, and taps Helped.
+        $rows = collect($this->fresh()->getJson($this->url("/attendance-sessions/{$id}"), $this->bearer($this->facilitator))->json('data.rows'))->keyBy('name');
+        $this->assertSame('The cable will not click', $rows['Sipho Ndlovu']['help']['note']);
+        $this->assertNotNull($rows['Thandi Ndlovu']['help']);
+        $board = collect($this->fresh()->getJson($this->url("/attendance-sessions/{$id}/practical"), $this->bearer($this->facilitator))->json('data.learners'))->keyBy('name');
+        $this->assertNotNull($board['Sipho Ndlovu']['help']);
+        $mark = (string) $board['Sipho Ndlovu']['mark_id'];
+        $after = $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/help/{$mark}/done"), [], $this->bearer($this->facilitator))->assertOk()->json('data.rows');
+        $this->assertNull(collect($after)->firstWhere('name', 'Sipho Ndlovu')['help']);
+        $this->assertAudited('attendance.helped');
+        // A learner cannot mark someone helped; Thandi takes hers back herself.
+        $this->fresh()->postJson($this->url("/attendance-sessions/{$id}/help/{$mark}/done"), [], $this->bearer($thandi[0]))->assertForbidden();
+        $help($thandi, ['on' => false])->assertOk()->assertJsonPath('data.0.help', null);
+
+        // Up to 5 per class.
+        for ($i = 0; $i < 4; $i++) {
+            $help($this->sipho, ['on' => true])->assertOk();
+            $help($this->sipho, ['on' => false])->assertOk();
+        }
+        $help($this->sipho, ['on' => true])->assertUnprocessable()->assertJsonValidationErrors('help');
+
+        // The registered phone asks from the check-in page, signed; a forged request is refused.
+        $lerato = $this->enrolled('Lerato');
+        $phone = $this->phone($lerato);
+        $this->door($id, $phone, 'in')->assertOk();
+        $nonce = (string) $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->json('data.nonce');
+        [, $other] = $this->phoneKey();
+        $this->fresh()->postJson($this->url("/attend/{$id}/help"), ['device_id' => $phone[0], 'nonce' => $nonce, 'on' => true, 'signature' => $other(PhoneKey::message($id, $nonce, 'help'))])->assertUnprocessable()->assertJsonValidationErrors('signature');
+        $nonce = (string) $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->json('data.nonce');
+        $this->fresh()->postJson($this->url("/attend/{$id}/help"), ['device_id' => $phone[0], 'nonce' => $nonce, 'on' => true, 'note' => 'Stuck on step 2', 'signature' => ($phone[1])(PhoneKey::message($id, $nonce, 'help'))])
+            ->assertOk()->assertJsonPath('data.help.note', 'Stuck on step 2');
+        $this->fresh()->postJson($this->url("/attend/{$id}/challenge"), ['device_id' => $phone[0]])->assertJsonPath('data.help.note', 'Stuck on step 2');
     }
 
     public function test_pe2b_the_academy_adds_its_own_checklist_items_and_they_must_be_met(): void

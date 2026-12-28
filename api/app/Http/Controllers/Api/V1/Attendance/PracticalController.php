@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Attendance\Attendance;
+use App\Attendance\ClassHelp;
 use App\Attendance\PracticalEvidence;
 use App\Attendance\PracticalPatterns;
 use App\Attendance\PracticalReplies;
@@ -127,7 +128,7 @@ final class PracticalController extends Controller
     public function practice(Request $request, AttendanceSession $session): JsonResponse
     {
         $this->mine($request, $session);
-        $data = $request->validate(['activity_id' => ['required', 'uuid'], 'to' => ['required', Rule::in(['class', 'not_yet'])]]);
+        $data = $request->validate(['activity_id' => ['required', 'uuid'], 'to' => ['required', Rule::in(['class', 'not_yet', 'absent'])]]);
         $n = app(PracticeAfterClass::class)->send($session, $data['activity_id'], $data['to'], $this->user($request));
 
         return response()->json(['data' => $this->board($session, $this->user($request)), 'sent' => $n], 201);
@@ -186,6 +187,7 @@ final class PracticalController extends Controller
             'learners' => Attendance::roll($session)->map(fn ($e) => [
                 'enrolment_id' => $e->id, 'name' => $e->learner->fullName(),
                 'present' => isset($present[$e->id]) ? ($present[$e->id]->source === 'learner' ? 'checked_in' : 'by_hand') : null,
+                'mark_id' => $present[$e->id]->id ?? null, 'help' => ClassHelp::open($present[$e->id] ?? null), // HELP-1
                 'records' => ($records[$e->id] ?? collect())->map(fn (PracticalRecord $r) => [
                     'id' => $r->id, 'status' => $r->status, 'note' => $r->note, 'try' => $r->try, 'flags' => $r->flags, 'task_id' => $r->assessment_task_id,
                     'checklist' => $r->ticks(), 'photo_ids' => $r->photos->pluck('id')->all(), 'by' => $r->recorder?->name, 'at' => $r->created_at->toIso8601String(),
@@ -194,7 +196,7 @@ final class PracticalController extends Controller
                 ])->values()->all(),
             ])->sortBy('name')->values()->all(),
             'photos' => $photos->map(fn (PracticalPhoto $p) => self::photoOut($p))->all(),
-            'practice' => PracticeAfterClass::matching($session), 'not_there_yet' => count(PracticeAfterClass::notThereYet($session)),
+            'practice' => PracticeAfterClass::matching($session), 'not_there_yet' => count(PracticeAfterClass::notThereYet($session)), 'absent' => count(PracticeAfterClass::absent($session)), // 28 Dec: Varad
         ];
     }
 

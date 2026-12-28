@@ -130,6 +130,7 @@ final class PhoneAttendance
             'nonce' => $nonce, 'checked_in' => $mark !== null && $mark->source === 'learner' && $mark->checked_in_at !== null,
             'checked_out' => $mark?->checked_out_at !== null, 'ping' => $ping === null ? null : ['id' => $ping['id'], 'until' => $ping['until']],
             'answered' => $ping !== null && in_array($ping['id'], $mark->confirmations ?? [], true), 'closed' => $session->closed_at !== null,
+            'help' => ClassHelp::open($mark), // HELP-1
         ];
     }
 
@@ -256,15 +257,18 @@ final class PhoneAttendance
     public static function stillHereFor(User $user): array
     {
         $enrolments = Enrolment::query()->whereIn('learner_id', Learner::query()->where('user_id', $user->id)->select('id'))->pluck('id');
-        $marks = AttendanceMark::query()->whereIn('enrolment_id', $enrolments)->where('source', 'learner')->whereIn('status', ['present', 'late'])
-            ->whereNotNull('checked_in_at')->whereNull('checked_out_at')->where('checked_in_at', '>', now()->subHours(12))->get();
-        $sessions = AttendanceSession::query()->with('cohort:id,name')->whereIn('id', $marks->pluck('session_id'))->whereNull('closed_at')->where('ends_at', '>', now())->get()->keyBy('id');
+        // Checked in by themselves, or (HELP-1) marked present by hand: both may ask for help; only the first get the check.
+        $marks = AttendanceMark::query()->whereIn('enrolment_id', $enrolments)->whereIn('status', ['present', 'late'])->whereNull('checked_out_at')
+            ->where(fn ($q) => $q->where(fn ($l) => $l->where('source', 'learner')->whereNotNull('checked_in_at')->where('checked_in_at', '>', now()->subHours(12)))->orWhere('source', 'manual'))->get();
+        $sessions = AttendanceSession::query()->with('cohort:id,name')->whereIn('id', $marks->pluck('session_id'))->whereNull('closed_at')->where('ends_at', '>', now())
+            ->where('starts_at', '>', now()->subHours(12))->get()->keyBy('id');
 
         return $marks->filter(fn (AttendanceMark $m) => $sessions->has($m->session_id))->map(function (AttendanceMark $m) use ($sessions): array {
             $s = $sessions[$m->session_id];
-            $ping = self::openPing($s);
+            $ping = $m->source === 'learner' ? self::openPing($s) : null;
 
-            return ['session_id' => $s->id, 'class' => $s->cohort->name, 'ping' => $ping, 'answered' => $ping !== null && in_array($ping['id'], $m->confirmations ?? [], true)];
+            return ['session_id' => $s->id, 'class' => $s->cohort->name, 'ping' => $ping, 'answered' => $ping !== null && in_array($ping['id'], $m->confirmations ?? [], true),
+                'help' => ClassHelp::open($m), 'help_left' => ClassHelp::MAX_PER_CLASS - $m->help_count];
         })->values()->all();
     }
 
@@ -369,6 +373,28 @@ final class PhoneAttendance
         $notices->unsubscribe($learner, $data['endpoint']);
 
         return false;
+    }
+
+    /**
+     * HELP-1: the registered phone asks for help (or takes it back), signed like check-in.
+     *
+     * @param  array{device_id: string, nonce: string, signature: string, on: bool, note?: string|null}  $data
+     * @return array{at: string, note: string|null}|null
+     */
+    public function helpFromPhone(AttendanceSession $session, array $data): ?array
+    {
+        [$device, $enrolment] = $this->who($session, $data['device_id']);
+        if (Cache::pull("attend:n:{$data['nonce']}") !== "{$session->id}|{$device->id}") {
+            throw ValidationException::withMessages(['nonce' => 'expired']);
+        }
+        if (! PhoneKey::verify($device->public_key, PhoneKey::message($session->id, $data['nonce'], $data['on'] ? 'help' : 'help-off'), $data['signature'])) {
+            throw ValidationException::withMessages(['signature' => 'This phone could not prove it is the registered phone.']);
+        }
+        $mark = AttendanceMark::query()->where('session_id', $session->id)->where('enrolment_id', $enrolment->id)->first()
+            ?? throw ValidationException::withMessages(['help' => 'Check in first (or ask your facilitator to mark you present), then ask for help.']);
+        $help = app(ClassHelp::class);
+
+        return ClassHelp::open($data['on'] ? $help->ask($mark, $session, $data['note'] ?? null, null) : $help->cancel($mark));
     }
 
     /**
