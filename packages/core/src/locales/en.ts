@@ -6300,7 +6300,7 @@ const en = {
   'prc.sendNow': "Send now",
   'prc.task': "Today's practical task",
   'prc.chooseTask': "Choose the task",
-  'prc.noTasks': "This programme has no practical tasks to observe yet.",
+  'prc.noTasks': "No practical tasks for this programme yet. They are filled in from the curriculum at the next platform update. If this stays empty, ask HQ.",
   'prc.locOn': "Location on (±{m} m). Each record is stamped with place, date, time, IP and device.",
   'prc.locOff': "Location is off. Records will be flagged \"no location\". Turn it on in the browser for this site.",
   'prc.pickAll': "Select everyone here",

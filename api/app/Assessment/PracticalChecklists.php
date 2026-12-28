@@ -19,6 +19,8 @@ use Illuminate\Support\Str;
  * curriculum (the module's observation criteria, else its outcomes), never written by AI, and each task is linked to
  * the module's outcome codes. They go live marked "from the curriculum, waiting for an expert's review": nobody is
  * recorded as having reviewed them. Running it again only adds what is missing; nothing existing is changed.
+ * 28 Dec 2026: a workplace guide (duty areas, no QCTO module codes) gets one checklist per duty area, so every class
+ * has practical tasks to observe.
  */
 final class PracticalChecklists
 {
@@ -37,14 +39,17 @@ final class PracticalChecklists
     {
         return $this->context->runAs(null, function () use ($version, $actor, $dryRun): array {
             $areas = DutyArea::query()->with(['outcomes', 'evidence'])->where('programme_version_id', $version->id)->orderBy('number')->get();
-            if (! $areas->contains(fn (DutyArea $a) => self::isPractical($a->title))) {
+            // A QCTO curriculum codes its modules (KM, PM, WM): only its practical modules get a checklist. A workplace
+            // guide has no module codes: each duty area is a real job done at work, so each gets one (Srini, 28 Dec 2026).
+            $coded = $areas->contains(fn (DutyArea $a) => self::isCoded($a->title));
+            if ($coded && ! $areas->contains(fn (DutyArea $a) => self::isPractical($a->title))) {
                 return [['module' => '(whole programme)', 'items' => 0, 'status' => 'no practical (PM) modules in this curriculum']];
             }
             $existing = AssessmentTask::query()->where('programme_version_id', $version->id)->where('kind', 'observation')->pluck('title')->all();
             $out = [];
             foreach ($areas as $area) {
                 // QCTO curricula code their modules (KM, PM, WM): practical modules only.
-                if (! self::isPractical($area->title)) {
+                if ($coded && ! self::isPractical($area->title)) {
                     continue;
                 }
                 $title = mb_substr(self::TITLE_PREFIX.$area->title, 0, 190);
@@ -68,6 +73,12 @@ final class PracticalChecklists
 
             return $out;
         }, platform: true);
+    }
+
+    /** A module with a QCTO code (knowledge, practical or workplace: …-KM-01, PM-02, WM01). */
+    public static function isCoded(string $title): bool
+    {
+        return preg_match('/(^|[\s\-_])(KM|PM|WM)[\s\-_]?\d{1,2}\b/i', $title) === 1;
     }
 
     /** A practical module by its QCTO code (…-PM-01 or PM-01 or PM01 at the start of the title). */

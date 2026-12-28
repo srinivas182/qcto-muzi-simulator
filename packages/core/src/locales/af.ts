@@ -6302,7 +6302,7 @@ const af: Messages = {
   'prc.sendNow': "Stuur nou",
   'prc.task': "Vandag se praktiese taak",
   'prc.chooseTask': "Kies die taak",
-  'prc.noTasks': "Hierdie program het nog geen praktiese take om waar te neem nie.",
+  'prc.noTasks': "Nog geen praktiese take vir hierdie program nie. Hulle word met die volgende platformopdatering uit die kurrikulum ingevul. As dit leeg bly, vra HK.",
   'prc.locOn': "Ligging aan (±{m} m). Elke rekord kry plek, datum, tyd, IP en toestel.",
   'prc.locOff': "Ligging is af. Rekords sal \"geen ligging\" gemerk word. Skakel dit aan in die blaaier.",
   'prc.pickAll': "Kies almal hier",

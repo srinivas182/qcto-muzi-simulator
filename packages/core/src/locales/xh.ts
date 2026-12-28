@@ -6302,7 +6302,7 @@ const xh: Messages = {
   'prc.sendNow': "Thumela ngoku",
   'prc.task': "Umsebenzi wezandla wanamhlanje",
   'prc.chooseTask': "Khetha umsebenzi",
-  'prc.noTasks': "Le nkqubo ayikabi nayo imisebenzi yezandla yokujongwa.",
+  'prc.noTasks': "Akukabikho miba isebenzayo kule nkqubo. Iya kugcwaliswa kwikharityhulam xa iqonga lihlaziywa kwakhona. Ukuba ihlala ingenanto, buza i-HQ.",
   'prc.locOn': "Indawo ivuliwe (±{m} m). Irekhodi ngalinye lifakwa indawo, umhla, ixesha, i-IP nesixhobo.",
   'prc.locOff': "Indawo icinyiwe. Iirekhodi ziya kuphawulwa \"akukho ndawo\". Yivule kwibhrawuza.",
   'prc.pickAll': "Khetha bonke abakhoyo",

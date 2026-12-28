@@ -166,7 +166,7 @@ final class ProductionBoardTest extends AccessTestCase
         $outcomes = DB::table('outcomes')->where('programme_version_id', $version->id)->count();
         $this->assertSame($outcomes, DB::table('activities')->where('programme_version_id', $version->id)->where('kind', 'lesson')->count());
         $this->assertSame($areas, DB::table('activities')->where('programme_version_id', $version->id)->where('kind', 'scenario')->count());
-        $this->assertSame($areas, DB::table('assessment_tasks')->where('programme_version_id', $version->id)->count());
+        $this->assertSame($areas, DB::table('assessment_tasks')->where('programme_version_id', $version->id)->where('kind', 'test')->count()); // plus one practical checklist per duty area (PE-2a)
         $scenes = DB::table('activities')->where('programme_version_id', $version->id)->where('kind', 'scenario')->pluck('draft')->map(fn ($d) => json_decode((string) $d, true)['scene'])->unique()->sort()->values()->all();
         $this->assertSame(['phone-bench', 'shop-counter'], $scenes);
         $this->assertSame(0, DB::table('activities')->where('status', 'published')->count());

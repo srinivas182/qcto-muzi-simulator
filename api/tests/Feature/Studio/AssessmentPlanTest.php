@@ -38,6 +38,8 @@ final class AssessmentPlanTest extends AccessTestCase
         parent::setUp();
         config(['services.anthropic.key' => 'test-key']);
         app(GuideImporter::class)->import(publish: true);
+        // These tests build their own assessment plan: set aside the checklists copied from the guide on publish (PE-2a).
+        DB::table('assessment_tasks')->where('settings->source->from', 'curriculum')->delete();
         app(TenantContext::class)->clear();
         [, $this->author] = $this->person(null, 'scenario_designer');
         [, $this->reviewer] = $this->person(null, 'sme_reviewer');
