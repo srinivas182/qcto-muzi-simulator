@@ -302,6 +302,7 @@ final class Attendance
                 // 5c-4
                 'method' => $m?->method, 'checked_out_at' => $m?->checked_out_at?->toIso8601String(), 'missed' => $missed,
                 'phone' => $active !== null ? 'active' : ($asked !== null ? 'pending' : null),
+                'help' => ClassHelp::open($m), 'help_count' => $m->help_count ?? 0, // HELP-1
                 'notifications' => $notified->has($e->learner_id), 'reached' => $lastPing === null ? [] : (($m->reach ?? [])[$lastPing] ?? []),
                 'phone_request' => $asked === null ? null : ['id' => $asked->id, 'label' => $asked->label, 'at' => $asked->created_at->toIso8601String(), 'replaces' => $active !== null]];
         })->sortBy('name')->values();

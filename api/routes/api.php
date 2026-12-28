@@ -263,6 +263,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             // PUSH-1: "Are you still here?" notifications with the page closed (web push, no app).
             Route::get('/push/key', [PhoneController::class, 'pushKey'])->middleware('throttle:60,1')->name('push.key');
             Route::post('/attend/{session}/push', [PhoneController::class, 'phonePush'])->middleware('throttle:20,1')->name('attend.push');
+            Route::post('/attend/{session}/help', [PhoneController::class, 'phoneHelp'])->middleware('throttle:20,1')->name('attend.help'); // HELP-1
             // A workplace mentor's link: open, get a code on the mentor's phone, then confirm days (Sprint 5.3b).
             // U7-3c: a signer's link: code to their phone, read, type their name, share location, sign.
             Route::get('/sign/{token}', [SignLinkController::class, 'open'])->name('sign.open');
@@ -565,6 +566,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/attendance-marks/{mark}/selfie', [AttendanceController::class, 'selfie'])->whereUuid('mark')->name('attendance.selfie');
                 // 5c-4: "I'm still here" checks, the headcount, and approving learners' check-in phones.
                 Route::post('/attendance-sessions/{session}/ping', [PhoneController::class, 'ping'])->whereUuid('session')->middleware('throttle:20,1')->name('attendance.ping');
+                Route::post('/attendance-sessions/{session}/help/{mark}/done', [PhoneController::class, 'helped'])->whereUuid(['session', 'mark'])->middleware('throttle:120,1')->name('attendance.helped'); // HELP-1
                 Route::post('/attendance-sessions/{session}/headcount', [PhoneController::class, 'headcount'])->whereUuid('session')->middleware('throttle:30,1')->name('attendance.headcount');
                 Route::get('/cohorts/{cohort}/phones', [PhoneController::class, 'cohort'])->whereUuid('cohort')->name('attendance.phones');
                 // PE-1a: practical evidence from the live class (the Practical tab of a register).
@@ -656,6 +658,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/attendance/still-here', [PhoneController::class, 'stillHere'])->middleware('throttle:120,1')->name('learn.attendance.still-here'); // Varad 25 Dec
                 Route::post('/learn/attendance-sessions/{session}/still-here', [PhoneController::class, 'answerStillHere'])->whereUuid('session')->middleware('throttle:30,1')->name('learn.attendance.still-here.answer');
                 Route::post('/learn/push', [PhoneController::class, 'learnerPush'])->middleware('throttle:20,1')->name('learn.push'); // PUSH-1
+                Route::post('/learn/attendance-sessions/{session}/help', [PhoneController::class, 'learnerHelp'])->whereUuid('session')->middleware('throttle:20,1')->name('learn.attendance.help'); // HELP-1
                 // PE-1b: the learner's practical work from class, its photos and their replies.
                 Route::get('/learn/practical', [PracticalLogController::class, 'index'])->name('learn.practical');
                 Route::post('/learn/practical-records/{record}/replies', [PracticalLogController::class, 'reply'])->whereUuid('record')->middleware('throttle:30,1')->name('learn.practical.reply');

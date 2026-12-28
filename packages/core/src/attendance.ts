@@ -13,6 +13,8 @@ export interface AttendanceRow {
   phone_request?: { id: string; label: string | null; at: string; replaces: boolean } | null;
   /** PUSH-1: notifications on, and how the learner was reached for the latest check. */
   notifications?: boolean; reached?: ('push' | 'whatsapp' | 'sms')[];
+  /** HELP-1: an open "I need help" and how often the learner asked in this class. */
+  help?: { at: string; note: string | null } | null; help_count?: number;
 }
 export interface AttendanceRegister {
   id: string; cohort: { id: string; name: string }; title: string | null; place: 'centre' | 'online'; starts_at: string; ends_at: string;
@@ -28,7 +30,7 @@ export interface AttendanceRegister {
 /** 5c-4: the class's learners and their check-in phones. */
 export interface CohortPhone { enrolment_id: string; name: string; active: AttendancePhone | null; pending: AttendancePhone | null; pending_same_as?: string | null } // pending_same_as: OB-17
 /** 5c-4: the public door page's view of one register for this phone. */
-export interface AttendChallenge { nonce: string; checked_in: boolean; checked_out: boolean; ping: { id: string; until: string } | null; answered: boolean; closed: boolean }
+export interface AttendChallenge { nonce: string; checked_in: boolean; checked_out: boolean; ping: { id: string; until: string } | null; answered: boolean; closed: boolean; help?: { at: string; note: string | null } | null }
 export interface AttendanceToday { sessions: AttendanceRegister[]; cohorts: { id: string; name: string }[] }
 export interface MyAttendance {
   rate: number | null;
@@ -110,11 +112,13 @@ export interface PracticalBoard {
     own?: boolean; module?: string | null; centre?: string | null; editable?: boolean; used?: boolean }[];
   /** PE-2c: the programme's modules or duty areas, to file an academy task under. */
   modules?: string[];
-  learners: { enrolment_id: string; name: string; present: 'checked_in' | 'by_hand' | null; records: PracticalRecordRow[] }[];
+  learners: { enrolment_id: string; name: string; present: 'checked_in' | 'by_hand' | null; records: PracticalRecordRow[]; mark_id?: string | null; help?: { at: string; note: string | null } | null }[];
   photos: { id: string; flags: string[]; at: string; url: string }[];
   /** PE-1b: live simulators that practise today's task, and how many learners each was sent to. */
   practice?: { id: string; code: string; title: string; sent: number }[];
   not_there_yet?: number;
+  /** On the class list but not here today (Varad, 28 Dec 2026). */
+  absent?: number;
 }
 export interface PracticeSent { id: string; enrolment_id: string; activity_id: string; title: string; by: string | null; at: string }
 export interface PracticalPatternsData { days: number; staff: { name: string; records: number; flagged: number; flags: Record<string, number> }[] }

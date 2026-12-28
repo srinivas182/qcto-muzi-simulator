@@ -57,6 +57,18 @@ final class PracticeAfterClass
             ->keyBy('enrolment_id')->filter(fn (PracticalRecord $r) => in_array($r->status, self::NOT_THERE_YET, true))->keys()->map(fn ($id) => (string) $id)->values()->all();
     }
 
+    /**
+     * Learners on the class list who were not here today (Varad, 28 Dec 2026: so they can catch up).
+     *
+     * @return list<string>
+     */
+    public static function absent(AttendanceSession $session): array
+    {
+        $here = array_keys(PracticalEvidence::present($session));
+
+        return Attendance::roll($session)->pluck('id')->map(fn ($id) => (string) $id)->reject(fn (string $id) => in_array($id, $here, true))->values()->all();
+    }
+
     /** Send a matching simulator; each learner gets it once per class (a bell message in their language). */
     public function send(AttendanceSession $session, string $activityId, string $to, User $by): int
     {
@@ -64,9 +76,17 @@ final class PracticeAfterClass
         if ($sim === null) {
             throw ValidationException::withMessages(['activity_id' => 'Choose a live simulator that matches today\'s task.']);
         }
-        $ids = $to === 'not_yet' ? self::notThereYet($session) : Attendance::roll($session)->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $ids = match ($to) {
+            'not_yet' => self::notThereYet($session),
+            'absent' => self::absent($session),
+            default => Attendance::roll($session)->pluck('id')->map(fn ($id) => (string) $id)->all(),
+        };
         if ($ids === []) {
-            throw ValidationException::withMessages(['to' => $to === 'not_yet' ? 'Nobody is marked Not yet, Not today or Done with help in this class.' : 'This class has no learners.']);
+            throw ValidationException::withMessages(['to' => match ($to) {
+                'not_yet' => 'Nobody is marked Not yet, Not today or Done with help in this class.',
+                'absent' => 'Everyone on the class list was here today.',
+                default => 'This class has no learners.',
+            }]);
         }
         $already = PracticeSend::query()->where('attendance_session_id', $session->id)->where('activity_id', $activityId)->pluck('enrolment_id')->map(fn ($id) => (string) $id)->all();
         $new = array_values(array_diff($ids, $already));

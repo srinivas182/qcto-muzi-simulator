@@ -59,7 +59,7 @@ export async function savePhone(record: PhoneRecord): Promise<void> {
 }
 
 /** What the phone signs (must match the server's PhoneKey::message). */
-export const attendMessage = (session: string, nonce: string, action: 'in' | 'here' | 'out' | 'push' | 'push-off', code = '') => `simuwork-attend|${session}|${nonce}|${action}|${code}`;
+export const attendMessage = (session: string, nonce: string, action: 'in' | 'here' | 'out' | 'push' | 'push-off' | 'help' | 'help-off', code = '') => `simuwork-attend|${session}|${nonce}|${action}|${code}`;
 
 /** Sign with this phone's key; base64url of the raw r‖s signature. */
 export async function signWith(keys: CryptoKeyPair, message: string): Promise<string> {

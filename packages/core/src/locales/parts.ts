@@ -12,7 +12,7 @@ export const LEARNER_PREFIXES = ['common', 'sl', 'ob8', 'nav', 'auth', 'm', 'hom
  * OB-5c (20 Dec 2026): joining, consent and the person's own account and sign-in settings ("account"). Loaded for
  * everyone with the learner and play parts; split off because the learner part reached 14.4 KB.
  */
-export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr', 'ph', 'ob6', 'nph', 'lat', 'pn'] as const; // 'nph' (SEC-1d): a learner's check on a new phone, web and app // 'ob6' (OB-6): the learning journey's plain words // 'ph' (5c-4): the check-in phone and the door page // 'qd' (5c-2): the learner's QCTO details
+export const ACCOUNT_PREFIXES = ['join', 'consent', 'acct', 'qd', 'wal', 'nr', 'ph', 'ob6', 'nph', 'lat', 'pn', 'hlp'] as const; // 'nph' (SEC-1d): a learner's check on a new phone, web and app // 'ob6' (OB-6): the learning journey's plain words // 'ph' (5c-4): the check-in phone and the door page // 'qd' (5c-2): the learner's QCTO details
 
 /**
  * W10: the simulator itself, its replay and the website taster ("play"). Loaded with the learner part for everyone
@@ -38,7 +38,7 @@ export const QA_PREFIXES = ['prt', 'prv', 'prs', 'rv', 'ad', 'wp', 'mo', 'sr', '
  * steps that follow. Loaded with the staff part (provider staff, HQ and company contacts), kept apart so no file
  * passes its 15 KB budget.
  */
-export const FLOW_PREFIXES = ['dt', 'pj', 'cmp', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e', 'onb', 'plan', 'lhd', 'vfy', 'mst', 'vr', 'sgt', 'mict', 'vdoc', 'mpk', 'pdf'] as const; // 'onb' (CP-3): the public set-up wizard (it calls needStaff)
+export const FLOW_PREFIXES = ['atp', 'dt', 'pj', 'cmp', 'ctr', 'mcv', 'stp', 'prp', 'ext', 'a2e', 'onb', 'plan', 'lhd', 'vfy', 'mst', 'vr', 'sgt', 'mict', 'vdoc', 'mpk', 'pdf'] as const; // 'onb' (CP-3): the public set-up wizard (it calls needStaff)
 
 /**
  * WT-1 (21 Dec 2026): the academy website builder ('wb'), applications ('apl'), learnership openings ('opn') and the
@@ -55,8 +55,13 @@ export const SIMS_PREFIXES = ['tsd', 'lpw'] as const;
 export type LocalePart = 'learner' | 'account' | 'play' | 'staff' | 'qa' | 'site' | 'flow' | 'hq' | 'hqcode' | 'sims';
 export const LOCALE_PARTS: LocalePart[] = ['learner', 'account', 'play', 'staff', 'qa', 'site', 'flow', 'hq', 'hqcode', 'sims'];
 
+/** Menu sections only staff see; their labels are not needed on a learner's first load. */
+const STAFF_NAV = ['hq', 'admin', 'teach', 'qa', 'review', 'moderate', 'mentor', 'company', 'assess'];
+
 export const partOf = (key: string): LocalePart => {
   const head = key.split('.')[0] ?? '';
+  // 28 Dec 2026: staff menu labels load with the staff (QA) part (the menu shows the server's English label until then).
+  if (head === 'nav' && STAFF_NAV.includes(key.split('.')[1] ?? '')) return 'qa';
   if ((LEARNER_PREFIXES as readonly string[]).includes(head)) return 'learner';
   if ((ACCOUNT_PREFIXES as readonly string[]).includes(head)) return 'account';
   if ((PLAY_PREFIXES as readonly string[]).includes(head)) return 'play';

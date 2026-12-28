@@ -6439,7 +6439,7 @@ const xh: Messages = {
   'prs.lead': "Thumela isimulator ehambelana nomsebenzi wanamhlanje. Kukuziqhelanisa komfundi, ayibobungqina: ubungqina ngumsebenzi wokwenene ongentla.",
   'prs.sim': "Isimulator",
   'prs.already': "Sele ithunyelwe kubafundi abangu-{n} beli klasi.",
-  'prs.toNotYet': "Thumela kwabo bangekafiki ({n})",
+  'prs.toNotYet': "Thumela kwabo bafuna ukuziqhelanisa ngakumbi ({n})",
   'prs.toClass': "Thumela kuyo yonke iklasi",
   'prs.sent': "Kuthunyelwe kubafundi abangu-{n}",
   'prs.patterns': "Ukujongwa komsebenzi wezandla (iintsuku ezingu-{n} zokugqibela)",
@@ -6537,6 +6537,16 @@ const xh: Messages = {
   'prt.added': "Umsebenzi wongeziwe: ngumsebenzi wanamhlanje",
   'prt.saved': "Umsebenzi ugciniwe",
   'prt.retired': "Umsebenzi urhoxisiwe",
+  'hlp.ask': "Ndifuna uncedo",
+  'hlp.noteLabel': "Ufuna uncedo ngantoni? (akunyanzelekanga)",
+  'hlp.notePh': "Umzekelo: intambo ayingeni",
+  'hlp.send': "Cela uncedo",
+  'hlp.waiting': "Umququzeleli wakho uyabona ukuba ufuna uncedo.",
+  'hlp.cancel': "Ndilungile ngoku",
+  'atp.needsHelp': "Ufuna uncedo · kwimizuzu eyi-{n} edlulileyo",
+  'atp.helped': "Uncediwe",
+  'prs.toAbsent': "Thumela kwabo bangekhoyo namhlanje ({n})",
+  'prs.toNotYetHint': "\"Bafuna ukuziqhelanisa ngakumbi\": abafundi ababhalwe namhlanje njengo-Akukabi, Hayi namhlanje okanye Kwenziwe ngoncedo. Akukho mntu ufumana isilinganisi esifanayo kabini.",
 };
 
 export default xh;

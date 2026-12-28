@@ -9,6 +9,7 @@ import { useI18n } from '../../lib/i18n';
 import { blobToDataUrl, compressPhoto } from '../../lib/photo';
 import { signingLocation, type SigningLocation } from '../../lib/signingLocation';
 import { flushPractical, noSignal, queue, waiting } from '../../lib/practicalOutbox';
+import { HelpFlag } from '../../components/attendance/HelpFlag';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
 const STATUSES: PracticalStatus[] = ['done', 'done_with_help', 'not_yet', 'not_today', 'note'];
@@ -32,7 +33,7 @@ export default function Practical() {
   const toast = useToast();
   const qc = useQueryClient();
   const key = ['practical', id];
-  const q = useQuery({ queryKey: key, queryFn: () => api<{ data: PracticalBoard }>(`/attendance-sessions/${id}/practical`) });
+  const q = useQuery({ queryKey: key, queryFn: () => api<{ data: PracticalBoard }>(`/attendance-sessions/${id}/practical`), refetchInterval: 10_000 }); // HELP-1: help requests show by themselves
   const b = q.data?.data;
   const [picked, setPicked] = useState<string[]>([]);
   const [status, setStatus] = useState<PracticalStatus>('done');
@@ -127,7 +128,7 @@ export default function Practical() {
   });
 
   if (!b) return <Skeleton className="h-96 rounded-2xl" />;
-  const here = b.learners.filter((l) => l.present);
+  const here = b.learners.filter((l) => l.present).sort((a, c) => Number(!!c.help) - Number(!!a.help)); // HELP-1: who needs help first
   const notHere = b.learners.filter((l) => !l.present);
   const toggle = (e: string) => setPicked((p) => (p.includes(e) ? p.filter((x) => x !== e) : [...p, e]));
   const latest = (r: PracticalRecordRow[]) => [...r].reverse().find((x) => x.status !== 'withdrawn' && x.status !== 'note');
@@ -184,6 +185,7 @@ export default function Practical() {
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-ink">{l.name}</span>
                   <span className="text-[12px] text-muted">{t(l.present === 'checked_in' ? 'prc.checkedIn' : 'prc.byHand')}</span>
+                  {l.help && <span className="mt-1 block"><HelpFlag session={id} mark={l.mark_id} help={l.help} refresh={key} /></span>}
                 </span>
                 {last && <Badge tone={tone(last.status)}>{t(`prc.s.${last.status}`)}{last.try > 1 ? ` · ${t('prc.try', { n: last.try })}` : ''}</Badge>}
               </label>
@@ -313,7 +315,7 @@ function SendPractice({ session, board, onDone }: { session: string; board: Prac
   const sims = board.practice ?? [];
   const [sim, setSim] = useState(sims[0]?.id ?? '');
   const send = useMutation({
-    mutationFn: (to: 'class' | 'not_yet') => api<{ data: PracticalBoard; sent: number }>(`/attendance-sessions/${session}/practical/practice`, { method: 'POST', body: { activity_id: sim, to } }),
+    mutationFn: (to: 'class' | 'not_yet' | 'absent') => api<{ data: PracticalBoard; sent: number }>(`/attendance-sessions/${session}/practical/practice`, { method: 'POST', body: { activity_id: sim, to } }),
     onSuccess: (r) => { onDone(r); toast(t('prs.sent', { n: r.sent })); },
     onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
   });
@@ -327,8 +329,10 @@ function SendPractice({ session, board, onDone }: { session: string; board: Prac
       {chosen && chosen.sent > 0 && <p className="text-[12px] text-muted">{t('prs.already', { n: chosen.sent })}</p>}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" loading={send.isPending && send.variables === 'not_yet'} disabled={!board.not_there_yet} onClick={() => send.mutate('not_yet')}>{t('prs.toNotYet', { n: board.not_there_yet ?? 0 })}</Button>
+        <Button size="sm" variant="secondary" loading={send.isPending && send.variables === 'absent'} disabled={!board.absent} onClick={() => send.mutate('absent')}>{t('prs.toAbsent', { n: board.absent ?? 0 })}</Button>
         <Button size="sm" variant="secondary" loading={send.isPending && send.variables === 'class'} onClick={() => send.mutate('class')}>{t('prs.toClass')}</Button>
       </div>
+      <p className="text-[12px] text-muted">{t('prs.toNotYetHint')}</p>
     </Card>
   );
 }

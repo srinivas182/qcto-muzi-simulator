@@ -194,7 +194,7 @@ describe('PE-1b practice after class and patterns', () => {
     const b = board({ practice: [{ id: 'a1', code: 'SIM-WS', title: 'Workstation simulator', sent: 0 }], not_there_yet: 1 });
     mockApi({ [`/attendance-sessions/${S}/practical`]: { data: b }, [`/attendance-sessions/${S}/practical/practice`]: (i?: RequestInit) => { sent.push(JSON.parse(String(i?.body))); return { data: b, sent: 1 }; } }, facilitator());
     renderAt(`/teach/attendance/${S}/practical`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Send to those not there yet (1)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send to those who need more practice (1)' }));
     await waitFor(() => expect(sent[0]).toEqual({ activity_id: 'a1', to: 'not_yet' }));
     expect(await screen.findByText('Sent to 1 learner(s)')).toBeInTheDocument();
   });
@@ -266,5 +266,21 @@ describe('PE-2c a practical task of the academy\'s own', () => {
     expect(await screen.findByText("Your academy's own task · Network and connectivity support · from Soweto")).toBeInTheDocument();
     expect(screen.getByText('Change this task')).toBeInTheDocument();
     expect(screen.getByText('Retire it')).toBeInTheDocument();
+  });
+});
+
+describe('HELP-1 "I need help"', () => {
+  it('the facilitator sees who needs help first, with the note, and taps Helped', async () => {
+    const done: string[] = [];
+    const b = board({ learners: [
+      { enrolment_id: 'e1', name: 'Sipho Ndlovu', present: 'checked_in', records: [] },
+      { enrolment_id: 'e2', name: 'Thandi Mokoena', present: 'by_hand', records: [], mark_id: 'm2', help: { at: new Date(Date.now() - 3 * 60000).toISOString(), note: 'The cable will not click' } },
+    ] });
+    mockApi({ [`/attendance-sessions/${S}/practical`]: { data: b }, [`/attendance-sessions/${S}/help/m2/done`]: () => { done.push('m2'); return { data: {} }; } }, facilitator());
+    renderAt(`/teach/attendance/${S}/practical`);
+    expect(await screen.findByText(/Needs help · 3 min ago · The cable will not click/)).toBeInTheDocument();
+    expect(screen.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))[0]).toBe('Thandi Mokoena'); // who needs help comes first
+    fireEvent.click(screen.getByRole('button', { name: 'Helped' }));
+    await waitFor(() => expect(done).toEqual(['m2']));
   });
 });

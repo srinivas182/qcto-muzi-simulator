@@ -8,6 +8,7 @@ import { useI18n } from '../../lib/i18n';
 import { attendMessage, browserId, savedPhone, signWith, type PhoneRecord } from '../../lib/phoneKey';
 import { signingLocation } from '../../lib/signingLocation';
 import { NotifyCard } from '../../components/learn/NotifyCard';
+import { HelpButton } from '../../components/learn/HelpButton';
 
 type Action = 'in' | 'here' | 'out';
 type Problem = { key: string; vars?: Record<string, string | number>; retry?: boolean };
@@ -16,7 +17,7 @@ type State =
   | { kind: 'unregistered' }
   | { kind: 'problem'; problem: Problem }
   | { kind: 'working'; step: 'where' | 'sending' }
-  | { kind: 'in'; name: string; late: boolean; out: boolean; ping: AttendChallenge['ping']; answered: boolean };
+  | { kind: 'in'; name: string; late: boolean; out: boolean; ping: AttendChallenge['ping']; answered: boolean; help?: AttendChallenge['help'] };
 
 /** What a refusal from the door means, in plain words. */
 function explain(e: unknown): Problem {
@@ -75,7 +76,7 @@ export default function Attend() {
       try {
         const ch = await challenge(p);
         if (ch.closed) { setState({ kind: 'problem', problem: { key: 'ph.err.closed' } }); return; }
-        if (ch.checked_in) { setState({ kind: 'in', name: '', late: false, out: ch.checked_out, ping: ch.ping, answered: ch.answered }); return; }
+        if (ch.checked_in) { setState({ kind: 'in', name: '', late: false, out: ch.checked_out, ping: ch.ping, answered: ch.answered, help: ch.help }); return; }
         await act(p, 'in');
       } catch (e) { setState({ kind: 'problem', problem: explain(e) }); }
     });
@@ -88,7 +89,7 @@ export default function Attend() {
     const look = async () => {
       try {
         const ch = await challenge(phone);
-        setState((s) => (s.kind === 'in' ? { ...s, ping: ch.ping, answered: ch.answered, out: ch.checked_out } : s));
+        setState((s) => (s.kind === 'in' ? { ...s, ping: ch.ping, answered: ch.answered, out: ch.checked_out, help: ch.help } : s));
         if (ch.ping && !ch.answered && 'vibrate' in navigator) navigator.vibrate?.([120, 80, 120]);
       } catch { /* try again next time */ }
     };
@@ -143,7 +144,13 @@ export default function Attend() {
       </Card>
       {/* PUSH-1: notifications with this page closed, turned on by the registered phone itself (signed). */}
       {state.kind === 'in' && !state.out && phone && (
-        <div className="mt-4">
+        <div className="mt-4 space-y-4">
+          <HelpButton open={state.help} send={async (on, note) => {
+            const ch = await challenge(phone);
+            const signature = await signWith(phone.keys, attendMessage(session, ch.nonce, on ? 'help' : 'help-off'));
+            const r = (await api<{ data: { help: AttendChallenge['help'] } }>(`/attend/${session}/help`, { method: 'POST', body: { device_id: phone.deviceId, nonce: ch.nonce, signature, on, note } })).data;
+            setState((s) => (s.kind === 'in' ? { ...s, help: r.help } : s));
+          }} />
           <NotifyCard save={async (on, sub, endpoint) => {
             const ch = await challenge(phone);
             const signature = await signWith(phone.keys, attendMessage(session, ch.nonce, on ? 'push' : 'push-off'));
