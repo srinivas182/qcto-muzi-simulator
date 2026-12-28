@@ -8,7 +8,7 @@ import { signingLocation } from '../../lib/signingLocation';
 import { NotifyCard } from './NotifyCard';
 import { HelpButton } from './HelpButton';
 
-type Open = { session_id: string; class: string; ping: { id: string; until: string } | null; answered: boolean; help?: { at: string; note: string | null } | null };
+type Open = { session_id: string; class: string; starts_at?: string; ping: { id: string; until: string } | null; answered: boolean; help?: { at: string; note: string | null } | null };
 
 /**
  * Varad, 25 Dec 2026: the facilitator's "I'm still here" check, for learners who checked in by signing in (the
@@ -58,10 +58,13 @@ export function StillHere() {
       </Card>
     );
   }
-  const first = q.data?.data[0];
-  const notify = inClass && first ? (
+  // ONE-1 (Varad, 28 Dec 2026): the help request names its class, so the learner knows which facilitator sees it.
+  const notify = inClass ? (
     <div className="space-y-3">
-      <HelpButton open={first.help} send={async (on, note) => { qc.setQueryData(['still-here'], await api<{ data: Open[] }>(`/learn/attendance-sessions/${first.session_id}/help`, { method: 'POST', body: { on, note } })); }} />
+      {q.data?.data.map((o) => (
+        <HelpButton key={o.session_id} label={[o.class, o.starts_at && new Date(o.starts_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')} open={o.help}
+          send={async (on, note) => { qc.setQueryData(['still-here'], await api<{ data: Open[] }>(`/learn/attendance-sessions/${o.session_id}/help`, { method: 'POST', body: { on, note } })); }} />
+      ))}
       <NotifyCard compact save={async (on, sub, endpoint) => { await api('/learn/push', { method: 'POST', body: { on, endpoint, ...(sub ? { keys: sub.keys } : {}) } }); }} />
     </div>
   ) : null;

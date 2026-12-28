@@ -6545,6 +6545,11 @@ const en = {
   'atp.helped': "Helped",
   'prs.toAbsent': "Send to those absent today ({n})",
   'prs.toNotYetHint': "\"Need more practice\": learners recorded today as Not yet, Not today or Done with help. Nobody gets the same simulator twice.",
+  'ph.moved': "Checked out of {c}.",
+  'at.alreadyOpen': "This class already has a register open for these hours.",
+  'at.useOpen': "Use the open register",
+  'at.replace': "Close it and start new",
+  'at.autoClosed': "Closed automatically at {t}",
 } as const;
 
 export type MessageKey = keyof typeof en;

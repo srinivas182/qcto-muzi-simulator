@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\Attendance;
 
 use App\Attendance\Attendance;
 use App\Attendance\AttendanceExport;
+use App\Attendance\OneClassAtATime;
 use App\Audit\AuditLogger;
 use App\Documents\SigningEvidence;
 use App\Http\Controllers\Controller;
@@ -31,7 +32,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /** Attendance registers (Sprint 8.1): facilitators open and run registers; learners check in. */
 final class AttendanceController extends Controller
 {
-    public function __construct(private readonly Attendance $attendance) {}
+    public function __construct(private readonly Attendance $attendance, private readonly OneClassAtATime $oneClass) {}
 
     /** Staff: today's registers for the classes I teach (managers with staff.manage see every class). */
     public function today(Request $request): JsonResponse
@@ -56,6 +57,7 @@ final class AttendanceController extends Controller
         $data = $request->validate([
             'starts_at' => ['required', 'date'], 'ends_at' => ['required', 'date', 'after:starts_at'], 'place' => ['sometimes', Rule::in(['centre', 'online'])],
             'title' => ['nullable', 'string', 'max:120'], 'grace_minutes' => ['sometimes', 'integer', 'min:0', 'max:120'], 'selfie' => ['sometimes', 'boolean'],
+            'replace' => ['sometimes', 'boolean'], // ONE-1: close the class's register that is still open, then open this one
         ] + SigningEvidence::rules()); // 5c-4: where the facilitator opened the register
         $session = $this->attendance->open($cohort, $data, $this->actor($request), $request);
 
@@ -138,8 +140,10 @@ final class AttendanceController extends Controller
         foreach ($mine as $enrolment) {
             try {
                 $mark = $this->attendance->checkIn($enrolment, $user, $data, $request->file('selfie'));
+                // ONE-1: in one class at a time (not for an offline check-in sent later: they may be in another class by now).
+                $left = ($data['offline'] ?? false) ? [] : $this->oneClass->leaveOthers($mark, $user);
 
-                return response()->json(['data' => ['status' => $mark->status, 'flags' => $mark->flags, 'checked_in_at' => $mark->checked_in_at?->toIso8601String(), 'enrolment_id' => $enrolment->id]]);
+                return response()->json(['data' => ['status' => $mark->status, 'flags' => $mark->flags, 'checked_in_at' => $mark->checked_in_at?->toIso8601String(), 'enrolment_id' => $enrolment->id, 'left' => $left]]);
             } catch (ValidationException $e) {
                 $error = $e;
                 if (! array_key_exists('code', $e->errors())) {

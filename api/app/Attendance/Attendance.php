@@ -45,11 +45,28 @@ final class Attendance
 
     public const CONSENT = 'attendance_selfie';
 
-    public function __construct(private readonly AuditLogger $audit, private readonly ConsentService $consents) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly ConsentService $consents, private readonly OneClassAtATime $oneClass) {}
 
-    /** @param array{starts_at: string, ends_at: string, place?: string, title?: string|null, grace_minutes?: int, selfie?: bool, latitude?: float|null, longitude?: float|null, accuracy?: float|null, location?: string|null} $data */
+    /**
+     * ONE-1 (Srini, 28 Dec 2026): one open register per class at a time. If the class already has an open register for
+     * these hours, the facilitator chooses: use it (error "already_open:<id>") or close it and start this one (replace).
+     *
+     * @param  array{starts_at: string, ends_at: string, place?: string, title?: string|null, grace_minutes?: int, selfie?: bool, replace?: bool, latitude?: float|null, longitude?: float|null, accuracy?: float|null, location?: string|null}  $data
+     */
     public function open(Cohort $cohort, array $data, User $by, ?Request $request = null): AttendanceSession
     {
+        $starts = CarbonImmutable::parse($data['starts_at'])->utc();
+        $ends = CarbonImmutable::parse($data['ends_at'])->utc();
+        $clashes = AttendanceSession::query()->where('cohort_id', $cohort->id)->whereNull('closed_at')->where('ends_at', '>', CarbonImmutable::now())
+            ->where('starts_at', '<', $ends)->where('ends_at', '>', $starts)->orderBy('starts_at')->get();
+        if ($clashes->isNotEmpty()) {
+            if (! ($data['replace'] ?? false)) {
+                throw ValidationException::withMessages(['open' => 'already_open:'.$clashes->firstOrFail()->id]);
+            }
+            foreach ($clashes as $clash) {
+                $this->close($clash, $by);
+            }
+        }
         $place = ($data['place'] ?? 'centre') === 'online' ? 'online' : 'centre';
         $session = AttendanceSession::query()->create([
             'cohort_id' => $cohort->id, 'centre_id' => $place === 'centre' ? $cohort->centre_id : null, 'place' => $place,
@@ -178,6 +195,8 @@ final class Attendance
         return DB::transaction(function () use ($session, $enrolment, $data, $flags, $at, $late, $lat, $lng, $distance, $selfie): AttendanceMark {
             $mark = AttendanceMark::query()->where('session_id', $session->id)->where('enrolment_id', $enrolment->id)->lockForUpdate()->first();
             if ($mark !== null && $mark->source === 'learner') {
+                $this->oneClass->comeBack($mark); // ONE-1: back from another class
+
                 return $mark; // already checked in
             }
             $values = [
@@ -245,21 +264,29 @@ final class Attendance
             'checked_in_at' => $status === 'absent' ? null : CarbonImmutable::now(),
         ]);
         $this->audit->record('attendance.marked', $mark, null, ['status' => $status, 'reason' => $reason], $by);
+        if ($status !== 'absent') { // ONE-1: present here means not in another class
+            $this->oneClass->comeBack($mark);
+            $this->oneClass->leaveOthers($mark, $by);
+        }
 
         return $mark;
     }
 
-    /** Close the register: everyone without a mark is absent. */
-    public function close(AttendanceSession $session, User $by): AttendanceSession
+    /** ONE-1: a register still open this long after its end time is closed automatically. */
+    public const AUTO_CLOSE_AFTER_MINUTES = 30;
+
+    /** Close the register: everyone without a mark is absent. $by null: closed automatically (ONE-1). */
+    public function close(AttendanceSession $session, ?User $by): AttendanceSession
     {
         DB::transaction(function () use ($session, $by): void {
             $marked = AttendanceMark::query()->where('session_id', $session->id)->pluck('enrolment_id')->all();
             foreach (self::roll($session)->whereNotIn('id', $marked) as $e) {
-                AttendanceMark::query()->create(['session_id' => $session->id, 'enrolment_id' => $e->id, 'status' => 'absent', 'flags' => [], 'source' => 'manual', 'method' => 'manual', 'reason' => 'Did not check in', 'marked_by' => $by->id]);
+                AttendanceMark::query()->create(['session_id' => $session->id, 'enrolment_id' => $e->id, 'status' => 'absent', 'flags' => [], 'source' => 'manual', 'method' => 'manual',
+                    'reason' => $by === null ? 'Did not check in (register closed automatically)' : 'Did not check in', 'marked_by' => $by?->id]);
             }
-            $session->update(['closed_at' => CarbonImmutable::now()]);
+            $session->update(['closed_at' => CarbonImmutable::now(), 'auto_closed' => $by === null]);
         });
-        $this->audit->record('attendance.closed', $session, null, [], $by);
+        $this->audit->record('attendance.closed', $session, null, ['automatically' => $by === null], $by);
 
         return $session;
     }
@@ -312,7 +339,7 @@ final class Attendance
         return [
             'id' => $session->id, 'cohort' => ['id' => $session->cohort_id, 'name' => $session->cohort->name], 'title' => $session->title,
             'place' => $session->place, 'starts_at' => $session->starts_at->toIso8601String(), 'ends_at' => $session->ends_at->toIso8601String(),
-            'grace_minutes' => $session->grace_minutes, 'closed' => $session->closed_at !== null, 'selfie' => self::selfieRequired(null, $session),
+            'grace_minutes' => $session->grace_minutes, 'closed' => $session->closed_at !== null, 'auto_closed' => (bool) $session->auto_closed, 'closed_at' => $session->closed_at?->toIso8601String(), 'selfie' => self::selfieRequired(null, $session),
             'counts' => ['present' => $rows->where('status', 'present')->count(), 'late' => $rows->where('status', 'late')->count(),
                 'absent' => $rows->where('status', 'absent')->count(), 'waiting' => $rows->where('status', 'waiting')->count(),
                 'flagged' => $rows->filter(fn ($r) => array_diff($r['flags'], ['offline', 'not_registered']) !== [])->count()],

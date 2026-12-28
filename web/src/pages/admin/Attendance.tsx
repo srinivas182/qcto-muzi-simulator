@@ -34,17 +34,23 @@ function Today() {
   const [minutes, setMinutes] = useState(180);
   const [online, setOnline] = useState(false);
   const [noSelfie, setNoSelfie] = useState(false); // W6.3: switch the selfie off for this register only
+  const [clash, setClash] = useState<string | null>(null); // ONE-1: the class's register that is still open
   const open = useMutation({
-    mutationFn: async () => {
+    onMutate: () => setClash(null),
+    mutationFn: async (replace?: boolean) => {
       const start = new Date();
       start.setSeconds(0, 0);
       const where = online ? { location: 'unavailable' as const } : await signingLocation(); // 5c-4: where the register was opened
       return api<{ data: AttendanceRegister }>(`/cohorts/${cohort || d?.cohorts[0]?.id}/attendance-sessions`, { method: 'POST', body: {
-        starts_at: start.toISOString(), ends_at: new Date(start.getTime() + minutes * 60_000).toISOString(), title: title.trim() || null, place: online ? 'online' : 'centre', ...(noSelfie ? { selfie: false } : {}), ...where,
+        starts_at: start.toISOString(), ends_at: new Date(start.getTime() + minutes * 60_000).toISOString(), title: title.trim() || null, place: online ? 'online' : 'centre', ...(noSelfie ? { selfie: false } : {}), ...(replace === true ? { replace: true } : {}), ...where,
       } });
     },
     onSuccess: (r) => nav(`/teach/attendance/${r.data.id}`),
-    onError: (e) => toast(e instanceof ApiError ? e.message : t('common.error'), 'error'),
+    onError: (e) => {
+      const m = e instanceof ApiError ? e.errors.open?.[0] : undefined;
+      if (m?.startsWith('already_open:')) { setClash(m.slice('already_open:'.length)); return; }
+      toast(e instanceof ApiError ? e.message : t('common.error'), 'error');
+    },
   });
 
   return (
@@ -84,7 +90,16 @@ function Today() {
                 <label className="flex items-center gap-2 self-end pb-2 text-[14px] text-ink"><input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={online} onChange={(e) => setOnline(e.target.checked)} />{t('at.online')}</label>
                 <label className="flex items-center gap-2 self-end pb-2 text-[14px] text-ink"><input type="checkbox" className="size-4 accent-[var(--brand-primary)]" checked={noSelfie} onChange={(e) => setNoSelfie(e.target.checked)} />{t('at.noSelfie')}</label>
               </div>
-              <Button size="lg" className="w-full" icon={<CalendarCheck className="size-5" />} loading={open.isPending} onClick={() => open.mutate()}>{t('at.start')}</Button>
+              <Button size="lg" className="w-full" icon={<CalendarCheck className="size-5" />} loading={open.isPending} onClick={() => open.mutate(false)}>{t('at.start')}</Button>
+              {clash && (
+                <div role="alert" className="space-y-2 rounded-xl bg-[#FFF7E6] p-3 text-[14px] text-[#8A5A00]">
+                  <p className="font-semibold">{t('at.alreadyOpen')}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" onClick={() => nav(`/teach/attendance/${clash}`)}>{t('at.useOpen')}</Button>
+                    <Button size="sm" variant="secondary" loading={open.isPending} onClick={() => open.mutate(true)}>{t('at.replace')}</Button>
+                  </div>
+                </div>
+              )}
             </Card>
           )}
           {d.cohorts.length > 0 && <Export cohorts={d.cohorts} />}
@@ -185,7 +200,7 @@ function LiveRegister({ id }: { id: string }) {
             <Button variant="ghost" size="sm" icon={<Maximize2 className="size-4" />} onClick={() => setBig(!big)}>{t(big ? 'at.smaller' : 'at.bigScreen')}</Button>
           </Card>
         ) : (
-          <Card className="flex flex-col items-center justify-center gap-2 p-6 text-center"><Lock className="size-8 text-muted" /><p className="font-semibold text-ink">{t('at.closed')}</p></Card>
+          <Card className="flex flex-col items-center justify-center gap-2 p-6 text-center"><Lock className="size-8 text-muted" /><p className="font-semibold text-ink">{t('at.closed')}</p>{r.auto_closed && r.closed_at && <p className="text-[13px] text-muted">{t('at.autoClosed', { t: time(r.closed_at) })}</p>}</Card>
         )}
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

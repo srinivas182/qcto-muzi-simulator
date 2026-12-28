@@ -6547,6 +6547,11 @@ const af: Messages = {
   'atp.helped': "Gehelp",
   'prs.toAbsent': "Stuur aan dié wat vandag afwesig is ({n})",
   'prs.toNotYetHint': "\"Meer oefening nodig\": leerders wat vandag as Nog nie, Nie vandag nie of Gedoen met hulp aangeteken is. Niemand kry dieselfde simulator twee keer nie.",
+  'ph.moved': "Uitgeteken by {c}.",
+  'at.alreadyOpen': "Hierdie klas het reeds 'n oop register vir hierdie ure.",
+  'at.useOpen': "Gebruik die oop register",
+  'at.replace': "Sluit dit en begin nuut",
+  'at.autoClosed': "Outomaties gesluit om {t}",
 };
 
 export default af;

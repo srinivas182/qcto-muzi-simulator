@@ -50,14 +50,14 @@ class AttendanceSession extends Model
     /** @var array<string, mixed> */
     protected $attributes = ['pings' => '[]'];
 
-    protected $fillable = ['practical_task_id', 'cohort_id', 'centre_id', 'place', 'title', 'starts_at', 'ends_at', 'grace_minutes', 'secret', 'opened_by', 'closed_at', 'selfie', 'opened_evidence', 'opener_distance_m', 'headcount', 'headcount_at', 'pings'];
+    protected $fillable = ['practical_task_id', 'cohort_id', 'centre_id', 'place', 'title', 'starts_at', 'ends_at', 'grace_minutes', 'secret', 'opened_by', 'closed_at', 'selfie', 'opened_evidence', 'opener_distance_m', 'headcount', 'headcount_at', 'pings', 'auto_closed'];
 
     protected $hidden = ['secret'];
 
     protected function casts(): array
     {
         return [
-            'selfie' => 'boolean', 'starts_at' => 'datetime', 'ends_at' => 'datetime', 'closed_at' => 'datetime', 'grace_minutes' => 'integer', 'opened_evidence' => 'array', 'opener_distance_m' => 'integer', 'headcount' => 'integer', 'headcount_at' => 'datetime', 'pings' => 'array'];
+            'selfie' => 'boolean', 'starts_at' => 'datetime', 'ends_at' => 'datetime', 'closed_at' => 'datetime', 'grace_minutes' => 'integer', 'opened_evidence' => 'array', 'opener_distance_m' => 'integer', 'headcount' => 'integer', 'headcount_at' => 'datetime', 'pings' => 'array', 'auto_closed' => 'boolean'];
     }
 
     /** @return BelongsTo<Cohort, $this> */

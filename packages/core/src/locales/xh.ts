@@ -6547,6 +6547,11 @@ const xh: Messages = {
   'atp.helped': "Uncediwe",
   'prs.toAbsent': "Thumela kwabo bangekhoyo namhlanje ({n})",
   'prs.toNotYetHint': "\"Bafuna ukuziqhelanisa ngakumbi\": abafundi ababhalwe namhlanje njengo-Akukabi, Hayi namhlanje okanye Kwenziwe ngoncedo. Akukho mntu ufumana isilinganisi esifanayo kabini.",
+  'ph.moved': "Uphumile kwi-{c}.",
+  'at.alreadyOpen': "Le klasi sele inerejista evulekileyo yala maxesha.",
+  'at.useOpen': "Sebenzisa irejista evulekileyo",
+  'at.replace': "Yivale uqale entsha",
+  'at.autoClosed': "Ivalwe ngokuzenzekelayo ngo-{t}",
 };
 
 export default xh;

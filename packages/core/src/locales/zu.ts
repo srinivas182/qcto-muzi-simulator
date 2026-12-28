@@ -6547,6 +6547,11 @@ const zu: Messages = {
   'atp.helped': "Usiziwe",
   'prs.toAbsent': "Thumela kulabo abangekho namuhla ({n})",
   'prs.toNotYetHint': "\"Badinga ukuzijwayeza okwengeziwe\": abafundi abaqoshwe namuhla njengokuthi Akukabi, Hhayi namuhla noma Kwenziwe ngosizo. Akekho othola isilingisi esifanayo kabili.",
+  'ph.moved': "Uphumile ku-{c}.",
+  'at.alreadyOpen': "Leli klasi selinerejista evulekile yalezi zikhathi.",
+  'at.useOpen': "Sebenzisa irejista evulekile",
+  'at.replace': "Yivale uqale entsha",
+  'at.autoClosed': "Ivalwe ngokuzenzakalela ngo-{t}",
 };
 
 export default zu;
