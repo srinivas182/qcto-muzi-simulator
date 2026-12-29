@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Workplace;
 
 use App\Audit\AuditLogger;
+use App\Billing\UsageMeter;
 use App\Identity\OtpService;
 use App\Messaging\TextMessages;
 use App\Models\LogbookEntry;
@@ -13,9 +14,12 @@ use App\Models\Outcome;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Workplace;
+use App\Notifications\EmailCode;
+use App\Notifications\MentorLinkMail;
 use App\Tenancy\DomainService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -48,9 +52,13 @@ final class MentorConfirmations
         $link = MentorLink::query()->create(['workplace_id' => $w->id, 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(self::LINK_DAYS), 'created_by' => $actor?->id]);
         $learner = $w->enrolment->learner;
         $ask = $purpose === 'statement' ? 'please sign the Statement of Work Experience of' : 'please confirm the workplace days of';
-        $text = sprintf('%s: %s %s at %s. Open %s — a code will be sent to this phone.',
-            $tenant->name, $ask, $learner->first_names, $w->employer, 'https://'.DomainService::primaryHost($tenant).'/m/'.$token);
+        $url = 'https://'.DomainService::primaryHost($tenant).'/m/'.$token;
+        $text = sprintf('%s: %s %s at %s. Open %s — a code will be sent to this phone.', $tenant->name, $ask, $learner->first_names, $w->employer, $url);
         $channel = $this->messages->send($w->mentor_phone, $text, 'en');
+        if (filled($w->mentor_email)) { // MENTOR-1: the same link by email
+            Notification::route('mail', (string) $w->mentor_email)->notify(new MentorLinkMail($tenant->name, $ask, (string) $learner->first_names, $w->employer, $url));
+            $channel .= '+email';
+        }
         $link->update(['channel' => $channel]);
         $this->audit->record('workplace.mentor_link_sent', $w, null, ['channel' => $channel, 'purpose' => $purpose], $actor);
 
@@ -87,10 +95,20 @@ final class MentorConfirmations
         return $link === null || $link->revoked_at !== null || $link->expires_at->isPast() ? null : $link;
     }
 
-    /** Send the one-time code to the mentor's phone (never to anyone else). */
+    /** Send the one-time code to the mentor's phone, and (MENTOR-1) their email: never to anyone else. */
     public function sendCode(MentorLink $link): string
     {
-        return $this->otp->send($link->workplace->mentor_phone, 'mentor:'.$link->workplace_id);
+        $w = $link->workplace;
+        if (blank($w->mentor_email)) {
+            return $this->otp->send($w->mentor_phone, 'mentor:'.$link->workplace_id);
+        }
+        $minutes = (int) config('identity.otp.ttl_minutes');
+
+        return $this->otp->send($w->mentor_phone, 'mentor:'.$link->workplace_id, function (string $code) use ($w, $minutes): void {
+            Notification::route('mail', (string) $w->mentor_email)->notify(new EmailCode($code, $minutes));
+            $channel = $this->messages->send($w->mentor_phone, "{$code} is your code to confirm workplace days. It expires in {$minutes} minutes.", 'en');
+            app(UsageMeter::class)->record($channel, 'code');
+        }) === 'test' ? 'test' : 'phone+email';
     }
 
     /** Check the code; returns a short-lived session for this link only. */

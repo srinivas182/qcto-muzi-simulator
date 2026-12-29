@@ -62,7 +62,7 @@ final class Logbook
     /**
      * Set or change the placement.
      *
-     * @param  array{employer: string, site?: string|null, mentor_name: string, mentor_phone: string, confirm_by?: string, mentor_user_id?: string|null, starts_on: string, ends_on?: string|null}  $input
+     * @param  array{employer: string, site?: string|null, mentor_name: string, mentor_phone: string, confirm_by?: string, mentor_user_id?: string|null, starts_on: string, ends_on?: string|null, mentor_email?: string|null, mentor_no_email?: bool}  $input
      */
     public function place(Enrolment $e, array $input, User $actor): Workplace
     {
@@ -76,6 +76,10 @@ final class Logbook
         }
         $values = ['employer' => trim($input['employer']), 'site' => ($input['site'] ?? null) ?: null, 'mentor_name' => trim($input['mentor_name']), 'mentor_phone' => $phone,
             'confirm_by' => $by, 'mentor_user_id' => $by === 'account' ? $input['mentor_user_id'] : null, 'starts_on' => $input['starts_on'], 'ends_on' => ($input['ends_on'] ?? null) ?: null];
+        // MENTOR-1: the mentor's email (lower case), unless the provider confirmed there is none.
+        $noEmail = (bool) ($input['mentor_no_email'] ?? false);
+        $email = $noEmail ? null : (filled($input['mentor_email'] ?? null) ? mb_strtolower(trim((string) $input['mentor_email'])) : null);
+        $values += ['mentor_email' => $email, 'mentor_no_email' => $noEmail && $email === null];
         $w = self::current($e);
         $w === null ? $w = Workplace::query()->create($values + ['enrolment_id' => $e->id, 'created_by' => $actor->id]) : $w->update($values);
         $this->audit->record('workplace.placed', $w, null, ['employer' => $w->employer, 'confirm_by' => $by], $actor);
@@ -183,6 +187,6 @@ final class Logbook
         $out = ['id' => $w->id, 'employer' => $w->employer, 'site' => $w->site, 'mentor_name' => $w->mentor_name, 'confirm_by' => $w->confirm_by,
             'starts_on' => $w->starts_on->toDateString(), 'ends_on' => $w->ends_on?->toDateString()];
 
-        return $staff ? $out + ['mentor_phone' => $w->mentor_phone, 'mentor_user_id' => $w->mentor_user_id] : $out;
+        return $staff ? $out + ['mentor_phone' => $w->mentor_phone, 'mentor_email' => $w->mentor_email, 'mentor_no_email' => (bool) $w->mentor_no_email, 'mentor_user_id' => $w->mentor_user_id] : $out;
     }
 }

@@ -6556,6 +6556,8 @@ const zu: Messages = {
   'atp.helpBar': "Abafundi abangu-{n} badinga usizo",
   'at.updating': "Iyabuyekezwa…",
   'sba.practicalReview': "Amarekhodi asebenzayo angu-{n} ekilasi alindele ukusayinwa",
+  'wp.mentorEmail': "I-imeyili yomeluleki",
+  'wp.noEmail': "Lo meluleki akanayo i-imeyili (isixhumanisi nekhodi nge-WhatsApp noma i-SMS kuphela)",
 };
 
 export default zu;

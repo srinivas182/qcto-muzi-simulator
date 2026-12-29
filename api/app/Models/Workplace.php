@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $site
  * @property string $mentor_name
  * @property string $mentor_phone
+ * @property string|null $mentor_email
+ * @property bool $mentor_no_email
  * @property string|null $mentor_user_id
  * @property string $confirm_by link · account
  * @property Carbon $starts_on
@@ -36,11 +38,12 @@ class Workplace extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['enrolment_id', 'employer', 'site', 'mentor_name', 'mentor_phone', 'mentor_user_id', 'confirm_by', 'starts_on', 'ends_on', 'created_by', 'company_id', 'mentor_signed_name', 'mentor_signed_at', 'mentor_signed_via', 'mentor_signed_days', 'mentor_evidence'];
+    protected $fillable = ['enrolment_id', 'employer', 'site', 'mentor_name', 'mentor_phone', 'mentor_email', 'mentor_no_email', 'mentor_user_id', 'confirm_by', 'starts_on', 'ends_on', 'created_by', 'company_id', 'mentor_signed_name', 'mentor_signed_at', 'mentor_signed_via', 'mentor_signed_days', 'mentor_evidence'];
 
     protected function casts(): array
     {
-        return ['starts_on' => 'date', 'ends_on' => 'date', 'mentor_signed_at' => 'datetime', 'mentor_evidence' => 'array'];
+        return [
+            'mentor_no_email' => 'boolean', 'starts_on' => 'date', 'ends_on' => 'date', 'mentor_signed_at' => 'datetime', 'mentor_evidence' => 'array'];
     }
 
     /** @return BelongsTo<Enrolment, $this> */

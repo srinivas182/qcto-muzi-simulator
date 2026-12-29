@@ -14,12 +14,15 @@ use App\Models\LicencePool;
 use App\Models\LogbookEntry;
 use App\Models\Package;
 use App\Models\ProgrammeVersion;
+use App\Notifications\EmailCode;
+use App\Notifications\MentorLinkMail;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -81,6 +84,7 @@ final class LogbookTest extends AccessTestCase
     {
         return $this->fresh()->putJson($this->url("/enrolments/{$this->enrolment->id}/workplace"), [
             'employer' => 'Khanya IT Repairs', 'site' => 'Soweto', 'mentor_name' => 'Thabo Mokoena', 'mentor_phone' => '082 555 0101', 'confirm_by' => 'link', 'starts_on' => '2027-03-01',
+            'mentor_no_email' => true, // cell only (MENTOR-1: the provider confirmed there is no email)
         ], $this->bearer($this->admin));
     }
 
@@ -128,7 +132,7 @@ final class LogbookTest extends AccessTestCase
 
     public function test_only_staff_place_learners_and_other_providers_see_nothing(): void
     {
-        $this->fresh()->putJson($this->url("/enrolments/{$this->enrolment->id}/workplace"), ['employer' => 'X', 'mentor_name' => 'Y', 'mentor_phone' => '0825550101', 'confirm_by' => 'link', 'starts_on' => '2027-03-01'], $this->bearer($this->learner))->assertForbidden();
+        $this->fresh()->putJson($this->url("/enrolments/{$this->enrolment->id}/workplace"), ['employer' => 'X', 'mentor_name' => 'Y', 'mentor_phone' => '0825550101', 'mentor_no_email' => true, 'confirm_by' => 'link', 'starts_on' => '2027-03-01'], $this->bearer($this->learner))->assertForbidden();
         $this->fresh()->putJson($this->url("/enrolments/{$this->enrolment->id}/workplace"), ['employer' => 'X', 'mentor_name' => 'Y', 'mentor_phone' => '0825550101', 'confirm_by' => 'account', 'starts_on' => '2027-03-01'], $this->bearer($this->admin))
             ->assertUnprocessable()->assertJsonValidationErrors('mentor_user_id');
         $this->place()->assertOk();
@@ -235,5 +239,43 @@ final class LogbookTest extends AccessTestCase
         $after = app(TenantContext::class)->runAs($this->ubuntu, fn () => LogbookEntry::query()->findOrFail($entry));
         $this->assertNull($after->photo_path);
         $this->assertSame(7.5, $after->hours);
+    }
+
+    public function test_mentor1_the_link_and_the_code_also_go_to_the_mentors_email(): void
+    {
+        $body = ['employer' => 'Khanya IT Repairs', 'mentor_name' => 'Thabo Mokoena', 'mentor_phone' => '082 555 0101', 'confirm_by' => 'link', 'starts_on' => '2027-03-01'];
+        $url = $this->url("/enrolments/{$this->enrolment->id}/workplace");
+        // Email is required for a link mentor, unless the provider ticks "no email".
+        $this->fresh()->putJson($url, $body, $this->bearer($this->admin))->assertUnprocessable()->assertJsonValidationErrors('mentor_email');
+        $this->fresh()->putJson($url, $body + ['mentor_email' => 'not an email'], $this->bearer($this->admin))->assertUnprocessable()->assertJsonValidationErrors('mentor_email');
+        $this->fresh()->putJson($url, $body + ['mentor_email' => ' Thabo@Khanya.example '], $this->bearer($this->admin))->assertOk()
+            ->assertJsonPath('data.mentor_email', 'thabo@khanya.example')->assertJsonPath('data.mentor_no_email', false);
+        $this->checkIn(['day' => '2027-03-09'])->assertCreated();
+
+        Notification::fake();
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/workplace/mentor-link"), [], $this->bearer($this->admin))->assertOk()->assertJsonPath('data.channel', 'log+email');
+        $token = null;
+        Notification::assertSentOnDemand(MentorLinkMail::class, function (MentorLinkMail $n, array $channels, object $notifiable) use (&$token): bool {
+            preg_match('#/m/([A-Za-z0-9]{40})#', $n->url, $hit);
+            $token = $hit[1] ?? null;
+
+            return $notifiable->routes['mail'] === 'thabo@khanya.example' && $n->firstName !== '' && ! str_contains($n->url, 'Dube');
+        });
+        $this->assertNotNull($token);
+        $this->fresh()->getJson($this->url("/mentor/{$token}"))->assertOk()->assertJsonPath('data.phone_hint', '••• 101 and t•••@khanya.example');
+
+        // The code goes to the email too, and that code opens the days.
+        $this->fresh()->postJson($this->url("/mentor/{$token}/code"))->assertOk();
+        $code = null;
+        Notification::assertSentOnDemand(EmailCode::class, function (EmailCode $n, array $channels, object $notifiable) use (&$code): bool {
+            $code = $n->code;
+
+            return $notifiable->routes['mail'] === 'thabo@khanya.example';
+        });
+        $this->fresh()->postJson($this->url("/mentor/{$token}/verify"), ['code' => $code])->assertOk()->assertJsonStructure(['data' => ['session']]);
+
+        // "No email" clears it: cell only again.
+        $this->fresh()->putJson($url, $body + ['mentor_email' => 'thabo@khanya.example', 'mentor_no_email' => true], $this->bearer($this->admin))->assertOk()
+            ->assertJsonPath('data.mentor_email', null)->assertJsonPath('data.mentor_no_email', true);
     }
 }

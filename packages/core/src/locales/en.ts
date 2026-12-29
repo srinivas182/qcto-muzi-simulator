@@ -2629,7 +2629,7 @@ const en = {
   'as.mt.title': "Workplace days of {name}",
   'as.mt.lead': "Hello {mentor}. Please confirm the days the learner worked at {employer}, or ask about a day that is not right.",
   'as.mt.expired': "This link has expired or was replaced. Ask the training provider for a new one.",
-  'as.mt.why': "To keep the learner’s record safe, we send a code to your phone ({hint}).",
+  'as.mt.why': "To keep the learner’s record safe, we send you a code ({hint}).",
   'as.mt.sendCode': "Send me a code",
   'as.mt.code': "Code",
   'as.mt.open': "Open",
@@ -2645,7 +2645,7 @@ const en = {
   'as.mt.recent': "{n} days confirmed in the last two weeks",
   'as.lb.statement': "Download my Statement of Work Experience",
   'wp.confirmBy': "How the mentor confirms days",
-  'wp.byLink': "WhatsApp or SMS link with a one-time code (no account)",
+  'wp.byLink': "Link and one-time code by email and WhatsApp or SMS (no account)",
   'wp.byAccount': "Mentor account (signs in to Workplace days)",
   'wp.mentorAccount': "Mentor account",
   'wp.sendLink': "Send mentor link",
@@ -6554,6 +6554,8 @@ const en = {
   'atp.helpBar': "{n} learner(s) need help",
   'at.updating': "Updating…",
   'sba.practicalReview': "{n} practical record(s) from class to sign off",
+  'wp.mentorEmail': "Mentor’s email",
+  'wp.noEmail': "This mentor has no email (link and code by WhatsApp or SMS only)",
 } as const;
 
 export type MessageKey = keyof typeof en;

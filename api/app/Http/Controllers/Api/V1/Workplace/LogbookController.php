@@ -66,7 +66,10 @@ final class LogbookController extends Controller
             'employer' => ['required', 'string', 'max:120'], 'site' => ['nullable', 'string', 'max:160'], 'mentor_name' => ['required', 'string', 'max:80'],
             'mentor_phone' => ['required', 'string', 'max:20'], 'confirm_by' => ['required', Rule::in(['link', 'account'])], 'mentor_user_id' => ['nullable', 'uuid'],
             'starts_on' => ['required', 'date_format:Y-m-d'], 'ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
-        ]);
+            // MENTOR-1: the link and the code also go by email; required for a link mentor unless the provider ticks "no email".
+            'mentor_no_email' => ['sometimes', 'boolean'],
+            'mentor_email' => ['nullable', 'email:rfc', 'max:160', Rule::requiredIf(fn () => $request->input('confirm_by') === 'link' && ! $request->boolean('mentor_no_email'))],
+        ], ['mentor_email.required' => 'Enter the mentor’s email, or tick “This mentor has no email”.']);
         if (($data['mentor_user_id'] ?? null) !== null && ! (User::query()->find($data['mentor_user_id'])?->hasPermission('attendance.confirm_workplace') ?? false)) {
             throw ValidationException::withMessages(['mentor_user_id' => 'Choose a mentor with an assessor/mentor account at this provider.']);
         }
