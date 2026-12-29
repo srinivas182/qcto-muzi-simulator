@@ -145,7 +145,7 @@ final class CohortTest extends AccessTestCase
         $this->enrol($cohort, [$a, $b, $c, $d])->assertUnprocessable()
             ->assertJsonPath('errors.learners.0', 'Only 3 seats are free for this programme at Main campus; you picked 4. Buy 1 more seats for this centre or pick fewer learners.');
         $this->enrol($cohort, [$a, $b])->assertOk()->assertJsonPath('data.enrolled', 2);
-        $this->enrol($cohort, [$a, $c])->assertOk()->assertJsonPath('data.enrolled', 1)->assertJsonPath('data.skipped.0.reason', 'Already enrolled on this programme.');
+        $this->enrol($cohort, [$a, $c])->assertOk()->assertJsonPath('data.enrolled', 1)->assertJsonPath('data.skipped.0.reason', fn (string $r) => str_starts_with($r, 'Already enrolled on this programme. In class ') && str_ends_with($r, ': move them from there with Move to class.'));
         $this->fresh()->getJson($this->url("/cohorts/{$cohort}"), $this->bearer($this->admin))->assertOk()->assertJsonPath('data.learners', 3)->assertJsonPath('data.free_seats', 0);
         $this->assertSame(3, $this->in($this->ubuntu, fn () => SeatUsage::used(LicencePool::query()->firstOrFail())));
     }

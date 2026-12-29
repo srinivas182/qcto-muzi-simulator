@@ -21,6 +21,7 @@ use App\Models\Tenant;
 use App\Models\TestSitting;
 use App\Models\User;
 use App\Tenancy\TenantContext;
+use App\Workplace\Logbook;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -58,7 +59,7 @@ final class TestController extends Controller
         };
         $lessonIds = Activity::query()->where('programme_version_id', $enrolment->programme_version_id)->where('kind', Activity::LESSON)->pluck('id', 'code');
 
-        return response()->json(['data' => $tasks->map(function (AssessmentTask $t) use ($sittings, $decisions, $lessonIds, $appeal): array {
+        $items = $tasks->map(function (AssessmentTask $t) use ($sittings, $decisions, $lessonIds, $appeal): array {
             if (in_array($t->kind, ['simulator', 'observation'], true)) {
                 // Practical tasks: the assessor's latest decision and feedback, linked to the step or lesson.
                 $mine = $decisions->get($t->id, collect());
@@ -88,7 +89,16 @@ final class TestController extends Controller
                 'best_score' => $mine->max('score'),
                 'appeal' => ($lastMarked = $mine->where('status', 'marked')->sortBy('attempt')->last()) === null ? null : $appeal('sitting', $lastMarked, $lastMarked->marked_at ?? $lastMarked->submitted_at),
             ];
-        })->all()]);
+        })->all();
+        // Varad, 29 Dec 2026: a learner who is placed at a workplace always finds the logbook here, even when the
+        // programme has no logbook task yet (for example a unit-standard curriculum).
+        if (! $tasks->contains(fn (AssessmentTask $t) => $t->kind === 'logbook') && Logbook::current($enrolment) !== null) {
+            $items[] = ['id' => 'workplace', 'code' => 'WORKPLACE', 'title' => 'Workplace logbook', 'component' => 'workplace', 'kind' => 'logbook', 'outcomes' => [],
+                'minutes' => null, 'questions' => null, 'pass_mark' => null, 'camera' => false, 'simulator_id' => null, 'attempts_allowed' => 0, 'attempts_used' => 0,
+                'open_sitting' => null, 'waiting_for_marking' => false, 'result' => null, 'best_score' => null, 'appeal' => null];
+        }
+
+        return response()->json(['data' => $items]);
     }
 
     public function start(Request $request, Enrolment $enrolment, AssessmentTask $task): JsonResponse

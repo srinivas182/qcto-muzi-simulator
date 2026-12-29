@@ -7,6 +7,7 @@ namespace App\Workplace;
 use App\Assessment\EvidenceStore;
 use App\Audit\AuditLogger;
 use App\Identity\PhoneNumber;
+use App\Learning\LearnerNotices;
 use App\Models\AssessmentTask;
 use App\Models\Enrolment;
 use App\Models\LogbookEntry;
@@ -81,8 +82,12 @@ final class Logbook
         $email = $noEmail ? null : (filled($input['mentor_email'] ?? null) ? mb_strtolower(trim((string) $input['mentor_email'])) : null);
         $values += ['mentor_email' => $email, 'mentor_no_email' => $noEmail && $email === null];
         $w = self::current($e);
+        $new = $w === null || $w->employer !== $values['employer'] || $w->mentor_name !== $values['mentor_name'];
         $w === null ? $w = Workplace::query()->create($values + ['enrolment_id' => $e->id, 'created_by' => $actor->id]) : $w->update($values);
         $this->audit->record('workplace.placed', $w, null, ['employer' => $w->employer, 'confirm_by' => $by], $actor);
+        if ($new) { // Varad, 29 Dec 2026: the learner is told where they are placed and where to check in
+            LearnerNotices::bell($e->loadMissing('learner.user'), 'workplace_placed', $actor, ['employer' => $w->employer, 'mentor' => $w->mentor_name]);
+        }
 
         return $w;
     }
