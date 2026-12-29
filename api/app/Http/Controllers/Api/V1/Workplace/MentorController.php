@@ -47,7 +47,8 @@ final class MentorController extends Controller
         $w = $link->workplace;
 
         return $this->noStore(['learner' => $w->enrolment->learner->fullName(), 'employer' => $w->employer, 'mentor_name' => $w->mentor_name,
-            'phone_hint' => '••• '.substr($w->mentor_phone, -3)]);
+            // MENTOR-1: the code also goes to the mentor's email, shown masked.
+            'phone_hint' => '••• '.substr($w->mentor_phone, -3).(filled($w->mentor_email) ? ' and '.mb_substr((string) $w->mentor_email, 0, 1).'•••'.mb_strstr((string) $w->mentor_email, '@') : '')]);
     }
 
     public function code(string $token): JsonResponse

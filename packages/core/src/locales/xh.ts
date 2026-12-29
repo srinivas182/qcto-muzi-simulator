@@ -6556,6 +6556,8 @@ const xh: Messages = {
   'atp.helpBar': "Abafundi abayi-{n} bafuna uncedo",
   'at.updating': "Iyahlaziywa…",
   'sba.practicalReview': "Iirekhodi ezisebenzayo eziyi-{n} zeklasi ezilindele ukutyikitywa",
+  'wp.mentorEmail': "I-imeyile yomcebisi",
+  'wp.noEmail': "Lo mcebisi akanayo i-imeyile (ilinki nekhowudi nge-WhatsApp okanye i-SMS kuphela)",
 };
 
 export default xh;

@@ -6,7 +6,7 @@ import { useI18n } from '../lib/i18n';
 import { PhoneInput } from './PhoneInput';
 import { Button, cx, Drawer, inputClass, Skeleton, useToast } from './ui';
 
-type Form = { employer: string; site: string; mentor_name: string; mentor_phone: string; confirm_by: 'link' | 'account'; mentor_user_id: string; starts_on: string; ends_on: string };
+type Form = { employer: string; site: string; mentor_name: string; mentor_phone: string; mentor_email: string; mentor_no_email: boolean; confirm_by: 'link' | 'account'; mentor_user_id: string; starts_on: string; ends_on: string };
 
 /** Staff: a learner's workplace placement and mentor, and how their logbook stands (Sprint 5.3). */
 export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId: string; learner: string; onClose: () => void }) {
@@ -17,7 +17,7 @@ export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId
   const [edit, setEdit] = useState<Form | null>(null);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const w = q.data?.data.workplace;
-  const f: Form = edit ?? { employer: w?.employer ?? '', site: w?.site ?? '', mentor_name: w?.mentor_name ?? '', mentor_phone: w?.mentor_phone ?? '', confirm_by: w?.confirm_by ?? 'link', mentor_user_id: w?.mentor_user_id ?? '', starts_on: w?.starts_on ?? '', ends_on: w?.ends_on ?? '' };
+  const f: Form = edit ?? { employer: w?.employer ?? '', site: w?.site ?? '', mentor_name: w?.mentor_name ?? '', mentor_phone: w?.mentor_phone ?? '', mentor_email: w?.mentor_email ?? '', mentor_no_email: w?.mentor_no_email ?? false, confirm_by: w?.confirm_by ?? 'link', mentor_user_id: w?.mentor_user_id ?? '', starts_on: w?.starts_on ?? '', ends_on: w?.ends_on ?? '' };
   const mentors = (q.data?.data as (LogbookView & { mentors?: { id: string; name: string }[] }) | undefined)?.mentors ?? [];
   const link = useMutation({
     mutationFn: () => api<{ data: { channel: string } }>(`/enrolments/${enrolmentId}/workplace/mentor-link`, { method: 'POST' }),
@@ -25,13 +25,14 @@ export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId
     onError: () => toast(t('common.error'), 'error'),
   });
   const set = (k: keyof Form, val: string) => setEdit({ ...f, [k]: val });
+  const noEmail = f.confirm_by === 'link' && f.mentor_no_email;
   const save = useMutation({
-    mutationFn: () => api(`/enrolments/${enrolmentId}/workplace`, { method: 'PUT', body: { ...f, site: f.site || null, ends_on: f.ends_on || null, mentor_user_id: f.confirm_by === 'account' ? f.mentor_user_id || null : null } }),
+    mutationFn: () => api(`/enrolments/${enrolmentId}/workplace`, { method: 'PUT', body: { ...f, site: f.site || null, ends_on: f.ends_on || null, mentor_email: noEmail ? null : f.mentor_email.trim() || null, mentor_user_id: f.confirm_by === 'account' ? f.mentor_user_id || null : null } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['staff-logbook', enrolmentId] }); toast(t('wp.saved')); onClose(); },
     onError: (e) => (e instanceof ApiError ? setErrors(e.errors) : toast(t('common.error'), 'error')),
   });
   const s = q.data?.data.summary;
-  const field = (k: keyof Form, label: string, type = 'text') => (
+  const field = (k: Exclude<keyof Form, 'mentor_no_email'>, label: string, type = 'text') => (
     <label className="block text-[13px] font-semibold text-ink">{label}
       <input type={type} className={cx(inputClass, 'mt-1')} value={f[k]} onChange={(e) => set(k, e.target.value)} aria-invalid={!!errors[k]} />
       {errors[k] && <span className="mt-1 block text-[12px] font-medium text-[#C92A2F]">{errors[k][0]}</span>}
@@ -47,6 +48,14 @@ export function WorkplaceDrawer({ enrolmentId, learner, onClose }: { enrolmentId
           {field('site', t('wp.site'))}
           {field('mentor_name', t('wp.mentorName'))}
           <PhoneInput id="wp-mentor-phone" label={t('wp.mentorPhone')} countryLabel={t('auth.country')} value={f.mentor_phone} onChange={(full) => set('mentor_phone', full)} error={errors.mentor_phone?.[0]} />
+          {/* MENTOR-1 (Srini, 29 Dec 2026): the link and code also go by email; required unless the mentor has none. */}
+          {!noEmail && field('mentor_email', t('wp.mentorEmail'), 'email')}
+          {f.confirm_by === 'link' && (
+            <label className="flex items-start gap-2 text-[13px] text-ink">
+              <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand-primary)]" checked={f.mentor_no_email} onChange={(e) => setEdit({ ...f, mentor_no_email: e.target.checked })} />
+              <span>{t('wp.noEmail')}</span>
+            </label>
+          )}
           <div className="grid grid-cols-2 gap-3">{field('starts_on', t('wp.starts'), 'date')}{field('ends_on', t('wp.ends'), 'date')}</div>
           <fieldset>
             <legend className="text-[13px] font-semibold text-ink">{t('wp.confirmBy')}</legend>

@@ -2,6 +2,7 @@
 export interface WorkplaceInfo {
   id: string; employer: string; site: string | null; mentor_name: string; confirm_by: 'link' | 'account'; starts_on: string; ends_on: string | null;
   /** staff only */ mentor_phone?: string; mentor_user_id?: string | null;
+  /** staff only (MENTOR-1) */ mentor_email?: string | null; mentor_no_email?: boolean;
 }
 export type LogbookStatus = 'submitted' | 'confirmed' | 'queried';
 export interface LogbookEntryOut {

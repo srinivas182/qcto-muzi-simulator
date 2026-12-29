@@ -6556,6 +6556,8 @@ const af: Messages = {
   'atp.helpBar': "{n} leerder(s) het hulp nodig",
   'at.updating': "Word bygewerk…",
   'sba.practicalReview': "{n} praktiese rekord(s) uit die klas om af te teken",
+  'wp.mentorEmail': "Mentor se e-pos",
+  'wp.noEmail': "Hierdie mentor het geen e-pos nie (skakel en kode net per WhatsApp of SMS)",
 };
 
 export default af;

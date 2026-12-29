@@ -1,4 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Providers, createQueryClient } from '../app/Providers';
+import { WorkplaceDrawer } from '../components/WorkplaceDrawer';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { LogbookView } from '@simuwork/core';
 import { mockApi, nav, renderAt, session } from './harness';
@@ -115,5 +117,25 @@ describe('Workplace mentor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm all' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send (1)' }));
     await waitFor(() => expect(calls.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === 'POST')).toBe(true));
+  });
+});
+
+describe('MENTOR-1 the mentor\'s email', () => {
+  it('asks for the mentor\'s email, or the "no email" tick, and sends it with the placement', async () => {
+    const sent: Record<string, unknown>[] = [];
+    mockApi({
+      '/enrolments/e1/logbook': { data: { ...view, workplace: null, entries: [] } },
+      '/enrolments/e1/workplace': (i?: RequestInit) => { sent.push(JSON.parse(String(i?.body))); return { data: {} }; },
+    });
+    render(<Providers client={createQueryClient()}><WorkplaceDrawer enrolmentId="e1" learner="Lerato Dube" onClose={() => undefined} /></Providers>);
+    fireEvent.change(await screen.findByLabelText('Mentor’s email'), { target: { value: 'johan@sample.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save workplace' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ mentor_email: 'johan@sample.example', mentor_no_email: false });
+    fireEvent.click(screen.getByLabelText(/This mentor has no email/));
+    expect(screen.queryByLabelText('Mentor’s email')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save workplace' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({ mentor_email: null, mentor_no_email: true });
   });
 });
