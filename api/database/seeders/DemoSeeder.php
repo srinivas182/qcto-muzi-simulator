@@ -427,7 +427,9 @@ final class DemoSeeder extends Seeder
                 'socioeconomic_code' => '02', 'province_code' => '5', 'stats_area_code' => '59910', 'flc_code' => '03',
                 'home_address' => ['line1' => '8 Florida Road', 'line2' => 'Morningside', 'line3' => 'Durban', 'postal_code' => '4001'],
             ])->save();
-            Enrolment::query()->where('learner_id', $ids[0])->update(['started_at' => now(), 'status' => Enrolment::ACTIVE, 'progress' => 12]);
+            // Story 2 Scene 5 (29 Dec 2026): this learner started 10 days ago and went quiet, so "Quiet 7+ days" and Nudge
+            // can be shown on any fresh demo.
+            Enrolment::query()->where('learner_id', $ids[0])->update(['started_at' => now()->subDays(10), 'last_activity_at' => now()->subDays(9), 'status' => Enrolment::ACTIVE, 'progress' => 12]);
 
             // A Cellphone Repair class too (W1.4), with the demo learner in it, so the flagship is one tap away.
             $cpr = app(Cohorts::class)->create([

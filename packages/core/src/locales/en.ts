@@ -6556,6 +6556,15 @@ const en = {
   'sba.practicalReview': "{n} practical record(s) from class to sign off",
   'wp.mentorEmail': "Mentor’s email",
   'wp.noEmail': "This mentor has no email (link and code by WhatsApp or SMS only)",
+  'auth.testOutbox': "Test outbox",
+  'tob.title': "Test outbox",
+  'tob.lead': "On this test server nothing is really sent by SMS, WhatsApp or email. Every message the platform would send is here, newest first, so you can open links (for example a mentor's link). Kept 7 days.",
+  'tob.refresh': "Refresh",
+  'tob.off': "The test outbox is only on test servers.",
+  'tob.empty': "Nothing sent yet.",
+  'tob.email': "Email",
+  'tob.sms': "SMS or WhatsApp",
+  'tob.to': "to {to}",
 } as const;
 
 export type MessageKey = keyof typeof en;

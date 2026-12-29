@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Messaging;
 
+use App\Testing\TestOutbox;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
@@ -29,6 +30,9 @@ final class CodeSender implements CodeDelivery
         foreach ($this->order() as $channel) {
             try {
                 $channel->sendCode($phoneE164, $code, $appName);
+                if ($channel->name() === 'log') {
+                    TestOutbox::record('sms', $phoneE164, null, "{$code} is your {$appName} code."); // test servers only
+                }
 
                 return $channel->name();
             } catch (Throwable $e) {

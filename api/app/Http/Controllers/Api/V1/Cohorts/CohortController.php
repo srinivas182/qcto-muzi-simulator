@@ -111,17 +111,17 @@ final class CohortController extends Controller
         if (! $own && $user->hasPermission('learners.view')) {
             $cohorts = $base->limit(12)->get();
         }
-        $enrolments = Enrolment::query()->whereIn('cohort_id', $cohorts->pluck('id'))->whereIn('status', Enrolment::CURRENT)->get(['id', 'cohort_id', 'progress', 'last_activity_at'])->groupBy('cohort_id');
-        $quietSince = now()->subDays(7);
+        $enrolments = Enrolment::query()->whereIn('cohort_id', $cohorts->pluck('id'))->whereIn('status', Enrolment::CURRENT)->get(['id', 'cohort_id', 'status', 'progress', 'started_at', 'last_activity_at'])->groupBy('cohort_id');
 
-        return response()->json(['data' => ['own' => $own, 'classes' => $cohorts->map(function (Cohort $c) use ($enrolments, $quietSince): array {
+        return response()->json(['data' => ['own' => $own, 'classes' => $cohorts->map(function (Cohort $c) use ($enrolments): array {
             $list = $enrolments->get($c->id, collect());
 
             return [
                 'id' => $c->id, 'name' => $c->name, 'programme' => $c->programme->title, 'centre' => $c->centre->name,
                 'starts_on' => $c->starts_on->toDateString(), 'ends_on' => $c->ends_on?->toDateString(),
                 'learners' => $list->count(), 'progress' => $list->isEmpty() ? 0 : (int) round((float) $list->avg('progress')),
-                'quiet' => $list->filter(fn (Enrolment $e) => $e->last_activity_at === null || $e->last_activity_at->lt($quietSince))->count(),
+                // One rule for "quiet" everywhere (story run, 29 Dec 2026): started, then nothing for 7 days. Not yet started is not quiet.
+                'quiet' => $list->filter(fn (Enrolment $e) => CohortProgress::atRisk($e))->count(),
                 'units' => LearningPath::forClass($c),
             ];
         })->values()->all()]]);

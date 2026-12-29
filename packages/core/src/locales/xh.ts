@@ -6558,6 +6558,15 @@ const xh: Messages = {
   'sba.practicalReview': "Iirekhodi ezisebenzayo eziyi-{n} zeklasi ezilindele ukutyikitywa",
   'wp.mentorEmail': "I-imeyile yomcebisi",
   'wp.noEmail': "Lo mcebisi akanayo i-imeyile (ilinki nekhowudi nge-WhatsApp okanye i-SMS kuphela)",
+  'auth.testOutbox': "Ibhokisi lovavanyo",
+  'tob.title': "Ibhokisi lovavanyo",
+  'tob.lead': "Kule seva yovavanyo akukho nto ithunyelwa nge-SMS, WhatsApp okanye i-imeyile. Yonke imiyalezo ebinokuthunyelwa ilapha, entsha kuqala, ukuze uvule iilinki (umzekelo ilinki yomcebisi). Igcinwa iintsuku ezi-7.",
+  'tob.refresh': "Hlaziya",
+  'tob.off': "Ibhokisi lovavanyo likwiiseva zovavanyo kuphela.",
+  'tob.empty': "Akukho nto ithunyelweyo okwangoku.",
+  'tob.email': "I-imeyile",
+  'tob.sms': "I-SMS okanye i-WhatsApp",
+  'tob.to': "ku-{to}",
 };
 
 export default xh;

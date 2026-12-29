@@ -64,7 +64,8 @@ final class LearnerNudges
     public function send(Tenant $tenant, Enrolment $e, ?User $actor): bool
     {
         $learner = $e->learner;
-        if ($learner->reminders_off_at !== null || $learner->phone === null) {
+        // Off, no phone, or already reminded this week (a facilitator's Nudge too: the message says so).
+        if ($learner->reminders_off_at !== null || $learner->phone === null || ($e->reminded_at !== null && $e->reminded_at->gt(now()->subDays(self::EVERY_DAYS)))) {
             return false;
         }
         $user = $learner->user;

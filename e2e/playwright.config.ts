@@ -19,7 +19,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     launchOptions: {
-      args: ['--host-resolver-rules=MAP *.simuwork.test 127.0.0.1'],
+      args: ['--host-resolver-rules=MAP *.simuwork.test 127.0.0.1',
+        // Locally over http: let the browser treat the test hosts as secure (camera, location, crypto.randomUUID).
+        ...(scheme === 'http' ? [`--unsafely-treat-insecure-origin-as-secure=${scheme}://ubuntu.simuwork.test${port},${scheme}://admin.simuwork.test${port}`] : [])],
       ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
     },
   },

@@ -17,6 +17,7 @@ mobile/android/
 .deploy/
 backups/
 e2e/test-results/
+e2e/story-shots/
 e2e/playwright-report/
 web/models-src/built/
 

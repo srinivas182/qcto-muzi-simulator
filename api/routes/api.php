@@ -129,6 +129,7 @@ use App\Http\Controllers\Api\V1\Studio\LessonStudioController;
 use App\Http\Controllers\Api\V1\Studio\ProgrammeBuildController;
 use App\Http\Controllers\Api\V1\Studio\ReadinessController;
 use App\Http\Controllers\Api\V1\Studio\SimulatorHealthController;
+use App\Http\Controllers\Api\V1\Testing\TestOutboxController;
 use App\Http\Controllers\Api\V1\TrapController;
 use App\Http\Controllers\Api\V1\Workplace\LogbookController;
 use App\Http\Controllers\Api\V1\Workplace\MentorController;
@@ -386,6 +387,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
             Route::get('/staff/today', [StaffController::class, 'today'])->name('staff.today');
             Route::get('/nav/counts', [StaffController::class, 'counts'])->middleware('throttle:120,1')->name('nav.counts'); // 20 Dec 2026
             Route::get('/staff/alerts', [StaffController::class, 'alerts'])->middleware('throttle:120,1')->name('staff.alerts'); // OB-17: the staff bell
+            Route::get('/test-outbox', [TestOutboxController::class, 'index'])->middleware('throttle:120,1')->name('test-outbox'); // test servers only
             // CS-1: the academy's staff (invite with a role in every centre or chosen centres; change later).
             Route::middleware('permission:staff.manage')->group(function (): void {
                 Route::get('/team', [AcademyStaffController::class, 'index'])->name('academy-team.index');
@@ -596,10 +598,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::post('/cohorts/{cohort}/join-code', [CohortController::class, 'newCode'])->whereUuid('cohort')->name('cohorts.join-code');
                 Route::post('/cohorts/{cohort}/archive', [CohortController::class, 'archive'])->whereUuid('cohort')->name('cohorts.archive');
             });
+            // Story run (29 Dec 2026): facilitators see Nudge on the progress board, so they may send it (as with messages).
+            Route::post('/enrolments/{enrolment}/nudge', [ShareController::class, 'nudge'])->whereUuid('enrolment')->middleware(['permission:learners.manage|classes.manage', 'throttle:30,1'])->name('enrolments.nudge');
             Route::post('/enrolments/{enrolment}/messages', [MessageController::class, 'send'])->whereUuid('enrolment')->middleware(['permission:learners.manage|classes.manage', 'throttle:30,1'])->name('enrolments.messages'); // U5-1b: facilitators too
             Route::middleware('permission:learners.manage')->group(function (): void {
                 Route::post('/cohorts/{cohort}/enrolments', [CohortController::class, 'enrol'])->whereUuid('cohort')->name('cohorts.enrol');
-                Route::post('/enrolments/{enrolment}/nudge', [ShareController::class, 'nudge'])->whereUuid('enrolment')->middleware('throttle:30,1')->name('enrolments.nudge');
                 Route::post('/enrolments/{enrolment}/withdraw', [CohortController::class, 'withdraw'])->whereUuid('enrolment')->name('enrolments.withdraw');
                 Route::post('/enrolments/{enrolment}/transfer', [CohortController::class, 'transfer'])->whereUuid('enrolment')->name('enrolments.transfer');
                 Route::put('/enrolments/{enrolment}/workplace', [LogbookController::class, 'place'])->whereUuid('enrolment')->name('enrolments.workplace');
