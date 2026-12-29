@@ -6555,6 +6555,7 @@ const af: Messages = {
   'sba.help': "{n} leerder(s) het nou hulp nodig",
   'atp.helpBar': "{n} leerder(s) het hulp nodig",
   'at.updating': "Word bygewerk…",
+  'sba.practicalReview': "{n} praktiese rekord(s) uit die klas om af te teken",
 };
 
 export default af;

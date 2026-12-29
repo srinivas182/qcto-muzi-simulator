@@ -94,6 +94,15 @@ final class ShellApiTest extends AccessTestCase
         $this->patchJson($this->url('/auth/preferences'), ['locale' => 'fr'], $this->bearer($token))->assertStatus(422);
     }
 
+    public function test_the_first_run_tour_is_remembered_for_the_person_not_the_browser(): void
+    {
+        [, $token] = $this->person($this->ubuntu, 'learner');
+        $this->getJson($this->url('/session'), $this->bearer($token))->assertOk()->assertJsonPath('data.user.tour_done', false);
+        $this->patchJson($this->url('/auth/preferences'), ['tour_done' => true], $this->bearer($token))->assertOk()->assertJsonPath('data.tour_done', true);
+        $this->getJson($this->url('/session'), $this->bearer($token))->assertOk()->assertJsonPath('data.user.tour_done', true);
+        $this->patchJson($this->url('/auth/preferences'), [], $this->bearer($token))->assertStatus(422); // nothing to save
+    }
+
     public function test_web_sign_in_uses_an_http_only_cookie(): void
     {
         $this->userIn($this->ubuntu, ['email' => 'nomsa@ubuntuskills.co.za']);

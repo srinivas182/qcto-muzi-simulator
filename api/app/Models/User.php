@@ -63,6 +63,7 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => 'datetime',
             'password_locked_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'tour_done_at' => 'datetime',
         ];
     }
 

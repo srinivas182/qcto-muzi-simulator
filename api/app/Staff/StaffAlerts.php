@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Staff;
 
+use App\Attendance\PracticalReview;
+use App\Attendance\PracticalSettings;
 use App\Models\Application;
 use App\Models\AttendanceDevice;
 use App\Models\AttendanceMark;
@@ -26,6 +28,13 @@ final class StaffAlerts
     public function for(User $user): array
     {
         $out = [];
+        // Varad, 29 Dec 2026: the assessor (Mrs Botha) is told in the bell when practical work from class waits for her.
+        if (PracticalSettings::maySignOff($user)) {
+            $n = array_sum(array_map(fn (array $g) => count($g['records']), app(PracticalReview::class)->waiting($user)));
+            if ($n > 0) {
+                $out[] = ['kind' => 'practical_review', 'count' => $n, 'to' => '/assess/practical', 'cohort' => null];
+            }
+        }
         $cohorts = Cohort::query()->whereNull('archived_at')
             ->when(! $user->hasPermission('staff.manage'), fn ($q) => $q->whereHas('facilitators', fn ($f) => $f->whereKey($user->id)))
             ->get(['id', 'name'])->keyBy('id');

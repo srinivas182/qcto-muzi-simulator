@@ -149,6 +149,7 @@ final class Authenticator
             'is_platform_staff' => $user->isPlatformStaff(),
             'two_factor_enabled' => $user->hasTwoFactorEnabled(),
             'consent_required' => $this->consents->outstanding($user),
+            'tour_done' => $user->tour_done_at !== null, // Varad, 29 Dec 2026: remembered for the person, not the browser
         ];
     }
 

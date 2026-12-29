@@ -38,7 +38,7 @@ export function queue(w: Waiting) {
  * Keep it on the phone and try again later: no signal, a timeout, too many requests, or the server busy or being
  * updated (5xx). Only a real refusal (4xx, e.g. the class window closed) drops it.
  */
-export const noSignal = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
+export const noSignal = (e: unknown) => (!(e instanceof ApiError) && !(e instanceof DOMException)) || (e instanceof ApiError && (e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500)); // a damaged photo (DOMException) is not a signal problem: it must not block the rest
 
 async function send(w: Waiting) {
   if (w.kind === 'record') return api(`/attendance-sessions/${w.session}/practical/records`, { method: 'POST', body: w.body });

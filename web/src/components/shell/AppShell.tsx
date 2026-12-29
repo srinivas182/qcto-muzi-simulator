@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AccessGuard } from '../../app/access';
@@ -22,7 +22,9 @@ import { LanguageMenu, MenuItem, Popover, ThemeMenu, useChangeLocale } from './M
 import { LearnerBar } from './LearnerBar';
 import { StaffBell } from './StaffBell';
 import type { PaletteItem } from './palette';
-import { Tour, TOUR_EVENT } from './Tour';
+import { TOUR_EVENT } from './tourEvent';
+// The first-run tour loads after the shell (it is not needed for the first paint): keeps the first load under budget.
+const Tour = lazy(() => import('./Tour').then((m) => ({ default: m.Tour })));
 
 const COLLAPSE_KEY = 'sw-nav-collapsed';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -357,7 +359,7 @@ export function AppShell({ session }: { session: Session }) {
           {/* U1-2: staff screens wait for the staff text (a few KB, loaded once) so no raw keys flash. */}
           {session.two_step?.blocked && !location.pathname.startsWith('/account') && staffReady ? <TwoStepGate /> : learnerOnly || items.length === 0 || staffReady ? <AccessGuard session={session} /> : <div aria-busy="true" className="h-64 animate-pulse rounded-2xl bg-surface-2" />}
         </main>
-        {(learnerOnly || staffReady) && !session.two_step?.blocked && <Tour session={session} />}
+        {(learnerOnly || staffReady) && !session.two_step?.blocked && <Suspense fallback={null}><Tour session={session} /></Suspense>}
       </div>
 
       {learnerOnly && (

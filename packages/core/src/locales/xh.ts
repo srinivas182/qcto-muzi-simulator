@@ -6555,6 +6555,7 @@ const xh: Messages = {
   'sba.help': "Abafundi abayi-{n} bafuna uncedo ngoku",
   'atp.helpBar': "Abafundi abayi-{n} bafuna uncedo",
   'at.updating': "Iyahlaziywa…",
+  'sba.practicalReview': "Iirekhodi ezisebenzayo eziyi-{n} zeklasi ezilindele ukutyikitywa",
 };
 
 export default xh;
