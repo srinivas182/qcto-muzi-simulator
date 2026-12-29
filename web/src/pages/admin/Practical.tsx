@@ -44,6 +44,7 @@ export default function Practical() {
   const [place, setPlace] = useState<SigningLocation | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false); // a photo on its way: Save waits for it (story run, 29 Dec 2026)
   const [left, setLeft] = useState(() => waitingCount(id));
   const camera = useRef<HTMLInputElement>(null);
   const task = b?.tasks.find((x) => x.id === b.task_id) ?? null;
@@ -76,6 +77,7 @@ export default function Practical() {
   async function takePhoto(file: File) {
     setError('');
     if (shots.length >= 3) { setError(t('prc.max3')); return; }
+    setUploading(true);
     try {
       const small = await compressPhoto(file, 300 * 1024, 1280);
       const preview = await blobToDataUrl(small);
@@ -99,6 +101,8 @@ export default function Practical() {
       }
     } catch (e) {
       setError(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('prc.photoFail'));
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -287,7 +291,7 @@ export default function Practical() {
             </div>
           )}
           {error && <p role="alert" className="text-[14px] font-semibold text-[#B42328]">{error}</p>}
-          <Button className="w-full" loading={busy} onClick={() => void save(picked)}>{t('prc.save', { n: picked.length })}</Button>
+          <Button className="w-full" loading={busy || uploading} onClick={() => void save(picked)}>{t('prc.save', { n: picked.length })}</Button>
           <p className="text-[11px] text-muted">{t('prc.stamp')}</p>
         </Card>
       )}
