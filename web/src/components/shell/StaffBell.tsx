@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { Popover } from './Menus';
 
-type Alert = { kind: 'help' | 'phones' | 'countersign' | 'applications' | 'practical_replies'; count: number; to: string; cohort: string | null };
+type Alert = { kind: 'help' | 'practical_review' | 'phones' | 'countersign' | 'applications' | 'practical_replies'; count: number; to: string; cohort: string | null };
 
 /**
  * OB-17 (Varad, 25 Dec 2026): the staff bell: check-in phones to approve, induction checklists to countersign and new
@@ -17,7 +17,7 @@ export function StaffBell() {
     queryFn: async () => (await api<{ data: { items: Alert[]; total: number } }>('/staff/alerts')).data });
   const total = q.data?.total ?? 0;
   const items = q.data?.items ?? [];
-  const label = (a: Alert) => t(a.kind === 'help' ? 'sba.help' : a.kind === 'phones' ? 'sba.phones' : a.kind === 'countersign' ? 'sba.countersign' : a.kind === 'practical_replies' ? 'sba.practical' : 'sba.applications', { n: a.count });
+  const label = (a: Alert) => t(a.kind === 'help' ? 'sba.help' : a.kind === 'practical_review' ? 'sba.practicalReview' : a.kind === 'phones' ? 'sba.phones' : a.kind === 'countersign' ? 'sba.countersign' : a.kind === 'practical_replies' ? 'sba.practical' : 'sba.applications', { n: a.count });
   return (
     <Popover
       button={(open, toggle) => (

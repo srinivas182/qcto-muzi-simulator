@@ -766,6 +766,10 @@ final class AttendanceTest extends AccessTestCase
         // The facilitator has no sign-off right by default; the assessor sees the class, flagged (Lerato, present by hand) first.
         $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($this->facilitator))->assertForbidden();
         $list = $this->fresh()->getJson($this->url('/assess/practical'), $this->bearer($assessor))->assertOk();
+        // Varad, 29 Dec 2026: the assessor's bell says practical work waits for her sign-off.
+        $bell = collect($this->fresh()->getJson($this->url('/staff/alerts'), $this->bearer($assessor))->assertOk()->json('data.items'))->firstWhere('kind', 'practical_review');
+        $this->assertSame('/assess/practical', $bell['to'] ?? null);
+        $this->assertGreaterThan(0, $bell['count']);
         $rows = $list->json('data.0.records');
         $this->assertSame(['Lerato', 'Sipho', 'Thandi'], array_map(fn ($r) => explode(' ', $r['learner'])[0], $rows));
         $this->assertSame(['marked_by_hand'], $rows[0]['flags']);

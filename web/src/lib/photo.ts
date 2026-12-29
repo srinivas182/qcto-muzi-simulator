@@ -19,4 +19,18 @@ export async function compressPhoto(file: Blob, maxBytes = 150 * 1024, maxSide =
 }
 
 export const blobToDataUrl = (b: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(b); });
-export const dataUrlToBlob = async (u: string) => (await fetch(u)).blob();
+/**
+ * Varad, 29 Dec 2026: decoded here, not with fetch(): the site's security policy (connect-src 'self') blocks fetching a
+ * data: URL, so photos saved with no signal could never be sent and blocked everything queued behind them.
+ */
+export const dataUrlToBlob = async (u: string): Promise<Blob> => {
+  const comma = u.indexOf(',');
+  const head = u.slice(5, comma); // after "data:"
+  const type = head.split(';')[0] || 'application/octet-stream';
+  const body = u.slice(comma + 1);
+  if (!head.includes(';base64')) return new Blob([decodeURIComponent(body)], { type });
+  const bin = atob(body);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+};

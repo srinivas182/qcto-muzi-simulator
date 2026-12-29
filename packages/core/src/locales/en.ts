@@ -5722,11 +5722,11 @@ const en = {
   'ph.waiting': "Waiting for approval",
   'ph.isThis': "This phone is your check-in phone (approved {date}).",
   'ph.pendingHint': "Show this screen to your facilitator at class. They approve this phone, then you can check in with it.",
-  'ph.other': "Your check-in phone is {label} (approved {date}). Using this phone instead? Register it: your facilitator approves it and the old one stops working.",
+  'ph.other': "Your check-in phone is {label} (approved {date}). Using this phone now? Register it: once approved, the old one stops working.",
   'ph.aPhone': "another phone",
   'ph.register': "Register this phone",
   'ph.registerNew': "Register this phone instead",
-  'ph.how': "The phone keeps a private key that cannot be copied to another phone. Only you can check in with it. We keep the key's public half and where and when you registered.",
+  'ph.how': "The phone keeps a private key that can't be copied. Only you can check in with it. We keep its public half and when and where you registered.",
   'ph.unsupported': "This browser cannot keep a check-in key. Open this page in Chrome or Safari (not a private window).",
   'ph.sent': "Sent. Your facilitator approves this phone at class.",
   'ph.cantKeep': "This phone could not keep the key. Try Chrome or Safari, not a private window.",
@@ -6553,6 +6553,7 @@ const en = {
   'sba.help': "{n} learner(s) need help now",
   'atp.helpBar': "{n} learner(s) need help",
   'at.updating': "Updating…",
+  'sba.practicalReview': "{n} practical record(s) from class to sign off",
 } as const;
 
 export type MessageKey = keyof typeof en;

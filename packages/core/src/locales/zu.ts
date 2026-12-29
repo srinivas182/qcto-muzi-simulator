@@ -6555,6 +6555,7 @@ const zu: Messages = {
   'sba.help': "Abafundi abangu-{n} badinga usizo manje",
   'atp.helpBar': "Abafundi abangu-{n} badinga usizo",
   'at.updating': "Iyabuyekezwa…",
+  'sba.practicalReview': "Amarekhodi asebenzayo angu-{n} ekilasi alindele ukusayinwa",
 };
 
 export default zu;

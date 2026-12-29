@@ -28,6 +28,8 @@ export interface User {
   is_platform_staff: boolean;
   two_factor_enabled: boolean;
   consent_required: string[];
+  /** The first-run tour was finished or skipped (remembered for the person, not the browser). */
+  tour_done?: boolean;
 }
 
 export interface NavItem {

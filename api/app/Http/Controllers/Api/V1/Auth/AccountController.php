@@ -32,9 +32,15 @@ final class AccountController extends Controller
     /** Personal preferences, e.g. the app language. */
     public function preferences(Request $request): JsonResponse
     {
-        $data = $request->validate(['locale' => ['required', Rule::in(array_keys((array) config('app.locales')))]]);
+        $data = $request->validate([
+            'locale' => ['required_without:tour_done', Rule::in(array_keys((array) config('app.locales')))],
+            'tour_done' => ['sometimes', 'accepted'], // the first-run tour was finished or skipped
+        ]);
         $user = $this->user($request);
-        $user->forceFill(['locale' => $data['locale']])->save();
+        $user->forceFill(array_filter([
+            'locale' => $data['locale'] ?? null,
+            'tour_done_at' => isset($data['tour_done']) ? ($user->tour_done_at ?? now()) : null,
+        ], fn ($v) => $v !== null))->save();
 
         return response()->json(['data' => $this->auth->present($user)]);
     }

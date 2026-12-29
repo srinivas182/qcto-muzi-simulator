@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import type { Session } from '@simuwork/core';
 import { useI18n } from '../../lib/i18n';
+import { api } from '../../lib/api';
 import type { MessageKey } from '@simuwork/core/locales/en';
 
 /**
@@ -11,7 +12,9 @@ const STEPS: Record<'learner' | 'admin', string[]> = {
   learner: ['welcome', 'learn', 'learn.simulate', 'learn.courses', 'learn.progress', 'end'],
   admin: ['welcome', 'admin', 'admin.learners', 'admin.applications', 'admin.cohorts', 'teach.attendance', 'admin.reports', 'admin.website', 'end'],
 };
-export const TOUR_EVENT = 'sw:tour';
+import { TOUR_EVENT } from './tourEvent';
+
+export { TOUR_EVENT };
 const key = (id: string) => `sw.tour.${id}`;
 
 function target(step: string): HTMLElement | null {
@@ -35,12 +38,12 @@ export function Tour({ session }: { session: Session }) {
     if (!kind) return;
     let seen = true;
     // Automated tests and support sessions skip the first-run tour; the replay button still works.
-    try { seen = import.meta.env.MODE === 'test' || localStorage.getItem('sw.tour.off') === '1' || localStorage.getItem(key(session.user.id)) === 'done'; } catch { /* private mode: no tour */ }
+    try { seen = import.meta.env.MODE === 'test' || session.user.tour_done === true || localStorage.getItem('sw.tour.off') === '1' || localStorage.getItem(key(session.user.id)) === 'done'; } catch { /* private mode: no tour */ }
     if (!seen) setI(0);
     const replay = () => setI(0);
     window.addEventListener(TOUR_EVENT, replay);
     return () => window.removeEventListener(TOUR_EVENT, replay);
-  }, [kind, session.user.id]);
+  }, [kind, session.user.id, session.user.tour_done]);
 
   const step = i === null ? null : steps[i] ?? null;
   useLayoutEffect(() => {
@@ -56,7 +59,12 @@ export function Tour({ session }: { session: Session }) {
     return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); };
   }, [step]);
 
-  const finish = useCallback(() => { setI(null); try { localStorage.setItem(key(session.user.id), 'done'); } catch { /* ignore */ } }, [session.user.id]);
+  const finish = useCallback(() => {
+    setI(null);
+    try { localStorage.setItem(key(session.user.id), 'done'); } catch { /* ignore */ }
+    // Varad, 29 Dec 2026: remembered on the account too, so Incognito or a new phone does not show it again.
+    if (!session.user.tour_done) void api('/auth/preferences', { method: 'PATCH', body: { tour_done: true } }).catch(() => undefined);
+  }, [session.user.id, session.user.tour_done]);
   useEffect(() => {
     if (i === null) return;
     const onKey = (e: KeyboardEvent) => {
