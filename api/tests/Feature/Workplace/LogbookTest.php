@@ -278,4 +278,23 @@ final class LogbookTest extends AccessTestCase
         $this->fresh()->putJson($url, $body + ['mentor_email' => 'thabo@khanya.example', 'mentor_no_email' => true], $this->bearer($this->admin))->assertOk()
             ->assertJsonPath('data.mentor_email', null)->assertJsonPath('data.mentor_no_email', true);
     }
+
+    public function test_the_placed_learner_is_told_and_always_finds_the_logbook(): void
+    {
+        // A programme with no logbook task yet (e.g. a unit-standard curriculum).
+        AssessmentTask::query()->where('kind', 'logbook')->update(['status' => 'retired']);
+        $items = fn () => collect($this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/assessments"), $this->bearer($this->learner))->assertOk()->json('data'));
+        $this->assertNull($items()->firstWhere('kind', 'logbook')); // not placed: nothing to show
+        $this->place()->assertOk();
+        $item = $items()->firstWhere('kind', 'logbook');
+        $this->assertSame(['workplace', 'Workplace logbook'], [$item['id'], $item['title']]);
+        $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/logbook"), $this->bearer($this->learner))->assertOk();
+        // The learner gets a message naming the company and the mentor, once (not again on a small edit).
+        $messages = fn () => collect($this->fresh()->getJson($this->url('/learn/messages'), $this->bearer($this->learner))->assertOk()->json('data.items'))->pluck('body')->filter(fn ($b) => str_contains((string) $b, 'You are placed at'));
+        $this->assertCount(1, $messages());
+        $this->assertStringContainsString('Khanya IT Repairs', (string) $messages()->first());
+        $this->assertStringContainsString('Workplace logbook', (string) $messages()->first());
+        $this->place()->assertOk();
+        $this->assertCount(1, $messages());
+    }
 }

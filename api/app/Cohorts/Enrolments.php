@@ -49,8 +49,9 @@ final class Enrolments
 
         $result = DB::transaction(function () use ($cohort, $learnerIds, $actor): array {
             $learners = Learner::query()->whereIn('id', array_unique($learnerIds))->get()->keyBy('id');
-            $current = Enrolment::query()->whereIn('learner_id', $learners->keys())->where('programme_id', $cohort->programme_id)
-                ->whereIn('status', Enrolment::CURRENT)->pluck('learner_id')->flip();
+            // Varad, 29 Dec 2026: say which class they are already in, so the admin knows where to move them from.
+            $current = Enrolment::query()->with('cohort:id,name')->whereIn('learner_id', $learners->keys())->where('programme_id', $cohort->programme_id)
+                ->whereIn('status', Enrolment::CURRENT)->get()->keyBy('learner_id')->map(fn (Enrolment $x) => $x->cohort->name ?? '');
             $skipped = [];
             $ready = [];
             foreach (array_unique($learnerIds) as $id) {
@@ -58,7 +59,7 @@ final class Enrolments
                 $reason = match (true) {
                     $learner === null => 'Not one of your learners.',
                     $learner->status === Learner::INACTIVE => 'This learner is deactivated.',
-                    $current->has($id) => 'Already enrolled on this programme.',
+                    $current->has($id) => 'Already enrolled on this programme.'.($current[$id] !== '' ? ' In class '.$current[$id].': move them from there with Move to class.' : ''),
                     default => null,
                 };
                 if ($reason !== null) {

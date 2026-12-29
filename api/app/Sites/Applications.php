@@ -330,7 +330,7 @@ final class Applications
         }
         $result = $this->enrolments->enrol($tenant, $cohort, [$learner->id], $actor);
         $enrolment = $result['enrolled'][0] ?? null;
-        if ($enrolment === null && ($result['skipped'][0]['reason'] ?? '') !== 'Already enrolled on this programme.') {
+        if ($enrolment === null && ! str_starts_with((string) ($result['skipped'][0]['reason'] ?? ''), 'Already enrolled on this programme.')) {
             throw ValidationException::withMessages(['cohort_id' => $result['skipped'][0]['reason'] ?? 'They could not be added to this class.']);
         }
         // U7-3c: in a SETA project the learner is invited only once the contract is signed by everyone.
