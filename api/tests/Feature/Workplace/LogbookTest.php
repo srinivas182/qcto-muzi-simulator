@@ -317,6 +317,8 @@ final class LogbookTest extends AccessTestCase
         $email = $items->firstWhere('channel', 'email');
         $this->assertSame('thabo@khanya.example', $email['to']);
         $this->assertMatchesRegularExpression('#/m/[A-Za-z0-9]{40}#', $email['body']);
+        $this->assertStringNotContainsString('## ', $email['body']); // readable: no Markdown marks
+        $this->assertStringNotContainsString('](', $email['body']); // each link once, plain
         $this->assertMatchesRegularExpression('#/m/[A-Za-z0-9]{40}#', $items->firstWhere('channel', 'sms')['body']);
         $this->fresh()->getJson($this->url('/test-outbox'), $this->bearer($this->learner))->assertForbidden(); // staff only
     }

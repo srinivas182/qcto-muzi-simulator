@@ -84,7 +84,7 @@ class AppServiceProvider extends ServiceProvider
                 $text = trim((string) preg_replace("/\n{3,}/", "\n\n", html_entity_decode(strip_tags((string) preg_replace('#<(br|/p|/tr|/h\d)[^>]*>#i', "\n", $text)))));
             }
             $to = implode(', ', array_map(fn ($a) => $a->getAddress(), $m->getTo()));
-            TestOutbox::record('email', $to, $m->getSubject(), $text);
+            TestOutbox::record('email', $to, $m->getSubject(), TestOutbox::readable($text));
         });
         // 20 Dec 2026 (Srini: invitations showed "sent" but never reached Brevo, while HQ's test email did): when the
         // mail manager was built before this hook (something early in the request needed it), HQ's saved email

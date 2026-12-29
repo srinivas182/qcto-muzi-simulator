@@ -34,4 +34,21 @@ final class TestOutbox
             report($e); // a test aid must never break sending
         }
     }
+
+    /**
+     * The plain-text email as a person reads it: no Markdown marks, each link once, without the mail header line.
+     */
+    public static function readable(string $text): string
+    {
+        $lines = preg_split('/\R/', $text) ?: [];
+        if (isset($lines[0]) && preg_match('#^[^\s].*: https?://\S+$#', trim($lines[0])) === 1) {
+            array_shift($lines); // the mail template's header: "App name: https://…"
+        }
+        $text = implode("\n", $lines);
+        $text = (string) preg_replace_callback('#\[([^\]]+)\]\((https?://[^)\s]+)\)#', fn (array $m) => $m[1] === $m[2] ? $m[2] : $m[1].' '.$m[2], $text);
+        $text = (string) preg_replace('/^#{1,6}\s*/m', '', $text);
+        $text = (string) preg_replace('/\*\*(.+?)\*\*/', '$1', $text);
+
+        return trim((string) preg_replace("/\n{3,}/", "\n\n", $text));
+    }
 }
