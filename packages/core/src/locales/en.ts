@@ -2629,7 +2629,7 @@ const en = {
   'as.mt.title': "Workplace days of {name}",
   'as.mt.lead': "Hello {mentor}. Please confirm the days the learner worked at {employer}, or ask about a day that is not right.",
   'as.mt.expired': "This link has expired or was replaced. Ask the training provider for a new one.",
-  'as.mt.why': "To keep the learner’s record safe, we send a code to your phone ({hint}).",
+  'as.mt.why': "To keep the learner’s record safe, we send you a code ({hint}).",
   'as.mt.sendCode': "Send me a code",
   'as.mt.code': "Code",
   'as.mt.open': "Open",

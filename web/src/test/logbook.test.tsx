@@ -66,7 +66,7 @@ describe('Workplace mentor', () => {
     });
     renderAt('/m/T0K3N');
     expect(await screen.findByText('Workplace days of Sipho Ndlovu')).toBeInTheDocument();
-    expect(screen.getByText(/we send a code to your phone \(••• 101\)/)).toBeInTheDocument();
+    expect(screen.getByText(/we send you a code \(••• 101\)/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send me a code' }));
     fireEvent.change(await screen.findByLabelText('Code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
