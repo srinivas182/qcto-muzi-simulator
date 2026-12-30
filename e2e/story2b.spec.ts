@@ -302,7 +302,8 @@ test('D8: the mentor confirms with the fresh link; the Statement of Work Experie
   await shot(mentor, 'sign_wrong_name');
   await mentor.getByLabel('Type your full name to sign').fill('Mrs Pillay');
   await mentor.getByRole('button', { name: 'Sign the statement' }).click();
-  await expect(mentor.getByText(/^You signed on /)).toBeVisible();
+  await expect(mentor.getByText('Signed. The academy can now issue the statement.').or(mentor.getByText(/^You signed on /)).first()).toBeVisible();
+  await expect(mentor.getByRole('alert').filter({ hasText: 'Sign with your own name' })).toBeHidden();
   await ctx.close();
   await learner.reload();
   const link = learner.getByRole('link', { name: 'Download my Statement of Work Experience' });
