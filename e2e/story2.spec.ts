@@ -194,7 +194,7 @@ const MENTOR = process.env.E2E_MENTOR_EMAIL || 'mentor.pillay@example.com';
 const MENTOR_RE = new RegExp(MENTOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 async function mentorCode(mentor: Page, admin: Page): Promise<void> {
   const use = mentor.getByRole('button', { name: 'Use it' });
-  if (await use.isVisible({ timeout: 4000 }).catch(() => false)) { await use.click(); return; }
+  if (await use.waitFor({ timeout: 8000 }).then(() => true, () => false)) { await use.click(); return; } // test mode: the code is shown
   let code = '';
   await expect(async () => {
     code = /\b(\d{6})\b/.exec(await outbox(admin, /\b\d{6}\b/))?.[1] ?? '';

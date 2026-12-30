@@ -97,7 +97,7 @@ final class PracticalEvidence
             $n = (int) AssessmentTask::query()->where('programme_version_id', $version)->where('tenant_id', $tenant)->count() + 1;
             $task = AssessmentTask::query()->create([
                 'programme_version_id' => $version, 'tenant_id' => $tenant, 'created_by' => $by->id,
-                'code' => sprintf('AC-%s-%02d', strtoupper(substr(str_replace('-', '', $tenant), 0, 4)), $n), 'title' => mb_substr($title, 0, 190),
+                'code' => self::ownCode($tenant, $n), 'title' => mb_substr($title, 0, 190),
                 'component' => 'practical', 'kind' => 'observation', 'required' => false, 'status' => 'published', 'published_at' => now(),
                 'position' => (int) AssessmentTask::query()->where('programme_version_id', $version)->max('position') + 1,
                 'settings' => ['items' => $items, 'source' => ['from' => 'academy', 'module' => $module, 'centre' => $session->centre?->name, 'by' => $by->name]],
@@ -110,6 +110,20 @@ final class PracticalEvidence
         $this->audit->record('practical.academy_task_added', $task, null, ['title' => $task->title, 'module' => $module, 'items' => count($items)], $by);
 
         return $task;
+    }
+
+    /**
+     * The code of an academy's own task, unique across academies (codes are unique per programme version, and an
+     * academy cannot see another academy's tasks to avoid them). 31 Dec 2026, live story run: the first 4 characters of
+     * a tenant id are its creation time, so two academies made in the same weeks got the same codes and the second
+     * academy's first task failed. The random end of the id is used instead, with a random tail if it is ever taken.
+     */
+    private static function ownCode(string $tenant, int $n): string
+    {
+        $code = sprintf('AC-%s-%02d', strtoupper(substr(str_replace('-', '', $tenant), -6)), $n);
+        $taken = DB::table('assessment_tasks')->where('code', $code)->exists(); // only this academy's and curriculum rows are visible (RLS)
+
+        return $taken ? $code.'-'.strtoupper(Str::random(4)) : $code;
     }
 
     /**
