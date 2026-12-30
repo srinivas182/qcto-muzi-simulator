@@ -6263,7 +6263,7 @@ const en = {
   'team.v.emailNeeded': "The invitation goes to this email address.",
   'apl.idShort': "ID",
   'ph.approvedTitle': "Your check-in phone is approved",
-  'ph.approvedBody': "At class, scan the code on the screen to check in. We also sent you a message.",
+  'ph.approvedBody': "Next time you are in class, scan the code on the class screen to check in. We also sent you a message.",
   'ph.thisPhoneName': "your phone",
   'ph.stApproved': "Approved",
   'ph.stWaiting': "Waiting for approval",

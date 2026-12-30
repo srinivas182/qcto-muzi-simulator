@@ -7,12 +7,14 @@ afterEach(() => { try { localStorage.removeItem('sw.phoneSeen'); } catch { /* ig
 
 /** OB-14 (Varad, 25 Dec 2026): the learner sees that their check-in phone was approved. */
 describe('OB-14 check-in phone approved', () => {
-  it('shows "approved" on the learner home for a week, until closed', async () => {
+  it('shows "approved" once on the learner home, with no check-in link (Varad, 30 Dec 2026)', async () => {
     const at = new Date(Date.now() - 3600_000).toISOString();
     mockApi({ '/learn/home': { data: { learner: { name: 'Sipho Ndlovu', qcto_missing: 0, check_in_phone: { status: 'active', label: 'Samsung A05', at } }, enrolments: [] } } }, learner());
     renderAt('/learn');
     expect(await screen.findByText('Your check-in phone is approved')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open check-in' })).toHaveAttribute('href', '/learn/check-in');
+    expect(screen.getByText(/Next time you are in class, scan the code/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open check-in' })).not.toBeInTheDocument(); // read as "a class is open"
+    expect(localStorage.getItem('sw.phoneSeen')).toBe(at); // seen once: not shown on the next visit
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByText('Your check-in phone is approved')).not.toBeInTheDocument());
     expect(localStorage.getItem('sw.phoneSeen')).toBe(at);

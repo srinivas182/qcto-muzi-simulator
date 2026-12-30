@@ -6265,7 +6265,7 @@ const af: Messages = {
   'team.v.emailNeeded': "Die uitnodiging gaan na hierdie e-posadres.",
   'apl.idShort': "ID",
   'ph.approvedTitle': "Jou inmeldfoon is goedgekeur",
-  'ph.approvedBody': "Skandeer in die klas die kode op die skerm om in te meld. Ons het jou ook 'n boodskap gestuur.",
+  'ph.approvedBody': "Skandeer volgende keer in die klas die kode op die klasskerm om in te meld. Ons het jou ook 'n boodskap gestuur.",
   'ph.thisPhoneName': "jou foon",
   'ph.stApproved': "Goedgekeur",
   'ph.stWaiting': "Wag vir goedkeuring",

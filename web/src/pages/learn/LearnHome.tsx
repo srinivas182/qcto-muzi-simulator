@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Box, Check, MessageSquare, ClipboardCheck, ClipboardList, FileText, Lock, Monitor, Play, PlayCircle, QrCode, Radio, Sparkles, Target, Users, Wifi, X } from 'lucide-react';
@@ -374,8 +374,10 @@ function JoinByCode() {
 }
 
 /**
- * OB-14 (Varad, 25 Dec 2026): "Your check-in phone is approved", on the learner home for a week after the facilitator
- * approves it (also sent by SMS or WhatsApp and email). Closing it hides it on this browser.
+ * OB-14 (Varad, 25 Dec 2026): "Your check-in phone is approved", on the learner home after the facilitator approves it
+ * (also sent by SMS or WhatsApp and email). Varad, 30 Dec 2026: its "Open check-in" link read as if a class were open
+ * while every register was closed. It is shown once now (the next visit no longer shows it) and has no link: checking in
+ * starts from the code on the class screen.
  */
 function PhoneApprovedNotice({ phone }: { phone: { status: 'active' | 'pending'; at: string } }) {
   const { t } = useI18n();
@@ -383,15 +385,17 @@ function PhoneApprovedNotice({ phone }: { phone: { status: 'active' | 'pending';
   const [seen, setSeen] = useState(() => { try { return localStorage.getItem(key); } catch { return null; } });
   const [now] = useState(() => Date.now());
   const recent = now - new Date(phone.at).getTime() < 7 * 24 * 3600 * 1000;
-  if (phone.status !== 'active' || !recent || seen === phone.at) return null;
-  const close = () => { try { localStorage.setItem(key, phone.at); } catch { /* private mode */ } setSeen(phone.at); };
+  const show = phone.status === 'active' && recent && seen !== phone.at;
+  // Shown once: remember it as soon as it is on screen, so the next visit does not show it again.
+  useEffect(() => { if (show) { try { localStorage.setItem(key, phone.at); } catch { /* private mode */ } } }, [show, phone.at]);
+  if (!show) return null;
+  const close = () => setSeen(phone.at);
   return (
     <div role="status" className="mt-5 flex items-start gap-3 rounded-2xl border border-[#16A34A]/40 bg-[#E8F7EF] p-4 text-[#0E5A3A] dark:bg-[#0E3B28] dark:text-[#C8F0DA]">
       <QrCode className="mt-0.5 size-5 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{t('ph.approvedTitle')}</p>
         <p className="mt-0.5 text-[14px]">{t('ph.approvedBody')}</p>
-        <Link to="/learn/check-in" className="mt-1 inline-block text-[14px] font-semibold underline">{t('ph.acctOpen')}</Link>
       </div>
       <button type="button" onClick={close} aria-label={t('common.close')} className="-m-1 rounded-lg p-1 hover:bg-black/5"><X className="size-4" aria-hidden /></button>
     </div>
