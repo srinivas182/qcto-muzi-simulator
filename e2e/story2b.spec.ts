@@ -207,7 +207,10 @@ test('C8: a practical task of the academy\'s own: add, use today, retire', async
   await mod.selectOption({ index: 1 }).catch(() => undefined);
   await fac.locator('#prt-items').fill('Cuts the cable square\nPuts the wires in the right order\nCrimps and tests both ends');
   await fac.getByRole('button', { name: 'Add and use today' }).click();
-  await expect(fac.getByText("Task added: it is today's task")).toBeVisible();
+  const added = fac.getByText("Task added: it is today's task");
+  const refused = fac.locator('form [role="alert"]');
+  await expect(added.or(refused).first()).toBeVisible();
+  expect(await refused.count() ? await refused.first().innerText() : 'added').toBe('added'); // a refusal is named in the report
   await expect(fac.getByText(/^Your academy's own task · /)).toBeVisible();
   await shot(fac, 'own_task');
   await fac.getByRole('checkbox', { name: LEARNER }).check();

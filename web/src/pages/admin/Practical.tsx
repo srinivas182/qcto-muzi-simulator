@@ -403,12 +403,15 @@ function OwnTask({ session, modules, task, onDone }: { session: string; modules:
   const [title, setTitle] = useState('');
   const [module, setModule] = useState('');
   const [items, setItems] = useState('');
-  const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
+  // 30 Dec 2026 (live story run): the reason a task cannot be added stays on screen, not only in a passing toast.
+  const [err, setErr] = useState<string | null>(null);
+  const fail = (e: unknown) => { const m = e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'); setErr(m); toast(m, 'error'); };
   const list = () => items.split('\n').map((x) => x.trim()).filter(Boolean);
   const save = useMutation({
     mutationFn: () => mode === 'edit' && task
       ? api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/tasks/${task.id}`, { method: 'PATCH', body: { title: title.trim(), items: list() } })
       : api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/tasks`, { method: 'POST', body: { title: title.trim(), module, items: list() } }),
+    onMutate: () => setErr(null),
     onSuccess: (r) => { onDone(r); setMode('closed'); toast(t(mode === 'edit' ? 'prt.saved' : 'prt.added')); },
     onError: fail,
   });
@@ -448,6 +451,7 @@ function OwnTask({ session, modules, task, onDone }: { session: string; modules:
       <textarea id="prt-items" className={cx(inputClass, 'min-h-28')} value={items} onChange={(e) => setItems(e.target.value)} />
       <p className="text-[12px] text-muted">{t(task?.used && mode === 'edit' ? 'prt.usedHint' : 'prt.itemsHint', { n })}</p>
       <div className="flex gap-2">
+        {err && <p role="alert" className="basis-full text-[13px] text-[#C92A2F]">{err}</p>}
         <Button type="submit" size="sm" loading={save.isPending} disabled={title.trim().length < 3 || n < 2 || n > 15}>{t(mode === 'edit' ? 'prt.save' : 'prt.create')}</Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setMode('closed')}>{t('common.cancel')}</Button>
       </div>
