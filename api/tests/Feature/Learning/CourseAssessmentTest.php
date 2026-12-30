@@ -6,6 +6,7 @@ namespace Tests\Feature\Learning;
 
 use App\Content\ContentWave;
 use App\Learners\IdNumbers;
+use App\Learning\CourseAssessments;
 use App\Learning\LearningPath;
 use App\Models\Attempt;
 use App\Models\Centre;
@@ -131,6 +132,18 @@ final class CourseAssessmentTest extends AccessTestCase
         // Another learner can't see it.
         [, $other] = $this->person($this->ubuntu, 'learner');
         $this->fresh()->getJson($this->url("/learn/enrolments/{$eid}/course-assessments/attempts/{$final['id']}"), $this->bearer($other))->assertNotFound();
+    }
+
+    public function test_story_3_extra_time_and_read_aloud_hold_on_the_mid_and_final_assessments(): void
+    {
+        $eid = $this->enrolment->id;
+        $this->assertSame(30, $this->learn('GET', "/learn/enrolments/{$eid}/course-assessments")->json('data.0.minutes'));
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => Enrolment::query()->whereKey($eid)->update(['accommodations' => ['extra_time' => 50, 'read_aloud' => true]]));
+        $mid = $this->learn('GET', "/learn/enrolments/{$eid}/course-assessments")->json('data.0');
+        $this->assertSame([45, 50, true], [$mid['minutes'], $mid['extra_time'], $mid['read_aloud']]); // 30 minutes + 50%
+        $paper = $this->learn('POST', "/learn/enrolments/{$eid}/course-assessments/mid")->assertCreated()->json('data');
+        $this->assertSame([50, true], [$paper['extra_time'], $paper['read_aloud']]);
+        $this->assertSame((45 + CourseAssessments::JOB_MINUTES * count($paper['part_b']['jobs'])) * 60, $paper['seconds_left']); // Part A with extra time, plus each job's own time
     }
 
     public function test_u3_2_the_provider_reports_every_try_every_assessment_attempt_the_consolidated_mark_and_the_marks_book(): void
