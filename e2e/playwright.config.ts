@@ -4,8 +4,10 @@ import { defineConfig } from '@playwright/test';
 // CI uses the production Docker stack over HTTPS; locally, the Vite dev server (http, port 5173).
 const scheme = process.env.E2E_SCHEME ?? 'https';
 const port = process.env.E2E_PORT ? `:${process.env.E2E_PORT}` : '';
-export const hq = `${scheme}://admin.simuwork.test${port}`;
-export const provider = `${scheme}://ubuntu.simuwork.test${port}`;
+// E2E_DOMAIN: the live test server for the story runs (Srini, 30 Dec 2026: julocodesimulators.com).
+const domain = process.env.E2E_DOMAIN ?? 'simuwork.test';
+export const hq = `${scheme}://admin.${domain}${port}`;
+export const provider = `${scheme}://ubuntu.${domain}${port}`;
 
 export default defineConfig({
   testDir: '.',

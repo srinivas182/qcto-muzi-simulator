@@ -266,20 +266,30 @@ const outbox = async (page: Page, match: RegExp): Promise<string> => {
   return found;
 };
 
-test('D8: the mentor confirms with the fresh link; the Statement of Work Experience downloads as a PDF', async ({ browser }) => {
-  admin = await person(browser, 'admin@ubuntu.demo');
-  const mail = await outbox(admin, /mentor\.pillay@example\.com/);
-  const token = /\/m\/([A-Za-z0-9_-]+)/.exec(mail)?.[1];
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
-  const mentor = await ctx.newPage();
-  await mentor.goto(`${provider}/m/${token}`);
-  await mentor.getByRole('button', { name: 'Send me a code' }).click();
+// The mentor's email: a made-up address locally; on the live test server a real mailbox (E2E_MENTOR_EMAIL), so Brevo
+// never bounces. In test mode (OTP_TEST_CODE) codes are not sent: the page shows the code, "Use it" fills it in.
+const MENTOR = process.env.E2E_MENTOR_EMAIL || 'mentor.pillay@example.com';
+const MENTOR_RE = new RegExp(MENTOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+async function mentorCode(mentor: Page, admin: Page): Promise<void> {
+  const use = mentor.getByRole('button', { name: 'Use it' });
+  if (await use.isVisible({ timeout: 4000 }).catch(() => false)) { await use.click(); return; }
   let code = '';
   await expect(async () => {
     code = /\b(\d{6})\b/.exec(await outbox(admin, /\b\d{6}\b/))?.[1] ?? '';
     expect(code).not.toBe('');
   }).toPass({ timeout: 30_000 });
   await mentor.getByLabel('Code').fill(code);
+}
+
+test('D8: the mentor confirms with the fresh link; the Statement of Work Experience downloads as a PDF', async ({ browser }) => {
+  admin = await person(browser, 'admin@ubuntu.demo');
+  const mail = await outbox(admin, MENTOR_RE);
+  const token = /\/m\/([A-Za-z0-9_-]+)/.exec(mail)?.[1];
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+  const mentor = await ctx.newPage();
+  await mentor.goto(`${provider}/m/${token}`);
+  await mentor.getByRole('button', { name: 'Send me a code' }).click();
+  await mentorCode(mentor, admin);
   await mentor.getByRole('button', { name: 'Open' }).click();
   await mentor.getByRole('button', { name: 'Confirm all' }).click();
   await mentor.getByRole('button', { name: /^Send \(\d+\)$/ }).click();

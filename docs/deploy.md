@@ -215,3 +215,23 @@ Importing a curriculum in HQ → Build a programme and publishing it needs **no 
 `./deploy.sh artisan programmes:carry-across <programme> [--from=<version>]` is only a repair for the 13 Dec 2026 state
 (a curriculum published before C6c). `--from` puts that version's originals back in place of untouched, unused copies
 and brings across anything missing.
+
+## Story runs on the live test server (30 Dec 2026)
+
+Every story (Story 2, 3, …) is played in a real browser on the live test server before its PDF goes to the tester.
+After each successful deploy, the GitHub workflow **Story run (live)** plays the stories against the demo academy
+(`https://ubuntu.julocodesimulators.com`) and pushes the screenshots to the branch `story-shots`.
+
+One-time setup (test server only, never a live server with real learners):
+
+1. On the server, in `~/simuwork`:
+   - `grep -c '^DEMO_PASSWORD=' .env.production` — if it prints `0`, run
+     `echo "DEMO_PASSWORD=demo-$(openssl rand -hex 6)" >> .env.production`
+   - `echo 'STORY_RUNS=true' >> .env.production`
+   - `./deploy.sh update` (or wait for the next deploy): the demo academy is reset to a fresh copy at the end of every update.
+2. In GitHub → the repository → Settings → Secrets and variables → Actions:
+   - **Secret** `STORY_DEMO_PASSWORD`: the value of `DEMO_PASSWORD` from `.env.production` (copy it yourself; it is never printed).
+   - **Variable** `STORY_MENTOR_EMAIL`: a real mailbox for the mentor emails the run sends (2–3 per run, through Brevo).
+
+The reset touches only the demo academy (its registers, records and demo invoices); other academies are never changed.
+Without the secret and the variable the workflow does nothing.
