@@ -6558,6 +6558,15 @@ const zu: Messages = {
   'sba.practicalReview': "Amarekhodi asebenzayo angu-{n} ekilasi alindele ukusayinwa",
   'wp.mentorEmail': "I-imeyili yomeluleki",
   'wp.noEmail': "Lo meluleki akanayo i-imeyili (isixhumanisi nekhodi nge-WhatsApp noma i-SMS kuphela)",
+  'auth.testOutbox': "Ibhokisi lokuhlola",
+  'tob.title': "Ibhokisi lokuhlola",
+  'tob.lead': "Kule seva yokuhlola akukho okuthunyelwa nge-SMS, WhatsApp noma i-imeyili. Yonke imilayezo ebizothunyelwa ilapha, entsha kuqala, ukuze uvule izixhumanisi (isibonelo isixhumanisi someluleki). Igcinwa izinsuku ezi-7.",
+  'tob.refresh': "Vuselela",
+  'tob.off': "Ibhokisi lokuhlola likuseva zokuhlola kuphela.",
+  'tob.empty': "Akukho okuthunyelwe okwamanje.",
+  'tob.email': "I-imeyili",
+  'tob.sms': "I-SMS noma i-WhatsApp",
+  'tob.to': "ku-{to}",
 };
 
 export default zu;

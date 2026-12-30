@@ -11,7 +11,8 @@ import { intlLocale } from '@simuwork/core';
 export default function MyClasses() {
   const { t, locale } = useI18n();
   const q = useQuery({ queryKey: ['teach-classes'], queryFn: async () => (await api<{ data: { own: boolean; classes: MyClass[] } }>('/teach/classes')).data });
-  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' });
+  // The year too when it is not this year ("Ends 29 Dec" read as today for a class ending in 2027).
+  const date = (d: string) => new Date(d).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short', ...(new Date(d).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
   const d = q.data;
   return (
     <div className="sw-in">

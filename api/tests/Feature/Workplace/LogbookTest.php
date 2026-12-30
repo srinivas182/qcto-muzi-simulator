@@ -297,4 +297,29 @@ final class LogbookTest extends AccessTestCase
         $this->place()->assertOk();
         $this->assertCount(1, $messages());
     }
+
+    public function test_the_test_outbox_keeps_what_would_be_sent_on_a_test_server_only(): void
+    {
+        $url = $this->url("/enrolments/{$this->enrolment->id}/workplace");
+        $this->fresh()->putJson($url, ['employer' => 'Khanya IT Repairs', 'mentor_name' => 'Thabo Mokoena', 'mentor_phone' => '082 555 0101', 'confirm_by' => 'link', 'starts_on' => '2027-03-01', 'mentor_email' => 'thabo@khanya.example'], $this->bearer($this->admin))->assertOk();
+        $this->checkIn(['day' => '2027-03-09'])->assertCreated();
+
+        // A live server: nothing kept, and the page answers 404.
+        config(['identity.test_outbox' => false, 'identity.otp.test_code' => null, 'mail.default' => 'log']);
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/workplace/mentor-link"), [], $this->bearer($this->admin))->assertOk();
+        $this->fresh()->getJson($this->url('/test-outbox'), $this->bearer($this->admin))->assertNotFound();
+
+        // A test server: the SMS and the email with the mentor's link are there for the tester.
+        config(['identity.test_outbox' => true]);
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/workplace/mentor-link"), [], $this->bearer($this->admin))->assertOk();
+        $items = collect($this->fresh()->getJson($this->url('/test-outbox'), $this->bearer($this->admin))->assertOk()->json('data'));
+        $this->assertSame(['email', 'sms'], $items->pluck('channel')->sort()->values()->all());
+        $email = $items->firstWhere('channel', 'email');
+        $this->assertSame('thabo@khanya.example', $email['to']);
+        $this->assertMatchesRegularExpression('#/m/[A-Za-z0-9]{40}#', $email['body']);
+        $this->assertStringNotContainsString('## ', $email['body']); // readable: no Markdown marks
+        $this->assertStringNotContainsString('](', $email['body']); // each link once, plain
+        $this->assertMatchesRegularExpression('#/m/[A-Za-z0-9]{40}#', $items->firstWhere('channel', 'sms')['body']);
+        $this->fresh()->getJson($this->url('/test-outbox'), $this->bearer($this->learner))->assertForbidden(); // staff only
+    }
 }

@@ -347,7 +347,7 @@ export function AppShell({ session }: { session: Session }) {
             </Popover>
           </div>
         </header>
-        {session.otp_test_mode && !learnerOnly && <div role="status" className="bg-[#FFF4DC] px-4 py-1.5 text-center text-[12px] font-semibold text-[#6B4A00]">{t('auth.testModeOn')}</div>}
+        {session.otp_test_mode && !learnerOnly && <div role="status" className="bg-[#FFF4DC] px-4 py-1.5 text-center text-[12px] font-semibold text-[#6B4A00]">{t('auth.testModeOn')}{session.tenant && <> · <NavLink to="/admin/test-outbox" className="underline">{t('auth.testOutbox')}</NavLink></>}</div>}
         {/* SEC-1d: during the grace period, a reminder with the date; after it, only My account until it is set up. */}
         {staffReady && session.two_step?.required && !session.two_step.set_up && !session.two_step.blocked && session.two_step.deadline && (
           <div role="status" className="bg-[#FFF4DC] px-4 py-1.5 text-center text-[12.5px] font-semibold text-[#6B4A00]">

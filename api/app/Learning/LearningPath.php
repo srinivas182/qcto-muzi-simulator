@@ -247,7 +247,7 @@ final class LearningPath
             $current = collect($path['stops'])->first(fn ($s) => $s['type'] === 'unit' && ! $s['done']);
             if ($current !== null) {
                 $rows[$current['number']]['here']++;
-                if ($e->last_activity_at === null || $e->last_activity_at->lt(now()->subDays(7))) {
+                if (CohortProgress::atRisk($e)) { // the same rule as the progress board
                     $rows[$current['number']]['quiet']++;
                 }
             }

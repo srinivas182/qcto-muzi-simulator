@@ -14,6 +14,7 @@ use App\Http\Middleware\PlatformContext;
 use App\Http\Middleware\ResolveSupportSession;
 use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\ScanUploads;
+use App\Http\Middleware\ThrottlePerRoute;
 use App\Http\Middleware\WebTokenCookie;
 use App\Security\TrustedProxies;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -44,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'provider.open' => EnsureProviderOpen::class,
             'two_step' => EnsureTwoStepSetUp::class, // SEC-1d
             'confirmed' => EnsureRecentlyConfirmed::class, // SEC-3: "confirm it's you" before risky actions
+            'throttle' => ThrottlePerRoute::class, // each action its own limit (story run, 29 Dec 2026)
         ]);
 
         // The tenant/platform context must be set before authentication, so row-level security

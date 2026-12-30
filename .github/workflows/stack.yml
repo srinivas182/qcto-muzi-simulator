@@ -111,7 +111,14 @@ jobs:
           if dc exec -T runner python3 -c "import socket; socket.create_connection(('postgres', 5432), timeout=3)"; then echo "the runner reached the database"; exit 1; fi
           if dc exec -T runner sh -c 'echo x > /runner/x'; then echo "the runner can write its own code"; exit 1; fi
 
-      - name: The whole journey in a real browser (HQ, provider, learner, assessor)
+      - name: Test server mode for the story runs (the test outbox shows the SMS and email that would be sent)
+        run: |
+          grep -q '^MAIL_MAILER=log' .env.production && grep -q '^MESSAGING_DRIVER=log' .env.production   # nothing real is sent from CI
+          echo 'TEST_OUTBOX=true' >> .env.production
+          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production up -d --no-deps app worker scheduler
+          for i in $(seq 1 30); do curl -fsS --resolve ubuntu.simuwork.test:443:127.0.0.1 -k https://ubuntu.simuwork.test/api/v1/tenant >/dev/null && break; sleep 2; done
+
+      - name: The whole journey and Story 2, scene by scene, in a real browser (HQ, provider, learner, assessor, mentor)
         working-directory: e2e
         run: |
           npm ci
@@ -131,6 +138,15 @@ jobs:
           test "$(sql 'select count(*) from attempts')" -eq 0
           test "$(sql "select count(*) from users where email = 'learner@ubuntu.demo'")" -eq 1   # seeded again
           curl -fsS --resolve ubuntu.simuwork.test:443:127.0.0.1 -k https://ubuntu.simuwork.test/api/v1/tenant >/dev/null
+
+      - name: Keep the Story 2 screenshots (the story PDF is made from them)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-shots
+          path: e2e/story-shots
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Keep the browser trace on failure
         if: failure()

@@ -89,4 +89,6 @@ return [
             'api_key' => env('CLICKATELL_API_KEY'),
         ],
     ],
+    // Test servers only: keep what would be sent by SMS/WhatsApp/email in the Test outbox (also on with OTP_TEST_CODE).
+    'test_outbox' => (bool) env('TEST_OUTBOX', false),
 ];

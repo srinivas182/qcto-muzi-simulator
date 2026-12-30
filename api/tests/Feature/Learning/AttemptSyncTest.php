@@ -415,6 +415,14 @@ final class AttemptSyncTest extends AccessTestCase
         Carbon::setTestNow('2027-03-14 09:12:00');
         $this->assertSame(0, $run()); // three in a row: the facilitator follows up in person
 
+        // A facilitator may Nudge a quiet learner from the progress board: once, then not again the same week.
+        Carbon::setTestNow('2027-03-30 09:12:00');
+        [$trainer, $trainerToken] = $this->person($this->ubuntu, 'facilitator');
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => Cohort::query()->findOrFail($this->enrolment->cohort_id)->facilitators()->attach($trainer->id, ['tenant_id' => $this->ubuntu->id]));
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/nudge"), [], $this->bearer($trainerToken))->assertOk()->assertJsonPath('data.sent', true);
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/nudge"), [], $this->bearer($trainerToken))->assertUnprocessable()->assertJsonPath('data.sent', false);
+        Carbon::setTestNow('2027-04-08 09:12:00');
+
         // Turning reminders off is respected; the facilitator's nudge too.
         $this->fresh()->patchJson($this->url('/learn/me/reminders'), ['on' => false], $this->bearer($this->token))->assertOk()->assertJsonPath('data.on', false);
         $this->fresh()->getJson($this->url('/learn/home'), $this->bearer($this->token))->assertJsonPath('data.learner.reminders', false);
@@ -1314,8 +1322,10 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertTrue($mine['own']);
         $this->assertSame($this->enrolment->cohort_id, $mine['classes'][0]['id']);
         $this->assertSame(1, $mine['classes'][0]['learners']);
-        $this->assertSame(1, $mine['classes'][0]['quiet']);
+        $this->assertSame(0, $mine['classes'][0]['quiet']); // not started yet is not quiet (the progress board's rule)
         $this->assertIsArray($mine['classes'][0]['units']);
+        app(TenantContext::class)->runAs($this->ubuntu, fn () => Enrolment::query()->whereKey($this->enrolment->id)->update(['status' => 'active', 'started_at' => now()->subDays(10), 'last_activity_at' => now()->subDays(9)]));
+        $this->assertSame(1, $this->fresh()->getJson($this->url('/teach/classes'), $this->bearer($trainerToken))->assertOk()->json('data.classes.0.quiet'));
         [, $other] = $this->person($this->lebone, 'tp_admin');
         $this->assertSame([], $this->fresh()->getJson($this->url('/teach/classes', 'lebone.simuwork.test'), $this->bearer($other))->assertOk()->json('data.classes'));
         [, $learnerOnly] = $this->person($this->ubuntu, 'learner');

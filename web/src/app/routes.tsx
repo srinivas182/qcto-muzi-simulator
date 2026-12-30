@@ -95,6 +95,7 @@ export const routes: RouteObject[] = [
           { path: 'teach/attendance', lazy: page(() => import('../pages/admin/Attendance')) },
           { path: 'teach/attendance/:id', lazy: page(() => import('../pages/admin/Attendance')) },
           { path: 'teach/attendance/:id/practical', lazy: page(() => import('../pages/admin/Practical')) },
+          { path: 'admin/test-outbox', lazy: page(() => import('../pages/admin/TestOutbox')) }, // test servers only
           { path: 'admin/guide', lazy: page(() => import('../pages/provider/Guide')) },
           { path: 'admin/guide/:slug', lazy: page(() => import('../pages/provider/Guide')) },
           { path: 'hq', lazy: page(() => import('../pages/shared/Dashboard')) },

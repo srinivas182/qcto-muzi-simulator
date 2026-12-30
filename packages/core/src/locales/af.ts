@@ -6558,6 +6558,15 @@ const af: Messages = {
   'sba.practicalReview': "{n} praktiese rekord(s) uit die klas om af te teken",
   'wp.mentorEmail': "Mentor se e-pos",
   'wp.noEmail': "Hierdie mentor het geen e-pos nie (skakel en kode net per WhatsApp of SMS)",
+  'auth.testOutbox': "Toets-uitboks",
+  'tob.title': "Toets-uitboks",
+  'tob.lead': "Op hierdie toetsbediener word niks regtig per SMS, WhatsApp of e-pos gestuur nie. Elke boodskap wat die platform sou stuur is hier, nuutste eerste, sodat jy skakels kan oopmaak (byvoorbeeld 'n mentor se skakel). 7 dae gehou.",
+  'tob.refresh': "Verfris",
+  'tob.off': "Die toets-uitboks is net op toetsbedieners.",
+  'tob.empty': "Nog niks gestuur nie.",
+  'tob.email': "E-pos",
+  'tob.sms': "SMS of WhatsApp",
+  'tob.to': "aan {to}",
 };
 
 export default af;

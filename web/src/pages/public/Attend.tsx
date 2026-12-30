@@ -76,7 +76,9 @@ export default function Attend() {
       try {
         const ch = await challenge(p);
         if (ch.closed) { setState({ kind: 'problem', problem: { key: 'ph.err.closed' } }); return; }
-        if (ch.checked_in) { setState({ kind: 'in', name: '', late: false, out: ch.checked_out, ping: ch.ping, answered: ch.answered, help: ch.help }); return; }
+        // Story run (29 Dec 2026): checked out because the learner moved to another class? Scanning this class again
+        // brings them back (the server decides; someone who checked out themselves stays out).
+        if (ch.checked_in && !ch.checked_out) { setState({ kind: 'in', name: '', late: false, out: ch.checked_out, ping: ch.ping, answered: ch.answered, help: ch.help }); return; }
         await act(p, 'in');
       } catch (e) { setState({ kind: 'problem', problem: explain(e) }); }
     });

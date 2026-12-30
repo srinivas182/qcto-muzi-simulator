@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, CheckCircle2, Layers } from 'lucide-react';
+import { BookOpen, CheckCircle2, ClipboardCheck, Layers } from 'lucide-react';
 import type { LearnActivity } from '@simuwork/core';
 import { Badge, Card, EmptyState, Skeleton } from '../../../components/ui';
 import { api } from '../../../lib/api';
@@ -13,15 +13,27 @@ export default function Courses() {
   return <SectionPage title={t('lsec.courses')} lead={t('lsec.coursesLead')}>{(e) => <Lessons eid={e.id} />}</SectionPage>;
 }
 
+/** Story run (29 Dec 2026): learners looked for Assessments (tests, the workplace logbook) here; it sits on top. */
+function AssessmentsRow({ eid }: { eid: string }) {
+  const { t } = useI18n();
+  return (
+    <Link to={`/learn/enrolments/${eid}/assessments`} className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:border-brand">
+      <ClipboardCheck className="size-5 text-[#7C3AED]" />
+      <span className="flex-1"><span className="block font-semibold text-ink">{t('as.title')}</span><span className="block text-[13px] text-muted">{t('as.cardLead')}</span></span>
+    </Link>
+  );
+}
+
 function Lessons({ eid }: { eid: string }) {
   const { t } = useI18n();
   const q = useQuery({ queryKey: ['learn-activities', eid], queryFn: () => api<{ data: { progress: number; activities: LearnActivity[] } }>(`/learn/enrolments/${eid}/activities`) });
   const list = q.data?.data.activities.filter((a) => a.kind === 'lesson');
   if (!list) return <Skeleton className="h-72 rounded-2xl" />;
-  if (list.length === 0) return <Card><EmptyState icon={<BookOpen className="size-6" />} title={t('lsec.noLessons')} body={t('lsec.noLessonsBody')} /></Card>;
+  if (list.length === 0) return <><AssessmentsRow eid={eid} /><Card><EmptyState icon={<BookOpen className="size-6" />} title={t('lsec.noLessons')} body={t('lsec.noLessonsBody')} /></Card></>;
   const done = list.filter((a) => a.status === 'done').length;
   return (
     <>
+      <AssessmentsRow eid={eid} />
       <p className="mb-3 text-[13px] font-semibold text-ink">{t('lsec.lessonsDone', { done, total: list.length })}</p>
       <Card className="overflow-hidden p-0">
         <ol className="divide-y divide-line">

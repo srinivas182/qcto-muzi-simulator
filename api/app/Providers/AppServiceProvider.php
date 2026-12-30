@@ -19,9 +19,11 @@ use App\Platform\PlatformSettings;
 use App\Tenancy\Dns\DnsResolver;
 use App\Tenancy\Dns\SystemDnsResolver;
 use App\Tenancy\TenantContext;
+use App\Testing\TestOutbox;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Mail\SentMessage;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
@@ -69,6 +71,21 @@ class AppServiceProvider extends ServiceProvider
 
         // W11: HQ → Settings → Email wins over .env, so HQ can switch provider without touching the server.
         $this->app->afterResolving('mail.manager', fn () => $this->app->make(MailSettings::class)->apply());
+        // Test outbox: on a test server, an email written to the log is also kept for testers to open.
+        Event::listen(MessageSent::class, function (MessageSent $event): void {
+            if (! in_array(config('mail.default'), ['log', 'array'], true) || ! TestOutbox::enabled()) { // not really sent (log), or a test run (array)
+                return;
+            }
+            $m = $event->message;
+            $html = (string) $m->getHtmlBody();
+            $text = (string) ($m->getTextBody() ?? '');
+            if ($text === '' && $html !== '') {
+                $text = (string) preg_replace('#<a [^>]*href="([^"]+)"[^>]*>(.*?)</a>#is', '$2 ($1)', $html);
+                $text = trim((string) preg_replace("/\n{3,}/", "\n\n", html_entity_decode(strip_tags((string) preg_replace('#<(br|/p|/tr|/h\d)[^>]*>#i', "\n", $text)))));
+            }
+            $to = implode(', ', array_map(fn ($a) => $a->getAddress(), $m->getTo()));
+            TestOutbox::record('email', $to, $m->getSubject(), TestOutbox::readable($text));
+        });
         // 20 Dec 2026 (Srini: invitations showed "sent" but never reached Brevo, while HQ's test email did): when the
         // mail manager was built before this hook (something early in the request needed it), HQ's saved email
         // settings were never laid over .env. Apply them again just before every notification is sent.

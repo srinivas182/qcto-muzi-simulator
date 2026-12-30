@@ -6,6 +6,7 @@ namespace App\Messaging;
 
 use App\Billing\UsageMeter;
 use App\Identity\Messaging\SmsChannel;
+use App\Testing\TestOutbox;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -41,6 +42,7 @@ final class TextMessages
             return 'sms';
         }
         Log::info('Text message (log channel)', ['to' => substr($phone, 0, 5).'…', 'text' => $text]);
+        TestOutbox::record('sms', $phone, null, $text); // test servers only
 
         return 'log';
     }
