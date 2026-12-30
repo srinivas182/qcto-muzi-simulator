@@ -53,9 +53,10 @@ describe('app shell', () => {
     renderAt('/admin');
     await screen.findByText(/Good (morning|afternoon|evening), Nomsa/);
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
-    const box = await screen.findByRole('combobox');
+    // The quick search is loaded on first use: allow it time on a busy CI runner.
+    const box = await screen.findByRole('combobox', {}, { timeout: 5000 });
     fireEvent.change(box, { target: { value: 'audit' } });
-    expect(screen.getByRole('option', { name: /Audit log/ })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /Audit log/ })).toBeInTheDocument();
   });
 
   it('shows the HQ support banner to the provider', async () => {

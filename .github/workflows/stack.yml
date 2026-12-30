@@ -135,7 +135,10 @@ jobs:
           test -x "$CHROME_PATH" && "$CHROME_PATH" --version
           export E2E_PASSWORD="$(grep -m1 '^DEMO_PASSWORD=' ../.env.production | cut -d= -f2-)"
           test -n "$E2E_PASSWORD" && [ "$E2E_PASSWORD" != demo-password-2026 ]   # install gave the demo a private password
-          npx playwright test
+          # Story 3 plays on a fresh demo, as on the live server: everything else first, then a reset, then Story 3.
+          npx playwright test $(ls *.spec.ts | grep -v '^story3\.spec\.ts$')
+          (cd .. && ./deploy.sh artisan demo:reset --force)
+          npx playwright test story3.spec.ts
 
       - name: The demo resets to fresh, under the app's own database role
         run: |
