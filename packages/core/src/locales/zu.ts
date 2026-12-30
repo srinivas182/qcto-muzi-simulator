@@ -6567,6 +6567,8 @@ const zu: Messages = {
   'tob.email': "I-imeyili",
   'tob.sms': "I-SMS noma i-WhatsApp",
   'tob.to': "ku-{to}",
+  'wp.savedSent': "Indawo yokusebenza igciniwe. Isixhumanisi someluleki sithunyelwe ({channel}).",
+  'wp.sendLinkAgain': "Thumela isixhumanisi someluleki futhi",
 };
 
 export default zu;

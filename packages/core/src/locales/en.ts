@@ -6565,6 +6565,8 @@ const en = {
   'tob.email': "Email",
   'tob.sms': "SMS or WhatsApp",
   'tob.to': "to {to}",
+  'wp.savedSent': "Workplace saved. The mentor link was sent ({channel}).",
+  'wp.sendLinkAgain': "Send mentor link again",
 } as const;
 
 export type MessageKey = keyof typeof en;

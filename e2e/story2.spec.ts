@@ -202,7 +202,7 @@ test('D0: the admin places the learner at a workplace, with the mentor\'s cell a
   await drawer.getByRole('radio', { name: /Link and one-time code/ }).check();
   await shot(admin, 'place');
   await drawer.getByRole('button', { name: 'Save workplace' }).click();
-  await expect(admin.getByText('Workplace saved')).toBeVisible();
+  await expect(admin.getByText(/^Workplace saved\. The mentor link was sent \(.*email.*\)\.$/)).toBeVisible(); // sent on Save
 });
 
 test('D1: the learner gets the message, finds the Workplace logbook, and checks in two days', async () => {
@@ -233,11 +233,11 @@ test('D1: the learner gets the message, finds the Workplace logbook, and checks 
 
 let mentorUrl = '';
 
-test('D3: the admin taps Send mentor link; the link and the code arrive (test outbox)', async () => {
+test('D3: the link went on Save; Send mentor link again sends a fresh one; the link and the code arrive (test outbox)', async () => {
+  await outbox(admin, /mentor\.pillay@example\.com/); // the email from Save is there already
   await admin.goto(classUrl);
-  const row = admin.locator('li', { hasText: LEARNER }).filter({ has: admin.getByRole('button', { name: 'Workplace' }) }).first();
-  await row.getByRole('button', { name: 'Workplace' }).click();
-  await admin.getByRole('button', { name: 'Send mentor link' }).click();
+  await admin.locator('li', { hasText: LEARNER }).filter({ has: admin.getByRole('button', { name: 'Workplace' }) }).first().getByRole('button', { name: 'Workplace' }).click();
+  await admin.getByRole('button', { name: 'Send mentor link again' }).click();
   await expect(admin.getByText(/^Link sent \(/)).toBeVisible();
   const mail = await outbox(admin, /mentor\.pillay@example\.com/);
   await shot(admin, 'outbox');

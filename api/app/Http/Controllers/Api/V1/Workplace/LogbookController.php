@@ -11,6 +11,7 @@ use App\Models\LogbookEntry;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use App\Workplace\Logbook;
+use App\Workplace\MentorConfirmations;
 use App\Workplace\WorkExperienceStatement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /** The workplace logbook (Sprint 5.3): learners check in daily; staff set the placement and see the logbook. */
 final class LogbookController extends Controller
 {
-    public function __construct(private readonly Logbook $logbook) {}
+    public function __construct(private readonly Logbook $logbook, private readonly MentorConfirmations $mentors) {}
 
     /** Learner: my workplace, my days and the outcomes I can log against. */
     public function mine(Request $request, Enrolment $enrolment): JsonResponse
@@ -73,9 +74,19 @@ final class LogbookController extends Controller
         if (($data['mentor_user_id'] ?? null) !== null && ! (User::query()->find($data['mentor_user_id'])?->hasPermission('attendance.confirm_workplace') ?? false)) {
             throw ValidationException::withMessages(['mentor_user_id' => 'Choose a mentor with an assessor/mentor account at this provider.']);
         }
+        $before = Logbook::current($enrolment);
         $w = $this->logbook->place($enrolment, $data, $this->user($request));
+        // Srini and Varad, 30 Dec 2026: "Send mentor link" sat below the form and the panel closed on Save, so nobody
+        // found it and the mentor got nothing. A new link mentor, or a changed cell number or email, gets the link now.
+        $sent = null;
+        if ($w->confirm_by === 'link' && ($before === null || $before->confirm_by !== 'link' || $before->mentor_phone !== $w->mentor_phone || $before->mentor_email !== $w->mentor_email)) {
+            $tenant = app(TenantContext::class)->tenant();
+            if ($tenant !== null) {
+                $sent = $this->mentors->sendLink($tenant, $w->load('enrolment.learner'), $this->user($request));
+            }
+        }
 
-        return response()->json(['data' => Logbook::workplaceOut($w, true)]);
+        return response()->json(['data' => Logbook::workplaceOut($w, true) + ['mentor_link_sent' => $sent]]);
     }
 
     /** Staff (and the learner, for their own day): a logbook photo. */
