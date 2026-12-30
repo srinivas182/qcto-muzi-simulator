@@ -6265,7 +6265,7 @@ const zu: Messages = {
   'team.v.emailNeeded': "Isimemo siya kuleli kheli le-imeyili.",
   'apl.idShort': "ID",
   'ph.approvedTitle': "Ifoni yakho yokungena igunyaziwe",
-  'ph.approvedBody': "Ekilasini, skena ikhodi esesikrinini ukuze ungene. Sikuthumelele nomlayezo.",
+  'ph.approvedBody': "Ngokuzayo usekilasini, skena ikhodi esesikrinini sekilasi ukuze ungene. Sikuthumelele nomlayezo.",
   'ph.thisPhoneName': "ifoni yakho",
   'ph.stApproved': "Igunyaziwe",
   'ph.stWaiting': "Ilinde ukugunyazwa",

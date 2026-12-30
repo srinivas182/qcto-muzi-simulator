@@ -56,6 +56,12 @@ jobs:
           cache-from: type=gha,scope=runner
           cache-to: type=gha,mode=max,scope=runner
 
+      - name: Free ports 80 and 443 (some hosted runners come with a web server listening there)
+        run: |
+          sudo ss -ltnp | grep -E ':(80|443) ' || echo "ports 80 and 443 are free"
+          sudo systemctl stop nginx apache2 caddy 2>/dev/null || true
+          sudo fuser -k 80/tcp 443/tcp 2>/dev/null || true
+
       - name: Install with deploy.sh, exactly as on a server
         run: ./deploy.sh install --domain simuwork.test --email ci@simuwork.test --demo --tls internal --tag ci --yes
 
