@@ -6578,6 +6578,7 @@ const af: Messages = {
   'as.mt.seen': "Take wat jy gesien het (haal die merk af by enige wat jy nie gesien het nie)",
   'as.mt.seenNone': "Merk ten minste een taak wat jy gesien het, of kies Vra.",
   'mst.signAs': "Tik jou naam soos die akademie dit het: {name}.",
+  'lr.pickTry': "Nog geen poging is ingehandig nie. Tik op ’n poging hierbo om die vraestel tot dusver te sien.",
 };
 
 export default af;

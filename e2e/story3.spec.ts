@@ -92,6 +92,7 @@ test('L2: a guided simulator shows every step; the learner does what the orange 
   await expect(learner.getByText('We show you every step. Do what the orange box says. Stuck? Tap Show me.')).toBeVisible();
   await learner.getByRole('button', { name: 'Start the job' }).click();
   await expect(learner.getByText(/^Do this:/).first()).toBeVisible();
+  await learner.getByText(/Loading the 3D workplace/).waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined); // a picture with the workplace drawn
   await shot(learner, 'guided');
   expect(await followGuide(learner)).toBeGreaterThanOrEqual(3);
   await expect(learner.getByText("You've seen how it's done")).toBeVisible({ timeout: 20_000 });
@@ -129,7 +130,8 @@ test('L3: the real job opens after the practice is passed; an expert run earns s
   await learner.getByRole('button', { name: 'Start the job' }).click({ timeout: 6000 }).catch(() => undefined);
   await call();
   await expect(learner.getByText('Passed. You can do this on the job.')).toBeVisible();
-  await expect(learner.getByRole('img', { name: /of 3 stars/ })).toBeVisible();
+  await expect(learner.getByRole('img', { name: '3 of 3 stars' })).toBeVisible(); // 100% with no safety mistake
+  await learner.waitForTimeout(1500); // the stars pop in one by one
   await shot(learner, 'real_job_passed');
 });
 
@@ -155,8 +157,11 @@ test('L5: the daily review brings the finished lesson back as cards', async () =
   await learner.goto(`${course}/cards`);
   await expect(learner.getByRole('heading', { name: 'Daily review' })).toBeVisible();
   const gotIt = learner.getByRole('button', { name: 'Got it' });
-  if (!(await gotIt.isVisible({ timeout: 3000 }).catch(() => false))) await learner.locator('main [role="button"], main button').filter({ hasNotText: /Again|Got it/ }).first().click().catch(() => undefined);
-  await expect(gotIt).toBeVisible({ timeout: 10_000 });
+  // Think first, then tap the card to turn it: Got it and Again open once the answer shows.
+  const card = learner.locator('main button[aria-pressed]').first();
+  await expect(card).toBeVisible();
+  if ((await card.getAttribute('aria-pressed')) !== 'true') await card.click();
+  await expect(gotIt).toBeEnabled({ timeout: 10_000 });
   await shot(learner, 'cards');
   await gotIt.click();
   await expect(learner.getByText(/in a row|left|cards reviewed/).first()).toBeVisible();
@@ -182,6 +187,7 @@ test('L6: class mode: the facilitator runs one simulator with the class; the lea
   await learner.getByRole('button', { name: 'Join', exact: true }).click();
   const start = learner.getByRole('button', { name: 'Start the job' });
   if (await start.waitFor({ timeout: 8000 }).then(() => true, () => false)) await start.click();
+  await learner.getByText(/Loading the 3D workplace/).waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => undefined); // a picture with the workplace drawn
   await shot(learner, 'class_learner');
   // The first move tells the facilitator's screen that Thandiwe has joined and where she is.
   await learner.getByText('Cannot print to the 2nd floor printer').click();
@@ -239,6 +245,7 @@ test('L9: the academy sees every simulator try and every assessment attempt', as
   await shot(admin, 'learner_report', true);
   await admin.getByRole('tab', { name: 'Assessments' }).click();
   await expect(admin.getByText(/Mid-course assessment/).first()).toBeVisible();
+  await expect(admin.getByText('No mid-course or final attempt yet.')).toBeHidden(); // a try is listed, so never "no attempt"
   await shot(admin, 'learner_report_assessments', true);
   await admin.context().close();
 });

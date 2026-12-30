@@ -6578,6 +6578,7 @@ const xh: Messages = {
   'as.mt.seen': "Imisebenzi oyibonileyo (susa uphawu kuyo nayiphi na ongazange uyibone)",
   'as.mt.seenNone': "Phawula ubuncinane umsebenzi omnye owubonileyo, okanye ukhethe Buza.",
   'mst.signAs': "Chwetheza igama lakho njengoko i-akhademi inalo: {name}.",
+  'lr.pickTry': "Akukho zama lingeniswe okwangoku. Cofa izama elingentla ukuze ubone iphepha lalo ukuza kuthi ga ngoku.",
 };
 
 export default xh;

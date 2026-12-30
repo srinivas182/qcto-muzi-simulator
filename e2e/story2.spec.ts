@@ -82,9 +82,13 @@ test('C1/C3/C5: practical work: today\'s task from the curriculum, Done with a p
   await expect(facilitator).toHaveURL(new RegExp(`/teach/attendance/${register}/practical$`));
   const task = facilitator.locator('#prc-task');
   await expect(task).toBeVisible();
-  const first = await task.locator('option').nth(1).getAttribute('value');
-  await task.selectOption(first!);
-  await expect(facilitator.getByText(/Checklist \(\d+ items?\)/)).toBeVisible();
+  // Today's task: the first one that has a matching simulator to send after class (C7); the content on each server differs.
+  const values = (await task.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).filter(Boolean);
+  for (const v of values) {
+    await task.selectOption(v);
+    await expect(facilitator.getByText(/Checklist \(\d+ items?\)/)).toBeVisible();
+    if (await facilitator.getByRole('button', { name: /^Send to those who need more practice/ }).waitFor({ timeout: 2500 }).then(() => true, () => false)) break;
+  }
   await shot(facilitator, 'practical');
 
   await facilitator.getByRole('checkbox', { name: LEARNER }).check();

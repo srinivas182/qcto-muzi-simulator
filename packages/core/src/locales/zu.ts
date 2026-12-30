@@ -6578,6 +6578,7 @@ const zu: Messages = {
   'as.mt.seen': "Imisebenzi oyibonile (susa uphawu kunoma yimuphi ongazange uwubone)",
   'as.mt.seenNone': "Maka okungenani umsebenzi owodwa owubonile, noma ukhethe Buza.",
   'mst.signAs': "Thayipha igama lakho njengoba i-akhademi inalo: {name}.",
+  'lr.pickTry': "Akukho mzamo osuthunyelwe okwamanje. Thinta umzamo ongenhla ukuze ubone iphepha lawo kuze kube manje.",
 };
 
 export default zu;
