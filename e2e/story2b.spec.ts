@@ -219,7 +219,7 @@ test('C8: a practical task of the academy\'s own: add, use today, retire', async
   await expect(fac.getByText('Saved for 1')).toBeVisible();
   fac.once('dialog', (d) => void d.accept());
   await fac.getByRole('button', { name: 'Retire it' }).click();
-  await expect(fac.getByText('Task retired')).toBeVisible();
+  await expect(fac.getByText('Task removed from the list. Records already made are kept.')).toBeVisible();
 });
 
 test('C12: the learner says "That\'s not right"; the facilitator\'s bell shows the reply', async () => {
