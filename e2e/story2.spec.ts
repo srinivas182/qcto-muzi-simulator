@@ -184,6 +184,21 @@ const outbox = async (page: Page, match: RegExp): Promise<string> => {
   return found;
 };
 
+// The mentor's email: a made-up address locally; on the live test server a real mailbox (E2E_MENTOR_EMAIL), so Brevo
+// never bounces. In test mode (OTP_TEST_CODE) codes are not sent: the page shows the code, "Use it" fills it in.
+const MENTOR = process.env.E2E_MENTOR_EMAIL || 'mentor.pillay@example.com';
+const MENTOR_RE = new RegExp(MENTOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+async function mentorCode(mentor: Page, admin: Page): Promise<void> {
+  const use = mentor.getByRole('button', { name: 'Use it' });
+  if (await use.isVisible({ timeout: 4000 }).catch(() => false)) { await use.click(); return; }
+  let code = '';
+  await expect(async () => {
+    code = /\b(\d{6})\b/.exec(await outbox(admin, /\b\d{6}\b/))?.[1] ?? '';
+    expect(code).not.toBe('');
+  }).toPass({ timeout: 30_000 });
+  await mentor.getByLabel('Code').fill(code);
+}
+
 test('D0: the admin places the learner at a workplace, with the mentor\'s cell and email', async ({ browser }) => {
   admin = await person(browser, 'admin@ubuntu.demo');
   await admin.goto(`${provider}/admin/cohorts`);
@@ -197,7 +212,7 @@ test('D0: the admin places the learner at a workplace, with the mentor\'s cell a
   await drawer.getByLabel('Town or branch (optional)').fill('Umhlanga');
   await drawer.getByLabel('Mentor’s name').fill('Mrs Pillay');
   await drawer.locator('#wp-mentor-phone').fill('0825550101');
-  await drawer.getByLabel('Mentor’s email').fill('mentor.pillay@example.com');
+  await drawer.getByLabel('Mentor’s email').fill(MENTOR);
   await drawer.getByLabel('Starts', { exact: true }).fill(day(5));
   await drawer.getByRole('radio', { name: /Link and one-time code/ }).check();
   await shot(admin, 'place');
@@ -234,12 +249,12 @@ test('D1: the learner gets the message, finds the Workplace logbook, and checks 
 let mentorUrl = '';
 
 test('D3: the link went on Save; Send mentor link again sends a fresh one; the link and the code arrive (test outbox)', async () => {
-  await outbox(admin, /mentor\.pillay@example\.com/); // the email from Save is there already
+  await outbox(admin, MENTOR_RE); // the email from Save is there already
   await admin.goto(classUrl);
   await admin.locator('li', { hasText: LEARNER }).filter({ has: admin.getByRole('button', { name: 'Workplace' }) }).first().getByRole('button', { name: 'Workplace' }).click();
   await admin.getByRole('button', { name: 'Send mentor link again' }).click();
   await expect(admin.getByText(/^Link sent \(/)).toBeVisible();
-  const mail = await outbox(admin, /mentor\.pillay@example\.com/);
+  const mail = await outbox(admin, MENTOR_RE);
   await shot(admin, 'outbox');
   const token = /\/m\/([A-Za-z0-9_-]+)/.exec(mail)?.[1];
   expect(token, 'the mentor email carries the link').toBeTruthy();
@@ -254,14 +269,8 @@ test('D3b/D4: the mentor opens the link, gets a code, confirms one day and asks 
   await expect(mentor.getByRole('heading', { name: /Workplace days of Thandiwe/ })).toBeVisible();
   const before = Date.now();
   await mentor.getByRole('button', { name: 'Send me a code' }).click();
-  let code = '';
-  await expect(async () => {
-    const mail = await outbox(admin, /\b\d{6}\b/);
-    code = /\b(\d{6})\b/.exec(mail)?.[1] ?? '';
-    expect(code).not.toBe('');
-  }).toPass({ timeout: 30_000 });
+  await mentorCode(mentor, admin);
   expect(Date.now() - before).toBeLessThan(60_000);
-  await mentor.getByLabel('Code').fill(code);
   await mentor.getByRole('button', { name: 'Open' }).click();
   await expect(mentor.getByText('2 days to check')).toBeVisible();
   await shot(mentor, 'mentor_days', true);
@@ -314,7 +323,7 @@ test('D6: the assessor asks the mentor to check a confirmed day again; a fresh l
   await old.goto(mentorUrl);
   await expect(old.getByText(/expired or was replaced/)).toBeVisible();
   await ctx.close();
-  const mail = await outbox(admin, /mentor\.pillay@example\.com/);
+  const mail = await outbox(admin, MENTOR_RE);
   const token = /\/m\/([A-Za-z0-9_-]+)/.exec(mail)?.[1];
   expect(`${provider}/m/${token}`).not.toBe(mentorUrl);
 

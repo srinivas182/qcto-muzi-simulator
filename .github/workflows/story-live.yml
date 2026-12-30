@@ -1,0 +1,90 @@
+name: Story run (live)
+
+# Srini, 30 Dec 2026: every story is played on the live test server before its PDF goes to the tester.
+# After each successful deploy, ./deploy.sh update has reset the demo academy (STORY_RUNS=true on the server), and this
+# plays the stories against https://ubuntu.julocodesimulators.com in a real browser. The screenshots go to the branch
+# "story-shots" (the story PDFs are made from them). Nothing runs when the STORY_DEMO_PASSWORD secret is missing.
+# Settings (docs/deploy.md, Story runs): secret STORY_DEMO_PASSWORD, variable STORY_MENTOR_EMAIL (a real mailbox).
+on:
+  workflow_run:
+    workflows: [deploy]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: Story files to play (space separated)
+        default: story2.spec.ts story2b.spec.ts story3.spec.ts
+
+concurrency:
+  group: story-live
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  play:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      E2E_DOMAIN: julocodesimulators.com
+      E2E_MENTOR_EMAIL: ${{ vars.STORY_MENTOR_EMAIL }}
+      E2E_PASSWORD: ${{ secrets.STORY_DEMO_PASSWORD }}
+    steps:
+      - name: Check the story-run settings
+        id: ready
+        run: |
+          if [ -z "$E2E_PASSWORD" ] || [ -z "$E2E_MENTOR_EMAIL" ]; then
+            echo "Live story runs are not set up yet: add the secret STORY_DEMO_PASSWORD and the variable STORY_MENTOR_EMAIL (docs/deploy.md, Story runs)." >> "$GITHUB_STEP_SUMMARY"
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.on == 'true'
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.on == 'true'
+        with:
+          node-version: 22
+
+      - name: The demo academy is up
+        if: steps.ready.outputs.on == 'true'
+        run: |
+          for i in $(seq 1 30); do curl -fsS https://ubuntu.julocodesimulators.com/api/v1/tenant >/dev/null && exit 0; sleep 5; done
+          echo "The demo academy does not answer: is STORY_RUNS=true and DEMO_PASSWORD set on the server (docs/deploy.md)?" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Play the stories on the live server
+        if: steps.ready.outputs.on == 'true'
+        working-directory: e2e
+        env:
+          SPECS: ${{ github.event.inputs.specs || 'story2.spec.ts story2b.spec.ts story3.spec.ts' }}
+        run: |
+          npm ci
+          export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
+          existing=""; for f in $SPECS; do [ -f "$f" ] && existing="$existing $f"; done
+          set +e
+          npx playwright test $existing 2>&1 | tee story.log
+          status=${PIPESTATUS[0]}
+          set -e
+          mkdir -p story-shots
+          { echo "commit: $GITHUB_SHA"; echo "specs:$existing"; date -u; tail -n 40 story.log; } > story-shots/result.txt
+          { echo '### Live story run'; echo '```'; tail -n 25 story.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Keep the screenshots on the story-shots branch
+        if: always() && steps.ready.outputs.on == 'true'
+        working-directory: e2e/story-shots
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$(ls -A . 2>/dev/null)" ] || exit 0
+          git init -q && git checkout -q -b story-shots
+          git add -A
+          git -c user.name="story run" -c user.email="story-run@users.noreply.github.com" commit -qm "Live story run of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" story-shots

@@ -271,6 +271,16 @@ cmd_update() {
     # PE-2a: every practical module of a published programme has its observation checklist, copied from the curriculum.
     # Only missing checklists are added; nothing existing is changed (no hand-run step needed).
     artisan practical:checklists --apply || say "Practical checklists not filled in (see above); the update itself is fine."
+    # Story runs (Srini, 30 Dec 2026): on a test server with STORY_RUNS=true, the demo academy is reset to a fresh copy
+    # after each update, so the live story run that follows plays on clean data. Only the demo academy is touched, and
+    # only with a private DEMO_PASSWORD (never the public demo password on a server people can reach).
+    if [ "$(getenv STORY_RUNS || true)" = true ]; then
+      if [ -n "$(getenv DEMO_PASSWORD || true)" ]; then
+        artisan demo:reset --force || say "Demo academy not reset (see above); the update itself is fine."
+      else
+        say "STORY_RUNS=true but DEMO_PASSWORD is not set: demo academy not reset. Add DEMO_PASSWORD (docs/deploy.md)."
+      fi
+    fi
     ok "Updated to $tag."
     cmd_cleanup || say "Clean-up skipped (see above); the update itself is fine."
   else
