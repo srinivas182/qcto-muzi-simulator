@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Learning;
 
+use App\Assessment\Accommodations;
 use App\Audit\AuditLogger;
 use App\Models\Activity;
 use App\Models\Attempt;
@@ -65,7 +66,9 @@ final class CourseAssessments
             $last = $attempts->last();
             $retake = $last !== null && $last->passed === false && $last->finished_at !== null ? $last->finished_at->copy()->addDays(self::RETAKE_DAYS) : null;
             $out[] = [
-                'stage' => $stage, 'units' => $units, 'questions' => min($questions, self::STAGES[$stage]['questions']), 'minutes' => self::STAGES[$stage]['minutes'],
+                // Story 3 (30 Dec 2026): the learner's accommodations hold here too (extra time on Part A, read-aloud).
+                'stage' => $stage, 'units' => $units, 'questions' => min($questions, self::STAGES[$stage]['questions']), 'minutes' => Accommodations::minutes(self::STAGES[$stage]['minutes'], $e),
+                'extra_time' => Accommodations::of($e)['extra_time'], 'read_aloud' => Accommodations::of($e)['read_aloud'],
                 'jobs' => self::STAGES[$stage]['jobs'], 'available' => $questions >= self::MIN_QUESTIONS,
                 'passed' => $passed !== null, 'open' => $open?->id, 'next_try_at' => $retake !== null && $retake->isFuture() ? $retake->toIso8601String() : null,
                 'best' => $attempts->whereNotNull('score')->max('score'),
@@ -102,7 +105,7 @@ final class CourseAssessments
             throw ValidationException::withMessages(['stage' => 'This assessment has too few questions yet. Your provider has been told.']);
         }
         $jobs = $this->unseenJobs($e, $units, $data['sims'], self::STAGES[$stage]['jobs'], $attempts);
-        $minutes = self::STAGES[$stage]['minutes'] + self::JOB_MINUTES * count($jobs);
+        $minutes = Accommodations::minutes(self::STAGES[$stage]['minutes'], $e) + self::JOB_MINUTES * count($jobs);
         $a = CourseAssessment::query()->create([
             'enrolment_id' => $e->id, 'stage' => $stage, 'attempt' => $attempts->count() + 1, 'paper' => $paper, 'jobs' => $jobs,
             'started_at' => now(), 'deadline_at' => now()->addMinutes($minutes),
@@ -125,6 +128,7 @@ final class CourseAssessments
 
         return self::summary($a) + [
             'seconds_left' => max(0, (int) now()->diffInSeconds($a->deadline_at, false)),
+            'extra_time' => Accommodations::of($a->enrolment)['extra_time'], 'read_aloud' => Accommodations::of($a->enrolment)['read_aloud'],
             'questions' => $a->a_submitted_at !== null ? [] : array_values(array_filter(array_map(function (array $p) use ($byKey) {
                 $q = $byKey->get($p['key']);
 

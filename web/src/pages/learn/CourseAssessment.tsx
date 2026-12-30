@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Briefcase, CheckCircle2, ClipboardCheck, Clock, RefreshCw, Target, XCircle } from 'lucide-react';
+import { ArrowLeft, Briefcase, CheckCircle2, ClipboardCheck, Clock, RefreshCw, Target, Volume2, XCircle } from 'lucide-react';
+import { readParts } from '../../sim/audio';
 import type { CourseAssessmentAttempt, CourseAssessmentPaper, CourseAssessmentStage, LearnPath, PathUnit } from '@simuwork/core';
 import { Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
@@ -64,6 +65,7 @@ function Intro({ s, unitTitle, starting, onStart }: { s: CourseAssessmentStage; 
         <p className="text-[14px] text-ink">{t('ca.covers', { n: s.units.length })} {s.units.map((u) => unitTitle.get(u) ?? t('pth.unit', { n: u })).join(' · ')}</p>
         <ul className="mt-3 grid gap-1.5 text-[14px] text-ink">
           <li className="flex gap-2"><ClipboardCheck className="mt-0.5 size-4 shrink-0 text-brand" />{t('ca.partA', { n: s.questions, min: s.minutes })}</li>
+          {(s.extra_time ?? 0) > 0 && <li className="flex gap-2"><Clock className="mt-0.5 size-4 shrink-0 text-brand" />{t('as.acc.extra', { n: s.extra_time ?? 0 })}</li>}
           <li className="flex gap-2"><Briefcase className="mt-0.5 size-4 shrink-0 text-brand" />{t('ca.partB', { n: s.jobs })}</li>
           <li className="flex gap-2"><Target className="mt-0.5 size-4 shrink-0 text-brand" />{t('ca.rules')}</li>
         </ul>
@@ -113,7 +115,7 @@ function Running({ eid, stage, p, unitTitle, onChange }: { eid: string; stage: '
   return (
     <>
       <div className="sticky top-0 z-10 mt-3 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-2.5 backdrop-blur">
-        <span className="text-[14px] font-semibold text-ink">{p.a_submitted ? t('ca.partBNow') : t('ca.answered', { n: answered, total: p.questions.length })}</span>
+        <span className="text-[14px] font-semibold text-ink">{p.a_submitted ? t('ca.partBNow') : t('ca.answered', { n: answered, total: p.questions.length })}{(p.extra_time ?? 0) > 0 && !p.a_submitted && <span className="ml-2 text-[12px] font-normal text-muted">{t('as.acc.extra', { n: p.extra_time ?? 0 })}</span>}</span>
         <span role="timer" className={cx('inline-flex items-center gap-1.5 font-mono text-[15px] font-bold', left < 120 ? 'text-[#B42318]' : 'text-ink')}><Clock className="size-4" />{clock(left)}</span>
       </div>
       {!p.a_submitted ? (
@@ -123,6 +125,12 @@ function Running({ eid, stage, p, unitTitle, onChange }: { eid: string; stage: '
               <legend className="sr-only">{t('ca.question', { n: i + 1 })}</legend>
               <p className="text-[12px] font-semibold text-muted">{t('ca.question', { n: i + 1 })} · {unitTitle.get(q.unit) ?? t('pth.unit', { n: q.unit })}</p>
               <p className="mt-1 text-[15px] font-semibold text-ink">{q.prompt}</p>
+              {p.read_aloud && (
+                <button type="button" onClick={() => readParts([{ clips: [], text: `${i + 1}. ${q.prompt}` }, ...q.options.map((o, k) => ({ clips: [], text: `${k + 1}. ${o}` }))], locale)}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-[13px] font-semibold text-brand" aria-label={t('as.acc.readQ', { n: i + 1 })}>
+                  <Volume2 className="size-4" />{t('as.acc.read')}
+                </button>
+              )}
               <div className="mt-2 grid gap-1.5">
                 {q.options.map((o, k) => (
                   <label key={k} className={cx('flex cursor-pointer items-start gap-2 rounded-xl border-[1.5px] px-3 py-2 text-[14px] text-ink', answers[q.key] === k ? 'border-brand bg-brand-soft' : 'border-line hover:border-brand')}>

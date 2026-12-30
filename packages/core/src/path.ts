@@ -195,10 +195,13 @@ export interface StaffPaper extends CourseAssessmentAttempt {
 }
 export interface CourseAssessmentPaper extends CourseAssessmentAttempt {
   seconds_left: number;
+  /** Story 3: the learner's accommodations (extra time already in the clock). */
+  extra_time?: number; read_aloud?: boolean;
   questions: { key: string; unit: number; prompt: string; options: string[] }[];
 }
 /** U2-2: a stage for the learner: what it covers, whether it can start, every attempt and the best. */
 export interface CourseAssessmentStage {
   stage: 'mid' | 'final'; units: number[]; questions: number; minutes: number; jobs: number; available: boolean;
+  extra_time?: number; read_aloud?: boolean;
   passed: boolean; open: string | null; next_try_at: string | null; best: number | null; attempts: CourseAssessmentAttempt[];
 }
