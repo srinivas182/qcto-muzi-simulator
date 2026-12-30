@@ -90,6 +90,7 @@ export default function Attendance() {
     };
     try {
       setDone(await send(body, selfie ?? undefined));
+      window.scrollTo({ top: 0 });
       void qc.invalidateQueries({ queryKey: ['still-here'] }); // start looking for the facilitator's "still here" check
       void qc.invalidateQueries({ queryKey: ['my-attendance'] });
     } catch (e) {
@@ -111,8 +112,9 @@ export default function Attendance() {
     <div className="sw-in mx-auto max-w-md space-y-4">
       <Link to={eid ? `/learn/enrolments/${eid}` : '/learn'} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('nav.learn')}</Link>
       <h1 className="text-[24px] font-bold text-ink">{t('ck.title')}</h1>
-      <StillHere />
-      <CheckInPhone highlight={params.get('register') === '1'} />
+      {/* Varad, 30 Dec 2026: after checking in, the result (and "Checked out of …") comes first, not under the other cards. */}
+      {!done && <StillHere />}
+      {!done && <CheckInPhone highlight={params.get('register') === '1'} />}
 
       {done ? (
         <Card className="relative overflow-hidden p-6 text-center">
@@ -120,7 +122,7 @@ export default function Attendance() {
           {done === 'queued' ? <WifiOff className="mx-auto size-14 text-[#8A5A00]" /> : <CircleCheck className="sw-pop mx-auto size-16 text-[#16A34A]" />}
           <p className="mt-3 text-[20px] font-bold text-ink">{t(done === 'queued' ? 'ck.queued' : done.status === 'late' ? 'ck.inLate' : 'ck.in')}</p>
           {done !== 'queued' && streak > 0 && <p className="mt-2 inline-flex items-center gap-1.5 text-[15px] font-semibold text-[#C2410C]"><Flame className="size-5" />{t('ck.streak', { n: streak })}</p>}
-          {done !== 'queued' && (done.left?.length ?? 0) > 0 && <p className="mt-2 text-[14px] text-muted">{t('ph.moved', { c: done.left!.join(', ') })}</p>}
+          {done !== 'queued' && (done.left?.length ?? 0) > 0 && <p role="status" className="mt-3 rounded-xl bg-[#FFF4E5] px-3 py-2 text-[14px] font-semibold text-[#8A5A00]">{t('ph.moved', { c: done.left!.join(', ') })}</p>}
           {done !== 'queued' && done.flags.includes('outside') && <p className="mt-2 text-[13px] text-muted">{t('ck.outside')}</p>}
           <Link to={target ? `/learn/enrolments/${target}` : '/learn'} className="mt-5 block"><Button className="w-full" size="lg">{t('ck.toClass')}</Button></Link>
         </Card>
@@ -149,6 +151,8 @@ export default function Attendance() {
           <Button className="w-full" size="lg" loading={busy} disabled={code.replace(/\D/g, '').length !== 6 || (!!selfie && !consent) || (selfieAsked && !selfie)} onClick={() => void submit()}>{t('ck.send')}</Button>
         </Card>
       )}
+      {done && <StillHere />}
+      {done && <CheckInPhone highlight={params.get('register') === '1'} />}
       {queued > 0 && <p role="status" className="flex items-center gap-2 rounded-xl bg-[#FFF4E5] px-3 py-2 text-[14px] text-[#7A4B00]"><WifiOff className="size-4" />{t('ck.waiting', { n: queued })}</p>}
 
       {eid && (!m ? <Skeleton className="h-32 rounded-2xl" /> : <AttendanceSummary m={m} />)}

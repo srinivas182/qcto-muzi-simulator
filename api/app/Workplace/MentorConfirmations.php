@@ -7,7 +7,9 @@ namespace App\Workplace;
 use App\Audit\AuditLogger;
 use App\Billing\UsageMeter;
 use App\Identity\OtpService;
+use App\Learning\LearnerNotices;
 use App\Messaging\TextMessages;
+use App\Models\Enrolment;
 use App\Models\LogbookEntry;
 use App\Models\MentorLink;
 use App\Models\Outcome;
@@ -133,7 +135,9 @@ final class MentorConfirmations
      * Confirm or query days of the mentor's workplaces.
      *
      * @param  list<string>  $workplaceIds  the workplaces this mentor may confirm
-     * @param  list<array{id: string, action: string, note?: string|null}>  $decisions
+     *                                      Varad, 30 Dec 2026: a confirm may list only the tasks the mentor saw ("outcomes"); the others come off the day,
+     *                                      and the learner hears about it (the bell), as they do when the mentor asks about a day.
+     * @param  list<array{id: string, action: string, note?: string|null, outcomes?: list<string>|null}>  $decisions
      * @return array{confirmed: int, queried: int}
      */
     public function decide(array $workplaceIds, array $decisions, string $via, string $name, ?User $actor): array
@@ -149,11 +153,31 @@ final class MentorConfirmations
                 if ($d['action'] === 'query' && $note === '') {
                     throw ValidationException::withMessages(['note' => 'Say what is wrong so the learner can fix it.']);
                 }
+                $sent = $entry->outcomes;
+                $kept = $sent;
+                if ($d['action'] === 'confirm' && isset($d['outcomes'])) {
+                    $kept = array_values(array_intersect($sent, $d['outcomes']));
+                    if ($kept === []) {
+                        throw ValidationException::withMessages(['outcomes' => 'Tick at least one task you saw, or ask about the day.']);
+                    }
+                }
+                $removed = array_values(array_diff($sent, $kept));
+                if ($removed !== [] && $note === '') {
+                    $note = count($removed) === 1 ? 'Confirmed without 1 task I did not see.' : 'Confirmed without '.count($removed).' tasks I did not see.';
+                }
                 $entry->update($d['action'] === 'confirm'
-                    ? ['status' => 'confirmed', 'confirmed_at' => now(), 'confirmed_via' => $via, 'confirmed_name' => mb_substr($name, 0, 80), 'mentor_note' => $note === '' ? null : mb_substr($note, 0, 300)]
+                    ? ['status' => 'confirmed', 'outcomes' => $kept, 'confirmed_at' => now(), 'confirmed_via' => $via, 'confirmed_name' => mb_substr($name, 0, 80), 'mentor_note' => $note === '' ? null : mb_substr($note, 0, 300)]
                     : ['status' => 'queried', 'mentor_note' => mb_substr($note, 0, 300)]);
-                $this->audit->record($d['action'] === 'confirm' ? 'workplace.day_confirmed' : 'workplace.day_queried', $entry, null, ['day' => $entry->day->toDateString(), 'via' => $via, 'mentor' => $name], $actor);
+                $this->audit->record($d['action'] === 'confirm' ? 'workplace.day_confirmed' : 'workplace.day_queried', $entry, null,
+                    ['day' => $entry->day->toDateString(), 'via' => $via, 'mentor' => $name] + ($removed !== [] ? ['tasks_not_confirmed' => $removed] : []), $actor);
                 $done[$d['action'] === 'confirm' ? 'confirmed' : 'queried']++;
+                if ($d['action'] === 'query' || $removed !== []) {
+                    $enrolment = Enrolment::query()->with('learner.user')->find($entry->enrolment_id);
+                    if ($enrolment !== null) {
+                        LearnerNotices::bell($enrolment, $d['action'] === 'query' ? 'workplace_queried' : 'workplace_part_confirmed', $actor,
+                            ['day' => $entry->day->format('j M'), 'note' => mb_substr($note, 0, 120)]);
+                    }
+                }
             }
         });
 
@@ -174,7 +198,7 @@ final class MentorConfirmations
 
             return $days === 0 ? null : ['workplace_id' => $w->id, 'learner' => $w->enrolment->learner->fullName(), 'employer' => $w->employer,
                 'confirmed_days' => $days, 'confirmed_hours' => (float) (clone $confirmed)->sum('hours'),
-                'signed_at' => $w->mentor_signed_at?->toIso8601String(), 'signed_days' => $w->mentor_signed_days];
+                'signed_at' => $w->mentor_signed_at?->toIso8601String(), 'signed_days' => $w->mentor_signed_days, 'sign_as' => $w->mentor_name];
         })->filter()->values()->all();
     }
 
@@ -186,12 +210,23 @@ final class MentorConfirmations
         if (mb_strlen($name) < 3) {
             throw ValidationException::withMessages(['name' => 'Type your full name to sign.']);
         }
+        // Varad, 30 Dec 2026: the mentor signs with their own name, as the academy has it (or their account name).
+        $own = array_filter([self::sameName($w->mentor_name), self::sameName($actor?->name)]);
+        if ($own !== [] && ! in_array(self::sameName($name), $own, true)) {
+            throw ValidationException::withMessages(['name' => sprintf('Sign with your own name as the academy has it: %s. If that is wrong, ask the academy to correct it.', $w->mentor_name)]);
+        }
         $days = LogbookEntry::query()->where('workplace_id', $w->id)->where('status', 'confirmed')->count();
         if ($days === 0) {
             throw ValidationException::withMessages(['name' => 'Confirm at least one day before you sign the statement.']);
         }
         $w->fill(['mentor_signed_name' => mb_substr($name, 0, 160), 'mentor_signed_at' => now(), 'mentor_signed_via' => $via, 'mentor_signed_days' => $days, 'mentor_evidence' => $evidence])->save();
         $this->audit->record('workplace.statement_signed_by_mentor', $w, null, ['days' => $days, 'via' => $via, 'mentor' => $name], $actor);
+    }
+
+    /** A name for comparing: lower case, single spaces, no dots or commas. */
+    private static function sameName(?string $name): string
+    {
+        return trim((string) preg_replace('/\s+/', ' ', mb_strtolower(str_replace(['.', ','], ' ', (string) $name))));
     }
 
     /**
@@ -210,7 +245,9 @@ final class MentorConfirmations
             ->where(fn ($q) => $q->where('status', 'submitted')->orWhere('confirmed_at', '>', now()->subDays(14)))
             ->orderBy('day')->limit(200)->get()
             ->map(fn (LogbookEntry $x) => Logbook::entryOut($x) + ['learner' => $places[$x->workplace_id]->enrolment->learner->fullName(), 'employer' => $places[$x->workplace_id]->employer,
-                'outcome_labels' => array_values(array_filter(array_map(fn (string $c) => $labels->get($c), $x->outcomes)))])
+                'outcome_labels' => array_values(array_filter(array_map(fn (string $c) => $labels->get($c), $x->outcomes))),
+                // Varad, 30 Dec 2026: the mentor can confirm only the tasks they saw.
+                'outcome_items' => array_map(fn (string $c) => ['code' => $c, 'label' => (string) ($labels->get($c) ?? $c)], $x->outcomes)])
             ->values()->all();
     }
 }

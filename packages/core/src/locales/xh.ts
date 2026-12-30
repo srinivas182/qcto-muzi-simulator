@@ -6569,6 +6569,15 @@ const xh: Messages = {
   'tob.to': "ku-{to}",
   'wp.savedSent': "Indawo yokusebenza igciniwe. Ikhonkco lomcebisi lithunyelwe ({channel}).",
   'wp.sendLinkAgain': "Thumela ikhonkco lomcebisi kwakhona",
+  'as.lb.tasksSent': "Imisebenzi oyithumeleyo",
+  'as.lb.fixDay': "Lungisa olu suku",
+  'as.lb.fixing': "Ulungisa usuku umcebisi wakho abuze ngalo. Umcebisi wakho ubuza: {note} Imisebenzi oyithumeleyo iphawuliwe: tshintsha okufunekayo uze uthumele usuku kwakhona.",
+  'ad.whyNoDays': "Ukubuyisela akukasebenzi okwangoku: umcebisi akakaqinisekisi naluphi na usuku lwalo mfundi kwiintsuku ezingama-90 ezidlulileyo.",
+  'ad.whyPick': "Phawula ubuncinane usuku olunye umcebisi aza kulujonga.",
+  'ad.whyNote': "Bhala amagama ambalwa achaza okufunekayo.",
+  'as.mt.seen': "Imisebenzi oyibonileyo (susa uphawu kuyo nayiphi na ongazange uyibone)",
+  'as.mt.seenNone': "Phawula ubuncinane umsebenzi omnye owubonileyo, okanye ukhethe Buza.",
+  'mst.signAs': "Chwetheza igama lakho njengoko i-akhademi inalo: {name}.",
 };
 
 export default xh;

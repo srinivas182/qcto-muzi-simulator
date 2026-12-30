@@ -6,7 +6,7 @@ import { ApiError } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { intlLocale } from '@simuwork/core';
 
-export type StatementToSign = { workplace_id: string; learner: string; employer: string; confirmed_days: number; confirmed_hours: number; signed_at: string | null; signed_days: number | null };
+export type StatementToSign = { workplace_id: string; learner: string; employer: string; confirmed_days: number; confirmed_hours: number; signed_at: string | null; signed_days: number | null; sign_as?: string | null };
 
 /**
  * SF-4b: the workplace mentor signs the learner's Statement of Work Experience by typing their name. It covers the
@@ -30,10 +30,11 @@ function One({ s, queryKey, sign, locale }: { s: StatementToSign; queryKey: read
   const toast = useToast();
   const qc = useQueryClient();
   const [name, setName] = useState('');
+  const [failed, setFailed] = useState<string | null>(null);
   const go = useMutation({
-    mutationFn: () => sign(s.workplace_id, name),
+    mutationFn: () => { setFailed(null); return sign(s.workplace_id, name); },
     onSuccess: (list) => { qc.setQueryData(queryKey, list); toast(t('mst.signed')); setName(''); },
-    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+    onError: (e) => setFailed(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error')),
   });
   const upToDate = s.signed_at !== null && s.signed_days === s.confirmed_days;
   const hours = Math.round(s.confirmed_hours * 10) / 10;
@@ -47,6 +48,8 @@ function One({ s, queryKey, sign, locale }: { s: StatementToSign; queryKey: read
           {s.signed_at && <p className="text-[13px] text-muted">{t('mst.again', { n: s.confirmed_days - (s.signed_days ?? 0) })}</p>}
           <p className="text-[13px] text-muted">{t('mst.declare')}</p>
           <Field label={t('mst.name')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          {s.sign_as && <p className="text-[13px] text-muted">{t('mst.signAs', { name: s.sign_as })}</p>}
+          {failed && <p role="alert" className="text-[13px] text-[#C92A2F]">{failed}</p>}
           <Button loading={go.isPending} disabled={name.trim().length < 3} onClick={() => go.mutate()}>{t('mst.sign')}</Button>
         </>
       )}

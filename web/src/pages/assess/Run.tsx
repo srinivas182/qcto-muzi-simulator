@@ -74,6 +74,7 @@ export default function RunReview() {
           </ol>
         </div>
         <div className="space-y-4">
+          {r.task && <Suspense fallback={null}><AssessorDesk enrolmentId={r.enrolment_id} taskId={r.task.id} canSignOff={can(session, 'assessments.signoff')} /></Suspense>}
           {r.decision ? (
             <Card className="p-5">
               <Badge tone={r.decision.result === 'competent' ? 'success' : 'warning'}>{t(r.decision.result === 'competent' ? 'rv.competent' : 'rv.notYet')}</Badge>
@@ -85,7 +86,6 @@ export default function RunReview() {
             <DecisionForm task={r.task} enrolmentId={r.enrolment_id} learner={r.learner} attemptId={r.id} onDone={() => void qc.invalidateQueries({ queryKey: ['assess-run', id] })} />
           ) : <Card className="p-5 text-[14px] text-muted">{t('rv.notATask')}</Card>}
           {r.task && <DecisionHistory history={r.task.history} />}
-          {r.task && <Suspense fallback={null}><AssessorDesk enrolmentId={r.enrolment_id} taskId={r.task.id} canSignOff={can(session, 'assessments.signoff')} /></Suspense>}
         </div>
       </div>
     </div>
