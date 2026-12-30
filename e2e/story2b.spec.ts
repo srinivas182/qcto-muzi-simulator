@@ -98,8 +98,9 @@ test('B3 (way 1) and B7: scanning another class\'s code moves the learner there;
 test('B6: "Are you still here?" reaches the phone; the answer counts', async () => {
   await fac.getByRole('button', { name: 'Ask: still here?' }).click();
   await expect(fac.getByText(/Sent\. Phones show "I'm still here" for 3 minutes\./)).toBeVisible();
-  await phone.reload();
-  await expect(phone.getByText('Your facilitator asks: are you still here?')).toBeVisible({ timeout: 20_000 });
+  // As in class: the check-in page stays open and looks for the question every 20 seconds (no reload).
+  await expect(phone.getByText('Your facilitator asks: are you still here?')).toBeVisible({ timeout: 60_000 })
+    .catch(async (e: unknown) => { console.log('B6 phone page:', (await phone.locator('main, body').first().innerText()).slice(0, 600)); throw e; });
   await shot(phone, 'still_here');
   await phone.getByRole('button', { name: "I'm still here" }).click();
   await expect(async () => {
