@@ -73,9 +73,14 @@ class AppServiceProvider extends ServiceProvider
         $this->app->afterResolving('mail.manager', fn () => $this->app->make(MailSettings::class)->apply());
         // Test outbox: on a test server, an email written to the log is also kept for testers to open.
         Event::listen(MessageSent::class, function (MessageSent $event): void {
-            if (! in_array(config('mail.default'), ['log', 'array'], true) || ! TestOutbox::enabled()) { // not really sent (log), or a test run (array)
+            // On a test server keep a copy of every email: not really sent (log), a test run (array), or really sent
+            // (Brevo, SMTP: Varad, 30 Dec 2026, so the tester always has the mentor's link and code, and we can see
+            // whether an email left the platform at all).
+            if (! TestOutbox::enabled()) {
                 return;
             }
+            $mailer = (string) config('mail.default');
+            $sentBy = in_array($mailer, ['log', 'array'], true) ? '' : ' · sent by '.ucfirst($mailer);
             $m = $event->message;
             $html = (string) $m->getHtmlBody();
             $text = (string) ($m->getTextBody() ?? '');
@@ -84,7 +89,7 @@ class AppServiceProvider extends ServiceProvider
                 $text = trim((string) preg_replace("/\n{3,}/", "\n\n", html_entity_decode(strip_tags((string) preg_replace('#<(br|/p|/tr|/h\d)[^>]*>#i', "\n", $text)))));
             }
             $to = implode(', ', array_map(fn ($a) => $a->getAddress(), $m->getTo()));
-            TestOutbox::record('email', $to, $m->getSubject(), TestOutbox::readable($text));
+            TestOutbox::record('email', $to, $m->getSubject().$sentBy, TestOutbox::readable($text));
         });
         // 20 Dec 2026 (Srini: invitations showed "sent" but never reached Brevo, while HQ's test email did): when the
         // mail manager was built before this hook (something early in the request needed it), HQ's saved email
