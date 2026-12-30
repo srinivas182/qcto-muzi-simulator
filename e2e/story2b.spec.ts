@@ -288,7 +288,8 @@ test('D8: the mentor confirms with the fresh link; the Statement of Work Experie
   admin = await person(browser, 'admin@ubuntu.demo');
   const mail = await outbox(admin, MENTOR_RE);
   const token = /\/m\/([A-Za-z0-9_-]+)/.exec(mail)?.[1];
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+  // The mentor allows location, as a real phone would: signing records where (else it waits up to 8 s for an answer).
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, permissions: ['geolocation'], geolocation: DURBAN });
   const mentor = await ctx.newPage();
   await mentor.goto(`${provider}/m/${token}`);
   await mentor.getByRole('button', { name: 'Send me a code' }).click();
@@ -305,7 +306,7 @@ test('D8: the mentor confirms with the fresh link; the Statement of Work Experie
   await shot(mentor, 'sign_wrong_name');
   await mentor.getByLabel('Type your full name to sign').fill('Mrs Pillay');
   await mentor.getByRole('button', { name: 'Sign the statement' }).click();
-  await expect(mentor.getByText('Signed. The academy can now issue the statement.').or(mentor.getByText(/^You signed on /)).first()).toBeVisible();
+  await expect(mentor.getByText('Signed. The academy can now issue the statement.').or(mentor.getByText(/^You signed on /)).first()).toBeVisible({ timeout: 30_000 });
   await expect(mentor.getByRole('alert').filter({ hasText: 'Sign with your own name' })).toBeHidden();
   await ctx.close();
   await learner.reload();
