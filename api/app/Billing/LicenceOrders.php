@@ -38,11 +38,18 @@ final class LicenceOrders
         private readonly AuditLogger $audit,
     ) {}
 
-    /** @return array{order: Order, invoice: Invoice} */
-    public function buy(Tenant $tenant, Package $package, int $seats, User $actor, ?Centre $centre = null): array
+    /**
+     * @param  bool  $demoSeed  only for the demo academy's seed (DemoSeeder): its classes need seats even for a
+     *                          programme HQ has taken off sale on that server (live story runs, 30 Dec 2026)
+     * @return array{order: Order, invoice: Invoice}
+     */
+    public function buy(Tenant $tenant, Package $package, int $seats, User $actor, ?Centre $centre = null, bool $demoSeed = false): array
     {
         $this->assertCanBuy($tenant);
-        if ($package->status !== Package::PUBLISHED || $package->programme()->value('status') !== 'active') {
+        if ($demoSeed && $tenant->slug !== 'ubuntu') {
+            throw ValidationException::withMessages(['package' => 'This package is not on sale.']);
+        }
+        if (! $demoSeed && ($package->status !== Package::PUBLISHED || $package->programme()->value('status') !== 'active')) {
             throw ValidationException::withMessages(['package' => 'This package is not on sale.']);
         }
         $quote = $this->prices->quote($package, $seats, 0.0);
