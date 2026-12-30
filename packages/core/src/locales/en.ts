@@ -6567,6 +6567,15 @@ const en = {
   'tob.to': "to {to}",
   'wp.savedSent': "Workplace saved. The mentor link was sent ({channel}).",
   'wp.sendLinkAgain': "Send mentor link again",
+  'as.lb.tasksSent': "Tasks you sent",
+  'as.lb.fixDay': "Fix this day",
+  'as.lb.fixing': "You are fixing the day your mentor asked about. Your mentor asks: {note} The tasks you sent are ticked: change what is needed and send the day again.",
+  'ad.whyNoDays': "Send back cannot be used yet: the mentor has not confirmed any day of this learner in the last 90 days.",
+  'ad.whyPick': "Tick at least one day for the mentor to check.",
+  'ad.whyNote': "Write a few words to say what is needed.",
+  'as.mt.seen': "Tasks you saw (untick any you did not see)",
+  'as.mt.seenNone': "Tick at least one task you saw, or choose Ask.",
+  'mst.signAs': "Type your name as the academy has it: {name}.",
 } as const;
 
 export type MessageKey = keyof typeof en;

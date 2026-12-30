@@ -6569,6 +6569,15 @@ const zu: Messages = {
   'tob.to': "ku-{to}",
   'wp.savedSent': "Indawo yokusebenza igciniwe. Isixhumanisi someluleki sithunyelwe ({channel}).",
   'wp.sendLinkAgain': "Thumela isixhumanisi someluleki futhi",
+  'as.lb.tasksSent': "Imisebenzi oyithumele",
+  'as.lb.fixDay': "Lungisa lolu suku",
+  'as.lb.fixing': "Ulungisa usuku umeluleki wakho abuze ngalo. Umeluleki wakho uyabuza: {note} Imisebenzi oyithumele imakiwe: shintsha okudingekayo bese uthumela usuku futhi.",
+  'ad.whyNoDays': "Ukubuyisela akukasebenzi okwamanje: umeluleki akakaqinisekisi nosuku olulodwa lwalo mfundi ezinsukwini ezingama-90 ezedlule.",
+  'ad.whyPick': "Maka okungenani usuku olulodwa umeluleki azoluhlola.",
+  'ad.whyNote': "Bhala amagama ambalwa achaza okudingekayo.",
+  'as.mt.seen': "Imisebenzi oyibonile (susa uphawu kunoma yimuphi ongazange uwubone)",
+  'as.mt.seenNone': "Maka okungenani umsebenzi owodwa owubonile, noma ukhethe Buza.",
+  'mst.signAs': "Thayipha igama lakho njengoba i-akhademi inalo: {name}.",
 };
 
 export default zu;

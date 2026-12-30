@@ -25,9 +25,10 @@ export default function ObserveTask() {
     <div className="sw-in max-w-3xl space-y-4">
       <Link to="/assess" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand"><ArrowLeft className="size-4" />{t('rv.back')}</Link>
       <PageHeader title={task.learner} lead={task.title} actions={<AccommodationsButton enrolmentId={eid} learner={task.learner} />} />
+      {/* Varad, 30 Dec 2026: Send back or ask sits at the top, where an assessor sees it before the long checklist. */}
+      <Suspense fallback={null}><AssessorDesk enrolmentId={eid} taskId={tid} canSignOff={can(session, 'assessments.signoff')} /></Suspense>
       <DecisionForm task={task} enrolmentId={eid} learner={task.learner} onDone={() => void qc.invalidateQueries({ queryKey: ['assess-task', eid, tid] })} />
       <DecisionHistory history={task.history} />
-      <Suspense fallback={null}><AssessorDesk enrolmentId={eid} taskId={tid} canSignOff={can(session, 'assessments.signoff')} /></Suspense>
     </div>
   );
 }

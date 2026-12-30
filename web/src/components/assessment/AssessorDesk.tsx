@@ -40,7 +40,7 @@ export default function AssessorDesk({ enrolmentId, taskId, canSignOff }: { enro
   const panes: Pane[] = canSignOff ? ['learner', 'mentor', 'ask'] : ['ask'];
 
   return (
-    <Card className="p-5">
+    <Card id="send-back" className="p-5">
       <h2 className="text-[15px] font-semibold text-ink">{t('ad.title')}</h2>
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t('ad.title')}>
         {panes.map((p) => (
@@ -68,7 +68,18 @@ export default function AssessorDesk({ enrolmentId, taskId, canSignOff }: { enro
             <span className="text-[13px] font-semibold text-ink">{t(pane === 'learner' ? 'ad.needLearner' : 'ad.needMentor')}</span>
             <textarea className={cx(inputClass, 'mt-1 min-h-20 py-2')} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <Button disabled={note.trim().length < 5 || (pane === 'mentor' && picked.length === 0)} loading={send.isPending} onClick={() => { setError(null); send.mutate(pane); }}>{t('ad.send')}</Button>
+          {/* Varad, 30 Dec 2026: when Send back cannot be used yet, say why. */}
+          {(() => {
+            const why = pane === 'mentor' && days.data?.length === 0 ? t('ad.whyNoDays')
+              : pane === 'mentor' && picked.length === 0 ? t('ad.whyPick')
+              : note.trim().length < 5 ? t('ad.whyNote') : null;
+            return (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button disabled={why !== null} aria-describedby={why ? 'ad-why' : undefined} loading={send.isPending} onClick={() => { setError(null); send.mutate(pane); }}>{t('ad.send')}</Button>
+                {why && <p id="ad-why" className="text-[13px] text-muted">{why}</p>}
+              </div>
+            );
+          })()}
         </div>
       )}
       {pane === 'ask' && (

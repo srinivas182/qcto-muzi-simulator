@@ -49,6 +49,9 @@ export default function Logbook() {
     return () => window.removeEventListener('online', send);
   }, [eid, qc]);
   const v = q.data?.data;
+  // Varad, 30 Dec 2026: "Fix this day" opens the asked-about day in the form, with the tasks chosen before.
+  const [fix, setFix] = useState<{ day: string; n: number } | null>(null);
+  const label = (code: string) => v?.outcomes.find((o) => o.code === code)?.statement ?? code;
   const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <div className="sw-in mx-auto max-w-2xl space-y-4">
@@ -64,7 +67,7 @@ export default function Logbook() {
           {v.summary.min_days ? <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={v.summary.min_days} aria-valuenow={v.summary.confirmed_days} aria-label={t('as.lb.daysConfirmed')}>
             <div className="sw-grow h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (100 * v.summary.confirmed_days) / v.summary.min_days)}%` }} /></div> : null}
           {v.summary.confirmed_days > 0 && <a className="block text-center text-[14px] font-semibold text-brand hover:underline" href={`${API_BASE}/enrolments/${eid}/work-experience`}>{t('as.lb.statement')}</a>}
-          <CheckInForm eid={eid} v={v} onSaved={(w) => { setQueued(waiting(eid)); if (!w) void qc.invalidateQueries({ queryKey: ['logbook', eid] }); }} />
+          <CheckInForm eid={eid} v={v} fix={fix} onSaved={(w) => { setQueued(waiting(eid)); if (!w) void qc.invalidateQueries({ queryKey: ['logbook', eid] }); }} />
           {queued.length > 0 && <p role="status" className="flex items-center gap-2 rounded-xl bg-[#FFF4E5] px-3 py-2 text-[14px] text-[#7A4B00]"><WifiOff className="size-4" />{t('as.lb.waiting', { n: queued.length })}</p>}
           <Card className="p-0">
             <ul className="divide-y divide-line">
@@ -74,8 +77,16 @@ export default function Logbook() {
                   {x.photo && <img src={`${API_BASE}/logbook/${x.id}/photo`} alt="" className="size-12 shrink-0 rounded-lg object-cover" loading="lazy" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-ink">{date(x.day)} · {t('as.lb.hours', { n: x.hours })}</p>
-                    {x.note && <p className="text-[13px] text-muted">{x.note}</p>}
+                    {x.outcomes.length > 0 && (
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[13px] text-ink" aria-label={t('as.lb.tasksSent')}>
+                        {x.outcomes.map((c) => <li key={c}>{label(c)}</li>)}
+                      </ul>
+                    )}
+                    {x.note && <p className="mt-1 text-[13px] text-muted">{x.note}</p>}
                     {x.status === 'queried' && x.mentor_note && <p className="mt-1 text-[13px] font-medium text-[#8A5A00]">{t('as.lb.queried', { note: x.mentor_note })}</p>}
+                    {x.status === 'queried' && (
+                      <Button size="sm" variant="secondary" className="mt-2" onClick={() => { setFix((f) => ({ day: x.day, n: (f?.n ?? 0) + 1 })); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('as.lb.fixDay')}</Button>
+                    )}
                   </div>
                   {x.status === 'confirmed' ? <Badge tone="success"><CircleCheck className="size-3" />{t('as.lb.confirmed')}</Badge>
                     : x.status === 'queried' ? <Badge tone="warning"><CircleHelp className="size-3" />{t('as.lb.query')}</Badge>
@@ -90,7 +101,7 @@ export default function Logbook() {
   );
 }
 
-function CheckInForm({ eid, v, onSaved }: { eid: string; v: LogbookView; onSaved: (queued: boolean) => void }) {
+function CheckInForm({ eid, v, fix, onSaved }: { eid: string; v: LogbookView; fix: { day: string; n: number } | null; onSaved: (queued: boolean) => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const [day, setDay] = useState(today());
@@ -103,6 +114,13 @@ function CheckInForm({ eid, v, onSaved }: { eid: string; v: LogbookView; onSaved
   const file = useRef<HTMLInputElement>(null);
   const min = new Date(Date.parse(`${today()}T12:00:00`) - v.late_days * 86_400_000).toLocaleDateString('en-CA');
   const reset = () => { setOutcomes([]); setNote(''); setPhoto(null); if (file.current) file.current.value = ''; };
+  useEffect(() => { if (fix) setDay(fix.day); }, [fix]);
+  // A day the mentor asked about opens with what was sent: the hours, the tasks and the note.
+  const sent = v.entries.find((x) => x.day === day && x.status === 'queried');
+  useEffect(() => {
+    if (!sent) return;
+    setHours(sent.hours); setOutcomes(sent.outcomes); setNote(sent.note ?? '');
+  }, [sent?.id, sent?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
     setBusy(true); setError(null);
@@ -120,6 +138,7 @@ function CheckInForm({ eid, v, onSaved }: { eid: string; v: LogbookView; onSaved
   return (
     <Card className="space-y-4 p-5">
       <h2 className="text-[16px] font-semibold text-ink">{t('as.lb.checkIn')}</h2>
+      {sent?.status === 'queried' && <p role="status" className="rounded-xl bg-[#FFF4E5] px-3 py-2 text-[13px] font-medium text-[#8A5A00]">{t('as.lb.fixing', { note: sent.mentor_note ?? '' })}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-[13px] font-semibold text-ink">{t('as.lb.day')}<input type="date" className={cx(inputClass, 'mt-1')} value={day} min={min} max={today()} onChange={(e) => setDay(e.target.value)} /></label>
         <label className="text-[13px] font-semibold text-ink">{t('as.lb.hoursLabel')}<input type="number" step={0.5} min={0.5} max={12} className={cx(inputClass, 'mt-1')} value={hours} onChange={(e) => setHours(Number(e.target.value))} /></label>

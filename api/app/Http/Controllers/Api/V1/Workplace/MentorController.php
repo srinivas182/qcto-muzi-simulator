@@ -131,10 +131,11 @@ final class MentorController extends Controller
     /** @return list<array{id: string, action: string, note?: string|null}> */
     private function decisions(Request $request): array
     {
-        /** @var list<array{id: string, action: string, note?: string|null}> */
+        /** @var list<array{id: string, action: string, note?: string|null, outcomes?: list<string>|null}> */
         return $request->validate([
             'decisions' => ['required', 'array', 'min:1', 'max:100'], 'decisions.*.id' => ['required', 'uuid'],
             'decisions.*.action' => ['required', Rule::in(['confirm', 'query'])], 'decisions.*.note' => ['nullable', 'string', 'max:300'],
+            'decisions.*.outcomes' => ['nullable', 'array', 'max:60'], 'decisions.*.outcomes.*' => ['string', 'max:40'],
         ])['decisions'];
     }
 

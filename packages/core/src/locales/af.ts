@@ -6569,6 +6569,15 @@ const af: Messages = {
   'tob.to': "aan {to}",
   'wp.savedSent': "Werkplek gestoor. Die mentorskakel is gestuur ({channel}).",
   'wp.sendLinkAgain': "Stuur mentorskakel weer",
+  'as.lb.tasksSent': "Take wat jy gestuur het",
+  'as.lb.fixDay': "Maak hierdie dag reg",
+  'as.lb.fixing': "Jy maak die dag reg waaroor jou mentor gevra het. Jou mentor vra: {note} Die take wat jy gestuur het, is gemerk: verander wat nodig is en stuur die dag weer.",
+  'ad.whyNoDays': "Stuur terug kan nog nie gebruik word nie: die mentor het nog geen dag van hierdie leerder in die afgelope 90 dae bevestig nie.",
+  'ad.whyPick': "Merk ten minste een dag wat die mentor moet nagaan.",
+  'ad.whyNote': "Skryf ’n paar woorde oor wat nodig is.",
+  'as.mt.seen': "Take wat jy gesien het (haal die merk af by enige wat jy nie gesien het nie)",
+  'as.mt.seenNone': "Merk ten minste een taak wat jy gesien het, of kies Vra.",
+  'mst.signAs': "Tik jou naam soos die akademie dit het: {name}.",
 };
 
 export default af;

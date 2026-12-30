@@ -236,7 +236,8 @@ test('D1: the learner gets the message, finds the Workplace logbook, and checks 
   for (const [back, what] of [[1, 'Logged 6 tickets'], [0, 'Reset two passwords']] as const) {
     await learner.getByLabel('Day', { exact: true }).fill(day(back));
     await learner.getByLabel('Hours worked').fill('8');
-    await learner.locator('fieldset label').first().click();
+    await learner.locator('fieldset label').nth(0).click();
+    await learner.locator('fieldset label').nth(1).click(); // two tasks: the mentor may confirm only one (Varad, 30 Dec)
     await learner.getByLabel('What you did (optional)').fill(what);
     await learner.getByRole('button', { name: 'Send check-in' }).click();
     await expect(learner.getByLabel('What you did (optional)')).toHaveValue(''); // the form clears when the day is saved
@@ -276,6 +277,12 @@ test('D3b/D4: the mentor opens the link, gets a code, confirms one day and asks 
   await shot(mentor, 'mentor_days', true);
   const cards = mentor.locator('div[role="radiogroup"]');
   await cards.nth(0).getByRole('radio', { name: 'Confirm' }).click();
+  // Confirm ticks the day's tasks; the mentor unticks one not seen (Varad, 30 Dec).
+  const seen = mentor.getByRole('group', { name: /^Tasks you saw/ });
+  await expect(seen.getByRole('checkbox')).toHaveCount(2);
+  await expect(seen.getByRole('checkbox').nth(1)).toBeChecked();
+  await seen.getByRole('checkbox').nth(1).uncheck();
+  await shot(mentor, 'mentor_some_tasks');
   await cards.nth(1).getByRole('radio', { name: 'Ask' }).click();
   await mentor.getByLabel('What is not right?').fill('You left at 13:00 that day');
   await mentor.getByRole('button', { name: 'Send (2)' }).click();
@@ -283,7 +290,13 @@ test('D3b/D4: the mentor opens the link, gets a code, confirms one day and asks 
   await ctx.close();
 
   await learner.reload();
-  await expect(learner.getByText(/Your mentor asks: You left at 13:00 that day/)).toBeVisible();
+  // The learner's bell says the mentor asked, and that one day was confirmed without a task.
+  await learner.getByRole('button', { name: /^Messages/ }).click();
+  await expect(learner.getByText(/Your mentor asked about your workday of .*: "You left at 13:00 that day"/).first()).toBeVisible();
+  await expect(learner.getByText(/Your mentor confirmed your workday of .*, but not every task you listed/).first()).toBeVisible();
+  await shot(learner, 'mentor_bell');
+  await learner.keyboard.press('Escape');
+  await expect(learner.getByText(/^Your mentor asks: You left at 13:00 that day/)).toBeVisible();
   await expect(learner.getByText('Confirmed', { exact: true })).toBeVisible();
   await shot(learner, 'queried', true);
 });
@@ -297,9 +310,14 @@ test('D5: a confirmed day is locked; the queried day can be fixed and sent again
   await learner.getByRole('button', { name: 'Send check-in' }).click();
   await expect(learner.getByRole('alert')).toHaveText('Your mentor has already confirmed this day.');
   await learner.reload();
-  await learner.getByLabel('Day', { exact: true }).fill(day(1 - back));
+  // The asked-about day shows the tasks that were sent; Fix this day opens it with them ticked (Varad, 30 Dec).
+  await expect(learner.getByRole('list', { name: 'Tasks you sent' }).first()).toBeVisible();
+  await learner.getByRole('button', { name: 'Fix this day' }).click();
+  await expect(learner.getByLabel('Day', { exact: true })).toHaveValue(day(1 - back));
+  await expect(learner.getByText(/^You are fixing the day your mentor asked about\./)).toBeVisible();
+  await expect(learner.locator('fieldset input[type="checkbox"]:checked').first()).toBeChecked();
+  await shot(learner, 'fix_day');
   await learner.getByLabel('Hours worked').fill('4');
-  await learner.locator('fieldset label').first().click();
   await learner.getByLabel('What you did (optional)').fill('Half day: left at 13:00');
   await learner.getByRole('button', { name: 'Send check-in' }).click();
   await expect(learner.locator('li p', { hasText: 'Half day: left at 13:00' })).toBeVisible();

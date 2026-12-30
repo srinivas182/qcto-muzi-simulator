@@ -10,6 +10,7 @@ use App\Models\Centre;
 use App\Models\Cohort;
 use App\Models\Enrolment;
 use App\Models\Learner;
+use App\Models\LearnerMessage;
 use App\Models\LicencePool;
 use App\Models\LogbookEntry;
 use App\Models\Package;
@@ -175,7 +176,10 @@ final class LogbookTest extends AccessTestCase
         $this->fresh()->getJson($this->url("/mentor/{$token}/days"), $h)->assertOk()->assertJsonPath('data.statements.0.confirmed_days', 1)->assertJsonPath('data.statements.0.signed_at', null);
         $this->fresh()->postJson($this->url("/mentor/{$token}/statement"), ['name' => 'x'], $h)->assertUnprocessable()->assertJsonValidationErrors('name');
         $this->fresh()->postJson($this->url("/mentor/{$token}/statement"), ['name' => 'Lerato Dube'])->assertUnauthorized();
-        $this->fresh()->postJson($this->url("/mentor/{$token}/statement"), ['name' => ' Lerato   Dube '], $h)->assertOk()->assertJsonPath('data.statements.0.signed_days', 1);
+        // Varad, 30 Dec 2026: only the mentor's own name signs.
+        $this->fresh()->postJson($this->url("/mentor/{$token}/statement"), ['name' => 'Lerato Dube'], $h)->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->fresh()->getJson($this->url("/mentor/{$token}/days"), $h)->assertOk()->assertJsonPath('data.statements.0.sign_as', 'Thabo Mokoena');
+        $this->fresh()->postJson($this->url("/mentor/{$token}/statement"), ['name' => ' Thabo   Mokoena '], $h)->assertOk()->assertJsonPath('data.statements.0.signed_days', 1);
         $this->assertAudited('workplace.statement_signed_by_mentor');
 
         // The learner fixes the queried day; a new link replaces the old one.
@@ -190,12 +194,41 @@ final class LogbookTest extends AccessTestCase
         $file = (string) tempnam(sys_get_temp_dir(), 'swe');
         file_put_contents($file, (string) $pdf->getContent());
         $text = (string) preg_replace('/\s+/', ' ', Process::run(['pdftotext', $file, '-'])->output());
-        foreach (['HOURS', 'Workplace mentor: Lerato Dube', 'covering 1 confirmed days', 'DOC-'] as $want) {
+        foreach (['HOURS', 'Workplace mentor: Thabo Mokoena', 'covering 1 confirmed days', 'DOC-'] as $want) {
             $this->assertStringContainsString($want, $text);
         }
         $this->assertAudited('workplace.statement_issued');
         [$other] = $this->enrolled();
         $this->fresh()->get($this->url("/enrolments/{$this->enrolment->id}/work-experience"), $this->bearer($other) + ['Accept' => 'application/json'])->assertNotFound();
+    }
+
+    public function test_the_mentor_confirms_only_the_tasks_seen_and_the_learner_hears_of_asks_on_the_bell(): void
+    {
+        $this->place()->assertOk();
+        $a = $this->checkIn(['day' => '2027-03-09', 'outcomes' => [$this->codes[0], $this->codes[1]]])->assertCreated()->json('data.id');
+        $b = $this->checkIn(['day' => '2027-03-10'])->assertCreated()->json('data.id');
+        $token = null;
+        Log::listen(function ($m) use (&$token): void {
+            if (preg_match('#/m/([A-Za-z0-9]{40})#', (string) ($m->context['text'] ?? ''), $hit) === 1) {
+                $token = $hit[1];
+            }
+        });
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/workplace/mentor-link"), [], $this->bearer($this->admin))->assertOk();
+        $this->fresh()->postJson($this->url("/mentor/{$token}/code"))->assertOk();
+        $session = (string) $this->fresh()->postJson($this->url("/mentor/{$token}/verify"), ['code' => end($this->sentCodes['+27825550101'])])->assertOk()->json('data.session');
+        $h = ['X-Mentor-Session' => $session];
+        $this->fresh()->getJson($this->url("/mentor/{$token}/days"), $h)->assertOk()->assertJsonPath('data.days.0.outcome_items.1.code', $this->codes[1]);
+
+        // No task ticked: refused. One of two: confirmed with that one only, and the learner is told.
+        $this->fresh()->postJson($this->url("/mentor/{$token}/days"), ['decisions' => [['id' => $a, 'action' => 'confirm', 'outcomes' => []]]], $h)->assertUnprocessable()->assertJsonValidationErrors('outcomes');
+        $this->fresh()->postJson($this->url("/mentor/{$token}/days"), ['decisions' => [['id' => $a, 'action' => 'confirm', 'outcomes' => [$this->codes[0], 'NOT-MINE']], ['id' => $b, 'action' => 'query', 'note' => 'You left at 12.']]], $h)
+            ->assertOk()->assertJsonPath('data.confirmed', 1)->assertJsonPath('data.queried', 1);
+        $entry = app(TenantContext::class)->runAs($this->ubuntu, fn () => LogbookEntry::query()->findOrFail($a));
+        $this->assertSame([$this->codes[0]], $entry->outcomes);
+        $this->assertSame('Confirmed without 1 task I did not see.', $entry->mentor_note);
+        $bell = app(TenantContext::class)->runAs($this->ubuntu, fn () => LearnerMessage::query()->where('enrolment_id', $this->enrolment->id)->orderBy('created_at')->pluck('body')->all());
+        $this->assertCount(1, array_filter($bell, fn (string $m) => str_contains($m, 'not every task you listed')));
+        $this->assertCount(1, array_filter($bell, fn (string $m) => str_contains($m, 'Your mentor asked about your workday of 10 Mar: "You left at 12."')));
     }
 
     public function test_a_mentor_with_an_account_confirms_only_their_learners_days(): void
