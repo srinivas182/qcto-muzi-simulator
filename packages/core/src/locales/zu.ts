@@ -5817,7 +5817,7 @@ const zu: Messages = {
   'ob6.means.quiz': "Imibuzo yesihloko: hlola okwaziyo ngaphambi kwesihloko esilandelayo.",
   'ob6.order': "Kwenze ngokulandelana: buka indlela, zama ngamathiphu, bese wenza umsebenzi wangempela.",
   'ob6.doNext': "Yenza lokhu okulandelayo",
-  'ob6.jobLocked': "Iyavuleka uma uphumelela u-\"Zama\"",
+  'ob6.jobLocked': "Kuvuleka uma uphumelele ukuzijwayeza",
   'ob6.wrap.passedNext': "Wenze kahle. Qhubeka nesinyathelo esilandelayo.",
   'ob6.wrap.passed': "Wenze kahle. Zama futhi uthole amamaki angcono, noma ubuyele esifundweni.",
   'ob6.wrap.notYet': "Akukaphumeleli. Buka izinyathelo ezimakwe ngezansi, bese uzama futhi, noma ubuke indlela kuqala.",

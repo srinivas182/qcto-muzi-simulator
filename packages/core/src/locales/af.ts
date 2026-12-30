@@ -5817,7 +5817,7 @@ const af: Messages = {
   'ob6.means.quiz': "Onderwerpvasvra: toets wat jy weet voor die volgende onderwerp.",
   'ob6.order': "Doen dit in volgorde: kyk hoe dit gedoen word, probeer dit met wenke, doen dan die regte werk.",
   'ob6.doNext': "Doen dit volgende",
-  'ob6.jobLocked': "Gaan oop wanneer jy \"Probeer\" slaag",
+  'ob6.jobLocked': "Gaan oop wanneer jy die oefening slaag",
   'ob6.wrap.passedNext': "Mooi so. Gaan voort met die volgende stap.",
   'ob6.wrap.passed': "Mooi so. Probeer weer vir 'n beter punt, of gaan terug na die kursus.",
   'ob6.wrap.notYet': "Nog nie geslaag nie. Kyk na die gemerkte stappe hieronder en probeer weer, of kyk eers hoe dit gedoen word.",

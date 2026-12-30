@@ -5817,7 +5817,7 @@ const xh: Messages = {
   'ob6.means.quiz': "Imibuzo yesihloko: jonga oko ukwaziyo phambi kwesihloko esilandelayo.",
   'ob6.order': "Zenze ngolu landelelwano: bukela indlela, zama ngeengcebiso, uze wenze umsebenzi wokwenene.",
   'ob6.doNext': "Yenza oku emva koko",
-  'ob6.jobLocked': "Iyavuleka xa uphumelela u-\"Zama\"",
+  'ob6.jobLocked': "Kuyavuleka xa uphumelele ekuziqhelaniseni",
   'ob6.wrap.passedNext': "Wenze kakuhle. Qhubeka nenyathelo elilandelayo.",
   'ob6.wrap.passed': "Wenze kakuhle. Zama kwakhona ufumane amanqaku angcono, okanye ubuyele kwikhosi.",
   'ob6.wrap.notYet': "Akukapheleli. Jonga amanyathelo aphawulwe ngezantsi, uze uzame kwakhona, okanye ubukele indlela kuqala.",

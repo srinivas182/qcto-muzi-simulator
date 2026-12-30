@@ -5815,7 +5815,7 @@ const en = {
   'ob6.means.quiz': "Topic quiz: check what you know before the next topic.",
   'ob6.order': "Do these in order: watch how it's done, try it with hints, then do the real job.",
   'ob6.doNext': "Do this next",
-  'ob6.jobLocked': "Opens when you pass \"Try it\"",
+  'ob6.jobLocked': "Opens when you pass the practice",
   'ob6.wrap.passedNext': "Well done. Carry on with the next step.",
   'ob6.wrap.passed': "Well done. Try again for a better score, or go back to the course.",
   'ob6.wrap.notYet': "Not passed yet. Look at the steps marked below, then try again, or watch how it's done first.",
