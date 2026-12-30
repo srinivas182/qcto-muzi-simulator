@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\Tenant;
+use App\Platform\DemoGuard;
 use App\Tenancy\TenantContext;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Console\Command;
@@ -26,8 +27,8 @@ final class DemoReset extends Command
 
     public function handle(TenantContext $context): int
     {
-        if (app()->isProduction()) {
-            $this->error('demo:reset never runs in production. The demo server uses APP_ENV=staging.');
+        if (! DemoGuard::allowed()) {
+            $this->error('demo:reset never runs in production, except for live story runs (STORY_RUNS=true with a private DEMO_PASSWORD).');
 
             return self::FAILURE;
         }

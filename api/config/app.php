@@ -26,6 +26,9 @@ return [
 
     'demo_nightly_reset' => (bool) env('DEMO_NIGHTLY_RESET', false),
 
+    // Live story runs (30 Dec 2026): the demo academy is reset after each update, even in production (App\Platform\DemoGuard).
+    'story_runs' => (bool) env('STORY_RUNS', false),
+
     /*
     | Application version, reported by /api/v1/health.
     */

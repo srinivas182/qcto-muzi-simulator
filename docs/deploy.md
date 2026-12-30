@@ -222,7 +222,9 @@ Every story (Story 2, 3, …) is played in a real browser on the live test serve
 After each successful deploy, the GitHub workflow **Story run (live)** plays the stories against the demo academy
 (`https://ubuntu.julocodesimulators.com`) and pushes the screenshots to the branch `story-shots`.
 
-One-time setup (test server only, never a live server with real learners):
+One-time setup (test server only, never a live server with real learners). The server runs with `APP_ENV=production`;
+the demo reset is allowed there only with `STORY_RUNS=true` and a private `DEMO_PASSWORD`, and it only ever replaces the
+demo academy (slug `ubuntu`). Every other academy (for example test-academy-2) is never touched (`App\Platform\DemoGuard`).
 
 1. On the server, in `~/simuwork`:
    - `grep -c '^DEMO_PASSWORD=' .env.production` — if it prints `0`, run

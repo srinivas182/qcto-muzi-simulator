@@ -34,6 +34,7 @@ use App\Models\ProgrammeVersion;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Platform\DemoGuard;
 use App\Programmes\GuideImporter;
 use App\Sites\Applications;
 use App\Sites\ProviderSite;
@@ -57,8 +58,8 @@ final class DemoSeeder extends Seeder
 
     public function run(TenantContext $context, DomainService $domains, ConsentService $consents): void
     {
-        if (app()->isProduction()) {
-            throw new RuntimeException('DemoSeeder must not run in production.');
+        if (! DemoGuard::allowed()) {
+            throw new RuntimeException('DemoSeeder must not run in production (except live story runs: STORY_RUNS=true with a private DEMO_PASSWORD).');
         }
 
         $context->runAs(null, function () use ($context, $domains, $consents): void {
