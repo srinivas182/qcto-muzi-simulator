@@ -6576,6 +6576,7 @@ const en = {
   'as.mt.seen': "Tasks you saw (untick any you did not see)",
   'as.mt.seenNone': "Tick at least one task you saw, or choose Ask.",
   'mst.signAs': "Type your name as the academy has it: {name}.",
+  'lr.pickTry': "No try is handed in yet. Tap a try above to see its paper so far.",
 } as const;
 
 export type MessageKey = keyof typeof en;

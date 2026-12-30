@@ -27,7 +27,7 @@ export function AssessmentAttempts({ eid, r, consolidated }: { eid: string; r: A
       <div className="grid gap-5 xl:grid-cols-2">
         {(['mid', 'final'] as const).map((stage) => <Stage key={stage} stage={stage} tries={list.filter((a) => a.stage === stage)} best={r[stage]} selected={current?.id ?? null} onOpen={setOpen} />)}
       </div>
-      {current ? <Paper eid={eid} a={current} consolidated={consolidated} r={r} /> : <p className="rounded-2xl border border-line bg-surface p-5 text-[14px] text-muted">{t('lr.noAssessments')}</p>}
+      {current ? <Paper eid={eid} a={current} consolidated={consolidated} r={r} /> : <p className="rounded-2xl border border-line bg-surface p-5 text-[14px] text-muted">{t(list.length > 0 ? 'lr.pickTry' : 'lr.noAssessments')}</p>}
     </div>
   );
 }
