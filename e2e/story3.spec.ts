@@ -157,8 +157,11 @@ test('L5: the daily review brings the finished lesson back as cards', async () =
   await learner.goto(`${course}/cards`);
   await expect(learner.getByRole('heading', { name: 'Daily review' })).toBeVisible();
   const gotIt = learner.getByRole('button', { name: 'Got it' });
-  if (!(await gotIt.isVisible({ timeout: 3000 }).catch(() => false))) await learner.locator('main [role="button"], main button').filter({ hasNotText: /Again|Got it/ }).first().click().catch(() => undefined);
-  await expect(gotIt).toBeVisible({ timeout: 10_000 });
+  // Think first, then tap the card to turn it: Got it and Again open once the answer shows.
+  const card = learner.locator('main button[aria-pressed]').first();
+  await expect(card).toBeVisible();
+  if ((await card.getAttribute('aria-pressed')) !== 'true') await card.click();
+  await expect(gotIt).toBeEnabled({ timeout: 10_000 });
   await shot(learner, 'cards');
   await gotIt.click();
   await expect(learner.getByText(/in a row|left|cards reviewed/).first()).toBeVisible();
