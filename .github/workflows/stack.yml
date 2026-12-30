@@ -121,7 +121,8 @@ jobs:
         run: |
           grep -q '^MAIL_MAILER=log' .env.production && grep -q '^MESSAGING_DRIVER=log' .env.production   # nothing real is sent from CI
           echo 'TEST_OUTBOX=true' >> .env.production
-          SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production up -d --no-deps app worker scheduler
+          # one at a time: they share the storage volume, and recreating them together can race on its folders
+          for s in app worker scheduler; do SIMUWORK_TAG=ci docker compose -f compose.prod.yml --env-file .env.production up -d --no-deps "$s"; done
           for i in $(seq 1 30); do curl -fsS --resolve ubuntu.simuwork.test:443:127.0.0.1 -k https://ubuntu.simuwork.test/api/v1/tenant >/dev/null && break; sleep 2; done
 
       - name: The whole journey and Story 2, scene by scene, in a real browser (HQ, provider, learner, assessor, mentor)
