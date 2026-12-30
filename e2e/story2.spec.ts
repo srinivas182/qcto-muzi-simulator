@@ -208,7 +208,7 @@ test('D0: the admin places the learner at a workplace, with the mentor\'s cell a
 test('D1: the learner gets the message, finds the Workplace logbook, and checks in two days', async () => {
   await learner.goto(`${provider}/learn`);
   await learner.getByRole('button', { name: /^Messages/ }).click();
-  await expect(learner.getByText(/You are placed at Durban IT Helpdesk with Mrs Pillay/)).toBeVisible();
+  await expect(learner.getByText(/You are placed at Durban IT Helpdesk with Mrs Pillay/).first()).toBeVisible(); // in the list (and its preview)
   await shot(learner, 'placed_message');
   await learner.keyboard.press('Escape');
   // the path the message gives: Courses → the course → Assessments → Workplace logbook
