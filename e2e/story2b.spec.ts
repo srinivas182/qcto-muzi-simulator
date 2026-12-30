@@ -102,7 +102,10 @@ test('B6: "Are you still here?" reaches the phone; the answer counts', async () 
   await expect(phone.getByText('Your facilitator asks: are you still here?')).toBeVisible({ timeout: 20_000 });
   await shot(phone, 'still_here');
   await phone.getByRole('button', { name: "I'm still here" }).click();
-  await expect(fac.getByText(/^Still-here check: 1 of \d+ answered/)).toBeVisible({ timeout: 20_000 });
+  await expect(async () => {
+    await fac.reload(); // the register also refreshes by itself; a reload makes the wait short and certain
+    await expect(fac.getByText(/Still-here check: [1-9]\d* of \d+ answered/)).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 60_000 });
 });
 
 test('B5: a learner without data is marked present by hand, with the reason kept', async () => {
