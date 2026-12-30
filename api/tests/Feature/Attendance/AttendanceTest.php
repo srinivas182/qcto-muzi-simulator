@@ -908,6 +908,8 @@ final class AttendanceTest extends AccessTestCase
         $this->assertSame([true, true, 'Soweto', $modules[0], false], [$own['own'], $own['editable'], $own['centre'], $own['module'], $own['used']]);
         $this->assertSame($own['id'], $board['task_id']); // it is today's task
         $this->assertStringStartsWith('AC-', $own['code']);
+        // 31 Dec 2026: from the random end of the academy's id, so academies made in the same weeks never share codes.
+        $this->assertSame('AC-'.strtoupper(substr(str_replace('-', '', (string) $this->ubuntu->id), -6)).'-01', $own['code']);
         $this->fresh()->postJson($this->url("{$base}/tasks"), ['title' => 'crimp a network cable', 'module' => $modules[0], 'items' => ['a1', 'b2']], $this->bearer($this->facilitator))->assertUnprocessable()->assertJsonValidationErrors('title');
         $this->assertAudited('practical.academy_task_added');
 
