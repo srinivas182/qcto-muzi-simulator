@@ -6567,6 +6567,8 @@ const af: Messages = {
   'tob.email': "E-pos",
   'tob.sms': "SMS of WhatsApp",
   'tob.to': "aan {to}",
+  'wp.savedSent': "Werkplek gestoor. Die mentorskakel is gestuur ({channel}).",
+  'wp.sendLinkAgain': "Stuur mentorskakel weer",
 };
 
 export default af;

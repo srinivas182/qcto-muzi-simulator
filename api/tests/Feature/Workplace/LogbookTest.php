@@ -322,4 +322,13 @@ final class LogbookTest extends AccessTestCase
         $this->assertMatchesRegularExpression('#/m/[A-Za-z0-9]{40}#', $items->firstWhere('channel', 'sms')['body']);
         $this->fresh()->getJson($this->url('/test-outbox'), $this->bearer($this->learner))->assertForbidden(); // staff only
     }
+
+    public function test_saving_a_link_mentor_sends_the_link_at_once_and_again_only_when_the_contact_changes(): void
+    {
+        $url = $this->url("/enrolments/{$this->enrolment->id}/workplace");
+        $body = ['employer' => 'Khanya IT Repairs', 'mentor_name' => 'Thabo Mokoena', 'mentor_phone' => '082 555 0101', 'confirm_by' => 'link', 'starts_on' => '2027-03-01', 'mentor_email' => 'thabo@khanya.example'];
+        $this->fresh()->putJson($url, $body, $this->bearer($this->admin))->assertOk()->assertJsonPath('data.mentor_link_sent', fn ($c) => is_string($c) && str_contains($c, 'email'));
+        $this->fresh()->putJson($url, ['site' => 'Umhlanga'] + $body, $this->bearer($this->admin))->assertOk()->assertJsonPath('data.mentor_link_sent', null); // nothing about the mentor changed
+        $this->fresh()->putJson($url, ['mentor_email' => 'thabo.m@khanya.example'] + $body, $this->bearer($this->admin))->assertOk()->assertJsonPath('data.mentor_link_sent', fn ($c) => is_string($c));
+    }
 }

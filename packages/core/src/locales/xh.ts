@@ -6567,6 +6567,8 @@ const xh: Messages = {
   'tob.email': "I-imeyile",
   'tob.sms': "I-SMS okanye i-WhatsApp",
   'tob.to': "ku-{to}",
+  'wp.savedSent': "Indawo yokusebenza igciniwe. Ikhonkco lomcebisi lithunyelwe ({channel}).",
+  'wp.sendLinkAgain': "Thumela ikhonkco lomcebisi kwakhona",
 };
 
 export default xh;
