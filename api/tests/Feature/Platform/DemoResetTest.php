@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Platform;
 
+use App\Models\Tenant;
 use App\Programmes\GuideImporter;
 use App\Tenancy\TenantContext;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +42,31 @@ final class DemoResetTest extends TestCase
         $this->assertGreaterThan(0, $platform(fn () => DB::table('learners')->where('tenant_id', $fresh)->count()));
         $this->assertSame($hqContent, $platform(fn () => DB::table('activities')->count())); // HQ content untouched
         $this->assertSame(0, $platform(fn () => DB::table('users')->where('tenant_id', $tenantId)->count())); // the old provider's people are gone
+    }
+
+    public function test_in_production_only_live_story_runs_with_a_private_password_reset_the_demo_and_nothing_else(): void
+    {
+        app(GuideImporter::class)->import(publish: true);
+        $this->artisan('db:seed', ['--class' => 'Database\\Seeders\\DemoSeeder'])->assertSuccessful();
+        $platform = fn (callable $f) => app(TenantContext::class)->runAs(null, $f, platform: true);
+        $other = $platform(fn () => Tenant::query()->create(['slug' => 'test-academy-2', 'name' => 'Test Academy 2', 'status' => 'active'])->id);
+        $old = $platform(fn () => DB::table('tenants')->where('slug', 'ubuntu')->value('id'));
+
+        app()->detectEnvironment(fn () => 'production');
+        // STORY_RUNS off: refused.
+        config(['app.story_runs' => false, 'app.demo_password' => 'a-private-one-xyz']);
+        $this->artisan('demo:reset', ['--force' => true])->assertFailed();
+        // STORY_RUNS on but the public password: refused.
+        config(['app.story_runs' => true, 'app.demo_password' => DemoSeeder::PUBLIC_PASSWORD]);
+        $this->artisan('demo:reset', ['--force' => true])->assertFailed();
+        $this->assertSame($old, $platform(fn () => DB::table('tenants')->where('slug', 'ubuntu')->value('id')));
+        // STORY_RUNS on with a private password: the demo academy, and only it, is fresh again.
+        config(['app.story_runs' => true, 'app.demo_password' => 'a-private-one-xyz']);
+        $this->artisan('demo:reset', ['--force' => true])->expectsOutput('The demo provider is fresh again.')->assertSuccessful();
+        app()->detectEnvironment(fn () => 'testing');
+
+        $this->assertNotSame($old, $platform(fn () => DB::table('tenants')->where('slug', 'ubuntu')->value('id')));
+        $this->assertSame(1, $platform(fn () => DB::table('tenants')->where('id', $other)->where('slug', 'test-academy-2')->count()));
     }
 
     private function expectExceptionOnce(callable $f, string $message): void
