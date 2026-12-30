@@ -141,7 +141,8 @@ final class DemoSeeder extends Seeder
         $admin = $context->runAs($tenant, fn () => User::query()->where('email', 'admin@ubuntu.demo')->firstOrFail());
         $context->runAs($tenant, function () use ($tenant, $admin, $hq): void {
             $orders = app(LicenceOrders::class);
-            $paid = $orders->buy($tenant, Package::query()->where('code', 'technical-support-12-months')->firstOrFail(), 60, $admin);
+            // demoSeed: on a live server HQ may have taken a programme off sale; the demo's classes still need seats.
+            $paid = $orders->buy($tenant, Package::query()->where('code', 'technical-support-12-months')->firstOrFail(), 60, $admin, demoSeed: true);
             app(Payments::class)->recordEft($paid['invoice'], $paid['invoice']->total_cents, 'DEMO EFT 0001', today(), $hq);
             // On a live server HQ may have paused this programme (30 Dec 2026: the live story run's reset stopped here).
             // The stories do not need it, so the demo buys it only while it is on sale.
@@ -150,7 +151,7 @@ final class DemoSeeder extends Seeder
                 $orders->buy($tenant, $courses, 10, $admin);
             }
             // The Cellphone Repair flagship (W1.4), paid, so its class can be enrolled.
-            $cpr = $orders->buy($tenant, Package::query()->where('code', 'cellphone-repair-12-months')->firstOrFail(), 20, $admin);
+            $cpr = $orders->buy($tenant, Package::query()->where('code', 'cellphone-repair-12-months')->firstOrFail(), 20, $admin, demoSeed: true);
             app(Payments::class)->recordEft($cpr['invoice'], $cpr['invoice']->total_cents, 'DEMO EFT 0002', today(), $hq);
         });
     }
