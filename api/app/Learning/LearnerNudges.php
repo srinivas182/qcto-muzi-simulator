@@ -61,6 +61,21 @@ final class LearnerNudges
     }
 
     /** Send one reminder now (also used by the facilitator's "Nudge" button). */
+    /**
+     * Why a nudge cannot go now (Varad, 31 Dec 2026: "Nudge failed" said nothing), or null when it can.
+     */
+    public static function blocked(Enrolment $e): ?string
+    {
+        $learner = $e->learner;
+
+        return match (true) {
+            $learner->reminders_off_at !== null => 'This learner turned reminders off.',
+            $learner->phone === null => 'This learner has no cellphone number to send a reminder to.',
+            $e->reminded_at !== null && $e->reminded_at->gt(now()->subDays(self::EVERY_DAYS)) => 'This learner already got a reminder in the last '.self::EVERY_DAYS.' days.',
+            default => null,
+        };
+    }
+
     public function send(Tenant $tenant, Enrolment $e, ?User $actor): bool
     {
         $learner = $e->learner;

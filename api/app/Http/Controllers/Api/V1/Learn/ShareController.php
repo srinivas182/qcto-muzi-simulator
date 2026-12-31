@@ -75,9 +75,12 @@ final class ShareController extends Controller
     /** A facilitator sends one reminder now (same limits as the daily run). */
     public function nudge(Enrolment $enrolment, Request $request, LearnerNudges $nudges): JsonResponse
     {
-        $sent = $nudges->send($this->tenant(), $enrolment->load(['learner.user', 'programme']), $this->user($request));
+        $enrolment->load(['learner.user', 'programme']);
+        $why = LearnerNudges::blocked($enrolment);
+        $sent = $why === null && $nudges->send($this->tenant(), $enrolment, $this->user($request));
 
-        return response()->json(['data' => ['sent' => $sent]], $sent ? 200 : 422);
+        return $sent ? response()->json(['data' => ['sent' => true]])
+            : response()->json(['message' => $why ?? 'The reminder could not be sent. Try again later.', 'errors' => ['nudge' => [$why ?? 'The reminder could not be sent. Try again later.']]], 422);
     }
 
     private function mine(Request $request, Enrolment $e): void

@@ -166,7 +166,7 @@ final class MentorConfirmations
                     $note = count($removed) === 1 ? 'Confirmed without 1 task I did not see.' : 'Confirmed without '.count($removed).' tasks I did not see.';
                 }
                 $entry->update($d['action'] === 'confirm'
-                    ? ['status' => 'confirmed', 'outcomes' => $kept, 'confirmed_at' => now(), 'confirmed_via' => $via, 'confirmed_name' => mb_substr($name, 0, 80), 'mentor_note' => $note === '' ? null : mb_substr($note, 0, 300)]
+                    ? ['status' => 'confirmed', 'outcomes' => $kept, 'mentor_removed' => $removed === [] ? null : $removed, 'confirmed_at' => now(), 'confirmed_via' => $via, 'confirmed_name' => mb_substr($name, 0, 80), 'mentor_note' => $note === '' ? null : mb_substr($note, 0, 300)]
                     : ['status' => 'queried', 'mentor_note' => mb_substr($note, 0, 300)]);
                 $this->audit->record($d['action'] === 'confirm' ? 'workplace.day_confirmed' : 'workplace.day_queried', $entry, null,
                     ['day' => $entry->day->toDateString(), 'via' => $via, 'mentor' => $name] + ($removed !== [] ? ['tasks_not_confirmed' => $removed] : []), $actor);

@@ -6,7 +6,7 @@ import type { ChecklistArea, CohortBoard } from '@simuwork/core';
 import { Checklist } from '../../components/progress/Checklist';
 import { Badge, Card, cx, Drawer, Skeleton, useToast } from '../../components/ui';
 import { can, useSession } from '../../lib/session';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 const DAY = 86_400_000;
@@ -25,8 +25,10 @@ export default function CohortProgress() {
   const nudge = useMutation({
     mutationFn: (eid: string) => api(`/enrolments/${eid}/nudge`, { method: 'POST' }),
     onSuccess: () => toast(t('pg.nudged')),
-    onError: () => toast(t('pg.nudgeFailed'), 'error'),
+    // Varad, 31 Dec 2026: say why a nudge could not go (reminders off, no cellphone, already this week).
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('pg.nudgeFailed'), 'error'),
   });
+  const canNudge = can(session, 'classes.manage') || can(session, 'learners.manage');
   const b = q.data?.data;
 
   return (
@@ -43,7 +45,8 @@ export default function CohortProgress() {
               <Card key={k} className={cx('p-4', ((k === 'pg.atRisk' && b.summary.at_risk > 0) || (k === 'pg.attendanceRisk' && (b.summary.attendance_risk ?? 0) > 0)) && 'border-[#F5C26B] bg-[#FFF7E6]')}><p className="text-[12px] font-semibold text-muted">{t(k)}</p><p className="mt-1 text-[24px] font-bold tabular-nums text-ink">{v}</p></Card>
             ))}
           </div>
-          <Card className="mt-4 overflow-x-auto p-0">
+          {canNudge && <p className="mt-4 flex items-start gap-2 text-[13px] text-muted"><BellRing className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />{t('pg.nudgeExplain')}</p>}
+          <Card className="mt-3 overflow-x-auto p-0">
             <table className="w-full min-w-[720px] border-collapse text-[13px]">
               <thead>
                 <tr className="border-b border-line text-left">
@@ -64,7 +67,7 @@ export default function CohortProgress() {
                       <Link to={`/reports/learners/${l.id}`} className="font-semibold text-ink hover:text-brand">{l.name}</Link>
                       <p className="flex items-center gap-1 text-[12px] text-muted">
                         {l.at_risk && <Badge tone="warning"><Clock className="size-3" />{t('pg.quiet')}</Badge>}
-                        {l.at_risk && can(session, 'classes.manage') && <button type="button" onClick={() => nudge.mutate(l.id)} className="inline-flex items-center gap-1 rounded-md px-1.5 font-semibold text-brand hover:bg-surface-2"><BellRing className="size-3" />{t('pg.nudge')}</button>}
+                        {canNudge && <button type="button" onClick={() => nudge.mutate(l.id)} title={t('pg.nudgeHint')} aria-label={t('pg.nudgeFor', { name: l.name })} className={cx('inline-flex items-center gap-1 rounded-md px-1.5 font-semibold hover:bg-surface-2', l.at_risk ? 'text-brand' : 'text-muted')}><BellRing className="size-3" />{t('pg.nudge')}</button>}
                         {l.attendance_risk && <Badge tone="danger"><CalendarX className="size-3" />{t('pg.attendance', { n: l.attendance ?? 0 })}</Badge>}
                         {l.last_activity_at ? t('pg.lastActive', { n: daysSince(l.last_activity_at, now) }) : t('pg.neverActive')}
                       </p>

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
 import { Bell, Flame } from 'lucide-react';
 import type { LearnHomeData, LearnMessages } from '@simuwork/core';
 import { api } from '../../lib/api';
@@ -31,6 +32,21 @@ function Streak() {
   );
 }
 
+/**
+ * Varad, 31 Dec 2026: tapping a message opens the page it is about. Messages from a facilitator, and older ones
+ * that do not say, open the course.
+ */
+export function messageLink(m: { kind?: string | null; enrolment_id: string }): string {
+  const course = `/learn/enrolments/${m.enrolment_id}`;
+  switch (m.kind) {
+    case 'phone_approved': return '/learn/check-in';
+    case 'practical_recorded': case 'practical_reply': return '/learn/practical';
+    case 'workplace_placed': case 'workplace_queried': case 'workplace_part_confirmed': return `${course}/logbook`;
+    case 'induction_ready': return `${course}/induction`;
+    default: return course;
+  }
+}
+
 export function useMessages() {
   return useQuery({ queryKey: ['learn-messages'], queryFn: async () => (await api<{ data: LearnMessages }>('/learn/messages')).data, staleTime: 60_000 });
 }
@@ -39,6 +55,7 @@ function MessagesBell() {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
   const box = useMessages();
+  const go = useNavigate();
   const read = useMutation({ mutationFn: () => api('/learn/messages/read', { method: 'POST' }), onSuccess: () => void qc.invalidateQueries({ queryKey: ['learn-messages'] }) });
   const unread = box.data?.unread ?? 0;
   return (
@@ -56,15 +73,18 @@ function MessagesBell() {
         </button>
       )}
     >
-      {() => (
+      {(close) => (
         <div className="w-80 max-w-[85vw] p-1.5">
           <p className="px-1 pb-2 text-[13px] font-bold text-ink">{t('lh4.messages')}</p>
           {(box.data?.items ?? []).length === 0 ? <p className="px-1 pb-2 text-[13px] text-muted">{t('lh4.noMessages')}</p> : (
             <ul className="grid max-h-80 gap-1 overflow-y-auto">
               {box.data!.items.map((m) => (
-                <li key={m.id} className={m.read ? 'rounded-lg px-2 py-1.5' : 'rounded-lg bg-brand-soft/60 px-2 py-1.5'}>
-                  <p className="text-[12px] text-muted">{m.from ?? t('lh4.facilitator')} · {m.programme} · {new Date(m.at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })}</p>
-                  <p className="text-[14px] text-ink">{m.body}</p>
+                <li key={m.id}>
+                  <button type="button" onClick={() => { close(); void go(messageLink(m)); }}
+                    className={(m.read ? '' : 'bg-brand-soft/60 ') + 'w-full rounded-lg px-2 py-1.5 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand'}>
+                    <span className="block text-[12px] text-muted">{m.from ?? t('lh4.facilitator')} · {m.programme} · {new Date(m.at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'short' })}</span>
+                    <span className="block text-[14px] text-ink">{m.body}</span>
+                  </button>
                 </li>
               ))}
             </ul>

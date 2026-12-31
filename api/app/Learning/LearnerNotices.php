@@ -61,7 +61,7 @@ final class LearnerNotices
         foreach ($vars as $k => $v) {
             $body = str_replace('{'.$k.'}', mb_substr($v, 0, 120), $body);
         }
-        LearnerMessage::query()->create(['enrolment_id' => $enrolment->id, 'from_user_id' => $from?->id, 'body' => $body]);
+        LearnerMessage::query()->create(['enrolment_id' => $enrolment->id, 'from_user_id' => $from?->id, 'body' => $body, 'kind' => $kind]);
     }
 
     /** The academy countersigned the induction checklist. */
