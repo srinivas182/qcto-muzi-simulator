@@ -149,9 +149,10 @@ test('C2: the academy adds its own checklist item; the same item twice is refuse
   await expect(fac.getByText("Item added to your academy's checklist")).toBeVisible();
   await expect(fac.getByText('Labels both cable ends').first()).toBeVisible();
   await expect(fac.getByText(/added by Lerato Mokoena/).first()).toBeVisible();
+  await expect(add).toHaveValue(''); // the first one is saved and the field is empty again
   await add.fill('Labels both cable ends');
   await fac.getByRole('button', { name: 'Add an item' }).click();
-  await expect(fac.getByText('Your academy already has this item.')).toBeVisible();
+  await expect(fac.getByRole('alert').filter({ hasText: 'Your academy already has this item.' })).toBeVisible();
   await shot(fac, 'own_item');
 });
 
