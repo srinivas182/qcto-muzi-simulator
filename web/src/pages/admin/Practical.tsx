@@ -358,10 +358,12 @@ function Checklist({ session, task, open, onDone }: { session: string; task: Pra
   const toast = useToast();
   const [text, setText] = useState('');
   const fail = (e: unknown) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error');
+  // 31 Dec 2026 (live story run): a refused item says why under the field, not only in a passing toast.
+  const [why, setWhy] = useState<string | null>(null);
   const add = useMutation({
-    mutationFn: () => api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/items`, { method: 'POST', body: { item: text.trim() } }),
+    mutationFn: () => { setWhy(null); return api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/items`, { method: 'POST', body: { item: text.trim() } }); },
     onSuccess: (r) => { setText(''); onDone(r); toast(t('prs.added')); },
-    onError: fail,
+    onError: (e) => { setWhy(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error')); fail(e); },
   });
   const remove = useMutation({
     mutationFn: (itemId: string) => api<{ data: PracticalBoard }>(`/attendance-sessions/${session}/practical/items/${itemId}`, { method: 'DELETE' }),
@@ -387,6 +389,7 @@ function Checklist({ session, task, open, onDone }: { session: string; task: Pra
           <Button size="sm" variant="secondary" type="submit" disabled={text.trim().length < 3} loading={add.isPending}>{t('prs.addItem')}</Button>
         </form>
       )}
+      {open && why && <p role="alert" className="mt-1 text-[13px] text-[#C92A2F]">{why}</p>}
     </details>
   );
 }
