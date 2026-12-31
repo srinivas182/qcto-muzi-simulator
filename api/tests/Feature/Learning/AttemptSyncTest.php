@@ -420,14 +420,14 @@ final class AttemptSyncTest extends AccessTestCase
         [$trainer, $trainerToken] = $this->person($this->ubuntu, 'facilitator');
         app(TenantContext::class)->runAs($this->ubuntu, fn () => Cohort::query()->findOrFail($this->enrolment->cohort_id)->facilitators()->attach($trainer->id, ['tenant_id' => $this->ubuntu->id]));
         $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/nudge"), [], $this->bearer($trainerToken))->assertOk()->assertJsonPath('data.sent', true);
-        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/nudge"), [], $this->bearer($trainerToken))->assertUnprocessable()->assertJsonPath('data.sent', false);
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/nudge"), [], $this->bearer($trainerToken))->assertUnprocessable()->assertJsonPath('errors.nudge.0', 'This learner already got a reminder in the last 7 days.');
         Carbon::setTestNow('2027-04-08 09:12:00');
 
         // Turning reminders off is respected; the facilitator's nudge too.
         $this->fresh()->patchJson($this->url('/learn/me/reminders'), ['on' => false], $this->bearer($this->token))->assertOk()->assertJsonPath('data.on', false);
         $this->fresh()->getJson($this->url('/learn/home'), $this->bearer($this->token))->assertJsonPath('data.learner.reminders', false);
         [, $staff] = $this->person($this->ubuntu, 'tp_admin');
-        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/nudge"), [], $this->bearer($staff))->assertUnprocessable()->assertJsonPath('data.sent', false);
+        $this->fresh()->postJson($this->url("/enrolments/{$this->enrolment->id}/nudge"), [], $this->bearer($staff))->assertUnprocessable()->assertJsonPath('errors.nudge.0', 'This learner turned reminders off.');
     }
 
     public function test_the_reminder_text_is_short_and_in_each_language(): void

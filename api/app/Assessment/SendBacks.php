@@ -59,6 +59,24 @@ final class SendBacks
     }
 
     /**
+     * Varad, 31 Dec 2026: workplace days belong to one programme. When this programme has none, say which other
+     * programmes of the same learner have confirmed days, so the assessor opens the right one.
+     *
+     * @return list<string>
+     */
+    public function elsewhere(Enrolment $e): array
+    {
+        $others = Enrolment::query()->where('learner_id', $e->learner_id)->whereKeyNot($e->id)->pluck('id');
+        if ($others->isEmpty()) {
+            return [];
+        }
+        $with = LogbookEntry::query()->whereIn('enrolment_id', $others)->whereIn('status', ['confirmed', 'queried'])
+            ->where('day', '>=', now()->subDays(self::DAYS_BACK)->toDateString())->distinct()->pluck('enrolment_id');
+
+        return Enrolment::query()->whereIn('id', $with)->with('programme')->get()->map(fn (Enrolment $x) => (string) $x->programme->title)->filter()->unique()->values()->all();
+    }
+
+    /**
      * Reopen days for the mentor with the assessor's reason; mentors who confirm by link get a fresh one.
      *
      * @param  list<string>  $entryIds
@@ -75,7 +93,9 @@ final class SendBacks
         }
         DB::transaction(function () use ($entries, $reason): void {
             foreach ($entries as $x) {
-                $x->update(['status' => 'submitted', 'confirmed_at' => null, 'confirmed_via' => null, 'confirmed_name' => null, 'mentor_note' => mb_substr('Assessor asks: '.$reason, 0, 300)]);
+                // Tasks the mentor had left out come back too, for the mentor to tick again (Varad, 31 Dec 2026).
+                $x->update(['status' => 'submitted', 'outcomes' => array_values(array_unique([...$x->outcomes, ...($x->mentor_removed ?? [])])), 'mentor_removed' => null,
+                    'confirmed_at' => null, 'confirmed_via' => null, 'confirmed_name' => null, 'mentor_note' => mb_substr('Assessor asks: '.$reason, 0, 300)]);
             }
         });
         $this->audit->record('assessments.sent_back', $e, null, ['to' => 'mentor', 'days' => $entries->count()], $by);

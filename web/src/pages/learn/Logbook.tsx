@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Briefcase, Camera, CircleCheck, CircleHelp, Clock, WifiOff } from 'lucide-react';
 import { newId, type CheckIn, type LogbookEntryOut, type LogbookView, intlLocale } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
@@ -52,6 +52,13 @@ export default function Logbook() {
   // Varad, 30 Dec 2026: "Fix this day" opens the asked-about day in the form, with the tasks chosen before.
   const [fix, setFix] = useState<{ day: string; n: number } | null>(null);
   const label = (code: string) => v?.outcomes.find((o) => o.code === code)?.statement ?? code;
+  // Varad, 31 Dec 2026: the tasks the mentor did not confirm can be sent to the mentor again.
+  const toast = useToast();
+  const resend = useMutation({
+    mutationFn: (id: string) => api(`/learn/logbook/${id}/resend`, { method: 'POST' }),
+    onSuccess: () => { toast(t('as.lb.resent')); void qc.invalidateQueries({ queryKey: ['logbook', eid] }); },
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('common.error'), 'error'),
+  });
   const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlLocale(locale), { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <div className="sw-in mx-auto max-w-2xl space-y-4">
@@ -73,24 +80,39 @@ export default function Logbook() {
             <ul className="divide-y divide-line">
               {v.entries.length === 0 && <li className="p-5 text-center text-[14px] text-muted">{t('as.lb.none')}</li>}
               {v.entries.map((x) => (
-                <li key={x.id} className="flex gap-3 px-4 py-3">
-                  {x.photo && <img src={`${API_BASE}/logbook/${x.id}/photo`} alt="" className="size-12 shrink-0 rounded-lg object-cover" loading="lazy" />}
-                  <div className="min-w-0 flex-1">
+                <li key={x.id} className="px-4 py-3">
+                  {/* Varad, 31 Dec 2026: the date and a small status on one line; the tasks below, aligned. */}
+                  <div className="flex items-start justify-between gap-3">
                     <p className="font-semibold text-ink">{date(x.day)} · {t('as.lb.hours', { n: x.hours })}</p>
-                    {x.outcomes.length > 0 && (
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[13px] text-ink" aria-label={t('as.lb.tasksSent')}>
-                        {x.outcomes.map((c) => <li key={c}>{label(c)}</li>)}
-                      </ul>
-                    )}
-                    {x.note && <p className="mt-1 text-[13px] text-muted">{x.note}</p>}
-                    {x.status === 'queried' && x.mentor_note && <p className="mt-1 text-[13px] font-medium text-[#8A5A00]">{t('as.lb.queried', { note: x.mentor_note })}</p>}
-                    {x.status === 'queried' && (
-                      <Button size="sm" variant="secondary" className="mt-2" onClick={() => { setFix((f) => ({ day: x.day, n: (f?.n ?? 0) + 1 })); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('as.lb.fixDay')}</Button>
-                    )}
+                    {x.status === 'confirmed' ? <Badge tone="success" className="shrink-0"><CircleCheck className="size-3" />{t('as.lb.confirmed')}</Badge>
+                      : x.status === 'queried' ? <Badge tone="warning" className="shrink-0"><CircleHelp className="size-3" />{t('as.lb.query')}</Badge>
+                      : <Badge className="shrink-0"><Clock className="size-3" />{t('as.lb.pending')}</Badge>}
                   </div>
-                  {x.status === 'confirmed' ? <Badge tone="success"><CircleCheck className="size-3" />{t('as.lb.confirmed')}</Badge>
-                    : x.status === 'queried' ? <Badge tone="warning"><CircleHelp className="size-3" />{t('as.lb.query')}</Badge>
-                    : <Badge><Clock className="size-3" />{t('as.lb.pending')}</Badge>}
+                  <div className="mt-1.5 flex items-start gap-3">
+                    {x.photo && <img src={`${API_BASE}/logbook/${x.id}/photo`} alt="" className="size-14 shrink-0 rounded-lg object-cover" loading="lazy" />}
+                    <div className="min-w-0 flex-1">
+                      {x.outcomes.length > 0 && (
+                        <ul className="list-disc space-y-0.5 pl-4 text-[13px] text-ink" aria-label={t('as.lb.tasksSent')}>
+                          {x.outcomes.map((c) => <li key={c}>{label(c)}</li>)}
+                        </ul>
+                      )}
+                      {(x.mentor_removed ?? []).length > 0 && (
+                        <div className="mt-2 rounded-xl bg-[#FFF4E5] px-3 py-2">
+                          <p className="text-[13px] font-semibold text-[#8A5A00]">{t('as.lb.removed')}</p>
+                          <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-[13px] text-[#8A5A00]" aria-label={t('as.lb.removed')}>
+                            {x.mentor_removed!.map((c) => <li key={c} className="line-through decoration-1">{label(c)}</li>)}
+                          </ul>
+                          <Button size="sm" variant="secondary" className="mt-2" loading={resend.isPending && resend.variables === x.id} onClick={() => resend.mutate(x.id)}>{t('as.lb.resend')}</Button>
+                        </div>
+                      )}
+                      {x.note && <p className="mt-1 text-[13px] text-muted">{x.note}</p>}
+                      {x.status === 'confirmed' && x.mentor_note && <p className="mt-1 text-[13px] text-muted">{t('as.lb.mentorSaid', { note: x.mentor_note })}</p>}
+                      {x.status === 'queried' && x.mentor_note && <p className="mt-1 text-[13px] font-medium text-[#8A5A00]">{t('as.lb.queried', { note: x.mentor_note })}</p>}
+                      {x.status === 'queried' && (
+                        <Button size="sm" variant="secondary" className="mt-2" onClick={() => { setFix((f) => ({ day: x.day, n: (f?.n ?? 0) + 1 })); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{t('as.lb.fixDay')}</Button>
+                      )}
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>

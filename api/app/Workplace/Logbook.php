@@ -134,6 +134,23 @@ final class Logbook
         });
     }
 
+    /**
+     * Varad, 31 Dec 2026: the learner sends again the tasks the mentor did not confirm. The day goes back to the
+     * mentor with all its tasks; the mentor confirms it again, ticking what they saw.
+     */
+    public function resendRemoved(LogbookEntry $entry, User $learner): LogbookEntry
+    {
+        if ($entry->status !== 'confirmed' || ($entry->mentor_removed ?? []) === []) {
+            throw ValidationException::withMessages(['entry' => 'Only a confirmed day with tasks your mentor did not confirm can be sent again.']);
+        }
+        $back = $entry->mentor_removed;
+        $entry->update(['status' => 'submitted', 'outcomes' => array_values(array_unique([...$entry->outcomes, ...$back])), 'mentor_removed' => null,
+            'mentor_note' => null, 'confirmed_at' => null, 'confirmed_via' => null, 'confirmed_name' => null]);
+        $this->audit->record('workplace.day_resent', $entry, null, ['day' => $entry->day->toDateString(), 'tasks_sent_again' => $back], $learner);
+
+        return $entry;
+    }
+
     /** One small photo per day, kept privately. */
     public function photo(LogbookEntry $entry, UploadedFile $file): LogbookEntry
     {
@@ -180,7 +197,8 @@ final class Logbook
     public static function entryOut(LogbookEntry $x): array
     {
         return ['id' => $x->id, 'client_id' => $x->client_id, 'day' => $x->day->toDateString(), 'hours' => $x->hours, 'outcomes' => $x->outcomes, 'note' => $x->note,
-            'photo' => $x->photo_path !== null, 'status' => $x->status, 'mentor_note' => $x->mentor_note, 'confirmed_at' => $x->confirmed_at?->toIso8601String(), 'confirmed_name' => $x->confirmed_name];
+            'photo' => $x->photo_path !== null, 'status' => $x->status, 'mentor_note' => $x->mentor_note, 'confirmed_at' => $x->confirmed_at?->toIso8601String(), 'confirmed_name' => $x->confirmed_name,
+            'mentor_removed' => $x->mentor_removed ?? []];
     }
 
     /** @return array<string, mixed>|null */

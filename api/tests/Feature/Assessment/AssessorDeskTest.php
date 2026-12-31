@@ -94,6 +94,23 @@ final class AssessorDeskTest extends AccessTestCase
         $this->fresh()->postJson($url, ['to' => 'learner', 'note' => 'More please.'], $this->bearer($learner))->assertForbidden();
     }
 
+    public function test_with_no_days_in_this_programme_the_desk_says_where_the_learners_days_are(): void
+    {
+        // Varad, 31 Dec 2026: the same learner in a second programme; the workplace days are under the first.
+        $other = ProgrammeVersion::query()->whereIn('programme_id', DB::table('programmes')->where('code', '!=', 'technical-support')->select('id'))->where('status', 'published')->firstOrFail();
+        $package = Package::query()->create(['code' => 'oth', 'name' => 'Other', 'programme_id' => $other->programme_id, 'includes_simulators' => true, 'includes_courses' => true, 'billing' => 'term', 'term_months' => 12, 'min_seats' => 1]);
+        $second = app(TenantContext::class)->runAs($this->ubuntu, function () use ($other, $package): Enrolment {
+            $pool = LicencePool::query()->forceCreate(['package_id' => $package->id, 'programme_id' => $other->programme_id, 'billing' => 'term', 'term_months' => 12, 'unit_price_cents' => 1, 'seats' => 5, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31', 'status' => 'active']);
+            $cohort = Cohort::query()->create(['centre_id' => Centre::query()->value('id'), 'programme_id' => $other->programme_id, 'programme_version_id' => $other->id, 'name' => 'Other Mar', 'starts_on' => '2027-03-01', 'join_code' => strtoupper(Str::random(8))]);
+
+            return Enrolment::query()->create(['learner_id' => $this->enrolment->learner_id, 'cohort_id' => $cohort->id, 'programme_id' => $other->programme_id, 'programme_version_id' => $other->id, 'licence_pool_id' => $pool->id, 'seat_taken_at' => '2027-03-01 08:00:00', 'status' => 'active']);
+        });
+        app(TenantContext::class)->clear();
+        $this->fresh()->getJson($this->url("/assess/enrolments/{$second->id}/send-back"), $this->bearer($this->assessor))->assertOk()
+            ->assertJsonPath('data', [])->assertJsonPath('elsewhere', ['Technical Support']);
+        $this->fresh()->getJson($this->url("/assess/enrolments/{$this->enrolment->id}/send-back"), $this->bearer($this->assessor))->assertOk()->assertJsonPath('elsewhere', []);
+    }
+
     public function test_the_query_desk_replaces_names_and_numbers_and_never_decides(): void
     {
         $url = $this->url("/assess/enrolments/{$this->enrolment->id}/ask");

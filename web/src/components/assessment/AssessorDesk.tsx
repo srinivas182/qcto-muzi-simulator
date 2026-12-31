@@ -25,7 +25,10 @@ export default function AssessorDesk({ enrolmentId, taskId, canSignOff }: { enro
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const base = `/assess/enrolments/${enrolmentId}`;
-  const days = useQuery({ queryKey: ['send-back-days', enrolmentId], queryFn: async () => (await api<{ data: Day[] }>(`${base}/send-back`)).data, enabled: pane === 'mentor' });
+  const daysQ = useQuery({ queryKey: ['send-back-days', enrolmentId], queryFn: async () => api<{ data: Day[]; elsewhere?: string[] }>(`${base}/send-back`), enabled: pane === 'mentor' });
+  const days = { data: daysQ.data?.data, refetch: daysQ.refetch };
+  // Varad, 31 Dec 2026: workplace days belong to one programme; say where this learner's days are.
+  const elsewhere = daysQ.data?.elsewhere ?? [];
   const send = useMutation({
     mutationFn: (to: 'learner' | 'mentor') => api(`${base}/send-back`, { method: 'POST', body: to === 'learner' ? { to, note, task_id: taskId } : { to, note, entry_ids: picked } }),
     onSuccess: (_r, to) => { toast(t(to === 'learner' ? 'ad.sentLearner' : 'ad.sentMentor')); setNote(''); setPicked([]); setPane(null); void days.refetch(); },
@@ -54,6 +57,7 @@ export default function AssessorDesk({ enrolmentId, taskId, canSignOff }: { enro
             <fieldset>
               <legend className="text-[13px] font-semibold text-ink">{t('ad.pickDays')}</legend>
               {days.data?.length === 0 && <p className="text-[13px] text-muted">{t('ad.noDays')}</p>}
+              {days.data?.length === 0 && elsewhere.length > 0 && <p className="text-[13px] font-medium text-ink">{t('ad.daysElsewhere', { programmes: elsewhere.join(', ') })}</p>}
               <ul className="mt-1 max-h-56 space-y-1 overflow-y-auto">
                 {(days.data ?? []).map((d) => (
                   <li key={d.id}><label className="flex items-start gap-2 text-[13px] text-ink">

@@ -651,6 +651,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () use ($authRoutes, $acces
                 Route::get('/learn/enrolments/{enrolment}/logbook', [LogbookController::class, 'mine'])->whereUuid('enrolment')->name('learn.logbook');
                 Route::post('/learn/enrolments/{enrolment}/logbook', [LogbookController::class, 'checkIn'])->whereUuid('enrolment')->middleware('throttle:60,1')->name('learn.logbook.check-in');
                 Route::post('/learn/logbook/{entry}/photo', [LogbookController::class, 'photo'])->whereUuid('entry')->middleware('throttle:30,1')->name('learn.logbook.photo');
+                Route::post('/learn/logbook/{entry}/resend', [LogbookController::class, 'resend'])->whereUuid('entry')->middleware('throttle:30,1')->name('learn.logbook.resend');
                 Route::post('/learn/enrolments/{enrolment}/tests/{task}/start', [TestController::class, 'start'])->whereUuid(['enrolment', 'task'])->middleware('throttle:10,1')->name('learn.tests.start');
                 Route::get('/learn/sittings/{sitting}', [TestController::class, 'show'])->whereUuid('sitting')->name('learn.sittings.show');
                 Route::post('/learn/sittings/{sitting}/photos', [TestController::class, 'photo'])->whereUuid('sitting')->middleware('throttle:20,1')->name('learn.sittings.photos');

@@ -28,18 +28,19 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $confirmed_at
  * @property string|null $confirmed_via
  * @property string|null $confirmed_name
+ * @property list<string>|null $mentor_removed tasks the mentor did not confirm (Varad, 31 Dec 2026)
  * @property Carbon $created_at
  */
 class LogbookEntry extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['enrolment_id', 'workplace_id', 'client_id', 'day', 'hours', 'outcomes', 'note', 'photo_path', 'photo_bytes', 'status', 'mentor_note', 'confirmed_at', 'confirmed_via', 'confirmed_name'];
+    protected $fillable = ['enrolment_id', 'workplace_id', 'client_id', 'day', 'hours', 'outcomes', 'note', 'photo_path', 'photo_bytes', 'status', 'mentor_note', 'confirmed_at', 'confirmed_via', 'confirmed_name', 'mentor_removed'];
 
     protected $attributes = ['outcomes' => '[]', 'status' => 'submitted'];
 
     protected function casts(): array
     {
-        return ['day' => 'date', 'hours' => 'float', 'outcomes' => 'array', 'photo_bytes' => 'integer', 'confirmed_at' => 'datetime'];
+        return ['day' => 'date', 'hours' => 'float', 'outcomes' => 'array', 'mentor_removed' => 'array', 'photo_bytes' => 'integer', 'confirmed_at' => 'datetime'];
     }
 }

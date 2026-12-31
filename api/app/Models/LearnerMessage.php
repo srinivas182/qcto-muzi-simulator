@@ -27,7 +27,7 @@ class LearnerMessage extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['enrolment_id', 'from_user_id', 'body', 'read_at'];
+    protected $fillable = ['enrolment_id', 'from_user_id', 'body', 'read_at', 'kind'];
 
     protected function casts(): array
     {

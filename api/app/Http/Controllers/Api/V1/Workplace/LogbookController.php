@@ -55,6 +55,14 @@ final class LogbookController extends Controller
         return response()->json(['data' => Logbook::entryOut($this->logbook->photo($entry, $file))]);
     }
 
+    /** Varad, 31 Dec 2026: send again the tasks the mentor did not confirm. */
+    public function resend(Request $request, LogbookEntry $entry): JsonResponse
+    {
+        $this->own($request, Enrolment::query()->findOrFail($entry->enrolment_id));
+
+        return response()->json(['data' => Logbook::entryOut($this->logbook->resendRemoved($entry, $request->user()))]);
+    }
+
     /** Staff: the placement and the logbook of one learner. */
     public function show(Enrolment $enrolment): JsonResponse
     {

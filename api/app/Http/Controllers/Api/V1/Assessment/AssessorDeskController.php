@@ -19,7 +19,9 @@ final class AssessorDeskController extends Controller
 {
     public function days(Enrolment $enrolment, SendBacks $sendBacks): JsonResponse
     {
-        return response()->json(['data' => $sendBacks->days($enrolment)])->header('Cache-Control', 'no-store');
+        $days = $sendBacks->days($enrolment);
+
+        return response()->json(['data' => $days, 'elsewhere' => $days === [] ? $sendBacks->elsewhere($enrolment) : []])->header('Cache-Control', 'no-store');
     }
 
     public function sendBack(Request $request, Enrolment $enrolment, SendBacks $sendBacks): JsonResponse

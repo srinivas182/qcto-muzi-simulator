@@ -229,6 +229,22 @@ final class LogbookTest extends AccessTestCase
         $bell = app(TenantContext::class)->runAs($this->ubuntu, fn () => LearnerMessage::query()->where('enrolment_id', $this->enrolment->id)->orderBy('created_at')->pluck('body')->all());
         $this->assertCount(1, array_filter($bell, fn (string $m) => str_contains($m, 'not every task you listed')));
         $this->assertCount(1, array_filter($bell, fn (string $m) => str_contains($m, 'Your mentor asked about your workday of 10 Mar: "You left at 12."')));
+        // Varad, 31 Dec 2026: the bell knows what each message is about; the learner sees the tasks not confirmed.
+        $kinds = app(TenantContext::class)->runAs($this->ubuntu, fn () => LearnerMessage::query()->where('enrolment_id', $this->enrolment->id)->pluck('kind')->all());
+        $this->assertContains('workplace_queried', $kinds);
+        $this->assertContains('workplace_part_confirmed', $kinds);
+        $this->fresh()->getJson($this->url('/learn/messages'), $this->bearer($this->learner))->assertOk()->assertJsonPath('data.items.0.kind', fn ($k) => in_array($k, ['workplace_queried', 'workplace_part_confirmed', 'workplace_placed'], true));
+        $mine = $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/logbook"), $this->bearer($this->learner))->assertOk()->json('data.entries');
+        $day = collect($mine)->firstWhere('id', $a);
+        $this->assertSame([$this->codes[1]], $day['mentor_removed']);
+
+        // She sends the task again: the day waits for the mentor with both tasks. A second send is refused.
+        $this->fresh()->postJson($this->url("/learn/logbook/{$a}/resend"), [], $this->bearer($this->learner))->assertOk()
+            ->assertJsonPath('data.status', 'submitted')->assertJsonPath('data.outcomes', [$this->codes[0], $this->codes[1]])->assertJsonPath('data.mentor_removed', []);
+        $this->fresh()->postJson($this->url("/learn/logbook/{$a}/resend"), [], $this->bearer($this->learner))->assertUnprocessable();
+        // Nobody else's day: another learner gets 404.
+        [$other] = $this->enrolled();
+        $this->fresh()->postJson($this->url("/learn/logbook/{$b}/resend"), [], $this->bearer($other))->assertNotFound();
     }
 
     public function test_a_mentor_with_an_account_confirms_only_their_learners_days(): void

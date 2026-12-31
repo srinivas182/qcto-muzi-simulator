@@ -299,8 +299,18 @@ test('D3b/D4: the mentor opens the link, gets a code, confirms one day and asks 
   await expect(learner.getByText(/Your mentor asked about your workday of .*: "You left at 13:00 that day"/).first()).toBeVisible();
   await expect(learner.getByText(/Your mentor confirmed your workday of .*, but not every task you listed/).first()).toBeVisible();
   await shot(learner, 'mentor_bell');
-  await learner.keyboard.press('Escape');
+  // Tapping a message opens its page (Varad, 31 Dec): here the Workplace logbook.
+  await learner.goto(`${provider}/learn`);
+  await learner.getByRole('button', { name: /^Messages/ }).click();
+  await learner.getByRole('button', { name: /Your mentor asked about your workday of/ }).first().click();
+  await expect(learner).toHaveURL(/\/logbook$/);
+  await expect(learner.getByRole('link', { name: 'Courses' })).toHaveAttribute('aria-current', 'page'); // the menu shows Courses, not Home
   await expect(learner.getByText(/^Your mentor asks: You left at 13:00 that day/)).toBeVisible();
+  // The task the mentor did not confirm is shown crossed out, and can be sent to the mentor again.
+  const removed = learner.getByRole('list', { name: 'Not confirmed by your mentor' });
+  await expect(removed.getByRole('listitem')).toHaveCount(1);
+  await expect(learner.getByRole('button', { name: 'Send these tasks to my mentor again' })).toBeVisible(); // sending them again: API test
+  await shot(learner, 'not_confirmed', true);
   await expect(learner.getByText('Confirmed', { exact: true })).toBeVisible();
   await shot(learner, 'queried', true);
 });
@@ -364,6 +374,9 @@ test('E1: My classes and the progress board show who went quiet', async () => {
   const row = facilitator.locator('tr', { hasText: QUIET });
   await expect(row.getByText('Quiet 7+ days')).toBeVisible();
   await expect(facilitator.locator('tbody tr').first()).toContainText(QUIET); // quiet learners come first
+  // What Nudge does is said above the board, and every learner has one (Varad, 31 Dec).
+  await expect(facilitator.getByText(/^Nudge sends the learner a short, friendly SMS/)).toBeVisible();
+  await expect(facilitator.getByRole('button', { name: /^Nudge / })).toHaveCount(await facilitator.locator('tbody tr').count());
   await shot(facilitator, 'progress_quiet');
 });
 
@@ -376,7 +389,7 @@ test('E2/E3: Nudge sends one reminder (test outbox); a second the same week says
   await outbox(admin, /\+?27825550109|082 555 0109|0825550109/);
   await shot(admin, 'nudge_sms');
   await nudger.locator('tr', { hasText: QUIET }).getByRole('button', { name: 'Nudge' }).click();
-  await expect(nudger.getByText('Not sent: the learner has no phone number, turned reminders off, or was reminded this week.')).toBeVisible();
+  await expect(nudger.getByText('This learner already got a reminder in the last 7 days.')).toBeVisible(); // says why (Varad, 31 Dec)
 
   await learner.goto(`${provider}/learn/details`);
   const sw = learner.getByRole('switch', { name: 'Reminders' });

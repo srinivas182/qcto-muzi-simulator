@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AccessGuard } from '../../app/access';
 import { api } from '../../lib/api';
@@ -111,9 +111,9 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
     const n = counts.data?.[item.id] ?? 0;
     const active = current?.id === item.id;
     return (
-      <NavLink
+      // A plain Link: NavLink would set aria-current from its own route match, not from activeItem (31 Dec 2026).
+      <Link
         to={item.path}
-        end
         data-tour={`nav:${item.id}`}
         onClick={onNavigate}
         title={collapsed ? label : undefined}
@@ -130,7 +130,7 @@ function NavList({ items, collapsed, onNavigate }: { items: NavItem[]; collapsed
         {n > 0 && (collapsed
           ? <span aria-label={t('apl.waitingN', { n })} className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#F04438]" />
           : <span aria-label={t('apl.waitingN', { n })} className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[#F04438] px-1.5 text-[11px] font-bold leading-5 text-white">{n > 99 ? '99+' : n}</span>)}
-      </NavLink>
+      </Link>
     );
   };
   const [edges, setEdges] = useState({ top: false, bottom: false });
@@ -370,10 +370,10 @@ export function AppShell({ session }: { session: Session }) {
               const active = current?.id === item.id;
               return (
                 <li key={item.id} className="flex-1">
-                  <NavLink to={item.path} end data-tour={`nav:${item.id}`} aria-current={active ? 'page' : undefined} className={cx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold', active ? 'text-brand' : 'text-muted')}>
+                  <Link to={item.path} data-tour={`nav:${item.id}`} aria-current={active ? 'page' : undefined} className={cx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold', active ? 'text-brand' : 'text-muted')}>
                     <Icon className="size-[22px]" aria-hidden />
                     {tx('nav.' + item.id, item.label)}
-                  </NavLink>
+                  </Link>
                 </li>
               );
             })}

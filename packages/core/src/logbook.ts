@@ -8,6 +8,8 @@ export type LogbookStatus = 'submitted' | 'confirmed' | 'queried';
 export interface LogbookEntryOut {
   id: string; client_id: string; day: string; hours: number; outcomes: string[]; note: string | null; photo: boolean; status: LogbookStatus;
   mentor_note: string | null; confirmed_at: string | null; confirmed_name: string | null;
+  /** Varad, 31 Dec 2026: tasks the mentor did not confirm on a confirmed day. */
+  mentor_removed?: string[];
 }
 export interface LogbookSummary { days: number; confirmed_days: number; hours: number; confirmed_hours: number; min_days: number | null; outcomes: Record<string, number> }
 export interface LogbookView {
