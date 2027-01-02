@@ -28,7 +28,7 @@ final class PerformanceController extends Controller
     /** Staff, moderators and QCTO verifiers: one learner's consolidated report. */
     public function learner(Enrolment $enrolment): JsonResponse
     {
-        return response()->json(['data' => $this->reports->learner($enrolment)])->header('Cache-Control', 'private, no-store');
+        return response()->json(['data' => $this->reports->learner($enrolment) + ['other_programmes' => $this->reports->otherProgrammes($enrolment)]])->header('Cache-Control', 'private, no-store');
     }
 
     /** The learner's own report ("My report"). */

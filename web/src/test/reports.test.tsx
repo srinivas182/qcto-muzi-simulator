@@ -57,7 +57,9 @@ describe('Performance reports', () => {
     expect(screen.getByText('Needs you (1)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Nudge' }));
     await waitFor(() => expect(calls.mock.calls.some(([u, i]) => String(u).includes('/enrolments/e1/nudge') && (i as RequestInit).method === 'POST')).toBe(true));
-    expect(screen.getByTitle('TS-1.2: Practise this')).toBeInTheDocument();
+    expect(screen.getByTitle(/^\d+\. TS-1\.2: Practise this$/)).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Learner' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to reports' })).toHaveAttribute('href', '/admin/reports');
   });
 });
 

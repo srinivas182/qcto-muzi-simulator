@@ -6591,6 +6591,18 @@ const af: Messages = {
   'as.courseStagesLead': "Deur jou kursus gestel: die middelkursus-assessering na die eerste onderwerpe, die finale assessering aan die einde. Elke poging is ’n nuwe vraestel.",
   'cp.loadFailed': "Jou kursusinhoud kon nie gelaai word nie.",
   'common.tryAgain': "Probeer weer",
+  'as.acc.stop': "Hou op lees",
+  'as.acc.stopQ': "Hou op om vraag {n} te lees",
+  'ca.jobsLeft': "Nog geen nuwe punte nie: {n} regte werk(e) om te doen. Tik Begin die regte werk, maak dit klaar en kyk dan weer.",
+  'ca.marksUpdated': "Jou punte is op datum.",
+  'cr.callNumber': "Bel {phone}",
+  'cr.noPhone': "Bel die leerder (geen selfoonnommer op lêer nie)",
+  'cr.backReports': "Terug na verslae",
+  'cr.backProgress': "Terug na die vorderingsbord",
+  'cr.learner': "Leerder",
+  'cr.outcomeList': "Waarvoor die {n} nommers staan",
+  'lr.oneProgramme': "Hierdie verslag is net vir {programme}. {name} is ook in:",
+  'lr.otherDone': "{tries} simulatorpogings, {assessments} kursusassesserings daar",
 };
 
 export default af;

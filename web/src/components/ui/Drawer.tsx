@@ -48,7 +48,7 @@ export function Drawer({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50">
+    <div className="fixed inset-0 z-[65]">
       <div className="sw-fade absolute inset-0 bg-[#090c1c]/45 backdrop-blur-[2px]" onClick={onClose} />
       <div
         ref={panel}

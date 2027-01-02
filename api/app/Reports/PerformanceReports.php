@@ -13,6 +13,7 @@ use App\Models\AssessmentDecision;
 use App\Models\AssessmentTask;
 use App\Models\Attempt;
 use App\Models\Cohort;
+use App\Models\CourseAssessment;
 use App\Models\Enrolment;
 use App\Models\TestSitting;
 use App\Staff\AttendanceRisk;
@@ -135,7 +136,7 @@ final class PerformanceReports
             'outcomes' => $outcomes,
             'learners' => $rows->all(),
             'hardest' => HardestSteps::of($scenarios, $recent, 5, 2),
-            'at_risk' => $rows->filter(fn ($r) => $r['risks'] !== [])->map(fn ($r) => ['enrolment_id' => $r['enrolment_id'], 'name' => $r['name'], 'risks' => $r['risks']])->values()->all(),
+            'at_risk' => $this->atRiskRows($rows->all()),
             'attendance' => ['average' => ($a = array_filter($rates, fn ($x) => $x !== null)) === [] ? null : (int) round(array_sum($a) / count($a))],
         ];
     }
@@ -154,6 +155,39 @@ final class PerformanceReports
             $e->started_at !== null => 'started',
             default => 'enrolled',
         };
+    }
+
+    /**
+     * Who needs attention. Varad, 2 Jan 2027: "Call the learner" calls: the learner's cellphone comes with that row
+     * only (staff who can open the class report can already see it on the learner's page).
+     *
+     * @param  array<int, array{enrolment_id: string, name: string, risks: list<array<string, mixed>>}>  $rows
+     * @return list<array{enrolment_id: string, name: string, risks: list<array<string, mixed>>, phone: string|null}>
+     */
+    private function atRiskRows(array $rows): array
+    {
+        $risky = collect($rows)->filter(fn ($r) => $r['risks'] !== []);
+        $calls = $risky->filter(fn ($r) => in_array('call', array_column($r['risks'], 'action'), true))->pluck('enrolment_id')->all();
+        $phones = $calls === [] ? collect() : Enrolment::query()->whereIn('id', $calls)->with('learner')->get()->mapWithKeys(fn (Enrolment $x) => [(string) $x->id => $x->learner->phone]);
+
+        return $risky->map(fn ($r) => ['enrolment_id' => $r['enrolment_id'], 'name' => $r['name'], 'risks' => $r['risks'], 'phone' => $phones->get($r['enrolment_id'])])->values()->all();
+    }
+
+    /**
+     * Varad, 2 Jan 2027: a report is for one programme, so a learner in two programmes looked like "zero" in one of
+     * them. The learner's other programmes, with how much was done there, so staff open the right report.
+     *
+     * @return list<array{enrolment_id: string, programme: string, cohort: string, tries: int, assessments: int}>
+     */
+    public function otherProgrammes(Enrolment $e): array
+    {
+        return Enrolment::query()->where('learner_id', $e->learner_id)->whereKeyNot($e->id)->whereIn('status', ['enrolled', 'active', 'completed'])
+            ->with(['programme', 'cohort'])->get()
+            ->map(fn (Enrolment $x) => [
+                'enrolment_id' => (string) $x->id, 'programme' => (string) $x->programme->title, 'cohort' => $x->cohort->name,
+                'tries' => Attempt::query()->where('enrolment_id', $x->id)->where('completed', true)->count(),
+                'assessments' => CourseAssessment::query()->where('enrolment_id', $x->id)->count(),
+            ])->values()->all();
     }
 
     /**
