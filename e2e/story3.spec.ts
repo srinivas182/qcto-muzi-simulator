@@ -41,6 +41,21 @@ async function openStep(page: Page, title: string | RegExp) {
   await expect(page).not.toHaveURL(new RegExp(`${course.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?$`)); // the step has opened
 }
 
+/** Contents → Simulators → Expand all → the job: its page with the three ways (as the guide says). */
+async function openSim(page: Page, title: RegExp) {
+  await page.goto(course);
+  const c = contents(page);
+  await c.getByRole('radio', { name: 'Simulators' }).click();
+  const expand = c.getByRole('button', { name: 'Expand all' });
+  if (await expand.isVisible()) await expand.click();
+  await c.locator('a[href*="/simulators/"]').filter({ hasText: title }).first().click();
+}
+
+/** The left menu, as a person would tap it. */
+async function menu(page: Page, name: string) {
+  await page.getByRole('navigation').getByRole('link', { name, exact: true }).first().click();
+}
+
 test.describe.configure({ mode: 'serial' });
 
 let learner: Page;
@@ -82,9 +97,8 @@ test('L1: the course opens on "Up next"; the first lesson reads aloud and ends w
 });
 
 test('L2: a guided simulator shows every step; the learner does what the orange box says', async () => {
-  await openStep(learner, 'Shift change with open tickets');
-  // The simulator page shows the three ways in order: Guided (watch how), Practice (hints on), Real job (counts).
-  await learner.goto(learner.url().split('?')[0]);
+  // Contents → Simulators: the job's page shows the three ways in order: Guided (watch how), Practice (hints on), Real job (counts).
+  await openSim(learner, /Shift change with open tickets/);
   const showMe = learner.getByRole('button', { name: 'Show me how' });
   await expect(showMe).toBeVisible();
   await shot(learner, 'three_ways');
@@ -102,12 +116,7 @@ test('L2: a guided simulator shows every step; the learner does what the orange 
 
 test('L3: the real job opens after the practice is passed; an expert run earns stars and XP', async () => {
   // Contents → Simulators lists every job with its three ways (Guided, Practice, Real job).
-  await learner.goto(course);
-  const c = contents(learner);
-  await c.getByRole('radio', { name: 'Simulators' }).click();
-  const expand = c.getByRole('button', { name: 'Expand all' });
-  if (await expand.isVisible()) await expand.click();
-  await c.locator('a[href*="/simulators/"]').filter({ hasText: /A caller can’t print/ }).first().click();
+  await openSim(learner, /A caller can’t print/);
   const call = async () => {
     await learner.getByRole('button', { name: 'Put on your headset and answer' }).click();
     for (const answer of EXPERT_CALL) await learner.getByRole('button', { name: answer }).click();
@@ -118,12 +127,11 @@ test('L3: the real job opens after the practice is passed; an expert run earns s
   await learner.waitForTimeout(1500);
   if (await job.isDisabled()) {
     await shot(learner, 'job_locked');
-    const url = learner.url();
     await card('Practice').getByRole('button', { name: 'Start' }).click();
     await learner.getByRole('button', { name: 'Start the job' }).click({ timeout: 6000 }).catch(() => undefined);
     await call();
     await expect(learner.getByText('How it went')).toBeVisible();
-    await learner.goto(url.replace(/[?&]run=[^&]*/, ''));
+    await openSim(learner, /A caller can’t print/); // back to the job's page, the same way
     await expect(job).toBeEnabled({ timeout: 15_000 });
   }
   await job.click();
@@ -154,7 +162,8 @@ test('L4: the topic quiz explains every answer and gives a score; practice never
 });
 
 test('L5: the daily review brings the finished lesson back as cards', async () => {
-  await learner.goto(`${course}/cards`);
+  await learner.goto(course);
+  await learner.getByRole('link', { name: /^Daily review/ }).first().click();
   await expect(learner.getByRole('heading', { name: 'Daily review' })).toBeVisible();
   const gotIt = learner.getByRole('button', { name: 'Got it' });
   // Think first, then tap the card to turn it: Got it and Again open once the answer shows.
@@ -169,7 +178,7 @@ test('L5: the daily review brings the finished lesson back as cards', async () =
 
 test('L6: class mode: the facilitator runs one simulator with the class; the learner joins from Home', async ({ browser }) => {
   const fac = await person(browser, 'facilitator@ubuntu.demo');
-  await fac.goto(`${provider}/teach`);
+  await menu(fac, 'My classes');
   const card = fac.locator('li, article, div.rounded-2xl', { hasText: CLASS }).filter({ has: fac.getByRole('link', { name: 'Class mode' }) }).first();
   await card.getByRole('link', { name: 'Class mode' }).click();
   await expect(fac.getByRole('heading', { name: 'Class mode' })).toBeVisible();
@@ -202,7 +211,7 @@ test('L6: class mode: the facilitator runs one simulator with the class; the lea
 
 test('L7: the assessor gives the learner extra time and read-aloud', async ({ browser }) => {
   const assessor = await person(browser, 'assessor@ubuntu.demo');
-  await assessor.goto(`${provider}/assess`);
+  await menu(assessor, 'To review');
   await assessor.getByRole('link', { name: /Take a service-desk call|A caller can’t print/ }).first().click();
   await expect(assessor).toHaveURL(/\/assess\/runs\//);
   await assessor.getByRole('button', { name: 'Accommodations' }).click();
@@ -218,7 +227,13 @@ test('L7: the assessor gives the learner extra time and read-aloud', async ({ br
 });
 
 test('L8: the mid-course assessment: a fresh paper, the extra time and a Read aloud button on every question', async () => {
-  await learner.goto(`${course}/assess/mid`);
+  // As the guide says (Varad, 2 Jan): the course page, the Assessments tile, then Mid-course assessment under Course assessments.
+  await learner.goto(course);
+  await learner.getByRole('link', { name: /^Assessments/ }).first().click();
+  const stages = learner.getByRole('region', { name: 'Course assessments' });
+  await expect(stages.getByRole('link', { name: /Final assessment/ })).toBeVisible();
+  await shot(learner, 'assessments_page', true);
+  await stages.getByRole('link', { name: /Mid-course assessment/ }).click();
   await expect(learner.getByRole('heading', { name: 'Mid-course assessment' })).toBeVisible();
   await expect(learner.getByText(/^Part A: \d+ questions, 38 minutes\.$/)).toBeVisible(); // 30 minutes + 25%
   await expect(learner.getByText('You have 25% extra time on this test.')).toBeVisible();
@@ -236,7 +251,7 @@ test('L8: the mid-course assessment: a fresh paper, the extra time and a Read al
 
 test('L9: the academy sees every simulator try and every assessment attempt', async ({ browser }) => {
   const admin = await person(browser, 'admin@ubuntu.demo');
-  await admin.goto(`${provider}/admin/reports`);
+  await menu(admin, 'Reports');
   await admin.getByRole('row', { name: new RegExp(CLASS) }).getByRole('link', { name: 'Class report' }).click();
   await expect(admin.getByRole('heading', { name: 'Outcomes by learner' })).toBeVisible();
   await admin.getByRole('link', { name: LEARNER }).first().click();

@@ -8,9 +8,9 @@ import { BadgeList } from '../../components/course/BadgeList';
 import { RecapCard } from '../../components/course/RecapCard';
 import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
 import { guided } from '../../lib/guided';
-import { Card, cx, Skeleton } from '../../components/ui';
+import { Button, Card, cx, Skeleton } from '../../components/ui';
 import { ChallengeCard } from '../../components/course/ChallengeCard';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 type Filter = 'all' | 'lessons' | 'simulators' | 'todo';
@@ -18,6 +18,22 @@ const practiceHref = (eid: string, kind: 'practice' | 'recap' | 'mock', n: numbe
 
 export function usePath(eid: string) {
   return useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
+}
+
+/**
+ * Varad, 2 Jan 2027: the contents kept "loading" when the programme could not be read. Now it says so, with the
+ * reason and a way to try again, instead of grey boxes for ever.
+ */
+function LoadFailed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useI18n();
+  const reason = error instanceof ApiError ? error.message : null;
+  return (
+    <div role="alert" className="space-y-2 p-5 text-[13px]">
+      <p className="font-semibold text-ink">{t('cp.loadFailed')}</p>
+      {reason && <p className="text-muted">{reason}</p>}
+      <Button size="sm" variant="secondary" onClick={onRetry}>{t('common.tryAgain')}</Button>
+    </div>
+  );
 }
 
 /**
@@ -52,7 +68,9 @@ export default function CoursePlayer() {
               </>
             ) : <Skeleton className="mt-3 h-8" />}
           </div>
-          {p ? <Contents key={eid} eid={eid} path={p} current={aid ? `lesson:${aid}` : null} /> : <div className="space-y-2 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>}
+          {p ? <Contents key={eid} eid={eid} path={p} current={aid ? `lesson:${aid}` : null} />
+            : path.isError ? <LoadFailed error={path.error} onRetry={() => void path.refetch()} />
+            : <div className="space-y-2 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /><Skeleton className="h-12" /></div>}
         </aside>
         <section className="min-w-0">
           <Outlet />
@@ -213,7 +231,8 @@ function Recap({ eid, r }: { eid: string; r: PathRecap }) {
 export function CourseOverview() {
   const { eid = '' } = useParams();
   const { t } = useI18n();
-  const p = usePath(eid).data?.data;
+  const pathQ = usePath(eid);
+  const p = pathQ.data?.data;
   const activities = useQuery({ queryKey: ['learn-activities', eid], queryFn: () => api<{ data: { progress: number; activities: LearnActivity[] } }>(`/learn/enrolments/${eid}/activities`) });
   const sims = (activities.data?.data.activities ?? []).filter((a) => a.kind === 'scenario').length;
   // U1-1: Continue opens the first step not yet done, and shows where it sits in its topic.
@@ -230,7 +249,8 @@ export function CourseOverview() {
   );
   return (
     <div className="mx-auto max-w-3xl">
-      {!p || !steps ? <Skeleton className="h-28 rounded-3xl" /> : n ? (
+      {pathQ.isError || activities.isError ? <Card className="p-0"><LoadFailed error={pathQ.error ?? activities.error} onRetry={() => { void pathQ.refetch(); void activities.refetch(); }} /></Card>
+        : !p || !steps ? <Skeleton className="h-28 rounded-3xl" /> : n ? (
         <div className="relative overflow-hidden rounded-3xl bg-nav p-6 text-white">
           <div aria-hidden className="absolute -right-10 -top-16 size-56 rounded-full bg-brand opacity-50 blur-[70px]" />
           <p className="relative text-[12px] font-bold uppercase tracking-wide text-white/70">

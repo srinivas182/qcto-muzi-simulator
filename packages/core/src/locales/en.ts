@@ -6585,6 +6585,10 @@ const en = {
   'pg.nudgeExplain': "Nudge sends the learner a short, friendly SMS to come back to learning, with a link to their course. Each learner gets at most one reminder a week. Learners quiet for 7 days or more are marked Quiet; their Nudge is blue.",
   'pg.nudgeHint': "Send a friendly reminder by SMS (at most one a week)",
   'pg.nudgeFor': "Nudge {name}",
+  'as.courseStages': "Course assessments",
+  'as.courseStagesLead': "Set by your course: the mid-course assessment after the first topics, the final assessment at the end. Each try is a fresh paper.",
+  'cp.loadFailed': "Your course contents could not be loaded.",
+  'common.tryAgain': "Try again",
 } as const;
 
 export type MessageKey = keyof typeof en;
