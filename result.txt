@@ -1,0 +1,58 @@
+commit: a52f2ce94aa7643712db0b6f552f31ccce9f0e57
+specs: story2.spec.ts story2b.spec.ts story3.spec.ts
+Sat Jan  2 15:01:32 UTC 2027
+  ✓  4 story2.spec.ts:140:5 › C9: no signal: the record waits on the phone ("1 saved") and sends by itself, once (3.5s)
+  ✓  5 story2.spec.ts:158:5 › C7: practice after class goes to those who need more practice (407ms)
+  ✓  6 story2.spec.ts:165:5 › C13: the assessor's bell says work waits; the class review lists the records (5.8s)
+  ✓  7 story2.spec.ts:208:5 › D0: the admin places the learner at a workplace, with the mentor's cell and email (16.5s)
+  ✓  8 story2.spec.ts:229:5 › D1: the learner gets the message, finds the Workplace logbook, and checks in two days (8.9s)
+  ✓  9 story2.spec.ts:258:5 › D3: the link went on Save; Send mentor link again sends a fresh one; the link and the code arrive (test outbox) (11.8s)
+  ✓  10 story2.spec.ts:272:5 › D3b/D4: the mentor opens the link, gets a code, confirms one day and asks about the other (6.9s)
+  ✓  11 story2.spec.ts:320:5 › D5: a confirmed day is locked; the queried day can be fixed and sent again (3.6s)
+  ✓  12 story2.spec.ts:343:5 › D6: the assessor asks the mentor to check a confirmed day again; a fresh link replaces the old one (6.3s)
+  ✓  13 story2.spec.ts:370:5 › E1: My classes and the progress board show who went quiet (7.3s)
+  ✓  14 story2.spec.ts:385:5 › E2/E3: Nudge sends one reminder (test outbox); a second the same week says why not; a learner can turn reminders off (8.8s)
+  ✓  15 story2b.spec.ts:61:5 › B1: the learner registers her phone; the facilitator approves it on the register (20.0s)
+  ✓  16 story2b.spec.ts:76:5 › B4: a wrong code is explained, not refused vaguely (8.0s)
+  ✓  17 story2b.spec.ts:87:5 › B3 (way 1) and B7: scanning another class's code moves the learner there; one class at a time (4.3s)
+  ✓  18 story2b.spec.ts:100:5 › B6: "Are you still here?" reaches the phone; the answer counts (23.2s)
+  ✓  19 story2b.spec.ts:114:5 › B5: a learner without data is marked present by hand, with the reason kept (991ms)
+  ✓  20 story2b.spec.ts:124:5 › B4 (closed): the code of a closed register says so (3.3s)
+  ✓  21 story2b.spec.ts:135:5 › B8: a headcount lower than the check-ins is called out (2.1s)
+  ✓  22 story2b.spec.ts:143:5 › C2: the academy adds its own checklist item; the same item twice is refused (1.9s)
+  ✓  23 story2b.spec.ts:161:5 › C4: Mark all done with one group photo (1.6s)
+  ✓  24 story2b.spec.ts:172:5 › C10: recorded far from the centre, or with an old photo: saved and flagged (9.5s)
+  ✓  25 story2b.spec.ts:198:5 › C11: a wrong record is withdrawn with a reason and stays in the history (2.0s)
+  ✓  26 story2b.spec.ts:206:5 › C8: a practical task of the academy's own: add, use today, retire (4.1s)
+  ✓  27 story2b.spec.ts:231:5 › C12: the learner says "That's not right"; the facilitator's bell shows the reply (3.4s)
+  ✓  28 story2b.spec.ts:245:5 › D2: no signal at work: the workday waits on the phone and is sent later (4.2s)
+  ✓  29 story2b.spec.ts:290:5 › D8: the mentor confirms with the fresh link; the Statement of Work Experience downloads as a PDF (11.3s)
+  ✓  30 story2b.spec.ts:328:5 › C16: the centre manager sees practical-work flags per facilitator (4.5s)
+  ✓  31 story2b.spec.ts:337:5 › C14: the academy chooses who may sign off practical work (4.0s)
+  ✓  32 story2b.spec.ts:354:5 › B8 (close): closing the register marks the rest absent (4.1s)
+  ✓  33 story3.spec.ts:66:5 › L1: the course opens on "Up next"; the first lesson reads aloud and ends with Finish lesson (13.1s)
+  ✓  34 story3.spec.ts:101:5 › L2: a guided simulator shows every step; the learner does what the orange box says (8.3s)
+  ✓  35 story3.spec.ts:119:5 › L3: the real job opens after the practice is passed; an expert run earns stars and XP (14.9s)
+  ✓  36 story3.spec.ts:154:5 › L4: the topic quiz explains every answer and gives a score; practice never counts (8.1s)
+  ✓  37 story3.spec.ts:172:5 › L5: the daily review brings the finished lesson back as cards (4.3s)
+  ✓  38 story3.spec.ts:187:5 › L6: class mode: the facilitator runs one simulator with the class; the learner joins from Home (48.0s)
+  ✓  39 story3.spec.ts:220:5 › L7: the assessor gives the learner extra time and read-aloud (9.2s)
+  ✓  40 story3.spec.ts:237:5 › L8: the mid-course assessment: a fresh paper, the extra time and a Read aloud button on every question (27.6s)
+  ✓  41 story3.spec.ts:267:5 › L9: the academy sees every simulator try and every assessment attempt (16.2s)
+
+  41 passed (7.3m)
+--- slow or failed API calls (api-issues.txt)
+2027-01-02T14:55:49.550Z FAILED POST /api/v1/attendance-sessions/01a2d6e5-1127-7800-8148-4b34f94f4bd8/practical/photos 2ms net::ERR_INTERNET_DISCONNECTED
+2027-01-02T14:55:49.595Z FAILED POST /api/v1/attendance-sessions/01a2d6e5-1127-7800-8148-4b34f94f4bd8/practical/records 1ms net::ERR_INTERNET_DISCONNECTED
+2027-01-02T14:56:12.266Z 200 GET /api/v1/cohorts/01a2d6e4-97d3-7589-9810-2f3a6840b4b1/mastery 4603ms
+2027-01-02T14:56:21.709Z 200 GET /api/v1/cohorts/01a2d6e4-97d3-7589-9810-2f3a6840b4b1/path 14331ms
+2027-01-02T14:56:58.569Z 200 GET /api/v1/teach/classes 4866ms
+2027-01-02T14:58:36.846Z FAILED POST /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/logbook 0ms net::ERR_INTERNET_DISCONNECTED
+2027-01-02T15:00:24.042Z 200 GET /api/v1/teach/classes 28651ms
+2027-01-02T15:00:35.420Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments 4694ms
+2027-01-02T15:00:53.401Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/path 4736ms
+2027-01-02T15:00:54.594Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments 5286ms
+2027-01-02T15:01:02.847Z 201 POST /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments/mid 6994ms
+2027-01-02T15:01:14.409Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments 4159ms
+2027-01-02T15:01:14.681Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments/attempts/01a2d6eb-104a-7039-9bfd-fba3c5131401 4432ms
+2027-01-02T15:01:19.648Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments/attempts/01a2d6eb-104a-7039-9bfd-fba3c5131401 4012ms

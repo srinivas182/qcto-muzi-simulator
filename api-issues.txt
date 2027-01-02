@@ -1,0 +1,14 @@
+2027-01-02T14:55:49.550Z FAILED POST /api/v1/attendance-sessions/01a2d6e5-1127-7800-8148-4b34f94f4bd8/practical/photos 2ms net::ERR_INTERNET_DISCONNECTED
+2027-01-02T14:55:49.595Z FAILED POST /api/v1/attendance-sessions/01a2d6e5-1127-7800-8148-4b34f94f4bd8/practical/records 1ms net::ERR_INTERNET_DISCONNECTED
+2027-01-02T14:56:12.266Z 200 GET /api/v1/cohorts/01a2d6e4-97d3-7589-9810-2f3a6840b4b1/mastery 4603ms
+2027-01-02T14:56:21.709Z 200 GET /api/v1/cohorts/01a2d6e4-97d3-7589-9810-2f3a6840b4b1/path 14331ms
+2027-01-02T14:56:58.569Z 200 GET /api/v1/teach/classes 4866ms
+2027-01-02T14:58:36.846Z FAILED POST /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/logbook 0ms net::ERR_INTERNET_DISCONNECTED
+2027-01-02T15:00:24.042Z 200 GET /api/v1/teach/classes 28651ms
+2027-01-02T15:00:35.420Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments 4694ms
+2027-01-02T15:00:53.401Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/path 4736ms
+2027-01-02T15:00:54.594Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments 5286ms
+2027-01-02T15:01:02.847Z 201 POST /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments/mid 6994ms
+2027-01-02T15:01:14.409Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments 4159ms
+2027-01-02T15:01:14.681Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments/attempts/01a2d6eb-104a-7039-9bfd-fba3c5131401 4432ms
+2027-01-02T15:01:19.648Z 200 GET /api/v1/learn/enrolments/01a2d6e4-982c-716c-8da4-3d9e18272c55/course-assessments/attempts/01a2d6eb-104a-7039-9bfd-fba3c5131401 4012ms
