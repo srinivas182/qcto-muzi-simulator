@@ -6589,6 +6589,18 @@ const en = {
   'as.courseStagesLead': "Set by your course: the mid-course assessment after the first topics, the final assessment at the end. Each try is a fresh paper.",
   'cp.loadFailed': "Your course contents could not be loaded.",
   'common.tryAgain': "Try again",
+  'as.acc.stop': "Stop reading",
+  'as.acc.stopQ': "Stop reading question {n}",
+  'ca.jobsLeft': "No new marks yet: {n} real job(s) still to do. Tap Start the real job, finish it, then check again.",
+  'ca.marksUpdated': "Your marks are up to date.",
+  'cr.callNumber': "Call {phone}",
+  'cr.noPhone': "Call the learner (no cellphone number on file)",
+  'cr.backReports': "Back to reports",
+  'cr.backProgress': "Back to the progress board",
+  'cr.learner': "Learner",
+  'cr.outcomeList': "What the {n} numbers stand for",
+  'lr.oneProgramme': "This report is for {programme} only. {name} is also in:",
+  'lr.otherDone': "{tries} simulator tries, {assessments} course assessment attempts there",
 } as const;
 
 export type MessageKey = keyof typeof en;

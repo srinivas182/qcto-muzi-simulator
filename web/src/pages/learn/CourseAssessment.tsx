@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Briefcase, CheckCircle2, ClipboardCheck, Clock, RefreshCw, Target, Volume2, XCircle } from 'lucide-react';
-import { readParts } from '../../sim/audio';
+import { ArrowLeft, Briefcase, CheckCircle2, ClipboardCheck, Clock, RefreshCw, Square, Target, Volume2, XCircle } from 'lucide-react';
+import { readParts, stopReading } from '../../sim/audio';
 import type { CourseAssessmentAttempt, CourseAssessmentPaper, CourseAssessmentStage, LearnPath, PathUnit } from '@simuwork/core';
 import { Button, Card, cx, Skeleton, useToast } from '../../components/ui';
 import { api, ApiError } from '../../lib/api';
@@ -102,6 +102,16 @@ function Running({ eid, stage, p, unitTitle, onChange }: { eid: string; stage: '
   const toast = useToast();
   const [left, setLeft] = useState(p.seconds_left);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  // Varad, 2 Jan 2027: Read aloud reads the question and its choices once; tapping again (Stop reading) stops it.
+  const [reading, setReading] = useState<number | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
+  const read = (i: number, q: CourseAssessmentPaper['questions'][number]) => {
+    stopRef.current?.();
+    if (reading === i) { setReading(null); return; }
+    setReading(i);
+    stopRef.current = readParts([{ clips: [], text: `${i + 1}. ${q.prompt}` }, ...q.options.map((o, k) => ({ clips: [], text: `${k + 1}. ${o}` }))], locale, (part) => { if (part === -1) setReading((r) => (r === i ? null : r)); });
+  };
+  useEffect(() => () => stopReading(), []);
   useEffect(() => { setLeft(p.seconds_left); }, [p.seconds_left]);
   useEffect(() => { const id = window.setInterval(() => setLeft((x) => Math.max(0, x - 1)), 1000); return () => window.clearInterval(id); }, []);
   const submit = useMutation({
@@ -126,9 +136,10 @@ function Running({ eid, stage, p, unitTitle, onChange }: { eid: string; stage: '
               <p className="text-[12px] font-semibold text-muted">{t('ca.question', { n: i + 1 })} · {unitTitle.get(q.unit) ?? t('pth.unit', { n: q.unit })}</p>
               <p className="mt-1 text-[15px] font-semibold text-ink">{q.prompt}</p>
               {p.read_aloud && (
-                <button type="button" onClick={() => readParts([{ clips: [], text: `${i + 1}. ${q.prompt}` }, ...q.options.map((o, k) => ({ clips: [], text: `${k + 1}. ${o}` }))], locale)}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-[13px] font-semibold text-brand" aria-label={t('as.acc.readQ', { n: i + 1 })}>
-                  <Volume2 className="size-4" />{t('as.acc.read')}
+                <button type="button" onClick={() => read(i, q)} aria-pressed={reading === i}
+                  className={cx('mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold', reading === i ? 'bg-brand text-white' : 'bg-brand-soft text-brand')}
+                  aria-label={reading === i ? t('as.acc.stopQ', { n: i + 1 }) : t('as.acc.readQ', { n: i + 1 })}>
+                  {reading === i ? <Square className="size-3.5" /> : <Volume2 className="size-4" />}{reading === i ? t('as.acc.stop') : t('as.acc.read')}
                 </button>
               )}
               <div className="mt-2 grid gap-1.5">
@@ -156,7 +167,9 @@ function Running({ eid, stage, p, unitTitle, onChange }: { eid: string; stage: '
               </li>
             ))}
           </ul>
-          <Button variant="ghost" className="mt-3" icon={<RefreshCw className="size-4" />} onClick={onChange}>{t('ca.checkMarks')}</Button>
+          {/* Varad, 2 Jan 2027: Check my marks says what it found, so it never looks like nothing happened. */}
+          <Button variant="ghost" className="mt-3" icon={<RefreshCw className="size-4" />}
+            onClick={() => { onChange(); const left = p.part_b.jobs.filter((j) => j.score === null).length; toast(left > 0 ? t('ca.jobsLeft', { n: left }) : t('ca.marksUpdated')); }}>{t('ca.checkMarks')}</Button>
         </Card>
       )}
     </>

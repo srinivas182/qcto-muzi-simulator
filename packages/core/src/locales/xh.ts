@@ -6591,6 +6591,18 @@ const xh: Messages = {
   'as.courseStagesLead': "Lumiselwe yikhosi yakho: uvavanyo lwesiqingatha sekhosi emva kwezihloko zokuqala, uvavanyo lokugqibela ekupheleni. Izama ngalinye liliphepha elitsha.",
   'cp.loadFailed': "Iziqulatho zekhosi yakho azikwazanga ukulayishwa.",
   'common.tryAgain': "Zama kwakhona",
+  'as.acc.stop': "Yeka ukufunda",
+  'as.acc.stopQ': "Yeka ukufunda umbuzo {n}",
+  'ca.jobsLeft': "Akukho manqaku matsha okwangoku: {n} umsebenzi/imisebenzi yokwenyani esele. Cofa Qala umsebenzi wokwenyani, uwugqibe, uze ujonge kwakhona.",
+  'ca.marksUpdated': "Amanqaku akho ahlaziyiwe.",
+  'cr.callNumber': "Tsalela {phone}",
+  'cr.noPhone': "Tsalela umfundi (akukho nombolo yeselfowuni egciniweyo)",
+  'cr.backReports': "Buyela kwiingxelo",
+  'cr.backProgress': "Buyela kwibhodi yenkqubela",
+  'cr.learner': "Umfundi",
+  'cr.outcomeList': "Into emelwa ngamanani angama-{n}",
+  'lr.oneProgramme': "Le ngxelo yeye-{programme} kuphela. U-{name} ukwakho kwi:",
+  'lr.otherDone': "izamo ze-simulator ezingama-{tries}, izamo zovavanyo lwekhosi ezingama-{assessments} apho",
 };
 
 export default xh;

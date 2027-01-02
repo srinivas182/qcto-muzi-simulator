@@ -1,9 +1,9 @@
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, BellRing, ClipboardList, Phone, Radio, Target, TrendingUp } from 'lucide-react';
 import type { ClassReport as Report, SkillStatus, Risk } from '@simuwork/core';
 import { Badge, Button, Card, cx, Skeleton, useToast } from '../../components/ui';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { MarksBook } from '../../components/reports/MarksBook';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
@@ -20,22 +20,30 @@ export default function ClassReport() {
   const toast = useToast();
   const { data: session } = useSession();
   const q = useQuery({ queryKey: ['class-report', id], queryFn: () => api<{ data: Report }>(`/cohorts/${id}/report`) });
-  const nudge = useMutation({ mutationFn: (eid: string) => api(`/enrolments/${eid}/nudge`, { method: 'POST' }), onSuccess: () => toast(t('pg.nudged')), onError: () => toast(t('common.error'), 'error') });
+  // Varad, 2 Jan 2027: a nudge that cannot go says why; the back link goes where you came from.
+  const nudge = useMutation({ mutationFn: (eid: string) => api(`/enrolments/${eid}/nudge`, { method: 'POST' }), onSuccess: () => toast(t('pg.nudged')),
+    onError: (e) => toast(e instanceof ApiError ? Object.values(e.errors)[0]?.[0] ?? e.message : t('pg.nudgeFailed'), 'error') });
+  const from = (useLocation().state as { from?: 'progress' } | null)?.from;
+  const canNudge = can(session, 'classes.manage') || can(session, 'learners.manage');
   const r = q.data?.data;
   if (!r) return <Skeleton className="h-96 rounded-2xl" />;
   const top = r.pipeline[0]?.count || 1;
 
-  const action = (eid: string, k: Risk) => {
-    if (k.action === 'nudge' && can(session, 'classes.manage')) return <Button size="sm" variant="secondary" icon={<BellRing className="size-3.5" />} onClick={() => nudge.mutate(eid)}>{t('pg.nudge')}</Button>;
+  const action = (eid: string, k: Risk, phone?: string | null) => {
+    if (k.action === 'nudge' && canNudge) return <Button size="sm" variant="secondary" icon={<BellRing className="size-3.5" />} onClick={() => nudge.mutate(eid)}>{t('pg.nudge')}</Button>;
     if (k.action === 'practise' && k.activity_id && can(session, 'live_classroom.run')) return <Link to={`/admin/cohorts/${id}/class`} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[13px] font-semibold text-ink hover:bg-surface-2"><Radio className="size-3.5" />{t('cr.inClass')}</Link>;
     if (k.action === 'plan') return <Link to="/assess" className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[13px] font-semibold text-ink hover:bg-surface-2"><ClipboardList className="size-3.5" />{t('cr.plan')}</Link>;
-    if (k.action === 'call') return <span className="inline-flex items-center gap-1 text-[13px] text-muted"><Phone className="size-3.5" />{t('cr.call')}</span>;
+    if (k.action === 'call') return phone
+      ? <a href={`tel:${phone.replace(/\s+/g, '')}`} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line px-2.5 text-[13px] font-semibold text-ink hover:bg-surface-2"><Phone className="size-3.5" />{t('cr.callNumber', { phone })}</a>
+      : <span className="inline-flex items-center gap-1 text-[13px] text-muted"><Phone className="size-3.5" />{t('cr.noPhone')}</span>;
     return null;
   };
 
   return (
     <div className="sw-in space-y-5">
-      <Link to={`/admin/cohorts/${id}/progress`} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('pg.title')}</Link>
+      {from === 'progress'
+        ? <Link to={`/admin/cohorts/${id}/progress`} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('cr.backProgress')}</Link>
+        : <Link to="/admin/reports" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('cr.backReports')}</Link>}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1"><h1 className="text-[26px] font-bold tracking-tight text-ink">{t('cr.title', { name: r.cohort.name })}</h1><p className="text-[14px] text-muted">{t('cr.lead')}</p></div>
         {r.attendance.average !== null && <Badge tone={r.attendance.average < 80 ? 'danger' : 'success'}>{t('pg.attendance', { n: r.attendance.average })}</Badge>}
@@ -89,7 +97,7 @@ export default function ClassReport() {
                 {l.risks.map((k) => (
                   <span key={k.reason} className="flex items-center gap-2">
                     <Badge tone={k.reason === 'quiet' ? 'warning' : 'danger'}>{t(`cr.risk.${k.reason}`, { n: k.detail ?? 0, title: k.title ?? '' })}</Badge>
-                    {action(l.enrolment_id, k)}
+                    {action(l.enrolment_id, k, l.phone)}
                   </span>
                 ))}
               </li>
@@ -98,29 +106,39 @@ export default function ClassReport() {
         )}
       </Card>
 
-      <Card className="overflow-x-auto p-5">
+      <Card className="p-5">
         <h2 className="text-[16px] font-bold text-ink">{t('cr.heatmap')}</h2>
         <p className="text-[13px] text-muted">{t('cr.heatmapLead')}</p>
-        <table className="mt-3 border-separate border-spacing-1 text-[12px]">
-          <thead>
-            <tr>
-              <th className="sticky left-0 bg-surface" />
-              {r.outcomes.map((o) => <th key={o.code} title={o.text} className="whitespace-nowrap px-1 font-mono font-medium text-muted [writing-mode:vertical-rl]">{o.code}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {r.learners.map((l) => (
-              <tr key={l.enrolment_id}>
-                <th scope="row" className="sticky left-0 whitespace-nowrap bg-surface pr-3 text-left text-[13px] font-semibold"><Link to={`/reports/learners/${l.enrolment_id}`} className="text-ink hover:text-brand">{l.name}</Link></th>
-                {l.cells.map((c, i) => <td key={r.outcomes[i]!.code}><span className={cx('block size-5 rounded', CELL[c])} title={`${r.outcomes[i]!.code}: ${c === 'none' ? t('cr.noSim') : t(`rw.st.${c}`)}`} /></td>)}
+        {/* Varad, 2 Jan 2027: the names stay in their own column while the outcomes scroll under a solid edge; the
+            outcomes are numbered (the full code and words on hover and in the list under the table). */}
+        <div className="mt-3 overflow-x-auto rounded-xl border border-line">
+          <table className="border-collapse text-[12px]">
+            <thead>
+              <tr className="border-b border-line bg-surface-2">
+                <th scope="col" className="sticky left-0 z-10 min-w-44 border-r border-line bg-surface-2 px-3 py-2 text-left text-[12px] font-semibold text-muted">{t('cr.learner')}</th>
+                {r.outcomes.map((o, i) => <th key={o.code} scope="col" title={`${o.code}: ${o.text}`} className="min-w-8 px-1 py-2 text-center font-semibold tabular-nums text-muted">{i + 1}</th>)}
               </tr>
-            ))}
-            <tr>
-              <th scope="row" className="sticky left-0 bg-surface pr-3 text-left text-[12px] font-semibold text-muted">{t('cr.classStrong')}</th>
-              {r.outcomes.map((o) => <td key={o.code} className="text-center tabular-nums text-muted">{o.tried ? `${Math.round((100 * o.strong) / o.tried)}%` : '–'}</td>)}
-            </tr>
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {r.learners.map((l) => (
+                <tr key={l.enrolment_id} className="border-b border-line last:border-0">
+                  <th scope="row" className="sticky left-0 z-10 min-w-44 border-r border-line bg-surface px-3 py-1.5 text-left text-[13px] font-semibold"><Link to={`/reports/learners/${l.enrolment_id}`} className="text-ink hover:text-brand">{l.name}</Link></th>
+                  {l.cells.map((c, i) => <td key={r.outcomes[i]!.code} className="px-1 py-1.5"><span className={cx('mx-auto block size-5 rounded', CELL[c])} title={`${i + 1}. ${r.outcomes[i]!.code}: ${c === 'none' ? t('cr.noSim') : t(`rw.st.${c}`)}`} /></td>)}
+                </tr>
+              ))}
+              <tr className="bg-surface-2">
+                <th scope="row" className="sticky left-0 z-10 min-w-44 border-r border-line bg-surface-2 px-3 py-1.5 text-left text-[12px] font-semibold text-muted">{t('cr.classStrong')}</th>
+                {r.outcomes.map((o) => <td key={o.code} className="px-1 py-1.5 text-center tabular-nums text-muted">{o.tried ? `${Math.round((100 * o.strong) / o.tried)}%` : '–'}</td>)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <details className="mt-3 text-[12px]">
+          <summary className="cursor-pointer font-semibold text-brand">{t('cr.outcomeList', { n: r.outcomes.length })}</summary>
+          <ol className="mt-2 grid gap-1 text-muted sm:grid-cols-2">
+            {r.outcomes.map((o, i) => <li key={o.code}><span className="font-semibold text-ink">{i + 1}.</span> <span className="font-mono">{o.code}</span> {o.text}</li>)}
+          </ol>
+        </details>
         <p className="mt-3 flex flex-wrap gap-3 text-[12px] text-muted">
           {(['strong', 'growing', 'weak', 'untried'] as const).map((k) => <span key={k} className="inline-flex items-center gap-1.5"><span className={cx('size-3 rounded', CELL[k])} />{t(`rw.st.${k}`)}</span>)}
           <span className="inline-flex items-center gap-1.5"><span className={cx('size-3 rounded', CELL.none)} />{t('cr.noSim')}</span>

@@ -745,7 +745,8 @@ final class AttemptSyncTest extends AccessTestCase
             ->assertJsonPath('data.next.activity_id', $this->a['S1']->id);
         $this->assertSame(['outcome', 'ratio', 'status', 'practise', 'text'], array_keys($mine->json('data.strengths.0')));
         // Staff see the same; another learner and another provider see nothing.
-        $this->fresh()->getJson($this->url("/enrolments/{$this->enrolment->id}/report", 'ubuntu.simuwork.test'), $this->bearer($facilitator))->assertOk()->assertJsonPath('data.learner.cohort', 'TS');
+        $this->fresh()->getJson($this->url("/enrolments/{$this->enrolment->id}/report", 'ubuntu.simuwork.test'), $this->bearer($facilitator))->assertOk()->assertJsonPath('data.learner.cohort', 'TS')
+            ->assertJsonPath('data.other_programmes', []); // one programme only, so nothing to point to
         $this->fresh()->getJson($this->url("/enrolments/{$this->enrolment->id}/report", 'ubuntu.simuwork.test'), $this->bearer($this->token))->assertForbidden();
         [$other] = $this->enrolled($this->ubuntu, Package::query()->firstOrFail());
         $this->fresh()->getJson($this->url("/learn/enrolments/{$this->enrolment->id}/report", 'ubuntu.simuwork.test'), $this->bearer($other))->assertNotFound();
@@ -766,6 +767,7 @@ final class AttemptSyncTest extends AccessTestCase
         $this->assertSame(['step' => 'cause', 'reached' => 3, 'wrong' => 3, 'rate' => 100, 'common_wrong' => 'PSU'], array_intersect_key($hard, array_flip(['step', 'reached', 'wrong', 'rate', 'common_wrong'])));
         $this->assertSame([['reason' => 'stuck', 'action' => 'practise', 'activity_id' => $this->a['S1']->id, 'title' => 'Activity S1', 'detail' => 3]], $c->json('data.at_risk.0.risks'));
         $this->assertSame(count($c->json('data.outcomes')), count($c->json('data.learners.0.cells')));
+        $this->assertNull($c->json('data.at_risk.0.phone')); // the number comes only with a "Call the learner" row
     }
 
     public function test_the_nightly_numbers_are_recorded_per_provider_and_safe_to_run_again(): void

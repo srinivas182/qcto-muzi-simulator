@@ -129,6 +129,12 @@ test('L3: the real job opens after the practice is passed; an expert run earns s
     await shot(learner, 'job_locked');
     await card('Practice').getByRole('button', { name: 'Start' }).click();
     await learner.getByRole('button', { name: 'Start the job' }).click({ timeout: 6000 }).catch(() => undefined);
+    // Course contents opens over the full-screen run (Varad, 2 Jan: it opened behind it).
+    await learner.getByRole('button', { name: 'Course contents' }).click();
+    await expect(learner.getByRole('dialog', { name: 'Course contents' })).toBeVisible();
+    await shot(learner, 'run_contents');
+    await learner.keyboard.press('Escape');
+    await expect(learner.getByRole('dialog', { name: 'Course contents' })).toBeHidden();
     await call();
     await expect(learner.getByText('How it went')).toBeVisible();
     await openSim(learner, /A caller can’t print/); // back to the job's page, the same way
@@ -240,12 +246,19 @@ test('L8: the mid-course assessment: a fresh paper, the extra time and a Read al
   await shot(learner, 'mid_intro');
   await learner.getByRole('button', { name: 'Start the assessment' }).click();
   await expect(learner.getByRole('timer')).toBeVisible();
-  await expect(learner.getByRole('button', { name: 'Read question 1 aloud' })).toBeVisible();
+  // Read aloud reads once; tapping again stops it (Varad, 2 Jan).
+  await learner.getByRole('button', { name: 'Read question 1 aloud' }).click();
+  const stop = learner.getByRole('button', { name: 'Stop reading question 1' });
+  if (await stop.waitFor({ timeout: 1500 }).then(() => true, () => false)) { await stop.click(); } // no voice in the test browser: it may end at once
+  await expect(learner.getByRole('button', { name: 'Read question 1 aloud' })).toHaveAttribute('aria-pressed', 'false');
   await shot(learner, 'mid_paper');
   for (const q of await learner.locator('form fieldset').all()) await q.locator('input[type="radio"]').first().check();
   await learner.getByRole('button', { name: /^Hand in Part A/ }).click();
   await expect(learner.getByText('Part A handed in. Now Part B.')).toBeVisible();
   await expect(learner.getByRole('heading', { name: 'Part B: real jobs' })).toBeVisible();
+  // Check my marks says what it found: here, a real job still to do.
+  await learner.getByRole('button', { name: 'Check my marks' }).click();
+  await expect(learner.getByText(/^No new marks yet: \d+ real job\(s\) still to do\./)).toBeVisible();
   await shot(learner, 'mid_part_b');
 });
 
@@ -254,9 +267,20 @@ test('L9: the academy sees every simulator try and every assessment attempt', as
   await menu(admin, 'Reports');
   await admin.getByRole('row', { name: new RegExp(CLASS) }).getByRole('link', { name: 'Class report' }).click();
   await expect(admin.getByRole('heading', { name: 'Outcomes by learner' })).toBeVisible();
+  // Back goes to where she came from; names keep their own column; Nudge says what happened (Varad, 2 Jan).
+  await expect(admin.getByRole('link', { name: 'Back to reports' })).toBeVisible();
+  await expect(admin.getByRole('columnheader', { name: 'Learner' })).toBeVisible();
+  const nudge = admin.getByRole('button', { name: 'Nudge' }).first();
+  if (await nudge.isVisible()) {
+    await nudge.click();
+    await expect(admin.getByText(/^(Reminder sent\.?|This learner already got a reminder in the last 7 days\.|This learner has no cellphone number to send a reminder to\.)$/).first()).toBeVisible();
+  }
+  await shot(admin, 'class_report', true);
   await admin.getByRole('link', { name: LEARNER }).first().click();
   await expect(admin).toHaveURL(/\/reports\/learners\//);
   await expect(admin.getByText(/A caller can’t print/).first()).toBeVisible();
+  // One programme per report: her other programme is named, with a link (Varad, 2 Jan).
+  await expect(admin.getByText(`This report is for Technical Support only. ${LEARNER} is also in:`)).toBeVisible();
   await shot(admin, 'learner_report', true);
   await admin.getByRole('tab', { name: 'Assessments' }).click();
   await expect(admin.getByText(/Mid-course assessment/).first()).toBeVisible();

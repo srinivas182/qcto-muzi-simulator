@@ -36,7 +36,7 @@ export default function CohortProgress() {
       <Link to={`/admin/cohorts/${id}`} className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />{t('pg.back')}</Link>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-[26px] font-bold tracking-tight text-ink">{t('pg.title')}</h1>
-        <Link to={`/admin/cohorts/${id}/report`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-surface-2"><ChartPie className="size-4" />{t('cr.open')}</Link>
+        <Link to={`/admin/cohorts/${id}/report`} state={{ from: 'progress' }} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-surface-2"><ChartPie className="size-4" />{t('cr.open')}</Link>
       </div>
       {!b ? <Skeleton className="mt-4 h-80 rounded-2xl" /> : (
         <>

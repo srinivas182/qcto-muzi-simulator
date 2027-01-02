@@ -4,6 +4,8 @@ import type { BadgeId, RewardLevel } from './rewards';
 export type SkillStatus = 'strong' | 'growing' | 'weak' | 'untried';
 export interface LearnerReport {
   learner: { name: string; enrolment_id: string; cohort: string; programme: string; status: string; started_at: string | null; progress: number };
+  /** The learner's other programmes (Varad, 2 Jan 2027: a report is for one programme). */
+  other_programmes?: { enrolment_id: string; programme: string; cohort: string; tries: number; assessments: number }[];
   rewards: { xp: number; level: RewardLevel; stars: { earned: number; max: number }; streak: { days: number; today: boolean }; badges: { id: BadgeId; earned: boolean }[] };
   attendance: { rate: number | null; at_risk: boolean };
   simulators: { id: string; code: string; title: string; stars: number; best: number; runs: number }[];
@@ -30,7 +32,8 @@ export interface ClassReport {
   outcomes: { code: string; text: string; strong: number; weak: number; tried: number }[];
   learners: { enrolment_id: string; name: string; progress: number; level: number; stars: number; attendance: number | null; cells: (SkillStatus | 'none')[]; stage: PipelineStage; risks: Risk[] }[];
   hardest: HardStep[];
-  at_risk: { enrolment_id: string; name: string; risks: Risk[] }[];
+  /** phone: only on rows with a "call" action (Varad, 2 Jan 2027). */
+  at_risk: { enrolment_id: string; name: string; risks: Risk[]; phone?: string | null }[];
   attendance: { average: number | null };
   /** W6.3: the learner whose simulator average rose most this week. */
   most_improved?: { enrolment_id: string; name: string | null; from: number; to: number; gain: number } | null;

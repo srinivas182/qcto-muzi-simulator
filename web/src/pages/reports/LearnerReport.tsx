@@ -5,7 +5,7 @@ import type { AttemptsReport, LearnerReport as Report } from '@simuwork/core';
 import { AssessmentAttempts } from '../../components/reports/AssessmentAttempts';
 import { LearnerReportView } from '../../components/reports/LearnerReportView';
 import { SimAttempts } from '../../components/reports/SimAttempts';
-import { cx, inputClass, Skeleton, useToast } from '../../components/ui';
+import { Card, cx, inputClass, Skeleton, useToast } from '../../components/ui';
 import { API_BASE, api, downloadFile } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { can, useSession } from '../../lib/session';
@@ -59,6 +59,20 @@ export default function LearnerReport() {
           {can(session, 'reports.export') && <button type="button" className={btn} onClick={() => downloadFile(`/enrolments/${eid}/attempts.csv`, `attempts-${l?.name ?? eid}.csv`).catch(() => toast(t('common.error'), 'error'))}><Download className="size-4" />Excel</button>}
         </div>
       </div>
+      {/* Varad, 2 Jan 2027: this report is for one programme; the learner's other programmes, with what was done there. */}
+      {(q.data?.data.other_programmes ?? []).length > 0 && (
+        <Card className="border-[#F5D58A] bg-[#FFF8E6] p-4 text-[13px]">
+          <p className="font-semibold text-ink">{t('lr.oneProgramme', { name: l?.name ?? '', programme: l?.programme ?? '' })}</p>
+          <ul className="mt-1.5 space-y-1">
+            {q.data!.data.other_programmes!.map((o) => (
+              <li key={o.enrolment_id}>
+                <Link to={`/reports/learners/${o.enrolment_id}?tab=${tab}`} className="font-semibold text-brand hover:underline">{o.programme} · {o.cohort}</Link>
+                <span className="text-muted"> · {t('lr.otherDone', { tries: o.tries, assessments: o.assessments })}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <div role="tablist" aria-label={t('lr.learnerReport')} className="inline-flex rounded-xl bg-surface-2 p-1">
         {(['simulators', 'assessments', 'progress'] as Tab[]).map((x) => (
           <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => set('tab', x === 'simulators' ? null : x)}

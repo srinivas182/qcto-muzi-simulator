@@ -6591,6 +6591,18 @@ const zu: Messages = {
   'as.courseStagesLead': "Kusethwe yisifundo sakho: ukuhlolwa kwaphakathi nesifundo ngemuva kwezihloko zokuqala, ukuhlolwa kokugcina ekugcineni. Umzamo ngamunye uyiphepha elisha.",
   'cp.loadFailed': "Okuqukethwe kwesifundo sakho akukwazanga ukulayishwa.",
   'common.tryAgain': "Zama futhi",
+  'as.acc.stop': "Yeka ukufunda",
+  'as.acc.stopQ': "Yeka ukufunda umbuzo {n}",
+  'ca.jobsLeft': "Awekho amamaki amasha okwamanje: {n} umsebenzi/imisebenzi yangempela osele. Thinta Qala umsebenzi wangempela, uwuqede, bese uhlola futhi.",
+  'ca.marksUpdated': "Amamaki akho abuyekeziwe.",
+  'cr.callNumber': "Shayela {phone}",
+  'cr.noPhone': "Shayela umfundi (ayikho inombolo kamakhalekhukhwini egciniwe)",
+  'cr.backReports': "Buyela emibikweni",
+  'cr.backProgress': "Buyela ebhodini lenqubekelaphambili",
+  'cr.learner': "Umfundi",
+  'cr.outcomeList': "Okumelwe yizinombolo ezingu-{n}",
+  'lr.oneProgramme': "Lo mbiko ungowe-{programme} kuphela. U-{name} ukhona futhi ku:",
+  'lr.otherDone': "imizamo ye-simulator engu-{tries}, imizamo yokuhlolwa kwesifundo engu-{assessments} lapho",
 };
 
 export default zu;
