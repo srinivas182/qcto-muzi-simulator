@@ -6603,6 +6603,7 @@ const xh: Messages = {
   'cr.outcomeList': "Into emelwa ngamanani angama-{n}",
   'lr.oneProgramme': "Le ngxelo yeye-{programme} kuphela. U-{name} ukwakho kwi:",
   'lr.otherDone': "izamo ze-simulator ezingama-{tries}, izamo zovavanyo lwekhosi ezingama-{assessments} apho",
+  'common.loadFailed': "Oku akukwazanga ukulayishwa.",
 };
 
 export default xh;

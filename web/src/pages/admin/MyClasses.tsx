@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, Clock, LayoutGrid, Radio, Users } from 'lucide-react';
 import type { MyClass } from '@simuwork/core';
-import { Card, EmptyState, Skeleton } from '../../components/ui';
+import { Card, EmptyState, LoadFailed, Skeleton } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { intlLocale } from '@simuwork/core';
@@ -18,7 +18,7 @@ export default function MyClasses() {
     <div className="sw-in">
       <h1 className="text-[28px] font-bold tracking-tight text-ink">{t('mc.title')}</h1>
       <p className="mt-1 text-[14px] text-muted">{d && !d.own && d.classes.length > 0 ? t('mc.allLead') : t('mc.lead')}</p>
-      {!d ? <Skeleton className="mt-6 h-64 rounded-2xl" /> : d.classes.length === 0 ? (
+      {q.isError ? <Card className="mt-6 p-0"><LoadFailed error={q.error} onRetry={() => void q.refetch()} /></Card> : !d ? <Skeleton className="mt-6 h-64 rounded-2xl" /> : d.classes.length === 0 ? (
         <Card className="mt-6"><EmptyState icon={<Users className="size-6" />} title={t('mc.none')} /></Card>
       ) : (
         <div className="mt-6 grid gap-4 lg:grid-cols-2">

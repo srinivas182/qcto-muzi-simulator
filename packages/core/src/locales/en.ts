@@ -6601,6 +6601,7 @@ const en = {
   'cr.outcomeList': "What the {n} numbers stand for",
   'lr.oneProgramme': "This report is for {programme} only. {name} is also in:",
   'lr.otherDone': "{tries} simulator tries, {assessments} course assessment attempts there",
+  'common.loadFailed': "This could not be loaded.",
 } as const;
 
 export type MessageKey = keyof typeof en;

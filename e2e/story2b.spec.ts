@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { copyFileSync, mkdirSync, readFileSync, utimesSync } from 'node:fs';
 import { provider } from './playwright.config';
+import { watchApi } from './api-watch';
 
 // Story 2, the rest of the scenes (Srini, 29 Dec 2026): every scene a tester follows is played here before the PDF.
 // Runs after story2.spec.ts on the same demo academy (one worker): the Technical Support register from there is open.
@@ -17,6 +18,7 @@ const JOBURG = { latitude: -26.2041, longitude: 28.0473, accuracy: 15 }; // far 
 async function person(browser: Browser, email: string, geolocation = DURBAN): Promise<Page> {
   const ctx = await browser.newContext({ permissions: ['geolocation'], geolocation });
   const page = await ctx.newPage();
+  watchApi(page);
   await page.addInitScript(() => { try { localStorage.setItem('sw.tour.off', '1'); } catch { /* ignore */ } });
   await page.goto(`${provider}/sign-in`);
   await expect(page.getByRole('button', { name: /^(Sign in|Send code)$/ })).toBeVisible();

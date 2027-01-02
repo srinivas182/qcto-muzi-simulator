@@ -6603,6 +6603,7 @@ const zu: Messages = {
   'cr.outcomeList': "Okumelwe yizinombolo ezingu-{n}",
   'lr.oneProgramme': "Lo mbiko ungowe-{programme} kuphela. U-{name} ukhona futhi ku:",
   'lr.otherDone': "imizamo ye-simulator engu-{tries}, imizamo yokuhlolwa kwesifundo engu-{assessments} lapho",
+  'common.loadFailed': "Lokhu akukwazanga ukulayishwa.",
 };
 
 export default zu;

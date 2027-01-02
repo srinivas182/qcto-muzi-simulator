@@ -6603,6 +6603,7 @@ const af: Messages = {
   'cr.outcomeList': "Waarvoor die {n} nommers staan",
   'lr.oneProgramme': "Hierdie verslag is net vir {programme}. {name} is ook in:",
   'lr.otherDone': "{tries} simulatorpogings, {assessments} kursusassesserings daar",
+  'common.loadFailed': "Dit kon nie gelaai word nie.",
 };
 
 export default af;

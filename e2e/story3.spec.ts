@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { provider } from './playwright.config';
+import { watchApi } from './api-watch';
 import { followGuide } from './guide-solver';
 
 // Story 3 (Srini, 30 Dec 2026): learning and knowledge tests, played exactly as the tester follows the PDF.
@@ -20,6 +21,7 @@ const EXPERT_CALL = [
 async function person(browser: Browser, email: string): Promise<Page> {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
+  watchApi(page);
   await page.addInitScript(() => { try { localStorage.setItem('sw.tour.off', '1'); } catch { /* ignore */ } });
   await page.goto(`${provider}/sign-in`);
   await expect(page.getByRole('button', { name: /^(Sign in|Send code)$/ })).toBeVisible();

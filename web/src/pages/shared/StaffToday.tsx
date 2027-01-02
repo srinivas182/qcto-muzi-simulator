@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, BellRing, Box, Briefcase, CalendarCheck, ClipboardCheck, Clock, Gavel, Inbox, KeyRound, Radio, Users } from 'lucide-react';
 import type { MyClass, StaffTodayData } from '@simuwork/core';
 import { useSignedIn } from '../../app/access';
-import { Button, Card, cx, Skeleton, useToast } from '../../components/ui';
+import { Button, Card, cx, LoadFailed, Skeleton, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { ProviderBoard } from './ProviderBoard';
@@ -25,6 +25,7 @@ export function StaffToday() {
   const classes = useQuery({ queryKey: ['teach-classes'], enabled: has('teach'), queryFn: async () => (await api<{ data: { own: boolean; classes: MyClass[] } }>('/teach/classes')).data });
   const d = q.data?.data;
   const time = (iso: string) => new Date(iso).toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' });
+  if (q.isError) return <Card className="mb-8 p-0"><LoadFailed error={q.error} onRetry={() => void q.refetch()} /></Card>;
   if (!d) return <Skeleton className="mb-8 h-40 rounded-2xl" />;
   const assessing = d.assess ? d.assess.runs + d.assess.observe + d.assess.mark : 0;
 

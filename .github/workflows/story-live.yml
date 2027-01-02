@@ -75,7 +75,7 @@ jobs:
           mkdir -p story-shots/failed
           # A failing step keeps its screenshot, named after the test, so the failure can be seen without the logs.
           find test-results -name '*.png' 2>/dev/null | while read -r f; do cp "$f" "story-shots/failed/$(basename "$(dirname "$f")" | cut -c1-60)-$(basename "$f")"; done
-          { echo "commit: $GITHUB_SHA"; echo "specs:$existing"; date -u; tail -n 40 story.log; } > story-shots/result.txt
+          { echo "commit: $GITHUB_SHA"; echo "specs:$existing"; date -u; tail -n 40 story.log; echo "--- slow or failed API calls (api-issues.txt)"; tail -n 20 story-shots/api-issues.txt 2>/dev/null || echo none; } > story-shots/result.txt
           { echo '### Live story run'; echo '```'; tail -n 25 story.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
