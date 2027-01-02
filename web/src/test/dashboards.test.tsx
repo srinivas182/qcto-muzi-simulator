@@ -6,6 +6,18 @@ import { mockApi, nav, renderAt, session } from './harness';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Role dashboards (R1–R2, 13 Dec 2026)', () => {
+  it('My classes says it could not load, with the reason and Try again, instead of loading for ever (Varad, 2 Jan)', async () => {
+    const calls = mockApi({ '/teach/classes': new Response(JSON.stringify({ message: 'This class list is not available.' }), { status: 403, headers: { 'Content-Type': 'application/json' } }) },
+      session({ permissions: ['staff.manage'], navigation: nav('admin', 'teach') }));
+    renderAt('/teach');
+    expect(await screen.findByText('This could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByText('This class list is not available.')).toBeInTheDocument();
+    const before = calls.mock.calls.filter(([u]) => String(u).includes('/teach/classes')).length;
+    expect(before).toBe(1); // a 403 is final: no slow retries
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(calls.mock.calls.filter(([u]) => String(u).includes('/teach/classes')).length).toBe(2));
+  });
+
   it('a provider home shows today: numbers, my classes, registers and what waits for assessment', async () => {
     const today: StaffTodayData = {
       numbers: { learners: 42, attendance_week: 86, at_risk: 3, runs_week: 120 },

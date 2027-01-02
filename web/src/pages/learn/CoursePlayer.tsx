@@ -8,9 +8,9 @@ import { BadgeList } from '../../components/course/BadgeList';
 import { RecapCard } from '../../components/course/RecapCard';
 import { STEP_ICON, STEP_TONE, stepHref, useStepLabel, useSteps } from '../../lib/steps';
 import { guided } from '../../lib/guided';
-import { Button, Card, cx, Skeleton } from '../../components/ui';
+import { Card, cx, LoadFailed as LoadFailedBase, Skeleton } from '../../components/ui';
 import { ChallengeCard } from '../../components/course/ChallengeCard';
-import { api, ApiError } from '../../lib/api';
+import { api } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 type Filter = 'all' | 'lessons' | 'simulators' | 'todo';
@@ -20,20 +20,9 @@ export function usePath(eid: string) {
   return useQuery({ queryKey: ['learn-path', eid], queryFn: () => api<{ data: LearnPath }>(`/learn/enrolments/${eid}/path`) });
 }
 
-/**
- * Varad, 2 Jan 2027: the contents kept "loading" when the programme could not be read. Now it says so, with the
- * reason and a way to try again, instead of grey boxes for ever.
- */
 function LoadFailed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { t } = useI18n();
-  const reason = error instanceof ApiError ? error.message : null;
-  return (
-    <div role="alert" className="space-y-2 p-5 text-[13px]">
-      <p className="font-semibold text-ink">{t('cp.loadFailed')}</p>
-      {reason && <p className="text-muted">{reason}</p>}
-      <Button size="sm" variant="secondary" onClick={onRetry}>{t('common.tryAgain')}</Button>
-    </div>
-  );
+  return <LoadFailedBase error={error} onRetry={onRetry} message={t('cp.loadFailed')} />;
 }
 
 /**

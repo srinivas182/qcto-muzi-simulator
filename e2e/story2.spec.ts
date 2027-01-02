@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { provider } from './playwright.config';
+import { watchApi } from './api-watch';
 
 const PASSWORD = process.env.E2E_PASSWORD || 'demo-password-2026';
 const CLASS = 'Technical Support — February 2027';
@@ -16,6 +17,7 @@ const DURBAN = { latitude: -29.8588, longitude: 31.0219, accuracy: 15 }; // the 
 async function person(browser: Browser, email: string): Promise<Page> {
   const ctx = await browser.newContext({ permissions: ['geolocation'], geolocation: DURBAN });
   const page = await ctx.newPage();
+  watchApi(page);
   await page.addInitScript(() => { try { localStorage.setItem('sw.tour.off', '1'); } catch { /* ignore */ } });
   await page.goto(`${provider}/sign-in`);
   await expect(page.getByRole('button', { name: /^(Sign in|Send code)$/ })).toBeVisible();

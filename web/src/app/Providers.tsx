@@ -1,14 +1,23 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { ToastProvider } from '../components/ui';
-import { api, setConfirmer } from '../lib/api';
+import { api, ApiError, setConfirmer } from '../lib/api';
 import { AREA } from '../lib/area';
 import { I18nProvider, isLocale, storedLocale, useI18n } from '../lib/i18n';
 import { usePublicTenant, useSession } from '../lib/session';
 import { applyBranding } from '../lib/theme';
 
+/**
+ * Varad, 2 Jan 2027 ("keeps loading"): an answer the server gave on purpose (not found, not allowed, not valid) is
+ * final, so it shows at once instead of after three slow retries. Network and server errors are tried twice more.
+ */
+export function retryQuery(count: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429) return false;
+  return count < 2;
+}
+
 export function createQueryClient() {
-  return new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } } });
+  return new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: retryQuery } } });
 }
 
 /** Keeps colours and language in step with the academy and the signed-in person. */
