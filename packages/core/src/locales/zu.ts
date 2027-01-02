@@ -6587,6 +6587,10 @@ const zu: Messages = {
   'pg.nudgeExplain': "U-Khumbuza uthumela umfundi i-SMS emfushane nenomusa yokubuyela ekufundeni, enesixhumanisi sesifundo sakhe. Umfundi ngamunye uthola isikhumbuzo esisodwa ngesonto okungenani. Abafundi abathule izinsuku ezi-7 noma ngaphezulu bamakwe njengabathule; u-Khumbuza wabo iluhlaza okwesibhakabhaka.",
   'pg.nudgeHint': "Thumela isikhumbuzo esinomusa nge-SMS (esisodwa ngesonto okungenani)",
   'pg.nudgeFor': "Khumbuza {name}",
+  'as.courseStages': "Ukuhlolwa kwesifundo",
+  'as.courseStagesLead': "Kusethwe yisifundo sakho: ukuhlolwa kwaphakathi nesifundo ngemuva kwezihloko zokuqala, ukuhlolwa kokugcina ekugcineni. Umzamo ngamunye uyiphepha elisha.",
+  'cp.loadFailed': "Okuqukethwe kwesifundo sakho akukwazanga ukulayishwa.",
+  'common.tryAgain': "Zama futhi",
 };
 
 export default zu;

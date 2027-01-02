@@ -6587,6 +6587,10 @@ const xh: Messages = {
   'pg.nudgeExplain': "U-Khumbuza uthumelela umfundi i-SMS emfutshane nenobubele yokubuyela ekufundeni, enekhonkco lekhosi yakhe. Umfundi ngamnye ufumana isikhumbuzo esinye ngeveki ubuninzi. Abafundi abathe cwaka iintsuku ezisi-7 nangaphezulu baphawulwe njengabathe cwaka; u-Khumbuza wabo iluhlaza okwesibhakabhaka.",
   'pg.nudgeHint': "Thumela isikhumbuzo esinobubele nge-SMS (esinye ngeveki ubuninzi)",
   'pg.nudgeFor': "Khumbuza {name}",
+  'as.courseStages': "Uvavanyo lwekhosi",
+  'as.courseStagesLead': "Lumiselwe yikhosi yakho: uvavanyo lwesiqingatha sekhosi emva kwezihloko zokuqala, uvavanyo lokugqibela ekupheleni. Izama ngalinye liliphepha elitsha.",
+  'cp.loadFailed': "Iziqulatho zekhosi yakho azikwazanga ukulayishwa.",
+  'common.tryAgain': "Zama kwakhona",
 };
 
 export default xh;

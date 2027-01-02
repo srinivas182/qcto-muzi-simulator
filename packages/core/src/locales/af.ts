@@ -6587,6 +6587,10 @@ const af: Messages = {
   'pg.nudgeExplain': "Herinner stuur die leerder ’n kort, vriendelike SMS om terug te kom na leer, met ’n skakel na hul kursus. Elke leerder kry hoogstens een herinnering per week. Leerders wat 7 dae of langer stil is, is as Stil gemerk; hul Herinner is blou.",
   'pg.nudgeHint': "Stuur ’n vriendelike herinnering per SMS (hoogstens een per week)",
   'pg.nudgeFor': "Herinner {name}",
+  'as.courseStages': "Kursusassesserings",
+  'as.courseStagesLead': "Deur jou kursus gestel: die middelkursus-assessering na die eerste onderwerpe, die finale assessering aan die einde. Elke poging is ’n nuwe vraestel.",
+  'cp.loadFailed': "Jou kursusinhoud kon nie gelaai word nie.",
+  'common.tryAgain': "Probeer weer",
 };
 
 export default af;

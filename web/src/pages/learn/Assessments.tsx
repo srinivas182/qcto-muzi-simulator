@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Briefcase, CircleCheck, ClipboardCheck, Hourglass, MessageSquare, PenLine } from 'lucide-react';
-import type { AppealInfo, AssessmentComponent, LearnAssessmentItem, Readiness } from '@simuwork/core';
+import { intlLocale, type AppealInfo, type AssessmentComponent, type CourseAssessmentStage, type LearnAssessmentItem, type Readiness } from '@simuwork/core';
 import { Badge, Button, Card, cx, inputClass, Skeleton } from '../../components/ui';
 import { API_BASE, api, ApiError } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
@@ -19,6 +19,7 @@ export default function Assessments() {
       <Link to={`/learn/enrolments/${eid}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"><ArrowLeft className="size-4" />{t('lp.allLessons')}</Link>
       <div><h1 className="text-[24px] font-bold text-ink">{t('as.title')}</h1><p className="mt-1 text-[15px] text-muted">{t('as.lead')}</p></div>
       <ResultsCard eid={eid} />
+      <CourseStages eid={eid} />
       {!q.data ? <Skeleton className="h-64 rounded-2xl" /> : q.data.data.length === 0 ? <Card className="p-6 text-center text-[14px] text-muted">{t('as.none')}</Card> : COMPONENTS.map((c) => {
         const items = q.data!.data.filter((x) => x.component === c);
         if (items.length === 0) return null;
@@ -30,6 +31,43 @@ export default function Assessments() {
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Varad, 2 Jan 2027: the mid-course and final assessments of the course are listed here too; they were only in the
+ * course contents, and a learner looking on this page did not find the mid-course one.
+ */
+function CourseStages({ eid }: { eid: string }) {
+  const { t, locale } = useI18n();
+  const q = useQuery({ queryKey: ['learn-course-assessments', eid], queryFn: async () => (await api<{ data: CourseAssessmentStage[] }>(`/learn/enrolments/${eid}/course-assessments`)).data });
+  const stages = (q.data ?? []).filter((s) => s.available);
+  if (stages.length === 0) return null;
+  return (
+    <section aria-labelledby="as-course">
+      <h2 id="as-course" className="mb-1 text-[13px] font-bold uppercase tracking-wide text-muted">{t('as.courseStages')}</h2>
+      <p className="mb-2 text-[13px] text-muted">{t('as.courseStagesLead')}</p>
+      <Card className="p-0">
+        <ul className="divide-y divide-line">
+          {stages.map((s) => {
+            const status = s.passed ? t('ca.passedBest', { n: s.best ?? 0 })
+              : s.next_try_at ? t('ca.tryAgainOn', { date: new Date(s.next_try_at).toLocaleDateString(intlLocale(locale), { day: 'numeric', month: 'long' }) })
+              : `${t('ca.partA', { n: s.questions, min: s.minutes })} ${t('ca.partB', { n: s.jobs })}`;
+            return (
+              <li key={s.stage}>
+                <Link to={`/learn/enrolments/${eid}/assess/${s.stage}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                  <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', s.passed ? 'bg-[#E3F5EC] text-[#0B7A5C]' : 'bg-[#F1EAFE] text-[#7C3AED]')}>{s.passed ? <CircleCheck className="size-5" /> : <ClipboardCheck className="size-5" />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-ink">{t(s.stage === 'mid' ? 'ca.mid' : 'ca.final')}</span>
+                    <span className="block text-[12px] text-muted">{status}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+    </section>
   );
 }
 
